@@ -1,7 +1,7 @@
 //! Saves movement as a recording that a bot repeats (docs/app.md).
 //!
-//! The game plays five steps from a random place, but never the first and the last one of all
-//! (docs/porting-followup.md, C-069). So there is one without a direction at each end.
+//! The game plays six steps from a random place, but never the last one of all (docs/porting-followup.md, C-069).
+//! So there is one without a direction at the end.
 
 #[cfg(test)]
 mod tests;
@@ -19,9 +19,6 @@ use std::error::Error;
 /// Name of a step without a direction.
 const IDLE: &str = "Idle";
 
-/// Seconds of the step at the start, which the game never plays.
-const FIRST: f64 = 0.1;
-
 /// Version of the newest known recordings.
 const VERSION: f64 = 1.0;
 
@@ -30,7 +27,7 @@ const FREE: &str = "the bot goes in the same directions, but its own speed and t
      turns around at walls or keeps a distance";
 
 /// Reason for the order of the steps.
-const MIXED: &str = "the game plays 5 directions in a row from a random place of the recording, and then 5 from another one";
+const MIXED: &str = "the game plays 6 directions in a row from a random place of the recording, and then 6 from another one";
 
 /// Reason for a player whom a recording moves near walls.
 const TURNS: &str =
@@ -162,12 +159,12 @@ fn name(press: &Press) -> &'static str {
     }
 }
 
-/// Returns the records of a file with some steps.
+/// Returns the records of a file with some steps, and one at the end that is never played.
 fn records(steps: &[(&'static str, f64)]) -> Vec<NamedValue> {
     let mut time = 0.0;
-    let mut times = Vec::with_capacity(steps.len() + 2);
-    let mut actions = Vec::with_capacity(steps.len() + 2);
-    for (name, length) in [(IDLE, FIRST)].iter().chain(steps).chain([&(IDLE, 0.0)]) {
+    let mut times = Vec::with_capacity(steps.len() + 1);
+    let mut actions = Vec::with_capacity(steps.len() + 1);
+    for (name, length) in steps.iter().chain([&(IDLE, 0.0)]) {
         times.push(time as f32);
         actions.push(FString::from(*name));
         time += length;

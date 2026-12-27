@@ -39,7 +39,7 @@ fn read(saved: &Saved) -> Vec<(String, f32)> {
     actions.zip(times.iter().copied()).collect()
 }
 
-/// Every direction has the name of the game, and there is a step that is never played at each end.
+/// Every direction has the name of the game, and there is a step that is never played at the end.
 #[test]
 fn directions_become_steps() {
     use Half::{Back, There};
@@ -49,6 +49,7 @@ fn directions_become_steps() {
         press(None, None),
         press(Some(There), Some(There)),
         press(Some(Back), Some(Back)),
+        press(None, Some(Back)),
     ];
     let saved = save(&take(&holds, 0.5)).expect("it can be written");
     assert_eq!(saved.losses, [FREE, MIXED]);
@@ -56,16 +57,16 @@ fn directions_become_steps() {
     let steps = read(&saved);
     let names: Vec<_> = steps.iter().map(|(name, _)| name.as_str()).collect();
     let expected = [
-        "Idle",
         "Left",
         "Right",
         "Idle",
         "Forward Left",
         "Back Right",
+        "Back",
         "Idle",
     ];
     assert_eq!(names, expected);
-    assert!((steps[1].1 - 0.1).abs() < 1e-6 && (steps[6].1 - 2.6).abs() < 1e-6);
+    assert!((steps[1].1 - 0.5).abs() < 1e-6 && (steps[6].1 - 3.0).abs() < 1e-6);
 }
 
 /// Few long steps are split until the game has enough of them, and keep their time together.
@@ -75,11 +76,11 @@ fn few_steps_are_split() {
     let right = press(Some(Half::Back), None);
     let take = take(&[left, left, left, right], 1.0);
     let steps = read(&save(&take).expect("it can be written"));
-    assert_eq!(steps.len(), RUN + 2);
+    assert_eq!(steps.len(), RUN + 1);
     let turn = steps.iter().find(|(name, _)| name == "Right");
     let turn = turn.expect("it goes there").1;
-    assert!((turn - 3.1).abs() < 1e-5, "{turn}");
-    assert!((steps[RUN + 1].1 - 4.1).abs() < 1e-5);
+    assert!((turn - 3.0).abs() < 1e-5, "{turn}");
+    assert!((steps[RUN].1 - 4.0).abs() < 1e-5);
 }
 
 /// Jumps are left out and reported, and do not cut a direction in two.
@@ -135,9 +136,9 @@ fn recordings_of_players_are_written() {
         }
     };
     let (records, reasons) = super::possession(&possession(9, RUN, true), false);
-    assert_eq!((count(&records), reasons), (11, Vec::new()));
+    assert_eq!((count(&records), reasons), (10, Vec::new()));
     let (records, reasons) = super::possession(&possession(9, 9, false), true);
-    assert_eq!(count(&records), 11);
+    assert_eq!(count(&records), 10);
     assert_eq!(reasons, [MIXED, TURNS, NO_JUMPS]);
     let (records, reasons) = super::possession(&possession(2, 2, false), false);
     assert_eq!((count(&records), reasons), (7, vec![TURNS]));

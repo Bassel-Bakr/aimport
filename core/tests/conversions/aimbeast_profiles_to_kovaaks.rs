@@ -1312,8 +1312,8 @@ fn recorded_movement_is_repeated() {
         ("PlaybackOptions.OverrideMovement", "true"),
         ("PlaybackOptions.OverrideRotation", "false"),
         ("ToggleLeftRight", "false"),
-        ("MinProfileChangeTime", "3.0"),
-        ("MaxProfileChangeTime", "3.0"),
+        ("MinProfileChangeTime", "3.5"),
+        ("MaxProfileChangeTime", "3.5"),
     ];
     new.assert_profile("Dodge", "Tape 001", &expected);
     assert_eq!(new.get("Bot", "A", "DodgeProfileNames"), "Tape 001");

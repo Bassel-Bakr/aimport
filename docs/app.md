@@ -228,7 +228,7 @@ each game where they differ. Times are real seconds, so a scenario with a slower
 | A distance to the player | outside of it, a bot moves back to it, and its own times go on meanwhile (C-038) | a bot that was outside once moves from one end of it to the other from then on, whatever its times are. It may pause before each turn (C-038) |
 | Other bots | push it (C-010, C-045) | do not |
 | Recorded movement | goes through all steps in their order. Walls and a distance have no effect meanwhile (C-089) | goes on at a random place after some steps. Walls and a distance still count |
-| A player whom a recording moves (C-094) | goes through all steps in their order | goes on at a random place after 5 steps, and turns away from walls. In both, the own keys for moving do nothing |
+| A player whom a recording moves (C-094) | goes through all steps in their order | goes on at a random place after 6 steps, and turns away from walls. In both, the own keys for moving do nothing |
 | A jetpack | is on while the jump key is held. Keys in turns hold jump, then crouch for as long, each with a pause after it (C-011) | has its own times and chances to start and to stop, and its force grows evenly until it is there in full. It also starts when the floor is closer than its clearance, and stops when the ceiling is (C-010) |
 
 Bots can change their size, and hits count for the size that you see:
@@ -405,8 +405,8 @@ Somebody marks a stretch of the time below the pictures and presses "Export". A 
   there for the whole stretch is left out, and another seed takes its place.
 - **What the keys are.** In KovaaKs: ahead, back, the sides, jumping and crouching. In Aimbeast: ahead, back, the sides and
   between them, but no jumping, crouching or flying up and down. The dialog lists what the format cannot hold before the files are saved.
-- **How Aimbeast plays them.** 5 steps from a random place of the recording, then 5 from another one, and never the first and the
-  last step of all. So the file has one more step without a direction at each end. A stretch of 5 steps always plays the same way.
+- **How Aimbeast plays them.** 6 steps from a random place of the recording, then 6 from another one, and never the last
+  step of all. So the file has one more step without a direction at its end. A stretch of 6 steps always plays the same way.
 - **Path** saves nothing at first. It opens "Edit a copy" with the path as a change, or adds it to the copy that is open. The pictures show how the bot follows it in both
   games, and the copy is saved there. The path is always that of the bot in the scenario itself, not in the conversion.
   If the bot of the copy would get more than 25 cm away from the stretch, the dialog says how far before anything opens.

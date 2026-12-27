@@ -279,7 +279,8 @@ fn recordings_of_bots_are_converted() {
         (1.75, 1.0),
         (2.0, -1.0),
         (2.5, 1.0),
-        (3.0, 0.0),
+        (3.0, -1.0),
+        (3.5, 0.0),
     ];
     let file = recorded("Tape", &steps);
     let find_file = |name: &FileName| (name.to_string() == "File.bin").then(|| file.clone());
@@ -293,7 +294,7 @@ fn recordings_of_bots_are_converted() {
     ];
     files.assert_records("Box - A.bot", &expected);
     let actions = [
-        "Idle", "Right", "Left", "Idle", "Right", "Left", "Right", "Idle",
+        "Right", "Left", "Idle", "Right", "Left", "Right", "Left", "Idle",
     ];
     files.assert_records("Box - Tape.tds", &[("A_Idle_Actions", texts(&actions))]);
     files.assert_section("File.bin", Outcome::Approximated, "random place");

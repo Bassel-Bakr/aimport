@@ -3510,7 +3510,7 @@ for each bot that nobody has killed after 2.99 s. The scenario settings of Kovaa
 adds (`TimeRefilledByKill`), but nothing that takes time away [confirmed in the list of its settings].
 
 **Recorded movement** (8 scenarios). A `.tds` file is not one way that a bot follows. The game picks a random place in the
-recording, plays 5 steps from there, and then picks another place [read in the code]. A recording of KovaaKs always starts at its
+recording, plays 6 steps from there, and then picks another place [run in the interpreter]. A recording of KovaaKs always starts at its
 first step. So the bot moves at random with the same distribution of times, as before, until C-089 is built. A bot without any
 speed does not move in either game, so nothing is lost there (both PRESSURE scenarios), and the report no longer names it.
 
@@ -4109,12 +4109,12 @@ that use one have it (`kovaaks-decompiled.md` §10).
 
 - `What the!` (AAAA TrackStop) moves the bot from the moment it appears, because the character of the bot has it as
   `PlaybackOnSpawn`. It takes the place of all movement profiles, so it also moves a bot with `NoDodging`. It has 17 seconds of keys with
-  111 changes, and becomes a `.tds` like that of a player (C-094): Aimbeast plays 5 directions in a row from a random place, then 5 from
+  111 changes, and becomes a `.tds` like that of a player (C-094): Aimbeast plays 6 directions in a row from a random place, then 6 from
   another one, so the strafes last as long as before, but come in another order. The view, the jumps and the crouching of the recording
   are left out, and the report says both. Until 2026-12-26, this bot stood still. `AvasiveStrafes` (both Revolving Avasive Easier) moves
   the player (C-094).
 
-A recording of Aimbeast with 7 entries always plays the same 5 steps, and a bot can have 10 movement profiles in order. So about 50 steps
+A recording of Aimbeast with 7 entries always plays the same 6 steps, and a bot can have 10 movement profiles in order. So about 60 steps
 could be repeated exactly [read in the code, not tried]. No recording with directions in a movement profile is installed. The report says
 that such a one is not converted, and the bot keeps its own times.
 
@@ -4145,8 +4145,10 @@ projectiles have no trail, because the names of the trails in KovaaKs are not kn
 
 ## C-089: Recorded movement of Aimbeast in KovaaKs
 
-**Aimbeast [read in the code]** (C-069). A bot plays 5 steps from a random place of its recording, then 5 from another
-one, and so on. A step is a direction and how long it lasts.
+**Aimbeast [run in the interpreter]** (C-069). A bot plays 6 steps from a random place of its recording, then 6 from another
+one, and so on. A step is a direction and how long it lasts. The place can be the first step, which also lasts its whole time, and
+the last step of all is never played. The setting `Array Chunk Max Lenght` is 5, but the game plays the step at that end too (`UpdateMovementTDS`,
+offsets 82995 to 83311 and 10457). `recorded_steps.tsv` has 19 recordings, and a test compares them. Until 0.1.0-beta.9, AimPort took 5 steps and never the first one.
 
 **Only if the user wants it.** Recordings are the last resort. A setting that both games have comes first, then random movement that
 comes close, and recordings only if neither is enough. So a conversion has the random movement of C-069, one file, and bots that turn
@@ -4156,7 +4158,7 @@ closer says so. All of the following is about conversions with this option.
 **KovaaKs [read in the code]** (`kovaaks-decompiled.md` §10). A recording always starts at its first step. But a bot can
 have several movement profiles, each with a recording of its own, and changes between them at random.
 
-**Conversion.** The 5 steps from a place where Aimbeast can start are a part. One or more parts in a row become a piece: a recording in
+**Conversion.** The 6 steps from a place where Aimbeast can start are a part. One or more parts in a row become a piece: a recording in
 the `.bin` next to the `.sce`, and a movement profile of its own that lasts just as long. When a piece is over, the bot takes any of
 them again, with the same chance for each. With one part in each piece, that is exactly what Aimbeast does.
 
@@ -4168,7 +4170,7 @@ them again, with the same chance for each. With one part in each piece, that is 
 | `LoopUponCompletion` | false; the last direction is held a little longer than the profile lasts, so that no gap can show |
 | `RandomizeDodgeProfiles`, `RepeatDodgeProfileEntries` | true, so that each choice is free of those before |
 
-The known recordings have 108 to 617 such places, with parts of 0.25 to 7 seconds. The code has no limit for the number of
+The 26 installed recordings have 52 to 849 such places, with parts of 0.2 to 15 seconds. The code has no limit for the number of
 profiles where it loads and chooses them [read in the code], and AimPort sets none either. No installed scenario has more than
 24 for a bot, so what else in the game happens with so many is not known.
 
@@ -4421,7 +4423,7 @@ and teleporters are reported and not converted. No installed old map has any.
 ## C-094: Possession, a player whom a recording moves
 
 **Aimbeast [read in the code of the game of 6 December 2026]** (`AB_C_Trainer.txt` L1786-2260). With `EnablePossession?`, the player's
-character moves like a bot with the recording `PossessionMovProfile` (`.tds`): 5 steps from a random place, then 5 from
+character moves like a bot with the recording `PossessionMovProfile` (`.tds`): 6 steps from a random place, then 6 from
 another one (C-089). The directions are seen from where the player looks. Meanwhile, the player's own keys for moving, jumping
 and crouching do nothing. `DisablePlayerMovement?` only turns off these keys, so a recording also moves a player who has it. That is
 so in 4 of the 5 installed scenarios.
