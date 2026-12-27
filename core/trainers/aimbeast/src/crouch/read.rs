@@ -31,6 +31,7 @@ pub(crate) fn read_turns(events: &mut Vec<Event>) -> Option<Crouching> {
             pause: Range::default(),
         },
         speed,
+        acceleration: 1.0,
         height: 1.0,
     })
 }
@@ -75,6 +76,7 @@ pub(crate) fn read(profile: &Profile, bot: &Profile, hitbox: &Hitbox) -> Option<
             "OverrideCrouchSpeed",
             "CrouchSpeedMultiplier",
         ),
+        acceleration: 1.0,
         height: 1.0 - whole * (1.0 - left) / hitbox.height,
     };
     Some(crouching).filter(|it| it.speed != 1.0 || it.height != 1.0)

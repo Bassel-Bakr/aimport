@@ -25,10 +25,17 @@ const LATER: &str = "it changes back to its own speed 0.05 s later each time";
 /// Names of the event by which a timer changes the speed of a bot.
 pub(crate) const CHANGE: [&str; 2] = ["TIMER", "SPEED UP/DOWN"];
 
+/// Returns how a bot crouches with a movement profile, if that changes more than its acceleration, which is always the
+/// same in Aimbeast.
+fn shown(pattern: &Pattern) -> Option<Crouching> {
+    let crouching = pattern.crouching?;
+    (crouching.speed != 1.0 || crouching.height != 1.0).then_some(crouching)
+}
+
 /// Returns how a bot crouches with a movement profile, if it does that in the game. Crouching
 /// changes the speed, so it would start a bot that waits for a hit.
 fn possible(pattern: &Pattern, bot: &Bot) -> Option<(Crouching, f64)> {
-    let crouching = pattern.crouching?;
+    let crouching = shown(pattern)?;
     let Held::ByChance(chance) = crouching.held else {
         return None;
     };
@@ -44,6 +51,7 @@ fn turns(pattern: &Pattern, bot: &Bot) -> Option<(f64, f64)> {
         held,
         speed,
         height,
+        ..
     } = pattern.crouching?;
     let is_even =
         interval.min == interval.max && interval.min >= AIMBEAST.crouch_write.shortest_turn;
@@ -87,7 +95,7 @@ pub(crate) fn lasting_speed(pattern: &Pattern, bot: &Bot) -> f64 {
 pub(crate) fn loss(bot: &Bot) -> Option<&'static str> {
     let mut patterns = bot.patterns.iter().map(|pattern| &pattern.value);
     let is_late = patterns.clone().any(|it| turns(it, bot).is_some());
-    let is_lost = |it: &Pattern| it.crouching.is_some() && possible(it, bot).is_none();
+    let is_lost = |it: &Pattern| shown(it).is_some() && possible(it, bot).is_none();
     let is_lost = patterns.any(is_lost);
     is_lost.then_some(if is_late { LATER } else { LOST })
 }

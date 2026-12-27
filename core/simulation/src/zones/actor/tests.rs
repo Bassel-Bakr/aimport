@@ -294,6 +294,7 @@ fn crouching_bots_change_their_speed() {
             pause: Range::default(),
         },
         speed: 2.0,
+        acceleration: 1.0,
         height: 1.0,
     });
     let places = live(bot, &map(&[]), Height::Stopped, 4.0);
@@ -302,6 +303,29 @@ fn crouching_bots_change_their_speed() {
     for (way, expected) in ways.into_iter().zip([200.0, 400.0, 200.0, 400.0]) {
         assert!((way - expected).abs() < 15.0, "{ways:?}");
     }
+}
+
+/// A bot that crouches all the time with four times its acceleration gets four times as far while it speeds up.
+#[test]
+fn crouching_bots_change_their_acceleration() {
+    let way = |acceleration| {
+        let mut bot = runner();
+        bot.character.movement.speed = 10_000.0;
+        bot.character.movement.acceleration = 200.0;
+        bot.character.movement.friction = 0.0;
+        bot.character.movement.gravity = 1.0;
+        bot.patterns[0].value.crouching = Some(Crouching {
+            interval: Range::new(9.0, 9.0),
+            held: Held::ByChance(1.0),
+            speed: 1.0,
+            acceleration,
+            height: 1.0,
+        });
+        let places = live(bot, &map(&[]), Height::Stopped, 1.0);
+        places[places.len() - 1].x - places[0].x
+    };
+    let share = way(4.0) / way(1.0);
+    assert!((share - 4.0).abs() < 0.05, "{share}");
 }
 
 /// A bot that crouches on the ground gets lower with its feet in place, and one that grows does so around its
@@ -328,6 +352,7 @@ fn bots_change_their_size() {
         interval: Range::new(9.0, 9.0),
         held: Held::ByChance(1.0),
         speed: 1.0,
+        acceleration: 1.0,
         height: 0.5,
     });
     let sizes = watch(bot, &map(&[]), (Height::Stopped, None), 2.0, |actor| {

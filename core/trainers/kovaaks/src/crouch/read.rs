@@ -52,14 +52,11 @@ pub(crate) fn read(
     let found = keys.map(|(interval, held)| Crouching {
         interval,
         held,
-        speed: if movement.speed > 0.0 {
-            movement.crouch_speed / movement.speed
-        } else {
-            1.0
-        },
+        speed: part(movement.crouch_speed, movement.speed),
+        acceleration: acceleration(body).map_or(1.0, |it| part(it, movement.acceleration)),
         height: height(body, &character.hitbox),
     });
-    let found = found.filter(|it| it.speed != 1.0 || it.height != 1.0);
+    let found = found.filter(|it| [it.speed, it.acceleration, it.height] != [1.0; 3]);
     let changes = found.is_some();
     let accelerates = acceleration(body).is_some_and(|it| it != movement.acceleration);
     let is_slow = body.number("CrouchAnimationSpeed").unwrap_or(1.0) < 1.0;
@@ -103,6 +100,11 @@ fn depends_on_air(dodge: &Settings, body: &Settings) -> bool {
     let by_chance = turns(dodge).is_none();
     let stands_up = !body.flag("CanJumpFromCrouch") || ground != air;
     !body.flag("CanCrouchInAir") || (by_chance && stands_up)
+}
+
+/// Returns which part of its usual number a character has while it crouches.
+fn part(crouching: f64, usual: f64) -> f64 {
+    if usual > 0.0 { crouching / usual } else { 1.0 }
 }
 
 /// Reads the acceleration while a character crouches, which old files do not have.

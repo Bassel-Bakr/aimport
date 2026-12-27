@@ -1203,7 +1203,8 @@ that crouches with all its profiles all the time gets that speed and acceleratio
 
 Bots that wait until they are hurt (C-016), boxes, and bots that press both keys in turns do not crouch in
 Aimbeast, and neither do balls and flying bots in KovaaKs. They always have the mean of their speeds. The
-acceleration of Aimbeast bots does not change while they crouch.
+acceleration of Aimbeast bots does not change while they crouch. 18 installed scenarios have another one then, such as VT Snake Track and
+inovaTrack. The simulation plays that since 2026-12-27, so the searches make up for it as far as they can, and the report still names it.
 
 **Counts.** 45 installed scenarios changed. Before, the mean speed of a target was off by more than 5% in 36
 of 1889, now in 5. The 19 files of Snake Track were 7 to 33% too fast, and their mean speed is now the same.
@@ -4977,7 +4978,7 @@ is lost, as before.
 **Counts** of installed scenarios with such targets: 250 fall with `AerialFriction`, 129 fly up and down without `FlightObeysPitch`, of
 which 88 turned around more than 0.025 s too late, and 188 fly with it, of which 106 had over 10% too little acceleration.
 
-**Not covered.** `CrouchingAcceleration` replaces `Acceleration` while a bot crouches. `EnableQuakeMovement` has `MaxAirSpeed` in the air (3
+**Not covered.** `EnableQuakeMovement` has `MaxAirSpeed` in the air (3
 scenarios). At exactly the highest speed, the rounding of the game decides whether `AerialFriction` acts.
 
 ## C-101: Directions that a bot draws anew each time

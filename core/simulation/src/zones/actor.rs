@@ -624,19 +624,20 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.size = [wide, wide * share.map_or(1.0, |crouching| crouching.height)];
     }
 
-    /// Crouches or stands up if it is time for that, and changes its speed.
+    /// Crouches or stands up if it is time for that, and changes its speed and its acceleration.
     fn stoop(&mut self, now: f64) {
         let own = &self.role.bot.character.movement;
         let crouching = self.run.pattern.and_then(|pattern| pattern.crouching);
-        let share = crouching.map_or(1.0, |crouching| {
+        let [speed, acceleration] = crouching.map_or([1.0; 2], |crouching| {
             self.stoop.step(&crouching, now, &mut self.chances.stoops);
             if self.stoop.is_down {
-                crouching.speed
+                [crouching.speed, crouching.acceleration]
             } else {
-                1.0
+                [1.0; 2]
             }
         });
-        self.movement.speed = own.speed * share;
+        self.movement.speed = own.speed * speed;
+        self.movement.acceleration = own.acceleration * acceleration;
     }
 
     /// Lives for a frame, and tells whether it is dead then.

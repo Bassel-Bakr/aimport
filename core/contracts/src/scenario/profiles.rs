@@ -1000,6 +1000,8 @@ pub struct Crouching {
     pub held: Held,
     /// Part of its highest speed that it has meanwhile.
     pub speed: f64,
+    /// Part of its acceleration that it has meanwhile.
+    pub acceleration: f64,
     /// Part of its height that it has meanwhile. Its feet stay where they are.
     pub height: f64,
 }
