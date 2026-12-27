@@ -98,7 +98,7 @@ fn ability(dash: &Dash, speed: f64) -> Vec<Pair> {
 }
 
 /// Returns the settings of an ability that only hits use, with a chance that each one does. Its charge
-/// is back by the end of the dash, and so is the reaction.
+/// is back by the end of the dash, and so is the reaction. Without a delay, the game would never use it.
 fn reaction(dash: &Dash, chance: f64) -> Vec<Pair> {
     let ready = format_number(dash.time.max(SHORTEST_TRY));
     vec![
@@ -108,8 +108,8 @@ fn reaction(dash: &Dash, chance: f64) -> Vec<Pair> {
         ("ChargeTimer", ready.clone()),
         ("AIDamageReaction", true.to_string()),
         ("AIDamageReactionIgnoreChance", format_number(1.0 - chance)),
-        ("AIDamageReactionMinDelay", format_number(0.0)),
-        ("AIDamageReactionMaxDelay", format_number(0.0)),
+        ("AIDamageReactionMinDelay", format_number(SHORTEST_TRY)),
+        ("AIDamageReactionMaxDelay", format_number(SHORTEST_TRY)),
         ("AIDamageReactionCooldown", ready),
         ("AIDamageReactionThreshold", format_number(0.0)),
     ]

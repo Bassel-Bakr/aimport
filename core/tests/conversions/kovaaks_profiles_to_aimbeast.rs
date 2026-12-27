@@ -59,7 +59,7 @@ const PLAIN: [(&str, &str); 5] = [
         "[Movement Ability Profile]\n",
         "AbilityDuration=0.1\nMainVelocity=6000\nMainVelocitySetToMovementKeys=true\n\
          LockDirectionForDuration=true\nMainVelocityCanGoVertical=false\nUpVelocity=0\n\
-         EndVelocityFactor=0\nMaxCharges=1\nChargesOnSpawn=0\nChargeTimer=3\n\
+         EndVelocityFactor=0\nMaxCharges=1\nChargesOnSpawn=0\nChargeTimer=2.95\n\
          DelayAfterUse=0\nAIReuseTimer=0.1\nAIUseInCombat=true\nAIUseOutOfCombat=false\n\
          AIUseOnGround=true\nAIUseInAir=true\nAIMinSelfHealth=0\nAIMaxSelfHealth=100\n\
          AIMinTargHealth=0\nAIMaxTargHealth=100\nAIMinTargDist=0\nAIMaxTargDist=1000000\n\
@@ -4098,14 +4098,14 @@ fn assert_turns(files: &Files, effect: &'static str, chance: f32, case: &str) {
             ("EventTriggered_1", text(effect)),
         ];
         files.assert_records("Box - A.bot", &expected);
-        let found = event_chance(files, "EventChance_1");
+        let found = bot_number(files, "EventChance_1");
         assert!((found - chance).abs() < 1e-6, "{found} for {case}");
     }
 }
 
-/// Returns a chance in the records of the common bot.
+/// Returns a number in the records of the common bot.
 #[track_caller]
-fn event_chance(files: &Files, key: &str) -> f32 {
+fn bot_number(files: &Files, key: &str) -> f32 {
     let mut records = files.part("Box - A.bot").records.iter();
     let record = records.find(|record| record.name.to_string() == key);
     match record.expect("the record is there").value {
@@ -4292,7 +4292,7 @@ fn reactions_of_several_profiles_are_mixed() {
         let chance_keys = ["EventChance_1", "EventChance_2"];
         for (index, chance) in chances.iter().enumerate() {
             files.assert_records("Box - A.bot", &[(keys[index], text(effects[index]))]);
-            let found = event_chance(&files, chance_keys[index]);
+            let found = bot_number(&files, chance_keys[index]);
             assert!((found - chance).abs() < 1e-6, "{found} for {other}");
         }
         let found = reasons(&files, "[Bot Profile] A");
@@ -5291,11 +5291,11 @@ fn random_distances_are_not_turned() {
 const DASH: &str = "[Movement Ability Profile] Dash";
 
 /// Converts a bot with abilities, each with a name and its settings. The other settings are for the
-/// bot, its character and its movement profile.
+/// bot, its character and its movement profile. The player clicks for each shot.
 fn convert_dashes([bot, body, dodge]: [&str; 3], abilities: &[(&str, &str)]) -> Files {
     let names = abilities.iter().map(|(name, _)| format!("{name}.abilmov"));
     let names = names.collect::<Vec<_>>().join(";");
-    let sections = with(PROFILES, "A", bot);
+    let sections = with(&with(PROFILES, "Gun", "Category=SemiAuto"), "A", bot);
     let body = format!("AbilityProfileNames={names};;\n{body}");
     let mut sections = with(&with(&sections, "Body", &body), "Dodge", dodge);
     for (name, settings) in abilities {
@@ -5412,8 +5412,8 @@ fn dashes_keep_their_direction() {
 
 /// A bot tries its ability again and again. Each try blocks it for a time, and one at the end of
 /// that time comes too early. With one charge, the next dash comes with the first try after the new
-/// charge. With several, the charges decide how many there are. If the bot only dashes by a chance,
-/// it waits longer at random.
+/// charge. If that comes back exactly at a try, it may take one more try, which is half a block on average. With several, the charges decide
+/// how many there are. If the bot only dashes by a chance, it waits longer at random.
 #[test]
 fn dashes_keep_their_times() {
     let chance = "UseAbilityFrequency=0.5\nUseAbilityFreqMinTime=0.3\nUseAbilityFreqMaxTime=0.5";
@@ -5432,7 +5432,7 @@ fn dashes_keep_their_times() {
         (
             "AbilityUseTimer=1",
             "ChargeTimer=3\nAIReuseTimer=0.01",
-            [3.0, 3.0],
+            [3.5, 3.5],
         ),
         (
             "AbilityUseTimer=0.0001",
@@ -5440,7 +5440,7 @@ fn dashes_keep_their_times() {
             [0.55, 0.55],
         ),
         (chance, "", [3.0, 3.65]),
-        (rare, "ChargeTimer=1\nAIReuseTimer=0.01", [1.0, 5.0 / 3.0]),
+        (rare, "ChargeTimer=1\nAIReuseTimer=0.01", [1.5, 13.0 / 6.0]),
     ] {
         let files = convert_dash([bot, "", ""], ability);
         files.assert_records(
@@ -5596,6 +5596,20 @@ fn dashes_at_hits_become_blinks_at_hits() {
     }
 }
 
+/// While the player holds the button, a delay after each hit makes a bot dash at far fewer of them than its chance says.
+/// So it blinks by the share of the hits that lead to a dash in the game, and the report says that these are others.
+#[test]
+fn held_weapons_make_dashes_at_hits_rare() {
+    let dash = format!("{AT_HITS}\nAIDamageReactionMinDelay=0.1\nAIDamageReactionMaxDelay=0.2");
+    let ability = format!("[Movement Ability Profile]\nName=Dash\n{dash}\n");
+    let sections = with(PROFILES, "Body", "AbilityProfileNames=Dash.abilmov") + &ability;
+    let files = convert("", &with(&sections, "Gun", "TimeBetweenShots=0.01"));
+    let chance = bot_number(&files, "BlinkChance");
+    assert!((0.0..0.1).contains(&chance), "{chance}");
+    let reason = "it dashes as often as before, but at random hits";
+    files.assert_section(DASH, Outcome::Approximated, reason);
+}
+
 /// A push without a duration at a hit lets a floating bot drift until the next push kills it. It
 /// becomes a blink at hits that is just as fast and long, and the health of the push is gone from the
 /// start. Bots that fall, move by themselves or die at the first push do not get it.
@@ -5651,7 +5665,7 @@ fn lost_parts_of_dashes_at_hits_are_reported() {
             "it can dash again at each hit, not only after a pause",
         ),
         (
-            "AIDamageReactionCooldown=1",
+            "DelayAfterUse=1",
             "it can dash again at each hit, not only after a pause",
         ),
         (
@@ -5795,7 +5809,7 @@ fn pushes_up_come_at_the_right_time() {
     let moody = "AbilityUseTimer=0.2\nUseAbilityFrequency=0.5\nUseAbilityFreqMinTime=0.4\n\
                  UseAbilityFreqMaxTime=0.6";
     for (bot, body, ability, interval) in [
-        ("", "", "ChargeTimer=5", [5.0, 5.0]),
+        ("", "", "ChargeTimer=4.95", [5.0, 5.0]),
         ("", "", "ChargeTimer=0.1\nDelayAfterUse=4", [4.2, 4.2]),
         (moody, "", "", [3.0, 3.85]),
         ("", "Gravity=0.1", "", [0.1, 0.1]),
@@ -5897,7 +5911,7 @@ const LEAP: &str = "MainVelocity=400\nAIUseInAir=true\nNegateGravityForDuration=
 const SKEET: &str = "MaxHealth=80";
 
 /// Settings of a push that takes half of the health of such a bot.
-const SKEET_PUSH: &str = "MainVelocity=480\nUpVelocity=640\nAIUseInAir=true\nChargeTimer=2\n\
+const SKEET_PUSH: &str = "MainVelocity=480\nUpVelocity=640\nAIUseInAir=true\nChargeTimer=1.95\n\
                           NegateGravityForDuration=true\nHealthRestore=-40\nChargesOnSpawn=1";
 
 /// Returns the records for how often a bot leaps to each side, if it only leaps to one.
@@ -6046,7 +6060,7 @@ fn leaps_keep_the_only_side() {
 /// A push straight up that also works in the air is an event that does, too.
 #[test]
 fn pushes_up_in_the_air_become_events() {
-    let ability = "AIUseInAir=true\nNegateGravityForDuration=true\nChargeTimer=1";
+    let ability = "AIUseInAir=true\nNegateGravityForDuration=true\nChargeTimer=0.95";
     let files = convert_boost(["", "Gravity=0.1", ""], ability);
     let mut expected = timed_jump(900.0, [1.0, 1.0]);
     expected[2].1 = text("JUMP (IN AIR)");
@@ -6345,7 +6359,7 @@ fn convert_sprint(body: &str, ability: &str) -> Files {
     let body = format!("AbilityProfileNames=Run.abilsprint;;\n{body}");
     let sections = with(PROFILES, "Body", &body);
     let sprint = format!(
-        "[Sprint Ability Profile]\nName=Run\nSpeedModifier=2\nAbilityDuration=0.5\nChargeTimer=1\n\
+        "[Sprint Ability Profile]\nName=Run\nSpeedModifier=2\nAbilityDuration=0.5\nChargeTimer=0.95\n\
          DelayAfterUse=0\nAIReuseTimer=0.01\nAIDamageReaction=false\n{ability}\n"
     );
     convert("", &format!("{sections}{sprint}"))

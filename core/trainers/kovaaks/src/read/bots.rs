@@ -21,7 +21,7 @@ use crate::session::read as sessions;
 use crate::session::teams::{has_enemies, is_mate};
 use crate::spawn::room::free_radius;
 use crate::spawn::{groups, read as slots};
-use crate::weapon::{fuses, gunfire};
+use crate::weapon::{fuses, gunfire, hits};
 use contracts::scenario::profiles::{Bot, Change, Character, Pattern, Renewal, Weapon};
 use contracts::scenario::{BotKind, Bots, Scenario, Sourced};
 use support::settings::{MissingKey, Settings};
@@ -120,7 +120,8 @@ fn bot(
     }
     bot.boost = boosts::read(&abilities, profile, &bot, side);
     let drift = drifts::read(&abilities, profile, &mut bot);
-    bot.dash = drift.or_else(|| dashes::read(abilities, profile, &bot));
+    bot.dash =
+        drift.or_else(|| dashes::read(abilities, profile, &bot, hits::stream(profiles, top)));
     let heals = !invincible.value && heals(&body.value) && shoots(profiles, profile, &body.value);
     let caveats = jetpack_caveats(&bot, &body.value)
         .chain(air_jump_caveat(&bot, &body.value))

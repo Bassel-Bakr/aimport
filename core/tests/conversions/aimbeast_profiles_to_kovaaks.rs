@@ -2401,7 +2401,7 @@ fn blinks_become_dashes() {
         ("LockDirectionForDuration", "true"),
         ("MaxCharges", "1.0"),
         ("ChargesOnSpawn", "0.0"),
-        ("AIReuseTimer", "0.0"),
+        ("AIReuseTimer", "0.001"),
         ("AIUseInCombat", "true"),
         ("AIUseOutOfCombat", "true"),
         ("AIUseOnGround", "true"),
@@ -2566,7 +2566,7 @@ fn ways_after_dashes_are_reported() {
     }
 }
 
-/// A bot that blinks at hits gets an ability that only hits use, at once and by the same chance. Its
+/// A bot that blinks at hits gets an ability that only hits use, almost at once and by the same chance. Its
 /// charge and its reaction are back by the end of the dash.
 #[test]
 fn blinks_at_hits_become_reactions() {
@@ -2581,7 +2581,7 @@ fn blinks_at_hits_become_reactions() {
     new.assert_profile("Movement Ability", "A", &expected);
     let expected = [
         ("AIDamageReactionIgnoreChance", 0.5),
-        ("AIDamageReactionMaxDelay", 0.0),
+        ("AIDamageReactionMaxDelay", 0.01),
         ("AIDamageReactionCooldown", 0.125),
         ("ChargeTimer", 0.125),
         ("ChargesOnSpawn", 1.0),

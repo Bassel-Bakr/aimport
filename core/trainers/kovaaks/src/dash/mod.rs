@@ -2,6 +2,7 @@
 //! (docs/porting-followup.md, C-046, C-047 and C-061).
 
 pub(crate) mod drifts;
+pub(crate) mod hurts;
 pub(crate) mod read;
 pub(crate) mod sprints;
 pub(crate) mod write;

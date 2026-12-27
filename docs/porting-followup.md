@@ -1492,13 +1492,15 @@ no floor below one of its spawn points.
 
 ## C-031: Dashes of bots
 
-**KovaaKs [read in the code of 3.9.10, not run].** Every `AbilityUseTimer` seconds, a bot tries each
+**KovaaKs [the tries run in 3.9.10 and 3.9.16, the rest read].** Every `AbilityUseTimer` seconds, a bot tries each
 ability of its character (`FUN_1411da0c0`), but only while it wants to. It draws that with the chance
 `UseAbilityFrequency`, anew after a random time between `UseAbilityFreqMinTime` and
 `UseAbilityFreqMaxTime` (`FUN_1411daf70`). A try also needs the right health, distance, angle
 (`AIMaxTargFOV`) and a free line to the target, and `AIUseOnGround` or `AIUseInAir`. Then the ability is
 blocked for `AIReuseTimer`, even if it was not ready. It is ready with a charge and if `DelayAfterUse` is
-over since its last use. One charge comes back each `ChargeTimer`.
+over since its last use. One charge comes back each `ChargeTimer`. With `AIReuseTimer=0`, the ability stays blocked after
+its first try, because the timer of the engine ignores a time of 0 (`FUN_1431b3f30`). `core/tests/recorded/c031_tries.tsv` has the
+times between two uses for the settings of all 152 installed scenarios whose bots use a movement ability by themselves.
 
 A movement ability with an `AbilityDuration` sets the speed to `MainVelocity` for that time, along the
 pressed keys, or where the bot looks if it presses none or without `MainVelocitySetToMovementKeys`
@@ -1515,8 +1517,9 @@ With `BlinkOnHit?`, the timer does nothing.
 
 **Conversion.** Way, time and direction stay the same, and the chance is 1. The shortest interval is the
 time until the ability is ready again at a try: a try exactly at the end of a block comes too early, as
-in C-010. The longest one adds twice the mean time that the bot does not want to. For all 57 installed
-timings, the mean is at most 6% off a step by step simulation. Of several dashes, the one that moves the
+in C-010. The longest one adds twice the mean time that the bot does not want to. If the charge is back exactly at a try,
+the lengths of the frames decide whether that is in time, so both add half a block (since 2026-12-27, up to 33 scenarios).
+For all 78 installed settings, the mean is at most 6% off the game's own functions, or that far off the change between 144 and 480 frames per second. Of several dashes, the one that moves the
 bot the farthest over time counts.
 
 **Counts.** 115 scenarios have a target that dashes with a duration and without being hurt, or would if
@@ -1540,7 +1543,8 @@ abilities are not converted.
 **Aimbeast to KovaaKs (2026-12-20).** A blink becomes a dash with the same way, time and direction. Its
 pause has the same shortest and mean time as the interval with its chance. KovaaKs has no directions that
 are drawn by weights, so such a dash follows the movement of the bot. Random ways, random times and an
-uneven speed become their means, and dashes stay level. A bot that only blinks when it is hit does not
+uneven speed become their means, and dashes stay level. Until 2026-12-27, `AIReuseTimer` was 0, so the bot tried its dash only
+once, and never dashed if it had to wait for its first charge. Now it is 0.001 s. A bot that only blinks when it is hit does not
 dash. All of this is in the report. Nothing of it was tried in the game.
 
 ## C-032: Searching the best jetpack for each target
@@ -2511,20 +2515,30 @@ Nothing of it was tried in the game.
 
 ## C-046: Dashes at hits
 
-**KovaaKs [inferred from the files].** With `AIDamageReaction`, a hit makes a bot use an ability, unless
-`AIDamageReactionIgnoreChance` says no. 14 targets in 10 scenarios have a dash that nothing else uses: no use in combat or
-out of it, or `UseAbilityFrequency=0`. Most of them also have no use on the ground or in the air, or may only use it
-closer than 10 cm (Animicro Dash, Amare Micropace). Their authors built the scenarios around these dashes, so hits use
-an ability whatever its limits are. That was not read in the code. Invincible bots dash too (ADJUSTTRACK).
+**KovaaKs [run]** (`FUN_1411cd490`, `FUN_1411f4840`, `core/tests/recorded/c046_reactions.tsv`, the same in 3.9.10 and 3.9.16). With
+`AIDamageReaction`, hits make a bot use an ability:
+- The damage of the hits adds up. `AIDamageReactionResetTimer` after the last hit, it is forgotten.
+- When it reaches `AIDamageReactionThreshold`, it begins anew, and with `AIDamageReactionIgnoreChance` nothing else happens.
+- Otherwise the ability comes after a random time from `AIDamageReactionMinDelay` to `AIDamageReactionMaxDelay`. The next reaction starts
+  that time again. So a bot with a low threshold only dashes in a pause of the hits that is longer than the delay.
+- After the delay, it needs a charge, and `DelayAfterUse` must be over. Its other limits do not count: distance, health, ground or air.
+- **Without any delay, nothing happens at all**, because the timer of the engine ignores a time of 0 (`FUN_1431b3f30`).
+- `AIDamageReactionCooldown` only sets a mark that nothing on this way reads.
+- Hits count before the game checks whether the bot is invincible, so invincible bots dash too (ADJUSTTRACK) [read].
+
+14 targets in 10 scenarios have a dash that nothing else uses: no use in combat or out of it, or `UseAbilityFrequency=0`.
 
 **Aimbeast [confirmed]** (`AB_M_BOT.txt` L1941-1945, L3506-3508). After each hit that does not kill, the bot calls
 `Blink()` if `BlinkOnHit?` is set. That draws `BlinkChance` and blinks, unless a blink is still going on. There is no
 delay and no cooldown, and the timer of the blinks does nothing then.
 
 **Conversion.** A dash that only hits make becomes a blink at hits, with the same way, time and direction, and the
-chance `1 - AIDamageReactionIgnoreChance`. Of several, the longest one counts. The report names a delay above 0.02 s,
-a charge, `DelayAfterUse` or cooldown that is longer than the dash, and a damage threshold. Back to KovaaKs, a blink
-at hits becomes an ability that only hits use, with no delay and a charge and cooldown as long as the dash.
+chance that this has for each hit. If the weapon of the player goes on shooting while the button is held, AimPort plays 200,000 shots, of
+which 60% hit, and the chance becomes the share of the hits with a dash. For other weapons it is
+`1 - AIDamageReactionIgnoreChance`, because nobody knows how fast the player clicks. Of several, the longest one counts.
+The report says that the dashes come at random hits, or names a delay above 0.02 s, a charge or `DelayAfterUse` that is
+longer than the dash, and a damage threshold. Back to KovaaKs, a blink at hits becomes an ability that only hits use, with
+a delay of 0.01 s and a charge as long as the dash. Until 2026-12-27 the delay was 0, so these bots never dashed.
 
 **Counts.** 14 targets in 10 scenarios blink at hits now. A bot that dashes by itself keeps its timed dash, and hits
 still do not make it dash.

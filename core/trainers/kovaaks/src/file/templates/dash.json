@@ -9,7 +9,7 @@
   ["AIUseOutOfCombat", "true"],
   ["AIUseOnGround", "true"],
   ["AIUseInAir", "true"],
-  ["AIReuseTimer", "0.0"],
+  ["AIReuseTimer", "0.001"],
   ["AIMinSelfHealth", "0.0"],
   ["AIMaxSelfHealth", "100.0"],
   ["AIMinTargHealth", "0.0"],

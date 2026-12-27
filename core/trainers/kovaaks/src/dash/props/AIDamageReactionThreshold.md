@@ -3,8 +3,8 @@ label: –
 scenario: none
 unit: –
 depends on: AIDamageReaction
-status: inferred
+status: confirmed
 rules: C-046
 section: Ability
 ---
-The damage that makes the bot use the ability.
+The damage of several hits together that makes the bot use the ability.

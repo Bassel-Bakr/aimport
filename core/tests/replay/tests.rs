@@ -392,7 +392,7 @@ fn with_dash() -> String {
                     MinTargetDistance=0\nMaxTargetDistance=100000\n\
                     [Movement Ability Profile]\nName=Dash\nMainVelocity=6000\n\
                     AbilityDuration=0.1\nMainVelocitySetToMovementKeys=true\nMaxCharges=1\n\
-                    ChargeTimer=3\nDelayAfterUse=0\nAIReuseTimer=0.01\nAIUseInCombat=true\n\
+                    ChargeTimer=2.95\nDelayAfterUse=0\nAIReuseTimer=0.01\nAIUseInCombat=true\n\
                     AIUseOnGround=true\nAIUseInAir=true\n[Map Data]";
     let text = scenario().replace("CharacterProfile=Body", bot);
     let text = text.replace("Name=Body\n", names);

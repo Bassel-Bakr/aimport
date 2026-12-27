@@ -3,7 +3,7 @@ label: –
 scenario: none
 unit: s
 depends on: AIDamageReaction
-status: inferred
+status: confirmed
 rules: C-046
 section: Ability
 ---

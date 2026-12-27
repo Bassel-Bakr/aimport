@@ -6,8 +6,11 @@
 //! which comes back later. All these times start in the moment of a try, so another try at their end
 //! comes too early. A bot that never tries a dash may still make it when a hit hurts it.
 
-use crate::common::ability::{NO_LIMITS, heading, hurts, is_along, is_limited, is_used, pause};
+use crate::common::ability::{
+    NO_LIMITS, Stream, heading, hurts, is_along, is_limited, is_used, pause,
+};
 use crate::dash::drifts::is_drift;
+use crate::dash::hurts::chance;
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{Bot, Dash, Heading, Range};
 use support::settings::Settings;
@@ -23,6 +26,9 @@ const AGAIN: &str = "it can dash again at each hit, not only after a pause";
 
 /// Reason for a bot that needs some damage before it dashes.
 const THRESHOLD: &str = "every hit makes it dash, whatever its damage";
+
+/// Reason for a bot that dashes at some of many hits.
+const AT_RANDOM: &str = "it dashes as often as before, but at random hits";
 
 /// Delay in seconds that nobody notices.
 const FRAME: f64 = 0.02;
@@ -85,6 +91,7 @@ pub(crate) fn read(
     abilities: Vec<Sourced<Settings>>,
     settings: &Settings,
     bot: &Bot,
+    stream: Option<Stream>,
 ) -> Option<Sourced<Dash>> {
     let states = states(bot);
     let (timed, others): (Vec<_>, Vec<_>) = abilities.into_iter().partition(|ability| {
@@ -92,7 +99,7 @@ pub(crate) fn read(
         is_dash(&ability.value, settings) && states.iter().any(works)
     });
     if timed.is_empty() {
-        return read_hit(others, settings, bot);
+        return read_hit(others, settings, bot, stream);
     }
     let dashes = timed.into_iter().map(|ability| {
         let dash = dash(&ability.value, settings, bot.has_direction());
@@ -109,20 +116,23 @@ pub(crate) fn read(
 }
 
 /// Reads the dash of a bot with these settings that only hits make. Of several, it is the longest
-/// one. Hits count even if they do not hurt the bot.
+/// one. Hits count even if they do not hurt the bot. If the player can hold the button, the chance of each hit comes
+/// from many of them.
 fn read_hit(
     abilities: Vec<Sourced<Settings>>,
     settings: &Settings,
     bot: &Bot,
+    stream: Option<Stream>,
 ) -> Option<Sourced<Dash>> {
     let abilities = abilities.into_iter();
     let found = abilities.filter(|ability| is_hit_dash(&ability.value, settings));
     let dashes = found.map(|ability| {
         let ignored = ability.value.number("AIDamageReactionIgnoreChance");
+        let each = 1.0 - ignored.unwrap_or_default();
         let dash = Dash {
             pause: Range::default(),
             waits: false,
-            hits: Some(1.0 - ignored.unwrap_or_default()),
+            hits: Some(stream.map_or(each, |stream| chance(&ability.value, stream))),
             ..dash(&ability.value, settings, bot.has_direction())
         };
         (ability, dash)
@@ -212,13 +222,22 @@ fn try_losses(ability: &Settings, bot: &Bot) -> [(bool, &'static str); 5] {
 
 /// Says what the neutral scenario cannot have of a dash that hits make: its delay, the time until it is ready
 /// again, and the damage that it needs.
-fn reaction_losses(ability: &Settings, dash: Dash) -> [(bool, &'static str); 3] {
+fn reaction_losses(ability: &Settings, dash: Dash) -> [(bool, &'static str); 4] {
     let number = |key| ability.number(key).unwrap_or_default();
-    let keys = ["ChargeTimer", "DelayAfterUse", "AIDamageReactionCooldown"];
+    let each = 1.0 - number("AIDamageReactionIgnoreChance");
+    let is_rare = dash.hits.is_some_and(|chance| chance < each);
+    let keys = ["ChargeTimer", "DelayAfterUse"];
     let ready = keys.map(number).into_iter().fold(0.0, f64::max);
     [
-        (number("AIDamageReactionMaxDelay") > FRAME, DELAYED),
-        (ready > dash.time + FRAME, AGAIN),
-        (number("AIDamageReactionThreshold") > 0.0, THRESHOLD),
+        (is_rare, AT_RANDOM),
+        (
+            number("AIDamageReactionMaxDelay") > FRAME && !is_rare,
+            DELAYED,
+        ),
+        (ready > dash.time + FRAME && !is_rare, AGAIN),
+        (
+            number("AIDamageReactionThreshold") > 0.0 && !is_rare,
+            THRESHOLD,
+        ),
     ]
 }

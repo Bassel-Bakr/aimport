@@ -3,8 +3,8 @@ label: –
 scenario: none
 unit: s
 depends on: AIDamageReaction
-status: inferred
+status: confirmed
 rules: C-046
 section: Ability
 ---
-How long after a hit no other one makes the bot use the ability, in seconds.
+Does nothing in the game: it sets a mark that nothing reads.

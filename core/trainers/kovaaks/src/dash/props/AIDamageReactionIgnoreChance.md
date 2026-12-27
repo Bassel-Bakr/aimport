@@ -3,7 +3,7 @@ label: –
 scenario: bot.dash.hits
 unit: –
 depends on: AIDamageReaction
-status: inferred
+status: confirmed
 rules: C-046
 section: Ability
 ---

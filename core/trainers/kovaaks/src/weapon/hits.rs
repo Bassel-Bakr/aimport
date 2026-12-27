@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::common::ability::Stream;
 use crate::file::kinds::{CHARACTER, WEAPON};
 use crate::file::names::split_names;
 use crate::file::profiles::Profiles;
@@ -67,6 +68,21 @@ pub(crate) fn slowdown(profile: &Settings) -> Option<Slowdown> {
         factor,
         least,
         time,
+    })
+}
+
+/// Returns how the first weapon of the player shoots while the button is held, if it goes on then.
+pub(crate) fn stream(profiles: &Profiles, top: &Settings) -> Option<Stream> {
+    let name = top.text("PlayerProfile");
+    let character = CHARACTER.read(Some(profiles.section(&CHARACTER, name)?));
+    let weapons = split_names(character.text("WeaponProfileNames"));
+    let weapon = WEAPON.read(Some(profiles.section(&WEAPON, weapons.first()?)?));
+    let number = |key| weapon.number(key).unwrap_or_default();
+    let is_held = weapon.text("Category").eq_ignore_ascii_case("FullyAuto");
+    let interval = number("TimeBetweenShots");
+    (is_held && interval > 0.0).then(|| Stream {
+        damage: number("DamagePerShot") * number("ShotsPerClick").max(1.0),
+        interval,
     })
 }
 
