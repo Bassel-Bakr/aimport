@@ -36,6 +36,7 @@ A second weapon to choose comes last of all.
 | Bots that die at the sight of the player have a life time from when they appear (C-054) | 2 |
 | Cooldown of a movement profile becomes a lower weight (C-055) | 1 |
 | Movement rules of other games become a steady acceleration (C-055) | 2 |
+| Bots that fly up a slope at once and then rest at its end fly on through the ceiling (C-073): TSK - Hewchy's VAI 20 MASSIVE Accel and Flick | 2 |
 | Bots that shoot: at once, and always or by a guessed chance of 35% (C-056) | 3 |
 | Explosions that keep a gliding player going become launch pads with a steady speed (C-070) | 2 |
 | Misses that explode at walls end the run or cost points, wherever they go (C-057) | 11 |
@@ -50,9 +51,9 @@ A second weapon to choose comes last of all.
 | Bots of one spawn group come back together, if all bots share the group (C-062) | 3 |
 | Points for distance only count the time at full speed (C-050) | 27 |
 | Points for strafes come while a strafe lasts, and its time only counts at full speed (C-050) | 23 |
-| Paths between two waypoints become a movement to and fro that starts at the lower one (C-051) | 14 |
-| Paths round more waypoints become tracks of launch pads, partly nearer or farther away (C-052) | 3 |
-| Paths round more waypoints that touch a wall become hops along spawn points, 25 times a second (C-051) | 5 |
+| Paths between two waypoints become a movement to and fro that starts at the lower one (C-051) | 11 |
+| Paths round more waypoints become tracks of launch pads, partly nearer or farther away (C-052) | 2 |
+| Paths round more waypoints that touch a wall become hops along spawn points, 25 times a second (C-051) | 6 |
 | Targets that fly at the player grow in their place instead (C-044) | 28 |
 | Turns at walls: bots look for them on their sides, or have the times that they really have (C-039) | 1,063 |
 | Walls that throw bots back in the air only stop them (C-042) | 122 |
