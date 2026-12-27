@@ -36,6 +36,8 @@ pub struct Flying {
     asked: usize,
     /// Where its next height is.
     place: usize,
+    /// Where its direction is: above 0 for up, below for down, and 0 for a rest.
+    direction: usize,
     /// How the rules tell that it has another direction.
     turned: usize,
 }
@@ -58,6 +60,7 @@ impl TryFrom<Program> for Flying {
             lift: program.place("lift")?,
             asked: program.place("asked")?,
             place: program.place("place")?,
+            direction: program.place("direction")?,
             turned: program.tell("turned")?,
             program,
         })
@@ -156,6 +159,11 @@ impl Wings {
         self.memory.set(self.flying.asked, way);
         self.run(self.flying.send, now, dice);
         self.memory.has_told(self.flying.turned)
+    }
+
+    /// Returns the direction that the bot chose: above 0 for up, below for down, and 0 for a rest.
+    pub fn direction(&self) -> f64 {
+        self.memory.get(self.flying.direction)
     }
 
     /// Runs a rule.

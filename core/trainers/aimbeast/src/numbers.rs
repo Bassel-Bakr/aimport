@@ -61,6 +61,8 @@ pub struct All {
     pub play_legs: PlayLegs,
     /// Those of `flight::read`.
     pub flight_read: FlightRead,
+    /// Those of `flight::times`.
+    pub flight_times: FlightTimes,
     /// Those of `flight::write`.
     pub flight_write: FlightWrite,
     /// Those of `jump::air`.
@@ -493,6 +495,34 @@ pub struct FlightRead {
     pub at_once: f64,
     /// Speed at which a flying bot has its whole acceleration if that depends on the speed.
     pub speed_of_whole: f64,
+}
+
+/// The numbers of `flight::times`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FlightTimes {
+    /// In how many of its first places a flying bot is played.
+    pub places: usize,
+    /// How often it is played in each by the rules of the game.
+    pub runs: u64,
+    /// How often it is played in each with each of the times that are tried.
+    pub tries: u64,
+    /// For how many seconds at most.
+    pub seconds: f64,
+    /// Shortest life in seconds of a bot whose room matters. One that dies earlier rarely gets to a floor or a ceiling.
+    pub shortest: f64,
+    /// How many seconds are between two looks at how high it is.
+    pub look: f64,
+    /// Which share of these heights is left out at the lower and at the upper end to say how far apart they are.
+    pub ends: f64,
+    /// Number of ways that are enough to know how it flies.
+    pub fewest: usize,
+    /// Factors for the mean time of its ways that are tried.
+    pub factors: Vec<f64>,
+    /// Halves of the ranges of the times as shares of their mean that are tried.
+    pub spreads: Vec<f64>,
+    /// How much more like the game a flight must be, as a share, until it does not keep the times of the file.
+    pub better: f64,
 }
 
 /// The numbers of `flight::write`.

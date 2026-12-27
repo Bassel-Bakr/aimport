@@ -11,9 +11,12 @@ pub(crate) mod map;
 pub(crate) mod movement;
 pub(crate) mod player;
 
+use crate::AIMBEAST;
 use crate::file::files::{Files, Purpose};
 use crate::file::format;
 use crate::file::format::Value;
+use crate::flight::times;
+use crate::reaction::hits::Hits;
 use crate::read::bots::{ReadBots, Rules, read_all};
 use crate::score::health::apply;
 use crate::score::read::{kills_at_once, multipliers, multiply, points};
@@ -25,7 +28,7 @@ use crate::spawn::read::{BLOCKED, block_caveats, free_box, free_radius, spawn_de
 use crate::weapon::read::{Stances, split_knockback};
 use crate::{path, score};
 use contracts::report::Report;
-use contracts::scenario::profiles::{Player, Range};
+use contracts::scenario::profiles::{Bot, Player, Range};
 use contracts::scenario::{Scenario, Sourced};
 use contracts::trainer::FindFile;
 use support::settings::{Group, MissingKey, Numbers, Settings};
@@ -75,6 +78,20 @@ fn text_of(value: &Value) -> String {
         Value::Structs(array) => format!("{} entries", array.elements.len()),
         Value::Raw(bytes) => format!("{} unknown bytes", bytes.len()),
     }
+}
+
+/// Returns for how many seconds of a flight each bot of a scenario lives at most, if the player hits with each shot of the
+/// first weapon.
+fn lives(scenario: &Scenario) -> Vec<f64> {
+    let most = AIMBEAST.flight_times.seconds;
+    let player = scenario.player.as_ref();
+    let weapon = player.and_then(|player| player.value.weapons.first());
+    let kinds = scenario.bots.value.kinds.iter();
+    let life = |bot: &Sourced<Bot>| {
+        weapon.map(|weapon| Hits::new(&weapon.value, scenario).life(&bot.value, most, 1.0))
+    };
+    let lives = kinds.map(|kind| kind.profile.as_ref().and_then(life).unwrap_or(most));
+    lives.collect()
 }
 
 /// Reads a scenario and the files that it names into the neutral scenario, and reports what
@@ -186,6 +203,10 @@ impl Source<'_> {
         let map = map::read(&scenario.map.value, files);
         let map = map.convert(&needs, self.settings.flag(key));
         scenario.geometry = Some(map.with(&self.settings.sourced((), &[key, BLOCKED])));
+        if files.purpose == Purpose::Conversion {
+            let lives = lives(scenario);
+            times::settle(scenario, &lives, files);
+        }
     }
 
     /// Returns what the player can do. Nobody can aim down sights with a fixed

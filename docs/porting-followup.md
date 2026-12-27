@@ -5181,3 +5181,27 @@ per second, that turns the character around, which nobody can want and AimPort d
 jumps that get as high. Its falls are limited to `TerminalVelocity`, or to its gravity divided by `DragCoefficient` if that is more. The report says if
 the bot is also slower to the sides in KovaaKs while it jumps or falls fast. To KovaaKs, a limit of falls becomes a `TerminalVelocity` that leaves the bot its level speed and its
 jumps, and a `DragCoefficient` from 10 to 30 that holds its gravity if possible.
+
+## C-104: How long a flying bot of Aimbeast really goes one way
+
+**Aimbeast [run]** (docs/app.md, `flight.json`). The times of a flight (`FlyUpMinTime` and so on) are only those after which a bot chooses again:
+
+- As long as it is closer to a floor or a ceiling than `Up Wall Detection Range` or `Down Wall Detection Range`, it goes the other way, whatever it chooses. With 350 cm in a room
+  of 10 m, that is most of the time, so its ways are longer or shorter than the times in its file.
+- Without `FlyAvoidRepeatingDodgeDirections`, it often chooses the same way again, so its ways are twice as long on average.
+
+KovaaKs has no such rules. Until 2026-12-27, AimPort copied the times, so these bots flew too far or too slowly there: that of DeceptiveTrack Main was in 490 cm of its room
+instead of 275 cm, with 66 cm/s instead of 98.
+
+**Conversion.** AimPort plays the flight by the rules of the game in the room where the bot appears, and then in turns with many other times. The bot gets the times with which it flies
+most like in the game, by three numbers: how far its heights are apart, how fast it gets up and down, and how often it turns around. They always differ by at least a tenth to each side, so that nobody
+can learn its rhythm, although a few bots would be even more like the original with a fixed time. What is tried is in `flight_times` of `constants/aimbeast.json`. The times of the file stay if
+
+- they are almost as good, by less than 3%,
+- the bot dies within 10 s if the player always hits, because it rarely gets to a floor or a ceiling then, or
+- there is no map, or the bot only has one direction or too few turns.
+
+**Result [simulated].** In the 116 REVENGE scenarios of Aimbeast, 18 change. All of them together are 94.7% like the original instead of 94.4%, and 92% instead of 89% for the speed up and down. The best are
+ReactiveTrack (83% to 92%), DeceptiveTrack Newcomer (88% to 96%) and SmoothTrack Main (79% to 84%), and none loses more than 3 points.
+
+**Limits, and in the report.** The room is that above and below the first three spawn points, not that of the places to which the bot moves. The bot of KovaaKs always begins with a way up.

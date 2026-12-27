@@ -132,6 +132,19 @@
     "at_once": 10000.0,
     "speed_of_whole": 500.0
   },
+  "flight_times": {
+    "places": 3,
+    "runs": 3,
+    "tries": 12,
+    "seconds": 40.0,
+    "shortest": 10.0,
+    "look": 0.1,
+    "ends": 0.05,
+    "fewest": 24,
+    "factors": [0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.25, 1.4, 1.6, 1.8, 2.0, 2.3],
+    "spreads": [1.0, 0.75, 0.5, 0.25, 0.1],
+    "better": 0.03
+  },
   "flight_write": {
     "air_braking": 1000.0,
     "shortest": 0.001,
