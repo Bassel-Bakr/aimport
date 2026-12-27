@@ -933,7 +933,9 @@ pause is over. So a bot whose ways last 3 to 5 s and whose profile lasts 1 to 5 
   are less than a frame apart, the frame rate can decide which one comes first, in the game too: 3 of the 90 recorded bots differ for that reason.
 - **Playback [run]** (3.9.10 and 3.9.16). The functions of the game and `Actor` got the same settings and the same random numbers: turns, pauses, the
   choice of profiles, their times, deaths and spawns of 12,000 random bots of 20 s, the game with 4,800 frames per second. 11,939 pressed the same
-  keys at the same times in all 473,000 changes. The others are ties of less than a millisecond, and with twice as many frames only half of them are left.
+  keys at the same times in all 473,000 changes. Most others are ties: two things happen in the same frame of the game, and with four times as many frames
+  4 of 4,000 bots differ instead of 14. At least one of these 4 is a real difference: if a profile without a pause begins in the pause of the last one, and
+  the time for the last way ends in that pause too, the game has two times to turn at once and `Own` only one of them.
   This found that a turn right before the end of a profile or before a death got lost. Bots without walls and without a distance only.
 
 Both directions are converted. How much of its time a bot takes a profile is its weight times how long
