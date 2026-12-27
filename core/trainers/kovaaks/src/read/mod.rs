@@ -2,6 +2,7 @@
 //! and section that the neutral scenario has no place for.
 
 pub(crate) mod abilities;
+pub(crate) mod absent;
 pub(crate) mod bots;
 pub(crate) mod characters;
 pub(crate) mod flights;
@@ -29,10 +30,16 @@ use support::settings::{MissingKey, Settings};
 /// Reads a scenario into the neutral scenario, and reports the settings and sections that
 /// the neutral scenario has no place for.
 pub(crate) fn read(document: &Document, file_name: &str) -> Result<(Scenario, Report), MissingKey> {
+    let scale = header::read(document).number("MapScale");
+    let layout = map::read(&document.map, scale.unwrap_or(1.0));
+    let others = absent::leave_out(document, &layout);
+    let document = others.as_ref().unwrap_or(document);
     let profiles = Profiles::new(&document.sections);
     let top = header::read(document);
     let mut scenario = scenario(&profiles, &top, file_name)?;
-    let layout = map::read(&document.map, top.number("MapScale").unwrap_or(1.0));
+    if others.is_some() {
+        scenario.bots = scenario.bots.caveat(absent::ABSENT);
+    }
     let map = layout.convert(&top, &profiles, &scenario.bots.value);
     let paths = layout.paths(&top, &profiles, &scenario.bots.value);
     scenario.geometry = Some(map);

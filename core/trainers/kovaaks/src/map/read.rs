@@ -300,6 +300,11 @@ impl Layout {
         }
     }
 
+    /// Tells whether a character of these teams has a place of its own, or whether there are no places at all.
+    pub(crate) fn has_place(&self, top: &Settings, teams: Teams, character: &str) -> bool {
+        self.bot_places(top, teams, character).1
+    }
+
     /// Returns the indices of some places.
     fn find(&self, is_wanted: impl Fn(&Place) -> bool) -> Vec<usize> {
         let places = self.places.iter().enumerate();
