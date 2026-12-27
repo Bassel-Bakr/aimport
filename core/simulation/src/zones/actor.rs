@@ -410,7 +410,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         };
         let own = &mut self.run.ahead;
         if self.run.tape.is_some() {
-            crossing.lead(self.frame, now, away, own);
+            crossing.lead(now, away, own);
             return;
         }
         if own.rests <= now && own.until < f64::INFINITY {

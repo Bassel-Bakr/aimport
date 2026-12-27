@@ -7,8 +7,38 @@ use crate::heights::dice::Dice;
 use crate::walking::Own;
 use contracts::scenario::profiles::{Half, Pattern, Range, Swing};
 
-/// Number of frames from one look at the distance to the next.
-const CHECK: usize = 3;
+/// Seconds from the look that finds a bot beyond an end of its distance until it chooses its way, and from then until it
+/// looks at that end again.
+const DELAY: f64 = 0.05;
+
+/// How a bot notices that it is beyond one end of its distance.
+#[derive(Debug, Clone, Copy)]
+struct Notice {
+    /// When it looks at that end again.
+    looks: f64,
+    /// When it chooses its way because it was beyond that end.
+    chooses: f64,
+}
+
+impl Notice {
+    /// Notices nothing yet.
+    const NONE: Self = Self {
+        looks: f64::NEG_INFINITY,
+        chooses: f64::INFINITY,
+    };
+
+    /// Tells whether the bot chooses its way now, and whether it is beyond the end decides when it does later.
+    fn chooses(&mut self, now: f64, is_beyond: bool) -> bool {
+        if is_beyond && now >= self.looks {
+            (self.looks, self.chooses) = (f64::INFINITY, now + DELAY);
+        }
+        let chooses = now >= self.chooses;
+        if chooses {
+            (self.looks, self.chooses) = (now + DELAY, f64::INFINITY);
+        }
+        chooses
+    }
+}
 
 /// How a bot keeps its distance if it moves from one end of it to the other.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -52,6 +82,10 @@ pub struct Crossing {
     next: Way,
     /// When the time for its way or its pause is over.
     pub until: f64,
+    /// Whether it was outside of its distance at the last look.
+    is_outside: bool,
+    /// How it notices that it is too close and too far away.
+    notices: [Notice; 2],
     /// The chance for everything.
     dice: Dice,
 }
@@ -67,6 +101,8 @@ impl Crossing {
             way,
             next: way,
             until: draw(time_of(&swing, way), &mut dice),
+            is_outside: false,
+            notices: [Notice::NONE; 2],
             dice,
         }
     }
@@ -77,19 +113,30 @@ impl Crossing {
         self.until = now + draw(time_of(&self.swing, way), &mut self.dice);
     }
 
-    /// Looks at the distance in some frames, and remembers where the bot has to move if it is outside of it. Returns that then.
-    fn look(&mut self, frame: usize, away: f64) -> Option<Way> {
+    /// Looks at the distance, and remembers where the bot has to move if it is outside of it. Returns that then.
+    fn look(&mut self, away: f64) -> Option<Way> {
         let Range { min, max } = self.sweep.ends;
-        let is_outside = frame.is_multiple_of(CHECK) && (away < min || away > max);
+        let is_outside = away < min || away > max;
         let way = is_outside.then_some(if away > max { Way::Ahead } else { Way::Back });
         self.returns = way.or(self.returns);
         way
     }
 
+    /// Tells whether the bot chooses its way because of its distance: some time after it was outside, and as soon as it is back.
+    fn chooses(&mut self, now: f64, away: f64) -> bool {
+        let way = self.look(away);
+        let is_back = self.is_outside && way.is_none();
+        self.is_outside = way.is_some();
+        let [near, far] = &mut self.notices;
+        let near = near.chooses(now, way == Some(Way::Back));
+        let far = far.chooses(now, way == Some(Way::Ahead));
+        is_back || near || far
+    }
+
     /// Leads a bot that repeats a recording. Once it was outside of its distance, it moves from one end to the other without a
     /// pause, wherever its recording leads.
-    pub fn lead(&mut self, frame: usize, now: f64, away: f64, own: &mut Own) {
-        self.look(frame, away);
+    pub fn lead(&mut self, now: f64, away: f64, own: &mut Own) {
+        self.look(away);
         let half = match self.returns {
             None | Some(Way::Level) => return,
             Some(Way::Ahead) => Half::There,
@@ -114,7 +161,7 @@ impl Crossing {
 }
 
 impl Rule for Crossing {
-    fn way(&mut self, frame: usize, now: f64, away: f64) -> Way {
+    fn way(&mut self, _: usize, now: f64, away: f64) -> Way {
         if now >= self.until {
             if self.way == Way::Level {
                 self.go(now, self.next);
@@ -122,7 +169,9 @@ impl Rule for Crossing {
                 self.turn(now, self.returns.unwrap_or(self.way.opposite()));
             }
         }
-        if let Some(way) = self.look(frame, away).filter(|way| *way != self.way) {
+        if self.chooses(now, away)
+            && let Some(way) = self.returns
+        {
             self.turn(now, way);
         }
         self.way

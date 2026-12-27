@@ -18,6 +18,12 @@ const STEP: f64 = 0.01;
 /// How much later a change can be in the table, because nothing looks at the distance at once.
 const LATE: f64 = 0.065;
 
+/// Seconds of a frame in the table about late turns.
+const FRAME: f64 = 1.0 / 480.0;
+
+/// How far a turn may be from the one in that table, which has up to 15 others before it that each come in the next frame.
+const SOON: f64 = 0.03;
+
 /// Returns a time or a distance that is always the same.
 fn always(value: f64) -> Range {
     Range::new(value, value)
@@ -73,7 +79,7 @@ fn recorded_bots_cross_their_distance_like_in_the_game() {
             if let Some((_, name)) = tape.next_if(|(time, _)| *time <= now + STEP) {
                 own.hold(half(name), now);
             }
-            bot.lead(0, now, distance_at(now, &path), &mut own);
+            bot.lead(now, distance_at(now, &path), &mut own);
             let way = own.half(now);
             if found.last().is_none_or(|(_, last)| *last != way) {
                 found.push((now, way));
@@ -150,6 +156,63 @@ fn bots_cross_their_distance_like_in_the_game() {
             Finding::Same
         } else {
             Finding::Different(format!("{found:?}"))
+        }
+    });
+}
+
+/// A bot turns around as late as in the game after it left its distance. It is compared from the first way on that begins after
+/// another one.
+#[test]
+fn bots_turn_around_as_late_as_in_the_game() {
+    Table::read("aimbeast/late_turns").check(&[], 0, |row| {
+        let path = pairs(row.text("distances")).into_iter();
+        let path = path.map(|(time, distance)| (time, distance.parse().expect("it is a distance")));
+        let path: Vec<_> = path.collect();
+        let pause = row.number("time of each pause");
+        let sweep = Sweep {
+            ends: Range::new(
+                row.number("DistanceFromPlayerMin"),
+                row.number("DistanceFromPlayerMax"),
+            ),
+            chance: f64::from(u8::from(pause > 0.0)),
+            pause: always(pause),
+        };
+        let swing = Swing {
+            there: always(0.6),
+            back: always(0.8),
+            ..Swing::default()
+        };
+        let mut wanted = pairs(row.text("changes of its way"));
+        let first = wanted.iter().skip(2).position(|(_, name)| *name != "None");
+        wanted.drain(..first.expect("it moves") + 2);
+        let (start, name) = wanted[0];
+        let mut bot = Crossing::new(sweep, swing, Dice(1));
+        let way = if name == "Back" {
+            Way::Back
+        } else {
+            Way::Ahead
+        };
+        bot.go(start, way);
+        let mut found = vec![(start, way)];
+        for frame in 1..=((9.0 - start) / FRAME) as u32 {
+            let now = start + f64::from(frame) * FRAME;
+            let way = bot.way(0, now, distance_at(now, &path));
+            if found.last().is_some_and(|(_, last)| *last != way) {
+                found.push((now, way));
+            }
+        }
+        let is_same = |((time, way), (other, name)): (&(f64, Way), &(f64, &str))| {
+            let name_of = match way {
+                Way::Ahead => "Forward",
+                Way::Level => "None",
+                Way::Back => "Back",
+            };
+            name_of == *name && (time - other).abs() < SOON
+        };
+        if found.len() == wanted.len() && found.iter().zip(&wanted).all(is_same) {
+            Finding::Same
+        } else {
+            Finding::Different(format!("{found:?} instead of {wanted:?}"))
         }
     });
 }

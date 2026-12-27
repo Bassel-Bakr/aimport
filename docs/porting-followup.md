@@ -1913,6 +1913,13 @@ never rests. A pause by `FB Swap Pause Chance` comes before each turn, also befo
 `kept_distances.tsv` has both for seven ways of the player, and a test compares them with the rule of the
 converter.
 
+The turn comes late. A look that finds the bot beyond an end waits for 0.05 s until the bot chooses its way (offsets 68103 and 68426), and
+the game looks at that end again another 0.05 s later (6865 and 6957). A bot that comes back inside chooses at once (67811). Each choice
+begins the bot's own time anew. So it gets farther out at both ends: 90 random bots are outside for 49% of the time in the game,
+for 43% in the simulation until 0.1.0-beta.9, and for 50% now. `late_turns.tsv` has 24 ways of the player at 480 frames per second, and a
+test compares them. At 144, the turns are the same. Bots with a recording do not wait (C-089). With a `Wall Detection
+Horizontal Force Swap Threshold` of exactly 1, the game does not wait either [read in the code], but no installed bot with a distance has that.
+
 **What the converter does.** Other ends and pauses let the bot move about like in the source. It plays both games
 (`core/physics/src/distances.rs`, 60 frames per second, with the acceleration and friction of the engine), and
 searches for five numbers: both ends, the chance of a pause, and its shortest and longest time. Each search
@@ -1936,7 +1943,7 @@ Longer own times help by another 0.1 to 0.3, so they stay as they are. What the 
   close together, near the place where it starts. One bot went from 73% to 7%.
 - If it is more than five times the distance, the bot rests at the ends. Then the pause matters most: 43%
   without a change, 35% with other ends, and 16% with pauses.
-- A bot that keeps a single distance stays as it is.
+- A bot that keeps a single distance gets pauses, because it would move past it on both sides.
 
 **A trap.** A first version counted every change of direction, so it also counted the trembling, and the search
 found tiny distances in which a bot trembles as often. The numbers looked good (19% to 5%), and the movement was
@@ -1979,8 +1986,8 @@ its speed. A real bot needs longer, because it has to gain speed and gets beyond
 it was there. The same search as above now looks for five numbers of each movement profile, which has a distance of its own in
 KovaaKs: both ends, the shortest and the longest time, and how much longer the time back is. Of 45 scenarios with a distance,
 the speed ahead and back was more than 25% off in 11 and is in 9 now, and the time between turns ahead and back in 19 and is in
-13 now (C-092). The search knows neither walls nor jumps, so bots that jump are still off, such as those of JUMPTRACK V2 INT. Recorded
-movement (C-089) does not go from end to end, and is not searched.
+13 now (C-092). The search knows neither walls nor jumps, so bots that jump are still off, such as those of JUMPTRACK V2 INT. A bot
+with recorded movement goes from end to end too (C-089), and gets the same search.
 
 **Open.** The player stands still here. A bot that floats has its friction and control in the air here, but the search still moves one that jumps as
 on the ground. A bot whose movement
