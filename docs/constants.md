@@ -35,6 +35,12 @@ The folders `kovaaks` and `aimbeast` have the tables of each game:
 
 `numbers.rs` of each crate says what each number means. The files have no comments.
 
+**One number for one meaning.** Where two things could differ, such as the time before and after a turn, up and down, or a floor and a ceiling,
+each has a number of its own, also if both are equal today. So a change of one of them never needs a change of the code.
+
+**Orders are lists.** Where a game does several things in a certain order, such as its looks to each side in a frame, the order is a list of
+names in the JSON files, and the code follows it.
+
 ## What stays in the code
 
 - Maths: a whole turn has 360 degrees, a percentage goes up to 100, and a mean of two values divides by 2.

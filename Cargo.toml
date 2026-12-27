@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "core/constants",
+    "core/logic",
     "core/geometry",
     "core/contracts",
     "core/support",
@@ -40,6 +41,7 @@ undocumented_unsafe_blocks = "deny"
 
 [workspace.dependencies]
 aimport-constants = { path = "core/constants" }
+aimport-logic = { path = "core/logic" }
 aimport-geometry = { path = "core/geometry" }
 aimport-contracts = { path = "core/contracts" }
 aimport-support = { path = "core/support" }

@@ -1,0 +1,143 @@
+//! Tests of the rules in files.
+
+use crate::{Memory, Program};
+use serde_json::{Value, from_value, json};
+
+/// Reads a file with these parts.
+fn read(inputs: Value, state: Value, rules: Value) -> Result<Program, String> {
+    let file = json!({
+        "inputs": inputs,
+        "values": { "two": 2.0 },
+        "state": state,
+        "tells": ["done"],
+        "rules": rules,
+    });
+    from_value(file).map_err(|error| error.to_string())
+}
+
+/// Runs a rule at a moment. Each random number is the next one of a list.
+fn run(program: &Program, name: &str, memory: &mut Memory, now: f64, rolls: &mut Vec<f64>) {
+    let rule = program.rule(name).expect("there is such a rule");
+    program.run(rule, memory, now, &mut || rolls.pop().expect("one is left"));
+}
+
+/// Works out a value, with 5 as `five` and some random numbers, the last one first. It also returns how many were left.
+fn value(text: &str, rolls: &[f64]) -> (f64, usize) {
+    let steps = json!({ "work": [format!("out = {text}")] });
+    let program = read(json!(["five"]), json!({ "out": 0.0 }), steps).expect("it is right");
+    let mut memory = program.memory();
+    memory.set(program.place("five").expect("it is there"), 5.0);
+    let mut rolls = rolls.to_vec();
+    run(&program, "work", &mut memory, 0.0, &mut rolls);
+    let out = program.place("out").expect("it is there");
+    (memory.get(out), rolls.len())
+}
+
+/// Tells why a file with one rule is wrong.
+fn mistake(rules: Value) -> String {
+    read(json!(["five"]), json!({ "out": 0.0 }), rules).expect_err("it is wrong")
+}
+
+/// Values follow the usual order.
+#[test]
+fn values_are_worked_out_in_order() {
+    let sums = [
+        ("1 + two * 3 - 4 / 2", 5.0),
+        ("(1 + two) * 3", 9.0),
+        ("-five + 8 - 1 - 1", 1.0),
+        ("not five < 4 and two == 2", 1.0),
+        ("five > 4 or 1 / 0 > 3", 1.0),
+        ("0 and 1 or 2 >= 3", 0.0),
+        ("clamp(five, 6, 9) + clamp(five, 1, 3)", 9.0),
+        ("toward(five, 0, 2) + toward(five, 5.5, two)", 8.5),
+        ("either(five != 5, 1, sign(-3) * max(4, min(9, 7)))", -7.0),
+        ("floor(sqrt(17)) + abs(-0.5)", 4.5),
+        ("random(3, 3)", 3.0),
+        ("true + false", 1.0),
+    ];
+    for (text, wanted) in sums {
+        assert_eq!(value(text, &[]).0, wanted, "{text}");
+    }
+}
+
+/// A random number is only used up where its value matters.
+#[test]
+fn chances_are_only_drawn_if_they_matter() {
+    assert_eq!(value("five < 4 and chance(1)", &[0.5]), (0.0, 1));
+    assert_eq!(value("five > 4 and chance(0.4)", &[0.5]), (0.0, 0));
+    assert_eq!(value("chance(0)", &[0.5]), (0.0, 1));
+    assert_eq!(
+        value("random(2, 4) + either(1, 0, chance(1))", &[0.25]),
+        (2.5, 0)
+    );
+}
+
+/// Rules run others, wait for their time, and tell what happened.
+#[test]
+fn rules_wait_for_each_other() {
+    let rules = json!({
+        "start": ["go count", { "wait": "two", "then": "end" }, { "wait": "0.5", "then": "count" }],
+        "count": ["out = out + 1"],
+        "end": ["tell done"],
+        "frame": ["wake count end"],
+        "break": ["stop end"],
+    });
+    let program = read(json!([]), json!({ "out": 0.0 }), rules).expect("it is right");
+    let (out, done) = (program.place("out"), program.tell("done"));
+    let [out, done] = [out, done].map(|it| it.expect("it is there"));
+    let mut memory = program.memory();
+    let mut seen = |name: &str, now: f64| {
+        run(&program, name, &mut memory, now, &mut Vec::new());
+        (memory.get(out), memory.has_told(done))
+    };
+    assert_eq!(seen("start", 1.0), (1.0, false));
+    assert_eq!(seen("frame", 1.25), (1.0, false));
+    assert_eq!(seen("frame", 1.5), (2.0, false));
+    assert_eq!(seen("frame", 3.0), (2.0, true));
+    assert_eq!(seen("frame", 4.0), (2.0, false));
+    seen("start", 4.0);
+    seen("break", 4.0);
+    assert_eq!(seen("frame", 9.0), (4.0, false));
+}
+
+/// One of two lists runs.
+#[test]
+fn tests_choose_the_steps() {
+    let test = json!([{ "if": "five > 5", "then": ["out = 1"], "else": ["out = 2"] }]);
+    let program = read(
+        json!(["five"]),
+        json!({ "out": 0.0 }),
+        json!({ "work": test }),
+    );
+    let program = program.expect("it is right");
+    let [five, out] = ["five", "out"].map(|name| program.place(name).expect("it is there"));
+    for (input, wanted) in [(6.0, 1.0), (5.0, 2.0)] {
+        let mut memory = program.memory();
+        memory.set(five, input);
+        run(&program, "work", &mut memory, 0.0, &mut Vec::new());
+        assert_eq!(memory.get(out), wanted);
+    }
+}
+
+/// Mistakes are found when a file is read, with the rule in which they are.
+#[test]
+fn mistakes_are_found_at_the_start() {
+    let one = |step: &str| mistake(json!({ "work": [step] }));
+    assert_eq!(
+        one("out = six"),
+        "rule \"work\": nobody knows \"six\" in \"six\""
+    );
+    assert!(one("five = 6").contains("nothing can change it"));
+    assert!(one("two = 6").contains("nothing can change it"));
+    assert!(one("out = 1 2").contains("goes on after its end"));
+    assert!(one("out = min(1)").contains("a \",\" is missing"));
+    assert!(one("jump").contains("is no step"));
+    assert!(one("tell nothing").contains("is not in \"tells\""));
+    assert!(one("go home").contains("there is no rule \"home\""));
+    assert!(one("go work").contains("runs itself without waiting"));
+    let later = json!({ "a": [{ "if": "1", "then": ["go b"] }], "b": ["go a"] });
+    assert!(mistake(later).contains("runs itself without waiting"));
+    let twice = read(json!(["out"]), json!({ "out": 0.0 }), json!({}));
+    assert!(twice.is_err_and(|error| error.contains("there twice")));
+    mistake(json!({ "work": [{ "if": "1", "than": [] }] }));
+}

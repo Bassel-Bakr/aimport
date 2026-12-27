@@ -118,6 +118,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "aimport-logic"
+version = "0.1.0-beta.9"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "aimport-physics"
 version = "0.1.0-beta.9"
 dependencies = [
@@ -144,8 +152,10 @@ dependencies = [
  "aimport-constants",
  "aimport-contracts",
  "aimport-geometry",
+ "aimport-logic",
  "aimport-physics",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
