@@ -103,6 +103,13 @@ pub const PROFILE: [&str; 21] = [
 ];
 
 impl Walking {
+    /// Returns the value that a name in the rules has at first. A name that they do not have is a mistake in their file.
+    pub fn value(&self, name: &str) -> f64 {
+        let place = self.program.place(name);
+        let place = place.unwrap_or_else(|error| panic!("{error}"));
+        self.program.memory().get(place)
+    }
+
     /// Returns the legs of a bot with these settings, each with its name in the rules. A name that they do not have is a
     /// mistake in their file.
     pub fn legs(&'static self, settings: &[(&str, f64)]) -> Legs {
@@ -116,6 +123,7 @@ impl Walking {
             walking: self,
             memory,
             looked: None,
+            seen: [SIMULATION.zones.endless; 4],
             has_begun: false,
         }
     }
@@ -124,11 +132,13 @@ impl Walking {
 /// From where a bot looks, and which way is ahead of it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Stand {
-    /// The middle of the part of its body that looks.
+    /// The middle of the part of its body that looks, when its body was last moved.
     pub middle: Point,
+    /// How far it has come since then.
+    pub moved: [f64; 2],
     /// The directions ahead and to the right.
     pub front: [[f64; 2]; 2],
-    /// How far its body is from the player.
+    /// How far its body is from the player now.
     pub player: f64,
 }
 
@@ -139,8 +149,10 @@ pub struct Legs {
     walking: &'static Walking,
     /// What these know about it.
     memory: Memory,
-    /// From where it looked for walls.
-    looked: Option<Stand>,
+    /// From where and in which directions it looked for walls.
+    looked: Option<(Point, [[f64; 2]; 2])>,
+    /// How far the walls are from there: to the left, to the right, ahead and back.
+    seen: [f64; 4],
     /// Whether it has taken its first directions.
     has_begun: bool,
 }
@@ -180,11 +192,10 @@ impl Legs {
         [half(-sides), half(ends)]
     }
 
-    /// Looks for walls if it stands or looks in another way than before.
+    /// Tells its rules how far the player and the walls are.
     fn look(&mut self, stand: Stand, obstacles: &Obstacles) {
-        let is_known = self.looked == Some(stand);
         let is = |place: usize| self.memory.get(place) != 0.0;
-        if is_known || is(self.walking.is_blind) {
+        if is(self.walking.is_blind) {
             return;
         }
         let count = if is(self.walking.keeps_distance) {
@@ -192,22 +203,34 @@ impl Legs {
         } else {
             4
         };
-        self.looked = Some(stand);
         self.memory.set(self.walking.player, stand.player);
         let [front, right] = stand.front;
         let opposite = |way: [f64; 2]| way.map(|part| -part);
         let directions = [opposite(right), right, front, opposite(front)];
+        let place = (stand.middle, stand.front);
+        if self.looked != Some(place) {
+            self.looked = Some(place);
+            self.search(stand.middle, &directions[..count], obstacles);
+        }
+        let ways = self.walking.ways.into_iter().zip(self.seen);
+        for ((place, seen), [x, y]) in ways.zip(directions).take(count) {
+            let nearer = x * stand.moved[0] + y * stand.moved[1];
+            self.memory.set(place, (seen - nearer).max(0.0));
+        }
+    }
+
+    /// Looks for walls in some directions.
+    fn search(&mut self, middle: Point, directions: &[[f64; 2]], obstacles: &Obstacles) {
         let mark = self.memory.get(self.walking.mark);
-        for (place, [x, y]) in self.walking.ways.into_iter().zip(directions).take(count) {
-            let way = Point::new(x, y, 0.0);
-            let start = stand.middle + way * mark;
-            let far = if obstacles.contains(start) {
+        for (seen, [x, y]) in self.seen.iter_mut().zip(directions) {
+            let way = Point::new(*x, *y, 0.0);
+            let start = middle + way * mark;
+            *seen = if obstacles.contains(start) {
                 0.0
             } else {
                 let far = obstacles.way(start, way);
                 far.unwrap_or(SIMULATION.zones.endless)
             };
-            self.memory.set(place, far);
         }
     }
 

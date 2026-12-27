@@ -194,6 +194,7 @@ impl Walk {
                 .within([x + ahead * way, y + aside * way], self.radius);
             let stand = Stand {
                 middle: Point::new(place[0], place[1], 0.0),
+                moved: [0.0; 2],
                 front: [[1.0, 0.0], [0.0, 1.0]],
                 player: (self.player - place[0]).hypot(place[1]),
             };

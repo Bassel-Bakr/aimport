@@ -321,7 +321,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         actor.begin(0.0);
         actor.run.settle();
         actor.lower();
-        actor.walk(0.0);
+        actor.walk(0.0, 0.0);
         actor.resize(0.0);
         actor
     }
@@ -674,12 +674,16 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.run.ahead.hold(ends, 0.0);
     }
 
-    /// Walks for a frame of the game by the rules of that.
-    fn walk(&mut self, now: f64) {
+    /// Walks for a frame of the game by the rules of that, some time after its body was last moved. The game moves the body in
+    /// each of its own frames, so this goes on with its speed.
+    fn walk(&mut self, now: f64, since: f64) {
+        let moved = self.run.body.speed.map(|part| part * since);
+        let place = self.run.middle() + Point::new(moved[0], moved[1], 0.0);
         let stand = Stand {
             middle: self.middle(),
+            moved,
             front: self.front(),
-            player: self.away(),
+            player: (self.player - place).length(),
         };
         let Some(legs) = &mut self.legs else { return };
         let obstacles = self.run.traveler.obstacles;
@@ -862,14 +866,15 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
         let body = self.run.middle();
         for step in 1..=SIMULATION.zones_glide.steps {
-            let now = now + step as f64 * glide::frame();
+            let since = step as f64 * glide::frame();
+            let now = now + since;
             if let (Some(glider), Some(perch)) = (&self.manner.glider, &mut self.perch) {
                 let dice = &mut self.chances.acts;
                 let room = perch.room(body);
                 perch.raised += self.glide.step(glider, room, self.movement.speed, dice);
             }
             self.fly(now);
-            self.walk(now);
+            self.walk(now, since);
             let stands = self.run.climb.stands;
             self.hop(now);
             self.finish_acts(now, stands);
