@@ -41,6 +41,7 @@ fn target(acceleration: f64, pause: f64) -> Target {
             ends,
             chance: 0.33,
             pause: always(pause),
+            rests: None,
         },
         own: strafes,
         formula: Times { ends, swing },

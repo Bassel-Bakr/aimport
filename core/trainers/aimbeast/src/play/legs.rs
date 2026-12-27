@@ -17,6 +17,11 @@ pub(crate) fn load() {
     WALK.load();
 }
 
+/// Returns the chances that a bot goes ahead and back after a rest within the distance that it keeps.
+pub(crate) fn goes_on() -> [f64; 2] {
+    ["safe.goes_ahead", "safe.goes_back"].map(|name| WALK.value(name))
+}
+
 /// The directions, with their names in the rules, in a movement profile and for the ranges in which a wall is close.
 const DIRECTIONS: [(&str, &str, &str); 4] = [
     ("left", "Left", SIDES[0]),

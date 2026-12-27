@@ -19,6 +19,7 @@ use crate::movement::read::{
 };
 use crate::movement::recordings::RECORDED;
 use crate::movement::{coupled, freezes, recordings, restarts, speeds, stops, waiting};
+use crate::play::legs::goes_on;
 use crate::score::health;
 use crate::spawn::heights::stays_up;
 use crate::wall::read::WALLS;
@@ -308,7 +309,7 @@ fn pattern(
             let passage = if is_recorded {
                 recorded_passage(&found.value)
             } else {
-                passage(&profile)
+                passage(&profile, goes_on())
             };
             let speed = movement.speed * found.value.mean_speed();
             cross(&mut found.value, passage, distance, speed, factors);

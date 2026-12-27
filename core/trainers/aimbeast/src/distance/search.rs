@@ -205,6 +205,7 @@ impl Target {
             ends: Range::new(course.place(near), course.place(far)),
             chance,
             pause: Range::new(short * mean, long * mean),
+            rests: None,
         }
     }
 

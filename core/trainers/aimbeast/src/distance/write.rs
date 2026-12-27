@@ -51,6 +51,7 @@ impl NewDistance {
             ends: reached(pattern, distance, movement, new_speed, start),
             chance: 0.0,
             pause: Range::default(),
+            rests: None,
         };
         let reason = if pattern.forward.is_some() {
             CROSSES

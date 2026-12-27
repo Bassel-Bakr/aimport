@@ -83,6 +83,7 @@ fn distances_are_judged() {
             ends,
             chance: 0.0,
             pause: Range::default(),
+            rests: None,
         };
         let habit = judge.changed(|_| (), rules, Some(sweep));
         habit.expect("it moves").0[2]
@@ -109,6 +110,7 @@ fn distances_of_long_runs_are_seen() {
         ends: Range::new(1000.0, 1100.0),
         chance: 0.0,
         pause: Range::default(),
+        rests: None,
     };
     let near = judge.changed_distances(|_| (), Some(sweep));
     let near = near.expect("it lives");

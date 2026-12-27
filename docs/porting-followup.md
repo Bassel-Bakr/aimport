@@ -1994,6 +1994,33 @@ for 43% in the simulation until 0.1.0-beta.9, and for 50% now. `late_turns.tsv` 
 test compares them. At 144, the turns are the same. Bots with a recording do not wait (C-089). With a `Wall Detection
 Horizontal Force Swap Threshold` of exactly 1, the game does not wait either [read in the code], but no installed bot with a distance has that.
 
+**Rests [run, 2026-12-27].** All of that is so for a bot that has to take a direction, or that may take the same one twice. With `AvoidRepeatingDodgeDirections` on and `ForcedFB?`
+off, it may also choose to go nowhere (`walk.json`). It is not allowed to take the way that it just came from, because that leads out of its distance, and nothing forces it to take the other one:
+
+- Each time that it chooses, it rests if it moves, and moves on if it rests. It chooses after its own times, as soon as it is back in its distance, and every 0.1 s while it is outside. So it only
+  comes back at about half of its speed.
+- A rest is as long as one of its ways ahead or back. After one within its distance, it goes on to the other end, or rests again with a chance of 1 in 4 (`safe.goes_ahead` and `safe.goes_back` in `walk.json`).
+- Beyond the other end, it turns around at once.
+- Without a weight for ahead and back, it goes on after each rest, because the game still takes the end where it was last for close, and rests before it turns around. Without a time for them, it never
+  goes on, and stays where it came back in.
+
+32 of the 118 movement profiles that keep a distance are like that. Until then, the converter let them go from end to end without a rest. Before the bot is outside of its distance for the first time, it
+still has only its own times in a conversion. `rests.json` has 16 bots of the game's own code, whose distance changes by itself.
+
+**The frame rate matters here [run].** The game chooses every 0.1 s outside of the distance, and as soon as the bot is back. At a low frame rate, both often fall into the same frame, and then the bot stays
+at its far end. A bot of GroundTrack, which keeps 5 to 10 m, played by the game's own code four times for 20 s:
+
+| Frames per second | Nearest 5% | 25% | Half | 75% | 95% |
+|---|---|---|---|---|---|
+| 60 | 7.0 m | 9.8 m | 9.9 m | 10.0 m | 10.0 m |
+| 75 | 5.4 m | 8.7 m | 9.9 m | 10.0 m | 10.1 m |
+| 120 | 4.7 m | 6.3 m | 8.1 m | 9.8 m | 10.8 m |
+| 144 | 4.8 m | 6.2 m | 7.8 m | 9.5 m | 10.6 m |
+| 240 | 4.7 m | 6.3 m | 8.0 m | 9.6 m | 10.6 m |
+| 960 | 4.8 m | 6.3 m | 8.0 m | 9.6 m | 10.6 m |
+
+A conversion gets what the bot does from 120 frames per second on, where the rate no longer matters. KovaaKs has no rests between ahead and back, so its bot moves more evenly between the ends.
+
 **What the converter does.** Other ends and pauses let the bot move about like in the source. It plays both games
 (`core/physics/src/distances.rs`, 60 frames per second, with the acceleration and friction of the engine), and
 searches for five numbers: both ends, the chance of a pause, and its shortest and longest time. Each search

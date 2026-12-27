@@ -68,6 +68,7 @@ There are two kinds, so that rules can be tried without compiling:
 | File | What it tests |
 |---|---|
 | `aimbeast/walks.json` | `aimbeast/walk.json`, with 48 walks of the game's own code |
+| `aimbeast/rests.json` | the rests of bots that keep a distance, with 16 bots of the game's own code (`docs/porting-followup.md`, C-038) |
 
 ## Limits
 

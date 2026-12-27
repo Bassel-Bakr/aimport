@@ -131,6 +131,8 @@ pub struct DistancesCrossing {
     /// Seconds from the look that finds a bot beyond an end of its distance until it chooses its way, and from then until it
     /// looks at that end again.
     pub delay: f64,
+    /// How many seconds early a time counts as over, so that it does not take another frame because of rounding.
+    pub early: f64,
 }
 
 /// The numbers of `heights::body`.

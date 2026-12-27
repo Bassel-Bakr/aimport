@@ -3,15 +3,16 @@
 use super::*;
 use crate::AIMBEAST;
 use crate::distance::write::pauses;
-use contracts::scenario::profiles::{Half, Held, Jumps, Movement, Pattern};
+use contracts::scenario::profiles::{Half, Held, Jumps, Movement, Pattern, Rests};
 use physics::distances::{Rule, Way};
 use physics::heights::dice::Dice;
 use physics::obstacles::Obstacles;
 use physics::pushing::Pushers;
 use physics::walking::Own;
 use physics::walls::Room;
+use serde::Deserialize;
 use simulation::samples::{map, runner};
-use support::recorded::{Finding, Table};
+use support::recorded::{Finding, Table, cases};
 
 /// Seconds between two looks at the distance in the recorded table.
 const STEP: f64 = 0.01;
@@ -24,6 +25,70 @@ const FRAME: f64 = 1.0 / 480.0;
 
 /// How far a turn may be from the one in that table, which has up to 15 others before it that each come in the next frame.
 const SOON: f64 = 0.03;
+
+/// The recorded rests of bots.
+#[derive(Debug, Deserialize)]
+struct Resting {
+    /// How many steps a second has.
+    steps: u32,
+    /// For how many seconds each bot is played.
+    seconds: u32,
+    /// The bots.
+    cases: Vec<Resters>,
+}
+
+/// A bot that rests in its distance.
+#[derive(Debug, Deserialize)]
+struct Resters {
+    /// The ends of its distance.
+    ends: [f64; 2],
+    /// The weight of ahead and of back.
+    weight: f64,
+    /// How long each of its ways and rests takes.
+    time: f64,
+    /// Its distances at some times.
+    distances: Vec<(f64, f64)>,
+    /// What it does from which time on.
+    expected: Vec<(f64, String)>,
+}
+
+impl Resters {
+    /// Returns what it does from which time on by our rule. With a weight, it goes ahead first.
+    fn ways(&self, steps: u32, seconds: u32) -> Vec<(f64, &'static str)> {
+        let turns = self.weight > 0.0;
+        let sweep = Sweep {
+            ends: Range::new(self.ends[0], self.ends[1]),
+            chance: 0.0,
+            pause: always(0.0),
+            rests: Some(Rests {
+                again: [0.0; 2],
+                turns,
+            }),
+        };
+        let swing = Swing {
+            there: always(self.time),
+            back: always(self.time),
+            ..Swing::default()
+        };
+        let mut bot = Crossing::new(sweep, swing, Dice(1));
+        if turns {
+            bot.go(0.0, Way::Ahead);
+        }
+        let mut found = Vec::new();
+        for step in 0..=steps * seconds {
+            let now = f64::from(step) / f64::from(steps);
+            let name = match bot.way(0, now, distance_at(now, &self.distances)) {
+                Way::Ahead => "ahead",
+                Way::Level => "none",
+                Way::Back => "back",
+            };
+            if found.last().is_none_or(|(_, last)| *last != name) {
+                found.push((now, name));
+            }
+        }
+        found
+    }
+}
 
 /// Returns a time or a distance that is always the same.
 fn always(value: f64) -> Range {
@@ -50,7 +115,7 @@ fn pairs(cell: &str) -> Vec<(f64, &str)> {
 fn distance_at(now: f64, path: &[(f64, f64)]) -> f64 {
     let part = path.windows(2).find(|pair| now <= pair[1].0);
     let [(start, from), (end, to)] = part.map_or([path[0]; 2], |pair| [pair[0], pair[1]]);
-    from + (to - from) * ((now - start) / (end - start).max(STEP))
+    from + (to - from) * (now - start) / (end - start).max(STEP)
 }
 
 /// A bot that repeats a recording follows it until it was outside of its distance once, and moves from one end to the other
@@ -68,6 +133,7 @@ fn recorded_bots_cross_their_distance_like_in_the_game() {
             ends: Range::new(ends[0], ends[1]),
             chance: 0.0,
             pause: always(0.0),
+            rests: None,
         };
         let mut tape = pairs(row.text("directions of the recording"))
             .into_iter()
@@ -120,6 +186,7 @@ fn bots_cross_their_distance_like_in_the_game() {
             } else {
                 0.0
             }),
+            rests: None,
         };
         let swing = Swing {
             there: always(0.6),
@@ -177,6 +244,7 @@ fn bots_turn_around_as_late_as_in_the_game() {
             ),
             chance: f64::from(u8::from(pause > 0.0)),
             pause: always(pause),
+            rests: None,
         };
         let swing = Swing {
             there: always(0.6),
@@ -218,6 +286,24 @@ fn bots_turn_around_as_late_as_in_the_game() {
     });
 }
 
+/// A bot that does not have to move rests and goes on at the same times as in the game.
+#[test]
+fn bots_rest_in_their_distance_like_in_the_game() {
+    let Resting {
+        steps,
+        seconds,
+        cases,
+    } = cases("aimbeast/rests");
+    let late = 1.1 / f64::from(steps);
+    for (index, bot) in cases.iter().enumerate() {
+        let found = bot.ways(steps, seconds);
+        let mut pairs = found.iter().zip(&bot.expected);
+        let wrong = pairs.find(|(one, other)| one.1 != other.1 || (one.0 - other.0).abs() > late);
+        assert_eq!(wrong, None, "bot {index}");
+        assert_eq!(found.len(), bot.expected.len(), "bot {index}");
+    }
+}
+
 /// Returns a bot that moves ahead and back for some time, from farther away than its distance.
 fn target(time: f64, effort: Effort) -> Target {
     let time = Range::new(0.5 * time, 1.5 * time);
@@ -249,6 +335,7 @@ fn target(time: f64, effort: Effort) -> Target {
             ends: Range::new(1000.0, 1900.0),
             chance: 0.0,
             pause: always(0.0),
+            rests: None,
         },
         plan: Plan::new(effort).expect("the effort allows a search"),
     }
@@ -315,7 +402,7 @@ fn jumping_bots_are_judged_in_their_room() {
     };
     let pattern = Pattern {
         sideways: swing(1.5, 8.0),
-        forward: swing(1.5, 4.3),
+        forward: swing(1.0, 2.0),
         distance: Some(Range::new(2000.0, 2200.0)),
         jumps: Some(Jumps {
             interval: always(0.05),
@@ -337,6 +424,7 @@ fn jumping_bots_are_judged_in_their_room() {
             ends: Range::new(2000.0, 2200.0),
             chance: 0.0,
             pause: always(0.0),
+            rests: None,
         },
         ..target(1.0, Effort::Usual)
     };

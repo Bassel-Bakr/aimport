@@ -6,7 +6,7 @@ use super::{Rule, Way, draw, first_way, time_of};
 use crate::PHYSICS;
 use crate::heights::dice::Dice;
 use crate::walking::Own;
-use contracts::scenario::profiles::{Half, Pattern, Range, Swing};
+use contracts::scenario::profiles::{Half, Pattern, Range, Rests, Swing};
 
 /// How a bot notices that it is beyond one end of its distance.
 #[derive(Debug, Clone, Copy)]
@@ -26,15 +26,20 @@ impl Notice {
 
     /// Tells whether the bot chooses its way now, and whether it is beyond the end decides when it does later.
     fn chooses(&mut self, now: f64, is_beyond: bool) -> bool {
-        if is_beyond && now >= self.looks {
+        if is_beyond && is_over(now, self.looks) {
             (self.looks, self.chooses) = (f64::INFINITY, now + PHYSICS.distances_crossing.delay);
         }
-        let chooses = now >= self.chooses;
+        let chooses = is_over(now, self.chooses);
         if chooses {
             (self.looks, self.chooses) = (now + PHYSICS.distances_crossing.delay, f64::INFINITY);
         }
         chooses
     }
+}
+
+/// Tells whether a time has come.
+fn is_over(now: f64, time: f64) -> bool {
+    now + PHYSICS.distances_crossing.early >= time
 }
 
 /// How a bot keeps its distance if it moves from one end of it to the other.
@@ -46,6 +51,8 @@ pub struct Sweep {
     pub chance: f64,
     /// The time of such a pause.
     pub pause: Range,
+    /// How it rests on its way, if it does.
+    pub rests: Option<Rests>,
 }
 
 impl Sweep {
@@ -58,6 +65,7 @@ impl Sweep {
             ends,
             chance: passage.chance,
             pause: passage.pause,
+            rests: passage.rests,
         };
         Some((sweep, passage.own))
     }
@@ -77,6 +85,8 @@ pub struct Crossing {
     pub way: Way,
     /// Where it moves after its pause.
     next: Way,
+    /// Whether it rests, until it chooses again.
+    is_resting: bool,
     /// When the time for its way or its pause is over.
     pub until: f64,
     /// Whether it was outside of its distance at the last look.
@@ -88,16 +98,19 @@ pub struct Crossing {
 }
 
 impl Crossing {
-    /// Begins a run.
+    /// Begins a run. A bot that never turns around by itself rests until it is outside of its distance.
     pub fn new(sweep: Sweep, swing: Swing, mut dice: Dice) -> Self {
         let way = first_way(&mut dice);
+        let time = draw(time_of(&swing, way), &mut dice);
+        let is_resting = sweep.rests.is_some_and(|rests| !rests.turns);
         Self {
             sweep,
             swing,
             returns: None,
-            way,
+            way: if is_resting { Way::Level } else { way },
             next: way,
-            until: draw(time_of(&swing, way), &mut dice),
+            is_resting,
+            until: if is_resting { f64::INFINITY } else { time },
             is_outside: false,
             notices: [Notice::NONE; 2],
             dice,
@@ -107,7 +120,35 @@ impl Crossing {
     /// Takes a way, and draws the time for it.
     pub fn go(&mut self, now: f64, way: Way) {
         self.way = way;
+        self.is_resting = false;
         self.until = now + draw(time_of(&self.swing, way), &mut self.dice);
+    }
+
+    /// Rests for as long as a way takes.
+    fn rest(&mut self, now: f64, like: Way) {
+        (self.way, self.is_resting) = (Way::Level, true);
+        self.until = now + draw(time_of(&self.swing, like), &mut self.dice);
+    }
+
+    /// Chooses to go this way, or to rest first.
+    fn choose(&mut self, now: f64, way: Way) {
+        let Some(rests) = self.sweep.rests.filter(|_| self.returns.is_some()) else {
+            return self.turn(now, way);
+        };
+        let [ahead, back] = rests.again;
+        let again = if way == Way::Ahead { ahead } else { back };
+        if self.is_resting {
+            if !self.is_outside && self.dice.roll() < again {
+                self.rest(now, way);
+            } else {
+                self.go(now, way);
+            }
+        } else if self.way == way || !rests.turns {
+            let like = first_way(&mut self.dice);
+            self.rest(now, like);
+        } else {
+            self.turn(now, way);
+        }
     }
 
     /// Looks at the distance, and remembers where the bot has to move if it is outside of it. Returns that then.
@@ -119,15 +160,16 @@ impl Crossing {
         way
     }
 
-    /// Tells whether the bot chooses its way because of its distance: some time after it was outside, and as soon as it is back.
-    fn chooses(&mut self, now: f64, away: f64) -> bool {
+    /// Returns how many times the bot chooses its way because of its distance: some time after it was outside, and as soon as
+    /// it is back. Both can happen at the same moment.
+    fn choices(&mut self, now: f64, away: f64) -> usize {
         let way = self.look(away);
         let is_back = self.is_outside && way.is_none();
         self.is_outside = way.is_some();
         let [near, far] = &mut self.notices;
         let near = near.chooses(now, way == Some(Way::Back));
         let far = far.chooses(now, way == Some(Way::Ahead));
-        is_back || near || far
+        [is_back, near, far].into_iter().filter(|it| *it).count()
     }
 
     /// Leads a bot that repeats a recording. Once it was outside of its distance, it moves from one end to the other without a
@@ -159,17 +201,17 @@ impl Crossing {
 
 impl Rule for Crossing {
     fn way(&mut self, _: usize, now: f64, away: f64) -> Way {
-        if now >= self.until {
-            if self.way == Way::Level {
-                self.go(now, self.next);
-            } else {
-                self.turn(now, self.returns.unwrap_or(self.way.opposite()));
+        for _ in 0..self.choices(now, away) {
+            if let Some(way) = self.returns {
+                self.choose(now, way);
             }
         }
-        if self.chooses(now, away)
-            && let Some(way) = self.returns
-        {
-            self.turn(now, way);
+        if is_over(now, self.until) {
+            if self.way == Way::Level && !self.is_resting {
+                self.go(now, self.next);
+            } else {
+                self.choose(now, self.returns.unwrap_or(self.way.opposite()));
+            }
         }
         self.way
     }

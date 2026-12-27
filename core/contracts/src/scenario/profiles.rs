@@ -627,6 +627,17 @@ pub struct Passage {
     pub chance: f64,
     /// Time of such a pause.
     pub pause: Range,
+    /// How it rests on its way, if it does.
+    pub rests: Option<Rests>,
+}
+
+/// How a bot rests between its ways ahead or back. Each time that it chooses, it rests if it moves, and moves on if it rests.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Rests {
+    /// Chances of another rest after one within its distance, before it moves ahead and before it moves back.
+    pub again: [f64; 2],
+    /// Whether it turns around without a rest when it gets beyond the end to which it moves.
+    pub turns: bool,
 }
 
 impl Pattern {

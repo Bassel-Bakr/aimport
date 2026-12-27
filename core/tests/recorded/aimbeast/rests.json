@@ -1,0 +1,125 @@
+{
+  "about": [
+    "When bots move ahead and back and when they rest, if they keep a distance, avoid the same way twice and do not have to move (`ForcedFB?` is off). The distance changes by itself.",
+    "The game's own code told what is expected: the bytecode of AB_M_BOT in pakchunk102-WindowsNoEditor.pak (sha256 0e01db2cd728e907c42b7c5442aac416a2036be924abb2268c5928fa5ffe01fc), played in steps of 1/960 s.",
+    "Functions: UpdateNextMovementFB (69971) and EnvironmentCheck (67367).",
+    "Each case can be changed, and others added: the test reads this file when it runs. `ends` are those of the distance that the bot keeps, `weight` is that of ahead and of back, `time` is how long each of its ways and rests takes, and `distances` are pairs of a second and the distance then, between which it changes evenly. Those with a weight always go on after a rest, because all random numbers were 0.1.",
+    "The rule is in core/physics/src/distances/crossing.rs (docs/porting-followup.md, C-038)."
+  ],
+  "steps": 960,
+  "seconds": 8,
+  "cases": [
+    {
+      "ends": [500, 1000],
+      "weight": 0,
+      "time": 0.7,
+      "distances": [[0, 750], [1.5, 750], [1.7, 1100], [2, 950], [8, 700]],
+      "expected": [[0.0, "none"], [1.6927, "ahead"], [1.7927, "none"], [1.8927, "ahead"], [1.9, "none"], [2.6, "ahead"], [3.3, "none"], [4.0, "ahead"], [4.7, "none"], [5.4, "ahead"], [6.1, "none"], [6.8, "ahead"], [7.5, "none"]]
+    },
+    {
+      "ends": [500, 1000],
+      "weight": 0,
+      "time": 0.3,
+      "distances": [[0, 750], [1.5, 750], [1.7, 1100], [2, 950], [8, 700]],
+      "expected": [[0.0, "none"], [1.6927, "ahead"], [1.7927, "none"], [1.8927, "ahead"], [1.9, "none"], [2.2, "ahead"], [2.5, "none"], [2.8, "ahead"], [3.1, "none"], [3.4, "ahead"], [3.7, "none"], [4.0, "ahead"], [4.3, "none"], [4.6, "ahead"], [4.9, "none"], [5.2, "ahead"], [5.5, "none"], [5.8, "ahead"], [6.1, "none"], [6.4, "ahead"], [6.7, "none"], [7.0, "ahead"], [7.3, "none"], [7.6, "ahead"], [7.9, "none"]]
+    },
+    {
+      "ends": [500, 1000],
+      "weight": 0,
+      "time": 0.7,
+      "distances": [[0, 750], [1.5, 750], [1.7, 400], [2, 600], [8, 800]],
+      "expected": [[0.0, "none"], [1.6927, "back"], [1.7927, "none"], [1.85, "back"], [1.8927, "none"], [2.5927, "back"], [3.2927, "none"], [3.9927, "back"], [4.6927, "none"], [5.3927, "back"], [6.0927, "none"], [6.7927, "back"], [7.4927, "none"]]
+    },
+    {
+      "ends": [500, 1000],
+      "weight": 0,
+      "time": 0.3,
+      "distances": [[0, 750], [1.5, 750], [1.7, 400], [2, 600], [8, 800]],
+      "expected": [[0.0, "none"], [1.6927, "back"], [1.7927, "none"], [1.85, "back"], [1.8927, "none"], [2.1927, "back"], [2.4927, "none"], [2.7927, "back"], [3.0927, "none"], [3.3927, "back"], [3.6927, "none"], [3.9927, "back"], [4.2927, "none"], [4.5927, "back"], [4.8927, "none"], [5.1927, "back"], [5.4927, "none"], [5.7927, "back"], [6.0927, "none"], [6.3927, "back"], [6.6927, "none"], [6.9927, "back"], [7.2927, "none"], [7.5927, "back"], [7.8927, "none"]]
+    },
+    {
+      "ends": [500, 1000],
+      "weight": 0,
+      "time": 0.7,
+      "distances": [[0, 750], [1, 1100], [1.4, 950], [3, 950], [3.1, 1050], [3.3, 990], [8, 900]],
+      "expected": [[0.0, "none"], [0.7635, "ahead"], [0.8635, "none"], [0.9635, "ahead"], [1.0635, "none"], [1.1635, "ahead"], [1.2635, "none"], [1.2667, "ahead"], [1.9667, "none"], [2.6667, "ahead"], [3.1, "none"], [3.2, "ahead"], [3.2667, "none"], [3.3, "ahead"], [4.0, "none"], [4.7, "ahead"], [5.4, "none"], [6.1, "ahead"], [6.8, "none"], [7.5, "ahead"]]
+    },
+    {
+      "ends": [500, 1000],
+      "weight": 0,
+      "time": 0.3,
+      "distances": [[0, 750], [1, 1100], [1.4, 950], [3, 950], [3.1, 1050], [3.3, 990], [8, 900]],
+      "expected": [[0.0, "none"], [0.7635, "ahead"], [0.8635, "none"], [0.9635, "ahead"], [1.0635, "none"], [1.1635, "ahead"], [1.2635, "none"], [1.2667, "ahead"], [1.5667, "none"], [1.8667, "ahead"], [2.1667, "none"], [2.4667, "ahead"], [2.7667, "none"], [3.0667, "ahead"], [3.1, "none"], [3.2, "ahead"], [3.2667, "none"], [3.3, "ahead"], [3.6, "none"], [3.9, "ahead"], [4.2, "none"], [4.5, "ahead"], [4.8, "none"], [5.1, "ahead"], [5.4, "none"], [5.7, "ahead"], [6.0, "none"], [6.3, "ahead"], [6.6, "none"], [6.9, "ahead"], [7.2, "none"], [7.5, "ahead"], [7.8, "none"]]
+    },
+    {
+      "ends": [500, 1000],
+      "weight": 0,
+      "time": 0.7,
+      "distances": [[0, 750], [1, 1100], [1.5, 900], [4, 450], [4.4, 550], [8, 600]],
+      "expected": [[0.0, "none"], [0.7635, "ahead"], [0.8635, "none"], [0.9635, "ahead"], [1.0635, "none"], [1.1635, "ahead"], [1.25, "none"], [1.2635, "ahead"], [1.9635, "none"], [2.6635, "ahead"], [3.3635, "none"], [3.7719, "back"], [3.8719, "none"], [3.9719, "back"], [4.0719, "none"], [4.1719, "back"], [4.2, "none"], [4.9, "back"], [5.6, "none"], [6.3, "back"], [7.0, "none"], [7.7, "back"]]
+    },
+    {
+      "ends": [500, 1000],
+      "weight": 0,
+      "time": 0.3,
+      "distances": [[0, 750], [1, 1100], [1.5, 900], [4, 450], [4.4, 550], [8, 600]],
+      "expected": [[0.0, "none"], [0.7635, "ahead"], [0.8635, "none"], [0.9635, "ahead"], [1.0635, "none"], [1.1635, "ahead"], [1.25, "none"], [1.2635, "ahead"], [1.5635, "none"], [1.8635, "ahead"], [2.1635, "none"], [2.4635, "ahead"], [2.7635, "none"], [3.0635, "ahead"], [3.3635, "none"], [3.6635, "ahead"], [3.7719, "none"], [3.8719, "back"], [3.9719, "none"], [4.0719, "back"], [4.1719, "none"], [4.2, "back"], [4.5, "none"], [4.8, "back"], [5.1, "none"], [5.4, "back"], [5.7, "none"], [6.0, "back"], [6.3, "none"], [6.6, "back"], [6.9, "none"], [7.2, "back"], [7.5, "none"], [7.8, "back"]]
+    },
+    {
+      "ends": [500, 1000],
+      "weight": 0,
+      "time": 0.7,
+      "distances": [[0, 750], [0.6, 1100], [1, 990], [1.3, 1012], [1.6, 990], [1.9, 1012], [2.2, 980], [8, 800]],
+      "expected": [[0.0, "none"], [0.4781, "ahead"], [0.5781, "none"], [0.6781, "ahead"], [0.7781, "none"], [0.8781, "ahead"], [0.9646, "none"], [0.9781, "ahead"], [1.1854, "none"], [1.2854, "ahead"], [1.3854, "none"], [1.4646, "ahead"], [1.4854, "none"], [1.7854, "ahead"], [1.8854, "none"], [1.9854, "ahead"], [2.0125, "none"], [2.7125, "ahead"], [3.4125, "none"], [4.1125, "ahead"], [4.8125, "none"], [5.5125, "ahead"], [6.2125, "none"], [6.9125, "ahead"], [7.6125, "none"]]
+    },
+    {
+      "ends": [500, 1000],
+      "weight": 0,
+      "time": 0.3,
+      "distances": [[0, 750], [0.6, 1100], [1, 990], [1.3, 1012], [1.6, 990], [1.9, 1012], [2.2, 980], [8, 800]],
+      "expected": [[0.0, "none"], [0.4781, "ahead"], [0.5781, "none"], [0.6781, "ahead"], [0.7781, "none"], [0.8781, "ahead"], [0.9646, "none"], [0.9781, "ahead"], [1.1854, "none"], [1.2854, "ahead"], [1.3854, "none"], [1.4646, "ahead"], [1.4854, "none"], [1.7854, "ahead"], [1.8854, "none"], [1.9854, "ahead"], [2.0125, "none"], [2.3125, "ahead"], [2.6125, "none"], [2.9125, "ahead"], [3.2125, "none"], [3.5125, "ahead"], [3.8125, "none"], [4.1125, "ahead"], [4.4125, "none"], [4.7125, "ahead"], [5.0125, "none"], [5.3125, "ahead"], [5.6125, "none"], [5.9125, "ahead"], [6.2125, "none"], [6.5125, "ahead"], [6.8125, "none"], [7.1125, "ahead"], [7.4125, "none"], [7.7125, "ahead"]]
+    },
+    {
+      "ends": [500, 1000],
+      "weight": 0,
+      "time": 0.7,
+      "distances": [[0, 750], [1, 1050], [3, 1050], [3.2, 900], [5, 450], [5.5, 450], [5.7, 700], [8, 750]],
+      "expected": [[0.0, "none"], [0.8833, "ahead"], [0.9833, "none"], [1.0833, "ahead"], [1.1833, "none"], [1.2833, "ahead"], [1.3833, "none"], [1.4833, "ahead"], [1.5833, "none"], [1.6833, "ahead"], [1.7833, "none"], [1.8833, "ahead"], [1.9833, "none"], [2.0833, "ahead"], [2.1833, "none"], [2.2833, "ahead"], [2.3833, "none"], [2.4833, "ahead"], [2.5833, "none"], [2.6833, "ahead"], [2.7833, "none"], [2.8833, "ahead"], [2.9833, "none"], [3.0667, "ahead"], [3.0833, "none"], [3.7833, "ahead"], [4.4833, "none"], [4.85, "back"], [4.95, "none"], [5.05, "back"], [5.15, "none"], [5.25, "back"], [5.35, "none"], [5.45, "back"], [5.5406, "none"], [5.55, "back"], [6.25, "none"], [6.95, "back"], [7.65, "none"]]
+    },
+    {
+      "ends": [500, 1000],
+      "weight": 0,
+      "time": 0.3,
+      "distances": [[0, 750], [1, 1050], [3, 1050], [3.2, 900], [5, 450], [5.5, 450], [5.7, 700], [8, 750]],
+      "expected": [[0.0, "none"], [0.8833, "ahead"], [0.9833, "none"], [1.0833, "ahead"], [1.1833, "none"], [1.2833, "ahead"], [1.3833, "none"], [1.4833, "ahead"], [1.5833, "none"], [1.6833, "ahead"], [1.7833, "none"], [1.8833, "ahead"], [1.9833, "none"], [2.0833, "ahead"], [2.1833, "none"], [2.2833, "ahead"], [2.3833, "none"], [2.4833, "ahead"], [2.5833, "none"], [2.6833, "ahead"], [2.7833, "none"], [2.8833, "ahead"], [2.9833, "none"], [3.0667, "ahead"], [3.0833, "none"], [3.3833, "ahead"], [3.6833, "none"], [3.9833, "ahead"], [4.2833, "none"], [4.5833, "ahead"], [4.85, "none"], [4.95, "back"], [5.05, "none"], [5.15, "back"], [5.25, "none"], [5.35, "back"], [5.45, "none"], [5.5406, "back"], [5.55, "none"], [5.85, "back"], [6.15, "none"], [6.45, "back"], [6.75, "none"], [7.05, "back"], [7.35, "none"], [7.65, "back"], [7.95, "none"]]
+    },
+    {
+      "ends": [500, 1000],
+      "weight": 1,
+      "time": 0.7,
+      "distances": [[0, 750], [0.6, 1100], [1, 990], [2.5, 450], [2.7, 520], [4, 1020], [4.2, 980], [8, 700]],
+      "expected": [[0.0, "ahead"], [0.4781, "none"], [0.5781, "ahead"], [0.6781, "none"], [0.7781, "ahead"], [0.8781, "none"], [0.9646, "ahead"], [0.9781, "none"], [1.6781, "ahead"], [2.3781, "back"], [2.4104, "none"], [2.5104, "back"], [2.6104, "none"], [2.6437, "back"], [3.3438, "none"], [3.9979, "ahead"], [4.0979, "none"], [4.101, "ahead"], [4.801, "none"], [5.501, "ahead"], [6.201, "none"], [6.901, "ahead"], [7.601, "none"]]
+    },
+    {
+      "ends": [500, 1000],
+      "weight": 1,
+      "time": 0.3,
+      "distances": [[0, 750], [0.6, 1100], [1, 990], [2.5, 450], [2.7, 520], [4, 1020], [4.2, 980], [8, 700]],
+      "expected": [[0.0, "ahead"], [0.3, "back"], [0.4781, "ahead"], [0.5781, "none"], [0.6781, "ahead"], [0.7781, "none"], [0.8781, "ahead"], [0.9646, "none"], [0.9781, "ahead"], [1.2781, "none"], [1.5781, "ahead"], [1.8781, "none"], [2.1781, "ahead"], [2.4104, "back"], [2.5104, "none"], [2.6104, "back"], [2.6437, "none"], [2.9438, "back"], [3.2437, "none"], [3.5438, "back"], [3.8438, "none"], [3.9979, "ahead"], [4.0979, "none"], [4.101, "ahead"], [4.401, "none"], [4.701, "ahead"], [5.001, "none"], [5.301, "ahead"], [5.601, "none"], [5.901, "ahead"], [6.201, "none"], [6.501, "ahead"], [6.801, "none"], [7.101, "ahead"], [7.401, "none"], [7.701, "ahead"]]
+    },
+    {
+      "ends": [500, 1000],
+      "weight": 1,
+      "time": 0.7,
+      "distances": [[0, 750], [0.6, 400], [1, 600], [2.5, 1050], [2.9, 980], [4, 480], [4.5, 480], [4.7, 700], [8, 900]],
+      "expected": [[0.0, "ahead"], [0.4781, "back"], [0.5781, "none"], [0.6781, "back"], [0.7781, "none"], [0.8, "back"], [1.5, "none"], [2.2, "back"], [2.3833, "ahead"], [2.4833, "none"], [2.5833, "ahead"], [2.6833, "none"], [2.7833, "ahead"], [2.7865, "none"], [3.4865, "ahead"], [4.0052, "back"], [4.1052, "none"], [4.2052, "back"], [4.3052, "none"], [4.4052, "back"], [4.5052, "none"], [4.5187, "back"], [5.2188, "none"], [5.9188, "back"], [6.6188, "none"], [7.3187, "back"]]
+    },
+    {
+      "ends": [500, 1000],
+      "weight": 1,
+      "time": 0.3,
+      "distances": [[0, 750], [0.6, 400], [1, 600], [2.5, 1050], [2.9, 980], [4, 480], [4.5, 480], [4.7, 700], [8, 900]],
+      "expected": [[0.0, "ahead"], [0.3, "back"], [0.4781, "none"], [0.5781, "back"], [0.6781, "none"], [0.7781, "back"], [0.8, "none"], [1.1, "back"], [1.4, "none"], [1.7, "back"], [2.0, "none"], [2.3, "back"], [2.3833, "ahead"], [2.4833, "none"], [2.5833, "ahead"], [2.6833, "none"], [2.7833, "ahead"], [2.7865, "none"], [3.0865, "ahead"], [3.3865, "none"], [3.6865, "ahead"], [3.9865, "back"], [4.0052, "none"], [4.1052, "back"], [4.2052, "none"], [4.3052, "back"], [4.4052, "none"], [4.5052, "back"], [4.5187, "none"], [4.8187, "back"], [5.1188, "none"], [5.4188, "back"], [5.7188, "none"], [6.0187, "back"], [6.3187, "none"], [6.6188, "back"], [6.9188, "none"], [7.2188, "back"], [7.5187, "none"], [7.8187, "back"]]
+    }
+  ]
+}

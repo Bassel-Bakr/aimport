@@ -2,7 +2,7 @@
 
 use crate::common::profiles::{PAUSES, avoids_repeating};
 use crate::file::files::Profile;
-use contracts::scenario::profiles::{Passage, Pattern, Range, Swing};
+use contracts::scenario::profiles::{Passage, Pattern, Range, Rests, Swing};
 
 /// Returns the distance that a bot keeps, which it only looks at together with
 /// the walls around it.
@@ -11,8 +11,9 @@ pub(crate) fn distance(bot: &Profile) -> Option<Range> {
     keeps.then(|| bot.range("DistanceFromPlayerMin", "DistanceFromPlayerMax"))
 }
 
-/// Returns how a bot moves from one end of its distance to the other with a movement profile.
-pub(crate) fn passage(profile: &Profile) -> Passage {
+/// Returns how a bot moves from one end of its distance to the other with a movement profile. These are its chances to go
+/// ahead and back after a rest.
+pub(crate) fn passage(profile: &Profile, goes: [f64; 2]) -> Passage {
     let time = |direction: &str| {
         let [min, max] = ["Min", "Max"].map(|end| format!("{direction}{end}Time"));
         profile.range(&min, &max)
@@ -26,6 +27,7 @@ pub(crate) fn passage(profile: &Profile) -> Passage {
         },
         chance: profile.number(chance),
         pause: profile.range(min, max),
+        rests: may_rest(profile).then(|| rests(profile, goes)),
     }
 }
 
@@ -35,18 +37,35 @@ pub(crate) fn recorded_passage(pattern: &Pattern) -> Passage {
         own: pattern.forward.unwrap_or_default(),
         chance: 0.0,
         pause: Range::default(),
+        rests: None,
     }
+}
+
+/// Tells whether a bot that comes back to its distance chooses to go nowhere for some time, because nothing forces it to
+/// take the other direction (docs/porting-followup.md, C-038).
+fn may_rest(profile: &Profile) -> bool {
+    avoids_repeating(profile) && !profile.flag("ForcedFB?")
+}
+
+/// Returns how a bot rests in its distance. Without a weight for ahead and back, it goes away from the end where it was last
+/// after each rest, but only turns around after one.
+fn rests(profile: &Profile, goes: [f64; 2]) -> Rests {
+    let turns = has_any(profile, ["ForwardWeight", "BackWeight"]);
+    Rests {
+        again: goes.map(|chance| if turns { 1.0 - chance } else { 0.0 }),
+        turns,
+    }
+}
+
+/// Tells whether one of two numbers of a movement profile is above 0.
+fn has_any(profile: &Profile, keys: [&str; 2]) -> bool {
+    keys.into_iter().any(|key| profile.number(key) > 0.0)
 }
 
 /// Tells whether a bot that comes back to its distance stops there. It then
 /// chooses to go nowhere, which never ends because it takes no time.
 pub(crate) fn stops_in_its_distance(profile: &Profile) -> bool {
-    let takes_time = |key| profile.number(key) > 0.0;
-    avoids_repeating(profile)
-        && !profile.flag("ForcedFB?")
-        && !["ForwardMaxTime", "BackMaxTime"]
-            .into_iter()
-            .any(takes_time)
+    may_rest(profile) && !has_any(profile, ["ForwardMaxTime", "BackMaxTime"])
 }
 
 /// Lets a bot move from one end of its distance to the other and back, which it
