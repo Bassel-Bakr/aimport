@@ -50,6 +50,7 @@ fn bots_turn_around_at_their_range() {
             growth: None,
             acts: Arc::default(),
             glider: None,
+            hops: None,
             is_raised: false,
         };
         let mut actor = Actor::new(&role, 1, &manners, false, None);

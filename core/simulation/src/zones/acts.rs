@@ -142,7 +142,7 @@ impl Due {
 }
 
 /// Returns after which time a timer ends. One without a time never does.
-fn ending(time: f64) -> f64 {
+pub(super) fn ending(time: f64) -> f64 {
     if time > 0.0 { time } else { f64::INFINITY }
 }
 

@@ -9,6 +9,7 @@ use super::acts::{Act, Acts, Axis, Cue, Done};
 use super::crowd::Blocker;
 use super::glide::{self, Glide, Glider};
 use super::growth::Growth;
+use super::hops::{Hopper, Hops};
 use super::keys::Keys;
 use super::perch::Perch;
 use super::role::Role;
@@ -52,6 +53,8 @@ pub struct Manner<R> {
     pub acts: Arc<[Act]>,
     /// How its target flies one way up or down at a time, if it does.
     pub glider: Option<Glider>,
+    /// How it tries to jump by itself, if it does so without a key.
+    pub hops: Option<Hops>,
     /// Whether it begins on the ground below its target, which stays as far above it.
     pub is_raised: bool,
 }
@@ -209,6 +212,8 @@ pub struct Actor<'a, R> {
     acts: Acts,
     /// The way of its target, if that flies one at a time.
     glide: Glide,
+    /// Its timer for the next try to jump.
+    hopper: Hopper,
     /// Where its target is, if that is not always where its body is.
     perch: Option<Perch>,
     /// Where it moved in the last frame: to the sides, ahead or back, and up or down.
@@ -297,6 +302,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             crossing: None,
             acts,
             glide: Glide::default(),
+            hopper: Hopper::default(),
             perch: None,
             ways: [0.0; 3],
             turned: [None; 2],
@@ -447,6 +453,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             run.until = f64::INFINITY;
         }
         self.adapt(now);
+        self.prepare(now);
     }
 
     /// Goes on with the keys of its last life. In its first one, the first key is that for up.
@@ -603,6 +610,12 @@ impl<'a, R: Rule> Actor<'a, R> {
             *timers = timers.since(time);
         }
         Some(past)
+    }
+
+    /// Begins the time until its next try to jump with its pattern.
+    fn prepare(&mut self, now: f64) {
+        let hops = self.manner.hops.as_ref();
+        self.hopper.begin(hops, now, &mut self.chances.height);
     }
 
     /// Moves like its pattern wants.
@@ -801,7 +814,7 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Does what it is time for until the end of a frame, and lets its target fly meanwhile. The game moves the body before that,
     /// so all this only changes how the body moves in the next frame.
     fn act(&mut self, now: f64) {
-        if self.acts.is_empty() {
+        if self.acts.is_empty() && self.manner.hops.is_none() {
             return;
         }
         let body = self.run.middle();
@@ -812,13 +825,30 @@ impl<'a, R: Rule> Actor<'a, R> {
                 let room = perch.room(body);
                 perch.raised += self.glide.step(glider, room, self.movement.speed, dice);
             }
-            self.finish_acts(now);
+            let stands = self.run.climb.stands;
+            self.hop(now);
+            self.finish_acts(now, stands);
         }
     }
 
-    /// Does what it is time for at a moment.
-    fn finish_acts(&mut self, now: f64) {
-        while let Some(done) = self.acts.next(now, self.run.climb.stands) {
+    /// Jumps if it is time for that.
+    fn hop(&mut self, now: f64) {
+        let Some(hops) = &self.manner.hops else {
+            return;
+        };
+        let Run { climb, heights, .. } = &mut self.run;
+        let above = heights[1] - climb.height;
+        let dice = &mut self.chances.height;
+        if self.hopper.step(hops, climb.stands, above, now, dice) {
+            climb.speed = hops.speed;
+            climb.stands = false;
+            self.acts.hear(Cue::Jump, now);
+        }
+    }
+
+    /// Does what it is time for at a moment at which it stands or not.
+    fn finish_acts(&mut self, now: f64, stands: bool) {
+        while let Some(done) = self.acts.next(now, stands) {
             self.perform(done, now);
         }
     }
@@ -826,7 +856,7 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Does at once what something in this frame let it do.
     fn answer(&mut self, now: f64) {
         if !self.acts.is_empty() {
-            self.finish_acts(now);
+            self.finish_acts(now, self.run.climb.stands);
             self.hurry();
         }
     }
@@ -865,6 +895,7 @@ impl<'a, R: Rule> Actor<'a, R> {
                 climb.speed = speed;
                 climb.stands = false;
             }
+            Done::Push(_) => self.land(now + glide::frame(), now + glide::frame()),
             Done::Glide(way) => {
                 if let Some(glider) = &self.manner.glider {
                     let speed = self.movement.speed;
@@ -1015,6 +1046,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             }
         }
         self.adapt(now);
+        self.prepare(since);
     }
 
     /// Takes the directions of its recorded movement, if it repeats some.
@@ -1110,8 +1142,15 @@ impl<'a, R: Rule> Actor<'a, R> {
             self.acts.hear(Cue::Jump, now);
         }
         if climb.stands && !stands && self.frame > 0 {
-            self.acts.hear(Cue::Land, now);
+            self.land(now, now + PHYSICS.clock.frame);
         }
+    }
+
+    /// Notices at a moment that it has landed, from when on it waits for its next jump.
+    fn land(&mut self, now: f64, since: f64) {
+        self.acts.hear(Cue::Land, now);
+        let hops = self.manner.hops.as_ref();
+        self.hopper.land(hops, since, &mut self.chances.height);
     }
 
     /// Moves up or down.
@@ -1129,7 +1168,8 @@ impl<'a, R: Rule> Actor<'a, R> {
             }
             _ => {}
         }
-        let mut jumps = self.run.pattern.and_then(|it| it.jumps);
+        let keys = self.run.pattern.and_then(|it| it.jumps);
+        let mut jumps = keys.filter(|_| self.manner.hops.is_none());
         if let Height::Lifted(jet) = self.manner.height
             && self.run.pattern.is_some()
         {

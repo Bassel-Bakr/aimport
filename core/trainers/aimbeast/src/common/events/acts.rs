@@ -4,9 +4,6 @@ use crate::common::events::read::Event;
 use crate::file::files::Profile;
 use simulation::zones::acts::{Act, Axis, Cue, Deed};
 
-/// The event that says how fast a bot jumps, and is read as that.
-const JUMP: [&str; 2] = ["ON JUMP", "JUMP"];
-
 /// Tells whether a bot flies up and down by its own times.
 pub(crate) fn has_times(bot: &Profile) -> bool {
     bot.text("Fly System").eq_ignore_ascii_case("V2 (LMP)")
@@ -14,9 +11,6 @@ pub(crate) fn has_times(bot: &Profile) -> bool {
 
 /// Returns what an event of a bot lets it do, if that is played like in the game.
 pub(crate) fn act(event: &Event, bot: &Profile) -> Option<Act> {
-    if event.chance == 1.0 && event.powers_of(JUMP).is_some() {
-        return None;
-    }
     let cue = match event.trigger.as_str() {
         "TIMER" => Cue::Timer(event.interval),
         "ON SPAWN" => Cue::Spawn,
@@ -34,7 +28,7 @@ pub(crate) fn act(event: &Event, bot: &Profile) -> Option<Act> {
     let deed = match event.effect.as_str() {
         "JUMP" => Deed::Push {
             speed: power,
-            in_air: cue == Cue::Jump,
+            in_air: false,
         },
         "JUMP (IN AIR)" => Deed::Push {
             speed: power,

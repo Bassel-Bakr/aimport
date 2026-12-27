@@ -80,14 +80,15 @@ fn events_do_what_their_names_say() {
     assert_eq!(played(["TIMER", "FLY UP/DOWN"], "V2 (LMP)", 1.0), None);
 }
 
-/// A new speed for each jump belongs to how the bot jumps. If it only comes by chance, it is an act of its own.
+/// A new speed for each jump only replaces that of a jump from the ground, whatever its chance is.
 #[test]
-fn sure_speeds_of_jumps_are_no_acts() {
-    let jump = |chance| played(["ON JUMP", "JUMP"], "V1", chance);
-    assert_eq!(jump(1.0), None);
+fn speeds_of_jumps_need_the_ground() {
     let deed = Deed::Push {
         speed: Range::new(1.0, 3.0),
-        in_air: true,
+        in_air: false,
     };
-    assert_eq!(jump(0.5).map(|act| act.deed), Some(deed));
+    for chance in [0.5, 1.0] {
+        let jump = played(["ON JUMP", "JUMP"], "V1", chance);
+        assert_eq!(jump.map(|act| act.deed), Some(deed));
+    }
 }

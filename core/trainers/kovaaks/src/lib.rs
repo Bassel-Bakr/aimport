@@ -180,6 +180,7 @@ impl Trainer for Kovaaks {
                 growth: None,
                 acts: Arc::default(),
                 glider: None,
+                hops: None,
                 is_raised: false,
             }
         };

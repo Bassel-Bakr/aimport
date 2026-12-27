@@ -13,6 +13,7 @@ pub mod growth;
 #[cfg(any(test, feature = "samples"))]
 pub mod habits;
 pub mod hero;
+pub mod hops;
 mod keys;
 mod perch;
 mod reins;

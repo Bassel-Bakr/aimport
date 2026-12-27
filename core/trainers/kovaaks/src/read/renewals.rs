@@ -75,6 +75,7 @@ fn play(row: &Row) -> Keys {
         growth: None,
         acts: Arc::default(),
         glider: None,
+        hops: None,
         is_raised: false,
     };
     let life = row.text("life").parse().unwrap_or(f64::INFINITY);

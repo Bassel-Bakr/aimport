@@ -4,6 +4,7 @@ use super::*;
 use crate::samples::{map, runner};
 use crate::zones::acts::Deed;
 use crate::zones::growth::End;
+use crate::zones::hops::Hops;
 use contracts::scenario::BotKind;
 use contracts::scenario::Sourced;
 use contracts::scenario::map::Map;
@@ -62,6 +63,7 @@ fn observe<T>(
             growth: None,
             acts: Arc::default(),
             glider: None,
+            hops: None,
             is_raised: false,
         };
         change(&mut manner);
@@ -172,6 +174,7 @@ fn turns_come_before_a_death() {
         growth: None,
         acts: Arc::default(),
         glider: None,
+        hops: None,
         is_raised: false,
     };
     let mut actor = Actor::new(&role, 1, &manners, false, None);
@@ -745,6 +748,7 @@ fn kept(finds_late: bool, distance: Range) -> [f64; 2] {
         growth: None,
         acts: Arc::default(),
         glider: None,
+        hops: None,
         is_raised: false,
         turns: Turning::pair(None, 1000.0),
         height: Height::Stopped,
@@ -808,6 +812,7 @@ fn sweeping(chance: f64) -> Vec<f64> {
         growth: None,
         acts: Arc::default(),
         glider: None,
+        hops: None,
         is_raised: false,
         turns: Turning::pair(None, 1000.0),
         height: Height::Stopped,
@@ -943,6 +948,37 @@ fn pushed_bots_fall_or_go_on() {
     let free = height(0.0, 300.0);
     assert!((free - 650.0).abs() < 10.0, "{free}");
     assert!((height(0.0, -300.0) - 50.0).abs() < 1.0);
+}
+
+/// Returns when a bot that tries to jump after a second leaves the ground, if something pushes it all the time.
+fn first_jump(pause: f64, speed: f64) -> Option<f64> {
+    let push = Deed::Push {
+        speed: always(speed),
+        in_air: true,
+    };
+    let change = |manner: &mut Manner<Turning>| {
+        manner.acts = act(Cue::Timer(always(pause)), push);
+        manner.hops = Some(Hops {
+            pause: always(1.0),
+            air_pause: always(1.0),
+            chance: 1.0,
+            speed: 400.0,
+            most: 1,
+            room: f64::NEG_INFINITY,
+            restarts: true,
+        });
+    };
+    let heights = observe(strafer(), &map(&[]), change, 2.5, |actor| actor.middle().z);
+    let frame = heights.iter().position(|height| *height > 60.0)?;
+    Some(frame as f64 * PHYSICS.clock.frame)
+}
+
+/// A push down on the ground counts as a landing, so the bot waits for its next jump anew.
+#[test]
+fn pushes_down_on_the_ground_are_landings() {
+    let usual = first_jump(100.0, -50.0).expect("it jumps");
+    assert!((1.0..1.1).contains(&usual), "{usual}");
+    assert_eq!(first_jump(0.8, -50.0), None);
 }
 
 /// The body of a raised target stands on the ground, and only the target flies. Its distance to the player is that of the

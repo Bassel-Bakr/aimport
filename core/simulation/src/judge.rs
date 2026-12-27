@@ -225,6 +225,7 @@ impl Judge {
             growth: None,
             acts: Arc::default(),
             glider: None,
+            hops: None,
             is_raised: false,
         };
         let runs = runs.map(|run| {

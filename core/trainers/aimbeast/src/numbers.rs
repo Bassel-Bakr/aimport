@@ -496,6 +496,8 @@ pub struct JumpBoosts {
     /// Version of a movement profile from which on it has one time between two tries to jump on the
     /// ground, which starts at each landing, and another one in the air.
     pub two_timers: f64,
+    /// Version from which on the one on the ground is between two ends.
+    pub drawn_timer: f64,
 }
 
 /// The numbers of `jump::jetpack`.

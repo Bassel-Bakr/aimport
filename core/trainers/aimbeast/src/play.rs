@@ -8,14 +8,16 @@ use crate::common::events::acts::{act, has_times};
 use crate::common::lifts::Rhythm;
 use crate::common::looks::HEIGHTS;
 use crate::file::files::{Files, Profile};
-use crate::file::presets::BOT_RECORDS;
-use crate::file::schema::BOT;
+use crate::file::presets::{BOT_RECORDS, MOVEMENT_RECORDS};
+use crate::file::schema::{BOT, MOVEMENT};
+use crate::jump::hops;
 use crate::read::movement::started;
 use crate::spawn::heights::stands_below;
 use crate::wall::looking::Looking;
 use crate::wall::read::ranges;
 use contracts::report::Report;
 use contracts::scenario::Scenario;
+use contracts::scenario::profiles::{Bot, Shape};
 use contracts::scene::{Scene, Show};
 use contracts::trainer::FindFile;
 use physics::distances::crossing::Sweep;
@@ -25,6 +27,7 @@ use simulation::zones::actor::{Height, Looks, Manner};
 use simulation::zones::acts::{Act, Deed};
 use simulation::zones::glide::Glider;
 use simulation::zones::growth::{End, Growth};
+use simulation::zones::hops::Hops;
 
 /// What only the file of a bot tells about it.
 #[derive(Default)]
@@ -39,6 +42,8 @@ struct Own {
     acts: Arc<[Act]>,
     /// How its target flies the ways that these give it.
     glider: Option<Glider>,
+    /// How it tries to jump with each of its movement profiles.
+    hops: BTreeMap<String, Hops>,
     /// Whether it stands on the ground below its target.
     is_raised: bool,
 }
@@ -68,6 +73,7 @@ pub(crate) async fn play(scenario: &Scenario, find_file: FindFile<'_>, show: Sho
                 growth: growth(&file),
                 acts,
                 glider: glides.then(|| glider(&file)),
+                hops: hops(bot, &file, &mut files),
                 is_raised: stands_below(&file),
             };
             (name, own)
@@ -88,6 +94,7 @@ pub(crate) async fn play(scenario: &Scenario, find_file: FindFile<'_>, show: Sho
             growth: own.growth,
             acts: Arc::clone(&own.acts),
             glider: own.glider,
+            hops: pattern.and_then(|pattern| own.hops.get(&pattern.name).copied()),
             is_raised: own.is_raised,
         }
     })
@@ -98,6 +105,25 @@ pub(crate) async fn play(scenario: &Scenario, find_file: FindFile<'_>, show: Sho
 fn acts(bot: &Profile, speed: f64) -> Arc<[Act]> {
     let events = started(bot, speed).events;
     events.iter().filter_map(|event| act(event, bot)).collect()
+}
+
+/// Reads how a bot tries to jump with each of its movement profiles. One with recorded movement does not.
+fn hops(bot: &Bot, file: &Profile, files: &mut Files) -> BTreeMap<String, Hops> {
+    if file
+        .text("MovementProfilesType")
+        .eq_ignore_ascii_case("TDS")
+    {
+        return BTreeMap::new();
+    }
+    let hitbox = &bot.character.hitbox;
+    let is_ball = hitbox.shape == Shape::Sphere;
+    let top = if is_ball { hitbox.radius } else { 0.0 };
+    let names = bot.patterns.iter().map(|pattern| &pattern.value.name);
+    let mut read = |name: &String| {
+        let profile = files.load(&MOVEMENT, &MOVEMENT_RECORDS, name);
+        Some((name.clone(), hops::hops(&profile, file, top)?))
+    };
+    names.filter_map(&mut read).collect()
 }
 
 /// Reads how the target of a bot flies the ways that its events give it.

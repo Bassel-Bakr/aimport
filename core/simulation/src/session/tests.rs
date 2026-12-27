@@ -126,6 +126,7 @@ fn play_in(scenario: &Scenario, turns: &[Turn]) -> Vec<Moment> {
         growth: None,
         acts: Arc::default(),
         glider: None,
+        hops: None,
         is_raised: false,
     });
     finish(run).expect("no turn has to wait");

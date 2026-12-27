@@ -133,7 +133,8 @@
     "with_jetpack": 0.95
   },
   "jump_boosts": {
-    "two_timers": 2.2
+    "two_timers": 2.2,
+    "drawn_timer": 2.1
   },
   "jump_jetpack": {
     "always": 1000,

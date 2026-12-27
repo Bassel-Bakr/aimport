@@ -251,7 +251,8 @@ In the pictures, each of them comes like in the game **[read in the code]**. A c
   by a wall comes 0.2 s later at the earliest. The event of a change comes before the bot takes its new direction, so a switch
   that answers a change only undoes it, and is no change itself.
 - **`JUMP` and `JUMP (IN AIR)`** give the bot a new speed up or down instead of its own. The first one only works on the ground. Without gravity,
-  the bot keeps that speed until a floor, a ceiling or the next event. On a floor, it walks.
+  the bot keeps that speed until a floor, a ceiling or the next event. On a floor, it walks. A speed down on the ground takes the bot off it
+  for a single frame, so it lands again: that starts `ON LANDED`, and the timer of its jumps begins anew.
 - **`FLY UP/DOWN`** (`Fly System` = `V1`) moves the target of the bot by a way, while its body stays below. The way takes as long as
   `FlyMovementSpeed` needs for it, or the own speed of the bot with `FlyIndipendedSpeed?`, and `FlyInterpType` says how evenly it goes:
   `SMOOTH 1` and `SMOOTH 2`, which also stands for an empty name, begin and end slowly, and all others are `LINEAR`. A way shorter than
@@ -263,6 +264,18 @@ In the pictures, each of them comes like in the game **[read in the code]**. A c
   for its flight by its own times. **`FREEZE`** takes the speed away for a time, and then the bot has its own speed again.
 - **`SWITCH DIRECTION (L/R)` and `(F/B)`** let the bot take the opposite direction at once, with a new time for it. With movement
   profiles, a switch away from a direction does nothing within 0.05 s after the last one away from the same direction.
+
+**Jumps of a bot (Aimbeast) [read in the code]** (`AB_M_BOT.txt` 24791–25141, 85732–86070, 96764, 105935). A movement profile with `CanJump?`
+has a timer for its jumps. The pictures play it like the game, and only a conversion needs keys for it (C-011, C-023).
+
+- **When.** At the end of the timer, the bot tries to jump with `JumpChance`. That fails if the ceiling is closer to the middle of its target than
+  `MinJumpCeilingClearance`, if the bot is in the air without a jump before, or if it has no jump left of its `JumpMaxCount`. After a
+  try that fails, the timer begins anew at once, and after a jump one frame later.
+- **How long.** From `JumpTimer` to `JumpTimerMax`, which only counts from `GameVersion` 2.1 of the profile on. From 2.2 on, the time after a
+  jump is from `InAirJumpTimer` to `InAirJumpTimerMax` until the bot lands, and landing begins the timer anew.
+- **Changes of the movement profile** begin the timer anew too, also if the new profile is the same one. So the first try comes after a whole time.
+- **`ON JUMP`** comes at the try, while the bot still stands. So an event `JUMP` replaces the speed of a jump from the ground, but not of one
+  in the air.
 
 - **Raised targets.** The body of a bot whose target is above the ground (`KeepSpawnHeightFromGround?` or a height without
   `SpawnInAir?`) falls and walks like any other one if it has gravity. Its distance to the player and the bots that it blocks count from the

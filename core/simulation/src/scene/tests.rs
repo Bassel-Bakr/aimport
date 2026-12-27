@@ -54,6 +54,7 @@ fn watch(scenario: &Scenario, time: f64, life: Option<f64>) -> Scene {
         growth: None,
         acts: Arc::default(),
         glider: None,
+        hops: None,
         is_raised: false,
     });
     session::finish(run).expect("nobody plays it")
