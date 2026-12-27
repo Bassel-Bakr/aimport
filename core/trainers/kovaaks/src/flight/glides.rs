@@ -268,7 +268,7 @@ impl Shot<'_> {
         } else if self.far < self.wall {
             return None;
         } else if off.length() < self.from.reach {
-            off.unit()
+            Point::new(off.x, off.y, 0.0).unit()
         } else {
             Point::default()
         };
