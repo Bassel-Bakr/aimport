@@ -22,6 +22,7 @@ struct Cli {
 
 /// Shows the app until its window is closed.
 fn main() -> ExitCode {
+    convert::load(desktop::CONSTANTS);
     let shown = desktop::app::show(Cli::parse().steam.as_deref());
     shown.map_or(ExitCode::FAILURE, |()| ExitCode::SUCCESS)
 }

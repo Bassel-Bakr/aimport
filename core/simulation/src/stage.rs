@@ -7,12 +7,10 @@ use crate::zones::crowd::Blocker;
 use crate::zones::role::Role;
 use contracts::scenario::{Bots, Order};
 use geometry::space::Point;
-use physics::distances::SPREAD;
+use physics::PHYSICS;
+
 use physics::heights::dice::Dice;
 use physics::walls::Rule;
-
-/// Number of places that are tried for a bot until one is free.
-const TRIES: u64 = 30;
 
 /// Returns a place as numbers with one digit after the point.
 pub fn numbers(point: Point) -> [f32; 3] {
@@ -134,7 +132,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         seed: u64,
         can_wait: bool,
     ) -> Self {
-        let mut all = Dice(seed.wrapping_mul(SPREAD));
+        let mut all = Dice(seed.wrapping_mul(PHYSICS.distances.spread));
         let mut next = || all.roll().to_bits();
         let count = if bots.kinds.is_empty() {
             0

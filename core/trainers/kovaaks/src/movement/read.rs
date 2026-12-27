@@ -3,11 +3,12 @@
 #[cfg(test)]
 mod tests;
 
-use crate::common::engine::{BRAKING, PULL};
+use crate::common::engine::{BRAKING, pull};
 use crate::movement::rules;
 use crate::movement::slopes::STEEPEST_SLOPE;
+use contracts::SCENARIO;
 use contracts::scenario::Sourced;
-use contracts::scenario::map::GRAVITY;
+
 use contracts::scenario::profiles::{
     AirJumps, Bot, Directions, Flight, Jetpack, Movement, Pattern, Range,
 };
@@ -65,7 +66,7 @@ pub(crate) fn read(profile: &Settings) -> Movement {
             number("AerialFriction")
         },
         keeps_direction: false,
-        gravity: number("Gravity") * PULL,
+        gravity: number("Gravity") * pull(),
         jump_speed,
         air_jumps: Some(air_jumps).filter(|air| air.count > 0 && jump_speed.max > 0.0),
         keeps_jumping: profile.flag("CanPogoJump"),
@@ -143,7 +144,7 @@ fn own_flight(profile: &Settings) -> Flight {
     let number = |key| profile.number(key).unwrap_or_default();
     let has_friction = profile.flag("UseAerialVerticalFriction");
     let pull = if has_friction {
-        number("Gravity") * PULL * GRAVITY
+        number("Gravity") * pull() * SCENARIO.map.gravity
     } else {
         0.0
     };

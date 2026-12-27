@@ -2,10 +2,11 @@
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
+use crate::PHYSICS;
 use std::borrow::Borrow;
 
-use super::{GRACE, LOOK, ROUNDED, ROUNDING, SOONEST, Walker};
-use crate::distances::{FRAME, draw};
+use super::Walker;
+use crate::distances::draw;
 use crate::heights::dice::Dice;
 use crate::obstacles::Outline;
 use crate::walking::{Body, Own, dot, moved, way_to};
@@ -152,9 +153,10 @@ impl Turning {
             return view.leads_away.is_some_and(|away| away < 0.0);
         };
         let limit = share * self.speed;
-        let is_whole = share >= 1.0 && view.speed <= limit * (1.0 + ROUNDING);
+        let is_whole = share >= 1.0 && view.speed <= limit * (1.0 + PHYSICS.walls.rounding);
         view.now >= self.grace
-            && (view.speed < limit * (1.0 - ROUNDING) || (is_whole && dice.roll() < ROUNDED))
+            && (view.speed < limit * (1.0 - PHYSICS.walls.rounding)
+                || (is_whole && dice.roll() < PHYSICS.walls.rounded))
     }
 
     /// Tells whether being slow makes it turn around, and not only a wall.
@@ -167,7 +169,7 @@ impl Turning {
     fn settle(&mut self, from: f64, dice: &mut Dice) {
         self.pending = f64::INFINITY;
         if self.looks() {
-            self.grace = from + GRACE + LOOK * dice.roll();
+            self.grace = from + PHYSICS.walls.grace + PHYSICS.walls.look * dice.roll();
         }
     }
 
@@ -198,13 +200,13 @@ impl Rule for Turning {
 
     fn turn(&mut self, view: &View<impl Borrow<Outline>>, dice: &mut Dice) -> Option<(Side, f64)> {
         if self.looks() && self.grace == f64::NEG_INFINITY {
-            self.grace = view.now + LOOK * dice.roll();
+            self.grace = view.now + PHYSICS.walls.look * dice.roll();
         }
         if self.pending == f64::INFINITY && self.is_stopped(view, dice) {
             let delay = self.walls.map_or(Range::default(), |walls| walls.delay);
-            let looked = self.grace.max(view.now - FRAME);
+            let looked = self.grace.max(view.now - PHYSICS.clock.frame);
             let noticed = if self.looks() { looked } else { view.now };
-            self.pending = noticed + draw(delay, dice).max(SOONEST);
+            self.pending = noticed + draw(delay, dice).max(PHYSICS.walls.soonest);
         }
         self.rest(view, dice);
         if view.now < self.pending {
@@ -215,7 +217,7 @@ impl Rule for Turning {
         } else {
             view.side.opposite()
         };
-        let since = self.pending.max(view.now - FRAME);
+        let since = self.pending.max(view.now - PHYSICS.clock.frame);
         self.settle(since, dice);
         Some((side, since))
     }
@@ -249,7 +251,7 @@ pub fn end_time<R: Rule>(own: &mut Own, rule: &mut R, now: f64, dice: &mut Dice)
         return;
     }
     let turns = rule.allows(Side::of(own).opposite());
-    let since = own.until.max(now - FRAME);
+    let since = own.until.max(now - PHYSICS.clock.frame);
     if turns {
         own.next(since, dice);
     } else {

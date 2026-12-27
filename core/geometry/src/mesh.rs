@@ -3,13 +3,7 @@
 
 use super::solid::{Shape, Solid, Surface};
 use super::space::{Point, Rotation, bounds};
-
-/// Smallest length of a solid in centimetres. Some blocks are flat.
-const THINNEST: f64 = 1.0;
-
-/// Largest difference between two corners that count as the same, as a share of
-/// the length of a shape.
-const NEAR: f64 = 1e-3;
+use crate::GEOMETRY;
 
 /// A direction of a mesh.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -143,7 +137,11 @@ impl Part {
             shape: self.shape.clone(),
             position: block.position + block.rotation.apply(middle.scaled(block.scale)),
             rotation: block.rotation.after(self.turn()),
-            size: Point::from(lengths.axes().map(|length| length.max(THINNEST))),
+            size: Point::from(
+                lengths
+                    .axes()
+                    .map(|length| length.max(GEOMETRY.mesh.thinnest)),
+            ),
             surface,
         }
     }
@@ -191,7 +189,7 @@ fn is_same(one: &Shape, other: &Shape, turn: Rotation) -> bool {
     };
     let is_in = |corner: Point, corners: &[Point]| {
         let mut corners = corners.iter();
-        corners.any(|other| (*other - corner).length() < NEAR)
+        corners.any(|other| (*other - corner).length() < GEOMETRY.mesh.near)
     };
     let back = turn.inverse();
     one.iter().all(|corner| is_in(turn.apply(*corner), other))

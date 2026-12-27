@@ -4,11 +4,9 @@ use super::Course;
 use super::perfect::{self, End};
 use super::run::points;
 use super::table::clicks;
+use crate::SIMULATION;
 use contracts::scenario::Scenario;
 use contracts::score::{Fact, FactKind};
-
-/// Share of a run without any bot from which on the targets limit it.
-const IDLE: f64 = 0.005;
 
 /// Writes a number with at most two digits after the point.
 pub(super) fn plain(value: f64) -> String {
@@ -105,7 +103,7 @@ fn weapon(course: &Course) -> String {
 /// Says whether there is always a bot.
 fn targets(course: &Course) -> Fact {
     let share = course.feat.idle / course.feat.time.max(f64::EPSILON);
-    if share > IDLE {
+    if share > SIMULATION.score_words.idle {
         let percent = plain((share * 100.0).round().max(1.0));
         let text = format!("The targets set it too: for {percent}% of the time, there is none.");
         fact(FactKind::Limit, text)

@@ -4,26 +4,9 @@ use super::Course;
 use super::perfect::{self, Aim, End, Feat};
 use super::run::{Run, points};
 use super::words::plain;
+use crate::SIMULATION;
 use contracts::scenario::Scenario;
 use contracts::score::{Row, Style, Table};
-
-/// Real seconds of a run that has no end.
-const MINUTE: f64 = 60.0;
-
-/// How much faster than the best run another one may shoot, because the last shot of a run needs no time.
-const ROOM: f64 = 1.02;
-
-/// The accuracy that tells how much misses cost.
-const LESS: f64 = 0.8;
-
-/// Usual kills in a second.
-const RATES: [f64; 4] = [1.0, 1.5, 2.0, 2.5];
-
-/// Accuracies of somebody who clicks, in percent.
-const CLICKS: [f64; 4] = [100.0, 90.0, 80.0, 70.0];
-
-/// Accuracies of somebody who tracks, in percent.
-const TRACKS: [f64; 6] = [100.0, 90.0, 80.0, 70.0, 60.0, 50.0];
 
 /// Returns what runs give.
 pub(super) fn table(course: &Course) -> Table {
@@ -75,7 +58,7 @@ fn kept(course: &Course) -> f64 {
         }
     };
     let whole = points(1.0).filter(|whole| *whole > 0.0);
-    let part = whole.and_then(|whole| Some(points(LESS)? / whole));
+    let part = whole.and_then(|whole| Some(points(SIMULATION.score_table.less)? / whole));
     part.unwrap_or(1.0).clamp(0.0, 1.0)
 }
 
@@ -89,7 +72,11 @@ fn by_aim(course: &Course, aim: Aim, accuracy: f64) -> Option<f64> {
 /// Returns the real seconds of a run, as if one without an end took a minute.
 fn time(course: &Course) -> f64 {
     let time = perfect::length(course.scenario) / course.speed;
-    if time.is_finite() { time } else { MINUTE }
+    if time.is_finite() {
+        time
+    } else {
+        SIMULATION.score_table.minute
+    }
 }
 
 /// Returns the kills in a second of the best run.
@@ -100,8 +87,8 @@ pub(super) fn highest(course: &Course) -> f64 {
 /// Returns the kills in a second for the rows.
 fn rates(course: &Course) -> [f64; 4] {
     let highest = highest(course);
-    if highest >= RATES[3] {
-        RATES
+    if highest >= SIMULATION.score_table.rates[3] {
+        SIMULATION.score_table.rates
     } else {
         [1.0, 2.0, 3.0, 4.0].map(|quarters| highest * quarters / 4.0)
     }
@@ -110,7 +97,10 @@ fn rates(course: &Course) -> [f64; 4] {
 /// Returns what runs give by the kills in a second and by the accuracy.
 fn by_kills(course: &Course) -> Table {
     let rows = rates(course).map(|rate| {
-        let runs = CLICKS.map(|percent| steady(course, rate, percent / 100.0));
+        let runs = SIMULATION
+            .score_table
+            .clicks
+            .map(|percent| steady(course, rate, percent / 100.0));
         Row {
             name: plain(rate),
             points: runs
@@ -125,7 +115,7 @@ fn by_kills(course: &Course) -> Table {
     let is_single = rows.iter().all(is_even);
     let mut table = Table {
         label: "Kills a second",
-        columns: CLICKS.map(percent).to_vec(),
+        columns: SIMULATION.score_table.clicks.map(percent).to_vec(),
         rows: rows.to_vec(),
         time: time(course),
     };
@@ -153,7 +143,7 @@ fn is_possible(course: &Course, rate: f64, accuracy: f64) -> bool {
     let feat = &course.feat;
     let time = (feat.time - feat.idle).max(perfect::interval(course.weapon));
     let most = feat.run.shots * course.speed / time;
-    rate * feat.run.shots / feat.run.kills / accuracy <= most * ROOM
+    rate * feat.run.shots / feat.run.kills / accuracy <= most * SIMULATION.score_table.room
 }
 
 /// Returns a run with this many kills in each second and this accuracy, unless it is not possible or would never end.
@@ -197,7 +187,7 @@ fn by_accuracy(course: &Course) -> Table {
     let [head, body] = all.map(|(_, aim)| run(aim, 100.0));
     let is_even = head == body;
     let aims = if is_even { &all[1..] } else { &all[..] };
-    let rows = TRACKS.map(|accuracy| Row {
+    let rows = SIMULATION.score_table.tracks.map(|accuracy| Row {
         name: percent(accuracy),
         points: aims.iter().map(|(_, aim)| run(*aim, accuracy)).collect(),
     });

@@ -13,5 +13,10 @@ doctest = false
 
 [dependencies]
 aimport-aimbeast.workspace = true
+aimport-constants.workspace = true
 aimport-contracts.workspace = true
+aimport-geometry.workspace = true
 aimport-kovaaks.workspace = true
+aimport-physics.workspace = true
+aimport-simulation.workspace = true
+aimport-support.workspace = true

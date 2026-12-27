@@ -5,34 +5,20 @@
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
+use crate::PHYSICS;
+use contracts::SCENARIO;
 use std::borrow::Borrow;
 use std::slice;
 
-use crate::distances::{FRAME, draw};
-use crate::heights::FASTEST_FALL;
+use crate::distances::draw;
+
 use crate::heights::dice::Dice;
 use crate::obstacles::{Line, Outline};
-use contracts::scenario::map::GRAVITY;
+
 use contracts::scenario::profiles::{
     Directions, Draws, Half, Held, Jumps, Movement, Range, Start, Swing,
 };
 use geometry::space::{Point, Rotation};
-
-/// Centimetres that are nothing but a rounding error.
-const EDGE: f64 = 1e-6;
-
-/// How far a bot moves until what is near it is collected again.
-pub const STRIDE: f64 = 300.0;
-
-/// Shortest steps in cm in which a fast body looks for walls.
-const SMALLEST: f64 = 1.0;
-
-/// Way up or down after which the walls around a body can be other ones.
-pub const LEVEL: f64 = 25.0;
-
-/// How much faster than its highest speed a body has to be until it counts as too fast, as a share of the
-/// squares.
-const TOO_FAST: f64 = 1.01;
 
 /// A movement to and fro with its times.
 #[derive(Debug)]
@@ -285,7 +271,7 @@ impl Climb {
         let lift = pushes.unwrap_or_default();
         let mut before = None;
         if movement.flight.is_some() {
-            self.speed += lift * FRAME;
+            self.speed += lift * PHYSICS.clock.frame;
             self.fly(movement, now, dice);
         } else if movement.gravity != 0.0 || pushes.is_some() {
             let is_pressed = self.press(jumps, now, dice);
@@ -294,7 +280,7 @@ impl Climb {
             self.fall(movement, lift, now);
         }
         let speed = before.map_or(self.speed, |before| before.midpoint(self.speed));
-        let height = self.height + speed * FRAME;
+        let height = self.height + speed * PHYSICS.clock.frame;
         self.height = height.clamp(low, high);
         if height <= low {
             self.speed = 0.0;
@@ -339,11 +325,11 @@ impl Climb {
             _ if way * self.speed < 0.0 => flight.turning,
             _ => 0.0,
         };
-        self.speed *= 1.0 - (friction * FRAME).min(1.0);
+        self.speed *= 1.0 - (friction * PHYSICS.clock.frame).min(1.0);
         if way == 0.0 && flight.stopping.is_some() {
             return;
         }
-        let step = gain.abs() * FRAME;
+        let step = gain.abs() * PHYSICS.clock.frame;
         self.speed += (way * most - self.speed).clamp(-step, step);
     }
 
@@ -376,7 +362,7 @@ impl Climb {
 
     /// Gives it a speed up from something that lifts it. It stays on the floor if gravity is stronger.
     pub fn lift(&mut self, movement: &Movement, speed: f64) {
-        self.stands &= speed <= movement.gravity * GRAVITY * FRAME;
+        self.stands &= speed <= movement.gravity * SCENARIO.map.gravity * PHYSICS.clock.frame;
         self.speed = if self.stands { 0.0 } else { speed };
     }
 
@@ -402,21 +388,15 @@ impl Climb {
             self.is_held && self.speed < jetpack.speed && now >= self.jumped + jetpack.delay
         });
         let up = lift + jetpack.map_or(0.0, |jetpack| jetpack.acceleration);
-        let pull = movement.gravity * GRAVITY;
+        let pull = movement.gravity * SCENARIO.map.gravity;
         self.stands &= up <= pull;
         if !self.stands {
-            let fastest = movement.fall_speed.unwrap_or(FASTEST_FALL);
-            let speed = self.speed + (up - pull) * FRAME;
-            self.speed = speed.max(-fastest.min(FASTEST_FALL));
+            let fastest = movement.fall_speed.unwrap_or(PHYSICS.heights.fastest_fall);
+            let speed = self.speed + (up - pull) * PHYSICS.clock.frame;
+            self.speed = speed.max(-fastest.min(PHYSICS.heights.fastest_fall));
         }
     }
 }
-
-/// Level speed in cm/s below which a body in the air has more control. It is the one of the Unreal Engine.
-const SLOW: f64 = 25.0;
-
-/// How much more control that is, up to the whole one.
-const BOOST: f64 = 2.0;
 
 /// What changes the speed of a body that uses its keys, or none.
 struct Grip {
@@ -435,7 +415,7 @@ struct Grip {
 impl Grip {
     /// Tells whether a speed is so high that a body brakes although it uses its keys.
     fn is_too_fast(&self, speed: f64) -> bool {
-        speed * speed > self.most * self.most * TOO_FAST
+        speed * speed > self.most * self.most * PHYSICS.walking.too_fast
     }
 }
 
@@ -479,7 +459,7 @@ impl Body {
 
     /// Lets others push it for a frame, with a mean acceleration.
     pub fn push(&mut self, acceleration: [f64; 2]) {
-        self.speed = moved(self.speed, acceleration, FRAME);
+        self.speed = moved(self.speed, acceleration, PHYSICS.clock.frame);
     }
 
     /// Moves it for a frame by its keys, which are parts of the directions ahead and to the right. What is
@@ -537,8 +517,8 @@ impl Body {
             0.0
         };
         let own = movement.air_control;
-        let control = if speed < SLOW {
-            (own * BOOST).clamp(own, 1.0_f64.max(own))
+        let control = if speed < PHYSICS.walking.slow {
+            (own * PHYSICS.walking.boost).clamp(own, 1.0_f64.max(own))
         } else {
             own
         };
@@ -565,7 +545,7 @@ impl Body {
             let leads_on = dot(way, self.speed) > 0.0;
             self.brake(grip, speed, if leads_on { grip.most } else { 0.0 });
         } else {
-            let turned = (grip.friction * FRAME).min(1.0);
+            let turned = (grip.friction * PHYSICS.clock.frame).min(1.0);
             for (own, way) in self.speed.iter_mut().zip(way) {
                 *own += (way * speed - *own) * turned;
             }
@@ -576,7 +556,7 @@ impl Body {
         } else {
             grip.most
         };
-        self.speed = moved(self.speed, way, grip.acceleration * FRAME);
+        self.speed = moved(self.speed, way, grip.acceleration * PHYSICS.clock.frame);
         let total = self.speed[0].hypot(self.speed[1]);
         if total > most {
             self.speed = self.speed.map(|part| part * most / total);
@@ -585,7 +565,8 @@ impl Body {
 
     /// Brakes it for a frame from a speed, but not below another one.
     fn brake(&mut self, grip: &Grip, speed: f64, least: f64) {
-        let left = speed * (1.0 - grip.braking * FRAME) - grip.deceleration * FRAME;
+        let frame = PHYSICS.clock.frame;
+        let left = speed * (1.0 - grip.braking * frame) - grip.deceleration * frame;
         let factor = if speed > 0.0 {
             left.max(least) / speed
         } else {
@@ -597,11 +578,14 @@ impl Body {
     /// Moves it for a frame. The games look for what is solid along the whole way, so a fast body takes several steps
     /// that are no longer than its radius, and cannot get to the other side of a thin wall between two of them.
     fn step(&mut self, walls: Walls<impl Borrow<Outline>>, mut mirrored: Option<[f64; 2]>) {
-        let way = self.speed[0].hypot(self.speed[1]) * FRAME;
-        let steps = (way / walls.radius.max(SMALLEST)).ceil().max(1.0);
+        let frame = PHYSICS.clock.frame;
+        let way = self.speed[0].hypot(self.speed[1]) * frame;
+        let steps = (way / walls.radius.max(PHYSICS.walking.smallest))
+            .ceil()
+            .max(1.0);
         let mut touches = None;
         for _ in 0..steps as usize {
-            self.advance(&walls, mirrored, FRAME / steps);
+            self.advance(&walls, mirrored, frame / steps);
             if self.touches.is_some() {
                 touches = self.touches;
                 mirrored = mirrored.and(Some(self.speed));
@@ -631,7 +615,7 @@ impl Body {
         if self.free > reach {
             return;
         }
-        self.free = STRIDE / 2.0;
+        self.free = PHYSICS.walking.stride / 2.0;
         let near = near.iter().map(|outline| outline.borrow().as_slice());
         let all = near.chain(others.iter().map(slice::from_ref));
         for outline in all.clone().chain(all) {
@@ -706,7 +690,7 @@ fn round_corner(
     let turn = dot(normal, other);
     let along = moved(other, normal, -turn);
     let length = dot(along, along);
-    if far <= 0.0 || beyond <= EDGE || length <= EDGE {
+    if far <= 0.0 || beyond <= PHYSICS.walking.edge || length <= PHYSICS.walking.edge {
         return (far, normal);
     }
     let corner = moved(foot, along, -beyond / length);
@@ -740,7 +724,10 @@ pub fn dot(way: [f64; 2], direction: [f64; 2]) -> f64 {
 /// Returns the level directions ahead and to the right of somebody who is turned like this.
 pub fn facing(rotation: Rotation) -> [[f64; 2]; 2] {
     let ahead = rotation.apply(Point::new(1.0, 0.0, 0.0));
-    directions([ahead.x, ahead.y].map(|part| part * STRIDE), [0.0; 2])
+    directions(
+        [ahead.x, ahead.y].map(|part| part * PHYSICS.walking.stride),
+        [0.0; 2],
+    )
 }
 
 /// Returns where the player is, seen from a place, and where the right is then.

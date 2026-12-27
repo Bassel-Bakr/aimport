@@ -1,6 +1,6 @@
 //! Compares what weapons do with recordings of the game.
 
-use crate::common::engine::PULL;
+use crate::common::engine::pull;
 use crate::file::format::{StructArray, Tag, Value};
 use crate::file::parts::{NamedValue, number, text};
 use crate::file::schema::WEAPON;
@@ -408,7 +408,7 @@ fn projectiles_are_the_same() {
         let found = [
             found.radius,
             found.speed,
-            found.gravity / PULL,
+            found.gravity / pull(),
             found.explosion_radius,
         ];
         let columns = [

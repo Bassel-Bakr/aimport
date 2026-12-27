@@ -7,11 +7,12 @@
 pub mod crossing;
 mod walkers;
 
+use crate::PHYSICS;
 use std::{array, ops};
 
 use crate::heights::dice::Dice;
 use crate::heights::look::{Counts, Look, Scales};
-use crate::heights::{LENGTH, STEP};
+
 use contracts::scenario::profiles::{Movement, Pattern, Range, Swing};
 
 /// Number of runs that are played at once.
@@ -19,36 +20,6 @@ const LANES: usize = 4;
 
 /// Something for each of these runs.
 type Lanes<T> = [T; LANES];
-
-/// Number of frames between two distances that are written down.
-pub const SAMPLE: usize = 12;
-
-/// Seconds of a frame.
-pub const FRAME: f64 = STEP / SAMPLE as f64;
-
-/// Number of frames of a run.
-pub const FRAMES: usize = LENGTH * SAMPLE;
-
-/// Where the numbers of the dice of each run begin.
-pub const SPREAD: u64 = 0xD1B5_4A32_D192_ED03;
-
-/// Part of the distance that counts, from its near end. Bots rarely get farther if there is no end.
-const DEEPEST: f64 = 1500.0;
-
-/// Smallest size of a distance to which differences are compared.
-const SMALLEST: f64 = 200.0;
-
-/// How much room before and behind the distance is looked at, as a share of its size.
-const MARGIN: f64 = 0.25;
-
-/// Highest values that a first look at a bot tells apart: its speed and the time of a move.
-const FIRST_SCALES: [f64; 2] = [3000.0, 60.0];
-
-/// The same for all others, as multiples of the means in the first one.
-const SCALES: [f64; 2] = [4.0, 5.0];
-
-/// Shortest length, so that each has a direction.
-const SHORTEST: f32 = 1e-3;
 
 /// Where a bot moves by its keys for ahead and back.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -272,16 +243,16 @@ impl Course {
         rule: impl Fn(Dice) -> R,
     ) -> Option<Self> {
         let Range { min, max } = keeper.distance;
-        let deepest = max.min(min + DEEPEST);
+        let deepest = max.min(min + PHYSICS.distances.deepest);
         let start = start.unwrap_or(Range::new(min, deepest));
         let runs = runs.map(|run| {
-            let seed = run.wrapping_mul(SPREAD);
+            let seed = run.wrapping_mul(PHYSICS.distances.spread);
             (seed, draw(start, &mut Dice(seed ^ 1)))
         });
         let runs: Vec<_> = runs.collect();
         let sides = runs.as_chunks::<LANES>().0.iter().flat_map(|group| {
             let sides: Lanes<_> = array::from_fn(|lane| sides(keeper.sideways, group[lane].0 ^ 2));
-            (0..FRAMES).map(move |frame| array::from_fn(|lane| sides[lane][frame]))
+            (0..PHYSICS.clock.frames).map(move |frame| array::from_fn(|lane| sides[lane][frame]))
         });
         let mut course = Self {
             sides: sides.collect(),
@@ -338,9 +309,9 @@ impl Gauge {
     /// Returns the one for a bot that keeps a distance.
     fn new(distance: Range) -> Self {
         let Range { min, max } = distance;
-        let size = (max.min(min + DEEPEST) - min).max(SMALLEST);
-        let [speed, time] = FIRST_SCALES;
-        let room = size * (1.0 + 2.0 * MARGIN);
+        let size = (max.min(min + PHYSICS.distances.deepest) - min).max(PHYSICS.distances.smallest);
+        let [speed, time] = PHYSICS.distances.first_scales;
+        let room = size * (1.0 + 2.0 * PHYSICS.distances.margin);
         Self {
             near: min,
             size,
@@ -350,21 +321,21 @@ impl Gauge {
 
     /// Returns the place from which distances are counted.
     fn offset(&self) -> f64 {
-        self.near - MARGIN * self.size
+        self.near - PHYSICS.distances.margin * self.size
     }
 
     /// Adapts the scales to some distances, and returns what these look like. There is nothing to compare if the
     /// bot never turns around.
     fn adapted(&mut self, distances: &[f32]) -> Option<Look> {
         let [speed, way, time] = self.look(distances).means;
-        self.scales.speed = SCALES[0] * speed;
-        self.scales.time = SCALES[1] * time;
+        self.scales.speed = PHYSICS.distances.scales[0] * speed;
+        self.scales.time = PHYSICS.distances.scales[1] * time;
         (speed > 0.0 && way > 0.0).then(|| self.look(distances))
     }
 
     /// Returns what some distances look like.
     fn look(&self, distances: &[f32]) -> Look {
-        let margin = MARGIN * self.size;
+        let margin = PHYSICS.distances.margin * self.size;
         let mut counts = Counts::new();
         counts.add(distances, [margin, margin + self.size], &self.scales);
         counts.look()
@@ -427,24 +398,25 @@ pub struct Tape {
 impl Tape {
     /// Returns the mean speed to the sides.
     fn aside(&self) -> f64 {
-        self.ways_aside / (self.distances.len() as f64 * STEP)
+        self.ways_aside / (self.distances.len() as f64 * PHYSICS.clock.step)
     }
 }
 
 /// Returns which way to the side a bot moves in each frame of a run.
 fn sides(swing: Option<Swing>, seed: u64) -> Vec<i8> {
     let Some(swing) = swing else {
-        return vec![0; FRAMES];
+        return vec![0; PHYSICS.clock.frames];
     };
     let mut dice = Dice(seed);
     let mut side = if dice.roll() < 0.5 { 1 } else { -1 };
-    let mut sides = Vec::with_capacity(FRAMES);
-    while sides.len() < FRAMES {
+    let mut sides = Vec::with_capacity(PHYSICS.clock.frames);
+    while sides.len() < PHYSICS.clock.frames {
         let time = if side > 0 { swing.there } else { swing.back };
-        let [moves, rests] = [time, swing.pause].map(|time| draw(time, &mut dice) / FRAME);
+        let [moves, rests] =
+            [time, swing.pause].map(|time| draw(time, &mut dice) / PHYSICS.clock.frame);
         for (side, frames) in [(side, moves.max(1.0)), (0, rests)] {
             let end = sides.len() + frames.ceil() as usize;
-            sides.resize(end.min(FRAMES), side);
+            sides.resize(end.min(PHYSICS.clock.frames), side);
         }
         side = -side;
     }

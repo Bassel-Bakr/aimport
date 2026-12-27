@@ -3,6 +3,7 @@
 /// <reference lib="webworker" />
 
 const FILE = 'aimport.wasm';
+const NUMBERS = 'constants.json';
 const OPEN = '/api/open?';
 const FAILED =
   'The converter failed at this scenario, and was started again. Please report which one it was.';
@@ -33,6 +34,8 @@ interface Converter {
   memory: WebAssembly.Memory;
   /** Makes room for a question. */
   room(size: number): number;
+  /** Reads the numbers of the program out of the first question. */
+  load(): void;
   /** Answers it, and returns the size of the answer. */
   ask(): number;
   /** Returns where the answer is. */
@@ -41,22 +44,33 @@ interface Converter {
 
 /** The questions that opened files, by their paths. A new converter gets them again. */
 const opened = new Map<string, Uint8Array<ArrayBuffer>>();
-/** The code of the converter. */
-let code: Promise<WebAssembly.Module> | null = null;
+/** The code of the converter, and its numbers (docs/constants.md). */
+let code: Promise<[WebAssembly.Module, Uint8Array]> | null = null;
 /** The converter, unless it has to be started. */
 let converter: Converter | null = null;
 
-/** Loads the code. A new version of the page needs its own one, so the browser asks whether it has changed. */
-async function load(): Promise<WebAssembly.Module> {
-  const file = await fetch(new URL(FILE, location.href), { cache: 'no-cache' });
+/** Loads a file. A new version of the page needs its own one, so the browser asks whether it has changed. */
+async function get(name: string): Promise<Response> {
+  const file = await fetch(new URL(name, location.href), { cache: 'no-cache' });
   if (!file.ok) throw new Error('The converter cannot be loaded. Please reload the page.');
-  return WebAssembly.compileStreaming(file);
+  return file;
+}
+
+/** Loads the code and the numbers. */
+async function load(): Promise<[WebAssembly.Module, Uint8Array]> {
+  const [file, numbers] = await Promise.all([get(FILE), get(NUMBERS)]);
+  return [await WebAssembly.compileStreaming(file), new Uint8Array(await numbers.arrayBuffer())];
+}
+
+/** Writes a question into the memory of a converter. */
+function hand(to: Converter, question: Uint8Array): void {
+  const room = to.room(question.length);
+  new Uint8Array(to.memory.buffer).set(question, room);
 }
 
 /** Asks a converter. */
 function put(to: Converter, question: Uint8Array): Uint8Array<ArrayBuffer> {
-  const room = to.room(question.length);
-  new Uint8Array(to.memory.buffer).set(question, room);
+  hand(to, question);
   const size = to.ask();
   const place = to.answer();
   return new Uint8Array(to.memory.buffer).slice(place, place + size);
@@ -66,8 +80,11 @@ function put(to: Converter, question: Uint8Array): Uint8Array<ArrayBuffer> {
 async function start(): Promise<Converter> {
   code ??= load();
   try {
-    const { exports } = await WebAssembly.instantiate(await code);
+    const [module, numbers] = await code;
+    const { exports } = await WebAssembly.instantiate(module);
     const fresh = exports as unknown as Converter;
+    hand(fresh, numbers);
+    fresh.load();
     opened.forEach((question) => put(fresh, question));
     return fresh;
   } catch (error) {

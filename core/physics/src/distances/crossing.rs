@@ -3,13 +3,10 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use super::{Rule, Way, draw, first_way, time_of};
+use crate::PHYSICS;
 use crate::heights::dice::Dice;
 use crate::walking::Own;
 use contracts::scenario::profiles::{Half, Pattern, Range, Swing};
-
-/// Seconds from the look that finds a bot beyond an end of its distance until it chooses its way, and from then until it
-/// looks at that end again.
-const DELAY: f64 = 0.05;
 
 /// How a bot notices that it is beyond one end of its distance.
 #[derive(Debug, Clone, Copy)]
@@ -30,11 +27,11 @@ impl Notice {
     /// Tells whether the bot chooses its way now, and whether it is beyond the end decides when it does later.
     fn chooses(&mut self, now: f64, is_beyond: bool) -> bool {
         if is_beyond && now >= self.looks {
-            (self.looks, self.chooses) = (f64::INFINITY, now + DELAY);
+            (self.looks, self.chooses) = (f64::INFINITY, now + PHYSICS.distances_crossing.delay);
         }
         let chooses = now >= self.chooses;
         if chooses {
-            (self.looks, self.chooses) = (now + DELAY, f64::INFINITY);
+            (self.looks, self.chooses) = (now + PHYSICS.distances_crossing.delay, f64::INFINITY);
         }
         chooses
     }

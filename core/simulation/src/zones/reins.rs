@@ -3,13 +3,11 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use super::tape::Tape;
+use crate::SIMULATION;
 use contracts::scenario::profiles::{Half, Possession, Step};
 use geometry::space::Point;
 use physics::heights::dice::Dice;
 use physics::obstacles::Obstacles;
-
-/// How near in centimetres a wall is that the next direction leads away from.
-const NEAR: f64 = 300.0;
 
 /// What a recording lets a player do.
 pub(super) struct Reins<'a> {
@@ -82,5 +80,7 @@ fn away(step: Step, is_near: impl Fn([f64; 2]) -> bool) -> [f64; 2] {
 fn is_near(place: Point, yaw: f64, [ahead, right]: [f64; 2], obstacles: &Obstacles) -> bool {
     let (y, x) = yaw.sin_cos();
     let way = Point::new(ahead * x - right * y, ahead * y + right * x, 0.0);
-    obstacles.way(place, way).is_some_and(|way| way < NEAR)
+    obstacles
+        .way(place, way)
+        .is_some_and(|way| way < SIMULATION.zones_reins.near)
 }

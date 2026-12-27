@@ -7,6 +7,8 @@ conversion loses. This file is for everybody who changes the code, people and AI
 
 | Folder | What is in it |
 |---|---|
+| `constants/` | the numbers of the program, as JSON (docs/constants.md) |
+| `core/constants/` | reads them once when a program starts |
 | `core/geometry/`, `core/contracts/` | places and shapes, and what all parts agree on: the neutral scenario, scenes, runs, drafts, the report and what a trainer has to do |
 | `core/support/` | tables, settings and other helpers |
 | `core/physics/`, `core/simulation/` | how players and bots move, and playing a scenario with both |
@@ -38,6 +40,7 @@ Start with `docs/known-gaps.md` for what is missing, `docs/porting-followup.md` 
   `core/tests/features.rs` checks this.
 - **Each crate only uses those above it** in the table: a trainer knows the physics and the simulation, but these don't know
   any trainer.
+- **No numbers in the code.** What somebody chose or measured is in `constants/`, so that a change needs no compiling (docs/constants.md).
 - **Tests are in `tests.rs` beside their module.** Those that cross features or crates are in `core/tests`.
 - **Check rules against the games, not against guesses.** The docs say for each rule whether it was confirmed, read or only
   inferred. Keep that up to date.

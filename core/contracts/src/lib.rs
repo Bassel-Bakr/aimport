@@ -1,6 +1,7 @@
 //! What the parts of the program agree on.
 
 pub mod draft;
+pub mod numbers;
 pub mod problem;
 pub mod report;
 pub mod run;
@@ -9,6 +10,8 @@ pub mod scene;
 pub mod score;
 pub mod take;
 pub mod trainer;
+
+pub use numbers::SCENARIO;
 
 /// How much time a conversion may take to become more alike.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

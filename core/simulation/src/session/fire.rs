@@ -5,12 +5,6 @@ mod shots;
 use physics::heights::dice::Dice;
 use physics::obstacles::Obstacles;
 
-/// Chance of a shot to hit if nobody knows it.
-const USUAL: f64 = 0.35;
-
-/// How far in centimetres a miss is off along each axis.
-const MISS: [f64; 2] = [150.0, 300.0];
-
 /// A bot that may shoot.
 #[derive(Debug, Clone, Copy)]
 struct Shooter {

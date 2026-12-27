@@ -6,7 +6,8 @@ mod tests;
 
 use crate::file::json::LENGTH;
 use crate::file::objects::{game_object, waypoint};
-use contracts::scenario::map::{Effect, GRAVITY, Harm, Launch, Passage, Zone};
+use contracts::SCENARIO;
+use contracts::scenario::map::{Effect, Harm, Launch, Passage, Zone};
 use contracts::scenario::profiles::Character;
 use geometry::space::{Point, Rotation};
 use serde_json::{Value, json};
@@ -133,7 +134,7 @@ fn peak(zone: &Zone, frames: &[Frame], reasons: &mut Vec<&'static str>) -> Optio
     let differs = |other: &Frame| (other.gravity - frame.gravity).abs() > SAME * frame.gravity;
     reasons.extend(frames.iter().any(differs).then_some(OTHERS));
     reasons.extend((speed.max - speed.min > SAME * speed.max).then_some(RANDOM));
-    let time = velocity.z / (GRAVITY * frame.gravity);
+    let time = velocity.z / (SCENARIO.map.gravity * frame.gravity);
     let middle = zone.position + Point::new(0.0, 0.0, frame.half - zone.height() / 2.0);
     let way = Point::new(velocity.x, velocity.y, velocity.z / 2.0) * time;
     (velocity.z > 0.0).then(|| middle + way)

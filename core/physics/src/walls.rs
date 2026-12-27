@@ -6,16 +6,16 @@
 //! written down at fixed times and compared like heights. All chance comes from fixed seeds, so
 //! everything here gives the same result each time and on each computer.
 
+use crate::PHYSICS;
+use contracts::SCENARIO;
 use std::f64::consts::{PI, TAU};
 use std::ops;
 
-use crate::distances::{FRAME, FRAMES, SAMPLE};
-use crate::heights::LENGTH;
 use crate::heights::look::{Counts, Look, Scales};
 use crate::obstacles::{Obstacles, Outline};
 use crate::pushing::Pushers;
-use crate::walking::{LEVEL, directions, facing};
-use contracts::scenario::map::{GRAVITY, Map};
+use crate::walking::{directions, facing};
+use contracts::scenario::map::Map;
 use contracts::scenario::profiles::{Bot, Jumps, Movement, Pattern, Range, Start, Swing, WallTurn};
 use geometry::space::Point;
 
@@ -25,62 +25,8 @@ mod run;
 pub use rules::{Rule, Side, Turning, View, end_time, leads_away, obey};
 use run::Run;
 
-/// Height of a room without a ceiling.
-const OPEN: f64 = 100_000.0;
-
-/// Smallest sizes of the places in one direction that is compared. The second one is for a bot that only
-/// wobbles, which does not get as far as the first one in any direction.
-const SMALLEST: [f64; 2] = [100.0, 1.0];
-
-/// How much room beside the places is looked at, as a share of their size.
-const MARGIN: f64 = 0.25;
-
-/// Highest values that a first look at a bot tells apart: its speed and the time of a move.
-const FIRST_SCALES: [f64; 2] = [3000.0, 60.0];
-
-/// The same for all others, as multiples of the means in the first one.
-const SCALES: [f64; 2] = [4.0, 5.0];
-
 /// Number of differences that a look has.
 const PARTS: f64 = 7.0;
-
-/// Seconds at the start of a run in which a bot still gains its speed.
-const START: f64 = 1.0;
-
-/// Seconds after which it does not matter any more in which direction a bot began.
-const BEGIN: f64 = 2.0;
-
-/// Number of runs that show on which side a bot begins.
-const BEGINS: u64 = 16;
-
-/// Number of ways to one side from which their usual time is known.
-const ENOUGH: usize = 6;
-
-/// How long it does not matter whether a bot is slow after it has turned around, or after its pause.
-const GRACE: f64 = 0.35;
-
-/// Time between two looks at whether a bot is slow.
-const LOOK: f64 = 0.02;
-
-/// Shortest time until a bot turns around at a wall.
-const SOONEST: f64 = 0.001;
-
-/// How much a whole speed can be off by rounding, as a share.
-const ROUNDING: f64 = 1e-7;
-
-/// Smallest step in radians between two places that counts as a way to a side. It is half a degree per
-/// second.
-const TINY: f64 = 0.0087 * FRAME * SAMPLE as f64;
-
-/// Weight of how often a bot turns around beside its places, speeds and ways, which all count 1 together.
-const TURNS: f64 = 0.4;
-
-/// Number of frames between two looks at how others push a bot.
-const PUSH: usize = 3;
-
-/// How often a bot at its whole speed counts as slower than that by rounding. It is between 0.1 and 0.8
-/// for different speeds.
-const ROUNDED: f64 = 0.45;
 
 /// What is solid around a bot at some heights.
 #[derive(Debug, Clone, PartialEq)]
@@ -155,7 +101,7 @@ impl Walker {
         let half = bot.character.hitbox.height / 2.0;
         let free = |up: f64| obstacles.way(place, Point::new(0.0, 0.0, up));
         let below = free(-1.0).unwrap_or(half);
-        let above = free(1.0).unwrap_or(OPEN);
+        let above = free(1.0).unwrap_or(PHYSICS.walls.open);
         let sideways = pattern.sideways?;
         let walls = pattern.walls;
         let moves = movement.speed > 0.0 && sideways.there.max + sideways.back.max > 0.0;
@@ -214,11 +160,11 @@ impl Walker {
 
     /// Returns how far to its right it is on average at each frame of its start.
     fn begin<R: Rule>(&self, start: Start, rules: impl Fn() -> [R; 2]) -> Vec<f64> {
-        let mut all = vec![0.0; (BEGIN / FRAME) as usize];
-        for run in 0..BEGINS {
+        let mut all = vec![0.0; (PHYSICS.walls.begin / PHYSICS.clock.frame) as usize];
+        for run in 0..PHYSICS.walls.begins {
             let run = Run::new(self, &self.movement, &self.sideways, run, rules());
             for (all, way) in all.iter_mut().zip(run.begin(start)) {
-                *all += way / BEGINS as f64;
+                *all += way / PHYSICS.walls.begins as f64;
             }
         }
         all
@@ -251,7 +197,7 @@ fn reached(
     if movement.gravity <= 0.0 {
         return [0.0; 2];
     }
-    let rise = |speed: f64| speed.powi(2) / (2.0 * GRAVITY * movement.gravity);
+    let rise = |speed: f64| speed.powi(2) / (2.0 * SCENARIO.map.gravity * movement.gravity);
     let in_air = movement
         .air_jumps
         .map_or(0.0, |jumps| f64::from(jumps.count) * rise(jumps.speed));
@@ -261,11 +207,11 @@ fn reached(
 
 /// Returns the layers between two heights from the outlines at each height. The last one has no end.
 fn layers([low, high]: [f64; 2], at: impl Fn(f64) -> Vec<Outline>) -> Vec<Layer> {
-    let count = ((high - low) / LEVEL).ceil().max(1.0) as usize;
+    let count = ((high - low) / PHYSICS.walking.level).ceil().max(1.0) as usize;
     let mut layers: Vec<Layer> = Vec::new();
     for index in 0..count {
-        let bottom = low + index as f64 * LEVEL;
-        let top = bottom + LEVEL;
+        let bottom = low + index as f64 * PHYSICS.walking.level;
+        let top = bottom + PHYSICS.walking.level;
         let outlines = at(if index == 0 {
             low
         } else {
@@ -307,7 +253,7 @@ impl Tape {
             return;
         }
         let time = now - leg.since;
-        if leg.since >= START {
+        if leg.since >= PHYSICS.walls.start {
             match leg.way {
                 0.0 => self.rests.push(time),
                 way => self.ways[usize::from(way < 0.0)].push(time),
@@ -322,7 +268,9 @@ impl Tape {
     /// Returns how often the player sees the bot turn around between left and right in all runs.
     fn turns(&self) -> f64 {
         let [depths, sides] = &self.places;
-        let runs = depths.chunks(LENGTH).zip(sides.chunks(LENGTH));
+        let runs = depths
+            .chunks(PHYSICS.clock.length)
+            .zip(sides.chunks(PHYSICS.clock.length));
         let turns = runs.map(|(depths, sides)| {
             let places = depths.iter().zip(sides);
             let angles = places.map(|(depth, side)| f64::from(*side).atan2(f64::from(*depth)));
@@ -337,7 +285,8 @@ fn turns_of(angles: &[f64]) -> usize {
     let steps = angles
         .windows(2)
         .map(|pair| (pair[1] - pair[0] + PI).rem_euclid(TAU) - PI);
-    let moves = steps.filter(|step| step.abs() > TINY);
+    let tiny = PHYSICS.walls.slowest * PHYSICS.clock.frame * PHYSICS.clock.sample as f64;
+    let moves = steps.filter(|step| step.abs() > tiny);
     let signs: Vec<_> = moves.map(f64::is_sign_positive).collect();
     signs.windows(2).filter(|pair| pair[0] != pair[1]).count()
 }
@@ -364,17 +313,17 @@ impl Line {
         if size < smallest {
             return None;
         }
-        let margin = MARGIN * size;
+        let margin = PHYSICS.walls.margin * size;
         let offset = low - margin as f32;
         let bounds = [margin, margin + size];
-        let [speed, time] = FIRST_SCALES;
+        let [speed, time] = PHYSICS.walls.first_scales;
         let room = size + 2.0 * margin;
         let first = look(places, offset, bounds, &Scales { room, speed, time });
         let [speed, way, time] = first.means;
         let scales = Scales {
             room,
-            speed: SCALES[0] * speed,
-            time: SCALES[1] * time,
+            speed: PHYSICS.walls.scales[0] * speed,
+            time: PHYSICS.walls.scales[1] * time,
         };
         (speed > 0.0 && way > 0.0).then(|| Self {
             offset,
@@ -427,18 +376,18 @@ impl<'a> Course<'a> {
             rule,
         );
         let lines = |smallest| [0, 1].map(|axis| Line::new(&tape.places[axis], smallest));
-        let mut lines = SMALLEST.into_iter().map(lines);
+        let mut lines = PHYSICS.walls.smallest.into_iter().map(lines);
         let lines = lines.find(|lines| lines.iter().any(Option::is_some))?;
         let own = walker.sideways;
         let [there, back] = [(0, own.there), (1, own.back)].map(|(side, own)| {
             let ways = &tape.ways[side];
-            if ways.len() < ENOUGH {
+            if ways.len() < PHYSICS.walls.enough {
                 own
             } else {
                 spread(ways)
             }
         });
-        let pause = if tape.rests.len() < ENOUGH {
+        let pause = if tape.rests.len() < PHYSICS.walls.enough {
             own.pause
         } else {
             spread(&tape.rests)
@@ -484,7 +433,7 @@ impl<'a> Course<'a> {
             return 0.0;
         }
         let turns = tape.turns();
-        TURNS * (turns - self.turns).abs() / turns.max(self.turns).max(1.0)
+        PHYSICS.walls.turns * (turns - self.turns).abs() / turns.max(self.turns).max(1.0)
     }
 }
 
@@ -505,7 +454,7 @@ fn play<R: Rule>(
     runs: ops::Range<u64>,
     rules: impl Fn() -> [R; 2],
 ) -> Tape {
-    let looks = runs.clone().count() * FRAMES.div_ceil(SAMPLE);
+    let looks = runs.clone().count() * PHYSICS.clock.frames.div_ceil(PHYSICS.clock.sample);
     let mut tape = Tape {
         places: [(); 2].map(|()| Vec::with_capacity(looks)),
         ways: [(); 2].map(|()| Vec::with_capacity(looks)),

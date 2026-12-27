@@ -3,26 +3,13 @@
 #[cfg(test)]
 mod tests;
 
+use crate::SIMULATION;
 use crate::zones::{drawn, renew};
 use contracts::scenario::profiles::{Bot, Pattern, Range, Start, Swing};
-use physics::distances::{FRAME, draw};
+use physics::PHYSICS;
+use physics::distances::draw;
 use physics::heights::dice::Dice;
 use physics::walking::Own;
-
-/// Number of turns and changes of the pattern that are played for each direction.
-const EVENTS: usize = 20_000;
-
-/// Number with which the dice begin.
-const SEED: u64 = 13;
-
-/// Share by which the mean time of a way may be another one until it counts as the same.
-const SAME: f64 = 0.05;
-
-/// Seconds by which it may always be another one.
-const MOMENT: f64 = 0.001;
-
-/// Longest time of a way in seconds. No run is so long that a longer one would show.
-const LONGEST: f64 = 1_000.0;
 
 /// One of the two directions in which a bot moves on the level.
 #[derive(Debug, Clone, Copy)]
@@ -93,12 +80,13 @@ impl Tally {
     /// range of the bot.
     fn fitted(&self, own: Range) -> Range {
         let mean = self.sum / self.count;
-        let is_same = (mean - own.mean()).abs() <= SAME * own.mean() + MOMENT;
-        if self.count == 0.0 || is_same || own.min >= LONGEST {
+        let is_same = (mean - own.mean()).abs()
+            <= SIMULATION.renewals.same * own.mean() + SIMULATION.renewals.moment;
+        if self.count == 0.0 || is_same || own.min >= SIMULATION.renewals.longest {
             return own;
         }
         let spread = (3.0 * (self.squares / self.count - mean * mean).max(0.0)).sqrt();
-        let mean = mean.min(LONGEST);
+        let mean = mean.min(SIMULATION.renewals.longest);
         let half = spread.min(mean - self.least).max(0.0);
         Range::new(mean - half, mean + half)
     }
@@ -131,7 +119,7 @@ pub fn real_ways(bot: &Bot) -> Vec<[Option<Swing>; 2]> {
 fn play(bot: &Bot, axis: Axis) -> Vec<[Tally; 2]> {
     let patterns = &bot.patterns;
     let mut tallies = vec![[Tally::default(); 2]; patterns.len()];
-    let mut dice = Dice(SEED);
+    let mut dice = Dice(SIMULATION.renewals.seed);
     let mut turn = first_turn(bot, &mut dice);
     let Some(pattern) = patterns.get(turn).map(|it| &it.value) else {
         return tallies;
@@ -140,7 +128,7 @@ fn play(bot: &Bot, axis: Axis) -> Vec<[Tally; 2]> {
     let mut own = Own::new((axis.swing)(pattern), first, &mut dice);
     let mut change = length(bot, pattern, &mut dice);
     let (mut begun, mut since, mut now) = (turn, 0.0, 0.0);
-    for _ in 0..EVENTS {
+    for _ in 0..SIMULATION.renewals.events {
         if own.swing.is_some() && own.until <= change {
             let end = own.until;
             now = end;
@@ -163,7 +151,7 @@ fn play(bot: &Bot, axis: Axis) -> Vec<[Tally; 2]> {
             }
             (begun, since) = (turn, now);
         }
-        change = now + length(bot, pattern, &mut dice).max(FRAME);
+        change = now + length(bot, pattern, &mut dice).max(PHYSICS.clock.frame);
     }
     if own.swing.is_some() && now > since {
         tallies[begun][usize::from(own.is_back)].add(now - since);

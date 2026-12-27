@@ -1,6 +1,7 @@
 //! Tests for walls.
 
 use super::*;
+use crate::PHYSICS;
 use crate::walking::{distance, way_to};
 use contracts::scenario::profiles::{Half, Held};
 
@@ -34,7 +35,7 @@ fn walker(time: f64, walls: WallTurn) -> Walker {
         distance: Range::new(0.0, f64::INFINITY),
         walls: Some(walls),
         room: vec![Layer {
-            top: OPEN,
+            top: PHYSICS.walls.open,
             outlines: vec![vec![([1.0, 0.0], -1000.0)], vec![([-1.0, 0.0], -1000.0)]],
         }],
         player: [0.0, -100_000.0],
@@ -80,13 +81,16 @@ fn ways(bot: &Walker, time: f64) -> Vec<(f64, f64)> {
         returns: true,
     };
     let run = Run::new(bot, &bot.movement, &bot.sideways, 0, Turning::both(bot));
-    let places: Vec<_> = run.begin(start).take((time / FRAME) as usize).collect();
+    let places: Vec<_> = run
+        .begin(start)
+        .take((time / PHYSICS.clock.frame) as usize)
+        .collect();
     let mut parts: Vec<(f64, f64)> = Vec::new();
     for step in places.windows(2).map(|it| it[1] - it[0]) {
         let way = if step.abs() < 5.0 { 0.0 } else { step.signum() };
         match parts.last_mut() {
-            Some(last) if last.0 == way => last.1 += FRAME,
-            _ => parts.push((way, FRAME)),
+            Some(last) if last.0 == way => last.1 += PHYSICS.clock.frame,
+            _ => parts.push((way, PHYSICS.clock.frame)),
         }
     }
     parts
@@ -106,7 +110,7 @@ fn stops(pause: Range, delay: f64) -> ([Vec<f64>; 2], usize) {
     bot.movement.braking_friction = 2.0;
     bot.sideways.pause = pause;
     bot.room = vec![Layer {
-        top: OPEN,
+        top: PHYSICS.walls.open,
         outlines: Vec::new(),
     }];
     let parts = ways(&bot, 600.0);
@@ -290,7 +294,7 @@ fn jumping_bots_stay_at_walls() {
     bot.movement.jump_speed = Range::new(1200.0, 1200.0);
     bot.movement.air_control = 1.0;
     bot.movement.keeps_jumping = true;
-    bot.heights[1] = OPEN;
+    bot.heights[1] = PHYSICS.walls.open;
     bot.jumps = Some(Jumps {
         held: Held::ByChance(1.0),
         interval: always(1.0),
@@ -304,7 +308,8 @@ fn jumping_bots_stay_at_walls() {
 fn turns_are_seen() {
     assert_eq!(turns_of(&[0.0, 0.1, 0.2, 0.1, 0.0, 0.1]), 2);
     assert_eq!(turns_of(&[3.0, 3.1, -3.1, -3.0]), 0);
-    assert_eq!(turns_of(&[0.0, 0.1, 0.1 - TINY / 2.0, 0.2]), 0);
+    let tiny = PHYSICS.walls.slowest * PHYSICS.clock.frame * PHYSICS.clock.sample as f64;
+    assert_eq!(turns_of(&[0.0, 0.1, 0.1 - tiny / 2.0, 0.2]), 0);
 }
 
 /// A bot that turns around in the open again and again is not like one that only turns around by its own
@@ -315,8 +320,8 @@ fn turns_count_for_the_gap() {
     let course = Course::new(&bot, 0..4).expect("the bot moves");
     let gap = |sideways| course.gap(&bot.movement, sideways, || Turning::pair(None, 1000.0));
     let [real, own] = [gap(&course.times()), gap(bot.sideways())];
-    assert!(real < TURNS / 2.0, "{real}");
-    assert!(own > TURNS / 2.0, "{own}");
+    assert!(real < PHYSICS.walls.turns / 2.0, "{real}");
+    assert!(own > PHYSICS.walls.turns / 2.0, "{own}");
 }
 
 /// The same bot with the same rule has no gap, and one that does not care about walls has one.

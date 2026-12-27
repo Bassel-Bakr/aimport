@@ -3,6 +3,7 @@
 //! The map, the eyes of the player and the places of all bots are written down as plain numbers. Lengths are
 //! in centimetres, x leads ahead, y to the right and z up. All chance comes from a seed.
 
+use crate::SIMULATION;
 use crate::score::score;
 use crate::session::{self, Fire};
 use crate::stage::{Stage, numbers};
@@ -10,30 +11,17 @@ use crate::zones::above_floor;
 use crate::zones::actor::Manner;
 use crate::zones::hero::{Hero, Keys, Stand};
 use crate::zones::role::Role;
-use contracts::scenario::map::{Effect, GRAVITY, Map, Patch, Spawn};
+use contracts::SCENARIO;
+use contracts::scenario::map::{Effect, Map, Patch, Spawn};
 use contracts::scenario::profiles::{Bot, Pattern, Player, Shape};
 use contracts::scenario::{BotKind, Scenario};
 use contracts::scene::{Arms, Bullet, Cast, Press, Scene, Show, Thing, Wish};
 use geometry::solid::Surface;
 use geometry::space::{Point, hull};
-use physics::distances::FRAME;
+use physics::PHYSICS;
+
 use physics::obstacles::Obstacles;
 use physics::walls::Rule;
-
-/// Real seconds after which a bot that waits for the first hit gets it if nobody plays.
-const WAKE: f64 = 1.0;
-
-/// Number of frames from one moment that is written down to the next.
-pub const EVERY: usize = 2;
-
-/// Shortest way in centimetres, to the side or up, that counts as a movement of the player.
-const MOVED: f64 = 1.0;
-
-/// Slowest speed of a game that is played.
-const SLOWEST: f64 = 0.01;
-
-/// Most bodies of a map whose sides are written down.
-const MOST_BODIES: usize = 20_000;
 
 /// Shows a scenario whose game treats bots in its own way with each pattern.
 pub async fn perform<R: Rule>(
@@ -46,7 +34,7 @@ pub async fn perform<R: Rule>(
     let obstacles = Obstacles::of(map);
     let bots = &scenario.bots.value;
     let player = scenario.player.as_ref().map(|player| &player.value);
-    let speed = scenario.time_scale.value.max(SLOWEST);
+    let speed = scenario.time_scale.value.max(SIMULATION.scene.slowest);
     let roles = bots.kinds.iter();
     let roles = roles.map(|kind| Role::new(kind, &bots.kinds, map, &obstacles));
     let roles: Vec<_> = roles.collect();
@@ -89,11 +77,11 @@ pub async fn perform<R: Rule>(
         score: score(scenario),
         time_limit: (!is_endless).then_some(scenario.time_limit.value),
         kill_limit: scenario.kill_limit.value,
-        rate: speed / (EVERY as f64 * FRAME),
+        rate: speed / (SIMULATION.scene.every as f64 * PHYSICS.clock.frame),
         tracks,
         is_fixed: player_track.is_empty() && player.is_some_and(is_fixed),
         player: player_track,
-        frame: FRAME,
+        frame: PHYSICS.clock.frame,
         keys,
     }
 }
@@ -116,7 +104,7 @@ fn arms(player: &Player, speed: f64) -> Option<Arms> {
         reach: weapon.reach,
         projectile: weapon.projectile.map(|projectile| Bullet {
             speed: projectile.speed * speed,
-            gravity: projectile.gravity * GRAVITY * speed * speed,
+            gravity: projectile.gravity * SCENARIO.map.gravity * speed * speed,
             radius: projectile.radius,
             blast: projectile.explosion_radius,
         }),
@@ -181,7 +169,11 @@ fn solids(map: &Map) -> Vec<Thing> {
             .collect(),
     });
     let parts = map.looks.iter().flat_map(|look| &look.parts);
-    parts.map(mesh).chain(things).take(MOST_BODIES).collect()
+    parts
+        .map(mesh)
+        .chain(things)
+        .take(SIMULATION.scene.most_bodies)
+        .collect()
 }
 
 /// Returns a part of a mesh that stops nothing.
@@ -284,7 +276,8 @@ impl<'a> Guest<'a> {
         fire.step(stage, &mut self.hero, now).for_each(drop);
         let place = self.hero.middle();
         let way = place - before;
-        self.is_moved |= way.x.hypot(way.y).max(way.z) > MOVED * FRAME;
+        self.is_moved |=
+            way.x.hypot(way.y).max(way.z) > SIMULATION.scene.moved * PHYSICS.clock.frame;
         stage.face(place);
     }
 
@@ -323,8 +316,8 @@ fn watch<R: Rule>(
     wish: &Wish,
     speed: f64,
 ) -> Film {
-    let frames = (wish.time * speed / FRAME).round() as usize;
-    let looks = frames.div_ceil(EVERY);
+    let frames = (wish.time * speed / PHYSICS.clock.frame).round() as usize;
+    let looks = frames.div_ceil(SIMULATION.scene.every);
     let slots = || stage.slots.iter();
     let mut tracks: Vec<_> = slots().map(|_| Vec::with_capacity(looks * SEEN)).collect();
     let mut keys: Vec<_> = slots().map(|_| Vec::with_capacity(frames)).collect();
@@ -334,9 +327,9 @@ fn watch<R: Rule>(
     let mut fire = Fire::new(screens, stage.slots.len());
     let life = wish.life.map(|life| life * speed);
     for frame in 0..frames {
-        let now = frame as f64 * FRAME;
+        let now = frame as f64 * PHYSICS.clock.frame;
         stage.fill(now);
-        if frame.is_multiple_of(EVERY) {
+        if frame.is_multiple_of(SIMULATION.scene.every) {
             for (slot, track) in stage.slots.iter().zip(&mut tracks) {
                 let bot = slot.bot.as_ref();
                 let place = bot.map(|bot| (bot.kind as f32, bot.actor.seen()));
@@ -347,7 +340,7 @@ fn watch<R: Rule>(
             }
             guest.iter_mut().for_each(Guest::note);
         }
-        stage.wake(now, WAKE * speed);
+        stage.wake(now, SIMULATION.scene.wake * speed);
         if let Some(guest) = &mut guest {
             guest.step(&mut stage, &mut fire, now);
         }

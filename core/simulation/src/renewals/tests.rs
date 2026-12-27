@@ -1,6 +1,7 @@
 //! Tests for ways whose times begin anew.
 
 use super::*;
+use crate::SIMULATION;
 use crate::samples::runner;
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{Half, Renewal};
@@ -52,7 +53,11 @@ fn times(ways: &[[Option<Swing>; 2]]) -> Vec<Range> {
 #[test]
 fn ways_take_longer_if_they_begin_anew() {
     let second = Range::new(1.0, 1.0);
-    for (pause, wanted) in [(1.5, 1.5), (0.9, LONGEST), (1_000.0, 1.0)] {
+    for (pause, wanted) in [
+        (1.5, 1.5),
+        (0.9, SIMULATION.renewals.longest),
+        (1_000.0, 1.0),
+    ] {
         let mut bot = bot(&[second], Range::new(pause, pause));
         bot.patterns[0].value.first.sideways = TO_THE_LEFT;
         let found = times(&real_ways(&bot));

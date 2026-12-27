@@ -3,17 +3,18 @@
 #[cfg(test)]
 mod tests;
 
+use contracts::SCENARIO;
+use physics::PHYSICS;
 use std::mem;
 
-use crate::common::engine::PULL;
+use crate::common::engine::pull;
 use crate::common::lifts::Rhythm;
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number};
-use contracts::scenario::map::GRAVITY;
+
 use physics::heights::body::{Body, Drive};
 use physics::heights::dice::Dice;
 use physics::heights::pushed::{Lift, Pushed, ends};
-use physics::heights::{FASTEST_FALL, SOON};
 
 /// Top speed of a jetpack without a limit.
 pub(crate) const NO_LIMIT: f64 = 100_000.0;
@@ -115,9 +116,12 @@ impl Settings {
 
     /// Returns the records of the fall.
     pub fn fall_records(&self) -> Vec<NamedValue> {
-        let is_limited = self.terminal < FASTEST_FALL;
+        let is_limited = self.terminal < PHYSICS.heights.fastest_fall;
         vec![
-            ("GravityScale", number(self.gravity / GRAVITY / PULL)),
+            (
+                "GravityScale",
+                number(self.gravity / SCENARIO.map.gravity / pull()),
+            ),
             ("LimitTerminalVelocity?", Value::Bool(is_limited)),
             ("TerminalVelocity", number(self.terminal)),
             ("TerminalVelocityDrag", number(0.0)),
@@ -137,7 +141,7 @@ impl Settings {
         let mut body = Body::new(bounds, self.terminal, start, pattern);
         let edges = [bounds[0] + self.floor, bounds[1] - self.ceiling];
         let mut switch = Switch::new(self, dice);
-        while body.time_left() > SOON {
+        while body.time_left() > PHYSICS.heights.soon {
             switch.mind(body.height, edges, dice);
             if mem::take(&mut switch.is_new) {
                 self.leave(&mut body, bounds[1]);
@@ -148,7 +152,10 @@ impl Settings {
                 fastest: self.fastest,
                 braking: self.braking,
             };
-            let most = switch.time_left().min(body.time_left()).max(SOON);
+            let most = switch
+                .time_left()
+                .min(body.time_left())
+                .max(PHYSICS.heights.soon);
             let time = body.advance(&drive, edges, most);
             switch.pass(time, dice);
         }
@@ -228,7 +235,10 @@ impl<'a> Switch<'a> {
     fn pass(&mut self, time: f64, dice: &mut Dice) {
         self.start -= time;
         self.stop -= time;
-        let [starts, stops] = [self.start <= SOON, self.stop <= SOON];
+        let [starts, stops] = [
+            self.start <= PHYSICS.heights.soon,
+            self.stop <= PHYSICS.heights.soon,
+        ];
         if stops {
             self.stop = f64::INFINITY;
             if dice.roll() < self.settings.stops {

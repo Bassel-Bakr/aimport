@@ -1,7 +1,7 @@
 //! Tests for look.
 
 use super::{Look, Scales};
-use crate::heights::LENGTH;
+use crate::PHYSICS;
 
 /// A room of 1000 cm.
 const SCALES: Scales = Scales {
@@ -12,7 +12,7 @@ const SCALES: Scales = Scales {
 
 /// Returns a run that goes up and down between two heights, in so many steps each way.
 fn zigzag([low, high]: [f64; 2], steps: usize) -> Vec<f32> {
-    let heights = (0..LENGTH).map(|index| {
+    let heights = (0..PHYSICS.clock.length).map(|index| {
         let place = index % (2 * steps);
         let share = place.min(2 * steps - place) as f64 / steps as f64;
         (low + (high - low) * share) as f32
@@ -39,7 +39,7 @@ fn looks_have_the_moves_of_the_pattern() {
 /// The time near the floor, near the ceiling and in the lower half is counted.
 #[test]
 fn looks_have_the_time_at_each_place() {
-    let runs = [10.0, 400.0, 400.0, 990.0].map(|height| [height; LENGTH]);
+    let runs = [10.0, 400.0, 400.0, 990.0].map(|height| vec![height; PHYSICS.clock.length]);
     assert_eq!(look(&runs.concat()).places, [0.25, 0.25, 0.75]);
 }
 

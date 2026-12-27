@@ -8,7 +8,8 @@ use contracts::scenario::Scenario;
 use contracts::scenario::map::{Effect, Launch, Map, Spawn, Zone};
 use contracts::scenario::profiles::{Bot, Character, Movement, Range};
 use geometry::space::{Point, Rotation};
-use physics::distances::FRAME;
+use physics::PHYSICS;
+
 use physics::obstacles::{Obstacles, Outline};
 use physics::walking;
 use physics::walking::{Body, Walls, dot, moved};
@@ -258,7 +259,7 @@ impl Shot<'_> {
     /// on. A hit pushes along the shot, and an explosion at a wall away from there.
     fn fly(&mut self, player: Point, radius: f64) -> Option<[f64; 2]> {
         let before = self.far;
-        self.far += self.from.speed * FRAME;
+        self.far += self.from.speed * PHYSICS.clock.frame;
         let way = player - self.from.place;
         let along = way.dot(self.way);
         let hits = way.cross(self.way).length() < radius && (before..=self.far).contains(&along);
@@ -311,13 +312,13 @@ impl Rink {
     /// Returns one round of the way that the player glides at last, or nothing if there is none.
     fn round(&self, from: [f64; 2], way: [f64; 2]) -> Option<Vec<Moment>> {
         let moments = self.play(from, way);
-        let settled = (SETTLED / FRAME) as usize;
+        let settled = (SETTLED / PHYSICS.clock.frame) as usize;
         let start = settled
             + moments
                 .get(settled..)?
                 .iter()
                 .position(|it| it.wall.is_some())?;
-        let least = start + (SHORTEST / FRAME) as usize;
+        let least = start + (SHORTEST / PHYSICS.clock.frame) as usize;
         let first = moments[start];
         let is_back = |moment: &Moment| {
             let speeds = [first.speed, moment.speed].map(|it| it[0].hypot(it[1]));
@@ -333,7 +334,7 @@ impl Rink {
         let mut body = Body::new(from);
         body.speed = way.map(|part| part * FIRST);
         let mut shots = Vec::new();
-        let frames = 0..(LONGEST / FRAME) as usize;
+        let frames = 0..(LONGEST / PHYSICS.clock.frame) as usize;
         let moments = frames.map(|frame| {
             let player = Point::new(body.place[0], body.place[1], self.floor);
             shots.extend(self.shoot(frame, player));
@@ -370,7 +371,7 @@ impl Rink {
     /// Returns the shots of a frame, which each bot shoots that sees the player.
     fn shoot(&self, frame: usize, player: Point) -> impl Iterator<Item = Shot<'_>> {
         self.pushers.iter().filter_map(move |from| {
-            let every = (from.interval / FRAME).round().max(1.0) as usize;
+            let every = (from.interval / PHYSICS.clock.frame).round().max(1.0) as usize;
             let way = Point::new(player.x, player.y, from.place.z) - from.place;
             let wall = self.screens.way(from.place, way.unit())?;
             let is_shot = frame.is_multiple_of(every) && wall > way.length();

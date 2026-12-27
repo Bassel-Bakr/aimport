@@ -6,15 +6,8 @@
 
 use super::aiming::Aiming;
 use super::{HitDamage, Sourced};
+use crate::SCENARIO;
 use std::f64::consts::LN_2;
-
-/// Distance from the player from which on no bot is too far away, because hardly any
-/// map is that wide.
-pub const FARTHEST: f64 = 10_000.0;
-
-/// Shortest time in seconds that a bot takes a pattern, because it only changes it once in a
-/// frame.
-const SHORTEST_PATTERN: f64 = 0.01;
 
 /// The lowest and highest of some values, of which a game picks one at random.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -404,7 +397,7 @@ impl Bot {
     /// Returns how much of its time the bot takes a pattern compared to its others: by how often
     /// it does, and how long each time.
     pub fn share(&self, pattern: &Pattern) -> f64 {
-        let length = |time: Range| time.mean().max(SHORTEST_PATTERN);
+        let length = |time: Range| time.mean().max(SCENARIO.profiles.shortest_pattern);
         let usual = length(self.pattern_time);
         pattern.weight * pattern.time.map_or(1.0, |time| length(time) / usual)
     }
@@ -637,8 +630,13 @@ impl Pattern {
     /// keeps, and nothing for one that it never takes. A bot that keeps a single
     /// distance is never there, so it always moves ahead or back.
     pub fn shares(&self) -> [Option<f64>; 3] {
-        let distance = self.distance.unwrap_or(Range::new(0.0, FARTHEST));
-        let returns = [distance.max < FARTHEST, distance.min > 0.0];
+        let distance = self
+            .distance
+            .unwrap_or(Range::new(0.0, SCENARIO.profiles.farthest));
+        let returns = [
+            distance.max < SCENARIO.profiles.farthest,
+            distance.min > 0.0,
+        ];
         let times = match self.forward {
             _ if distance.min == distance.max => returns.map(f64::from),
             Some(swing) if swing.there.max + swing.back.max > 0.0 => {

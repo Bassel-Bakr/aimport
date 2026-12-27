@@ -7,14 +7,12 @@ mod run;
 mod table;
 mod words;
 
+use crate::SIMULATION;
 use contracts::scenario::Scenario;
 use contracts::scenario::profiles::Weapon;
 use contracts::score::{Best, Score};
 use perfect::{Aim, End, Feat};
 use run::points;
-
-/// Slowest speed of a game that is reckoned with.
-const SLOWEST: f64 = 0.01;
 
 /// What a scenario has for somebody who wants to know its points.
 struct Course<'a> {
@@ -50,7 +48,7 @@ fn course(scenario: &Scenario) -> Option<Course<'_>> {
     let kinds = &scenario.bots.value.kinds;
     let is_known = !kinds.is_empty() && kinds.iter().all(|kind| kind.profile.is_some());
     let weapons = player.weapons.iter().filter(|_| is_known);
-    let speed = scenario.time_scale.value.max(SLOWEST);
+    let speed = scenario.time_scale.value.max(SIMULATION.score.slowest);
     let courses = weapons.flat_map(|weapon| {
         let weapon = &weapon.value;
         [Aim::Body, Aim::Head].map(|aim| Course {

@@ -3,7 +3,9 @@
 //! The page tells what the player does until some time, and gets back where everything is in each frame until
 //! then. It decides itself what the shots hit, because it knows what the player saw. Times are real seconds.
 
+use crate::SIMULATION;
 use contracts::run::{Moment, Seen, Talk};
+use physics::PHYSICS;
 mod fire;
 
 use std::pin::pin;
@@ -12,14 +14,11 @@ use std::task::{Context, Poll, Waker};
 use crate::stage::{Stage, numbers};
 use crate::zones::hero::{Hero, Keys, Stand};
 use contracts::run::Shot;
-use physics::distances::FRAME;
+
 use physics::obstacles::Obstacles;
 use physics::walls::Rule;
 
 pub use fire::Fire;
-
-/// Most real seconds that are played at once.
-const LONGEST: f64 = 1.0;
 
 /// Does something that never has to wait, and returns nothing if it would have to.
 pub fn finish<T>(work: impl Future<Output = T>) -> Option<T> {
@@ -43,9 +42,9 @@ pub async fn host<R: Rule>(
     stage.fill(0.0);
     let mut moments = vec![moment(&stage, hero.as_ref(), Vec::new(), 0.0)];
     while let Some(turn) = talk(std::mem::take(&mut moments)).await {
-        let mut now = f64::from(frame) * FRAME;
+        let mut now = f64::from(frame) * PHYSICS.clock.frame;
         for hit in turn.hits.iter().filter(|hit| hit.damage >= 0.0) {
-            let time = (hit.time * speed).clamp((now - LONGEST).max(0.0), now);
+            let time = (hit.time * speed).clamp((now - SIMULATION.session.longest).max(0.0), now);
             stage.hit(hit.slot, hit.number, hit.damage, time);
         }
         let keys = Keys {
@@ -53,7 +52,7 @@ pub async fn host<R: Rule>(
             ways: turn.keys.map(|way| way.clamp(-1.0, 1.0)),
             jumps: turn.jumps,
         };
-        let end = (turn.until * speed).min(now + LONGEST * speed);
+        let end = (turn.until * speed).min(now + SIMULATION.session.longest * speed);
         while now < end {
             if let Some(hero) = &mut hero {
                 hero.step(keys, now);
@@ -61,7 +60,7 @@ pub async fn host<R: Rule>(
             }
             stage.step(now, None);
             frame += 1;
-            now = f64::from(frame) * FRAME;
+            now = f64::from(frame) * PHYSICS.clock.frame;
             stage.fill(now);
             let shots = hero
                 .as_mut()

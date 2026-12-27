@@ -2,19 +2,10 @@
 
 use super::gallery::Gallery;
 use super::run::Run;
+use crate::SIMULATION;
 use contracts::scenario::Scenario;
 use contracts::scenario::profiles::{Magazine, Weapon};
-use physics::distances::FRAME;
-
-/// Most shots of a run. One that is still not over never ends.
-const MOST: usize = 200_000;
-
-/// Shortest time in seconds between two shots that is reckoned with. The games shoot several times in a frame if they
-/// have to, so frames set no limit.
-const SHORTEST: f64 = 0.001;
-
-/// Seconds before the end from which on a time is the end, because many added numbers are not exact.
-const NEAR: f64 = 1e-6;
+use physics::PHYSICS;
 
 /// Where all shots go.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,7 +46,7 @@ pub(super) struct Feat {
 
 /// Returns the seconds of the game from one shot to the next.
 pub(super) fn interval(weapon: &Weapon) -> f64 {
-    weapon.shot_interval.max(SHORTEST)
+    weapon.shot_interval.max(SIMULATION.score_perfect.shortest)
 }
 
 /// Returns the seconds of the game that a run has at first.
@@ -64,7 +55,7 @@ pub(super) fn length(scenario: &Scenario) -> f64 {
     if scenario.infinite_time.value || time <= 0.0 {
         f64::INFINITY
     } else {
-        time * scenario.time_scale.value.max(super::SLOWEST)
+        time * scenario.time_scale.value.max(PHYSICS.walls.slowest)
     }
 }
 
@@ -117,8 +108,8 @@ impl<'a> Game<'a> {
     /// Plays until something ends the run.
     fn play(mut self, accuracy: f64) -> Feat {
         let (mut now, mut last, mut idle) = (0.0, 0.0, 0.0);
-        for _ in 0..MOST {
-            if now + NEAR >= self.end {
+        for _ in 0..SIMULATION.score_perfect.most {
+            if now + SIMULATION.score_perfect.near >= self.end {
                 return self.over(End::Time, self.end, idle);
             }
             self.gallery.fill(now);
@@ -154,9 +145,9 @@ impl<'a> Game<'a> {
         run.heads += f64::from(u8::from(strike.is_head));
         run.damage += strike.damage;
         if let Some(age) = strike.age {
-            let speed = self.scenario.time_scale.value.max(super::SLOWEST);
+            let speed = self.scenario.time_scale.value.max(PHYSICS.walls.slowest);
             run.kills += 1.0;
-            run.haste += speed / age.max(FRAME);
+            run.haste += speed / age.max(PHYSICS.clock.frame);
             self.end += self.scenario.time_per_kill.value * speed;
         }
         if let Some(magazine) = &self.weapon.magazine {
@@ -191,7 +182,7 @@ impl<'a> Game<'a> {
 
     /// Ends the run.
     fn over(&self, end: End, time: f64, idle: f64) -> Feat {
-        let speed = self.scenario.time_scale.value.max(super::SLOWEST);
+        let speed = self.scenario.time_scale.value.max(PHYSICS.walls.slowest);
         let left = if self.end.is_finite() {
             ((self.end - time) / speed).max(0.0)
         } else {

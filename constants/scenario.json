@@ -1,0 +1,14 @@
+{
+  "map": {
+    "touch": 0.1,
+    "gravity": 980.0,
+    "floor": [4000.0, 4000.0, 100.0]
+  },
+  "profiles": {
+    "farthest": 10000.0,
+    "shortest_pattern": 0.01
+  },
+  "score": {
+    "click": 0.5
+  }
+}

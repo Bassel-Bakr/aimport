@@ -1,16 +1,11 @@
 //! The targets of somebody who shoots, without their places and movement.
 
 use super::perfect::Aim;
+use crate::SIMULATION;
 use crate::stage::Choice;
 use contracts::scenario::Scenario;
 use contracts::scenario::profiles::{Bot, Weapon};
 use physics::heights::dice::Dice;
-
-/// Where the chance for the next bot begins.
-const SEED: u64 = 1;
-
-/// How often another bot is chosen if one is no target.
-const TRIES: usize = 100;
 
 /// A bot that is there.
 #[derive(Debug, Clone, Copy)]
@@ -70,7 +65,7 @@ impl<'a> Gallery<'a> {
             scenario,
             slots: slots.collect(),
             choice: Choice::new(bots),
-            dice: Dice(SEED),
+            dice: Dice(SIMULATION.score_gallery.seed),
         }
     }
 
@@ -99,7 +94,7 @@ impl<'a> Gallery<'a> {
     /// skipped as if they were gone at once.
     fn choose(&mut self, index: usize) -> Option<&'a Bot> {
         let kinds = &self.scenario.bots.value.kinds;
-        (0..TRIES).find_map(|_| {
+        (0..SIMULATION.score_gallery.tries).find_map(|_| {
             let kind = self.choice.next(index, &mut self.dice);
             let bot = &kinds[kind].profile.as_ref()?.value;
             (bot.scores && !bot.is_helper).then_some(bot)

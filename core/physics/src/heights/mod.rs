@@ -11,18 +11,6 @@ pub mod memory;
 pub mod pushed;
 pub mod search;
 
-/// Seconds between two heights of a pattern.
-pub const STEP: f64 = 0.2;
-
-/// Number of heights in the pattern of one run.
-pub const LENGTH: usize = 300;
-
-/// Shortest time to the next event, so that a run always goes on.
-pub const SOON: f64 = 1e-9;
-
-/// Highest speed of a fall without another limit, which is that of the Unreal Engine.
-pub const FASTEST_FALL: f64 = 4000.0;
-
 /// Returns the lowest and the highest place of the middle of a body in a room. It stays at the floor
 /// if it does not fit.
 pub fn bounds(room: f64, height: f64) -> [f64; 2] {

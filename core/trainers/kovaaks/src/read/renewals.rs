@@ -6,7 +6,8 @@ use crate::recorded::{Finding, Row, Table};
 use contracts::scenario::Scenario;
 use contracts::scenario::profiles::{Bot, Half, Pattern};
 use contracts::trainer::{Trainer, find_nothing};
-use physics::distances::FRAME;
+use physics::PHYSICS;
+
 use physics::obstacles::Obstacles;
 use physics::walls::Turning;
 use simulation::zones::actor::{Actor, Height, Manner};
@@ -84,8 +85,8 @@ fn play(row: &Row) -> Keys {
     let pause = row.number("pause");
     let (mut actor, mut born) = (Actor::new(&role, 1, &manner, false, None), 0.0);
     let mut keys = Keys::new();
-    for frame in 0..(RUN / FRAME) as usize {
-        let now = frame as f64 * FRAME;
+    for frame in 0..(RUN / PHYSICS.clock.frame) as usize {
+        let now = frame as f64 * PHYSICS.clock.frame;
         if now - born >= life + pause {
             let past = actor.past(life, pause);
             born += life + pause;

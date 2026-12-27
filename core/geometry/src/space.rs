@@ -1,16 +1,7 @@
 //! Points, turns and convex bodies in the space of a map.
 
+use crate::GEOMETRY;
 use std::ops::{Add, Mul, Sub};
-
-/// Share of the length by which a corner may miss a flat side or a straight edge.
-const FLATNESS: f64 = 1e-3;
-
-/// Most centimetres by which a corner may miss a long side or edge, so that long thin bodies keep
-/// their sides. No corner of an installed map misses its side by more than 0.72.
-const MOST_FLATNESS: f64 = 1.0;
-
-/// Distance in centimetres by which a corner may always miss a flat side.
-const ROUNDING: f64 = 0.02;
 
 /// A point, or a step from one to another.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -243,7 +234,7 @@ pub struct Face {
 pub fn hull(points: &[Point]) -> Vec<Face> {
     assert!(points.len() <= 64, "a body has few corners");
     let (low, high) = bounds(points);
-    let margin = tolerance(high - low) + ROUNDING;
+    let margin = tolerance(high - low) + GEOMETRY.space.rounding;
     let mut faces: Vec<Face> = Vec::new();
     let mut members: Vec<Members> = Vec::new();
     for a in 0..points.len() {
@@ -294,7 +285,7 @@ impl Members {
 
 /// Returns how far a corner may be from a side or an edge that reaches this far.
 fn tolerance(reach: Point) -> f64 {
-    (reach.length() * FLATNESS).min(MOST_FLATNESS)
+    (reach.length() * GEOMETRY.space.flatness).min(GEOMETRY.space.most_flatness)
 }
 
 /// Returns the lowest and highest distance of some points along each axis.

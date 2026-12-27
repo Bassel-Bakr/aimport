@@ -1,0 +1,16 @@
+{
+  "draft": {
+    "longest": 20000,
+    "smallest": 0.1,
+    "farthest": 10000000.0,
+    "mark": 30.0,
+    "gap": 20.0,
+    "new": 100.0
+  },
+  "parallel": {
+    "free_cores": 2
+  },
+  "settings": {
+    "shown_characters": 60
+  }
+}

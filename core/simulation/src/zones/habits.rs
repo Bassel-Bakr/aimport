@@ -1,16 +1,8 @@
 //! How bots move, for comparing two versions of a scenario.
 
 use super::*;
-use physics::distances::FRAME;
-
-/// Number of runs of each version.
-const PLAYED: u64 = 24;
-
-/// Length of a run in seconds.
-const LENGTH: f64 = 15.0;
-
-/// Number of frames between two places that count.
-const EVERY: usize = 12;
+use crate::SIMULATION;
+use physics::PHYSICS;
 
 /// Numbers from the lowest to the highest.
 #[derive(Debug, Clone)]
@@ -60,13 +52,13 @@ pub fn play(name: &str, bot: &Bot, map: &Map, obstacles: &Obstacles, set: u64) -
     }
     let mut places = [const { Vec::new() }; 3];
     let [mut speed, mut falls, mut count] = [0.0_f64; 3];
-    for seed in 0..PLAYED {
-        let mut run = Run::new(&traveler, seed + set * PLAYED);
+    for seed in 0..SIMULATION.zones_habits.played {
+        let mut run = Run::new(&traveler, seed + set * SIMULATION.zones_habits.played);
         let mut fate = Fate::default();
         let start = run.base;
         let mut lowest = start;
-        for frame in 0..(LENGTH / FRAME) as usize {
-            let now = frame as f64 * FRAME;
+        for frame in 0..(SIMULATION.zones_habits.length / PHYSICS.clock.frame) as usize {
+            let now = frame as f64 * PHYSICS.clock.frame;
             run.look();
             if run.suffer(now, &mut fate) {
                 break;
@@ -75,7 +67,7 @@ pub fn play(name: &str, bot: &Bot, map: &Map, obstacles: &Obstacles, set: u64) -
             run.step(now);
             let middle = run.middle();
             lowest = lowest.min(middle.z);
-            if frame % EVERY == 0 {
+            if frame % SIMULATION.zones_habits.every == 0 {
                 let values = [middle.x, middle.y, middle.z - start];
                 let places = places.iter_mut().zip(values);
                 places.for_each(|(all, it)| all.push(it));
@@ -83,7 +75,7 @@ pub fn play(name: &str, bot: &Bot, map: &Map, obstacles: &Obstacles, set: u64) -
                 count += 1.0;
             }
         }
-        falls += f64::from(start - lowest > 100.0) / PLAYED as f64;
+        falls += f64::from(start - lowest > 100.0) / SIMULATION.zones_habits.played as f64;
     }
     Some(Habit {
         places: places.map(Sorted::new),

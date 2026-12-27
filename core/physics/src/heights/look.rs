@@ -3,21 +3,10 @@
 //! Two bots never move the same way at the same time, because chance decides when. So the patterns
 //! are not compared height by height, but by how often each height, each speed and each move up or
 //! down occurs in them.
-
-use super::{LENGTH, STEP};
+use crate::PHYSICS;
 
 /// Number of values that each distribution tells apart.
 const BINS: usize = 64;
-
-/// Share of the room that a move must cover before it counts as one.
-const MOVE: f64 = 0.03;
-
-/// Share of the room that counts as near the floor or near the ceiling.
-const NEAR: f64 = 0.07;
-
-/// How much each part of a [`Look`] counts: heights, speeds, ways and times of the moves, and the
-/// time near the floor, near the ceiling and in the lower half.
-const WEIGHTS: [f64; 7] = [2.0, 1.0, 0.5, 0.5, 1.0, 1.0, 1.0];
 
 /// The highest values that the distributions tell apart. Anything above counts as the highest.
 #[derive(Debug, Clone, Copy)]
@@ -66,7 +55,7 @@ impl Look {
         let parts = parts.map(|((one, two), width)| distance(one, two) * width);
         let places = self.places.iter().zip(&other.places);
         let places = places.map(|(one, two)| (one - two).abs());
-        let gaps = parts.chain(places).zip(WEIGHTS);
+        let gaps = parts.chain(places).zip(PHYSICS.heights_look.weights);
         gaps.map(|(gap, weight)| gap * weight).sum()
     }
 }
@@ -118,7 +107,7 @@ impl Counts {
 
     /// Counts what occurs in the runs of a pattern between a floor and a ceiling.
     pub fn add(&mut self, pattern: &[f32], bounds: [f64; 2], scales: &Scales) {
-        for run in pattern.as_chunks::<LENGTH>().0 {
+        for run in pattern.chunks_exact(PHYSICS.clock.length) {
             self.add_heights(run, bounds, scales.room);
             self.add_speeds(run, scales.speed);
             self.add_moves(run, scales);
@@ -134,9 +123,9 @@ impl Counts {
 
     /// Counts the heights of a run.
     fn add_heights(&mut self, run: &[f32], bounds: [f64; 2], room: f64) {
+        let near = PHYSICS.heights_look.near * room;
         for height in run.iter().copied().map(f64::from) {
             self.add_one(0, height / room);
-            let near = NEAR * room;
             let is_there = [
                 height - bounds[0] < near,
                 bounds[1] - height < near,
@@ -150,8 +139,9 @@ impl Counts {
 
     /// Counts the speeds of a run.
     fn add_speeds(&mut self, run: &[f32], highest: f64) {
+        let step = PHYSICS.clock.step;
         for pair in run.windows(2) {
-            let speed = (f64::from(pair[1]) - f64::from(pair[0])) / STEP;
+            let speed = (f64::from(pair[1]) - f64::from(pair[0])) / step;
             self.add_one(1, (speed / highest + 1.0).max(0.0) / 2.0);
             self.sums[0] += speed.abs();
         }
@@ -160,7 +150,7 @@ impl Counts {
     /// Counts the moves of a run. The first and the last one do not count, because they have no
     /// start or no end.
     fn add_moves(&mut self, run: &[f32], scales: &Scales) {
-        let mut moves = Moves::new(f64::from(run[0]), MOVE * scales.room);
+        let mut moves = Moves::new(f64::from(run[0]), PHYSICS.heights_look.moved * scales.room);
         for (index, height) in run.iter().enumerate() {
             if let Some([way, time]) = moves.go_on(index, f64::from(*height)) {
                 self.add_one(2, way / scales.room);
@@ -180,7 +170,7 @@ impl Counts {
             part.iter_mut().for_each(|count| *count /= sum);
         }
         let count = self.heights as f64;
-        let speeds = count - count / LENGTH as f64;
+        let speeds = count - count / PHYSICS.clock.length as f64;
         let moves = self.moves.max(1.0);
         let [speed, way, time] = self.sums;
         Look {
@@ -228,7 +218,7 @@ impl Moves {
         }
         let (turn, top) = self.extreme;
         let over = self.last.map(|(start, from)| {
-            let time = (turn - start) as f64 * STEP;
+            let time = (turn - start) as f64 * PHYSICS.clock.step;
             [(top - from).abs(), time]
         });
         self.last = Some(self.extreme);

@@ -31,9 +31,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "aimport-constants"
+version = "0.1.0-beta.9"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "aimport-contracts"
 version = "0.1.0-beta.9"
 dependencies = [
+ "aimport-constants",
  "aimport-geometry",
  "serde",
 ]
@@ -43,8 +52,13 @@ name = "aimport-convert"
 version = "0.1.0-beta.9"
 dependencies = [
  "aimport-aimbeast",
+ "aimport-constants",
  "aimport-contracts",
+ "aimport-geometry",
  "aimport-kovaaks",
+ "aimport-physics",
+ "aimport-simulation",
+ "aimport-support",
 ]
 
 [[package]]
@@ -80,6 +94,10 @@ dependencies = [
 [[package]]
 name = "aimport-geometry"
 version = "0.1.0-beta.9"
+dependencies = [
+ "aimport-constants",
+ "serde",
+]
 
 [[package]]
 name = "aimport-kovaaks"
@@ -99,9 +117,11 @@ dependencies = [
 name = "aimport-physics"
 version = "0.1.0-beta.9"
 dependencies = [
+ "aimport-constants",
  "aimport-contracts",
  "aimport-geometry",
  "aimport-support",
+ "serde",
 ]
 
 [[package]]
@@ -117,15 +137,18 @@ dependencies = [
 name = "aimport-simulation"
 version = "0.1.0-beta.9"
 dependencies = [
+ "aimport-constants",
  "aimport-contracts",
  "aimport-geometry",
  "aimport-physics",
+ "serde",
 ]
 
 [[package]]
 name = "aimport-support"
 version = "0.1.0-beta.9"
 dependencies = [
+ "aimport-constants",
  "aimport-contracts",
  "aimport-geometry",
  "serde",

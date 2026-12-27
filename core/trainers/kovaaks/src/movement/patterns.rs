@@ -6,10 +6,11 @@ mod tests;
 use crate::common::turns::turns;
 use crate::file::kinds::DODGE;
 use crate::file::profiles::Profiles;
+use contracts::SCENARIO;
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{
-    FARTHEST, First, Half, Heading, Held, Jumps, Movement, Pattern, Range, Reaction, Renewal,
-    Start, Swing, WallTurn,
+    First, Half, Heading, Held, Jumps, Movement, Pattern, Range, Reaction, Renewal, Start, Swing,
+    WallTurn,
 };
 use support::settings::Settings;
 
@@ -44,7 +45,7 @@ pub(crate) fn pattern(
     );
     let [min, max] = ["MinTargetDistance", "MaxTargetDistance"].map(|key| profile.signed(key));
     let distance = Range::new(min, max.max(min));
-    let keeps_distance = distance.min > 0.0 || distance.max < FARTHEST;
+    let keeps_distance = distance.min > 0.0 || distance.max < SCENARIO.profiles.farthest;
     let can_jump = movement.jetpack.is_some() || movement.jump_speed.max > 0.0;
     Pattern {
         name: name.to_owned(),

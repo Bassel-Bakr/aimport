@@ -5,10 +5,25 @@ use std::error::Error;
 use contracts::report::Report;
 use contracts::scenario::{Scenario, Sourced};
 use contracts::trainer::{FindFile, Search, Trainer, extensions};
-use contracts::{NewScenario, Options};
+use contracts::{NewScenario, Options, SCENARIO};
+use geometry::GEOMETRY;
+use physics::PHYSICS;
+use simulation::SIMULATION;
+use support::SUPPORT;
 
 /// Caveat of a name that the name of the new file replaced.
 const RENAMED: &str = "the scenario is named after the new file";
+
+/// Reads the numbers of all crates once, which every program does before anything else (docs/constants.md). They come from
+/// what the program carries, or from the folder if that is empty.
+pub fn load(carried: &'static str) {
+    constants::carry(carried);
+    GEOMETRY.load();
+    SCENARIO.load();
+    SUPPORT.load();
+    PHYSICS.load();
+    SIMULATION.load();
+}
 
 /// Converts a file called `name` (without its extension) to the files of another
 /// game, in which the scenario is called `new_name` (also without an extension),

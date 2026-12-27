@@ -12,5 +12,6 @@ name = "contracts"
 doctest = false
 
 [dependencies]
+aimport-constants.workspace = true
 aimport-geometry.workspace = true
 serde.workspace = true

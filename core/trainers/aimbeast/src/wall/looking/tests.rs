@@ -6,7 +6,8 @@ use contracts::scenario::profiles::{Bot, Pattern};
 use contracts::scenario::{BotKind, Sourced};
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::{Point, Rotation};
-use physics::distances::FRAME;
+use physics::PHYSICS;
+
 use physics::obstacles::Obstacles;
 use physics::walls::Rule;
 use simulation::samples::{map, runner};
@@ -48,7 +49,7 @@ fn bots_turn_around_at_their_range() {
         };
         let mut actor = Actor::new(&role, 1, &manners, false, None);
         let places = (0..240).map(|frame| {
-            actor.step(f64::from(frame) * FRAME);
+            actor.step(f64::from(frame) * PHYSICS.clock.frame);
             actor.middle().x
         });
         let nearest = 2500.0 - 50.0 - places.fold(0.0, f64::max);

@@ -2,13 +2,15 @@
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
-use super::{Fire, MISS, USUAL};
+use super::Fire;
+use crate::SIMULATION;
 use crate::stage::{Living, Stage, numbers};
 use crate::zones::hero::Hero;
 use contracts::run::Shot;
 use contracts::scenario::profiles::{Gun, Weapon};
 use geometry::space::Point;
-use physics::distances::{FRAME, draw};
+use physics::PHYSICS;
+use physics::distances::draw;
 use physics::obstacles::Obstacles;
 use physics::walls::Rule;
 
@@ -54,7 +56,7 @@ impl<'a> Fire<'a> {
         }
         let is_due = now >= shooter.next;
         if is_due {
-            shooter.next += gun.weapon.shot_interval.max(FRAME);
+            shooter.next += gun.weapon.shot_interval.max(PHYSICS.clock.frame);
         }
         is_due
     }
@@ -62,7 +64,7 @@ impl<'a> Fire<'a> {
     /// Shoots at the player.
     fn shoot(&mut self, gun: &Gun, from: Point, hero: &mut Hero) -> Shot {
         let player = hero.middle();
-        let is_hit = self.dice.roll() < gun.chance.unwrap_or(USUAL);
+        let is_hit = self.dice.roll() < gun.chance.unwrap_or(SIMULATION.session_fire.usual);
         let to = if is_hit {
             let way = player - from;
             hero.suffer(damage(&gun.weapon, way.length()), push(gun, way, hero));
@@ -78,7 +80,7 @@ impl<'a> Fire<'a> {
 
     /// Returns how far a miss is off along an axis.
     fn miss(&mut self) -> f64 {
-        let far = self.dice.span(MISS);
+        let far = self.dice.span(SIMULATION.session_fire.miss);
         if self.dice.roll() < 0.5 { far } else { -far }
     }
 }

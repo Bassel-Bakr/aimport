@@ -14,8 +14,9 @@ use crate::common::events::write::NewEvent;
 use crate::common::lifts::SHORTEST_JUMP;
 use crate::file::files::Profile;
 use crate::file::parts::{NamedValue, number};
+use contracts::SCENARIO;
 use contracts::scenario::Sourced;
-use contracts::scenario::map::GRAVITY;
+
 use contracts::scenario::profiles::{Boost, Bot, Movement, Range};
 
 /// Version of a movement profile from which on it has one time between two tries to jump on the
@@ -68,7 +69,7 @@ fn is_ready_at_landing(boost: &Boost, movement: &Movement) -> bool {
 
 /// Returns how long a bot is in the air after a push if nothing else lifts it.
 fn flight(boost: &Boost, movement: &Movement) -> f64 {
-    2.0 * boost.speed / (movement.gravity * GRAVITY)
+    2.0 * boost.speed / (movement.gravity * SCENARIO.map.gravity)
 }
 
 /// Returns the push of a bot whose own jumps stand for it, because it also jumps in the air.

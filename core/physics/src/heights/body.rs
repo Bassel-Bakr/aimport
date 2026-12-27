@@ -4,18 +4,8 @@
 //! Between two events its way has a formula, so nothing has to be played frame by frame.
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
-
-use super::{LENGTH, STEP};
-
-/// Distance by which a body passes an edge, so that it is on the other side. Speeds that are closer
-/// than this are the same.
-pub const PAST: f64 = 1e-6;
-
-/// Two times that are closer than this are the same.
-const SAME: f64 = 1e-10;
-
-/// Most steps to find a time. Usually 3 to 5 are enough.
-const STEPS: usize = 30;
+use crate::PHYSICS;
+use crate::numbers::{Clock, HeightsBody};
 
 /// What moves a body until the next event. All numbers are accelerations upwards but for the speed.
 #[derive(Debug, Clone, Copy)]
@@ -40,9 +30,10 @@ impl Drive {
     /// at its top speed there, and does nothing for a faster one.
     fn force(&self, speed: f64) -> f64 {
         let extra = speed - self.fastest;
-        if extra < -PAST {
+        let past = PHYSICS.heights_body.past;
+        if extra < -past {
             self.pull + self.thrust
-        } else if extra <= PAST {
+        } else if extra <= past {
             (self.pull + self.thrust).min(0.0).max(self.pull)
         } else {
             self.pull
@@ -78,7 +69,8 @@ impl Drive {
     /// jetpack, if that changes anything.
     fn time_to_top(&self, speed: f64, force: f64) -> f64 {
         let extra = speed - self.fastest;
-        let comes = extra < -PAST && force > 0.0 || extra > PAST && force < 0.0;
+        let past = PHYSICS.heights_body.past;
+        let comes = extra < -past && force > 0.0 || extra > past && force < 0.0;
         if self.thrust > 0.0 && comes {
             (self.fastest - speed) / force
         } else {
@@ -154,11 +146,12 @@ impl Motion {
         } else {
             most
         };
-        for _ in 0..STEPS {
+        let HeightsBody { steps, same, .. } = PHYSICS.heights_body;
+        for _ in 0..steps {
             let (gone, speed) = self.after(time);
             let step = (way - gone) / speed;
             time += step;
-            if step.abs() < SAME {
+            if step.abs() < same {
                 break;
             }
         }
@@ -207,12 +200,12 @@ impl<'a> Body<'a> {
     /// edge on which it starts.
     pub fn jump(&mut self, speed: f64) {
         self.speed = speed;
-        self.height += PAST;
+        self.height += PHYSICS.heights_body.past;
     }
 
     /// Returns how much time of its run is left.
     pub fn time_left(&self) -> f64 {
-        STEP * LENGTH as f64 - self.now
+        PHYSICS.clock.step * PHYSICS.clock.length as f64 - self.now
     }
 
     /// Moves on to the next event, but at most for some time, and returns how long that took. Two
@@ -239,7 +232,7 @@ impl<'a> Body<'a> {
         };
         if rests(self.bounds[0], -1.0) || rests(self.bounds[1], 1.0) {
             self.speed = 0.0;
-        } else if self.speed <= PAST - self.terminal && force < 0.0 {
+        } else if self.speed <= PHYSICS.heights_body.past - self.terminal && force < 0.0 {
             self.speed = -self.terminal;
         } else {
             return motion;
@@ -283,8 +276,9 @@ impl<'a> Body<'a> {
     /// Writes down the heights of the next part of the way.
     fn record(&mut self, time: f64, motion: &Motion) {
         let end = self.now + time;
-        while self.seen < LENGTH && self.seen as f64 * STEP < end {
-            let (way, _) = motion.after(self.seen as f64 * STEP - self.now);
+        let Clock { step, length, .. } = PHYSICS.clock;
+        while self.seen < length && self.seen as f64 * step < end {
+            let (way, _) = motion.after(self.seen as f64 * step - self.now);
             self.pattern.push((self.height + way) as f32);
             self.seen += 1;
         }
@@ -294,10 +288,14 @@ impl<'a> Body<'a> {
     fn go(&mut self, time: f64, motion: &Motion, edge: Option<f64>) {
         let (way, speed) = motion.after(time);
         self.height += way;
-        self.speed = if speed.abs() < PAST { 0.0 } else { speed };
+        self.speed = if speed.abs() < PHYSICS.heights_body.past {
+            0.0
+        } else {
+            speed
+        };
         self.now += time;
         if let Some(edge) = edge {
-            self.height = edge + self.speed.signum() * PAST;
+            self.height = edge + self.speed.signum() * PHYSICS.heights_body.past;
         }
         let [floor, ceiling] = self.bounds;
         if self.height > floor && self.height < ceiling {

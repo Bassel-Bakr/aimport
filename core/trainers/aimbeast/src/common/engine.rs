@@ -1,10 +1,13 @@
 //! Numbers of the game's engine that several features count with.
+use contracts::SCENARIO;
 
-use contracts::scenario::map::GRAVITY;
+/// How the world of the game pulls down whatever has the gravity 1, in cm/s² (docs/porting-followup.md, C-096).
+const WORLD: f64 = 1350.0;
 
-/// Gravity in the neutral scenario of whatever has the gravity 1 here. The world of the game pulls it down with
-/// 1350 cm/s² (docs/porting-followup.md, C-096).
-pub(crate) const PULL: f64 = 1350.0 / GRAVITY;
+/// Returns the gravity in the neutral scenario of whatever has the gravity 1 here.
+pub(crate) fn pull() -> f64 {
+    WORLD / SCENARIO.map.gravity
+}
 
 /// Delay in seconds that nobody notices, because it is about one frame long.
 pub(crate) const FRAME: f64 = 0.02;

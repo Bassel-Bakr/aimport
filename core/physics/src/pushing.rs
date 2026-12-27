@@ -3,18 +3,12 @@
 //! A bot that moves only follows the one that it pushes, until something stops it. So it is always at the
 //! place nearest to it that it can get to. One that does not move stays where it appears.
 
+use crate::PHYSICS;
 use crate::obstacles::Obstacles;
 use contracts::scenario::BotKind;
 use contracts::scenario::map::{Area, Map};
 use contracts::scenario::profiles::{Bot, Push};
 use geometry::space::Point;
-
-/// How far behind its place a bot looks for walls, so that it also finds one that it touches, and how far
-/// from the player another bot has to appear.
-const BEHIND: f64 = 1.0;
-
-/// How far a bot can get that nothing stops.
-const FAR: f64 = 100_000.0;
 
 /// A bot that pushes others, or its share if it has several places.
 #[derive(Debug, Clone)]
@@ -35,8 +29,10 @@ impl Pusher {
         let reaches = [follows, follows, follows && movement.flight.is_some()];
         let free = |way: [f64; 3]| {
             let way = Point::from(way);
-            let found = obstacles.way(start - way * BEHIND, way);
-            found.map_or(FAR, |free| (free - BEHIND).max(0.0))
+            let found = obstacles.way(start - way * PHYSICS.pushing.behind, way);
+            found.map_or(PHYSICS.pushing.far, |free| {
+                (free - PHYSICS.pushing.behind).max(0.0)
+            })
         };
         let end = |sign: f64| {
             Point::from([0, 1, 2].map(|axis| {
@@ -115,8 +111,10 @@ impl Pushers {
     /// Tells whether nothing is in the way from a place.
     fn sees(&self, from: Point, away: Point, way: f64) -> bool {
         let ahead = away.unit();
-        let blocked = self.screens.way(from - ahead * BEHIND, ahead);
-        blocked.is_none_or(|blocked| blocked >= way + BEHIND)
+        let blocked = self
+            .screens
+            .way(from - ahead * PHYSICS.pushing.behind, ahead);
+        blocked.is_none_or(|blocked| blocked >= way + PHYSICS.pushing.behind)
     }
 }
 
@@ -128,7 +126,7 @@ fn pushers(kind: &BotKind, map: &Map, obstacles: &Obstacles) -> Vec<Pusher> {
     };
     let is_free = |area: &&Area| {
         let mut spawns = map.player_spawns.iter();
-        spawns.all(|spawn| (spawn.position - area.position).length() > BEHIND)
+        spawns.all(|spawn| (spawn.position - area.position).length() > PHYSICS.pushing.behind)
     };
     let areas = map.areas(&kind.name);
     let free: Vec<_> = areas.iter().filter(is_free).collect();

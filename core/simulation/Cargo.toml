@@ -16,9 +16,11 @@ doctest = false
 samples = ["aimport-physics/samples"]
 
 [dependencies]
+aimport-constants.workspace = true
 aimport-contracts.workspace = true
 aimport-geometry.workspace = true
 aimport-physics.workspace = true
+serde.workspace = true
 
 [dev-dependencies]
 aimport-physics = { workspace = true, features = ["samples"] }

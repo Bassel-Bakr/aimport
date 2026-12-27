@@ -37,6 +37,14 @@ pub extern "C" fn room(size: usize) -> *mut u8 {
     })
 }
 
+/// Reads the numbers of the program out of the question (docs/constants.md). It has to be the first one.
+#[unsafe(no_mangle)]
+pub extern "C" fn load() {
+    let content = DESK.with_borrow_mut(|desk| std::mem::take(&mut desk.question));
+    let content = String::from_utf8(content).expect("the numbers are text");
+    convert::load(content.leak());
+}
+
 /// Answers the question, and returns the number of bytes of the answer.
 #[unsafe(no_mangle)]
 pub extern "C" fn ask() -> usize {

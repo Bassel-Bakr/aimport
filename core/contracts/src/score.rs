@@ -1,5 +1,6 @@
 //! How many points a run can give (docs/app.md, "Score").
 
+use crate::SCENARIO;
 use serde::Serialize;
 
 /// What the points of a scenario come to.
@@ -17,9 +18,6 @@ pub struct Score {
     pub style: Style,
 }
 
-/// Real seconds of hits within which a bot dies whose hits are clicks and no tracking.
-const CLICK: f64 = 0.5;
-
 /// What it takes to get points.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Style {
@@ -32,7 +30,8 @@ pub struct Style {
 impl Style {
     /// Tells whether somebody clicks on the bots, and does not track them.
     pub fn is_click(&self) -> bool {
-        self.kill_time.is_some_and(|time| time < CLICK)
+        self.kill_time
+            .is_some_and(|time| time < SCENARIO.score.click)
     }
 }
 

@@ -2,13 +2,8 @@
 //! C-063).
 
 use super::{Body, Obstacles};
+use crate::PHYSICS;
 use geometry::space::Point;
-
-/// How far in centimetres a capsule may reach into something without touching it.
-const ALLOWED: f64 = 1.0;
-
-/// Highest cosine of the angle between two directions that count as at right angles.
-const RIGHT_ANGLE: f64 = 1e-6;
 
 /// An upright capsule.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -42,13 +37,16 @@ impl Body {
         let mut chosen: Vec<(Point, f64)> = Vec::new();
         for (normal, gap) in &gaps {
             let mut others = chosen.iter();
-            if others.all(|(other, _)| other.dot(*normal).abs() < RIGHT_ANGLE) {
+            if others
+                .all(|(other, _)| other.dot(*normal).abs() < PHYSICS.obstacles_capsules.right_angle)
+            {
                 chosen.push((*normal, gap.max(0.0)));
             }
         }
         let outside = chosen.iter().map(|(_, gap)| gap * gap).sum::<f64>().sqrt();
         let (normal, gap) = gaps.first()?;
-        (capsule.radius - outside > ALLOWED).then(|| *normal * (capsule.radius - gap))
+        (capsule.radius - outside > PHYSICS.obstacles_capsules.allowed)
+            .then(|| *normal * (capsule.radius - gap))
     }
 }
 

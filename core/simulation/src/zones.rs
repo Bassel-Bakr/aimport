@@ -16,6 +16,8 @@ pub mod role;
 mod run;
 mod tape;
 
+use crate::SIMULATION;
+use physics::PHYSICS;
 use std::collections::BTreeMap;
 
 use tape::Tape;
@@ -24,29 +26,10 @@ use contracts::scenario::Sourced;
 use contracts::scenario::map::{Area, Map, Passage, Spawn};
 use contracts::scenario::profiles::{Bot, Character, Half, Pattern, Range, Start};
 use geometry::space::{Point, bounds};
-use physics::distances::{SPREAD, draw};
+use physics::distances::draw;
 use physics::heights::dice::Dice;
 use physics::obstacles::{Capsule, Near, Obstacles, Walkable};
-use physics::walking::{Body, Climb, LEVEL, Own, STRIDE, facing};
-
-/// Number of runs that are played.
-const RUNS: u64 = 16;
-
-/// Longest time in seconds that a run lasts.
-pub const LONGEST: f64 = 60.0;
-
-/// Way in centimetres after which a character looks for the floor and the ceiling again.
-const PACE: f64 = 10.0;
-
-/// Way down or up to nothing.
-const ENDLESS: f64 = 1e6;
-
-/// Number that only differs from 0 because numbers are rounded.
-const ROUNDING: f64 = 1e-6;
-
-/// Share of its mean by which a life may differ from others of the same character and still counts as
-/// the same.
-const SAME: f64 = 0.1;
+use physics::walking::{Body, Climb, Own, facing};
 
 /// What happens to a character.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -127,9 +110,9 @@ impl Fate {
         if !self.is_hurt || 2 * deaths.len() < self.deaths.len() {
             return None;
         }
-        let survived = (self.deaths.len() - deaths.len()) as f64 * LONGEST;
+        let survived = (self.deaths.len() - deaths.len()) as f64 * SIMULATION.zones.longest;
         let time = (deaths.iter().sum::<f64>() + survived) / deaths.len() as f64;
-        let is_near = |death: &f64| (death - time).abs() <= SAME * time;
+        let is_near = |death: &f64| (death - time).abs() <= SIMULATION.zones.same * time;
         Some(Life {
             time,
             is_fixed: survived == 0.0 && deaths.iter().all(is_near),
@@ -169,7 +152,10 @@ impl<'a> Traveler<'a> {
         map: &'a Map,
         obstacles: &'a Obstacles,
     ) -> Self {
-        let ahead = spawn.position + spawn.rotation.apply(Point::new(STRIDE, 0.0, 0.0));
+        let ahead = spawn.position
+            + spawn
+                .rotation
+                .apply(Point::new(PHYSICS.walking.stride, 0.0, 0.0));
         Self {
             character,
             patterns: &[],
@@ -193,7 +179,7 @@ impl<'a> Traveler<'a> {
             return None;
         }
         let mut fate = Fate::default();
-        for run in 0..RUNS {
+        for run in 0..SIMULATION.zones.runs {
             let death = Run::new(self, run).play(&mut fate);
             fate.deaths.push(death);
         }
@@ -243,9 +229,10 @@ impl<'a> Traveler<'a> {
             hitbox, movement, ..
         } = self.character;
         let steepest = movement.steepest_slope.to_radians();
-        let reach = (hitbox.radius + PACE) * steepest.tan() + LEVEL;
+        let reach =
+            (hitbox.radius + SIMULATION.zones.pace) * steepest.tan() + PHYSICS.walking.level;
         (!movement.floats()).then(|| Walkable {
-            least: steepest.cos() - ROUNDING,
+            least: steepest.cos() - SIMULATION.zones.rounding,
             height: middle + (reach - self.half()).max(0.0),
         })
     }
@@ -254,7 +241,7 @@ impl<'a> Traveler<'a> {
     /// is only as high as a step does not count.
     fn is_steep(&self, middle: Point, out: Point) -> bool {
         let movement = &self.character.movement;
-        if out.z >= movement.steepest_slope.to_radians().cos() - ROUNDING {
+        if out.z >= movement.steepest_slope.to_radians().cos() - SIMULATION.zones.rounding {
             return false;
         }
         let reach = self.character.hitbox.radius.max(movement.step_height);
@@ -264,7 +251,7 @@ impl<'a> Traveler<'a> {
             self.obstacles.way(from, Point::new(0.0, 0.0, -1.0))
         };
         let ends = [floor(middle - side), floor(middle + side)];
-        let [above, below] = ends.map(|way| way.unwrap_or(ENDLESS));
+        let [above, below] = ends.map(|way| way.unwrap_or(SIMULATION.zones.endless));
         below - above > movement.step_height
     }
 
@@ -325,7 +312,7 @@ struct Run<'a> {
 impl<'a> Run<'a> {
     /// Begins the run with a number.
     fn new(traveler: &'a Traveler<'a>, run: u64) -> Self {
-        let mut dice = Dice(run.wrapping_mul(SPREAD));
+        let mut dice = Dice(run.wrapping_mul(PHYSICS.distances.spread));
         let (start, view) = traveler.start(&mut dice);
         let mut came = 0;
         let pattern = traveler.pattern(&mut came, &mut dice);

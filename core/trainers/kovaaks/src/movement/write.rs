@@ -4,16 +4,17 @@
 #[cfg(test)]
 mod tests;
 
-use crate::common::engine::PULL;
+use crate::common::engine::pull;
 use crate::file::format::Section;
 use crate::file::recordings::{Recording, Step};
 use crate::file::sections::{Pair, Sections, profile_name, show};
 use crate::file::templates::DODGE;
 use crate::file::text::{SHORTEST_DELAY, format_number};
 use crate::movement::pieces::{Piece, cut, recorded, stay};
+use contracts::SCENARIO;
 use contracts::report::Report;
 use contracts::scenario::Sourced;
-use contracts::scenario::map::GRAVITY;
+
 use contracts::scenario::profiles::{
     Bot, Change, Crouching, First, Flight, Half, Held, Jumps, Movement, Pattern, Possession, Range,
     Reaction, Start, Swing, WallTurn,
@@ -130,7 +131,7 @@ pub(crate) fn character(movement: &Movement, forward_part: f64) -> Vec<Pair> {
         ("BrakingDeceleration", braking),
         ("AirControl", movement.air_control),
         ("AerialFriction", movement.air_friction),
-        ("Gravity", movement.gravity / PULL),
+        ("Gravity", movement.gravity / pull()),
         ("JumpVelocityMin", movement.jump_speed.min),
         ("JumpVelocityMax", movement.jump_speed.max),
         ("StepUpHeight", movement.step_height),
@@ -175,7 +176,7 @@ pub(crate) fn character(movement: &Movement, forward_part: f64) -> Vec<Pair> {
 /// Returns the settings for how a character flies. Without its own friction up and down, it would stop at once
 /// before it turns around, and with it, gravity counts too (docs/porting-followup.md, C-100).
 fn flight(flight: Flight, movement: &Movement) -> [Pair; 8] {
-    let pull = movement.gravity * GRAVITY;
+    let pull = movement.gravity * SCENARIO.map.gravity;
     let stopping = flight.stopping.unwrap_or_else(|| {
         let speed = flight.up_speed.max(SLOWEST);
         Flight::friction_like(flight.up_acceleration, speed)

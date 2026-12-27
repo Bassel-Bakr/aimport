@@ -1,6 +1,6 @@
 //! Writes the weapons (docs/kovaaks-sce-format.md, section 4.6).
 
-use crate::common::engine::PULL;
+use crate::common::engine::pull;
 use crate::file::sections::{Pair, Sections, show};
 use crate::file::templates::WEAPON;
 use crate::file::text::{format_number, format_vector};
@@ -249,7 +249,7 @@ fn projectile(bullet: Projectile, damage: f64) -> Vec<Pair> {
         ("ExplodesOnContactWithWorld", explodes),
     ];
     let numbers = [
-        ("GravityScale", bullet.gravity / PULL),
+        ("GravityScale", bullet.gravity / pull()),
         ("ProjectileEnemyHitRadius", bullet.radius),
         ("Radius", bullet.explosion_radius),
         ("DamageAtCenter", damage),

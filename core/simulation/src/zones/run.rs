@@ -3,30 +3,32 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use super::tape::Tape;
-use super::{
-    ENDLESS, Fate, LONGEST, PACE, Run, Thrown, Traveler, above_floor, renew, renew_upright, rise,
-};
+use super::{Fate, Run, Thrown, Traveler, above_floor, renew, renew_upright, rise};
+use crate::SIMULATION;
 use contracts::scenario::map::{Effect, Harm};
 use geometry::space::Point;
-use physics::distances::FRAME;
+use physics::PHYSICS;
+
 use physics::obstacles::Around;
-use physics::walking::{Body, LEVEL, STRIDE, Walls, directions, dot, moved};
+use physics::walking::{Body, Walls, directions, dot, moved};
 
 impl<'a> Run<'a> {
     /// Plays it, and returns when the character died.
     pub(super) fn play(&mut self, fate: &mut Fate) -> Option<f64> {
         self.settle();
-        let frames = (LONGEST / FRAME) as usize;
+        let frames = (SIMULATION.zones.longest / PHYSICS.clock.frame) as usize;
         let start = self.base;
-        (0..frames).map(|frame| frame as f64 * FRAME).find(|now| {
-            self.look();
-            fate.drop = fate.drop.max(start - self.middle().z);
-            fate.visit(self.middle());
-            let is_dead = self.suffer(*now, fate);
-            self.decide(*now);
-            self.step(*now);
-            is_dead
-        })
+        (0..frames)
+            .map(|frame| frame as f64 * PHYSICS.clock.frame)
+            .find(|now| {
+                self.look();
+                fate.drop = fate.drop.max(start - self.middle().z);
+                fate.visit(self.middle());
+                let is_dead = self.suffer(*now, fate);
+                self.decide(*now);
+                self.step(*now);
+                is_dead
+            })
     }
 
     /// Returns where the middle of its body is.
@@ -58,12 +60,15 @@ impl<'a> Run<'a> {
             let [x, y] = moved(self.body.place, place, -1.0);
             x.hypot(y)
         });
-        if paced.is_none_or(|way| way >= PACE) {
+        if paced.is_none_or(|way| way >= SIMULATION.zones.pace) {
             self.looked = Some(self.body.place);
             self.find_heights(middle);
         }
         let way = self.center.map(|center| middle - center);
-        if way.is_none_or(|way| way.x.hypot(way.y) >= STRIDE / 2.0 || way.z.abs() >= LEVEL) {
+        if way.is_none_or(|way| {
+            way.x.hypot(way.y) >= PHYSICS.walking.stride / 2.0
+                || way.z.abs() >= PHYSICS.walking.level
+        }) {
             self.center = Some(middle);
             self.collect(middle);
         }
@@ -77,8 +82,8 @@ impl<'a> Run<'a> {
         let above = obstacles.way(middle, Point::new(0.0, 0.0, 1.0));
         let below = obstacles.meet(middle, Point::new(0.0, 0.0, -1.0));
         let height = self.climb.height;
-        let low = height + half - below.map_or(ENDLESS, |(way, _)| way);
-        let high = height - half + above.unwrap_or(ENDLESS);
+        let low = height + half - below.map_or(SIMULATION.zones.endless, |(way, _)| way);
+        let high = height - half + above.unwrap_or(SIMULATION.zones.endless);
         self.tilt = below
             .map(|(_, out)| out)
             .filter(|out| self.traveler.is_steep(middle, *out));
@@ -117,7 +122,7 @@ impl<'a> Run<'a> {
         let half = self.traveler.half();
         let step = character.movement.step_height.clamp(1.0, half.max(1.0));
         let ends = [middle.z - half + step, middle.z + half - 1.0];
-        let span = character.hitbox.radius + self.reach + STRIDE;
+        let span = character.hitbox.radius + self.reach + PHYSICS.walking.stride;
         let slopes = self.traveler.walkable(middle.z);
         let around = Around {
             place: self.body.place,
@@ -133,7 +138,7 @@ impl<'a> Run<'a> {
     /// Lets the zones do what they do, and tells whether one of them kills the character.
     pub(super) fn suffer(&mut self, now: f64, fate: &mut Fate) -> bool {
         let Traveler { character, map, .. } = self.traveler;
-        let gain = character.regeneration * FRAME;
+        let gain = character.regeneration * PHYSICS.clock.frame;
         self.health = (self.health + gain).min(character.health);
         let middle = self.middle();
         for (index, zone) in map.zones.iter().enumerate() {

@@ -75,11 +75,18 @@ def build_page(made, *options):
     return (made / "3rdpartylicenses.txt").read_text("utf-8")
 
 
-def build(texts):
-    """Builds the program with the file `texts` inside, without private paths, and so that it needs no runtime of Visual C++."""
+def constants():
+    """Returns all numbers of the program as one object, with the names of their files (docs/constants.md)."""
+    files = sorted((ROOT / "constants").glob("*.json"))
+    return "{%s}" % ",".join(f'"{file.stem}":{file.read_text("utf-8")}' for file in files)
+
+
+def build(texts, numbers):
+    """Builds the program with the files `texts` and `numbers` inside, without private paths, and so that it needs no runtime of Visual C++."""
     flags = [f"--remap-path-prefix={folder}={name}" for folder, name in private_folders().items()]
     flags += ["-Ctarget-feature=+crt-static"]
-    environment = {**os.environ, "CARGO_ENCODED_RUSTFLAGS": "\x1f".join(flags), "AIMPORT_LICENSES": str(texts)}
+    files = {"AIMPORT_LICENSES": str(texts), "AIMPORT_CONSTANTS": str(numbers)}
+    environment = {**os.environ, "CARGO_ENCODED_RUSTFLAGS": "\x1f".join(flags), **files}
     run("cargo", "build", "-q", "--release", "-p", "aimport-desktop", "--target-dir", str(TARGET), env=environment)
     return (TARGET / "release" / "aimport-window.exe").read_bytes()
 
@@ -139,7 +146,9 @@ def main():
     texts = TARGET / "LICENSES.txt"
     texts.parent.mkdir(parents=True, exist_ok=True)
     texts.write_bytes(licenses(build_page(TARGET / "page"), "aimport-desktop").encode())
-    program = build(texts)
+    numbers = TARGET / "constants.json"
+    numbers.write_text(constants(), "utf-8")
+    program = build(texts, numbers)
     check(program)
     path = ROOT / "dist" / "AimPort.exe"
     path.parent.mkdir(exist_ok=True)

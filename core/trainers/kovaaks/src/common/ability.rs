@@ -7,7 +7,8 @@
 #[cfg(test)]
 mod tests;
 
-use contracts::scenario::profiles::{FARTHEST, Heading, Range};
+use contracts::SCENARIO;
+use contracts::scenario::profiles::{Heading, Range};
 use support::settings::Settings;
 
 /// Shortest time in seconds between two tries of a bot to use an ability, because it only
@@ -55,7 +56,7 @@ pub(crate) fn is_limited(ability: &Settings) -> bool {
     let number = |key| ability.number(key).unwrap_or_default();
     let lowest = ["AIMinTargDist", "AIMinSelfHealth", "AIMinTargHealth"];
     let health = ["AIMaxSelfHealth", "AIMaxTargHealth"];
-    number("AIMaxTargDist") < FARTHEST
+    number("AIMaxTargDist") < SCENARIO.profiles.farthest
         || number("AIMaxTargFOV") < BEHIND
         || lowest.iter().any(|key| number(key) > 0.0)
         || health.iter().any(|key| number(key) < UNHURT)

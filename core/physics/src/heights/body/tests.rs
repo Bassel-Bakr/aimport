@@ -1,7 +1,7 @@
 //! Tests for body.
 
-use super::{Body, Drive, PAST};
-use crate::heights::{LENGTH, STEP};
+use super::{Body, Drive};
+use crate::PHYSICS;
 
 /// Edges that are never reached.
 const NO_EDGES: [f64; 2] = [f64::NEG_INFINITY, f64::INFINITY];
@@ -20,7 +20,7 @@ fn play(bounds: [f64; 2], terminal: f64, [height, speed]: [f64; 2], drive: &Driv
     let mut pattern = Vec::new();
     let mut body = Body::new(bounds, terminal, height, &mut pattern);
     body.jump(speed);
-    while body.time_left() > PAST {
+    while body.time_left() > PHYSICS.heights_body.past {
         body.advance(drive, NO_EDGES, body.time_left());
     }
     pattern
@@ -29,9 +29,9 @@ fn play(bounds: [f64; 2], terminal: f64, [height, speed]: [f64; 2], drive: &Driv
 /// Asserts that a pattern has the height that a function gives for each time.
 #[track_caller]
 fn assert_way(pattern: &[f32], height: impl Fn(f64) -> f64) {
-    assert_eq!(pattern.len(), LENGTH);
+    assert_eq!(pattern.len(), PHYSICS.clock.length);
     for (index, found) in pattern.iter().enumerate() {
-        let time = index as f64 * STEP;
+        let time = index as f64 * PHYSICS.clock.step;
         let expected = height(time);
         let gap = (f64::from(*found) - expected).abs();
         assert!(gap < 0.01, "{found} instead of {expected} after {time} s");
@@ -127,7 +127,7 @@ fn bodies_turn_around_inside_a_zone() {
     let edges = [800.0, 9500.0];
     let fall = body.advance(&FALL, edges, 60.0);
     assert!((fall - 2.0).abs() < 1e-6, "{fall}");
-    assert!((body.height - 800.0).abs() <= PAST && body.height < 800.0);
+    assert!((body.height - 800.0).abs() <= PHYSICS.heights_body.past && body.height < 800.0);
     let push = Drive {
         pull: 400.0,
         ..FALL
@@ -144,12 +144,15 @@ fn each_run_has_its_own_heights() {
     let mut pattern = Vec::new();
     for start in [1000.0, 2000.0] {
         let mut body = Body::new([0.0, 9000.0], f64::INFINITY, start, &mut pattern);
-        while body.time_left() > PAST {
+        while body.time_left() > PHYSICS.heights_body.past {
             body.advance(&FALL, NO_EDGES, 7.0);
         }
     }
-    assert_eq!(pattern.len(), 2 * LENGTH);
-    assert_eq!([pattern[0], pattern[LENGTH]], [1000.0, 2000.0]);
+    assert_eq!(pattern.len(), 2 * PHYSICS.clock.length);
+    assert_eq!(
+        [pattern[0], pattern[PHYSICS.clock.length]],
+        [1000.0, 2000.0]
+    );
 }
 
 /// A jetpack that is weaker than the pull and brakes a fall.

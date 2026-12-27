@@ -11,6 +11,7 @@ use contracts::scenario::profiles::{
 };
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::Rotation;
+use physics::PHYSICS;
 use physics::obstacles::Obstacles;
 use physics::walls::Turning;
 
@@ -47,8 +48,8 @@ fn watch<T>(
     };
     let mut actor = Actor::new(&role, 1, &manners, true, None);
     let mut places = Vec::new();
-    for frame in 0..(time / FRAME).round() as usize {
-        if actor.step(frame as f64 * FRAME) {
+    for frame in 0..(time / PHYSICS.clock.frame).round() as usize {
+        if actor.step(frame as f64 * PHYSICS.clock.frame) {
             break;
         }
         places.push(look(&actor));
@@ -61,13 +62,13 @@ fn watch<T>(
 fn ways(bot: Bot, time: f64) -> Vec<(f64, f64)> {
     let height = Height::Stopped;
     let ways = watch(bot, &map(&[]), (height, None), time, |actor| {
-        let now = actor.frame as f64 * FRAME;
+        let now = actor.frame as f64 * PHYSICS.clock.frame;
         actor.run.sides.way(now)
     });
     let mut changes: Vec<(f64, f64)> = Vec::new();
     for (frame, way) in ways.into_iter().enumerate() {
         if changes.last().is_none_or(|last| last.1 != way) {
-            changes.push((frame as f64 * FRAME, way));
+            changes.push((frame as f64 * PHYSICS.clock.frame, way));
         }
     }
     changes
@@ -152,7 +153,7 @@ fn turns_come_before_a_death() {
     let mut actor = Actor::new(&role, 1, &manners, false, None);
     let mut life = |time: f64| {
         for frame in 0..=60 {
-            actor.step(f64::from(frame) * FRAME);
+            actor.step(f64::from(frame) * PHYSICS.clock.frame);
         }
         let past = actor.past(time, 0.5).expect("its times begin anew");
         past.is_back[0]
@@ -232,7 +233,7 @@ fn longest_ride(jump_speed: f64, gravity: f64) -> f64 {
             rides.push(0);
         }
     }
-    rides.into_iter().max().unwrap_or_default() as f64 * FRAME
+    rides.into_iter().max().unwrap_or_default() as f64 * PHYSICS.clock.frame
 }
 
 /// The speed up or down counts for whether a bot is blocked. So a bot like the one of Pasu Track Extrasmooth TE rides
@@ -251,7 +252,7 @@ fn bots_move_by_their_times() {
     let mut bot = runner();
     bot.character.movement.speed = 200.0;
     let places = live(bot, &map(&[]), Height::Stopped, 20.0);
-    let after = |time: f64| places[(time / FRAME).round() as usize - 1].x;
+    let after = |time: f64| places[(time / PHYSICS.clock.frame).round() as usize - 1].x;
     assert!((after(5.0) - 1000.0).abs() < 20.0, "{}", after(5.0));
     assert!((after(10.0) - 2000.0).abs() < 20.0, "{}", after(10.0));
     assert!((after(15.0) - 1000.0).abs() < 40.0, "{}", after(15.0));
@@ -296,7 +297,7 @@ fn crouching_bots_change_their_speed() {
         height: 1.0,
     });
     let places = live(bot, &map(&[]), Height::Stopped, 4.0);
-    let at = |time: f64| places[((time / FRAME).round() as usize).max(1) - 1].x;
+    let at = |time: f64| places[((time / PHYSICS.clock.frame).round() as usize).max(1) - 1].x;
     let ways = [0.0, 1.0, 2.0, 3.0].map(|time| at(time + 1.0) - at(time));
     for (way, expected) in ways.into_iter().zip([200.0, 400.0, 200.0, 400.0]) {
         assert!((way - expected).abs() < 15.0, "{ways:?}");
@@ -317,7 +318,7 @@ fn bots_change_their_size() {
     let manner = (Height::Stopped, Some(grown));
     let look = |bot: &Bot| watch(bot.clone(), &map(&[]), manner, 2.0, |actor| actor.seen());
     let sizes = look(&bot);
-    let (middle, size) = sizes[(0.5 / FRAME) as usize];
+    let (middle, size) = sizes[(0.5 / PHYSICS.clock.frame) as usize];
     assert!(
         (size[0] - 2.5).abs() < 0.03 && size[0] == size[1],
         "{size:?}"
@@ -401,7 +402,7 @@ fn bots_slide_down_steep_slopes() {
     let places = live(bot, &room, Height::Stopped, 3.0);
     let end = places.last().expect("it lives");
     assert!((end.z - 50.0).abs() < 5.0 && end.x < 1000.0, "{end:?}");
-    let after = |time: f64| places[(time / FRAME) as usize].x;
+    let after = |time: f64| places[(time / PHYSICS.clock.frame) as usize].x;
     let ways = [0.3, 0.6].map(|time| after(time) - after(time + 0.3));
     assert!(ways[1] > 1.2 * ways[0] && ways[0] > 5.0, "{ways:?}");
 }
@@ -522,7 +523,7 @@ fn paths_are_closed() {
         speed: 600.0,
     }));
     let places = live(runner(), &room, Height::Stopped, 3.0);
-    let after = |time: f64| places[(time / FRAME).round() as usize];
+    let after = |time: f64| places[(time / PHYSICS.clock.frame).round() as usize];
     assert!((after(0.5) - Point::new(300.0, 0.0, 100.0)).length() < 1.0);
     assert!((after(2.0) - Point::new(0.0, 0.0, 100.0)).length() < 1.0);
 }
@@ -545,7 +546,7 @@ fn approaches_end() {
         ],
     });
     let places = live(bot, &map(&[]), Height::Stopped, 5.0);
-    assert!((places.len() as f64 * FRAME - 1.5).abs() < 0.05);
+    assert!((places.len() as f64 * PHYSICS.clock.frame - 1.5).abs() < 0.05);
     let end = places.last().expect("it lives").x;
     assert!((end - 600.0).abs() < 20.0, "{end}");
 }
@@ -620,7 +621,7 @@ fn bots_that_find_the_player_late_keep_no_distance() {
     let mut actor = Actor::new(&role, 1, &manners, true, None);
     let mut second = |from: usize| {
         for frame in from * 60..(from + 1) * 60 {
-            actor.step(frame as f64 * FRAME);
+            actor.step(frame as f64 * PHYSICS.clock.frame);
         }
         let away = actor.away();
         actor.hit(0.0, from as f64 + 1.0);
@@ -659,9 +660,9 @@ fn sweeping(chance: f64) -> Vec<f64> {
         sweep,
     };
     let mut actor = Actor::new(&role, 1, &manners, false, None);
-    let frames = 0..(20.0 / FRAME) as usize;
+    let frames = 0..(20.0 / PHYSICS.clock.frame) as usize;
     let away = frames.map(|frame| {
-        actor.step(frame as f64 * FRAME);
+        actor.step(frame as f64 * PHYSICS.clock.frame);
         actor.away()
     });
     away.collect()
@@ -674,7 +675,7 @@ fn bots_sweep_through_their_distance() {
     let is_still = |away: &[f64]| (away[0] - away[1]).abs() < 0.1;
     let [free, paused] = [0.0, 1.0].map(sweeping);
     for away in [&free, &paused] {
-        let after = &away[(2.0 / FRAME) as usize..];
+        let after = &away[(2.0 / PHYSICS.clock.frame) as usize..];
         let nearest = after.iter().copied().fold(f64::INFINITY, f64::min);
         let farthest = after.iter().copied().fold(0.0, f64::max);
         assert!((1350.0..1500.0).contains(&nearest), "{nearest}");
@@ -682,5 +683,9 @@ fn bots_sweep_through_their_distance() {
     }
     let still = |away: &[f64]| away.windows(2).filter(|pair| is_still(pair)).count();
     assert!(still(&free) < 60, "{}", still(&free));
-    assert!(still(&paused) as f64 * FRAME > 8.0, "{}", still(&paused));
+    assert!(
+        still(&paused) as f64 * PHYSICS.clock.frame > 8.0,
+        "{}",
+        still(&paused)
+    );
 }

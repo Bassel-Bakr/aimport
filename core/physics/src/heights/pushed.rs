@@ -2,8 +2,9 @@
 //! from the floor and the ceiling.
 
 use super::body::{Body, Drive};
+use super::bounds;
 use super::dice::Dice;
-use super::{FASTEST_FALL, SOON, bounds};
+use crate::PHYSICS;
 use contracts::scenario::profiles::{Bot, Held, Jetpack, Pattern, Range};
 
 /// The zone in which a bot is pushed away from the floor or from the ceiling.
@@ -93,7 +94,9 @@ impl Pushed<'_> {
     /// Returns its highest speed down.
     pub fn terminal(&self) -> f64 {
         let limit = self.bot.character.movement.fall_speed;
-        limit.map_or(FASTEST_FALL, |limit| limit.min(FASTEST_FALL))
+        limit.map_or(PHYSICS.heights.fastest_fall, |limit| {
+            limit.min(PHYSICS.heights.fastest_fall)
+        })
     }
 
     /// Plays one run and adds its heights to a pattern.
@@ -108,10 +111,14 @@ impl Pushed<'_> {
         let mut key = Key::new(self.bot, dice);
         let mut legs = Legs::new(self);
         legs.jump(&mut body, [key.is_held; 2], dice);
-        while body.time_left() > SOON {
-            let drive = self.drive(body.height, edges, key.is_held && legs.wait <= SOON);
+        while body.time_left() > PHYSICS.heights.soon {
+            let drive = self.drive(
+                body.height,
+                edges,
+                key.is_held && legs.wait <= PHYSICS.heights.soon,
+            );
             let most = key.time_left().min(legs.time_left()).min(body.time_left());
-            let time = body.advance(&drive, edges, most.max(SOON));
+            let time = body.advance(&drive, edges, most.max(PHYSICS.heights.soon));
             let is_pressed = key.pass(time, dice);
             legs.wait -= time;
             legs.jump(&mut body, [is_pressed, key.is_held], dice);
@@ -162,7 +169,7 @@ impl<'a> Legs<'a> {
 
     /// Returns the time until its jetpack works again, if it does not now.
     fn time_left(&self) -> f64 {
-        if self.wait > SOON {
+        if self.wait > PHYSICS.heights.soon {
             self.wait
         } else {
             f64::INFINITY
@@ -264,8 +271,8 @@ impl<'a> Key<'a> {
     fn pass(&mut self, time: f64, dice: &mut Dice) -> bool {
         self.left -= time;
         self.change -= time;
-        let is_new = self.change <= SOON && self.change_pattern(dice);
-        if self.left > SOON && !is_new {
+        let is_new = self.change <= PHYSICS.heights.soon && self.change_pattern(dice);
+        if self.left > PHYSICS.heights.soon && !is_new {
             return false;
         }
         let was_held = self.is_held;
@@ -319,8 +326,9 @@ pub fn ends(range: Range) -> [f64; 2] {
 #[cfg(any(test, feature = "samples"))]
 pub mod samples {
     use super::{Lift, Pushed, Zone};
+    use crate::PHYSICS;
     use crate::heights::dice::Dice;
-    use crate::heights::{LENGTH, STEP};
+
     use contracts::scenario::Sourced;
     use contracts::scenario::profiles::{
         Bot, Character, Held, Hitbox, Jetpack, Jumps, Movement, Pattern, Range, Shape,
@@ -441,12 +449,12 @@ pub mod samples {
         mut steer: impl FnMut(f64, f64, f64, &mut Dice) -> f64,
     ) -> Vec<f32> {
         let [floor, ceiling] = pushed.bounds();
-        let mut pattern = Vec::with_capacity(runs as usize * LENGTH);
+        let mut pattern = Vec::with_capacity(runs as usize * PHYSICS.clock.length);
         for run in 0..runs {
             let mut dice = Dice(1000 + run);
             let [mut height, mut speed] = [pushed.start, 0.0];
-            let each = (STEP / FRAME).round() as usize;
-            for frame in 0..LENGTH * each {
+            let each = (PHYSICS.clock.step / FRAME).round() as usize;
+            for frame in 0..PHYSICS.clock.length * each {
                 if frame % each == 0 {
                     pattern.push(height as f32);
                 }

@@ -4,15 +4,15 @@
 
 use super::reins::Reins;
 use super::{Fate, Run, Traveler};
-use contracts::scenario::map::{GRAVITY, Map, Spawn};
+use crate::SIMULATION;
+use contracts::SCENARIO;
+use contracts::scenario::map::{Map, Spawn};
 use contracts::scenario::profiles::{Character, Possession};
 use geometry::space::Point;
-use physics::distances::FRAME;
+use physics::PHYSICS;
+
 use physics::obstacles::Obstacles;
 use physics::walking::Walls;
-
-/// How far in centimetres a player can fall below the spawn point before a new life begins.
-const DEEPEST: f64 = 20_000.0;
 
 /// What a player holds during a frame.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -153,9 +153,9 @@ impl<'a> Hero<'a> {
         let movement = &character.movement;
         run.look();
         let is_dead = run.suffer(age, &mut Fate::default()) && character.health > 0.0;
-        if is_dead || run.climb.height < -DEEPEST {
+        if is_dead || run.climb.height < -SIMULATION.zones_hero.deepest {
             self.deaths += 1;
-            self.born = now + FRAME;
+            self.born = now + PHYSICS.clock.frame;
             self.run = stand.life();
             self.reins = stand.reins(self.deaths);
             return;
@@ -165,7 +165,7 @@ impl<'a> Hero<'a> {
             reins.ways(age, run.middle(), keys.yaw, obstacles)
         });
         run.climb.hold(movement, keys.jumps, age, &mut run.dice);
-        let fall = run.climb.speed - movement.gravity * GRAVITY * FRAME;
+        let fall = run.climb.speed - movement.gravity * SCENARIO.map.gravity * PHYSICS.clock.frame;
         run.climb
             .step(movement, None, None, run.heights, age, &mut run.dice);
         run.slip(fall);

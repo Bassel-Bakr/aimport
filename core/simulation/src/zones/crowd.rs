@@ -2,13 +2,10 @@
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
+use crate::SIMULATION;
 use contracts::scenario::profiles::Hitbox;
 use geometry::space::Point;
 use physics::obstacles::Line;
-
-/// How far two bodies can be in each other and still block each other. Those that are deeper in each other let each
-/// other out.
-const OVERLAP: f64 = 1.0;
 
 /// A body that others cannot move through. Its ends are round.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -39,7 +36,7 @@ impl Blocker {
         let both = self.radius + other.radius;
         let reach = (both * both - gap * gap).max(0.0).sqrt();
         let far = way.x.hypot(way.y);
-        (reach > 0.0 && far >= reach - OVERLAP).then(|| {
+        (reach > 0.0 && far >= reach - SIMULATION.zones_crowd.overlap).then(|| {
             let out = [way.x / far, way.y / far];
             let middle = self.middle.x * out[0] + self.middle.y * out[1];
             (out, middle + reach - other.radius)

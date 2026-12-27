@@ -1,6 +1,7 @@
 //! Tests for bodies that hit something.
 
 use super::*;
+use crate::PHYSICS;
 use contracts::scenario::profiles::Jetpack;
 
 /// Returns a body that has moved for a frame against a wall at an angle of 45 degrees, at which it was
@@ -196,7 +197,7 @@ fn keys_in_turns_leave_time_for_the_other_one() {
 /// and its keys lead ahead, back or nowhere.
 fn after_push(speed: f64, key: f64, braking_friction: f64) -> f64 {
     let mut body = Body::new([0.0; 2]);
-    body.push([speed / FRAME, 0.0]);
+    body.push([speed / PHYSICS.clock.frame, 0.0]);
     let movement = Movement {
         speed: 500.0,
         acceleration: 600.0,
@@ -269,7 +270,7 @@ fn bots_are_lifted() {
         };
         let low = if start == 0.0 { 0.0 } else { -10_000.0 };
         for frame in 0..60 {
-            let now = f64::from(frame) * FRAME;
+            let now = f64::from(frame) * PHYSICS.clock.frame;
             let room = [low, 10_000.0];
             climb.step(&movement, Some(jumps), pushes, room, now, &mut dice);
         }

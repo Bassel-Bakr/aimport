@@ -3,7 +3,8 @@
 use crate::common::room::Room;
 use crate::file::parts::{NamedValue, number};
 use crate::reaction::tuning::Wanted;
-use contracts::scenario::map::GRAVITY;
+use contracts::SCENARIO;
+
 use contracts::scenario::profiles::Movement;
 use physics::heights::pushed::{Lift, Zone};
 
@@ -98,7 +99,7 @@ impl Fall {
     /// Takes a bot with what lifts it, the share of time in which a jetpack is on, and its room.
     pub(crate) fn new(movement: &Movement, lift: Lift, share: f64, room: Room) -> Option<Self> {
         let room = room.ceiling? - room.ground?;
-        let gravity = movement.gravity * GRAVITY;
+        let gravity = movement.gravity * SCENARIO.map.gravity;
         let (thrust, lift) = match lift {
             Lift::Jetpack(jetpack) => (jetpack.acceleration, share * jetpack.acceleration),
             Lift::Jumps { .. } => (f64::INFINITY, 0.0),

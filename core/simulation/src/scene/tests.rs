@@ -1,6 +1,7 @@
 //! Tests for the player of scenarios.
 
 use super::*;
+use crate::SIMULATION;
 use contracts::scenario::map::Launch;
 use contracts::scenario::profiles::{Half, Range};
 use contracts::scenario::{Bots, Order, Sourced};
@@ -101,10 +102,10 @@ fn keys_lead_where_the_bot_goes() {
     [swing.there, swing.back] = [Range::new(1.0, 1.0); 2];
     let scene = watch(&scenario, 2.0, None);
     let [keys, track] = [scene.keys[0].len(), scene.tracks[0].len() / NUMBERS];
-    assert_eq!(keys, EVERY * track);
+    assert_eq!(keys, SIMULATION.scene.every * track);
     let place = |moment: usize| scene.tracks[0][NUMBERS * moment + 1];
     for (middle, half) in [(track / 4, Half::There), (track * 3 / 4, Half::Back)] {
-        let press = scene.keys[0][EVERY * middle].expect("the bot is there");
+        let press = scene.keys[0][SIMULATION.scene.every * middle].expect("the bot is there");
         assert_eq!((press.forward, press.sideways), (Some(half), None));
         let goes_on = place(middle + 5) > place(middle);
         assert_eq!(goes_on, half == Half::There);

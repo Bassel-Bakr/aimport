@@ -4,7 +4,8 @@ use super::*;
 use crate::file::kinds::CHARACTER;
 use crate::recorded::{Cells, Finding, Known, Row, Table, compare, compare_within};
 use contracts::scenario::profiles::Half;
-use physics::distances::FRAME;
+use physics::PHYSICS;
+
 use physics::heights::dice::Dice;
 use physics::obstacles::Outline;
 use physics::walking::{Body, Climb, Walls};
@@ -151,11 +152,11 @@ fn speeds(row: &Row, movement: &Movement) -> [Vec<f64>; 2] {
     let keys = keys(row);
     let mut dice = Dice(1);
     let (mut body, mut climb) = (Body::new([0.0; 2]), Climb::new(None, &mut dice));
-    let each = (PACE / FRAME).round() as usize;
+    let each = (PACE / PHYSICS.clock.frame).round() as usize;
     let count = row.text("speed up each half a second").split(' ').count();
     let mut found = [Vec::new(), Vec::new()];
     for frame in 0..count * each {
-        let now = frame as f64 * FRAME;
+        let now = frame as f64 * PHYSICS.clock.frame;
         let held = keys.iter().take_while(|(first, _)| *first <= frame).last();
         let [aside, up] = held.map_or([0.0; 2], |(_, keys)| *keys);
         let half = if up < 0.0 { Half::Back } else { Half::There };

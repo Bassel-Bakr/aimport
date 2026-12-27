@@ -5,28 +5,8 @@
 //! threads.
 
 use super::dice::Dice;
+use crate::PHYSICS;
 use support::parallel::in_parallel;
-
-/// Seed of the search.
-const SEED: u64 = 1;
-
-/// Number of people in the first generation that are close to the first one.
-const RELATIVES: usize = 9;
-
-/// How far the genes of the relatives are from those of the first one.
-const NEAR: [f64; 2] = [0.75, 1.25];
-
-/// Share of the lowest cost below which a generation has to come, or it has gained nothing.
-const GAIN: f64 = 0.99;
-
-/// Number of the best people of which a child gets one as its model.
-const MODELS: usize = 6;
-
-/// How far a child moves towards its model, and by how much of the difference of two others.
-const STRENGTH: [f64; 2] = [0.4, 0.9];
-
-/// Share of the genes of a child that change.
-const CHANGES: [f64; 2] = [0.4, 1.0];
 
 /// The numbers that are searched.
 pub type Genes<const N: usize> = [f64; N];
@@ -59,7 +39,7 @@ impl Progress {
     fn ends<const N: usize>(&mut self, people: &[Person<N>], size: Size) -> bool {
         let costs = people.iter().map(|person| person.costs[1]);
         let lowest = costs.fold(f64::INFINITY, f64::min);
-        if lowest < self.lowest * GAIN {
+        if lowest < self.lowest * PHYSICS.heights_search.gain {
             *self = Self { lowest, idle: 0 };
         } else {
             self.idle += 1;
@@ -90,7 +70,7 @@ pub fn search<const N: usize>(
     size: Size,
     judge: impl Fn(&Genes<N>, f64) -> [f64; 2] + Sync,
 ) -> Vec<Genes<N>> {
-    let mut dice = Dice(SEED);
+    let mut dice = Dice(PHYSICS.heights_search.seed);
     let first =
         (0..size.people).map(|index| (founder(index, starts, limits, &mut dice), f64::INFINITY));
     let mut people = judge_all(&first.collect::<Vec<_>>(), &judge);
@@ -139,11 +119,11 @@ fn founder<const N: usize>(
         return *start;
     }
     std::array::from_fn(|gene| {
-        if index >= starts.len() + RELATIVES {
+        if index >= starts.len() + PHYSICS.heights_search.relatives {
             return dice.span(limits[gene]);
         }
         let [low, high] = limits[gene];
-        (starts[0][gene] * dice.span(NEAR)).clamp(low, high)
+        (starts[0][gene] * dice.span(PHYSICS.heights_search.near)).clamp(low, high)
     })
 }
 
@@ -156,9 +136,12 @@ fn child<const N: usize>(
     limits: &[[f64; 2]; N],
     dice: &mut Dice,
 ) -> Genes<N> {
-    let [strength, share] = [dice.span(STRENGTH), dice.span(CHANGES)];
+    let [strength, share] = [
+        dice.span(PHYSICS.heights_search.strength),
+        dice.span(PHYSICS.heights_search.changes),
+    ];
     let [one, two] = [0; 2].map(|_| people[dice.pick(people.len())].genes);
-    let model = people[ranking[dice.pick(MODELS.min(ranking.len()))]].genes;
+    let model = people[ranking[dice.pick(PHYSICS.heights_search.models.min(ranking.len()))]].genes;
     let old = people[parent].genes;
     std::array::from_fn(|gene| {
         if dice.roll() >= share {

@@ -1,14 +1,15 @@
 //! Tests for distances.
 
 use super::walkers::Walkers;
-use super::{Body, Course, FRAMES, Keeper, LANES, LENGTH, Returning, Tape, Way, Yardstick, sides};
+use super::{Body, Course, Keeper, LANES, Returning, Tape, Way, Yardstick, sides};
+use crate::PHYSICS;
 use contracts::scenario::profiles::{Directions, Movement, Range, Swing};
 
 /// Distances are not far from themselves, but from others. A bot that stands still cannot be compared.
 #[test]
 fn yardsticks_compare_distances() {
     let waves = |size: f32| -> Vec<f32> {
-        let steps = 0..LENGTH as i32;
+        let steps = 0..PHYSICS.clock.length as i32;
         steps
             .map(|step| 1500.0 + size * (step % 20 - 10).abs() as f32)
             .collect()
@@ -109,10 +110,10 @@ fn sides_take_turns() {
         ..Swing::default()
     };
     let found = sides(Some(swing), 3);
-    assert_eq!(found.len(), FRAMES);
+    assert_eq!(found.len(), PHYSICS.clock.frames);
     let shares = [1, -1, 0].map(|side| found.iter().filter(|it| **it == side).count() / 60);
     assert_eq!(shares, [15, 30, 15]);
-    assert_eq!(sides(None, 3), vec![0; FRAMES]);
+    assert_eq!(sides(None, 3), vec![0; PHYSICS.clock.frames]);
 }
 
 /// The same rule gives no difference, and other times give one. A bot that never turns around has

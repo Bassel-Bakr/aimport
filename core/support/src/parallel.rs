@@ -3,18 +3,16 @@
 //! Work may share out parts of itself again. All of it together never uses more threads than there
 //! are cores for, and a core whose work is done helps with what others share out from then on.
 
+use crate::SUPPORT;
 use std::num::NonZero;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{LazyLock, OnceLock};
 use std::{iter, thread};
 
-/// Number of cores that are left free for others.
-const FREE_CORES: usize = 2;
-
 /// Number of helpers that nobody uses now.
 static HELPERS: LazyLock<AtomicUsize> = LazyLock::new(|| {
     let cores = thread::available_parallelism().map_or(1, NonZero::get);
-    AtomicUsize::new(cores.saturating_sub(FREE_CORES + 1))
+    AtomicUsize::new(cores.saturating_sub(SUPPORT.parallel.free_cores + 1))
 });
 
 /// The right to use one more core, which ends when this is dropped.

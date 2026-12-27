@@ -9,25 +9,25 @@ use super::crowd::Blocker;
 use super::growth::Growth;
 use super::role::Role;
 use super::{Fate, Run, begins_back, renew, renew_upright};
+use crate::SIMULATION;
+use contracts::SCENARIO;
 use contracts::scenario::Sourced;
-use contracts::scenario::map::{GRAVITY, Path};
+use contracts::scenario::map::Path;
 use contracts::scenario::profiles::{
     Approach, Bot, Crouching, Flight, Heading, Held, Movement, Pattern, Range, Renewal, Swing,
 };
 use contracts::scene::Press;
 use geometry::space::Point;
+use physics::PHYSICS;
 use physics::distances::crossing::{Crossing, Sweep};
-use physics::distances::{self, FRAME, SPREAD, Way, draw};
-use physics::heights::SOON;
+use physics::distances::{self, Way, draw};
+
 use physics::heights::dice::Dice;
 use physics::jet::{Burner, Jet};
 use physics::obstacles::Line;
 use physics::walking::{Own, Walls, directions, moved, time_of};
 use physics::walls::{Rule, Side, View, end_time, leads_away, obey};
 use std::ptr;
-
-/// Number of frames after which the pushes of others are looked at again.
-const PUSH: usize = 3;
 
 /// What a game does with a bot in its own way.
 #[derive(Debug)]
@@ -101,7 +101,7 @@ impl Stoop {
             let time = match crouching.held {
                 Held::ByChance(chance) => {
                     self.is_down = dice.roll() < chance;
-                    draw(crouching.interval, dice).max(FRAME)
+                    draw(crouching.interval, dice).max(PHYSICS.clock.frame)
                 }
                 Held::InTurns { pause } if self.count % 2 == 1 => {
                     self.is_down = false;
@@ -109,7 +109,7 @@ impl Stoop {
                 }
                 Held::InTurns { .. } => {
                     self.is_down = self.count % 4 == 2;
-                    draw(crouching.interval, dice).max(FRAME)
+                    draw(crouching.interval, dice).max(PHYSICS.clock.frame)
                 }
             };
             self.count += 1;
@@ -121,7 +121,7 @@ impl Stoop {
 impl Chances {
     /// Returns those of the bot with a number.
     fn new(seed: u64) -> Self {
-        let mut all = Dice(seed.wrapping_mul(SPREAD));
+        let mut all = Dice(seed.wrapping_mul(PHYSICS.distances.spread));
         let mut next = || Dice(all.roll().to_bits());
         Self {
             sides: next(),
@@ -492,7 +492,7 @@ impl<'a, R: Rule> Actor<'a, R> {
                     .forward
                     .map(|swing| time_of(&swing, past.is_back[1]));
                 let time = time.map_or(f64::INFINITY, |time| draw(time, &mut chances.ahead));
-                past.turns += time.max(FRAME);
+                past.turns += time.max(PHYSICS.clock.frame);
                 continue;
             }
             let dice = &mut chances.patterns;
@@ -523,7 +523,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             past.turns = ahead.until;
             past.until = traveler
                 .pattern_end(past.until, Some(pattern), &mut chances.patterns)
-                .max(past.until + FRAME);
+                .max(past.until + PHYSICS.clock.frame);
         }
         past.until -= time;
         past.turns -= time;
@@ -632,7 +632,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.turn(now);
         self.rise(now);
         self.go(now);
-        self.resize(now + FRAME);
+        self.resize(now + PHYSICS.clock.frame);
         self.frame += 1;
         is_dead
     }
@@ -664,7 +664,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         if let Some(leg) = leg {
             let middle = self.middle();
             let way = self.player - middle;
-            self.put(middle + way.unit() * (leg.speed * FRAME));
+            self.put(middle + way.unit() * (leg.speed * PHYSICS.clock.frame));
         }
         leg.is_none()
     }
@@ -680,7 +680,7 @@ impl<'a, R: Rule> Actor<'a, R> {
     fn finish(&mut self, moment: f64) {
         let Self { run, chances, .. } = self;
         let [at_sides, at_ends] = &mut self.manner.turns;
-        let before = moment - SOON;
+        let before = moment - PHYSICS.heights.soon;
         end_time(&mut run.sides, at_sides, before, &mut chances.sides);
         end_time(&mut run.ahead, at_ends, before, &mut chances.ahead);
     }
@@ -690,7 +690,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         if now < self.run.until {
             return;
         }
-        let since = self.run.until.max(now - FRAME);
+        let since = self.run.until.max(now - PHYSICS.clock.frame);
         self.finish(since);
         let Self { run, chances, .. } = self;
         let traveler = &self.role.traveler;
@@ -821,7 +821,7 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Moves up or down.
     fn rise(&mut self, now: f64) {
         self.boost(now);
-        if self.frame.is_multiple_of(PUSH) && !self.role.pushers.is_empty() {
+        if self.frame.is_multiple_of(SIMULATION.zones_actor.push) && !self.role.pushers.is_empty() {
             let radius = self.role.bot.character.hitbox.radius;
             let place = self.middle();
             self.push = self.role.pushers.push(place, radius, R::IS_PUSHED);
@@ -830,7 +830,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             (Height::Turned(looks), Some(flight)) => return self.fly(looks, flight, now),
             (Height::Kept, Some(_)) => {
                 let climb = &mut self.run.climb;
-                climb.height += climb.speed * FRAME;
+                climb.height += climb.speed * PHYSICS.clock.frame;
                 return;
             }
             _ => {}
@@ -844,7 +844,8 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
         let run = &mut self.run;
         let lift = (!self.role.pushers.is_empty()).then_some(self.push.z);
-        let fall = run.climb.speed - self.movement.gravity * GRAVITY * FRAME;
+        let fall =
+            run.climb.speed - self.movement.gravity * SCENARIO.map.gravity * PHYSICS.clock.frame;
         run.climb.step(
             &self.movement,
             jumps,
@@ -885,7 +886,8 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
         let is_ready = boost.in_air || (run.climb.stands && now >= self.boosts.until);
         if now >= self.boosts.next && is_ready {
-            self.boosts.next = now + draw(boost.pause, &mut self.chances.moves).max(FRAME);
+            self.boosts.next =
+                now + draw(boost.pause, &mut self.chances.moves).max(PHYSICS.clock.frame);
             let own = if run.climb.stands {
                 0.0
             } else {
@@ -939,9 +941,9 @@ impl<'a, R: Rule> Actor<'a, R> {
             (false, _, true) => flight.up_acceleration,
             (false, _, false) => flight.down_acceleration,
         };
-        let step = gain.abs() * FRAME;
+        let step = gain.abs() * PHYSICS.clock.frame;
         climb.speed += (goal - speed).clamp(-step, step);
-        climb.height += climb.speed * FRAME;
+        climb.height += climb.speed * PHYSICS.clock.frame;
     }
 
     /// Returns the direction of a dash or a push.
@@ -1008,7 +1010,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         if let Some(freeze) = freeze.filter(|_| now >= self.stops.next) {
             let dice = &mut self.chances.moves;
             self.stops.until = now + draw(freeze.time, dice);
-            self.stops.next = now + draw(freeze.pause, dice).max(FRAME);
+            self.stops.next = now + draw(freeze.pause, dice).max(PHYSICS.clock.frame);
         }
     }
 

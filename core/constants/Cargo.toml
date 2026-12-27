@@ -1,0 +1,16 @@
+[package]
+name = "aimport-constants"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "constants"
+doctest = false
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

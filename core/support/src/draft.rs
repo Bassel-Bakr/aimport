@@ -2,31 +2,14 @@
 //!
 //! Lengths are in centimetres as a scene has them, x leads ahead, y to the right and z up.
 
+use crate::SUPPORT;
 use contracts::draft::{Field, Item};
 use geometry::mesh::{Part, Placement};
 use geometry::space::{Point, Rotation, bounds};
 
-/// Longest text of a setting.
-const LONGEST: usize = 20_000;
-
-/// Smallest length that somebody can give an item.
-const SMALLEST: f64 = 0.1;
-
-/// Farthest place of an item from the middle of the map.
-const FARTHEST: f64 = 1e7;
-
-/// Half the length of the box that stands for something without a size.
-const MARK: f64 = 30.0;
-
-/// Gap between something and its copy.
-const GAP: f64 = 20.0;
-
-/// How long something new is in each direction.
-const NEW: f64 = 100.0;
-
 /// Returns the middle, the size and the turn of something new.
 pub fn fresh(middle: [f64; 3]) -> [[f64; 3]; 3] {
-    [middle, [NEW; 3], [0.0; 3]]
+    [middle, [SUPPORT.draft.new; 3], [0.0; 3]]
 }
 
 /// A usual setting.
@@ -93,7 +76,7 @@ pub fn check(kind: &str, value: &str) -> Result<(), String> {
     let is_valid = match kind {
         "number" => value.trim().parse().is_ok_and(f64::is_finite),
         "switch" => ["true", "false"].contains(&value),
-        _ => value.len() <= LONGEST && !value.contains(char::is_control),
+        _ => value.len() <= SUPPORT.draft.longest && !value.contains(char::is_control),
     };
     is_valid
         .then_some(())
@@ -131,7 +114,7 @@ impl Body {
 
     /// Describes something without a size, for which a small box stands.
     pub fn mark(place: Placement) -> Self {
-        let end = Point::new(MARK, MARK, MARK);
+        let end = Point::new(SUPPORT.draft.mark, SUPPORT.draft.mark, SUPPORT.draft.mark);
         Self {
             place: Placement {
                 scale: Point::new(1.0, 1.0, 1.0),
@@ -186,7 +169,8 @@ impl Body {
     ) -> Result<Placement, String> {
         let numbers = [middle, size, turn];
         let mut numbers = numbers.as_flattened().iter();
-        let is_usable = numbers.all(|number| number.is_finite() && number.abs() <= FARTHEST);
+        let is_usable =
+            numbers.all(|number| number.is_finite() && number.abs() <= SUPPORT.draft.farthest);
         if !is_usable || scale <= 0.0 {
             return Err("this is no usable place, size or turn".to_owned());
         }
@@ -197,7 +181,7 @@ impl Body {
             if is_flat {
                 old[axis]
             } else {
-                (size[axis].max(SMALLEST) / scale / whole[axis]).copysign(old[axis])
+                (size[axis].max(SUPPORT.draft.smallest) / scale / whole[axis]).copysign(old[axis])
             }
         });
         let stretch = Point::from(stretch);
@@ -212,7 +196,7 @@ impl Body {
 
     /// Returns the place of a copy next to it.
     pub fn beside(&self) -> Placement {
-        let way = Point::new(0.0, self.size().y + GAP, 0.0);
+        let way = Point::new(0.0, self.size().y + SUPPORT.draft.gap, 0.0);
         Placement {
             position: self.place.position + self.place.rotation.apply(way),
             ..self.place

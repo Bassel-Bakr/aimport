@@ -3,25 +3,23 @@
 use super::Course;
 use super::run::{Run, points};
 use super::table::{clicks, highest, steady};
+use crate::SIMULATION;
 use contracts::scenario::Scenario;
 use contracts::score::{Duel, Rival};
 
-/// Most kills in a second of the fast player.
-const FAST: f64 = 2.5;
-
-/// Accuracy of the fast player.
-const HASTY: f64 = 0.75;
-
-/// Kills of the careful player for each one of the fast player.
-const PACE: f64 = 0.6;
-
-/// Accuracy of the careful player.
-const CAREFUL: f64 = 0.98;
-
 /// Lets both players play, if somebody clicks in the scenario.
 pub(super) fn duel(course: &Course) -> Option<Duel> {
-    let rate = FAST.min(highest(course) * HASTY);
-    let players = [(rate, HASTY), (rate * PACE, CAREFUL)];
+    let rate = SIMULATION
+        .score_duel
+        .fast
+        .min(highest(course) * SIMULATION.score_duel.hasty);
+    let players = [
+        (rate, SIMULATION.score_duel.hasty),
+        (
+            rate * SIMULATION.score_duel.pace,
+            SIMULATION.score_duel.careful,
+        ),
+    ];
     let [fast, careful] = players.map(|(rate, accuracy)| steady(course, rate, accuracy));
     let runs = [fast?, careful?];
     let rival = |index: usize| Rival {

@@ -2,7 +2,8 @@
 
 use super::*;
 use crate::recorded::{Cells, Finding, Row, Table, compare, compare_key, drawn};
-use physics::distances::{FRAME, Returning, Rule, Way, first_way};
+use physics::PHYSICS;
+use physics::distances::{Returning, Rule, Way, first_way};
 use physics::heights::dice::Dice;
 use physics::obstacles::Outline;
 use physics::walking::{Body, Own};
@@ -76,8 +77,8 @@ fn play(row: &Row) -> Keys {
     let mut body = Body::new([0.0; 2]);
     let front = [[0.0, 1.0], [1.0, 0.0]];
     let mut keys = Keys::new();
-    for frame in 0..(RUN / FRAME) as usize {
-        let now = frame as f64 * FRAME;
+    for frame in 0..(RUN / PHYSICS.clock.frame) as usize {
+        let now = frame as f64 * PHYSICS.clock.frame;
         end_time(&mut own, &mut rule, now, &mut dice);
         let view = View::<Outline> {
             now,
@@ -95,9 +96,9 @@ fn play(row: &Row) -> Keys {
         if keys.last().is_none_or(|last| last.1 != key) {
             keys.push((now, key));
         }
-        let step = gain * FRAME;
+        let step = gain * PHYSICS.clock.frame;
         body.speed[0] += (key * most - body.speed[0]).clamp(-step, step);
-        body.place[0] += body.speed[0] * FRAME;
+        body.place[0] += body.speed[0] * PHYSICS.clock.frame;
         let side = body.place[0].signum();
         let hit = wall.filter(|wall| body.place[0] * side >= *wall && body.speed[0] * side > 0.0);
         body.touches = hit.map(|wall| {
@@ -152,17 +153,17 @@ fn distances(row: &Row, mut rule: impl FnMut(f64, f64) -> f64) -> Vec<f64> {
         "speed gained in a second",
     ]
     .map(|it| row.number(it));
-    let [mut speed, step] = [0.0_f64, gain * FRAME];
-    let each = (PACE / FRAME).round() as usize;
+    let [mut speed, step] = [0.0_f64, gain * PHYSICS.clock.frame];
+    let each = (PACE / PHYSICS.clock.frame).round() as usize;
     let count = row.text("distance each half a second").split(' ').count();
     let mut found = Vec::with_capacity(count);
     for frame in 0..count * each {
         if frame.is_multiple_of(each) {
             found.push(away);
         }
-        let key = rule(frame as f64 * FRAME, away);
+        let key = rule(frame as f64 * PHYSICS.clock.frame, away);
         speed += (-key * most - speed).clamp(-step, step);
-        away += speed * FRAME;
+        away += speed * PHYSICS.clock.frame;
     }
     found
 }

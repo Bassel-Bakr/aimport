@@ -4,6 +4,7 @@ use super::*;
 use crate::samples::{map, runner};
 use contracts::scenario::map::{Effect, Harm};
 use contracts::scenario::profiles::{Half, Range, Recording, Step};
+use physics::PHYSICS;
 
 /// Lets a player hold the same keys for some seconds, and returns the player.
 fn walk(map: &Map, keys: Keys, time: f64, check: impl FnOnce(&Hero)) {
@@ -16,8 +17,8 @@ fn walk(map: &Map, keys: Keys, time: f64, check: impl FnOnce(&Hero)) {
     let obstacles = Obstacles::of(map);
     let stand = Stand::new(&character, &map.player_spawns[0], map, &obstacles);
     let mut hero = Hero::new(&stand);
-    for frame in 0..(time / FRAME).round() as usize {
-        hero.step(keys, frame as f64 * FRAME);
+    for frame in 0..(time / PHYSICS.clock.frame).round() as usize {
+        hero.step(keys, frame as f64 * PHYSICS.clock.frame);
     }
     check(&hero);
 }
@@ -100,8 +101,8 @@ fn lead(map: &Map, turns: bool) -> Point {
         ways: [1.0, 0.0],
         ..Keys::default()
     };
-    for frame in 0..(1.0 / FRAME) as usize {
-        hero.step(keys, frame as f64 * FRAME);
+    for frame in 0..(1.0 / PHYSICS.clock.frame) as usize {
+        hero.step(keys, frame as f64 * PHYSICS.clock.frame);
     }
     hero.middle() - start.position
 }

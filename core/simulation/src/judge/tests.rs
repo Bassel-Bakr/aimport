@@ -1,10 +1,12 @@
 //! Tests for judges.
 
 use super::*;
+use crate::SIMULATION;
 use crate::samples::{map, runner};
 use contracts::scenario::map::{Area, SpawnGroup};
 use contracts::scenario::profiles::{Push, Range};
 use geometry::space::Point;
+use physics::PHYSICS;
 
 /// Returns a bot that moves to each side for some time.
 fn bot(time: f64) -> Bot {
@@ -39,12 +41,15 @@ fn angles_become_a_habit() {
     let back = (0..30).rev().map(f64::from);
     let angles: Vec<_> = there.chain(back).collect();
     let Habit([turns, width, speed]) = Habit::new(&[angles]).expect("it moves");
-    let time = 60.0 * PAUSE;
+    let time = 60.0 * pause();
     assert!((turns - 1.0 / time).abs() < 1e-9, "{turns}");
     assert!((8.0..9.5).contains(&width), "{width}");
-    assert!((speed - 1.0 / PAUSE).abs() < 1e-9, "{speed}");
+    assert!((speed - 1.0 / pause()).abs() < 1e-9, "{speed}");
     assert_eq!(steps(&[179.0, -179.0, 90.0]), [2.0]);
-    assert_eq!(super::turns(&[1.0, -STILL / 2.0, 1.0]), 0);
+    assert_eq!(
+        super::turns(&[1.0, -SIMULATION.judge.still * pause() / 2.0, 1.0]),
+        0
+    );
     assert_eq!(Habit::new(&[vec![1.0]]), None);
 }
 
@@ -95,7 +100,10 @@ fn distances_of_long_runs_are_seen() {
     pattern.distance = Some(Range::new(2500.0, 3500.0));
     let judge = judge(&own);
     let found = judge.distances().expect("it lives");
-    assert_eq!(found.len(), LONG_RUNS.count() * FRAMES / SAMPLE);
+    assert_eq!(
+        found.len(),
+        SIMULATION.judge.long_runs.clone().count() * PHYSICS.clock.frames / PHYSICS.clock.sample
+    );
     assert!((2990.0..3010.0).contains(&found[0]), "{}", found[0]);
     let sweep = Sweep {
         ends: Range::new(1000.0, 1100.0),

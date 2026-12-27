@@ -6,17 +6,9 @@
 
 use super::Sourced;
 use super::profiles::Range;
+use crate::SCENARIO;
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::{Point, Rotation};
-
-/// Gap in centimetres that still counts as no gap.
-pub const TOUCH: f64 = 0.1;
-
-/// Size in centimetres of the floor that a map without anything solid gets.
-const FLOOR: Point = Point::new(4000.0, 4000.0, 100.0);
-
-/// Acceleration in cm/s² of a fall with the gravity 1. The worlds of the games have others, which their trainers know.
-pub const GRAVITY: f64 = 980.0;
 
 /// A map. It may be empty if the source's map cannot be read.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -119,8 +111,8 @@ impl Effect {
             Self::Launch(launch) => Some(launch.way * launch.speed.mean()),
             Self::Throw(peak) => {
                 let way = *peak - middle;
-                let up = (2.0 * GRAVITY * gravity * way.z).sqrt();
-                let time = up / (GRAVITY * gravity);
+                let up = (2.0 * SCENARIO.map.gravity * gravity * way.z).sqrt();
+                let time = up / (SCENARIO.map.gravity * gravity);
                 let level = if time > 0.0 { 1.0 / time } else { 0.0 };
                 let is_thrown = way.z >= 0.0 && gravity > 0.0;
                 is_thrown.then(|| Point::new(way.x * level, way.y * level, up))
@@ -234,7 +226,7 @@ impl Area {
             let reach: f64 = edges
                 .map(|(axis, length)| side.dot(*axis).abs() * length)
                 .sum();
-            reach / 2.0 + TOUCH
+            reach / 2.0 + SCENARIO.map.touch
         };
         let sides = (1..axes.len()).flat_map(|count| {
             let (others, one) = (axes[..count].iter(), axes[count]);
@@ -293,9 +285,13 @@ impl Map {
         let top = places.map(|place| place - reach).fold(0.0, f64::min);
         self.solids.is_empty().then_some(Solid {
             shape: Shape::Box,
-            position: Point::new(0.0, 0.0, top - FLOOR.z / 2.0),
+            position: Point::new(0.0, 0.0, top - SCENARIO.map.floor[2] / 2.0),
             rotation: Rotation::default(),
-            size: FLOOR,
+            size: Point::new(
+                SCENARIO.map.floor[0],
+                SCENARIO.map.floor[1],
+                SCENARIO.map.floor[2],
+            ),
             surface: Surface::Wall,
         })
     }

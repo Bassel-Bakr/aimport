@@ -7,6 +7,7 @@
 #[cfg(test)]
 mod tests;
 
+use physics::PHYSICS;
 use std::collections::BTreeMap;
 use std::ops::Range;
 
@@ -18,7 +19,7 @@ use physics::heights::look::{Counts, Look, Scales};
 use physics::heights::memory::Memory;
 use physics::heights::pushed::{Lift, Pushed};
 use physics::heights::search::{Genes, Size, search};
-use physics::heights::{FASTEST_FALL, LENGTH};
+
 use support::parallel::in_parallel;
 use support::tables;
 use support::tables::Table;
@@ -158,7 +159,7 @@ impl Target {
     /// Plays a bot with its pushes. There is nothing to compare if it does not move.
     fn new(pushed: &Pushed, formula: Settings, keeps_fall: bool) -> Option<Self> {
         let mut dice = Dice(SOURCE_SEED);
-        let mut pattern = Vec::with_capacity(SOURCE_RUNS * LENGTH);
+        let mut pattern = Vec::with_capacity(SOURCE_RUNS * PHYSICS.clock.length);
         for _ in 0..SOURCE_RUNS {
             pushed.play(&mut dice, &mut pattern);
         }
@@ -197,7 +198,7 @@ impl Target {
 
     /// Plays some runs and adds what occurs in them to the counts.
     fn count(&self, counts: &mut Counts, settings: &Settings, runs: Range<usize>, seed: u64) {
-        let mut pattern = Vec::with_capacity(runs.len() * LENGTH);
+        let mut pattern = Vec::with_capacity(runs.len() * PHYSICS.clock.length);
         for run in runs {
             let mut dice = Dice((seed + run as u64).wrapping_mul(SPREAD));
             settings.play(self.bounds, self.start, &mut dice, &mut pattern);
@@ -290,7 +291,8 @@ impl Target {
         } else {
             [
                 genes[GRAVITY_GENE] * self.gravity,
-                speed(genes[TERMINAL_GENE], FASTEST_FALL).min(FASTEST_FALL),
+                speed(genes[TERMINAL_GENE], PHYSICS.heights.fastest_fall)
+                    .min(PHYSICS.heights.fastest_fall),
             ]
         };
         let (force, jump) = match self.lift {

@@ -42,7 +42,7 @@ port of this computer. It needs what the program needs (docs/app.md), and the ta
 
 - `apps/desk/src/lib.rs` has what both kinds of the app do with a scenario. `apps/desktop/src/app` adds the server and the folders of
   Steam, and `apps/web` adds opened files and downloads.
-- `apps/web` becomes `aimport.wasm`. The page writes a question into its memory: a line with the same path that the server of
+- `apps/web` becomes `aimport.wasm`. The page first gives it `constants.json`, which has its numbers (docs/constants.md). The page writes a question into its memory: a line with the same path that the server of
   the program understands, and the content after it. The answer is a line of JSON, and after it the file to download, if
   there is one.
 - The page asks through `state/link.ts` in the program and through `state/link.web.ts` in the browser. The build with the

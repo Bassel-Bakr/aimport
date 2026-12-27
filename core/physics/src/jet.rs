@@ -2,9 +2,10 @@
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
+use crate::PHYSICS;
 use std::mem;
 
-use crate::distances::{FRAME, draw};
+use crate::distances::draw;
 use crate::heights::dice::Dice;
 use contracts::scenario::profiles::Range;
 
@@ -93,24 +94,24 @@ impl Burner {
         let Some(force) = self.force else {
             return speed;
         };
-        let missing = ((self.full - now) / jet.ramp.max(FRAME)).clamp(0.0, 1.0);
+        let missing = ((self.full - now) / jet.ramp.max(PHYSICS.clock.frame)).clamp(0.0, 1.0);
         let force = force * (1.0 - missing);
-        let kept = 1.0 - (jet.braking * FRAME).min(1.0);
+        let kept = 1.0 - (jet.braking * PHYSICS.clock.frame).min(1.0);
         let braked = if speed < 0.0 { speed * kept } else { speed };
-        (braked + force * FRAME).min(jet.speed)
+        (braked + force * PHYSICS.clock.frame).min(jet.speed)
     }
 
     /// Does what the timers want if they are over.
     fn switch(&mut self, jet: &Jet, now: f64, dice: &mut Dice) {
         if now >= self.stop {
-            self.stop = now + draw(jet.duration, dice).max(FRAME);
+            self.stop = now + draw(jet.duration, dice).max(PHYSICS.clock.frame);
             if dice.roll() < jet.stops {
                 self.stop = f64::INFINITY;
                 self.turn_off(jet, now, dice);
             }
         }
         if now >= self.start {
-            self.start = now + draw(jet.interval, dice).max(FRAME);
+            self.start = now + draw(jet.interval, dice).max(PHYSICS.clock.frame);
             if dice.roll() < jet.starts {
                 self.turn_on(jet, now, dice);
             }
@@ -123,13 +124,13 @@ impl Burner {
         self.force = Some(draw(jet.force, dice));
         self.full = now + jet.ramp;
         self.start = f64::INFINITY;
-        self.stop = now + draw(jet.duration, dice).max(FRAME);
+        self.stop = now + draw(jet.duration, dice).max(PHYSICS.clock.frame);
     }
 
     /// Stops it. It waits for its next start from now on.
     fn turn_off(&mut self, jet: &Jet, now: f64, dice: &mut Dice) {
         self.force = None;
-        self.start = now + draw(jet.interval, dice).max(FRAME);
+        self.start = now + draw(jet.interval, dice).max(PHYSICS.clock.frame);
     }
 }
 

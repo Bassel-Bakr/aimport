@@ -1,6 +1,7 @@
 //! The settings of a source file, and the account of those that the neutral scenario has
 //! no place for. Readers of all games share it.
 
+use crate::SUPPORT;
 use std::collections::{HashMap, HashSet};
 use std::error::Error;
 use std::fmt;
@@ -10,9 +11,6 @@ use contracts::report::Report;
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::Range;
 use serde::Deserialize;
-
-/// Longest part of a value that a report shows.
-const SHOWN_CHARACTERS: usize = 60;
 
 /// A setting that every scenario needs is missing or empty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,7 +89,10 @@ fn means_default(value: &str, default: &str) -> bool {
 /// Shortens a value to what a report can show in a line.
 pub fn shorten(value: &str) -> String {
     let mut characters = value.chars().filter(|character| !character.is_control());
-    let mut shown: String = characters.by_ref().take(SHOWN_CHARACTERS).collect();
+    let mut shown: String = characters
+        .by_ref()
+        .take(SUPPORT.settings.shown_characters)
+        .collect();
     if characters.next().is_some() {
         shown.push_str("...");
     }

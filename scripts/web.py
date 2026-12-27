@@ -12,7 +12,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from package import ROOT, build_page, licenses, names_user, private_folders
+from package import ROOT, build_page, constants, licenses, names_user, private_folders
 
 TARGET = ROOT / "target" / "web"
 """The folder for the build of the converter."""
@@ -68,6 +68,7 @@ def main():
     shutil.rmtree(SITE, ignore_errors=True)
     shutil.copytree(made / "browser", SITE)
     (SITE / "aimport.wasm").write_bytes(converter)
+    (SITE / "constants.json").write_text(constants(), "utf-8")
     (SITE / "LICENSES.txt").write_text(licenses(scripts, "aimport-web"), "utf-8")
     check(SITE)
     size = sum(path.stat().st_size for path in SITE.rglob("*") if path.is_file())

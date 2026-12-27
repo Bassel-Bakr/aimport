@@ -2,7 +2,8 @@
 
 use crate::jump::boosts;
 use crate::jump::tries::tries;
-use contracts::scenario::map::GRAVITY;
+use contracts::SCENARIO;
+
 use contracts::scenario::profiles::{Bot, Movement, Pattern, weighted_mean};
 
 /// Share of its time that a bot with a jetpack is taken to be in the air, because it only
@@ -41,5 +42,5 @@ fn in_jumps(pattern: &Pattern, bot: &Bot) -> f64 {
 
 /// Returns the mean time from a jump off the ground to the landing.
 pub(crate) fn flight_time(movement: &Movement) -> f64 {
-    2.0 * movement.jump_speed.mean() / (movement.gravity * GRAVITY)
+    2.0 * movement.jump_speed.mean() / (movement.gravity * SCENARIO.map.gravity)
 }

@@ -3,16 +3,15 @@
 mod capsules;
 mod near;
 
+use crate::PHYSICS;
 pub use capsules::Capsule;
+use contracts::SCENARIO;
 pub use near::{Around, Near};
 
-use contracts::scenario::map::{Map, TOUCH};
+use contracts::scenario::map::Map;
 use contracts::scenario::profiles::Range;
 use geometry::solid::{Shape, Solid};
 use geometry::space::{Point, bounds, hull};
-
-/// Number that only differs from 0 because numbers are rounded.
-const ROUNDING: f64 = 1e-6;
 
 /// An outline of something solid at some height: the direction out of each of its sides, and how far it
 /// reaches there from the origin.
@@ -36,12 +35,6 @@ pub struct Obstacles {
     /// The convex bodies that it consists of.
     bodies: Vec<Body>,
 }
-
-/// Turns to all sides of a body in which its nearest point to another one is found.
-const PROJECTIONS: usize = 40;
-
-/// Steepness of a side below which it counts as a floor or a ceiling, which no outline has.
-const FLAT: f64 = 0.01;
 
 /// A convex body.
 #[derive(Debug, Clone)]
@@ -73,7 +66,7 @@ impl Body {
     fn nearest(&self, point: Point) -> Point {
         let mut found = point;
         let mut left_over = vec![0.0_f64; self.sides.len()];
-        for _ in 0..PROJECTIONS {
+        for _ in 0..PHYSICS.obstacles.projections {
             for ((normal, side), left) in self.sides.iter().zip(&mut left_over) {
                 let beyond = normal.dot(found) + *left - side;
                 found = found + *normal * (*left - beyond.max(0.0));
@@ -130,10 +123,11 @@ impl Body {
             return None;
         }
         let mut heights = Range::new(self.low.z, self.high.z);
+        let rounding = PHYSICS.obstacles.rounding;
         for (normal, distance) in &self.sides {
             let left = distance - normal.x * x - normal.y * y;
-            if normal.z.abs() < ROUNDING {
-                if left < -ROUNDING {
+            if normal.z.abs() < rounding {
+                if left < -rounding {
                     return None;
                 }
             } else if normal.z > 0.0 {
@@ -148,7 +142,8 @@ impl Body {
     /// Tells whether a point is in the box around the body, or nearly.
     fn is_near(&self, point: Point) -> bool {
         let [low, high] = [point - self.low, self.high - point].map(Point::axes);
-        low.iter().chain(&high).all(|distance| *distance >= -TOUCH)
+        let touch = SCENARIO.map.touch;
+        low.iter().chain(&high).all(|distance| *distance >= -touch)
     }
 
     /// Tells whether a point is in the body.
@@ -160,7 +155,8 @@ impl Body {
     /// Returns how far a point is at least from anything that counts as near the body, in a direction
     /// that is given by the inverse of each of its parts. It is not a number if the way misses that.
     fn way_to_box(&self, from: Point, inverse: Point) -> f64 {
-        let margin = Point::new(TOUCH, TOUCH, TOUCH) * 2.0;
+        let touch = SCENARIO.map.touch;
+        let margin = Point::new(touch, touch, touch) * 2.0;
         let low = (self.low - margin - from).scaled(inverse).axes();
         let high = (self.high + margin - from).scaled(inverse).axes();
         let ends = low.into_iter().zip(high);
@@ -175,10 +171,11 @@ impl Body {
     fn meet(&self, from: Point, direction: Point) -> Option<(f64, Point)> {
         let mut way = Range::new(f64::NEG_INFINITY, f64::INFINITY);
         let mut out = Point::default();
+        let rounding = PHYSICS.obstacles.rounding;
         for (normal, distance) in &self.sides {
             let left = distance - normal.dot(from);
             let speed = normal.dot(direction);
-            if speed.abs() < ROUNDING {
+            if speed.abs() < rounding {
                 if left < 0.0 {
                     return None;
                 }
@@ -188,7 +185,7 @@ impl Body {
                 (way.min, out) = (left / speed, *normal);
             }
         }
-        let is_hit = way.min > 0.0 && way.min <= way.max + ROUNDING;
+        let is_hit = way.min > 0.0 && way.min <= way.max + rounding;
         (is_hit && self.is_near(from + direction * way.min)).then_some((way.min, out))
     }
 
@@ -200,20 +197,22 @@ impl Body {
         walkable: Option<Walkable>,
     ) -> impl Iterator<Item = Line> + Clone {
         let level = height.clamp(self.low.z, self.high.z);
+        let flat = PHYSICS.obstacles.flat;
         self.sides.iter().filter_map(move |(normal, distance)| {
             let own = walkable.filter(|slopes| normal.z >= slopes.least);
             let height = own.map_or(level, |slopes| slopes.height);
             let length = normal.x.hypot(normal.y);
             let direction = [normal.x / length, normal.y / length];
-            (length > FLAT).then(|| (direction, (distance - normal.z * height) / length))
+            (length > flat).then(|| (direction, (distance - normal.z * height) / length))
         })
     }
 
     /// Tells whether one flat side has all points in front of it.
     fn is_behind(&self, points: &[Point]) -> bool {
+        let touch = SCENARIO.map.touch;
         self.sides.iter().any(|(normal, distance)| {
             let mut points = points.iter();
-            points.all(|point| normal.dot(*point) >= distance - TOUCH)
+            points.all(|point| normal.dot(*point) >= distance - touch)
         })
     }
 }
@@ -304,7 +303,9 @@ impl Obstacles {
         let mut merged: Vec<Range> = Vec::new();
         for next in found {
             match merged.last_mut() {
-                Some(last) if next.min <= last.max + TOUCH => last.max = last.max.max(next.max),
+                Some(last) if next.min <= last.max + SCENARIO.map.touch => {
+                    last.max = last.max.max(next.max)
+                }
                 _ => merged.push(next),
             }
         }

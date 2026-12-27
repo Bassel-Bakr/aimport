@@ -10,3 +10,7 @@ workspace = true
 [lib]
 name = "geometry"
 doctest = false
+
+[dependencies]
+aimport-constants.workspace = true
+serde.workspace = true

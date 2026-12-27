@@ -3,7 +3,10 @@
 pub mod distances;
 pub mod heights;
 pub mod jet;
+pub mod numbers;
 pub mod obstacles;
 pub mod pushing;
 pub mod walking;
 pub mod walls;
+
+pub use numbers::PHYSICS;

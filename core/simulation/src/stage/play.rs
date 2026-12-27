@@ -2,7 +2,8 @@
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
-use super::{Living, Slot, Stage, TRIES};
+use super::{Living, Slot, Stage};
+use crate::SIMULATION;
 use crate::zones::actor::Actor;
 use contracts::scenario::profiles::{Bot, Gun};
 use geometry::space::Point;
@@ -29,8 +30,10 @@ impl<'a, R: Rule> Stage<'a, R> {
         let past = self.slots[index].past;
         let past = past.filter(|(last, _)| *last == kind).map(|(_, past)| past);
         self.count += 1;
-        let first = self.seed.wrapping_add(self.count.wrapping_mul(TRIES));
-        let mut actors = (0..TRIES).map(|number| {
+        let first = self
+            .seed
+            .wrapping_add(self.count.wrapping_mul(SIMULATION.stage.tries));
+        let mut actors = (0..SIMULATION.stage.tries).map(|number| {
             let seed = first.wrapping_add(number);
             Actor::new(role, seed, self.manners, self.can_wait, past)
         });

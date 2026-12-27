@@ -1,6 +1,7 @@
 //! Tests for jet.
 
 use super::*;
+use crate::PHYSICS;
 
 /// Returns a jetpack that is on and off for a second each, with a force of 1200 cm/s².
 fn jet() -> Jet {
@@ -25,10 +26,12 @@ fn gains(jet: &Jet, room: [f64; 2]) -> Vec<f64> {
     let mut dice = Dice(1);
     let mut burner = Burner::new(jet, 0.0, &mut dice);
     let mut gain = |now: f64| burner.step(jet, room, -600.0, now, &mut dice) + 600.0;
-    let half = (0.5 / FRAME).round() as usize;
+    let half = (0.5 / PHYSICS.clock.frame).round() as usize;
     let mut all = (0..6).map(|part| {
         let frames = (part * half + 1)..(part * half + half);
-        frames.map(|frame| gain(frame as f64 * FRAME)).sum()
+        frames
+            .map(|frame| gain(frame as f64 * PHYSICS.clock.frame))
+            .sum()
     });
     all.by_ref().collect()
 }
@@ -70,7 +73,7 @@ fn jets_jump_again_close_to_the_floor() {
     let mut dice = Dice(1);
     let mut burner = Burner::new(&jumps, 0.0, &mut dice);
     let mut speed = |frame: u32| {
-        let now = f64::from(frame) * FRAME;
+        let now = f64::from(frame) * PHYSICS.clock.frame;
         burner.step(&jumps, [100.0, 500.0], 0.0, now, &mut dice)
     };
     let jumps = (0..200).filter(|frame| speed(*frame) == 700.0).count();
@@ -98,11 +101,11 @@ fn jets_brake_limit_and_jump() {
         let mut burner = Burner::new(jet, 0.0, &mut dice);
         burner.step(jet, [500.0; 2], speed, 0.0, &mut dice)
     };
-    let gain = 1200.0 * FRAME;
+    let gain = 1200.0 * PHYSICS.clock.frame;
     assert!((after(&on, -600.0) - (gain - 600.0)).abs() < 1e-9);
     assert_eq!(after(&on, 5000.0), 1000.0);
     let brakes = Jet { braking: 6.0, ..on };
-    let braked = -600.0 * (1.0 - 6.0 * FRAME) + gain;
+    let braked = -600.0 * (1.0 - 6.0 * PHYSICS.clock.frame) + gain;
     assert!((after(&brakes, -600.0) - braked).abs() < 1e-9);
     for (room, expected) in [(400.0, 700.0 + gain), (600.0, gain - 600.0)] {
         let hop = Hop { speed: 700.0, room };

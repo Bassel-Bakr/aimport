@@ -3,11 +3,12 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use super::rules::{Rule, Side, View, end_time, leads_away, obey};
-use super::{Leg, PUSH, Tape, Walker};
-use crate::distances::{FRAME, FRAMES, SAMPLE, SPREAD};
+use super::{Leg, Tape, Walker};
+use crate::PHYSICS;
+
 use crate::heights::dice::Dice;
 use crate::obstacles::Outline;
-use crate::walking::{Body, Climb, Own, STRIDE, Walls, distance, dot, moved};
+use crate::walking::{Body, Climb, Own, Walls, distance, dot, moved};
 use contracts::scenario::profiles::{Movement, Range, Start, Swing};
 use geometry::space::Point;
 
@@ -53,7 +54,7 @@ impl<'a, R: Rule> Run<'a, R> {
         run: u64,
         rules: [R; 2],
     ) -> Self {
-        let mut dice = Dice(run.wrapping_mul(SPREAD));
+        let mut dice = Dice(run.wrapping_mul(PHYSICS.distances.spread));
         let place = walker.starts[dice.pick(walker.starts.len())];
         let sides = Own::new(Some(*sideways), None, &mut dice);
         let ahead = Own::new(walker.forward, walker.first_forward, &mut dice);
@@ -82,9 +83,9 @@ impl<'a, R: Rule> Run<'a, R> {
 
     /// Plays all of it.
     pub(super) fn play(&mut self, tape: &mut Tape) {
-        for frame in 0..FRAMES {
-            let now = frame as f64 * FRAME;
-            if frame.is_multiple_of(SAMPLE) {
+        for frame in 0..PHYSICS.clock.frames {
+            let now = frame as f64 * PHYSICS.clock.frame;
+            if frame.is_multiple_of(PHYSICS.clock.sample) {
                 let seen = self.seen();
                 for (places, way) in tape.places.iter_mut().zip(self.view) {
                     places.push(dot(seen, way) as f32);
@@ -108,9 +109,9 @@ impl<'a, R: Rule> Run<'a, R> {
 
     /// Plays the frame with a number.
     fn advance(&mut self, frame: usize) {
-        let now = frame as f64 * FRAME;
+        let now = frame as f64 * PHYSICS.clock.frame;
         self.collect();
-        if frame.is_multiple_of(PUSH) && !self.walker.pushers.is_empty() {
+        if frame.is_multiple_of(PHYSICS.walls.push) && !self.walker.pushers.is_empty() {
             self.push = self.pushes();
         }
         self.pass(now);
@@ -136,14 +137,14 @@ impl<'a, R: Rule> Run<'a, R> {
     fn collect(&mut self) {
         let [x, y] = moved(self.body.place, self.center, -1.0);
         let layer = self.walker.layer(self.climb.height);
-        if x.hypot(y) < STRIDE / 2.0 && layer == self.layer {
+        if x.hypot(y) < PHYSICS.walking.stride / 2.0 && layer == self.layer {
             return;
         }
         self.center = self.body.place;
         self.layer = layer;
         self.body.free = 0.0;
         self.near.clear();
-        let span = self.walker.radius + self.reach() + STRIDE;
+        let span = self.walker.radius + self.reach() + PHYSICS.walking.stride;
         let room = &self.walker.room;
         let outlines = room.get(layer).into_iter().flat_map(|it| &it.outlines);
         let near = outlines.filter(|outline| distance(outline, self.center).0 < span);

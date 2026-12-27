@@ -1,0 +1,101 @@
+{
+  "judge": {
+    "runs": {
+      "start": 100,
+      "end": 108
+    },
+    "long_runs": {
+      "start": 100,
+      "end": 104
+    },
+    "time": 24.0,
+    "look": 2,
+    "still": 0.5,
+    "leap": 20.0,
+    "least": 0.05
+  },
+  "renewals": {
+    "events": 20000,
+    "seed": 13,
+    "same": 0.05,
+    "moment": 0.001,
+    "longest": 1000.0
+  },
+  "scene": {
+    "wake": 1.0,
+    "every": 2,
+    "moved": 1.0,
+    "slowest": 0.01,
+    "most_bodies": 20000
+  },
+  "score": {
+    "slowest": 0.01
+  },
+  "score_duel": {
+    "fast": 2.5,
+    "hasty": 0.75,
+    "pace": 0.6,
+    "careful": 0.98
+  },
+  "score_gallery": {
+    "seed": 1,
+    "tries": 100
+  },
+  "score_perfect": {
+    "most": 200000,
+    "shortest": 0.001,
+    "near": 1e-6
+  },
+  "score_table": {
+    "minute": 60.0,
+    "room": 1.02,
+    "less": 0.8,
+    "rates": [1.0, 1.5, 2.0, 2.5],
+    "clicks": [100.0, 90.0, 80.0, 70.0],
+    "tracks": [100.0, 90.0, 80.0, 70.0, 60.0, 50.0]
+  },
+  "score_words": {
+    "idle": 0.005
+  },
+  "session": {
+    "longest": 1.0
+  },
+  "session_fire": {
+    "usual": 0.35,
+    "miss": [150.0, 300.0]
+  },
+  "stage": {
+    "tries": 30
+  },
+  "traits": {
+    "metre": 100.0,
+    "nearest": 1.0,
+    "step": 1e-5,
+    "most": 0.8
+  },
+  "zones": {
+    "runs": 16,
+    "longest": 60.0,
+    "pace": 10.0,
+    "endless": 1000000.0,
+    "rounding": 1e-6,
+    "same": 0.1
+  },
+  "zones_actor": {
+    "push": 3
+  },
+  "zones_crowd": {
+    "overlap": 1.0
+  },
+  "zones_habits": {
+    "played": 24,
+    "length": 15.0,
+    "every": 12
+  },
+  "zones_hero": {
+    "deepest": 20000.0
+  },
+  "zones_reins": {
+    "near": 300.0
+  }
+}

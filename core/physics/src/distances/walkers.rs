@@ -2,10 +2,12 @@
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
+use crate::PHYSICS;
+use crate::numbers::Clock;
 use std::{array, ops};
 
-use super::{Body, Course, FRAME, FRAMES, LANES, Lanes, Rule, SAMPLE, SHORTEST, Tape, Way};
-use crate::heights::LENGTH;
+use super::{Body, Course, LANES, Lanes, Rule, Tape, Way};
+
 use crate::heights::dice::Dice;
 
 impl Course {
@@ -18,25 +20,32 @@ impl Course {
         rule: impl Fn(Dice) -> R,
     ) {
         let offset = self.gauge.offset() as f32;
+        let Clock {
+            length,
+            sample,
+            frames,
+            frame: time,
+            ..
+        } = PHYSICS.clock;
         for group in groups {
             let runs: Lanes<_> = array::from_fn(|lane| self.runs[group * LANES + lane]);
             let mut rules = runs.map(|(seed, _)| rule(Dice(seed)));
             let mut walkers = Walkers::new(body, runs.map(|(_, start)| start as f32));
             let first = tape.distances.len();
-            tape.distances.resize(first + LANES * LENGTH, 0.0);
-            for (frame, sides) in self.sides[group * FRAMES..][..FRAMES].iter().enumerate() {
-                if frame.is_multiple_of(SAMPLE) {
-                    for (lane, away) in walkers.away.iter().enumerate() {
-                        let place = first + lane * LENGTH + frame / SAMPLE;
-                        tape.distances[place] = away - offset;
-                    }
+            tape.distances.resize(first + LANES * length, 0.0);
+            let sides = &self.sides[group * frames..][..frames];
+            for (index, sides) in sides.chunks(sample).enumerate() {
+                for (lane, away) in walkers.away.iter().enumerate() {
+                    tape.distances[first + lane * length + index] = away - offset;
                 }
-                let now = frame as f64 * FRAME;
-                let ways = array::from_fn(|lane| {
-                    let away = f64::from(walkers.away[lane]);
-                    rules[lane].way(frame, now, away)
-                });
-                walkers.step(ways, *sides);
+                for (frame, sides) in (index * sample..).zip(sides) {
+                    let now = frame as f64 * time;
+                    let ways = array::from_fn(|lane| {
+                        let away = f64::from(walkers.away[lane]);
+                        rules[lane].way(frame, now, away)
+                    });
+                    walkers.step(ways, *sides);
+                }
             }
             tape.ways_aside += walkers
                 .ways_aside
@@ -70,11 +79,16 @@ pub(super) struct Walkers {
     kept: f32,
     /// The speed that they lose besides in such a frame.
     lost: f32,
+    /// Seconds of a frame.
+    frame: f32,
+    /// Square of the shortest length.
+    least: f32,
 }
 
 impl Walkers {
     /// Returns bodies that start without speed.
     pub(super) fn new(body: &Body, away: Lanes<f32>) -> Self {
+        let frame = PHYSICS.clock.frame;
         let [ahead, back] = body.parts;
         let keys = [(-1.0, ahead), (0.0, 1.0), (1.0, back)].map(|(way, part)| {
             let part = way * part;
@@ -92,17 +106,20 @@ impl Walkers {
             ways_aside: [0.0; LANES],
             keys,
             speeds: body.speeds.map(|speed| speed as f32),
-            gain: (body.acceleration * FRAME) as f32,
-            turned: (body.friction * FRAME).min(1.0) as f32,
-            kept: (1.0 - body.braking * FRAME).max(0.0) as f32,
-            lost: (body.deceleration * FRAME) as f32,
+            gain: (body.acceleration * frame) as f32,
+            turned: (body.friction * frame).min(1.0) as f32,
+            kept: (1.0 - body.braking * frame).max(0.0) as f32,
+            lost: (body.deceleration * frame) as f32,
+            frame: frame as f32,
+            least: PHYSICS.distances.shortest * PHYSICS.distances.shortest,
         }
     }
 
     /// Moves for a frame. Each step is worked out for all runs, so the compiler can do that at once.
     #[inline]
     pub(super) fn step(&mut self, ways: Lanes<Way>, sides: Lanes<i8>) {
-        let frame = FRAME as f32;
+        let Self { frame, least, .. } = *self;
+        let lengths = |one: &Lanes<f32>, other: &Lanes<f32>| lengths(one, other, least);
         let keys = each(|lane| self.keys[ways[lane] as usize][(sides[lane] + 1) as usize]);
         let most = each(|lane| self.speeds[ways[lane] as usize]);
         let [along, aside] = [0, 1].map(|part| each(|lane| keys[lane][part]));
@@ -160,11 +177,11 @@ fn each<T>(work: impl Fn(usize) -> T) -> Lanes<T> {
     array::from_fn(work)
 }
 
-/// Returns the lengths of ways with two parts, which are never 0.
+/// Returns the lengths of ways with two parts, whose squares are never below the least one.
 #[inline(always)]
-fn lengths(one: &Lanes<f32>, other: &Lanes<f32>) -> Lanes<f32> {
+fn lengths(one: &Lanes<f32>, other: &Lanes<f32>, least: f32) -> Lanes<f32> {
     each(|lane| {
         let square = one[lane] * one[lane] + other[lane] * other[lane];
-        square.max(SHORTEST * SHORTEST).sqrt()
+        square.max(least).sqrt()
     })
 }

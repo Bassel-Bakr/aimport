@@ -1,14 +1,9 @@
 //! Something solid or visible, and its shape.
 
+use crate::GEOMETRY;
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, TAU};
 
 use super::space::{Point, Rotation};
-
-/// Number of flat sides that stand for a full circle.
-const CIRCLE_SIDES: usize = 16;
-
-/// Number of flat sides that stand for a quarter of a large circle.
-const QUARTER_SIDES: usize = 8;
 
 /// A solid shape. Each [`Shape`] fills a box around the origin that is 1 long
 /// in every direction, which is stretched to the size and then turned.
@@ -78,17 +73,19 @@ impl Shape {
     /// sides are flat between points on the circle.
     fn bodies(&self) -> Vec<Vec<Point>> {
         let circle = |radius: f64, side: usize| {
-            let (sin, cos) = (TAU * side as f64 / CIRCLE_SIDES as f64).sin_cos();
+            let (sin, cos) = (TAU * side as f64 / GEOMETRY.solid.circle_sides as f64).sin_cos();
             (radius * cos, radius * sin)
         };
         match self {
             Self::Box => vec![prism(&[(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)])],
             Self::Convex(corners) => vec![corners.clone()],
             Self::Cylinder => {
-                let outline: Vec<_> = (0..CIRCLE_SIDES).map(|side| circle(0.5, side)).collect();
+                let outline: Vec<_> = (0..GEOMETRY.solid.circle_sides)
+                    .map(|side| circle(0.5, side))
+                    .collect();
                 vec![prism(&outline)]
             }
-            Self::Tube(inner) => (0..CIRCLE_SIDES)
+            Self::Tube(inner) => (0..GEOMETRY.solid.circle_sides)
                 .map(|side| {
                     let edge = |radius, side| circle(radius, side);
                     let inner = inner / 2.0;
@@ -101,17 +98,17 @@ impl Shape {
                 })
                 .collect(),
             Self::Cone => {
-                let base = (0..CIRCLE_SIDES).map(|side| circle(0.5, side));
+                let base = (0..GEOMETRY.solid.circle_sides).map(|side| circle(0.5, side));
                 let base = base.map(|(x, y)| Point::new(x, y, -0.5));
                 vec![base.chain([Point::new(0.0, 0.0, 0.5)]).collect()]
             }
             Self::Ball => vec![ball()],
             Self::Quarter => {
-                let arc = (0..=QUARTER_SIDES).map(arc);
+                let arc = (0..=GEOMETRY.solid.quarter_sides).map(arc);
                 let arc = arc.map(|(x, y)| (x - 0.5, y - 0.5));
                 vec![prism(&arc.chain([(-0.5, -0.5)]).collect::<Vec<_>>())]
             }
-            Self::Cove => (0..QUARTER_SIDES)
+            Self::Cove => (0..GEOMETRY.solid.quarter_sides)
                 .map(|side| {
                     let [one, other] = [side, side + 1].map(|side| {
                         let (x, y) = arc(side);
@@ -126,7 +123,7 @@ impl Shape {
 
 /// Returns a point on the first quarter of a circle of radius 1.
 fn arc(side: usize) -> (f64, f64) {
-    let (sin, cos) = (FRAC_PI_2 * side as f64 / QUARTER_SIDES as f64).sin_cos();
+    let (sin, cos) = (FRAC_PI_2 * side as f64 / GEOMETRY.solid.quarter_sides as f64).sin_cos();
     (cos, sin)
 }
 

@@ -16,6 +16,7 @@ doctest = false
 recorded = []
 
 [dependencies]
+aimport-constants.workspace = true
 aimport-contracts.workspace = true
 aimport-geometry.workspace = true
 serde.workspace = true

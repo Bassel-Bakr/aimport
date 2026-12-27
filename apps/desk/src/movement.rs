@@ -11,7 +11,7 @@ use contracts::take::{Moves, Take};
 use contracts::trainer::{Trainer, is_allowed};
 use geometry::space::{Point, off_line, thin};
 use serde::Serialize;
-use simulation::scene::EVERY;
+use simulation::SIMULATION;
 
 /// How many runs are played for each movement that is wanted, because some have no new one.
 const TRIES: usize = 4;
@@ -118,7 +118,7 @@ impl Stretch {
     fn cut(&self, scene: &Scene) -> Result<Moves, &'static str> {
         let points = self.points(scene).ok_or(GONE)?;
         if self.has_places {
-            let length = scene.frame * EVERY as f64;
+            let length = scene.frame * SIMULATION.scene.every as f64;
             return Ok(Moves::places(&points, length, self.turns_back));
         }
         let presses = self.presses(scene).ok_or(KEYLESS)?;
@@ -141,7 +141,7 @@ impl Stretch {
     fn path(&self, scene: &Scene) -> Result<Change, &'static str> {
         let mut points = self.points(scene).ok_or(GONE)?;
         let [kind, ..] = self.moments(scene).ok_or(GONE)?[0];
-        let time = (points.len() - 1) as f64 * scene.frame * EVERY as f64;
+        let time = (points.len() - 1) as f64 * scene.frame * SIMULATION.scene.every as f64;
         let speed = way(&points) / time;
         if speed.is_nan() || speed < SLOWEST {
             return Err(STILL);

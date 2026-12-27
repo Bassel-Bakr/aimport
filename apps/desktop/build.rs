@@ -27,6 +27,9 @@ const HELP: [&str; 4] = [
 /// The variable that names the file with all licenses, which only `scripts/package.py` writes, and its name in the page.
 const LICENSES: [&str; 2] = ["AIMPORT_LICENSES", "LICENSES.txt"];
 
+/// The variable that names the file with all numbers, which only `scripts/package.py` writes, and its name for the program.
+const CONSTANTS: [&str; 2] = ["AIMPORT_CONSTANTS", "constants.json"];
+
 /// The types of the files that the page can have, by the ends of their names.
 const KINDS: [(&str, &str); 5] = [
     ("html", "text/html"),
@@ -80,7 +83,9 @@ fn build() -> Result<(), String> {
     bun(&["install", "--frozen-lockfile", "--silent"])?;
     bun(&["run", "build", "--output-path", &page.to_string_lossy()])?;
     let root = page.join("browser");
-    add_licenses(&root).map_err(describe)?;
+    add(LICENSES, &root).map_err(describe)?;
+    fs::write(folder.join(CONSTANTS[1]), "").map_err(describe)?;
+    add(CONSTANTS, &folder).map_err(describe)?;
     let mut lines = Vec::new();
     list(&root, &root, &mut lines)?;
     lines.sort();
@@ -88,13 +93,12 @@ fn build() -> Result<(), String> {
     fs::write(folder.join("page.rs"), text).map_err(describe)
 }
 
-/// Adds the file with all licenses to the page, if there is one.
-fn add_licenses(page: &Path) -> io::Result<()> {
-    let [variable, name] = LICENSES;
+/// Copies the file that a variable names into a folder, if there is one.
+fn add([variable, name]: [&str; 2], folder: &Path) -> io::Result<()> {
     println!("cargo::rerun-if-env-changed={variable}");
     if let Some(file) = env::var_os(variable).map(PathBuf::from) {
         println!("cargo::rerun-if-changed={}", file.display());
-        fs::copy(file, page.join(name))?;
+        fs::copy(file, folder.join(name))?;
     }
     Ok(())
 }

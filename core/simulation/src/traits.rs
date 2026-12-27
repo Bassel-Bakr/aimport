@@ -1,22 +1,11 @@
 //! What a scenario looks like to the player, for comparing it with others (docs/app.md, "Similar").
 
+use crate::SIMULATION;
 use contracts::scene::{Scene, Traits};
 use geometry::space::Point;
 
 /// Count of the numbers of a track for each moment.
 const NUMBERS: usize = 6;
-
-/// Centimetres of a metre.
-const METRE: f64 = 100.0;
-
-/// Shortest distance that is reckoned with.
-const NEAREST: f64 = 1.0;
-
-/// Shortest step of a target across the view that has a direction, as a part of its distance.
-const STEP: f64 = 1e-5;
-
-/// Share of the targets that the area has.
-const MOST: f64 = 0.8;
 
 /// A target at a moment.
 #[derive(Debug, Clone, Copy)]
@@ -56,7 +45,7 @@ pub fn traits(scene: &Scene) -> Option<Traits> {
         area: area(&all)?,
         speed: motion.way / steps * scene.rate,
         turns: motion.turns / steps * scene.rate,
-        distance: among(all.iter().map(|it| it.distance), 0.5)? / METRE,
+        distance: among(all.iter().map(|it| it.distance), 0.5)? / SIMULATION.traits.metre,
         kill_time: style.and_then(|style| style.kill_time),
         kept: style.map(|style| style.kept),
     })
@@ -76,7 +65,7 @@ fn sight(scene: &Scene, at: usize, numbers: &[f32; NUMBERS]) -> Option<Sight> {
     let moved = scene.player.get(at * 3..at * 3 + 3);
     let eyes = moved.unwrap_or(&scene.eyes);
     let [x, y, z] = [x - eyes[0], y - eyes[1], z - eyes[2]].map(f64::from);
-    let distance = length([x, y, z]).max(NEAREST);
+    let distance = length([x, y, z]).max(SIMULATION.traits.nearest);
     let radius = f64::from(bot.radius * width);
     Some(Sight {
         direction: Point::new(x / distance, y / distance, z / distance),
@@ -124,7 +113,7 @@ fn follow(mut motion: Motion, track: &[Option<Sight>]) -> Motion {
         let way = length(step);
         motion.way += way.to_degrees();
         motion.steps += 1.0;
-        if way > STEP {
+        if way > SIMULATION.traits.step {
             let along = before.map_or(0.0, |old| (0..3).map(|axis| old[axis] * step[axis]).sum());
             motion.turns += f64::from(u8::from(along < 0.0));
             before = Some(step);
@@ -143,7 +132,7 @@ fn area(all: &[Sight]) -> Option<f64> {
         let along = (x * middle[0] + y * middle[1] + z * middle[2]) / whole;
         along.clamp(-1.0, 1.0).acos().to_degrees()
     };
-    among(all.iter().map(angle), MOST)
+    among(all.iter().map(angle), SIMULATION.traits.most)
 }
 
 /// Returns the number that this share of all numbers is not above.
