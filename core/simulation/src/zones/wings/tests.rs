@@ -1,6 +1,8 @@
 //! Tests of flights by rules.
 
 use super::*;
+use geometry::solid::{Shape, Solid, Surface};
+use geometry::space::Rotation;
 use serde_json::{from_value, json};
 use std::sync::LazyLock;
 
@@ -48,6 +50,42 @@ fn bots_fly_by_rules() {
     assert!(!wings.send(600.0, 0.0, &mut Dice(1)));
     let (high, _) = fly(&mut wings, second, 1.0);
     assert!((high - 150.0).abs() < 1e-6, "{high}");
+}
+
+/// Rules of a bot that stays 2 cm below the ceiling.
+static HELD: LazyLock<Flying> = LazyLock::new(|| {
+    let rules = json!({
+        "inputs": ["frame", "height", "floor.height", "ceiling.height", "lift", "asked", "up.mark", "down.mark"],
+        "values": { "gap": 2.0 },
+        "state": { "place": 0.0 },
+        "tells": ["turned"],
+        "rules": {
+            "begin": [],
+            "frame": ["place = min(height, ceiling.height - up.mark - gap)"],
+            "send": []
+        }
+    });
+    from_value(rules).expect("they are right")
+});
+
+/// A bot whose upper end is in a ceiling is pushed down again in each frame, although it does not move to the side.
+#[test]
+fn ceilings_push_bots_out_in_each_frame() {
+    let ceiling = Solid {
+        shape: Shape::Box,
+        position: Point::new(0.0, 0.0, 200.0),
+        rotation: Rotation::default(),
+        size: Point::new(1000.0, 1000.0, 200.0),
+        surface: Surface::Wall,
+    };
+    let obstacles = Obstacles::new(&[ceiling]);
+    let mut wings = HELD.wings(&[("down.mark", 50.0), ("up.mark", 50.0)]);
+    let mut push = |height: f64, _| {
+        wings.look(&obstacles, Point::new(0.0, 0.0, height));
+        wings.step(height, 1.0, 0.0, &mut Dice(1)).height
+    };
+    assert_eq!((0..10).fold(80.0, &mut push), 60.0);
+    assert_eq!((0..30).fold(80.0, &mut push), 48.0);
 }
 
 /// Rules without something that the simulation needs are a mistake.

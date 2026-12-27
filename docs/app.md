@@ -253,7 +253,8 @@ game's own code with the random numbers of ours, and a test compares them. In sh
 - **What flies.** Only the target of the bot, which is what everybody sees and hits. The body that bumps into walls stays at its height and moves
   below or above it. So on its way to the side, nothing solid holds the target back, and it can get into a slope, a step or a round ceiling.
 - **Limit.** A surface within a range also stops the middle of the body 2 cm before the place where the body would touch it, whatever its direction and its speed
-  are. One that is further away than the range at one look and passed at the next one does not.
+  are. One that is further away than the range at one look and passed at the next one does not. If the body is in a surface already, because a slope came
+  to it, the limit moves it out by 2 cm in each frame (C-076). Until 2026-12-27, the pictures only did that 60 times a second.
 - **Speed.** With `FlySpeedScaledAccelerationDeceleration`, the speed changes by the accelerations and decelerations in cm/s². Without it, a share from -1 to 1
   of the full speed changes by 2/1000 of them in a second. Random speeds are drawn at a change of the direction, and with `ON TIMER` also when the bot
   goes on in the same one.

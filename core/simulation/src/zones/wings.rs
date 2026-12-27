@@ -109,7 +109,7 @@ impl Wings {
     }
 
     /// Looks for the floor and the ceiling around the middle of the bot, if it has moved far enough. One that is around the
-    /// place from which it looks is just there.
+    /// place from which it looks is just there, and moves with that place, so the bot looks again each time.
     pub fn look(&mut self, obstacles: &Obstacles, middle: Point) {
         let Flying {
             surfaces, marks, ..
@@ -128,6 +128,7 @@ impl Wings {
         for ((place, start), way) in surfaces.iter().zip(starts).zip([-1.0, 1.0]) {
             let start = Point::new(middle.x, middle.y, start);
             let far = if obstacles.contains(start) {
+                self.looked = None;
                 0.0
             } else {
                 let far = obstacles.way(start, Point::new(0.0, 0.0, way));
