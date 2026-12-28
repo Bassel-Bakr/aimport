@@ -22,7 +22,8 @@ fn thrown(event: &Event) -> Option<Range> {
     let powers = THROWS
         .into_iter()
         .find_map(|names| event.powers_of(names))?;
-    let is_soon = event.trigger == LANDED || event.interval.max <= AIMBEAST.jump_bounces.soon;
+    let soon = AIMBEAST.jump_bounces.soon + AIMBEAST.common_lifts.rounding;
+    let is_soon = event.trigger == LANDED || event.interval.max <= soon;
     (is_soon && event.chance == 1.0).then_some(powers)
 }
 

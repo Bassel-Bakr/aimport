@@ -29,6 +29,7 @@ fn bots_bounce_by_events() {
         (["ON LANDED", "JUMP"], 2.0),
         (["ON LANDED", "JUMP (IN AIR)"], 2.0),
         (["TIMER", "JUMP"], 0.01),
+        (["TIMER", "JUMP"], 0.05),
     ] {
         let bot = thrown(names, time, 1.0);
         let movement = &bot.character.movement;

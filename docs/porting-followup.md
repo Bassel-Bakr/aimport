@@ -5074,7 +5074,8 @@ installed scenarios with such targets needs more than 4: ClockTrack (6), TSK - D
 Orbitstrafe, inovaTrack and LeapTrack. Before, all their jumps were as high as the highest one.
 
 **Bots that bounce [read]** (2026-12-27). Some bots of Aimbeast cannot jump by themselves, but an event throws them up again as soon as they land: `ON LANDED` with
-`JUMP` or `JUMP (IN AIR)`, or a `TIMER` of at most 0.05 s with `JUMP`, which only works on the ground. Each time, the power is drawn anew. In KovaaKs, that is a bot that always
+`JUMP` or `JUMP (IN AIR)`, or a `TIMER` of at most 0.05 s with `JUMP`, which only works on the ground. (The file has 0.0500000007 for 0.05, and until
+0.1.0-beta.10 that was too long, so BOUNCE 180 TRACKING and ae Bounce TEST stayed on the floor.) Each time, the power is drawn anew. In KovaaKs, that is a bot that always
 holds its jump key, with `CanPogoJump` and the powers as `JumpVelocityMin` and `JumpVelocityMax`. Until 0.1.0-beta.9, such a bot stayed on the floor if its powers were random, or
 if `ON LANDED` started them. If the event comes only by a chance, or the bot has a jetpack or jumps by itself, the event is still in the report.
 
