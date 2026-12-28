@@ -25,7 +25,7 @@ row in their report. It does not say how much of the difference you will notice.
 | `ScorePerKill`, `ScorePerHit`, `ScorePerDamage` | `ScorePerKill`, `ScorePerBodyHit`, `ScorePerHeadshot` | Close | Close | Points for damage become points for each hit, and points that are not whole are all multiplied by one number. From Aimbeast, headshots keep their own points if these fit the damage; otherwise they count as body hits (C-090). |
 | `ScorePerTime` | Score multiplier `TIME REMAINING` | Close | Close | Finished runs rank in the same order, but the numbers differ. |
 | `ScoreLossPerMiss` | Event for a miss with a points penalty | Close | Close | The score of Aimbeast never falls below 0. |
-| `ScoreLossPerReload` | `ScorePenaltyPerWeaponReload` | Close | Close | The score of Aimbeast never falls below 0. (6) |
+| `ScoreLossPerReload` | `ScorePenaltyPerWeaponReload` | Close | Close | The score of Aimbeast never falls below 0. (44) |
 | `ScoreMultAccuracy` | Score multiplier `ACCURACY` | Same | Same | One multiplier of Aimbeast is a square root, so full accuracy takes both. |
 | `OvershotProtectionTimer` | – | Left out | Same | KovaaKs does not count the misses of an automatic weapon right after a kill, and Aimbeast counts all of them. New KovaaKs files count all of them too. (21) |
 | `ScoreMultDamageEfficiency`, `ScoreMultKillEfficiency` | Other score multipliers, `DivideByLifetime` | Left out | Left out | No setting in either direction. |

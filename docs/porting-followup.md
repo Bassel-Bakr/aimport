@@ -5119,8 +5119,9 @@ wherever the player looks.
 reload starts, the game rounds `ScorePenaltyPerWeaponReload` and takes that from the score, which never falls below 0. A
 value of 0 or less does nothing. 129 of 461 installed scenarios have the setting, and 49 of them use it, with 25 points.
 
-**KovaaKs [read].** `ScoreLossPerReload` takes its points for each reload. The score can fall below 0. 6 installed scenarios use
-it, with 1, 15 and four times 25 points.
+**KovaaKs [read in the code of 3.9.16].** `ScoreLossPerReload` takes its points for each reload that starts (0x14106db10, called
+by 0x141085c50, which begins one). The score can fall below 0. 44 installed files use it: 42 with 25 points, one with 15 (Star
+Clicking Micro) and one with 1 (pM 1w5ts Pasu Reload).
 
 **Conversion.** The points are copied. Those that are not whole are multiplied together with all other points, like those for
 misses. In a race, where only the time left counts, Aimbeast cannot take them, and the report says so.
