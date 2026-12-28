@@ -1035,9 +1035,11 @@ lower (60) than wide (69). The game then takes twice the radius as its height (C
 
 ## C-016: Bots that wait until they are hurt
 
-**KovaaKs [confirmed]** (`FUN_1411cd490`). With `StandStillUntilHurt`, a bot does not move to any side, jump
-or hold its keys in turns until the first hit that does not come from itself. This starts anew at each spawn.
-Crouching by chance goes on.
+**KovaaKs [confirmed]** (`FUN_1411cd490`; in 3.9.16 `FUN_14102cc10`, called from `FUN_14106bbf0`). With `StandStillUntilHurt`, a
+bot does not move to any side, jump or hold its keys in turns until the first hit that does not come from itself. This starts anew at
+each spawn. Crouching by chance goes on. Only the keys do nothing meanwhile: `FUN_1410392f0` leaves out the movement, and the
+decision about a jump leaves out the key (`14103.c` L309) but still sets the next time. So the times of the directions and the
+profiles go on, and a bot that is hit may be in the middle of a direction.
 
 **Aimbeast [confirmed]** (`AB_M_BOT.txt` L1148-1152, L3017-3041). No setting does this, but two events do:
 `ON SPAWN` with `SPEED UP/DOWN` and power 0, and `ON HIT` with the same effect and power 1. This effect has no

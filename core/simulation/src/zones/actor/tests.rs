@@ -1368,3 +1368,62 @@ fn bots_blink_to_walls() {
     assert!((end - way).abs() < 20.0 && end == later, "{end} of {way}");
     assert!(places[10..].iter().all(|(_, stands)| *stands));
 }
+
+/// Returns where a bot is after each frame of three seconds. It is hurt after half of them.
+fn wake(bot: Bot) -> Vec<f64> {
+    let kind = BotKind {
+        name: "Bot".to_owned(),
+        weight: 1.0,
+        places: Vec::new(),
+        profile: Some(Sourced::unsourced(bot)),
+    };
+    let map = map(&[]);
+    let obstacles = Obstacles::of(&map);
+    let role = Role::new(&kind, &[], &map, &obstacles).expect("there is a place for it");
+    let manners = |_: &Bot, _: Option<&Pattern>| Manner {
+        growth: None,
+        acts: Arc::default(),
+        glider: None,
+        hops: None,
+        is_raised: false,
+        turns: Turning::pair(None, 1000.0),
+        height: Height::Stopped,
+        wings: None,
+        legs: None,
+        bursts: None,
+        sweep: None,
+    };
+    let mut actor = Actor::new(&role, 1, &manners, true, None);
+    let frames = (0..180).map(|frame| {
+        let now = frame as f64 * PHYSICS.clock.frame;
+        actor.step(now);
+        if frame == 90 {
+            actor.hit(0.0, now);
+        }
+        actor.middle().x
+    });
+    frames.collect()
+}
+
+/// The keys of a bot that waits for the first hit go on without any effect, so it then moves like one that never waited, in the
+/// middle of a direction (`FUN_1410392f0` of KovaaKs 3.9.16).
+#[test]
+fn directions_go_on_while_a_bot_waits() {
+    let time = Range::new(0.4, 0.4);
+    let [awake, waiting] = [false, true].map(|waits| {
+        let mut bot = runner();
+        bot.waits = waits;
+        bot.patterns[0].value.forward = Some(Swing {
+            there: time,
+            back: time,
+            ..Swing::default()
+        });
+        wake(bot)
+    });
+    assert!((waiting[90] - waiting[0]).abs() < 1e-9);
+    for frame in 95..180 {
+        let steps = [&awake, &waiting].map(|path| path[frame] - path[frame - 1]);
+        assert!((steps[0] - steps[1]).abs() < 1e-3, "{frame}: {steps:?}");
+    }
+    assert!((waiting[179] - waiting[90]).abs() > 10.0);
+}

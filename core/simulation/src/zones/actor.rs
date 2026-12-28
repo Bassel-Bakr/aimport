@@ -21,7 +21,7 @@ use crate::SIMULATION;
 use contracts::scenario::Sourced;
 use contracts::scenario::map::Path;
 use contracts::scenario::profiles::{
-    Approach, Bot, Heading, Movement, Pattern, Range, Renewal, Swing,
+    Approach, Bot, Heading, Jumps, Movement, Pattern, Range, Renewal, Swing,
 };
 use contracts::scene::Press;
 use geometry::space::Point;
@@ -265,9 +265,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         if sleeps || last.is_some() {
             run.came = past.map_or(0, |past| past.came);
         }
-        if sleeps {
-            run.pattern = None;
-        } else if let Some(last) = last {
+        if let Some(last) = last {
             run.pattern = Some(&last.value);
         } else if role.bot.patterns_in_order {
             run.pattern = role.traveler.patterns.first().map(|it| &it.value);
@@ -434,20 +432,12 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
     }
 
-    /// Lets a shot hit it, and tells whether that kills it. The first hit wakes it.
+    /// Lets a shot hit it, and tells whether that kills it. The first hit wakes it. Its keys have gone on without any effect until
+    /// then, so it may be in the middle of a direction (docs/porting-followup.md, C-016).
     pub fn hit(&mut self, damage: f64, now: f64) -> bool {
         self.is_lost = false;
         self.acts.hear(Cue::Hit, now);
-        if self.sleeps {
-            self.sleeps = false;
-            self.run.pattern = if self.role.bot.patterns_in_order {
-                self.role.traveler.patterns.first().map(|it| &it.value)
-            } else {
-                let dice = &mut self.chances.patterns;
-                self.role.traveler.pattern(&mut self.run.came, dice)
-            };
-            self.begin(now);
-        }
+        self.sleeps = false;
         self.burst(Moment::Hit, self.front(), now);
         if self.role.bot.character.invincible {
             return false;
@@ -482,10 +472,6 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
         if let Some(renewal) = run.pattern.and_then(|it| it.renewal) {
             self.enter(renewal, now);
-        }
-        let Self { run, .. } = self;
-        if self.sleeps {
-            run.until = f64::INFINITY;
         }
         self.adapt(now);
         self.prepare(now);
@@ -1074,6 +1060,9 @@ impl<'a, R: Rule> Actor<'a, R> {
 
     /// Returns where its movements lead: to the sides, ahead and up. The rules of a flight tell by themselves when it turns.
     fn leads(&self, now: f64) -> [f64; 3] {
+        if self.sleeps {
+            return [0.0; 3];
+        }
         let run = &self.run;
         let [aside, along, up] =
             [&run.sides, &run.ahead, &run.climb.upward].map(|own| own.way(now));
@@ -1400,7 +1389,9 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
         let keys = self.run.pattern.and_then(|it| it.jumps);
         let mut jumps = keys.filter(|_| self.manner.hops.is_none());
-        if let Height::Lifted(jet) = self.manner.height
+        if self.sleeps {
+            self.doze(jumps.take(), now);
+        } else if let Height::Lifted(jet) = self.manner.height
             && self.run.pattern.is_some()
         {
             self.burn(&jet, now);
@@ -1423,6 +1414,17 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Tells whether nothing but its own acts moves it up or down.
     fn is_pushed(&self) -> bool {
         self.movement.gravity == 0.0 && !self.acts.is_empty()
+    }
+
+    /// Goes on with the times of its jump key without pressing it, because it waits for the first hit.
+    fn doze(&mut self, jumps: Option<Jumps>, now: f64) {
+        let key = &mut self.run.climb.key;
+        if let Some(jumps) = jumps {
+            let how = (jumps.interval, jumps.held);
+            key.step(Place::First, how, now, &mut self.chances.height);
+        }
+        key.is_down = false;
+        self.run.climb.lifts = Some([false; 2]);
     }
 
     /// Lets its jetpack change its speed.
@@ -1512,7 +1514,7 @@ impl<'a, R: Rule> Actor<'a, R> {
 
     /// Returns where its keys lead: ahead and to the right.
     fn keys(&self, now: f64) -> [f64; 2] {
-        if now < self.stops.until || self.is_adrift {
+        if now < self.stops.until || self.is_adrift || self.sleeps {
             return [0.0; 2];
         }
         let run = &self.run;
