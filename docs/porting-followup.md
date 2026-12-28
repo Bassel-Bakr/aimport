@@ -616,8 +616,9 @@ set without any effect in 47.
 **Slower after jumps [read in the code].** With `JumpSpeedPenaltyDuration` (+0x7b8) and `JumpSpeedPenaltyPercent` (+0x7bc) above 0, the speed is multiplied
 by `1 - min(1, JumpSpeedPenaltyPercent)` for that time (`FUN_14106fd70` of 3.9.16). It is `OnComponentHitCapsuleComponent`, so it
 only runs when the body hits something, and it only does that if `IsMovingOnGround` (+0x568 in the table 0x143de0ff8 of the movement component, 0x141043100;
-+0x560 is `IsFalling`) differs from `bLastOnGround` (+0xd99). That is 0 at a spawn, and no code of the exe changes it, only blueprints can. **Open:** when they
-do, and so after which hits the penalty comes. Only two installed scenarios have both settings: "MSS Raspberry v2" and "VSFSI Raspberry 85%". AimPort does not convert or play that yet, and the report says so.
++0x560 is `IsFalling`) differs from `bLastOnGround` (+0xd99). That is 0 at a spawn, and no code of the exe changes it. The tick of the Blueprint `FPSCharacter` sets it to
+`IsMovingOnGround` **[read]**, so a hit only counts if that has changed since the last tick. **Open:** whether a bot that lands counts as on the ground already when
+its hit comes, and so after which hits the penalty comes. Only two installed scenarios have both settings: "MSS Raspberry v2" and "VSFSI Raspberry 85%". AimPort does not convert or play that yet, and the report says so.
 
 **Unresolved.** The names of other factors of the speed, which are the same in every direction except
 for that of a sprint (+0xd8c, with a switch for each direction at +0xd90 to +0xd93). Nothing was measured in the running games.
