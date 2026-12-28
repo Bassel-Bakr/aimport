@@ -602,8 +602,12 @@ bot moves in 386, of which 311 all the time and the others only while a distance
 bot. B acts through the timers in 283, `BackSpeedMult` in 55. `StrafeSpeedMult` acts in 23, and is
 set without any effect in 47.
 
+**Slower after jumps [read in the code].** With `JumpSpeedPenaltyDuration` (+0x7b8) and `JumpSpeedPenaltyPercent` (+0x7bc) above 0, the speed is multiplied
+by `1 - min(1, JumpSpeedPenaltyPercent)` for that time, each time that a fall begins or ends (`FUN_14106fd70` of 3.9.16). Only two installed scenarios have
+both: "MSS Raspberry v2" and "VSFSI Raspberry 85%". AimPort does not convert that yet.
+
 **Unresolved.** The names of other factors of the speed, which are the same in every direction except
-for one, probably sprinting. Nothing was measured in the running games.
+for that of a sprint (+0xd8c, with a switch for each direction at +0xd90 to +0xd93). Nothing was measured in the running games.
 
 ## C-009: KovaaKs knockback of weapons
 
@@ -3787,8 +3791,13 @@ lost.
 
 **Aimbeast [read in the code].** The same event with `ON HIT` draws a new speed at each hit. Nothing limits how often.
 
-**KovaaKs.** Sprints with `AIDamageReaction` seem made for this, and 4 installed scenarios use them [confirmed in the
-files]. What they do was not read in the code, so AimPort does not build on them [later].
+**KovaaKs [read in the code].** An ability with `AIDamageReaction` counts the damage of all hits (`FUN_141054270` of 3.9.16). When that reaches
+`AIDamageReactionThreshold`, it begins anew at 0, and unless a number by chance is below `AIDamageReactionIgnoreChance`, a timer for the delay starts.
+Below the threshold, each hit starts the timer of `AIDamageReactionResetTimer` again, which sets the damage to 0. `AIDamageReactionCooldown` only sets
+a flag that nothing near the abilities reads. That holds for dashes and for sprints alike. 11 installed scenarios have bots with such a sprint: LDDH (3), Smoothair
+Voltaic (2) and the Raspberry scenarios of MSS, MSSI and VSFSI (6). When the delay is over, the ability only needs a whole charge and the end
+of `DelayAfterUse` (0x141054c90 in the installed exe), whatever its settings for the air, distances and angles say. AimPort does not make hits start sprints
+yet, and the report says so [later].
 
 **Conversion.** As in C-066: the bot always has its speed times the mean power. All five bots with this event cannot die and
 live for 15 s, so a player who tracks them hits them soon, and from then on that is their mean speed.
