@@ -1410,13 +1410,13 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
         let keys = self.run.pattern.and_then(|it| it.jumps);
         let mut jumps = keys.filter(|_| self.manner.hops.is_none());
-        if self.sleeps {
-            self.doze(jumps.take(), now);
-        } else if let Height::Lifted(jet) = self.manner.height
+        if let Height::Lifted(jet) = self.manner.height
             && self.run.pattern.is_some()
         {
             self.burn(&jet, now);
             jumps = jumps.filter(|_| jet.jump.is_none());
+        } else if self.sleeps {
+            self.doze(jumps.take(), now);
         }
         let run = &mut self.run;
         let lift = (!self.role.pushers.is_empty()).then_some(self.push.z);

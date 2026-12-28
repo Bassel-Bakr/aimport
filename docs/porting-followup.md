@@ -1088,7 +1088,8 @@ lower (60) than wide (69). The game then takes twice the radius as its height (C
 bot does not move to any side, jump or hold its keys in turns until the first hit that does not come from itself. This starts anew at
 each spawn. Crouching by chance goes on. Only the keys do nothing meanwhile: `FUN_1410392f0` leaves out the movement, and the
 decision about a jump leaves out the key (`14103.c` L309) but still sets the next time. So the times of the directions and the
-profiles go on, and a bot that is hit may be in the middle of a direction.
+profiles go on, and a bot that is hit may be in the middle of a direction. The jetpack has no rule of its own: it burns while the jump
+key is held (`FUN_14106c440`, set by `FUN_141072120`), so it stays off too.
 
 **Aimbeast [confirmed]** (`AB_M_BOT.txt` L1148-1152, L3017-3041). No setting does this, but two events do:
 `ON SPAWN` with `SPEED UP/DOWN` and power 0, and `ON HIT` with the same effect and power 1. This effect has no
@@ -1097,7 +1098,7 @@ end, and `ON SPAWN` also happens at each respawn. `FREEZE` ends by itself, so it
 more events let that wait, too.
 
 **Conversion.** Both directions are converted, for 49 scenarios. If the bot also jumps or uses a jetpack, or if there
-is no place for the two events of its flight, it does so before the first hit in Aimbeast, too. The second event sets the whole speed
+is no place for the two events of its flight, it does so before the first hit in Aimbeast, too, and in its pictures. The second event sets the whole speed
 at each hit, so hits cannot also slow such a bot down. Crouching sets the speed too, so `CanCrouch?` has to
 stay off for these bots. A bot has five events at most: two for jumps, two for waiting, and what is left for
 turning around at hits (C-014).

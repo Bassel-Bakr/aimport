@@ -632,7 +632,8 @@ fn thrown_bots_brake_or_go_on() {
     assert!(end(Height::Stopped) < 100.0, "{}", end(Height::Stopped));
 }
 
-/// A jetpack that starts close to the floor holds a bot above it, which falls without one.
+/// A jetpack that starts close to the floor holds a bot above it, which falls without one. That is so before the first
+/// hit too, because the events that let a bot of Aimbeast wait only change its speed (`AB_M_BOT.txt` L1144-1152).
 #[test]
 fn jetpacks_hold_bots_above_the_floor() {
     let mut room = map(&[]);
@@ -653,12 +654,15 @@ fn jetpacks_hold_bots_above_the_floor() {
         grounded: false,
         jump: None,
     };
-    let lowest = |height| {
-        let places = live(bot.clone(), &room, height, 6.0);
-        places.iter().map(|it| it.z).fold(f64::INFINITY, f64::min)
-    };
-    assert!((lowest(Height::Stopped) - 50.0).abs() < 1.0);
-    assert!(lowest(Height::Lifted(jet)) > 400.0);
+    for waits in [false, true] {
+        bot.waits = waits;
+        let lowest = |height| {
+            let places = live(bot.clone(), &room, height, 6.0);
+            places.iter().map(|it| it.z).fold(f64::INFINITY, f64::min)
+        };
+        assert!((lowest(Height::Stopped) - 50.0).abs() < 1.0);
+        assert!(lowest(Height::Lifted(jet)) > 400.0);
+    }
 }
 
 /// A bot that appears partly in the floor or in a ceiling gets out of it and stays in the room.
