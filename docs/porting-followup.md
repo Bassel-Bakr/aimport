@@ -4066,6 +4066,9 @@ What moves is only the component that everybody sees and hits: `c_middle_c`, `sp
 visible bot when it moves to the side at another height. A round ceiling just comes closer, for which the range and the 2 cm are enough. An edge
 that is higher than the way to the floor or the ceiling is around the middle of the bot at once, and then the bot can come out on the other side.
 
+**Older bots** only are too close to a floor or a ceiling if their look, which ends at a fixed point before version 1.9, meets it (offsets 52340, 53268, 53533 and
+54398). With the usual 50 cm, that is the same for all but tiny bots.
+
 **Conversion.** A bot that flies up and down always looks for walls. If walls at its sides should not count, their
 ranges are 0. Until 2026-12-22, 21 bots in 15 scenarios did not look at all.
 

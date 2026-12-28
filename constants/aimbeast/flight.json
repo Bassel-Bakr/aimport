@@ -74,13 +74,13 @@
     "look_up": [
       "ceiling.way = max(ceiling.height - height - up.mark, 0)",
       "ceiling.limit = either(ceiling.way <= ceiling.sight, ceiling.height - up.mark - gap.ceiling, endless)",
-      "ceiling.is_close = ceiling.way < ceiling.range",
+      "ceiling.is_close = ceiling.way <= ceiling.sight and ceiling.way < ceiling.range",
       { "if": "ceiling.is_close", "then": ["go surface_is_close"] }
     ],
     "look_down": [
       "floor.way = max(height - down.mark - floor.height, 0)",
       "floor.limit = either(floor.way <= floor.sight, floor.height + down.mark + gap.floor, -endless)",
-      "floor.is_close = floor.way < floor.range",
+      "floor.is_close = floor.way <= floor.sight and floor.way < floor.range",
       { "if": "floor.is_close", "then": ["go surface_is_close"] }
     ],
     "surface_is_close": [
