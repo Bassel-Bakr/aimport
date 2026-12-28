@@ -96,7 +96,7 @@ fn is_slowed(row: &Row) -> bool {
     row.text("what happened before").contains("slow")
 }
 
-/// The same movement profile follows. A weight of 0 ends the random choice, which is reported.
+/// The same movement profile follows. The random choice misses the one after a weight of 0, which is reported.
 #[test]
 fn movement_profiles_follow_each_other() {
     Table::read("aimbeast/next_profile").check(&[], 0, |row| {
@@ -114,7 +114,10 @@ fn movement_profiles_follow_each_other() {
             records.extend([(*name, text(NAME)), (*weight, number(*value))]);
         }
         let bot = read_bot(records, Vec::new());
-        if weights.contains(&0.0) && !row.is_on("CycleMovementProfiles?") {
+        let misses = weights
+            .windows(2)
+            .any(|pair| pair[0] == 0.0 && pair[1] > 0.0);
+        if misses && !row.is_on("CycleMovementProfiles?") {
             return check_report(&bot.caveats, "keeps its movement profile more often");
         }
         let bot = bot.value;

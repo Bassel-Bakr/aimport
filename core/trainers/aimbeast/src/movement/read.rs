@@ -23,15 +23,20 @@ const SOME_PAUSES: &str = "it only stops at some changes of its direction in Aim
 const RANDOM_DIRECTION: &str = "Aimbeast chooses the next direction at random, but here the directions alternate, for as long on average as all in a row";
 
 /// Reason for a bot with a movement profile that has no weight.
-const KEEPS_PROFILE: &str = "it keeps its movement profile more often in Aimbeast, where the random choice ends at \
-                             the first one with the weight 0";
+const KEEPS_PROFILE: &str = "it keeps its movement profile more often in Aimbeast, where the random choice misses \
+                             the one after a weight of 0";
 
-/// Returns how many movement profiles a bot can change to at random, and what differs. The choice ends at
-/// the first one with the weight 0, and then the bot keeps its profile.
-pub(crate) fn reachable(bot: &Profile, count: usize) -> (usize, Option<&'static str>) {
-    let mut slots = PROFILES.iter().take(count);
-    let end = slots.position(|[_, weight, ..]| bot.number(weight) <= 0.0);
-    (end.unwrap_or(count).max(1), end.map(|_| KEEPS_PROFILE))
+/// Returns the places of the movement profiles to which a bot can change at random, and what differs. The game finds a profile by where
+/// its part of all weights begins, and takes the first one that begins there. So it misses the one after a weight of 0, and the bot
+/// keeps its profile then (`AB_M_BOT`, offsets 29755 to 31288).
+pub(crate) fn reachable(bot: &Profile, count: usize) -> (Vec<usize>, Option<&'static str>) {
+    let places = 0..count.min(PROFILES.len());
+    let has_weight = |place: usize| bot.number(PROFILES[place][1]) > 0.0;
+    let is_found = |place: usize| place.checked_sub(1).is_none_or(has_weight);
+    let (found, missed): (Vec<_>, Vec<_>) = places
+        .filter(|place| has_weight(*place))
+        .partition(|place| is_found(*place));
+    (found, (!missed.is_empty()).then_some(KEEPS_PROFILE))
 }
 
 /// Tells whether a bot always turns around when it changes to a movement profile. One that takes

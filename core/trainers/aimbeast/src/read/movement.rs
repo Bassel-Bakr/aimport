@@ -214,22 +214,25 @@ fn profiles(
     };
     let is_fresh = beginning.is_some();
     let is_random = bot.flag("SwapMovementProfiles?") && !bot.flag("CycleMovementProfiles?");
-    let (count, caveat) = if is_random && !is_fresh {
+    let (mut places, caveat) = if is_random && !is_fresh {
         reachable(bot, count)
     } else {
         (count, None)
     };
     caveats.extend(caveat);
-    let swaps = count > 1 && bot.flag("SwapMovementProfiles?") && !is_fresh;
+    let swaps = places.len() > 1 && bot.flag("SwapMovementProfiles?") && !is_fresh;
     let in_order = swaps && bot.flag("CycleMovementProfiles?");
     let turns = swaps && !finishes(bot);
+    if !swaps {
+        places.truncate(1);
+        places = vec![places.pop().unwrap_or_default().max(usize::from(is_fresh))];
+    }
     let walls = wall::read::read(bot);
     let mut patterns = Vec::new();
     let mut tries = Vec::new();
     if bot.flag("EnableBotMovement?") {
-        let slots = PROFILES.iter().skip(usize::from(is_fresh));
-        let slots = slots.take(if swaps { count } else { 1 });
-        for [profile, weight, has_time, min, max] in slots {
+        for [profile, weight, has_time, min, max] in places.into_iter().map(|place| PROFILES[place])
+        {
             let weight = if swaps && !in_order {
                 bot.number(weight)
             } else {

@@ -1553,8 +1553,9 @@ much.
 - A negative `HealthRegenAmount` only takes health once a hit has taken some. KovaaKs has nothing like it, so the bot
   keeps its health, and the report says so.
 - A spawn point below 0 pushes a bot as one in the air does.
-- A random choice among movement profiles ends at the first one with the weight 0, and then the bot keeps its profile.
-  The later ones never follow, and the report says that it keeps its profile more often.
+- A random choice among movement profiles misses the one after a weight of 0, and then the bot keeps its profile [read in the code]
+  (`AB_M_BOT`, offsets 29755 to 31288): the game looks for the first profile whose part of the weights begins at the same number, and that is the one
+  without a weight. The later ones do follow. The report says that the bot keeps its profile more often. Until 2026-12-28, the choice ended there.
 - Points are multiplied by the factor of the bot first, and rounded then.
 - A direction with the weight 0 can still be taken by a forced bot (C-101).
 
