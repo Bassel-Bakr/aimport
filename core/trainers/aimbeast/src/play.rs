@@ -226,9 +226,7 @@ fn jet(bot: &Profile) -> Option<Jet> {
         starts,
         stops,
     } = Rhythm::read(bot);
-    let jumps = ["JetpackJumpBeforeActivation", "JetpackAllowJumpInAir"]
-        .iter()
-        .all(|key| bot.flag(key));
+    let jumps = bot.flag("JetpackJumpBeforeActivation");
     is_one.then(|| Jet {
         interval,
         duration,
@@ -244,9 +242,15 @@ fn jet(bot: &Profile) -> Option<Jet> {
         braking: bot.number("JetpackFallingBrakingSpeedSpin"),
         clearances: ["JetpackMinFloorClearance", "JetpackMinCeilingClearance"]
             .map(|key| bot.number(key)),
+        grounded: bot.flag("JetpackForceActivateWhenGrounded"),
         jump: jumps.then(|| Hop {
             speed: bot.number("JumpVelocity"),
             room: hops::room(bot),
+            in_air: bot.flag("JetpackAllowJumpInAir"),
+            delay: bot.range(
+                "JetpackActivationDelayAfterJumpMin",
+                "JetpackActivationDelayAfterJumpMax",
+            ),
         }),
     })
 }

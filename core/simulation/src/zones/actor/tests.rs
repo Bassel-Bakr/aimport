@@ -619,6 +619,7 @@ fn jetpacks_hold_bots_above_the_floor() {
         speed: 1000.0,
         braking: 0.0,
         clearances: [600.0, 0.0],
+        grounded: false,
         jump: None,
     };
     let lowest = |height| {

@@ -16,7 +16,18 @@ fn jet() -> Jet {
         speed: 1000.0,
         braking: 0.0,
         clearances: [0.0; 2],
+        grounded: false,
         jump: None,
+    }
+}
+
+/// Returns a jump that needs some room and comes some time before the start of a jetpack.
+fn hop(room: f64, delay: f64) -> Hop {
+    Hop {
+        speed: 700.0,
+        room,
+        in_air: true,
+        delay: Range::new(delay, delay),
     }
 }
 
@@ -57,17 +68,13 @@ fn jets_mind_floors_and_ceilings() {
     assert!(gains(&minds, [500.0, 50.0]).iter().all(|it| *it < 50.0));
 }
 
-/// A jetpack that stops close to the floor starts again at once, with another jump.
+/// A jetpack that stops close to the floor starts again right after another jump.
 #[test]
 fn jets_jump_again_close_to_the_floor() {
-    let hop = Hop {
-        speed: 700.0,
-        room: 0.0,
-    };
     let jumps = Jet {
         clearances: [200.0, 0.0],
         force: Range::default(),
-        jump: Some(hop),
+        jump: Some(hop(0.0, 0.0)),
         ..jet()
     };
     let mut dice = Dice(1);
@@ -89,11 +96,61 @@ fn jets_need_time_for_their_force() {
     assert!((slow[3] / quick[3] - 1.0).abs() < 0.03, "{slow:?}");
 }
 
-/// A jetpack brakes a fall, never makes a bot faster than it allows, and jumps when it starts.
+/// A jetpack starts some time after its jump. It also starts if there is no room for that.
 #[test]
-fn jets_brake_limit_and_jump() {
-    let on = Jet {
+fn jets_start_after_a_jump() {
+    for (room, first) in [(400.0, 700.0), (600.0, -600.0)] {
+        let jumps = Jet {
+            jump: Some(hop(room, 0.5)),
+            ..jet()
+        };
+        let mut dice = Dice(1);
+        let mut burner = Burner::new(&jumps, 0.0, &mut dice);
+        let mut speed = |now: f64| burner.step(&jumps, [500.0; 2], -600.0, now, &mut dice);
+        assert_eq!([0.9, 1.0, 1.4].map(&mut speed), [-600.0, first, -600.0]);
+        assert!(speed(1.5) > -600.0);
+    }
+}
+
+/// A jetpack whose jump needs the ground does not start in the air, but waits anew there.
+#[test]
+fn jets_wait_for_the_ground() {
+    let jumps = Jet {
+        jump: Some(Hop {
+            in_air: false,
+            ..hop(0.0, 0.5)
+        }),
+        ..jet()
+    };
+    let mut dice = Dice(1);
+    let mut burner = Burner::new(&jumps, 0.0, &mut dice);
+    let mut speed = |below, now| burner.step(&jumps, [below, 500.0], 0.0, now, &mut dice);
+    assert_eq!([1.0, 1.9].map(|now| speed(500.0, now)), [0.0; 2]);
+    assert_eq!([2.0, 2.4].map(|now| speed(0.0, now)), [700.0, 0.0]);
+    assert!(speed(500.0, 2.5) > 0.0);
+}
+
+/// A jetpack can start whenever the bot stands. A time of 0 never ends.
+#[test]
+fn jets_start_on_the_ground() {
+    let never = Jet {
         interval: Range::default(),
+        ..jet()
+    };
+    let grounded = Jet {
+        grounded: true,
+        ..never
+    };
+    assert!(gains(&never, [0.0, 500.0]).iter().all(|it| *it == 0.0));
+    assert!(gains(&grounded, [1.0, 500.0]).iter().all(|it| *it == 0.0));
+    assert!(gains(&grounded, [0.0, 500.0]).iter().all(|it| *it > 300.0));
+}
+
+/// A jetpack brakes a fall, and never makes a bot faster than it allows.
+#[test]
+fn jets_brake_and_limit() {
+    let on = Jet {
+        clearances: [600.0, 0.0],
         ..jet()
     };
     let after = |jet: &Jet, speed: f64| {
@@ -107,12 +164,4 @@ fn jets_brake_limit_and_jump() {
     let brakes = Jet { braking: 6.0, ..on };
     let braked = -600.0 * (1.0 - 6.0 * PHYSICS.clock.frame) + gain;
     assert!((after(&brakes, -600.0) - braked).abs() < 1e-9);
-    for (room, expected) in [(400.0, 700.0 + gain), (600.0, gain - 600.0)] {
-        let hop = Hop { speed: 700.0, room };
-        let jumps = Jet {
-            jump: Some(hop),
-            ..on
-        };
-        assert!((after(&jumps, -600.0) - expected).abs() < 1e-9);
-    }
 }

@@ -716,6 +716,16 @@ channel, which invisible blocks stop too: `Invisible_Block` only ignores Visibil
 `Down` of the target **[read in the meshes of the game of 6 December]**: 50 cm above and below the middle of `sphere_c` and `box_c`, which are
 100 cm high, and at the lower end of `c_bottom_c`. So the room counts from the top and the bottom of the target, not from its middle.
 
+**More rules of the jetpack [read]** (`AB_M_BOT.txt` L2214-2226, L4480-4483, L4516-4518). The pictures play them since 2026-12-28.
+
+- With `JetpackJumpBeforeActivation`, the bot jumps first, and the jetpack starts a random time from `JetpackActivationDelayAfterJumpMin` to
+  `JetpackActivationDelayAfterJumpMax` later. As long as it is off and the floor is too close, the bot jumps again in each frame.
+- Without `JetpackAllowJumpInAir`, that needs the ground. In the air, the jetpack does not start, and its next interval begins.
+- With `JetpackForceActivateWhenGrounded`, it starts at once while the bot stands on the ground.
+- An interval or a duration of 0 never ends, like each timer of the engine (docs/game-logic.md).
+
+None of the 10 installed bots by others that have a jetpack uses one of the first three.
+
 The zone of a helper reaches from the floor to its own height plus its reach. With that zone times
 (acceleration of the push / thrust), the jetpack does the same work as the push. With the whole zone, it
 does more. The converter takes the geometric middle of both, so the zone times the root of that ratio,

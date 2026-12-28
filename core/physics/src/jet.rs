@@ -3,7 +3,6 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use crate::PHYSICS;
-use std::mem;
 
 use crate::distances::draw;
 use crate::heights::dice::Dice;
@@ -30,17 +29,23 @@ pub struct Jet {
     pub braking: f64,
     /// How close the floor has to be so that it starts at once, and the ceiling so that it stops.
     pub clearances: [f64; 2],
-    /// The jump at each start, if there is one.
+    /// Whether it also starts at once when the bot stands on the ground.
+    pub grounded: bool,
+    /// The jump before each start, if there is one.
     pub jump: Option<Hop>,
 }
 
-/// A jump that comes with the start of a jetpack.
+/// A jump that comes before the start of a jetpack.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Hop {
     /// Its speed.
     pub speed: f64,
-    /// Room above the bot that it needs.
+    /// Room above the bot that it needs. Without that, the jetpack still starts.
     pub room: f64,
+    /// Whether it also comes in the air. If not, the jetpack does not start there and waits anew.
+    pub in_air: bool,
+    /// Time from the jump to the start.
+    pub delay: Range,
 }
 
 /// Whether a jetpack is on. It has a timer for each, and the one for the next stop also goes on after the
@@ -55,8 +60,8 @@ pub struct Burner {
     start: f64,
     /// When it tries to stop.
     stop: f64,
-    /// Whether it has just started.
-    is_new: bool,
+    /// When it starts after a jump.
+    follows: f64,
 }
 
 impl Burner {
@@ -65,14 +70,14 @@ impl Burner {
         Self {
             force: None,
             full: now,
-            start: now + draw(jet.interval, dice),
+            start: now + ending(draw(jet.interval, dice)),
             stop: f64::INFINITY,
-            is_new: false,
+            follows: f64::INFINITY,
         }
     }
 
     /// Returns the speed up of a bot after a frame with its jetpack, before gravity changes it. The bot has
-    /// some room below and above it.
+    /// some room below and above it, and stands on the ground without any below.
     pub fn step(
         &mut self,
         jet: &Jet,
@@ -81,15 +86,22 @@ impl Burner {
         now: f64,
         dice: &mut Dice,
     ) -> f64 {
-        self.switch(jet, now, dice);
-        let [floor, ceiling] = jet.clearances;
-        if self.force.is_none() && below < floor {
+        let stands = below <= 0.0;
+        if now >= self.follows {
             self.turn_on(jet, now, dice);
-        } else if self.force.is_some() && above < ceiling {
+        }
+        let mut starts = self.switch(jet, now, dice);
+        let [floor, ceiling] = jet.clearances;
+        if self.force.is_none() {
+            starts |= below < floor || jet.grounded && stands;
+        } else if above < ceiling {
             self.turn_off(jet, now, dice);
         }
-        let is_new = mem::take(&mut self.is_new);
-        let hop = jet.jump.filter(|hop| is_new && above >= hop.room);
+        if starts {
+            self.begin(jet, stands, now, dice);
+        }
+        let can_jump = |hop: &Hop| (hop.in_air || stands) && above >= hop.room;
+        let hop = jet.jump.filter(|hop| starts && can_jump(hop));
         let speed = hop.map_or(speed, |hop| hop.speed);
         let Some(force) = self.force else {
             return speed;
@@ -101,37 +113,58 @@ impl Burner {
         (braked + force * PHYSICS.clock.frame).min(jet.speed)
     }
 
-    /// Does what the timers want if they are over.
-    fn switch(&mut self, jet: &Jet, now: f64, dice: &mut Dice) {
+    /// Does what the timers want if they are over, and tells whether it is time to start.
+    fn switch(&mut self, jet: &Jet, now: f64, dice: &mut Dice) -> bool {
         if now >= self.stop {
-            self.stop = now + draw(jet.duration, dice).max(PHYSICS.clock.frame);
+            self.stop = now + ending(draw(jet.duration, dice));
             if dice.roll() < jet.stops {
                 self.stop = f64::INFINITY;
                 self.turn_off(jet, now, dice);
             }
         }
-        if now >= self.start {
-            self.start = now + draw(jet.interval, dice).max(PHYSICS.clock.frame);
-            if dice.roll() < jet.starts {
-                self.turn_on(jet, now, dice);
+        let is_due = now >= self.start;
+        if is_due {
+            self.start = now + ending(draw(jet.interval, dice));
+        }
+        is_due && dice.roll() < jet.starts
+    }
+
+    /// Starts it at once, or some time after a jump. It waits anew if the bot cannot jump because it is in the air. A jump
+    /// before the end of that time does not change it.
+    fn begin(&mut self, jet: &Jet, stands: bool, now: f64, dice: &mut Dice) {
+        match jet.jump {
+            None => self.turn_on(jet, now, dice),
+            Some(hop) if !hop.in_air && !stands => {
+                self.follows = f64::INFINITY;
+                self.turn_off(jet, now, dice);
             }
+            Some(hop) if self.follows == f64::INFINITY => {
+                self.start = f64::INFINITY;
+                self.follows = now + draw(hop.delay, dice);
+            }
+            Some(_) => self.start = f64::INFINITY,
         }
     }
 
     /// Starts it.
     fn turn_on(&mut self, jet: &Jet, now: f64, dice: &mut Dice) {
-        self.is_new = true;
+        self.follows = f64::INFINITY;
         self.force = Some(draw(jet.force, dice));
         self.full = now + jet.ramp;
         self.start = f64::INFINITY;
-        self.stop = now + draw(jet.duration, dice).max(PHYSICS.clock.frame);
+        self.stop = now + ending(draw(jet.duration, dice));
     }
 
     /// Stops it. It waits for its next start from now on.
     fn turn_off(&mut self, jet: &Jet, now: f64, dice: &mut Dice) {
         self.force = None;
-        self.start = now + draw(jet.interval, dice).max(PHYSICS.clock.frame);
+        self.start = now + ending(draw(jet.interval, dice));
     }
+}
+
+/// Returns after which time a timer ends. One without a time never does.
+fn ending(time: f64) -> f64 {
+    if time > 0.0 { time } else { f64::INFINITY }
 }
 
 #[cfg(test)]
