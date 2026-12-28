@@ -165,7 +165,6 @@
     "with_jetpack": 0.95
   },
   "jump_bounces": {
-    "soon": 0.05,
     "held": 1.0
   },
   "jump_boosts": {
@@ -179,16 +178,15 @@
   "jump_leaps": {
     "delay": 0.2
   },
+  "jump_counts": {
+    "events": [4000, 40000, 400000]
+  },
   "jump_read": {
     "rounds": 30
   },
   "jump_tries": {
     "intervals": 3.0,
     "most": 0.75
-  },
-  "jump_write": {
-    "long_before": 0.3333333333333333,
-    "long_flight": 3.0
   },
   "map_build": {
     "tip": [0.32, 0.16, 0.08, 0.04, 0.02, 0.01, 0.005]

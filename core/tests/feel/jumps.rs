@@ -3,31 +3,33 @@
 //! how the converter chooses them.
 
 use crate::{common, parse_save};
+use aimbeast::AIMBEAST;
 use aimbeast::file::format::{SaveObject, Value};
 use aimbeast::file::schema::{BOT, Class, MOVEMENT};
 use contracts::Effort;
 use contracts::scenario::Scenario;
-use contracts::scenario::profiles::{Bot, Held, Jumps, Range};
+use contracts::scenario::profiles::{Boost, Bot, Held, Jumps, Movement, Range};
 use contracts::trainer::{FileName, FindFile, Trainer, find_nothing};
 use convert::{convert, find};
+use physics::falls::Fall;
 
 /// How many times a bot takes a pattern until its jumps are counted.
 const STAYS: usize = 20_000;
 
-/// Seconds after which a bot goes on with its only pattern.
-const ALONE: f64 = 1.0;
+/// Seconds for which a bot that never changes its pattern is watched.
+const ALONE: f64 = 20_000.0;
 
 /// Shortest time in seconds in which a game notices a key, which is about a frame.
 const FRAME: f64 = 0.005;
+
+/// Seconds by which two timers that end together may differ after many rounds, because the computer rounds each sum.
+const SAME: f64 = 1e-6;
 
 /// First version of a movement profile with another time for the jumps in the air.
 const TWO_TIMERS: f64 = 2.199;
 
 /// Number of jumps in the air from which on a jetpack makes them.
 const ENDLESS: u32 = 100;
-
-/// Acceleration of a fall with the gravity 1.
-const GRAVITY: f64 = 980.0;
 
 /// Numbers that look random and are the same in each run.
 struct Random(u64);
@@ -41,6 +43,11 @@ impl Random {
         let part = (self.0 >> 11) as f64 / (1_u64 << 53) as f64;
         range.min + part * (range.max - range.min)
     }
+
+    /// Tells whether something with a chance happens.
+    fn happens(&mut self, chance: f64) -> bool {
+        self.pick(Range::new(0.0, 1.0)) < chance
+    }
 }
 
 /// What a bot does while it keeps a pattern.
@@ -49,55 +56,238 @@ struct Stay<T> {
     name: String,
     /// How often the bot takes it compared to the others.
     weight: f64,
-    /// For how long it keeps it.
-    time: Range,
+    /// For how long it keeps it, or none for ever.
+    time: Option<Range>,
     /// When it jumps.
     rule: T,
 }
 
-/// How KovaaKs presses the jump key. It decides after each interval (`FUN_1411d0b30`), and also at
+/// The flights of a bot.
+struct Flights<'a> {
+    /// How it moves.
+    movement: &'a Movement,
+    /// When the current one began.
+    since: f64,
+    /// The current one.
+    fall: Fall,
+    /// How often the bot has jumped.
+    count: f64,
+}
+
+impl<'a> Flights<'a> {
+    /// Returns those of a bot that stands, if it can fall.
+    fn new(movement: &'a Movement) -> Option<Self> {
+        let fall = Fall::new(movement, 0.0, 0.0)?;
+        Some(Self {
+            movement,
+            since: 0.0,
+            fall,
+            count: 0.0,
+        })
+    }
+
+    /// Returns when it lands.
+    fn lands(&self) -> f64 {
+        self.since + self.fall.time()
+    }
+
+    /// Gives the bot a speed up, wherever it is.
+    fn throw(&mut self, now: f64, speed: f64) {
+        let height = self.fall.height_after(now - self.since).max(0.0);
+        (self.since, self.fall.height, self.fall.speed) = (now, height, speed);
+    }
+
+    /// Lets the bot jump, with another speed in the air than from the ground.
+    fn jump(&mut self, now: f64, random: &mut Random) {
+        let in_air = self.movement.air_jumps.filter(|_| self.lands() > now);
+        let speed = in_air.map_or_else(
+            || random.pick(self.movement.jump_speed),
+            |jumps| jumps.speed,
+        );
+        self.throw(now, speed);
+        self.count += 1.0;
+    }
+}
+
+/// How a KovaaKs bot holds its jump key. It decides after each interval (`FUN_1411d0b30`), also in the air, and at
 /// each change of the pattern (`FUN_1411d5eb0`) unless the patterns come in order: `FUN_1411d8060`
 /// then has stored the new one before, so the game sees no change.
-struct Key {
-    /// Time until it decides again.
-    interval: Range,
-    /// Jumps for each decision, if the key is up before.
-    jumps: f64,
-    /// Chance that the key is up before a decision that is not the first one with this pattern.
-    is_up: f64,
-    /// Chance that the key is down at the end.
-    is_down: f64,
-    /// Whether the bot only jumps if the key was up before.
-    must_release: bool,
+struct Hand {
+    /// When it decides again.
+    due: f64,
+    /// Whether it holds the key.
+    is_held: bool,
+    /// Whether it jumped since the key was up on the ground (`+0xd9c`), which only counts there.
+    is_used: bool,
+    /// Whether it jumped since the key was up (`+0xd9d`), which only counts in the air.
+    is_locked: bool,
+    /// How many jumps in the air are left (`+0xdb8`).
+    left: u32,
+    /// Whether the jump key had the last turn, if it takes turns with another one.
+    had_turn: bool,
+    /// Whether it makes the pause between two keys.
+    is_pausing: bool,
+}
+
+impl Hand {
+    /// Decides about the key, and returns for how long.
+    fn decide(&mut self, jumps: Option<Jumps>, random: &mut Random) -> f64 {
+        let (interval, held) = jumps.map_or((Range::default(), Held::ByChance(0.0)), |it| {
+            (it.interval, it.held)
+        });
+        let pause = match held {
+            Held::ByChance(chance) => {
+                self.is_held = random.happens(chance);
+                return random.pick(interval);
+            }
+            Held::InTurns { pause } => pause,
+        };
+        self.is_pausing = !self.is_pausing && pause.max > 0.0;
+        if self.is_pausing {
+            self.is_held = false;
+            return random.pick(pause);
+        }
+        self.had_turn = !self.had_turn;
+        self.is_held = self.had_turn;
+        random.pick(interval)
+    }
+
+    /// Keeps the key as it is for a time, in which the bot jumps as soon as `FUN_14120cfc0` lets it.
+    fn keep(&mut self, [start, end]: [f64; 2], flights: &mut Flights, random: &mut Random) {
+        let movement = flights.movement;
+        let most = movement.air_jumps.map_or(0, |jumps| jumps.count);
+        if !self.is_held {
+            self.is_locked = false;
+            self.is_used &= flights.lands() >= end;
+        }
+        let mut now = start;
+        while self.is_held && now < end {
+            let stands = flights.lands() <= now;
+            let can_jump = if stands {
+                !self.is_used
+            } else {
+                self.left > 0 && !self.is_locked
+            };
+            if can_jump {
+                self.left = if stands { most } else { self.left - 1 };
+                flights.jump(now, random);
+                (self.is_used, self.is_locked) = (!movement.keeps_jumping, true);
+            } else {
+                now = if stands { end } else { flights.lands() };
+            }
+        }
+    }
 }
 
 /// How Aimbeast tries to jump. It first waits for the whole time after each change of the movement
-/// profile (`JumpATimer` in `InitLMP`).
+/// profile (`JumpATimer` in `InitLMP`). The time goes on in the air, where a try does nothing without a jump that is left, or if the
+/// bot has not jumped itself (`AB_M_BOT.txt`, offsets 24791 to 25141 and 85732 to 86070).
 struct Tries {
-    /// Time until each try.
-    timer: f64,
+    /// Times until each try on the ground and in the air, of which one of 0 never ends.
+    timers: [Range; 2],
     /// Chance of each.
     chance: f64,
+    /// How many jumps the bot has until it lands.
+    most: u32,
+    /// Whether each landing starts the time anew.
+    restarts: bool,
 }
 
-/// Returns how often a bot jumps in each minute, with the time until it lands. The files are those
-/// of an Aimbeast scenario, and without them it is one of KovaaKs. Jumps by a jetpack do not count.
+impl Tries {
+    /// Returns when the next try comes after some jumps in a row.
+    fn next(&self, now: f64, jumps: u32, random: &mut Random) -> f64 {
+        now + endless(random.pick(self.timers[usize::from(jumps > 0)]))
+    }
+}
+
+/// Returns the time of a timer of Aimbeast, which never ends if it is 0.
+fn endless(time: f64) -> f64 {
+    if time > 0.0 {
+        time.max(FRAME)
+    } else {
+        f64::INFINITY
+    }
+}
+
+/// An event of an Aimbeast bot that throws it up at each landing or by a timer.
+struct Throw {
+    /// Speeds up that it draws from.
+    powers: Range,
+    /// Times that its timer draws from, unless it comes with each landing.
+    interval: Option<Range>,
+    /// Chance that it throws the bot up.
+    chance: f64,
+    /// Whether it also comes in the air.
+    in_air: bool,
+}
+
+impl Throw {
+    /// Reads the event of a bot with a number, if it throws the bot up. One that only comes at some landings does not count.
+    fn read(bot: &SaveObject, slot: usize) -> Option<Self> {
+        let key = |name: &str| format!("Event{name}_{slot}");
+        let is_on = |name: &str| number(bot, &format!("{}?", key(name))) > 0.0;
+        let range = |switch, [min, max]: [&str; 2]| {
+            let max = if is_on(switch) { max } else { min };
+            Range::new(number(bot, &key(min)), number(bot, &key(max)))
+        };
+        let is_named =
+            |name, wanted| text(bot, &key(name)).is_some_and(|it| it.eq_ignore_ascii_case(wanted));
+        let in_air = is_named("Triggered", "JUMP (IN AIR)");
+        let chance = number(bot, &key("Chance"));
+        let interval = range("RandomizeInterval", ["Interval", "IntervalMax"]);
+        let at_landing = is_named("Trigger", "ON LANDED");
+        let by_timer = is_named("Trigger", "TIMER") && chance > 0.0 && interval.max > 0.0;
+        let comes = at_landing && chance >= 1.0 || by_timer;
+        (comes && (in_air || is_named("Triggered", "JUMP"))).then(|| Self {
+            powers: range("IsRandomized", ["PowerMin", "PowerMax"]),
+            interval: (!at_landing).then_some(interval),
+            chance,
+            in_air: in_air && !at_landing,
+        })
+    }
+
+    /// Returns when it comes next, which is never without a timer.
+    fn next(&self, now: f64, random: &mut Random) -> f64 {
+        now + endless(self.interval.map_or(0.0, |interval| random.pick(interval)))
+    }
+
+    /// Reads all of a bot.
+    fn all(bot: &SaveObject) -> Vec<Self> {
+        let is_on = number(bot, "EnableEvents?") > 0.0;
+        let count = number(bot, "EventsCount") as usize;
+        let slots = 1..=if is_on { count } else { 0 };
+        slots.filter_map(|slot| Self::read(bot, slot)).collect()
+    }
+
+    /// Tells whether the scenario of a bot has this as a push, and not as a jump.
+    fn is_push(&self, bot: &Bot) -> bool {
+        let boost = bot.boost.as_ref();
+        self.in_air || self.interval.is_some() && boost.is_some_and(|boost| !boost.value.in_air)
+    }
+}
+
+/// Returns how often a bot jumps in each minute. The files are those
+/// of an Aimbeast scenario, and without them it is one of KovaaKs. Jumps by a jetpack do not count. With jumps in the air, a
+/// bot does not have to land for the next one.
 pub fn per_minute(name: &str, bot: &Bot, files: Option<FindFile>) -> f64 {
     let movement = &bot.character.movement;
     let in_air = movement.air_jumps.map_or(0, |air| air.count);
     if movement.floats() || movement.jetpack.is_some() || in_air >= ENDLESS {
         return 0.0;
     }
-    let rate = match files {
-        Some(files) => with_timers(name, files),
-        None => with_key(bot),
+    let Some(flights) = Flights::new(movement) else {
+        return 0.0;
     };
-    let flight = if in_air > 0 {
-        0.0
-    } else {
-        2.0 * movement.jump_speed.mean() / (movement.gravity * GRAVITY)
-    };
-    60.0 / (flight + rate.recip())
+    60.0 * match files {
+        None => with_key(bot, flights),
+        Some(files) => with_timers(name, bot, files, flights),
+    }
+}
+
+/// Returns the push of a bot by a timer that tries it again after each interval, whatever became of the last try.
+fn beat(bot: &Bot) -> Option<Boost> {
+    let boost = bot.boost.as_ref()?.value;
+    boost.beat.map(|_| boost)
 }
 
 /// Returns the speed with which a bot pushes itself up from the ground, or 0 if it does not. In the
@@ -110,170 +300,214 @@ pub fn push_speed(name: &str, bot: &Bot, files: Option<FindFile>) -> f64 {
     let Some(files) = files else {
         return bot.boost.as_ref().map_or(0.0, |boost| boost.value.speed);
     };
-    let file = FileName::new(name, BOT.extension).and_then(|name| files(&name));
-    let Some(bot) = file.map(|file| parse_save(&BOT, &file)) else {
+    let Some(file) = load(files, name, &BOT) else {
         return 0.0;
     };
-    let is_on = number(&bot, "EnableEvents?") > 0.0;
-    let events = if is_on {
-        number(&bot, "EventsCount")
+    let throws = Throw::all(&file).into_iter();
+    let pushes = throws.filter(|throw| throw.is_push(bot));
+    let leap = if number(&file, "EnableLeap?") > 0.0 {
+        number(&file, "Leap Z Boost Max")
     } else {
         0.0
     };
-    let names = ["EventTrigger", "EventTriggered"];
-    let pushes = (1..=events as usize).filter(|slot| {
-        let words = names.map(|name| text(&bot, &format!("{name}_{slot}")));
-        let is_jump = |word: &String| ["JUMP", "JUMP (IN AIR)"].contains(&&**word);
-        words[0].as_deref() == Some("TIMER") && words[1].as_ref().is_some_and(is_jump)
-    });
-    let speeds = pushes.map(|slot| number(&bot, &format!("EventPowerMax_{slot}")));
-    let leap = if number(&bot, "EnableLeap?") > 0.0 {
-        number(&bot, "Leap Z Boost Max")
-    } else {
-        0.0
-    };
-    speeds.fold(leap, f64::max)
+    pushes.map(|push| push.powers.max).fold(leap, f64::max)
 }
 
-/// Returns how often a KovaaKs bot presses its jump key so that it jumps.
-fn with_key(bot: &Bot) -> f64 {
-    let movement = &bot.character.movement;
-    let must_release = movement.air_jumps.is_some() || !movement.keeps_jumping;
+/// Returns a file of an Aimbeast scenario.
+fn load(files: FindFile, name: &str, class: &Class) -> Option<SaveObject> {
+    let file = files(&FileName::new(name, class.extension)?)?;
+    Some(parse_save(class, &file))
+}
+
+/// Returns how often a KovaaKs bot jumps in each second. A push from the ground leaves it all of its jumps in the air.
+fn with_key(bot: &Bot, mut flights: Flights) -> f64 {
+    let most = flights.movement.air_jumps.map_or(0, |jumps| jumps.count);
     let stays = bot.patterns.iter().map(|pattern| &pattern.value);
     let stays = stays.map(|pattern| Stay {
         name: pattern.name.clone(),
         weight: pattern.weight,
-        time: pattern.time.unwrap_or(bot.pattern_time),
-        rule: key(pattern.jumps, must_release),
+        time: (bot.patterns.len() > 1).then(|| pattern.time.unwrap_or(bot.pattern_time)),
+        rule: pattern.jumps,
     });
     let in_order = bot.patterns_in_order;
-    let [mut due, mut is_down] = [0.0; 2];
-    let mut is_first = true;
-    count(
+    let push = beat(bot);
+    let mut next_push = push.map_or(f64::INFINITY, |push| push.pause.min);
+    let mut hand = Hand {
+        due: 0.0,
+        is_held: false,
+        is_used: false,
+        is_locked: false,
+        left: most,
+        had_turn: false,
+        is_pausing: true,
+    };
+    let seconds = stay(
         stays.collect(),
         in_order,
-        |key: &Key, time, is_new, random| {
-            is_first |= is_new;
+        |jumps, [mut now, end], is_new, random| {
             if is_new && !in_order {
-                due = 0.0;
+                (hand.due, hand.is_pausing) = (now, true);
             }
-            let mut jumps = 0.0;
-            while due < time {
-                due += random.pick(key.interval).max(FRAME);
-                let is_up = match (is_first, key.must_release) {
-                    (true, true) => 1.0 - is_down,
-                    (true, false) => 1.0,
-                    (false, _) => key.is_up,
-                };
-                jumps += key.jumps * is_up;
-                is_down = key.is_down;
-                is_first = false;
+            while now < end {
+                if hand.due <= now {
+                    hand.due = now + hand.decide(*jumps, random).max(FRAME);
+                }
+                if let Some(push) = push.filter(|_| next_push <= now) {
+                    let stands = flights.lands() <= now;
+                    if random.happens(push.beat.unwrap_or_default()) && (push.in_air || stands) {
+                        flights.throw(now, push.speed);
+                        hand.left = if stands { most } else { hand.left };
+                    }
+                    next_push = now + random.pick(push.pause);
+                }
+                let next = hand.due.min(next_push).min(end);
+                hand.keep([now, next], &mut flights, random);
+                now = next;
             }
-            due -= time;
-            jumps
         },
-    )
+    );
+    flights.count / seconds
 }
 
-/// Returns how KovaaKs presses the key of a bot with these jumps. With the key for crouching in
-/// turns, a decision stands for a whole round.
-fn key(jumps: Option<Jumps>, must_release: bool) -> Key {
-    let (interval, held) = jumps.map_or((Range::default(), Held::ByChance(0.0)), |it| {
-        (it.interval, it.held)
-    });
-    match held {
-        Held::InTurns { pause } => Key {
-            interval: Range::new(interval.min + pause.min, interval.max + pause.max).times(2.0),
-            jumps: 1.0,
-            is_up: 1.0,
-            is_down: 0.5,
-            must_release: true,
+/// Returns how an Aimbeast bot tries to jump with a movement profile.
+fn tries(profile: &SaveObject) -> Tries {
+    let version = number(profile, "GameVersion");
+    let range = |[min, max]: [&str; 2]| Range::new(number(profile, min), number(profile, max));
+    let is_drawn = version as f32 >= AIMBEAST.jump_boosts.drawn_timer as f32;
+    let on_ground = range([
+        "JumpTimer",
+        if is_drawn {
+            "JumpTimerMax"
+        } else {
+            "JumpTimer"
         },
-        Held::ByChance(chance) if must_release => Key {
-            interval,
-            jumps: chance,
-            is_up: 1.0 - chance,
-            is_down: chance,
-            must_release,
-        },
-        Held::ByChance(chance) => Key {
-            interval,
-            jumps: chance / (1.0 - chance),
-            is_up: 1.0,
-            is_down: chance,
-            must_release,
+    ]);
+    let has_two = version > TWO_TIMERS;
+    let in_air = if has_two {
+        range(["InAirJumpTimer", "InAirJumpTimerMax"])
+    } else {
+        on_ground
+    };
+    let can_jump = number(profile, "CanJump?") > 0.0;
+    Tries {
+        timers: [on_ground, in_air],
+        most: number(profile, "JumpMaxCount") as u32,
+        restarts: has_two,
+        chance: if can_jump {
+            number(profile, "JumpChance").min(1.0)
+        } else {
+            0.0
         },
     }
 }
 
-/// Returns how often a try of an Aimbeast bot to jump works. If it has another time for those in the
-/// air, that one counts, because the time on the ground is then that of its pushes up.
-fn with_timers(name: &str, files: FindFile) -> f64 {
-    let load = |name: &str, class: &Class| {
-        let file = files(&FileName::new(name, class.extension)?)?;
-        Some(parse_save(class, &file))
-    };
-    let Some(bot) = load(name, &BOT) else {
+/// Returns how often an Aimbeast bot jumps in each second, with the tries of its movement profiles and with its events. The
+/// timers of the events go on all the time, whatever else happens (`AB_M_BOT.txt`, offsets 88667 and 95747). An event
+/// that ends together with a try comes first, because its timer has begun anew less often.
+fn with_timers(name: &str, body: &Bot, files: FindFile, mut flights: Flights) -> f64 {
+    let Some(bot) = load(files, name, &BOT) else {
         return 0.0;
     };
-    let swaps = number(&bot, "SwapMovementProfiles?") > 0.0;
-    let profiles = number(&bot, "MovementProfilesCount") as usize;
+    let throws = Throw::all(&bot).into_iter();
+    let has_beat = beat(body).is_some();
+    let throws = Vec::from_iter(throws.filter(|throw| has_beat || !throw.is_push(body)));
+    if let Some(throw) = throws.iter().find(|throw| throw.interval.is_none()) {
+        flights.throw(0.0, throw.powers.mean());
+        return flights.fall.time().recip();
+    }
+    let stays = stays(&bot, files);
+    let in_order = number(&bot, "CycleMovementProfiles?") > 0.0;
+    let mut ends = vec![0.0; throws.len()];
+    let mut jumps = 0;
+    let mut is_up = false;
+    let seconds = stay(stays, in_order, |tries: &Tries, [start, end], _, random| {
+        if start == 0.0 {
+            for (place, throw) in throws.iter().enumerate() {
+                ends[place] = throw.next(start, random);
+            }
+        }
+        let mut due = tries.next(start, jumps, random);
+        loop {
+            let next = (0..ends.len()).min_by(|one, other| ends[*one].total_cmp(&ends[*other]));
+            let next = next.filter(|place| ends[*place] < due + SAME);
+            let now = next.map_or(due, |place| ends[place]);
+            if is_up && flights.lands() <= now.min(end) {
+                (jumps, is_up) = (0, false);
+                if tries.restarts {
+                    due = tries.next(flights.lands(), jumps, random);
+                }
+                continue;
+            }
+            if now >= end - SAME {
+                break;
+            }
+            if let Some(place) = next {
+                let throw = &throws[place];
+                ends[place] = throw.next(now, random);
+                if random.happens(throw.chance) && (throw.in_air || !is_up) {
+                    flights.throw(now, random.pick(throw.powers));
+                    is_up = true;
+                    flights.count += f64::from(u8::from(!throw.is_push(body)));
+                }
+                continue;
+            }
+            let can_jump = if jumps == 0 {
+                !is_up
+            } else {
+                jumps < tries.most
+            };
+            if random.happens(tries.chance) && can_jump {
+                flights.jump(now, random);
+                (jumps, is_up) = (jumps + 1, true);
+            }
+            due = tries.next(now, jumps, random);
+        }
+    });
+    flights.count / seconds
+}
+
+/// Returns how long an Aimbeast bot keeps each of its movement profiles, and how it tries to jump with it.
+fn stays(bot: &SaveObject, files: FindFile) -> Vec<Stay<Tries>> {
+    let swaps = number(bot, "SwapMovementProfiles?") > 0.0;
+    let profiles = number(bot, "MovementProfilesCount") as usize;
     let profiles = 1..=if swaps { profiles } else { 1 };
     let stays = profiles.map(|place| {
         let own = |ending: &str| format!("MovementProfile{place:02}{ending}");
-        let is_own = number(&bot, &own("OverrideSwapTime")) > 0.0;
+        let is_own = number(bot, &own("OverrideSwapTime")) > 0.0;
         let times = if is_own {
             [own("SwapTimeMin"), own("SwapTimeMax")]
         } else {
             ["Min", "Max"].map(|end| format!("SwapProfileTime{end}"))
         };
-        let [min, max] = times.map(|time| number(&bot, &time));
-        let name = text(&bot, &own("")).unwrap_or_default();
-        let rule = load(&name, &MOVEMENT).filter(|it| number(it, "CanJump?") > 0.0);
-        let number_of = |key| rule.as_ref().map_or(0.0, |rule| number(rule, key));
-        let timer = if number_of("GameVersion") >= TWO_TIMERS {
-            "InAirJumpTimer"
-        } else {
-            "JumpTimer"
+        let [min, max] = times.map(|time| number(bot, &time));
+        let name = text(bot, &own("")).unwrap_or_default();
+        let never = Tries {
+            timers: [Range::default(); 2],
+            chance: 0.0,
+            most: 0,
+            restarts: false,
         };
         Stay {
-            weight: number(&bot, &format!("MovementProfileWeight{place:02}")),
-            time: Range::new(min, max),
-            rule: Tries {
-                timer: number_of(timer).max(FRAME),
-                chance: number_of("JumpChance").min(1.0),
-            },
+            weight: number(bot, &format!("MovementProfileWeight{place:02}")),
+            time: swaps.then(|| Range::new(min, max)),
+            rule: load(files, &name, &MOVEMENT).map_or(never, |profile| tries(&profile)),
             name,
         }
     });
-    let in_order = number(&bot, "CycleMovementProfiles?") > 0.0;
-    let mut due = None;
-    count(stays.collect(), in_order, |tries: &Tries, time, _, _| {
-        let mut left = due.filter(|_| !swaps).unwrap_or(tries.timer);
-        let mut jumps = 0.0;
-        while left < time {
-            left += tries.timer;
-            jumps += tries.chance;
-        }
-        due = Some(left - time);
-        jumps
-    })
+    stays.collect()
 }
 
-/// Lets a bot take its patterns again and again, and returns its jumps in each second. The function
-/// returns those for a rule and a time, and is told whether the bot has changed its pattern.
-fn count<T>(
-    mut stays: Vec<Stay<T>>,
+/// Lets a bot take its patterns again and again, and returns for how many seconds in all. The function gets the rule of
+/// each one with its start and end, and is told whether the bot has changed its pattern.
+fn stay<T>(
+    stays: Vec<Stay<T>>,
     in_order: bool,
-    mut jumps: impl FnMut(&T, f64, bool, &mut Random) -> f64,
+    mut keep: impl FnMut(&T, [f64; 2], bool, &mut Random),
 ) -> f64 {
-    if let [only] = &mut stays[..] {
-        only.time = Range::new(ALONE, ALONE);
-    }
     let weights = Range::new(0.0, stays.iter().map(|stay| stay.weight).sum());
     let mut random = Random(1);
     let mut last: Option<usize> = None;
-    let [mut all, mut seconds] = [0.0; 2];
+    let mut seconds = 0.0;
     for _ in 0..STAYS {
         let mut place = random.pick(weights);
         let by_weight = stays.iter().position(|stay| {
@@ -285,15 +519,19 @@ fn count<T>(
             .map(|last| (last + 1) % stays.len());
         let next = next.or(by_weight).unwrap_or_default();
         let Some(stay) = stays.get(next) else {
-            return 0.0;
+            return f64::INFINITY;
         };
         let is_new = last.is_none_or(|last| stays[last].name != stay.name);
-        let time = random.pick(stay.time).max(FRAME);
-        all += jumps(&stay.rule, time, is_new, &mut random);
-        seconds += time;
+        let Some(time) = stay.time else {
+            keep(&stay.rule, [0.0, ALONE], is_new, &mut random);
+            return ALONE;
+        };
+        let end = seconds + random.pick(time).max(FRAME);
+        keep(&stay.rule, [seconds, end], is_new, &mut random);
+        seconds = end;
         last = Some(next);
     }
-    all / seconds
+    seconds
 }
 
 /// Returns the number in a record of a file, which is 1 for one that is on.

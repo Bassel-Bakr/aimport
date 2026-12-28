@@ -3,9 +3,9 @@
 use crate::AIMBEAST;
 use crate::jump::boosts;
 use crate::jump::tries::tries;
-use contracts::SCENARIO;
 
 use contracts::scenario::profiles::{Bot, Movement, Pattern, weighted_mean};
+use physics::falls::Fall;
 
 /// Returns how much of its time a bot is in the air, with all its movement profiles.
 pub(crate) fn time_in_air(bot: &Bot) -> f64 {
@@ -39,5 +39,6 @@ fn in_jumps(pattern: &Pattern, bot: &Bot) -> f64 {
 
 /// Returns the mean time from a jump off the ground to the landing.
 pub(crate) fn flight_time(movement: &Movement) -> f64 {
-    2.0 * movement.jump_speed.mean() / (movement.gravity * SCENARIO.map.gravity)
+    let fall = Fall::new(movement, 0.0, movement.jump_speed.mean());
+    fall.map_or(f64::INFINITY, |fall| fall.time())
 }

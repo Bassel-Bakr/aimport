@@ -3,10 +3,11 @@
 use crate::AIMBEAST;
 use crate::common::events::read::{Event, take};
 
+use crate::jump::counts::{Stays, fit};
 use crate::jump::tries::Tries;
 use crate::jump::write::ON_JUMP;
 use contracts::scenario::Sourced;
-use contracts::scenario::profiles::{AirJumps, Held, Jumps, Movement, Pattern, Range, stay};
+use contracts::scenario::profiles::{AirJumps, Boost, Held, Jumps, Movement, Pattern, Range, stay};
 
 /// Names of an event that makes a new bot jump, wherever it is.
 pub(crate) const ON_SPAWN: [&str; 2] = ["ON SPAWN", "JUMP (IN AIR)"];
@@ -54,10 +55,12 @@ fn damped(jumps: Jumps, last: Option<Jumps>) -> Jumps {
 
 /// Reads when a bot holds its jump key with each movement profile, and adds to its movement
 /// how it jumps. The events that belong to that are taken out of the list. The movement profiles
-/// come with the time of those without an own one, and whether they follow each other in their order.
+/// come with the time of those without an own one, and whether they follow each other in their order. The tries
+/// come with how long the bot keeps each profile in the game. A timer may also push the bot up.
 pub(crate) fn read(
-    tries: &[Option<Tries>],
+    (tries, in_game): (&[Option<Tries>], &Stays),
     patterns: (&[Sourced<Pattern>], Range, bool),
+    push: Option<&Boost>,
     events: &mut Vec<Event>,
     movement: &mut Movement,
     caveats: &mut Vec<&'static str>,
@@ -82,6 +85,8 @@ pub(crate) fn read(
     }
     let keeps_jumping = movement.keeps_jumping;
     let mut jumps = held_keys(tries, patterns, keeps_jumping);
+    let stays = Stays::new(patterns.0, patterns.1, patterns.2);
+    fit(tries, [in_game, &stays], (movement, push), &mut jumps);
     if !keeps_jumping {
         read_start(&mut jumps, events, speed, most > 0);
     }

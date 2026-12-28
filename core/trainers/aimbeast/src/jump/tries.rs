@@ -2,7 +2,7 @@
 
 use crate::AIMBEAST;
 use crate::file::files::Profile;
-use crate::jump::hops::pauses;
+use crate::jump::hops::{pauses, restarts};
 use contracts::scenario::profiles::{Bot, Held, Jumps, Movement, Pattern, Range, Stay, stay};
 
 /// Tells whether a bot must let go of its jump key before it can jump again.
@@ -107,13 +107,18 @@ pub(crate) struct Tries {
     /// Time until the bot swaps its movement profile, if it does. Then the first try needs the
     /// whole time again.
     pub swap_time: Option<Range>,
+    /// Times until a try from the ground and until one in the air.
+    pub pauses: [Range; 2],
+    /// Whether each landing starts the timer anew.
+    pub restarts: bool,
 }
 
 impl Tries {
     /// Reads the tries of a movement profile for a bot whose jumps have some speed, if its timer ever ends. If it has another
     /// time for those in the air, that one counts for a bot that has some.
     pub fn read(profile: &Profile, speed: f64) -> Option<Self> {
-        let [on_ground, in_air] = pauses(profile).map(|pause| pause.mean());
+        let pauses = pauses(profile);
+        let [on_ground, in_air] = pauses.map(|pause| pause.mean());
         let air_jumps = if in_air > 0.0 {
             (profile.number("JumpMaxCount") as u32).saturating_sub(1)
         } else {
@@ -125,6 +130,8 @@ impl Tries {
             chance: profile.number("JumpChance").min(1.0),
             air_jumps,
             swap_time: None,
+            pauses,
+            restarts: restarts(profile),
         })
     }
 

@@ -59,7 +59,7 @@ fn duel() -> Scenario {
     let player = scenario.player.as_mut().expect("there is one");
     player.value.character.health = 100.0;
     player.value.character.invincible = false;
-    player.value.character.movement.gravity = 1.0;
+    player.value.character.movement.gravity = 980.0;
     let bot = scenario.bots.value.kinds[0].profile.as_mut();
     let mut weapon = weapon();
     weapon.damage.body = 30.0;

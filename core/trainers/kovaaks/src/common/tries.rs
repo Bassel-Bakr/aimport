@@ -17,7 +17,7 @@ pub(crate) struct Timing {
 }
 
 /// How a bot tries its abilities.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Tries {
     /// Time between two tries.
     pub(crate) step: f64,

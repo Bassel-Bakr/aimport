@@ -4,7 +4,6 @@ use super::*;
 use crate::heights::dice::Dice;
 use crate::obstacles::Outline;
 use crate::walking::{Drive, Walls};
-use contracts::SCENARIO;
 use contracts::scenario::profiles::Range;
 
 /// Something that brakes a character above 900 cm/s.
@@ -39,7 +38,7 @@ fn keys_and_drags_share_the_speed() {
         let movement = Movement {
             speed: 1040.0,
             acceleration,
-            gravity: 3.0,
+            gravity: 2940.0,
             drag: Some(DRAG),
             ..Movement::default()
         };
@@ -95,8 +94,8 @@ fn height(jump: f64, gravity: f64, drag: Option<Drag>) -> f64 {
 /// A jump that a drag brakes gets as high as the slower one that takes its place.
 #[test]
 fn slower_jumps_get_as_high() {
-    let gravity = 3.0;
-    let slower = jump_speed(DRAG, 1500.0, gravity * SCENARIO.map.gravity);
+    let gravity = 2940.0;
+    let slower = jump_speed(DRAG, 1500.0, gravity);
     assert!((900.0..1500.0).contains(&slower), "{slower}");
     let [braked, free] = [
         height(1500.0, gravity, Some(DRAG)),

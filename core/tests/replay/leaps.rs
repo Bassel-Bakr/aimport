@@ -75,7 +75,7 @@ impl Clock {
     /// Returns the clock of a new bot.
     pub(super) fn new(leap: Option<&Leap>, draws: &mut Draws) -> Self {
         Self {
-            next: leap.map_or(NEVER, |it| draws.between(it.interval).max(FRAME)),
+            next: leap.map_or(NEVER, |it| draws.in_range(it.interval).max(FRAME)),
             launch: NEVER,
         }
     }
@@ -84,12 +84,12 @@ impl Clock {
     pub(super) fn step(&mut self, leap: &Leap, now: f64, draws: &mut Draws) -> Option<Step> {
         if now >= self.launch {
             self.launch = NEVER;
-            return Some(Step::Launch(draws.between(leap.up)));
+            return Some(Step::Launch(draws.in_range(leap.up)));
         }
         if now < self.next {
             return None;
         }
-        let interval = draws.between(leap.interval);
+        let interval = draws.in_range(leap.interval);
         self.next = if interval > 0.0 {
             now + interval.max(FRAME)
         } else {

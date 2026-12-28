@@ -16,6 +16,7 @@ use crate::file::presets::MOVEMENT_RECORDS;
 use crate::file::schema::{MOVEMENT, RECORDING};
 use crate::flight::write::BEFORE_FLOORS;
 use crate::jump::boosts;
+use crate::jump::counts::Timers;
 use crate::jump::write::{bot_records, pattern_records};
 use crate::movement::restarts::{OTHER_WAY, is_known};
 use crate::movement::waiting::{early_moves, flights};
@@ -154,6 +155,7 @@ pub(crate) fn write(
     let start = movement::write::start(main, life.can_end);
     let waits = must_wait(bot) && can_hurt;
     let is_alone = patterns.len() == 1 && speed > 0.0;
+    let timers = Timers::new(bot);
     let detour = turns.detour(0, main).filter(|_| is_alone && !waits);
     let short = if waits && is_alone && is_risky(start) {
         let still = movement::write::records(&Pattern::default(), None, First::default());
@@ -167,7 +169,7 @@ pub(crate) fn write(
                 sideways,
                 first,
                 keeping.as_ref(),
-                bot,
+                (bot, &timers),
                 &mut Vec::new(),
             );
             (changes, time)
@@ -191,9 +193,16 @@ pub(crate) fn write(
         }
         let looks_first = is_fresh && detour.is_none();
         reasons.extend((is_risky(first) && !looks_first).then_some(OTHER_WAY));
-        reasons.extend(jump::write::loss(&pattern.value, bot));
+        reasons.extend(jump::write::loss(&pattern.value, &timers));
         let keeping = keeping.as_ref().filter(|_| ptr::eq(&pattern.value, main));
-        let mut changes = changes(&pattern.value, sideways, first, keeping, bot, &mut reasons);
+        let mut changes = changes(
+            &pattern.value,
+            sideways,
+            first,
+            keeping,
+            (bot, &timers),
+            &mut reasons,
+        );
         if !main.turns {
             changes.extend(movement::write::rests(&pattern.value, &patterns));
         }
@@ -268,12 +277,12 @@ fn changes(
     sideways: Option<Swing>,
     first: First,
     keeping: Option<&Sweep>,
-    bot: &Bot,
+    (bot, timers): (&Bot, &Timers),
     reasons: &mut Vec<&'static str>,
 ) -> Vec<NamedValue> {
     let mut changes = movement::write::records(pattern, sideways, first);
     changes.extend(keeping.into_iter().flat_map(distance::write::pauses));
-    changes.extend(pattern_records(pattern, bot));
+    changes.extend(pattern_records(pattern, bot, timers));
     changes.extend(crouch::write::records(pattern, bot, reasons));
     changes
 }

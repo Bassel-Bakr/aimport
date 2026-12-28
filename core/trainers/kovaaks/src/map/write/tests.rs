@@ -11,7 +11,7 @@ fn write_map(map: &Map) -> (String, usize) {
     let mut reasons = Vec::new();
     let player = Frame {
         half: 85.0,
-        gravity: 1.0,
+        gravity: 800.0,
     };
     (build(map, player, &[], &mut reasons).text, reasons.len())
 }

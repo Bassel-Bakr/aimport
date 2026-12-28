@@ -338,7 +338,7 @@ fn check_conversion(
         }
         found = (corpus.check_parts)(&new)?;
     }
-    check_report(&(source.list_settings)(file), &report)?;
+    check_report(&(source.list_settings)(file), &report, &find_file)?;
     let (kept, scenarios, reports) = common::check_round_trip(game, target, file, &find_file)?;
     let trip = drift::Trip {
         scenarios: &scenarios,
@@ -366,10 +366,27 @@ fn check_conversion(
     Ok((reasons.chain([kept]).chain(found).collect(), felt))
 }
 
+/// Tells whether a source in a report is a file that a scenario of Aimbeast needs, maybe with one of its events. The name of
+/// a file may have an equals sign, like a setting.
+fn is_part(source: &str, find_file: FindFile) -> bool {
+    let file = source.split(": ").next().unwrap_or(source);
+    CLASSES.iter().any(|class| {
+        let stem = file.strip_suffix(class.extension);
+        let stem = stem.and_then(|stem| stem.strip_suffix('.'));
+        let name = stem.and_then(|stem| FileName::new(stem, class.extension));
+        name.is_some_and(|name| find_file(&name).is_some())
+    })
+}
+
 /// Checks that everything in a file is either counted as a default or in an
 /// entry.
-fn check_report(settings: &BTreeSet<String>, report: &Report) -> Result<(), String> {
+fn check_report(
+    settings: &BTreeSet<String>,
+    report: &Report,
+    find_file: FindFile,
+) -> Result<(), String> {
     let sources = report.entries.iter().flat_map(|entry| &entry.sources);
+    let sources = sources.filter(|source| !is_part(source, find_file));
     let found = sources.filter_map(|source| match source.split_once(']') {
         Some((kind, _)) if kind.starts_with('[') => Some(format!("{kind}]")),
         _ => Some(source.split_once('=')?.0.to_lowercase()),
@@ -594,11 +611,13 @@ fn usual_schema(class: &Class, file: &[u8]) -> Vec<String> {
     schema
 }
 
-/// Records that the game reads, although no installed file has them
+/// Records that the game reads, although no installed file has them, or only those of newer versions than the one that
+/// AimPort writes
 /// (docs/porting-open-questions.md, question 8, and docs/porting-followup.md, C-028). It reads those
 /// for the times between two jumps when it loads a movement profile (`AB_M_BOT`, `InitLMP`), and those
-/// about walls when it loads a bot (`Load Bot Config`).
-const RARE: [&str; 20] = [
+/// about walls when it loads a bot (`Load Bot Config`). The longest time to reload only counts from version 2.1 on
+/// (`AB_C_Trainer`, offsets 7281 to 7436).
+const RARE: [&str; 21] = [
     "JetpackOverrideAirControl: Bool",
     "JetpackAirControl: Float",
     "LR Swap Pause Chance: Float",
@@ -612,6 +631,7 @@ const RARE: [&str; 20] = [
     "InAirJumpTimerMax: Float",
     "RefillAmmoOnHitAmount: Int",
     "RefillAmmoOnKillAmount: Int",
+    "ReloadTimeMax: Float",
     "Left Wall Detection Range: Float",
     "Right Wall Detection Range: Float",
     "Forward Wall Detection Range: Float",
@@ -629,7 +649,7 @@ const RARE_TIMES: [&str; 3] = [
     "SwapTimeMax: Float",
 ];
 
-/// Tells whether the game reads a record that no installed file has.
+/// Tells whether the game reads a record that most installed files don't have.
 fn is_rare(record: &str) -> bool {
     let is_time = |number| {
         let end = record.strip_prefix(&format!("MovementProfile{number:02}"));

@@ -3,7 +3,8 @@
 //! The bot tries all of them in the same even steps, and wants to by the same chance at each step,
 //! drawn anew each step. An ability only works once it has got its charge back, which starts with its
 //! last use. The least random times between two uses decide the chance, and the charge of each ability
-//! keeps its mean time (docs/porting-followup.md, C-031 and C-049).
+//! keeps its mean time (docs/porting-followup.md, C-031 and C-049). A push at a beat that is alone sets the steps itself
+//! (docs/game-logic.md).
 
 use crate::KOVAAKS;
 use crate::common::tries::{Timing, Tries};
@@ -37,12 +38,11 @@ pub(crate) fn write(
     sections: &mut Sections,
     report: &mut Report,
 ) -> Settings {
-    let timings = [
-        dashes::timing(bot),
-        boosts::timing(bot),
-        freezes::timing(bot),
-    ];
-    let tries = tries(timings.into_iter().flatten());
+    let others = [dashes::timing(bot), freezes::timing(bot)];
+    let is_alone = others.iter().all(Option::is_none);
+    let beat = boosts::beat(bot).filter(|_| is_alone);
+    let timings = others.into_iter().chain([boosts::timing(bot)]);
+    let tries = beat.or_else(|| tries(timings.flatten()));
     let names = [
         dashes::write(bot, name, tries, sections, report),
         boosts::write(bot, name, tries, sections, report),

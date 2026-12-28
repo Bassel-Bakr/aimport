@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use crate::{drift, starts};
+use crate::{common, drift, starts};
 use contracts::report::Report;
 use contracts::scenario::map::{Area, Map};
 use contracts::scenario::profiles::{Bot, Pattern};
@@ -461,13 +461,13 @@ fn upright_speeds(bot: &Bot, push: f64) -> [f64; 2] {
 }
 
 /// Returns the hits of all bullets of a shot that kill a bot. They are on the head if only those
-/// count.
+/// count or do damage.
 fn hits(scenario: &Scenario, bot: &Bot) -> f64 {
     let player = scenario.player.as_ref();
     let weapon = player.and_then(|player| player.value.weapons.first());
     let damage = weapon.map_or(0.0, |weapon| {
         let damage = weapon.value.damage;
-        let on_head = bot.character.hitbox.only_headshots;
+        let on_head = bot.character.hitbox.only_headshots || common::hurts_only_heads(scenario);
         weapon.value.bullets * if on_head { damage.head } else { damage.body }
     });
     if bot.character.invincible || damage <= 0.0 {

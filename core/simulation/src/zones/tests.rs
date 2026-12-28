@@ -157,7 +157,7 @@ fn bots_are_moved_to_deadly_zones() {
 fn bots_are_thrown_to_a_point() {
     let mut bot = runner();
     bot.character.movement = Movement {
-        gravity: 2.0,
+        gravity: 1960.0,
         ..Movement::default()
     };
     let peak = Point::new(0.0, 0.0, 540.0);
@@ -184,7 +184,7 @@ fn players_fall_into_zones() {
     let mut map = map(&[(Point::new(3000.0, 0.0, -1000.0), harm(f64::INFINITY))]);
     map.solids.clear();
     let mut player = runner().character;
-    player.movement.gravity = 1.0;
+    player.movement.gravity = 980.0;
     let spawn = map.player_spawns[0];
     let play = |map: &Map| {
         let fate = Fate::of_player(&player, &spawn, map, &Obstacles::of(map));

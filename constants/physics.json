@@ -1,4 +1,7 @@
 {
+  "beats": {
+    "events": 400000
+  },
   "clock": {
     "sample": 12,
     "step": 0.2,

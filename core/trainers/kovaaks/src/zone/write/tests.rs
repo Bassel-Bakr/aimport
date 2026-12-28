@@ -9,7 +9,7 @@ use contracts::scenario::profiles::Range;
 const FRAMES: [Frame; 2] = [
     Frame {
         half: 85.0,
-        gravity: 1.5,
+        gravity: 1200.0,
     },
     Frame {
         half: 85.0,
@@ -87,7 +87,10 @@ fn launches_become_throws() {
     let (found, reasons) = round(std::slice::from_ref(&pad), &FRAMES);
     assert_eq!(reasons, [OTHERS]);
     let middle = pad.position + Point::new(0.0, 0.0, 85.0 - pad.height() / 2.0);
-    let speed = found[0].effect.speed(middle, 1.5).expect("it throws");
+    let speed = found[0]
+        .effect
+        .speed(middle, FRAMES[0].gravity)
+        .expect("it throws");
     assert!((speed - way * 1000.0).length() < 0.01, "{speed:?}");
     for (way, frames) in [(way * -1.0, &FRAMES[..1]), (way, &FRAMES[1..])] {
         let (found, reasons) = round(&[launch(way)], frames);

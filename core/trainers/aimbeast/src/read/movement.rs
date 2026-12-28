@@ -11,6 +11,7 @@ use crate::file::files::{Files, Profile, Purpose};
 use crate::file::presets::MOVEMENT_RECORDS;
 use crate::file::schema::{MOVEMENT, RECORDING};
 use crate::flight::read::{flies_level, fly};
+use crate::jump::counts::Stays;
 use crate::jump::jetpack::read_key;
 use crate::jump::tries::Tries;
 use crate::jump::{boosts, bounces, jetpack};
@@ -112,7 +113,7 @@ pub(crate) fn read(
         events.retain(|event| events::acts::act(event).is_none());
     }
     speeds::read(&mut events, movement, caveats);
-    let (mut found, tries) = profiles(bot, hitbox, movement, files, caveats);
+    let (mut found, tries, in_game) = profiles(bot, hitbox, movement, files, caveats);
     for pattern in &mut found.patterns {
         pattern.value.crouching = pattern.value.crouching.or(turns);
     }
@@ -120,7 +121,10 @@ pub(crate) fn read(
     let key = read_key(bot, &tries, &mut events, movement, caveats);
     let jets = key.or_else(|| jetpack::read(bot, &tries, movement, caveats));
     let patterns = (&found.patterns[..], found.time, found.in_order);
-    let own_jumps = jump::read::read(&tries, patterns, &mut events, movement, caveats);
+    let boost = boosts::read(&mut events, bot, movement);
+    let push = boost.as_ref().map(|boost| &boost.value);
+    let tries = (&tries[..], &in_game);
+    let own_jumps = jump::read::read(tries, patterns, push, &mut events, movement, caveats);
     let jumps_itself = own_jumps.iter().any(Option::is_some);
     let bounces = jets
         .is_none()
@@ -129,7 +133,7 @@ pub(crate) fn read(
     found.waits = waits;
     found.hovers = hovers;
     reaction::read::read(&mut events, &mut found.patterns);
-    found.boost = boosts::read(&mut events, bot, movement);
+    found.boost = boost;
     found.freeze = freezes::freeze(&mut events, bot).or_else(|| {
         stops::read(
             &mut events,
@@ -187,15 +191,15 @@ pub(crate) fn read(
     found
 }
 
-/// Reads the movement profiles that a bot uses, and how it tries to jump with each. They only
-/// change if the bot swaps them: each in turn, or at random.
+/// Reads the movement profiles that a bot uses, how it tries to jump with each, and how long it keeps each in the game. They
+/// only change if the bot swaps them: each in turn, or at random.
 fn profiles(
     bot: &Profile,
     hitbox: &Hitbox,
     movement: &Movement,
     files: &mut Files,
     caveats: &mut Vec<&'static str>,
-) -> (Read, Vec<Option<Tries>>) {
+) -> (Read, Vec<Option<Tries>>, Stays) {
     let count = bot.number("MovementProfilesCount").round() as usize;
     let is_recorded = bot.text("MovementProfilesType").eq_ignore_ascii_case("TDS");
     let is_played = files.purpose == Purpose::Play;
@@ -257,6 +261,7 @@ fn profiles(
             tries.swap_time = Some(pattern.value.time.unwrap_or(time));
         }
     }
+    let in_game = Stays::new(&patterns, time, in_order);
     let found = Read {
         time: if turns || is_played {
             time
@@ -271,7 +276,7 @@ fn profiles(
         freeze: None,
         worth: None,
     };
-    (found, tries)
+    (found, tries, in_game)
 }
 
 /// Reads one movement profile, and how a bot tries to jump with it. The times ahead and back

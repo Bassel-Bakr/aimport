@@ -9,7 +9,7 @@ use crate::recorded::{Cells, Table, compare};
 fn pushes_change_the_speed_up_like_in_the_game() {
     Table::read("c034_pushes").check(&[], 0, |row| {
         let ability = row.settings(&DASH, &[("AIUseInAir", "true")]);
-        let boost = boost(&ability, &ability);
+        let boost = boost(&ability, &ability, &Movement::default());
         let found = boost.speed_after(row.number("own speed up"));
         compare(&[found], &[row.number("speed up after it")])
     });

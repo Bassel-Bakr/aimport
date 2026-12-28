@@ -281,9 +281,9 @@ fn longest_ride(jump_speed: f64, gravity: f64) -> f64 {
 /// along a wall while its jump is faster than that share of its speed, and one with a slower jump never does.
 #[test]
 fn fast_jumps_ride_walls() {
-    let ride = longest_ride(1200.0, 0.35);
+    let ride = longest_ride(1200.0, 343.0);
     assert!((0.3..0.85).contains(&ride), "{ride}");
-    let ride = longest_ride(900.0, 0.197);
+    let ride = longest_ride(900.0, 193.06);
     assert!(ride < 0.12, "{ride}");
 }
 
@@ -328,7 +328,7 @@ fn crouching_bots_change_their_speed() {
     let mut bot = runner();
     bot.character.movement.speed = 200.0;
     bot.character.movement.braking_friction = 1.0;
-    bot.character.movement.gravity = 1.0;
+    bot.character.movement.gravity = 980.0;
     bot.patterns[0].value.crouching = Some(Crouching {
         interval: Range::new(1.0, 1.0),
         held: Held::InTurns {
@@ -354,7 +354,7 @@ fn crouching_bots_change_their_acceleration() {
         bot.character.movement.speed = 10_000.0;
         bot.character.movement.acceleration = 200.0;
         bot.character.movement.friction = 0.0;
-        bot.character.movement.gravity = 1.0;
+        bot.character.movement.gravity = 980.0;
         bot.patterns[0].value.crouching = Some(Crouching {
             interval: Range::new(9.0, 9.0),
             held: Held::ByChance(1.0),
@@ -374,7 +374,7 @@ fn crouching_bots_change_their_acceleration() {
 #[test]
 fn bots_change_their_size() {
     let mut bot = runner();
-    bot.character.movement.gravity = 1.0;
+    bot.character.movement.gravity = 980.0;
     let grown = Growth {
         sizes: [2.0, 3.0, 3.0],
         times: [1.0, 100.0, 1.0],
@@ -510,7 +510,7 @@ fn hill(angle: f64) -> (Bot, Map) {
     let mut bot = runner();
     let movement = &mut bot.character.movement;
     movement.speed = 500.0;
-    movement.gravity = 1.0;
+    movement.gravity = 980.0;
     movement.step_height = 45.0;
     movement.steepest_slope = 44.765;
     (bot, room)
@@ -607,7 +607,7 @@ fn jetpacks_hold_bots_above_the_floor() {
     let mut room = map(&[]);
     room.spawn_groups[0].areas[0].position.z = 1000.0;
     let mut bot = runner();
-    bot.character.movement.gravity = 1.0;
+    bot.character.movement.gravity = 980.0;
     let never = Range::new(100.0, 100.0);
     let jet = Jet {
         interval: never,
@@ -715,7 +715,7 @@ fn bots_dash_stop_and_rise() {
     }));
     assert!((end(runner()).x - end(stops).x - 500.0).abs() < 20.0);
     let mut boosts = calm;
-    boosts.character.movement.gravity = 1.0;
+    boosts.character.movement.gravity = 980.0;
     boosts.boost = Some(Sourced::unsourced(Boost {
         speed: 600.0,
         adds: false,
@@ -725,6 +725,7 @@ fn bots_dash_stop_and_rise() {
         pause: often,
         delay: Range::default(),
         waits: false,
+        beat: None,
     }));
     let places = live(boosts, &map(&[]), Height::Stopped, 1.0);
     let top = places.iter().map(|it| it.z).fold(0.0, f64::max);
@@ -876,7 +877,7 @@ fn always(value: f64) -> Range {
 fn strafer() -> Bot {
     let mut bot = runner();
     bot.character.movement.speed = 300.0;
-    bot.character.movement.gravity = 1.0;
+    bot.character.movement.gravity = 980.0;
     bot.character.movement.braking_friction = 8.0;
     bot.character.movement.braking_deceleration = 2000.0;
     let pattern = &mut bot.patterns[0].value;
@@ -956,7 +957,7 @@ fn pushed_bots_fall_or_go_on() {
         let places = observe(bot, &map(&[]), change, 2.0, |actor| actor.middle().z);
         places[places.len() - 1]
     };
-    assert!((height(1.0, 300.0) - 50.0).abs() < 1.0);
+    assert!((height(980.0, 300.0) - 50.0).abs() < 1.0);
     let free = height(0.0, 300.0);
     assert!((free - 650.0).abs() < 10.0, "{free}");
     assert!((height(0.0, -300.0) - 50.0).abs() < 1.0);

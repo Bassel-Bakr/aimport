@@ -7,6 +7,8 @@
 //! ground anew. Events have their own timers, which no profile changes, and so have leaps. All set the
 //! speed up, and a jetpack adds to it.
 
+use ::aimbeast::AIMBEAST;
+
 use super::aimbeast::{PULL, Records};
 use super::dashes::Draws;
 use super::flights::{Body, Climber, Engine, FASTEST_FALL, FRAME, Pilot};
@@ -18,6 +20,11 @@ const NEVER: f64 = f64::INFINITY;
 
 /// First version of a movement profile with a timer for the jumps in the air.
 const TWO_TIMERS: f64 = 2.199;
+
+/// Returns the time of a timer, which never ends if it is 0 (docs/porting-followup.md, C-023).
+fn endless(time: f64) -> f64 {
+    if time > 0.0 { time.max(FRAME) } else { NEVER }
+}
 
 /// What lifts a bot.
 #[derive(Debug, Clone)]
@@ -196,9 +203,14 @@ fn jetpack(bot: &Records) -> Option<Jetpack> {
 }
 
 /// Reads what moves a bot up and down with its movement profiles, which come from a function that
-/// finds them by their name. Returns none if nothing pulls the bot down.
-pub(super) fn read(bot: &Records, find: impl Fn(&str) -> Option<Records>) -> Option<Climber> {
-    let gravity = bot.number("GravityScale", 1.0) * PULL;
+/// finds them by their name. The bot falls faster by the factor of its scenario (`AB_M_BOT`, offset 13913). Returns none if
+/// nothing pulls it down.
+pub(super) fn read(
+    bot: &Records,
+    factor: f64,
+    find: impl Fn(&str) -> Option<Records>,
+) -> Option<Climber> {
+    let gravity = bot.number("GravityScale", 1.0) * factor * PULL;
     if gravity == 0.0 {
         return None;
     }
@@ -213,9 +225,11 @@ pub(super) fn read(bot: &Records, find: impl Fn(&str) -> Option<Records>) -> Opt
                 format!("SwapProfileTime{end}")
             }
         });
-        let has_two = records.number("GameVersion", 0.0) >= TWO_TIMERS;
+        let version = records.number("GameVersion", 0.0);
+        let has_two = version >= TWO_TIMERS;
         let number = |name| records.number(name, 0.0);
-        let timer = match (records.flag("CanJump?"), has_two) {
+        let is_drawn = version as f32 >= AIMBEAST.jump_boosts.drawn_timer as f32;
+        let timer = match (records.flag("CanJump?"), is_drawn) {
             (false, _) => [NEVER; 2],
             (true, false) => [number("JumpTimer"); 2],
             (true, true) => ["JumpTimer", "JumpTimerMax"].map(number),
@@ -325,13 +339,13 @@ impl Timers<'_> {
     fn begin(&mut self, draws: &mut Draws) {
         let events = self.tries.events.iter();
         let next = events.map(|it| match it.trigger.as_str() {
-            "TIMER" => draws.between(it.interval).max(FRAME),
+            "TIMER" => endless(draws.in_range(it.interval)),
             _ => NEVER,
         });
         self.next_events = next.collect();
         self.clock = Clock::new(self.tries.leap.as_ref(), draws);
         let jetpack = self.tries.jetpack.as_ref();
-        self.next_start = jetpack.map_or(NEVER, |it| draws.between(it.interval));
+        self.next_start = jetpack.map_or(NEVER, |it| draws.in_range(it.interval));
         self.is_new = false;
     }
 
@@ -349,7 +363,7 @@ impl Timers<'_> {
         let profile = &profiles[self.profile];
         self.next_jump = now + self.wait(draws);
         self.next_profile = if self.tries.changes {
-            now + draws.between(profile.time).max(FRAME)
+            now + draws.in_range(profile.time).max(FRAME)
         } else {
             NEVER
         };
@@ -364,7 +378,7 @@ impl Timers<'_> {
             profile.air_timer
         };
         if timer[0] < NEVER {
-            draws.between(timer).max(FRAME)
+            endless(draws.in_range(timer))
         } else {
             NEVER
         }
@@ -425,7 +439,7 @@ impl Timers<'_> {
         let mut speed = None;
         for (next, event) in self.next_events.iter_mut().zip(&self.tries.events) {
             if now >= *next {
-                *next = now + draws.between(event.interval).max(FRAME);
+                *next = now + endless(draws.in_range(event.interval));
                 speed = event.act(&mut self.health, body, draws).or(speed);
             }
         }
@@ -440,9 +454,9 @@ impl Timers<'_> {
         body: &Body,
         draws: &mut Draws,
     ) -> Option<f64> {
-        self.force = Some(draws.between(jetpack.force));
+        self.force = Some(draws.in_range(jetpack.force));
         self.next_start = NEVER;
-        self.next_stop = now + draws.between(jetpack.duration).max(FRAME);
+        self.next_stop = now + draws.in_range(jetpack.duration).max(FRAME);
         let has_room = body.gap() >= self.tries.clearance;
         (jetpack.jumps && has_room).then_some(self.tries.jump)
     }
@@ -450,7 +464,7 @@ impl Timers<'_> {
     /// Stops a jetpack, which waits for its next start from now on.
     fn turn_off(&mut self, now: f64, jetpack: &Jetpack, draws: &mut Draws) {
         self.force = None;
-        self.next_start = now + draws.between(jetpack.interval).max(FRAME);
+        self.next_start = now + draws.in_range(jetpack.interval).max(FRAME);
     }
 
     /// Does what the two timers of a jetpack want if they are over. The one for the next stop also goes
@@ -467,14 +481,14 @@ impl Timers<'_> {
                 self.next_stop = NEVER;
                 self.turn_off(now, jetpack, draws);
             } else {
-                self.next_stop = now + draws.between(jetpack.duration).max(FRAME);
+                self.next_stop = now + draws.in_range(jetpack.duration).max(FRAME);
             }
         }
         if now >= self.next_start {
             if draws.next() < jetpack.starts {
                 return self.turn_on(now, jetpack, body, draws);
             }
-            self.next_start = now + draws.between(jetpack.interval).max(FRAME);
+            self.next_start = now + draws.in_range(jetpack.interval).max(FRAME);
         }
         None
     }
@@ -511,7 +525,7 @@ impl Event {
         if draws.next() >= self.chance || self.effect == Effect::Jump && !body.is_down {
             return None;
         }
-        let power = draws.between(self.power);
+        let power = draws.in_range(self.power);
         match self.effect {
             Effect::Jump | Effect::AirJump => return Some(power),
             Effect::Health => *health += power,

@@ -6,7 +6,6 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use crate::PHYSICS;
-use contracts::SCENARIO;
 use std::borrow::Borrow;
 use std::slice;
 
@@ -526,7 +525,7 @@ impl Climb {
 
     /// Gives it a speed up from something that lifts it. It stays on the floor if gravity is stronger.
     pub fn lift(&mut self, movement: &Movement, speed: f64) {
-        self.stands &= speed <= movement.gravity * SCENARIO.map.gravity * PHYSICS.clock.frame;
+        self.stands &= speed <= movement.gravity * PHYSICS.clock.frame;
         self.speed = if self.stands { 0.0 } else { speed };
     }
 
@@ -557,7 +556,7 @@ impl Climb {
             self.key.is_down && self.speed < jetpack.speed && now >= self.jumped + jetpack.delay
         });
         let up = lift + jetpack.map_or(0.0, |jetpack| jetpack.acceleration);
-        let pull = movement.gravity * SCENARIO.map.gravity;
+        let pull = movement.gravity;
         self.stands &= up <= pull;
         if !self.stands {
             let most = PHYSICS.heights.fastest_fall;

@@ -12,6 +12,8 @@ pub static PHYSICS: Numbers<Physics> = Numbers::new("physics");
 pub struct Physics {
     /// The times that all modules share.
     pub clock: Clock,
+    /// Those of `beats`.
+    pub beats: Beats,
     /// Those of `distances`.
     pub distances: Distances,
     /// Those of `distances::crossing`.
@@ -102,6 +104,15 @@ impl From<Times> for Clock {
             frames: length * sample,
         }
     }
+}
+
+/// The numbers of `beats`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Beats {
+    /// How many flights are played to find the mean time between two pushes whose interval is drawn. More of them make the result more
+    /// exact and the conversion slower.
+    pub events: usize,
 }
 
 /// The numbers of `distances`.

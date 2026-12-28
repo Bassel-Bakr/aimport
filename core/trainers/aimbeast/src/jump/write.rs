@@ -1,15 +1,13 @@
 //! Writes how a bot jumps.
 
-use crate::AIMBEAST;
 use crate::common::events::write::NewEvent;
 use crate::common::lifts::Way;
 use crate::common::steering::Steering;
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number};
-use crate::jump::air::flight_time;
 use crate::jump::boosts;
+use crate::jump::counts::{Timer, Timers};
 use crate::jump::jetpack::{jetpack_records, key_records};
-use crate::jump::tries::tries;
 use contracts::scenario::profiles::{Bot, Held, Jumps, Pattern, Range};
 
 /// Names of an event that gives a jump off the ground another speed, or a random one.
@@ -135,19 +133,19 @@ fn jump(names: [&'static str; 2], chance: f64, speeds: Range) -> NewEvent {
 
 /// Returns the records of a movement profile of a bot for its jumps. One with a jetpack only jumps off the ground, and
 /// while its jetpack is off (docs/porting-followup.md, C-097).
-pub(crate) fn pattern_records(pattern: &Pattern, bot: &Bot) -> Vec<NamedValue> {
+pub(crate) fn pattern_records(pattern: &Pattern, bot: &Bot, timers: &Timers) -> Vec<NamedValue> {
     let movement = &bot.character.movement;
     let way = Way::new(bot);
     let jumps =
         way == Way::Tries || matches!(way, Way::Jetpack(_)) && movement.jump_speed.max > 0.0;
-    let Some([timer, chance]) = tries(pattern, bot).filter(|_| jumps) else {
+    let Some(Timer { time, chance, .. }) = timers.of(pattern).filter(|_| jumps) else {
         return Vec::new();
     };
     let air_jumps = movement.air_jumps.filter(|_| way == Way::Tries);
     let count = air_jumps.map_or(0, |air| air.count);
     let timers = boosts::jumped(bot).map_or_else(
-        || vec![("JumpTimer", number(timer))],
-        |boost| boosts::timers(boost, timer, chance),
+        || vec![("JumpTimer", number(time))],
+        |boost| boosts::timers(boost, time, chance),
     );
     let mut records = vec![
         ("CanJump?", Value::Bool(true)),
@@ -158,12 +156,8 @@ pub(crate) fn pattern_records(pattern: &Pattern, bot: &Bot) -> Vec<NamedValue> {
     records
 }
 
-/// Says whether a bot jumps less often with a movement profile than in the neutral scenario, because it lands long
-/// before its next try. If it already lands before the first one, the time between them is right.
-pub(crate) fn loss(pattern: &Pattern, bot: &Bot) -> Option<&'static str> {
-    let movement = &bot.character.movement;
-    let [timer, _] = tries(pattern, bot).filter(|_| Way::new(bot) == Way::Tries)?;
-    let flight = flight_time(movement) / timer;
-    let is_long_before = flight.ceil() - flight > AIMBEAST.jump_write.long_before;
-    ((1.0..AIMBEAST.jump_write.long_flight).contains(&flight) && is_long_before).then_some(RARER)
+/// Says whether a bot jumps less often with a movement profile than in the neutral scenario, because it only tries at the ends of
+/// its timer.
+pub(crate) fn loss(pattern: &Pattern, timers: &Timers) -> Option<&'static str> {
+    timers.of(pattern)?.is_rarer.then_some(RARER)
 }

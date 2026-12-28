@@ -292,7 +292,7 @@ fn bots_are_lifted() {
         let mut climb = Climb::new(None, &mut dice);
         (climb.speed, climb.stands) = (start, start == 0.0);
         let movement = Movement {
-            gravity: 1.0,
+            gravity: 980.0,
             fall_speed: Some(300.0),
             jetpack,
             ..Movement::default()
@@ -311,8 +311,8 @@ fn bots_are_lifted() {
 /// Returns when a body jumps in three seconds that holds its jump key at some times, in its first or a later life. Each of
 /// its jumps takes about a second.
 fn jumps(remembers: bool, life: usize, is_held: impl Fn(f64) -> bool) -> Vec<f64> {
-    let gravity = 1.0;
-    let speed = gravity * SCENARIO.map.gravity / 2.0;
+    let gravity = 980.0;
+    let speed = gravity / 2.0;
     let movement = Movement {
         gravity,
         jump_speed: Range::new(speed, speed),

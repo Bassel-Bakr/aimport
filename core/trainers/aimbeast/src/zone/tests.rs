@@ -90,7 +90,7 @@ fn room(zone: Zone, player: Point, bot: Area) -> Scenario {
     character.hitbox.radius = 60.0;
     character.eye_height = 70.0;
     character.movement = Movement {
-        gravity: 1.5,
+        gravity: 1470.0,
         ..Movement::default()
     };
     let floor = Solid {
@@ -223,7 +223,7 @@ fn low_room() -> Scenario {
     character.hitbox.height = 60.0;
     character.hitbox.radius = 2.0;
     character.eye_height = 40.0;
-    character.movement.gravity = 0.025;
+    character.movement.gravity = 24.5;
     scenario
 }
 
@@ -283,7 +283,7 @@ fn wide_pads_throw_to_their_point() {
     let bot = &mut bot.expect("it is there").value;
     bot.patterns.clear();
     bot.character.movement = Movement {
-        gravity: 1.0,
+        gravity: 980.0,
         ..Movement::default()
     };
     let bot = bot.clone();

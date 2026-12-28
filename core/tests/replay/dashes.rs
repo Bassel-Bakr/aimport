@@ -135,6 +135,12 @@ impl Draws {
         min + (max - min).max(0.0) * self.next()
     }
 
+    /// Returns a number between two ends, whichever is higher, as `RandomFloatInRange` of the engine does. All draws of
+    /// Aimbeast bots use that (`AB_M_BOT`).
+    pub(super) fn in_range(&mut self, [first, second]: [f64; 2]) -> f64 {
+        first + (second - first) * self.next()
+    }
+
     /// Returns the next number.
     pub(super) fn next(&mut self) -> f64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);

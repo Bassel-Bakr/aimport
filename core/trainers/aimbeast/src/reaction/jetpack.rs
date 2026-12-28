@@ -4,7 +4,6 @@
 mod tests;
 
 use crate::AIMBEAST;
-use contracts::SCENARIO;
 use physics::PHYSICS;
 use std::mem;
 
@@ -116,10 +115,7 @@ impl Settings {
     pub fn fall_records(&self) -> Vec<NamedValue> {
         let is_limited = self.terminal < PHYSICS.heights.fastest_fall;
         vec![
-            (
-                "GravityScale",
-                number(self.gravity / SCENARIO.map.gravity / pull()),
-            ),
+            ("GravityScale", number(self.gravity / pull())),
             ("LimitTerminalVelocity?", Value::Bool(is_limited)),
             ("TerminalVelocity", number(self.terminal)),
             ("TerminalVelocityDrag", number(0.0)),

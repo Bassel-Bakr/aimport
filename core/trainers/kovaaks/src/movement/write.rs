@@ -12,7 +12,6 @@ use crate::file::sections::{Pair, Sections, profile_name, show};
 use crate::file::templates::DODGE;
 use crate::file::text::format_number;
 use crate::movement::pieces::{Piece, cut, recorded, stay};
-use contracts::SCENARIO;
 use contracts::report::Report;
 use contracts::scenario::Sourced;
 
@@ -192,7 +191,7 @@ pub(crate) fn character(movement: &Movement, forward_part: f64) -> Vec<Pair> {
 /// Returns the settings for how a character flies. Without its own friction up and down, it would stop at once
 /// before it turns around, and with it, gravity counts too (docs/porting-followup.md, C-100).
 fn flight(flight: Flight, movement: &Movement) -> [Pair; 8] {
-    let pull = movement.gravity * SCENARIO.map.gravity;
+    let pull = movement.gravity;
     let stopping = flight.stopping.unwrap_or_else(|| {
         let speed = flight.up_speed.max(KOVAAKS.movement_write.slowest);
         Flight::friction_like(flight.up_acceleration, speed)

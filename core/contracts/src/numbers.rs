@@ -24,8 +24,6 @@ pub struct Scenario {
 pub struct Map {
     /// Gap in centimetres that still counts as no gap.
     pub touch: f64,
-    /// Acceleration in cm/s² of a fall with the gravity 1. The worlds of the games have others, which their trainers know.
-    pub gravity: f64,
     /// Size in centimetres of the floor that a map without anything solid gets.
     pub floor: [f64; 3],
 }

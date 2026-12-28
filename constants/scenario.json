@@ -1,7 +1,6 @@
 {
   "map": {
     "touch": 0.1,
-    "gravity": 980.0,
     "floor": [4000.0, 4000.0, 100.0]
   },
   "profiles": {

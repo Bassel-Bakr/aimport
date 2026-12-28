@@ -1,8 +1,7 @@
 //! Numbers of the game's engine that several features count with.
 use crate::AIMBEAST;
-use contracts::SCENARIO;
 
-/// Returns the gravity in the neutral scenario of whatever has the gravity 1 here.
+/// Returns the acceleration in cm/s² of the fall of whatever has the multiplier 1 in this game.
 pub(crate) fn pull() -> f64 {
-    AIMBEAST.common_engine.world / SCENARIO.map.gravity
+    AIMBEAST.common_engine.world
 }

@@ -889,7 +889,7 @@ pub struct WritePlain {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ZoneWrite {
-    /// Gravity below which nothing in KovaaKs throws a character.
+    /// Multiplier of the gravity below which nothing in KovaaKs throws a character.
     pub weightless: f64,
     /// Share of a number by which others may differ from it.
     pub same: f64,

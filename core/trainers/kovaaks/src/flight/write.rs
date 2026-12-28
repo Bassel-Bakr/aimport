@@ -10,7 +10,8 @@ use crate::file::sections::{Pair, Sections, show};
 use crate::file::templates::DASH;
 use crate::file::text::format_number;
 use contracts::report::Report;
-use contracts::scenario::profiles::{Boost, Bot, Heading};
+use contracts::scenario::profiles::{Boost, Bot, Heading, Range};
+use physics::beats::between;
 
 /// Reason for random times between two pushes.
 const SPREAD: &str =
@@ -26,8 +27,21 @@ const LANDING: &str = "it pushes itself up sooner after a landing";
 pub(crate) fn timing(bot: &Bot) -> Option<Timing> {
     let boost = &bot.boost.as_ref()?.value;
     Some(Timing {
-        pause: boost.pause,
+        pause: between(boost, &bot.character.movement),
         waits: boost.waits,
+    })
+}
+
+/// Returns how a bot tries its abilities if a push at a beat is its only one. The game tries them at a beat too, and draws whether the
+/// bot wants to, so both are the same (docs/game-logic.md). Only a time that is drawn does not fit.
+pub(crate) fn beat(bot: &Bot) -> Option<Tries> {
+    let boost = &bot.boost.as_ref()?.value;
+    let chance = boost.beat.filter(|chance| *chance > 0.0)?;
+    let Range { min: step, max } = boost.pause;
+    let fits = step == max && step >= KOVAAKS.common_ability.shortest_try;
+    fits.then(|| Tries {
+        step,
+        wait: step * (chance.recip() - 1.0),
     })
 }
 
@@ -42,10 +56,21 @@ pub(crate) fn write(
 ) -> Option<String> {
     let boost = bot.boost.as_ref()?;
     let tries = tries?;
-    let mut settings = tries.charge(timing(bot)?);
+    let is_beat = beat(bot) == Some(tries);
+    let timing = if is_beat {
+        Timing {
+            pause: Range::new(tries.step, tries.step + 2.0 * tries.wait),
+            waits: true,
+        }
+    } else {
+        timing(bot)?
+    };
+    let mut settings = tries.charge(timing);
     settings.extend(ability(&boost.value));
     let name = sections.add(&DASH, &format!("{name} Push"), settings);
-    let reasons = Vec::from_iter(losses(&boost.value, tries));
+    let is_spread = !is_beat && timing.pause.min < timing.pause.max;
+    let reasons = is_spread.then_some(SPREAD).into_iter();
+    let reasons = Vec::from_iter(reasons.chain(losses(&boost.value, tries)));
     report.add_value(boost, Some(show(&DASH, &name)), &reasons);
     Some(name)
 }
@@ -76,7 +101,6 @@ fn losses(boost: &Boost, tries: Tries) -> impl Iterator<Item = &'static str> + u
     let soon = tries.step + 2.0 * tries.wait + KOVAAKS.flight_write.unnoticed;
     let to_side = boost.along.is_some_and(|along| is_side(along.heading));
     let reasons = [
-        (boost.pause.min < boost.pause.max, SPREAD),
         (to_side, ONE_SIDE),
         (!boost.in_air && boost.delay.max > soon, LANDING),
     ];

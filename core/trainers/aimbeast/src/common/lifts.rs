@@ -4,7 +4,6 @@
 use crate::AIMBEAST;
 use crate::common::profiles::longest_used;
 use crate::file::files::Profile;
-use contracts::SCENARIO;
 
 use contracts::scenario::profiles::{Bot, Held, Jetpack, Jumps, Range};
 use physics::heights::pushed::Lift;
@@ -44,7 +43,7 @@ impl Way {
 fn holds_down(bot: &Bot, jetpack: Jetpack) -> bool {
     let movement = &bot.character.movement;
     let mut jumps = bot.patterns.iter().map(|pattern| pattern.value.jumps);
-    let is_weak = jetpack.acceleration <= movement.gravity * SCENARIO.map.gravity;
+    let is_weak = jetpack.acceleration <= movement.gravity;
     let is_always_on = jumps.all(|jumps| jumps.is_some_and(|it| it.held == Held::ByChance(1.0)));
     movement.jump_speed.max > 0.0 && is_weak && is_always_on
 }

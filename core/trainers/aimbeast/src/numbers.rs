@@ -77,12 +77,12 @@ pub struct All {
     pub jump_jetpack: JumpJetpack,
     /// Those of `jump::leaps`.
     pub jump_leaps: JumpLeaps,
+    /// Those of `jump::counts`.
+    pub jump_counts: JumpCounts,
     /// Those of `jump::read`.
     pub jump_read: JumpRead,
     /// Those of `jump::tries`.
     pub jump_tries: JumpTries,
-    /// Those of `jump::write`.
-    pub jump_write: JumpWrite,
     /// Those of `map::build`.
     pub map_build: MapBuild,
     /// Those of `map::scenery`.
@@ -605,10 +605,17 @@ pub struct JumpLeaps {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct JumpBounces {
-    /// Longest time in seconds of a timer that throws a bot up as soon as it lands.
-    pub soon: f64,
     /// For how many seconds such a bot holds its jump key until it holds it again.
     pub held: f64,
+}
+
+/// The numbers of `jump::counts`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct JumpCounts {
+    /// How many ends of timers and landings are played to count jumps, first few to get close fast and then more of them. More make the
+    /// result more exact and the conversion slower.
+    pub events: [usize; 3],
 }
 
 /// The numbers of `jump::read`.
@@ -628,16 +635,6 @@ pub struct JumpTries {
     pub intervals: f64,
     /// Highest chance of a try to jump if the key must be released.
     pub most: f64,
-}
-
-/// The numbers of `jump::write`.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct JumpWrite {
-    /// Part of the time between two tries from which on a landing comes long before the next one.
-    pub long_before: f64,
-    /// Times between two tries from which on a flight is so long that the wait after it hardly matters.
-    pub long_flight: f64,
 }
 
 /// The numbers of `map::build`.

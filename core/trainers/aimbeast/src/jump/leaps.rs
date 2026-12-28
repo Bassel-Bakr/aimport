@@ -9,7 +9,6 @@ use crate::common::ways::{Ways, way_records};
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number};
 use crate::jump::boosts::REPLACES;
-use contracts::SCENARIO;
 
 use contracts::scenario::profiles::{
     Along, Boost, Bot, Character, Heading, Movement, Pattern, Range,
@@ -96,7 +95,7 @@ fn own_speed(heading: Heading, movement: &Movement) -> f64 {
 /// Returns the speed up of a leap that gets a bot as high as its push. The jump at the start has
 /// already done a part of that.
 fn speed_up(boost: &Boost, movement: &Movement) -> f64 {
-    let gravity = movement.gravity * SCENARIO.map.gravity;
+    let gravity = movement.gravity;
     let height = movement.jump_speed.max * AIMBEAST.jump_leaps.delay
         - gravity * AIMBEAST.jump_leaps.delay * AIMBEAST.jump_leaps.delay / 2.0;
     let rest = boost.speed * boost.speed - 2.0 * gravity * height.max(0.0);

@@ -4,7 +4,6 @@
 #[cfg(test)]
 mod tests;
 
-use contracts::SCENARIO;
 use contracts::scenario::Scenario;
 use contracts::scenario::profiles::{Bot, Drag, Flight, Movement};
 use physics::drag::{jump_speed, reached, top_speed};
@@ -72,7 +71,7 @@ fn settled(movement: &Movement, climbs: bool) -> Movement {
     let Some(drag) = movement.drag else {
         return movement.clone();
     };
-    let gravity = movement.gravity * SCENARIO.map.gravity;
+    let gravity = movement.gravity;
     let level = [movement.speed, movement.acceleration * control(movement)];
     let beside = if climbs { level } else { [0.0; 2] };
     let together = |own: [f64; 2], other: [f64; 2]| {

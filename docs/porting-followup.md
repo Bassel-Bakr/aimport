@@ -1257,12 +1257,37 @@ average and none falls on the swap, and `JumpChance` is the number of jumps divi
 back counts how many whole timers fit into the swap time of the file.
 
 **Special timers of Aimbeast files (2026-12-28) [read]** (`AB_M_BOT.txt` 24791 and L6402-6410). The bot sets its timer with exactly the time
-of the file, and the engine never ends a timer of 0. So with a `JumpTimer` of 0, a bot never jumps by itself, and from `GameVersion` 2.2 on,
+of the file, and the engine sets none for a time of 0 (see "Timers of the engine" below). So with a `JumpTimer` of 0, a bot never jumps by itself, and from `GameVersion` 2.2 on,
 with an `InAirJumpTimer` of 0, it never jumps in the air. From 2.1 on, each time is drawn between `JumpTimer` and `JumpTimerMax`, whichever is
-longer, and KovaaKs gets the mean. A try that would come exactly with the swap of the profile is lost, because each timer begins in the frame after
-the one before has ended. Until 0.1.0-beta.10, only the pictures knew the times of 0 and the drawn ones. The bot of MINITRACK got two
+longer, and KovaaKs gets the mean. If several tries last exactly as long as the profile, the last one is lost, because the swap comes first. Until 0.1.0-beta.10, only the pictures knew the times of 0 and the drawn ones. The bot of MINITRACK got two
 jumps in the air, with which it did not bounce by its event. ZOMBIE VIJIVANIE tried to jump in the air without a pause, and JUMPTRACK V2 INT jumped 600
 instead of 450 times a minute.
+
+**Timers of the engine [read in `Aimbeast-Win64-Shipping.exe`]** (sha256 `7109ac20…3189`, 2026-12-28). All timers of bots are made by `K2_SetTimerDelegate`
+(0x142a18700), which first looks for one with the same function (0x143071c80), and then calls 0x143071620. That ends the old one, and sets no new one
+if the time is not above 0 (0x1430716bf). Each frame, 0x143078ec0 adds the time of the frame to the clock and takes the timers in the order of their ends. One
+only fires once the clock is past its end, not when it is equal (0x143079108). A timer that is set while others fire begins after all of them, at the
+clock of that frame (0x143079612). So each new round begins a little later than the last one should have ended. From the second
+try on, a timer that is set again and again therefore ends after another one that was set together with it for the same time in all, such as that of the swap.
+This matters for one installed bot, JUMPTRACK INT, with 4 tries of 0.05 s in 0.2 s. If the very first try ends with the swap, both ends are equal, and
+which comes first is **[not known]**. No installed bot has that. AimPort takes it as lost, too.
+
+**Flights (2026-12-28) [read in the code]** (`AB_M_BOT.txt` 24776 to 25141 and 25208 to 25382, `FUN_1411d0b30`, `FUN_14120cfc0`). A flight costs both games
+jumps, but not equally many. In Aimbeast, the timer of a profile below `GameVersion` 2.2 runs on in the air, where a try does nothing, and from 2.2 on, each landing starts
+it anew, so a flight and the whole wait follow each other. In KovaaKs, the bot goes on to decide about its key in the air, and a key that is down at the landing must first
+be up on the ground, unless the bot has `CanPogoJump`. The rules above leave the flights out. So for a bot of Aimbeast, AimPort plays the timers with their draws,
+the changes of the profiles, the flights and the jumps in the air for many tries (`jump_counts.events`), does the same with the keys, and changes their intervals until the bot
+jumps as often with each profile. It stops when the difference is no larger than the standard deviation of the numbers of jumps, or when a round brings no improvement. The highest speed
+of the fall counts in all flights ([game-logic.md](game-logic.md)). The way to Aimbeast starts with the rules above and changes the chance of the tries in the same way, and their time if the chance would
+be above 1. The report says that a bot jumps less often only if it still does after that. The tries of Aimbeast are counted with the swap times of the file, and those of KovaaKs with the times that the
+conversion gives it, which are longer with `FinishDodgeBeforeSwap?`. The pushes of an event count too: in Aimbeast they take the jumps in the air from the bot, because `JumpCurrentCount` is still 0 (85732 to 86070).
+
+**Pushes by a timer (2026-12-28) [read in the code]** (`AB_M_BOT.txt` 25208 to 25382, 88667 and 95747). The timer of an event runs on in the air too, where `JUMP` does nothing. So
+the time from one push to the next is the first end of the timer after the landing, and each end without luck adds an interval. A bot of KovaaKs tries its abilities by the
+same rule, so an interval that is always the same becomes `AbilityUseTimer` and the chance becomes `UseAbilityFrequency`, which is exact ([game-logic.md](game-logic.md)). KovaaKs cannot draw the time
+between two tries. A drawn interval, or a chance of a bot that also dashes or stops, keeps its mean and spreads in another way, as the report says. Until 0.1.0-beta.10, AimPort gave the bot a wait of 0 to one
+interval after each landing, and a timer of up to 0.05 s became a jump right at each landing. On the way to Aimbeast, an ability that is ready again at each try becomes the same
+event. For any other one, the timer gets a time of which a whole number ends as long after the landing as the push of KovaaKs comes on average.
 
 **Counts.** 20 installed scenarios changed. Before, 14 had a different number of jumps without a reason
 in the report, and the bots of LDDH, MSS Insanity Raspberry and LG56 AIMGOD never jumped. Now 5 differ by
@@ -1277,14 +1302,6 @@ directions of the conversion do this now. In a simulation of 145 random keys, th
 1,889 installed scenarios changed: only 7 bots take profiles in order and also jump, and they decide much
 more often than they change. If a decision comes exactly as often as all profiles together, it falls into
 the same profile nearly each time, and the worst such case is still 36% off.
-
-**Jumps that end long before the next try [confirmed, rule of thumb].** Aimbeast only tries at the ticks
-of its timer. A jump that lasts a bit longer than one or two ticks loses nearly a whole one. LDDH flies
-for 0.54 s with a timer of 0.375 s, and Smooth Tracking, with a single profile, jumps 37% less often. The
-report says so if a flight takes 1 to 3 ticks and ends more than a third of a tick before the next one.
-45 installed scenarios have this line. Of 46 bots with it, 31 jump at least 5% less often in the replay
-and 15 do not, and 5 bots that jump more than 10% less often do not have it. A timer that fits flight and
-wait together would be better, and is not built yet.
 
 ## C-024: Visible blocks that stop nothing
 
@@ -4838,7 +4855,7 @@ Aimbeast multiplies `GravityScale` with the `GravityMultiplier` of the scenario.
 
 AimPort took 980 cm/s² for both, the usual value of the engine, and copied the number. So everything fell 1.69 times
 as fast in Aimbeast, and each jump got to 59% of its height in 59% of its time. Now the reader and the writer of each
-game know its pull, and the neutral scenario counts in units of 980 cm/s². The gravity 3 of KovaaKs is 1.778 in
+game know its pull, and since 2026-12-28 the neutral scenario has the acceleration itself in cm/s². The gravity 3 of KovaaKs is 1.778 in
 Aimbeast. A jump with the speed v gets v² / (2 g) high and takes 2 v / g, so its height and its time are exactly the
 same.
 
@@ -5082,8 +5099,8 @@ installed scenarios with such targets needs more than 4: ClockTrack (6), TSK - D
 Orbitstrafe, inovaTrack and LeapTrack. Before, all their jumps were as high as the highest one.
 
 **Bots that bounce [read]** (2026-12-27). Some bots of Aimbeast cannot jump by themselves, but an event throws them up again as soon as they land: `ON LANDED` with
-`JUMP` or `JUMP (IN AIR)`, or a `TIMER` of at most 0.05 s with `JUMP`, which only works on the ground. (The file has 0.0500000007 for 0.05, and until
-0.1.0-beta.10 that was too long, so BOUNCE 180 TRACKING and ae Bounce TEST stayed on the floor.) Each time, the power is drawn anew. In KovaaKs, that is a bot that always
+`JUMP` or `JUMP (IN AIR)`. A short `TIMER` with `JUMP` does nearly the same. Since 2026-12-28, it follows the rule for all timers instead (C-023), because the bot waits for the end
+of its timer after each landing. Each time, the power is drawn anew. In KovaaKs, that is a bot that always
 holds its jump key, with `CanPogoJump` and the powers as `JumpVelocityMin` and `JumpVelocityMax`. Until 0.1.0-beta.9, such a bot stayed on the floor if its powers were random, or
 if `ON LANDED` started them. If `ON LANDED` comes only by a chance, or the bot has a jetpack, the event is still in the report.
 
@@ -5091,7 +5108,7 @@ if `ON LANDED` started them. If `ON LANDED` comes only by a chance, or the bot h
 air needs a jump before it (offsets 85822 to 85916). So once `ON LANDED` throws a bot up each time, its own jumps never come again, and the event
 alone counts. Until 0.1.0-beta.10, the four such bots of BUNNYCLICK and LEAPTRACK REACT always jumped as high as their highest jump.
 
-**Pushes of random strength by a timer [read]** (2026-12-28). A `TIMER` with `JUMP` that is longer than 0.05 s or has a chance throws a bot up from the
+**Pushes of random strength by a timer [read]** (2026-12-28). A `TIMER` with `JUMP` throws a bot up from the
 ground now and then. If the power is always the same, that is a push (C-034). A push of KovaaKs has a single speed, so if the power is random, the bot
 jumps instead: its jump key gets the timer and the chance as those of a movement profile without jumps in the air (C-011), and the powers become
 `JumpVelocityMin` and `JumpVelocityMax`. The timer of an event goes on when the bot lands or changes its movement profile, so nothing begins it anew.

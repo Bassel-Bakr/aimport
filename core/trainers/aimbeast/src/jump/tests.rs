@@ -2,8 +2,12 @@
 
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, text};
+use crate::file::presets::MOVEMENT_RECORDS;
 use crate::file::schema::{BOT, MOVEMENT};
-use crate::recorded::{NAME, Records, STEP, both, moving, read_bot, read_pattern};
+use crate::jump::tries::Tries;
+use crate::recorded::{
+    NAME, Records, STEP, both, file, moving, read_bot, read_pattern, with_files,
+};
 use contracts::scenario::profiles::{Held, Jumps};
 use support::recorded::{Finding, Table, compare_within};
 
@@ -40,22 +44,31 @@ fn timers(version: f64, ground: [f64; 2], air: [f64; 2]) -> Vec<NamedValue> {
     records
 }
 
+/// Returns the mean time between two tries to jump with a movement profile, and how many jumps the bot has in the air.
+fn tries(mut profile: Vec<NamedValue>) -> Option<(f64, u32)> {
+    profile.push(("CanJump?", Value::Bool(true)));
+    let tries = with_files(&[file(&MOVEMENT, profile)], |files| {
+        Tries::read(&files.load(&MOVEMENT, &MOVEMENT_RECORDS, NAME), 1.0)
+    });
+    tries.map(|tries| (tries.timer, tries.air_jumps))
+}
+
 /// A timer of 0 never ends, so the bot does not jump at all, or only from the ground if just the timer in the air is 0.
 #[test]
 fn timers_of_zero_never_end() {
-    let read = |ground, air| jumping(Vec::new(), timers(2.2, ground, air));
-    assert_eq!(read([0.0; 2], [0.5; 2]), (None, 0));
-    assert_eq!(read([0.5; 2], [0.0; 2]), (Some(0.5), 0));
-    assert_eq!(read([0.5; 2], [0.25; 2]), (Some(0.25), 2));
+    let read = |ground, air| tries(timers(2.2, ground, air));
+    assert_eq!(read([0.0; 2], [0.5; 2]), None);
+    assert_eq!(read([0.5; 2], [0.0; 2]), Some((0.5, 0)));
+    assert_eq!(read([0.5; 2], [0.25; 2]), Some((0.25, 2)));
 }
 
 /// The longest time only counts from one version on. It may come first, and the bot gets the mean.
 #[test]
 fn bots_get_the_mean_of_drawn_timers() {
-    let read = |version, ground| jumping(Vec::new(), timers(version, ground, [0.0; 2]));
-    assert_eq!(read(2.0, [0.5, 1.0]), (Some(0.5), 2));
-    assert_eq!(read(2.1, [0.5, 1.0]), (Some(0.75), 2));
-    assert_eq!(read(2.1, [2.0, 0.0]), (Some(1.0), 2));
+    let read = |version, ground| tries(timers(version, ground, [0.0; 2]));
+    assert_eq!(read(2.0, [0.5, 1.0]), Some((0.5, 2)));
+    assert_eq!(read(2.1, [0.5, 1.0]), Some((0.75, 2)));
+    assert_eq!(read(2.1, [2.0, 0.0]), Some((1.0, 2)));
 }
 
 /// A try that would come exactly with the next profile is lost, so as many jumps come as with a slightly longer timer.
@@ -135,35 +148,6 @@ fn jumps_of(tries: impl Iterator<Item = f64>, air_time: f64, air_jumps: u32) -> 
         found.push(time);
     }
     found
-}
-
-/// A bot that swaps its movement profile tries equally often to jump with each.
-#[test]
-fn swapped_profiles_jump_as_often() {
-    Table::read("aimbeast/jump_swaps").check(&[], 24, |row| {
-        if row.number("GameVersion of the profile") >= 2.1 {
-            return Finding::NoRule;
-        }
-        let stay = row.number("SwapProfileTime");
-        let mut bot = row.records(&BOT, &["FinishDodgeBeforeSwap?"]);
-        bot.extend([
-            ("MovementProfilesCount", number(2.0)),
-            ("MovementProfile02", text(NAME)),
-            ("SwapMovementProfiles?", Value::Bool(true)),
-            ("CycleMovementProfiles?", Value::Bool(true)),
-        ]);
-        bot.extend(both(["SwapProfileTimeMin", "SwapProfileTimeMax"], stay));
-        let (interval, _) = jumping(bot, row.records(&MOVEMENT, &["JumpTimer"]));
-        let found = interval.map_or(0.0, |interval| stay / interval);
-        let tries = changes_of_tries(row.text("times of the tries"), stay);
-        compare_within(0.01, &[found], &[tries])
-    });
-}
-
-/// Returns how many of some tries happen before the first swap.
-fn changes_of_tries(cell: &str, stay: f64) -> f64 {
-    let times = cell.split(' ').filter_map(|word| word.parse::<f64>().ok());
-    times.filter(|time| *time < stay).count() as f64
 }
 
 /// A jetpack adds as much to the speed up, which has the same limit.

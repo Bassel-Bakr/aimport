@@ -19,7 +19,7 @@ fn walker(time: f64, walls: WallTurn) -> Walker {
             speed: 1000.0,
             acceleration: 100_000.0,
             friction: 8.0,
-            gravity: 1.0,
+            gravity: 980.0,
             ..Movement::default()
         },
         radius: 50.0,
@@ -205,7 +205,7 @@ fn falling_bots_are_slow_at_their_start() {
     let mut bot = walker(50.0, at(Some(0.2)));
     bot.height = 5000.0;
     bot.heights[0] = -5000.0;
-    bot.movement.gravity = 3.0;
+    bot.movement.gravity = 2940.0;
     bot.movement.air_control = 1.0;
     bot.movement.acceleration = 6000.0;
     let start = Start {
@@ -331,7 +331,7 @@ fn falling_bots_meet_the_walls_at_their_height() {
 #[test]
 fn bots_reach_some_heights() {
     let mut movement = Movement {
-        gravity: 1.0,
+        gravity: 980.0,
         jump_speed: Range::new(980.0, 980.0),
         ..Movement::default()
     };

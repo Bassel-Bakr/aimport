@@ -12,7 +12,7 @@ fn settled_bot(change: impl Fn(&mut Bot)) -> (Movement, bool) {
     bot.character.movement = Movement {
         speed: 1200.0,
         acceleration: 2000.0,
-        gravity: 3.0,
+        gravity: 2940.0,
         drag: Some(Drag {
             speed: 900.0,
             rate: 1.0,
@@ -48,7 +48,7 @@ fn bots_get_the_speed_that_they_reach() {
         movement.speed, 1200.0,
         "it accelerates more than the drag takes"
     );
-    assert_eq!(movement.fall_speed, Some(3.0 * SCENARIO.map.gravity));
+    assert_eq!(movement.fall_speed, Some(2940.0));
     assert!(!is_lost);
     let (movement, _) = settled_bot(|bot| bot.character.movement.acceleration = 500.0);
     assert_eq!(movement.speed, 900.0);

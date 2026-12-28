@@ -145,7 +145,7 @@ pub struct Movement {
     pub air_friction: f64,
     /// Whether it keeps its last direction while it is in the air, whatever its pattern is.
     pub keeps_direction: bool,
-    /// Gravity, where 1 is a fall with 980 cm/s².
+    /// Acceleration of its fall in cm/s², which is the pull of the world of its game times its own multiplier.
     pub gravity: f64,
     /// Upward speed at the start of a jump off the ground. Each one draws its own.
     pub jump_speed: Range,
@@ -479,6 +479,9 @@ pub struct Boost {
     pub delay: Range,
     /// Whether the bot waits for the pause before its first push, each time that it appears.
     pub waits: bool,
+    /// Chance of each try, if the bot tries it at a beat: again after each pause, also in the air and whatever became of the last try. One that
+    /// comes in the air is lost if the push does not come there. Without a beat, the bot waits until it can.
+    pub beat: Option<f64>,
 }
 
 impl Boost {
@@ -1270,7 +1273,7 @@ pub struct Magazine {
 pub struct Projectile {
     /// Speed.
     pub speed: f64,
-    /// Gravity, where 1 is a fall with 980 cm/s².
+    /// Acceleration of its fall in cm/s², which is the pull of the world of its game times its own multiplier.
     pub gravity: f64,
     /// Radius of the bullet.
     pub radius: f64,

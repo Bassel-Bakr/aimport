@@ -17,7 +17,7 @@ pub(crate) fn hops(profile: &Profile, bot: &Profile, top: f64) -> Option<Hops> {
         speed: bot.number("JumpVelocity"),
         most: (profile.number("JumpMaxCount") as u32).max(1),
         room: room(bot, top),
-        restarts: is_from(profile, AIMBEAST.jump_boosts.two_timers),
+        restarts: restarts(profile),
     })
 }
 
@@ -38,6 +38,11 @@ pub(crate) fn pauses(profile: &Profile) -> [Range; 2] {
         pause
     };
     [pause, air_pause]
+}
+
+/// Tells whether each landing starts the timer of a movement profile anew.
+pub(crate) fn restarts(profile: &Profile) -> bool {
+    is_from(profile, AIMBEAST.jump_boosts.two_timers)
 }
 
 /// Tells whether a movement profile has some version of the game or a later one.

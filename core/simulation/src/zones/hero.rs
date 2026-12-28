@@ -5,7 +5,6 @@
 use super::reins::Reins;
 use super::{Fate, Run, Traveler};
 use crate::SIMULATION;
-use contracts::SCENARIO;
 use contracts::scenario::map::{Map, Spawn};
 use contracts::scenario::profiles::{Character, Possession};
 use geometry::space::Point;
@@ -167,7 +166,7 @@ impl<'a> Hero<'a> {
             reins.ways(age, run.middle(), keys.yaw, obstacles)
         });
         run.climb.hold(movement, keys.jumps, age, &mut run.dice);
-        let fall = run.climb.speed - movement.gravity * SCENARIO.map.gravity * PHYSICS.clock.frame;
+        let fall = run.climb.speed - movement.gravity * PHYSICS.clock.frame;
         run.climb
             .step(movement, None, None, run.heights, age, &mut run.dice);
         run.slip(fall);

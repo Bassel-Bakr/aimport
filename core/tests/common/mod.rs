@@ -51,6 +51,14 @@ fn have_heads(scenario: &Scenario) -> bool {
     profiles.any(|bot| bot.value.character.hitbox.head.is_some())
 }
 
+/// Tells whether the first weapon of the player does damage to heads, but none to bodies.
+pub fn hurts_only_heads(scenario: &Scenario) -> bool {
+    let player = scenario.player.as_ref();
+    let weapon = player.and_then(|player| player.value.weapons.first());
+    let damage = weapon.map(|weapon| weapon.value.damage);
+    damage.is_some_and(|damage| damage.body == 0.0 && damage.head > 0.0)
+}
+
 /// Lists all values of a scenario, except for names. Points for damage count as
 /// points for hits, all hits share their settings because a game may have one value
 /// for them, body hits have no points if only headshots count, headshots have those of body hits if no
@@ -94,12 +102,20 @@ fn fields(scenario: &Scenario) -> Vec<Field> {
         field("body hit", &hits, body, true),
         field("headshot", &hits, head, true),
     ];
-    for (name, value) in [
-        ("infinite time", &scenario.infinite_time),
-        ("by lifetime", &points.by_lifetime),
-        ("only headshots", &points.only_headshots),
+    for (name, value, is_on) in [
+        (
+            "infinite time",
+            &scenario.infinite_time,
+            scenario.infinite_time.value,
+        ),
+        ("by lifetime", &points.by_lifetime, points.by_lifetime.value),
+        (
+            "only headshots",
+            &points.only_headshots,
+            points.only_headshots.value || hurts_only_heads(scenario),
+        ),
     ] {
-        fields.push(field(name, value, f64::from(value.value), false));
+        fields.push(field(name, value, f64::from(is_on), false));
     }
     for (name, value) in [
         ("kill limit", &kill_limit),

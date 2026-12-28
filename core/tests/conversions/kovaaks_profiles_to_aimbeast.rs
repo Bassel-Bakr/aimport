@@ -1557,118 +1557,21 @@ fn convert_jumps(body: &str, chance: f64, [least, most]: [f64; 2]) -> Files {
     convert("", &with(&with(PROFILES, "Dodge", &jumps), "Body", body))
 }
 
-/// A bot that jumps at each landing while it holds its key waits less the more often it holds
-/// it, and not at all if it never lets go. The game has no shorter time than 0.05 s between
-/// two tries, so a shorter one gets a higher chance, which only is 1 if the key is never up.
+/// A bot that jumps by a key tries to jump by a timer, and needs no event for that. How often it does is checked with the timers of both games
+/// (`feel/jumps.rs`).
 #[test]
 fn tries_to_jump_are_converted() {
     let keeps = "CanPogoJump=true\nMainBBType=Cuboid";
-    for (body, chance, interval, timer, expected) in [
-        (keeps, 0.7, [0.5, 1.5], 0.3, 0.7),
-        (keeps, 1.0, [0.5, 1.5], 0.05, 1.0),
-        (keeps, 0.5, [0.02, 0.03], 0.05, 0.9375),
-        (keeps, 1.0, [0.0, 0.0], 0.05, 1.0),
-        ("MainBBType=Cuboid", 0.5, [0.01, 0.04], 0.075, 0.75),
-        ("MainBBType=Cuboid", 0.5, [0.005, 0.005], 0.05, 0.990_156_9),
-        ("MainBBType=Cuboid", 0.5, [0.0001, 0.0001], 0.05, 0.9999),
+    for (body, chance, interval) in [
+        (keeps, 0.7, [0.5, 1.5]),
+        (keeps, 1.0, [0.0, 0.0]),
+        ("MainBBType=Cuboid", 0.5, [0.01, 0.04]),
+        ("MainBBType=Cuboid", 0.5, [0.0001, 0.0001]),
     ] {
         let files = convert_jumps(body, chance, interval);
-        let expected = [
-            ("CanJump?", flag(true)),
-            ("JumpTimer", float(timer)),
-            ("JumpChance", float(expected)),
-        ];
-        files.assert_records("Box - Dodge.lmp", &expected);
+        files.assert_records("Box - Dodge.lmp", &[("CanJump?", flag(true))]);
         files.assert_records("Box - A.bot", &[("EnableEvents?", flag(false))]);
         files.assert_section("[Character Profile] Body", Outcome::Converted, "");
-    }
-}
-
-/// A bot that soon changes its movement profile tries to jump as often as it presses its key
-/// before that: a number of whole times and a half one fit into the time of the profile. Each
-/// change also decides about the key, which must be up before. The other profile comes before in 3
-/// of 4 cases.
-#[test]
-fn tries_to_jump_fit_into_short_profiles() {
-    let key = |chance: f64, [least, most]: [f64; 2]| {
-        format!("JumpFrequency={chance}\nMinJumpTime={least}\nMaxJumpTime={most}")
-    };
-    let short = |chance, interval| {
-        let key = key(chance, interval);
-        format!("{key}\nMinProfileChangeTime=0.2\nMaxProfileChangeTime=0.6")
-    };
-    let turns = "AlterateJumpCrouchInput=true\nToggleUpDownMinTime=0.5\nToggleUpDownMaxTime=1.5\n\
-                 UpDownSwapPauseMinTime=0.25\nUpDownSwapPauseMaxTime=0.25";
-    let slow = key(0.5, [0.5, 1.5]);
-    for (body, first, second, timer, chance) in [
-        ("", slow.clone(), 0.0, 0.8, 0.390_625),
-        ("CanPogoJump=true", slow.clone(), 0.0, 2.0 / 5.5, 0.475),
-        ("CanPogoJump=true", key(1.0, [0.5, 1.5]), 0.0, 0.05, 1.0),
-        ("", short(0.6, [0.5, 1.5]), 0.2, 0.4 / 1.5, 0.366),
-        ("", short(0.5, [0.01, 0.01]), 0.0, 0.05, 0.9999),
-        ("", key(1.0, [5.0, 5.0]), 0.5, 2.0 / 1.5, 0.375),
-        ("", turns.to_owned(), 0.0, 1.194_029_8, 1.0),
-    ] {
-        let second = key(second, [0.5, 1.5]);
-        let sections = two_movement_profiles([&first, &second]);
-        let body = format!("MainBBType=Cuboid\nJumpVelocity=500\n{body}");
-        let files = convert("", &with(&sections, "Body", &body));
-        let expected = [
-            ("CanJump?", flag(true)),
-            ("JumpTimer", float(timer)),
-            ("JumpChance", float(chance)),
-        ];
-        files.assert_records("Box - Dodge.lmp", &expected);
-    }
-}
-
-/// A bot that takes its movement profiles in order does not touch its jump key at a change. The other
-/// profile either never jumps, or holds the key so long that its interval ends in half of the cases
-/// after the next change. Then the key is not up before that.
-#[test]
-fn tries_to_jump_fit_into_profiles_in_order() {
-    let key = |chance: f64, least: f64, most: f64| {
-        format!("JumpFrequency={chance}\nMinJumpTime={least}\nMaxJumpTime={most}")
-    };
-    let turns = "AlterateJumpCrouchInput=true\nToggleUpDownMinTime=0.5\nToggleUpDownMaxTime=1.5\n\
-                 UpDownSwapPauseMinTime=0.25\nUpDownSwapPauseMaxTime=0.25";
-    let slow = key(0.5, 0.5, 1.5);
-    let never = key(0.0, 0.5, 1.5);
-    let always = key(1.0, 4.0, 4.0);
-    for (body, first, second, timer, chance) in [
-        ("", &*slow, &*never, 0.8, 0.4375),
-        ("CanPogoJump=true", &slow, &never, 2.0 / 5.5, 0.5),
-        ("", &slow, &always, 2.0 / 1.5, 0.0625),
-        ("", &slow, &slow, 2.0 / 1.5, 0.5),
-        ("", turns, &never, 1.176_470_6, 1.0),
-    ] {
-        let sections = two_movement_profiles([first, second]);
-        let sections = with(&sections, "A", "RandomizeDodgeProfiles=false");
-        let body = format!("MainBBType=Cuboid\nJumpVelocity=500\n{body}");
-        let files = convert("", &with(&sections, "Body", &body));
-        let expected = [("JumpTimer", float(timer)), ("JumpChance", float(chance))];
-        files.assert_records("Box - Dodge.lmp", &expected);
-    }
-}
-
-/// A bot that lands long before its next try to jump jumps less often, which the report says. That is
-/// not so if it lands before the first one or shortly before any other, and hardly matters after a long
-/// flight. A jetpack that stands for the key does not try.
-#[test]
-fn rarer_jumps_are_reported() {
-    let reason = "only tries again some time after it lands";
-    let jetpack = "AirJumpCount=1000";
-    for (flight, body, is_rarer) in [
-        (1.0, "", false),
-        (1.3, "", true),
-        (1.3, jetpack, false),
-        (2.3, "", false),
-        (2.5, "", true),
-        (4.0, "", false),
-    ] {
-        let body = format!("Gravity=1\nJumpVelocity={}\n{body}", 400.0 * flight);
-        let report = convert_jumps(&body, 0.5, [0.2, 0.6]).report.to_string();
-        assert_eq!(report.contains(reason), is_rarer, "{flight} {body}");
     }
 }
 
@@ -1866,10 +1769,7 @@ fn endless_jumps_are_converted() {
     files.assert_section("[Character Profile] Body", approximated, BEFORE_LANDING);
 }
 
-/// Reading the new files gives the same jumps. Only a bot that jumps at each landing by a low
-/// chance becomes one that has to press its key again, and one that never lets go of its key
-/// always gets the shortest interval. One that must let go of its key jumps as often with the opposite
-/// chance, and gets the lower one of both.
+/// Reading the new files gives the same speeds and jumps in the air, and a key that is held by a chance.
 #[test]
 fn jumps_come_back() {
     let few = "JumpVelocity=300\nAirJumpCount=3\nAirJumpVelocity=230";
@@ -1896,14 +1796,7 @@ fn jumps_come_back() {
             let bot = bot.expect("the bot is there").value;
             let movement = bot.character.movement;
             let jumps = bot.patterns[0].value.jumps.expect("the bot jumps");
-            let Held::ByChance(found) = jumps.held else {
-                panic!("{body}: {jumps:?}");
-            };
-            let opposite = if body == few { 1.0 - chance } else { chance };
-            let is_same = [chance, opposite].map(|it| (found - it).abs() < 1e-6);
-            assert!(is_same.contains(&true), "{body}: {jumps:?}");
-            let time = jumps.interval.mean();
-            assert!((time - interval).abs() < 1e-6, "{body}: {jumps:?}");
+            assert!(matches!(jumps.held, Held::ByChance(_)), "{body}: {jumps:?}");
             (
                 movement.jump_speed,
                 movement.air_jumps,

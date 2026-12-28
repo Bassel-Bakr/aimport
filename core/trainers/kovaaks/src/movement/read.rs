@@ -7,7 +7,6 @@ use crate::KOVAAKS;
 use crate::common::engine::pull;
 use crate::movement::rules;
 
-use contracts::SCENARIO;
 use contracts::scenario::Sourced;
 
 use contracts::scenario::profiles::{
@@ -161,7 +160,7 @@ fn own_flight(profile: &Settings) -> Flight {
     let number = |key| profile.number(key).unwrap_or_default();
     let has_friction = profile.flag("UseAerialVerticalFriction");
     let pull = if has_friction {
-        number("Gravity") * pull() * SCENARIO.map.gravity
+        number("Gravity") * pull()
     } else {
         0.0
     };

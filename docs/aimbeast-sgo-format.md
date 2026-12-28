@@ -1188,13 +1188,15 @@ Writer rule: preserve the source variant's record list and order exactly. 45 and
 | 62 | `RecoilResetInterpolationSteps` | I | 58,59 | 5 | always 5; distinct 1; top: 5×14 | Reset interpolation steps (58+). |
 | 63 | `GameVersion` | F | all | — | files: 1.0×46, 1.1×1, 1.2×1, 1.3×4, 1.4×4, 1.8×3 | Format/game version marker (f32; observed 1.0, 1.1, 1.2, 1.3, 1.4, 1.8). |
 
-Class fields never serialized by any installed `.weap` (3):
+Class fields that none of the 59 `.weap` files of this corpus has (3). Newer versions of the game save them
+**[verified, 2026-12-28]**: of 616 installed weapons, all 122 of version 2.1 (99) and 2.2 (23) have the three, at their canonical
+places right after `ReloadTime`, `RefillAmmoOnKill?` and `RefillAmmoOnHit?` and encoded like all other `F` and `I` records.
 
 | # | field | type | present | CDO default | corpus stats | meaning |
 |---|---|---|---|---|---|---|
-| 9 | `ReloadTimeMax` | F | — | — | never serialized in corpus | Max reload duration (never serialized). |
-| 11 | `RefillAmmoOnKillAmount` | I | — | — | never serialized in corpus | Ammo refilled on kill (never serialized). |
-| 13 | `RefillAmmoOnHitAmount` | I | — | — | never serialized in corpus | Ammo refilled on hit (never serialized). |
+| 9 | `ReloadTimeMax` | F | 2.1, 2.2 | — | not in corpus; 122 newer files | `[code]` Longest reload time, which only counts from `GameVersion` 2.0999999 on. Before, `ReloadTime` is the longest one too (`AB_C_Trainer`, offsets 7281 to 7436). |
+| 11 | `RefillAmmoOnKillAmount` | I | 2.1, 2.2 | — | not in corpus; 122 newer files, and 9 conversions by AimPort of version 1.8 with it as their last record | Ammo refilled on kill. |
+| 13 | `RefillAmmoOnHitAmount` | I | 2.1, 2.2 | — | not in corpus; 122 newer files | Ammo refilled on hit. |
 
 ### 8.4 Worked example: `Weapons\PISTOL.weap`
 
@@ -1901,8 +1903,7 @@ No installed file has a payload that is an exact multiple of 131072 bytes, so th
 exact-multiple payload (whether a final empty chunk is legal) is unobserved.
 
 **Fields that exist in the class layout but are never serialized in the corpus.** Bot absent
-fields (§6.3), the three weapon absent fields (`ReloadTimeMax`, `RefillAmmoOnKillAmount`,
-`RefillAmmoOnHitAmount`, §8.3), and map `Image Planes` (§9.8). Their encodings (tag names, types,
+fields (§6.3) and map `Image Planes` (§9.8), but no longer the three of weapons, which newer files have (§8.3). The encodings of the others (tag names, types,
 sizes, order relative to serialized fields) are unresolved; the source UAsset type is the only
 evidence. Character has no absent field (§7.2). Writers should omit them, as every installed file
 does.
@@ -1988,7 +1989,7 @@ rule here is followed; the validator's `encode_payload` demonstrates the recompu
 4. Record names, type codes, order and variants: keep exactly the orders in §6.2/§6.3 (bot,
    11 variants, canonical subsequence, required fields present), §7.2 (char, all 29 records in
    fixed order), §8.2/§8.3 (weap, 4 variants; respect the `ResetRecoil?` serialization position
-   rule and never emit the three absent fields), §9.1–§9.2 (map, 13-record variant without
+   rule; the game itself only saves the three fields of §8.3 from version 2.1 on), §9.1–§9.2 (map, 13-record variant without
    `Containers`, 14-record variant with `Containers`; never emit `Image Planes`).
 5. Type codes: `F` f32, `I` i32, `B` u8 0/1, `S` FString, `E` enum-literal FString, `AC`
    `Array<Class>` (`u32 count` + FStrings), `AI` `Array<Int>` (`u32 count` + i32s), `AS:<Struct>`

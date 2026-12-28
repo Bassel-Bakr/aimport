@@ -12,13 +12,12 @@
 use crate::AIMBEAST;
 use crate::common::events::read::{Event, take};
 use crate::common::events::write::NewEvent;
-
 use crate::file::files::Profile;
 use crate::file::parts::{NamedValue, number};
-use contracts::SCENARIO;
 use contracts::scenario::Sourced;
-
 use contracts::scenario::profiles::{Boost, Bot, Movement, Range};
+use physics::beats::between;
+use physics::falls::Fall;
 
 /// Names of an event that makes a bot jump on the ground when its timer ends.
 const TIMER: [&str; 2] = ["TIMER", "JUMP"];
@@ -57,16 +56,29 @@ const AIR_JUMP: [&str; 2] = ["TIMER", "JUMP (IN AIR)"];
 /// Names of an event that pushes a bot up when its timer ends, if it is on the ground.
 const JUMP: [&str; 2] = ["TIMER", "JUMP"];
 
-/// Tells whether a push comes right after each landing, because the bot is in the air for longer
-/// than its pause. One with a jetpack only comes down now and then.
+/// Tells whether a bot that only pushes itself up on the ground is in the air for longer than its pause. One with a jetpack
+/// only comes down now and then.
+fn stays_up(boost: &Boost, movement: &Movement) -> bool {
+    let is_long = movement.jetpack.is_some() || flight(boost, movement) >= boost.pause.mean();
+    is_long && !boost.in_air
+}
+
+/// Tells whether a push comes right after each landing. One at a beat does not wait for that.
 fn is_ready_at_landing(boost: &Boost, movement: &Movement) -> bool {
-    let stays_up = movement.jetpack.is_some() || flight(boost, movement) >= boost.pause.mean();
-    stays_up && !boost.in_air
+    stays_up(boost, movement) && boost.beat.is_none()
+}
+
+/// Returns the mean time from a landing to the next push. One at a beat comes with the first end of its interval that has luck, and
+/// the landing may be at any moment of the interval.
+fn delay(boost: &Boost) -> f64 {
+    let late = |chance: f64| boost.pause.mean() * (chance.recip() - 0.5);
+    boost.beat.map_or(boost.delay.mean(), late)
 }
 
 /// Returns how long a bot is in the air after a push if nothing else lifts it.
 fn flight(boost: &Boost, movement: &Movement) -> f64 {
-    2.0 * boost.speed / (movement.gravity * SCENARIO.map.gravity)
+    let fall = Fall::new(movement, 0.0, boost.speed);
+    fall.map_or(f64::INFINITY, |fall| fall.time())
 }
 
 /// Returns the push of a bot whose own jumps stand for it, because it also jumps in the air.
@@ -76,7 +88,7 @@ pub(crate) fn jumped(bot: &Bot) -> Option<&Boost> {
     let always_jumps = bot.patterns.iter().all(|it| it.value.jumps.is_some());
     let boost = &bot.boost.as_ref()?.value;
     let stands = has_air_jumps && always_jumps && movement.jetpack.is_none();
-    (stands && is_ready_at_landing(boost, movement)).then_some(boost)
+    (stands && stays_up(boost, movement)).then_some(boost)
 }
 
 /// Returns the event that pushes a bot up, if its own jumps do not stand for that, or the one that
@@ -92,24 +104,37 @@ pub(crate) fn event(bot: &Bot) -> Option<NewEvent> {
         });
     }
     let interval = if is_ready_at_landing(boost, &bot.character.movement) {
-        Range::new(boost.delay.max, boost.delay.max)
+        let time = rhythm(boost, flight(boost, &bot.character.movement));
+        Range::new(time, time)
     } else {
         boost.pause
     };
-    let [min, max] =
-        [interval.min, interval.max].map(|time| time.max(AIMBEAST.common_lifts.shortest_jump));
+    let shortest = if boost.beat.is_some() {
+        0.0
+    } else {
+        AIMBEAST.common_lifts.shortest_jump
+    };
+    let [min, max] = [interval.min, interval.max].map(|time| time.max(shortest));
     jumped(bot).is_none().then(|| NewEvent {
         names: if boost.in_air { AIR_TIMER } else { TIMER },
-        chance: 1.0,
+        chance: boost.beat.unwrap_or(1.0),
         power: Some(Range::new(boost.speed, boost.speed)),
         interval: Some(Range::new(min, max)),
     })
 }
 
+/// Returns the time of a timer whose first end after a flight comes as long after the landing as the push on average. It is close to
+/// the longest wait, so the end before that one comes well before the landing.
+fn rhythm(boost: &Boost, flight: f64) -> f64 {
+    let round = flight + boost.delay.mean();
+    let longest = boost.delay.max.max(AIMBEAST.common_lifts.shortest_jump);
+    round / (round / longest).floor().max(1.0)
+}
+
 /// Returns the records of a movement profile whose jumps stand for the pushes of a bot: the time
 /// between two tries on the ground and in the air. Each works by the same chance.
 pub(crate) fn timers(boost: &Boost, air_time: f64, chance: f64) -> Vec<NamedValue> {
-    let ground_time = (boost.delay.mean() * chance).max(AIMBEAST.common_lifts.shortest_jump);
+    let ground_time = (delay(boost) * chance).max(AIMBEAST.common_lifts.shortest_jump);
     vec![
         ("GameVersion", number(AIMBEAST.jump_boosts.two_timers)),
         ("JumpTimer", number(ground_time)),
@@ -125,7 +150,7 @@ pub(crate) fn time_in_air(bot: &Bot) -> f64 {
     let share = bot.boost.as_ref().map(|boost| {
         let boost = &boost.value;
         let time = flight(boost, movement);
-        time / (time + boost.delay.mean()).max(boost.pause.mean())
+        time / (time + delay(boost)).max(between(boost, movement).mean())
     });
     share.unwrap_or_default()
 }
@@ -168,24 +193,21 @@ pub(crate) fn read(
     }
     take(events, |event| {
         let kinds = [(AIR_JUMP, true), (JUMP, false)];
-        let (speed, names, in_air) = kinds.into_iter().find_map(|(names, in_air)| {
-            event.power_of(names).map(|speed| (speed, names, in_air))
-        })?;
-        let (pause, _) = event.timed(names)?;
+        let (speed, in_air) = kinds
+            .into_iter()
+            .find_map(|(names, in_air)| event.power_of(names).map(|speed| (speed, in_air)))?;
+        let comes = event.chance > 0.0 && event.interval.max > 0.0;
         let boost = Boost {
             speed,
             adds: false,
             along: None,
             in_air,
             health: 0.0,
-            pause,
-            delay: if in_air {
-                Range::default()
-            } else {
-                Range::new(0.0, pause.max)
-            },
+            pause: event.interval,
+            delay: Range::default(),
             waits: true,
+            beat: Some(event.chance.min(1.0)),
         };
-        Some(event.sourced(bot, boost))
+        comes.then(|| event.sourced(bot, boost))
     })
 }

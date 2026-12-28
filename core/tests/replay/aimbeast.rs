@@ -350,6 +350,7 @@ fn add_targets(
     let groups = scenario.numbers("BotsGroups");
     let points = map.transforms("AISpawnPointsTransform");
     let point_groups = map.numbers("AISpawnPointsGroups");
+    let factor = scenario.number("GravityMultiplier", 1.0);
     for (index, name) in scenario.texts("Bots").iter().enumerate() {
         let Some(bot) = Records::find(name, &BOT, files) else {
             world.unknown.insert("bot without a file".to_owned());
@@ -363,7 +364,8 @@ fn add_targets(
             places.extend(ways(&places));
         }
         let mut target = target(scenario, name, &bot, shot, places);
-        target.climber = tries::read(&bot, |name| Records::find(name, &MOVEMENT, files));
+        let find = |name: &str| Records::find(name, &MOVEMENT, files);
+        target.climber = tries::read(&bot, factor, find);
         world.add_target(target);
     }
 }

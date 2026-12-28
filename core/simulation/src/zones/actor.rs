@@ -18,7 +18,6 @@ use super::role::Role;
 use super::wings::Wings;
 use super::{Fate, Run, begins_back, capsule, renew, renew_upright};
 use crate::SIMULATION;
-use contracts::SCENARIO;
 use contracts::scenario::Sourced;
 use contracts::scenario::map::Path;
 use contracts::scenario::profiles::{
@@ -1400,8 +1399,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
         let run = &mut self.run;
         let lift = (!self.role.pushers.is_empty()).then_some(self.push.z);
-        let fall =
-            run.climb.speed - self.movement.gravity * SCENARIO.map.gravity * PHYSICS.clock.frame;
+        let fall = run.climb.speed - self.movement.gravity * PHYSICS.clock.frame;
         run.climb.step(
             &self.movement,
             jumps,
@@ -1446,9 +1444,15 @@ impl<'a, R: Rule> Actor<'a, R> {
             self.boosts.until = now + draw(boost.delay, &mut self.chances.moves);
         }
         let is_ready = boost.in_air || (run.climb.stands && now >= self.boosts.until);
-        if now >= self.boosts.next && is_ready {
-            self.boosts.next =
-                now + draw(boost.pause, &mut self.chances.moves).max(PHYSICS.clock.frame);
+        if now < self.boosts.next || !(is_ready || boost.beat.is_some()) {
+            return;
+        }
+        let is_lucky = boost
+            .beat
+            .is_none_or(|chance| self.chances.moves.roll() < chance);
+        self.boosts.next =
+            now + draw(boost.pause, &mut self.chances.moves).max(PHYSICS.clock.frame);
+        if is_ready && is_lucky {
             let own = if run.climb.stands {
                 0.0
             } else {

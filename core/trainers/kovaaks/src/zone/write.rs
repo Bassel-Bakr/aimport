@@ -5,8 +5,8 @@
 mod tests;
 
 use crate::KOVAAKS;
+use crate::common::engine::pull;
 use crate::file::objects::{game_object, waypoint};
-use contracts::SCENARIO;
 use contracts::scenario::map::{Effect, Harm, Launch, Passage, Zone};
 use contracts::scenario::profiles::Character;
 use geometry::space::{Point, Rotation};
@@ -125,14 +125,14 @@ fn peak(zone: &Zone, frames: &[Frame], reasons: &mut Vec<&'static str>) -> Optio
     };
     let frame = frames
         .iter()
-        .find(|frame| frame.gravity > KOVAAKS.zone_write.weightless)?;
+        .find(|frame| frame.gravity > KOVAAKS.zone_write.weightless * pull())?;
     let velocity = way * speed.mean();
     let differs = |other: &Frame| {
         (other.gravity - frame.gravity).abs() > KOVAAKS.zone_write.same * frame.gravity
     };
     reasons.extend(frames.iter().any(differs).then_some(OTHERS));
     reasons.extend((speed.max - speed.min > KOVAAKS.zone_write.same * speed.max).then_some(RANDOM));
-    let time = velocity.z / (SCENARIO.map.gravity * frame.gravity);
+    let time = velocity.z / frame.gravity;
     let middle = zone.position + Point::new(0.0, 0.0, frame.half - zone.height() / 2.0);
     let way = Point::new(velocity.x, velocity.y, velocity.z / 2.0) * time;
     (velocity.z > 0.0).then(|| middle + way)

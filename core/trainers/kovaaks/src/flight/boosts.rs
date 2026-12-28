@@ -6,10 +6,11 @@
 mod tests;
 
 use crate::common::ability::{
-    NO_LIMITS, heading, hurts, is_along, is_limited, is_used, pause, step, wait,
+    NO_LIMITS, heading, hurts, is_along, is_limited, is_used, pause, step, tries_after, wait,
 };
 use contracts::scenario::Sourced;
-use contracts::scenario::profiles::{Along, Boost, Bot, Heading, Range};
+use contracts::scenario::profiles::{Along, Boost, Bot, Heading, Movement, Range};
+use physics::falls::Fall;
 use support::settings::Settings;
 
 /// Reason for the one push that is kept of several.
@@ -69,7 +70,7 @@ pub(crate) fn read(
         } else {
             ability.signed("HealthRestore")
         },
-        ..boost(ability, settings)
+        ..boost(ability, settings, &bot.character.movement)
     };
     let losses = [
         (found.count() > 1, ONLY_ONE),
@@ -93,19 +94,44 @@ fn along(ability: &Settings, bot: &Bot, side: Option<Heading>) -> Along {
     }
 }
 
-/// Reads the push of an ability straight up.
-fn boost(ability: &Settings, bot: &Settings) -> Boost {
+/// Reads the push of an ability straight up for a bot with these settings that moves like this.
+fn boost(ability: &Settings, bot: &Settings, movement: &Movement) -> Boost {
     let step = step(bot);
+    let beat = beat(ability, bot, movement).filter(|_| !leads_along(ability));
+    let delay = Range::new(0.0, step + 2.0 * wait(bot, step));
     Boost {
         speed: ability.signed("UpVelocity"),
         adds: ability.flag("AIUseInAir") && !ability.flag("NegateGravityForDuration"),
         along: None,
         in_air: ability.flag("AIUseInAir"),
         health: 0.0,
-        pause: pause(ability, bot),
-        delay: Range::new(0.0, step + 2.0 * wait(bot, step)),
-        waits: ability.signed("ChargesOnSpawn") < 1.0,
+        pause: beat.map_or_else(|| pause(ability, bot), |_| Range::new(step, step)),
+        delay: beat.map_or(delay, |_| Range::default()),
+        waits: beat.is_some() || ability.signed("ChargesOnSpawn") < 1.0,
+        beat,
     }
+}
+
+/// Returns the chance of each try, if the ability is ready again at each one that finds the bot where it may use it, and the bot draws anew
+/// before each whether it wants to. Then it is a push at a beat (docs/game-logic.md). A push that needs the ground has the whole flight
+/// to get ready.
+fn beat(ability: &Settings, bot: &Settings, movement: &Movement) -> Option<f64> {
+    let step = step(bot);
+    let time = |key| ability.number(key).unwrap_or_default();
+    let reuse = time("AIReuseTimer");
+    let fall = Fall::new(movement, 0.0, ability.signed("UpVelocity"));
+    let flight = fall.filter(|_| !ability.flag("AIUseInAir") && movement.jetpack.is_none());
+    let flight = flight.map_or(1.0, |fall| tries_after(fall.time(), step).max(1.0));
+    let blocks = ["DelayAfterUse", "ChargeTimer"].into_iter();
+    let is_ready = blocks
+        .map(time)
+        .all(|time| tries_after(time, step) <= flight)
+        && reuse > 0.0
+        && tries_after(reuse, step) <= 1.0;
+    let chance = bot.signed("UseAbilityFrequency").min(1.0);
+    let draw = bot.range("UseAbilityFreqMinTime", "UseAbilityFreqMaxTime");
+    let is_drawn = chance == 1.0 || draw.max <= step;
+    (is_ready && is_drawn).then_some(chance)
 }
 
 /// Tells whether a bot starts with charges that let it push itself up earlier than later on.

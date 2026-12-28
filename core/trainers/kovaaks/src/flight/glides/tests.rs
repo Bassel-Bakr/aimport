@@ -71,7 +71,7 @@ fn bends_slow_the_player_down() {
 fn only_free_characters_glide() {
     let free = Movement {
         speed: 1000.0,
-        gravity: 1.0,
+        gravity: 800.0,
         friction: 0.0,
         acceleration: 0.0,
         braking_deceleration: 0.0,

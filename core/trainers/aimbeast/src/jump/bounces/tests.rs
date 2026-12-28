@@ -2,7 +2,6 @@
 
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, text};
-use crate::jump::tries::tries;
 use crate::recorded::{moving, read_bot};
 use contracts::scenario::profiles::{Bot, Held, Range};
 
@@ -76,8 +75,8 @@ fn only_events_at_landings_replace_own_jumps() {
     }
 }
 
-/// A bot that a timer throws up now and then, each time as fast as the event says, jumps with the time and the chance of
-/// that timer.
+/// A bot that a timer throws up now and then, each time as fast as the event says, jumps itself with these
+/// powers. How often it does so is up to `counts`.
 #[test]
 fn bots_jump_by_timers() {
     for (time, chance) in [(1.0, 0.1), (0.1, 1.0), (0.35, 1.0), (2.0, 0.9)] {
@@ -85,12 +84,7 @@ fn bots_jump_by_timers() {
         let movement = &bot.character.movement;
         assert_eq!(movement.jump_speed, Range::new(1200.0, 1350.0));
         assert!(bot.boost.is_none(), "{time} {chance}");
-        let [timer, share] = tries(&bot.patterns[0].value, &bot).expect("it jumps");
-        let errors = [timer / time - 1.0, share / chance - 1.0];
-        assert!(
-            errors.iter().all(|error| error.abs() < 1e-6),
-            "{time} {chance}: {timer} {share}"
-        );
+        assert!(bot.patterns[0].value.jumps.is_some(), "{time} {chance}");
     }
 }
 

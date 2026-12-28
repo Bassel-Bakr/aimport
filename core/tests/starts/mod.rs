@@ -5,7 +5,8 @@ use contracts::scenario::map::{Effect, Map, Spawn};
 use contracts::scenario::profiles::{self, Character, Head, Hitbox, Movement, Range};
 use geometry::solid::{self, Solid, Surface};
 use geometry::space::{Point, Rotation};
-use physics::obstacles::Obstacles;
+use physics::obstacles::{Capsule, Obstacles};
+use simulation::zones;
 
 /// Largest difference in centimetres between equal heights. A player may be 2 cm above the
 /// ground.
@@ -56,10 +57,12 @@ impl Start {
         let middle = Point::new(body.x, body.y, body.z + lift);
         let [feet, top] = [middle.z - half, middle.z + half];
         let column = obstacles.column(middle.x, middle.y);
+        let floor = floor_of(middle, character, obstacles);
         let is_hit = |solid: &Range| solid.min < top - TOUCH && solid.max > feet + TOUCH;
         let (below, above): (Vec<&Range>, Vec<&Range>) =
             column.iter().partition(|solid| solid.min <= feet + TOUCH);
         let ground = below.last().map(|solid| solid.max);
+        let ground = higher(ground, floor.filter(|floor| *floor <= feet + TOUCH));
         let floats = character.movement.floats();
         let carries = |solid: &&Range| !floats && solid.min <= middle.z && solid.max < top;
         let is_deep = |solid: &Range| solid.min <= middle.z && solid.max >= top;
@@ -67,7 +70,8 @@ impl Start {
             let way = obstacles.way(middle, Point::new(0.0, 0.0, -1.0));
             way.map(|way| middle.z - way)
         } else {
-            column.iter().rfind(carries).map(|solid| solid.max)
+            let highest = column.iter().rfind(carries).map(|solid| solid.max);
+            higher(highest, floor.filter(|_| !floats))
         };
         let drop = support.map_or(0.0, |support| feet - support);
         Self {
@@ -86,6 +90,22 @@ impl Start {
         };
         fall + body + gap < height + 2.0 * NEAR
     }
+}
+
+/// Returns the higher one of two floors, if there is any.
+fn higher(one: Option<f64>, other: Option<f64>) -> Option<f64> {
+    one.into_iter().chain(other).reduce(f64::max)
+}
+
+/// Returns the height of the floor that carries the whole body of a character, as the simulation finds it. It also stands on
+/// two blocks that touch right under its middle, although neither of them is below that point.
+fn floor_of(middle: Point, character: &Character, obstacles: &Obstacles) -> Option<f64> {
+    let body = Capsule {
+        half: character.hitbox.height / 2.0 + character.hitbox.lift(),
+        ..zones::capsule(character, middle)
+    };
+    let floor = obstacles.floor(&body, zones::footing(character));
+    floor.map(|(below, _)| middle.z - below)
 }
 
 /// Tells whether only the view of a player matters, who floats or cannot walk.
@@ -309,7 +329,7 @@ fn body_with_head(radius: f64, offset: f64) -> Character {
         invincible: false,
         knockback: 1.0,
         movement: Movement {
-            gravity: 1.0,
+            gravity: 980.0,
             ..Movement::default()
         },
     }

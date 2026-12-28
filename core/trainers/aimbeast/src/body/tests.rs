@@ -175,7 +175,8 @@ fn bots_fall_as_fast() {
         let before = row.number("speed up before");
         let limit = bot.character.movement.fall_speed;
         let found = limit.map_or(before, |limit| before.max(-limit));
-        if row.number("TerminalVelocityDrag") > 0.0 && found != before {
+        let is_braked = row.number("TerminalVelocityDrag") > 0.0 && limit.is_some();
+        if is_braked && -before > row.number("TerminalVelocity") {
             return Finding::NoRule;
         }
         compare(&[300.0, -20.0, found], &row.numbers("speed after"))

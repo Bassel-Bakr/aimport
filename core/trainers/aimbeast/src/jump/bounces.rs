@@ -5,6 +5,7 @@ mod tests;
 
 use crate::AIMBEAST;
 use crate::common::events::read::{Event, take};
+use crate::jump::counts::{Stays, fit};
 use crate::jump::tries::Tries;
 use contracts::scenario::profiles::{Held, Jumps, Movement, Range};
 
@@ -31,9 +32,7 @@ fn thrown(event: &Event) -> Option<Throw> {
     let powers = THROWS
         .into_iter()
         .find_map(|names| event.powers_of(names))?;
-    let soon = AIMBEAST.jump_bounces.soon + AIMBEAST.common_lifts.rounding;
-    let is_soon = event.trigger == LANDED || event.interval.max <= soon;
-    if is_soon && event.chance == 1.0 {
+    if event.trigger == LANDED && event.chance == 1.0 {
         let tries = None;
         return Some(Throw { powers, tries });
     }
@@ -45,6 +44,8 @@ fn thrown(event: &Event) -> Option<Throw> {
             chance: event.chance,
             air_jumps: 0,
             swap_time: None,
+            pauses: [event.interval; 2],
+            restarts: false,
         }),
     })
 }
@@ -68,7 +69,19 @@ pub(crate) fn read(
     movement.jump_speed = powers;
     movement.air_jumps = None;
     movement.keeps_jumping = tries.is_none_or(Tries::keeps_jumping);
-    Some(tries.map_or_else(always, |tries| tries.jumps(movement.keeps_jumping, None)))
+    Some(tries.map_or_else(always, |tries| timed(tries, movement)))
+}
+
+/// Returns the jumps of a bot that a timer throws up.
+fn timed(tries: Tries, movement: &Movement) -> Jumps {
+    let mut keys = [Some(tries.jumps(movement.keeps_jumping, None))];
+    fit(
+        &[Some(tries)],
+        [&Stays::endless(); 2],
+        (movement, None),
+        &mut keys,
+    );
+    keys[0].unwrap_or_else(always)
 }
 
 /// Returns the jumps of a bot that never lets go of its key.

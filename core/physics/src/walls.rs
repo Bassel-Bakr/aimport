@@ -7,7 +7,6 @@
 //! everything here gives the same result each time and on each computer.
 
 use crate::PHYSICS;
-use contracts::SCENARIO;
 use std::f64::consts::{PI, TAU};
 use std::ops;
 
@@ -197,7 +196,7 @@ fn reached(
     if movement.gravity <= 0.0 {
         return [0.0; 2];
     }
-    let rise = |speed: f64| speed.powi(2) / (2.0 * SCENARIO.map.gravity * movement.gravity);
+    let rise = |speed: f64| speed.powi(2) / (2.0 * movement.gravity);
     let in_air = movement
         .air_jumps
         .map_or(0.0, |jumps| f64::from(jumps.count) * rise(jumps.speed));

@@ -11,7 +11,6 @@ use crate::zones::actor::Manner;
 use crate::zones::hero::{Hero, Keys, Stand};
 use crate::zones::role::Role;
 use crate::zones::{above_floor, capsule, footing};
-use contracts::SCENARIO;
 use contracts::scenario::map::{Effect, Map, Patch, Spawn};
 use contracts::scenario::profiles::{Bot, Pattern, Player, Shape};
 use contracts::scenario::{BotKind, Scenario};
@@ -104,7 +103,7 @@ fn arms(player: &Player, speed: f64) -> Option<Arms> {
         reach: weapon.reach,
         projectile: weapon.projectile.map(|projectile| Bullet {
             speed: projectile.speed * speed,
-            gravity: projectile.gravity * SCENARIO.map.gravity * speed * speed,
+            gravity: projectile.gravity * speed * speed,
             radius: projectile.radius,
             blast: projectile.explosion_radius,
         }),

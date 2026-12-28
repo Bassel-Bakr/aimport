@@ -165,6 +165,16 @@ pub(crate) fn decay_caveat(profile: &Profile) -> Option<&'static str> {
     decays.then_some("it loses more and more health after a hit in Aimbeast, but keeps it here")
 }
 
+/// Reads the highest speed at which a bot falls with a factor of the gravity of the scenario, if something limits it. The game takes a share
+/// of what is too much in each frame, so the bot stays faster by what its gravity adds meanwhile (docs/game-logic.md).
+fn fall_speed(profile: &Profile, gravity: f64) -> Option<f64> {
+    let pull = profile.number("GravityScale") * pull() * gravity;
+    let drag = profile.number("TerminalVelocityDrag");
+    let above = if drag > 0.0 { pull / drag } else { 0.0 };
+    let limit = profile.number("TerminalVelocity") + above;
+    profile.flag("LimitTerminalVelocity?").then_some(limit)
+}
+
 /// Reads what moves or stops a bot. Some bots walk like the player. Those whose target stays
 /// above the ground float, but their body below it moves as well as on the ground. Any other one
 /// only takes new directions in the air if its file says so (docs/porting-followup.md, C-012). The
@@ -199,9 +209,7 @@ pub(crate) fn physics(
         air_jumps: None,
         keeps_jumping: false,
         jump_key: None,
-        fall_speed: profile
-            .flag("LimitTerminalVelocity?")
-            .then(|| profile.number("TerminalVelocity")),
+        fall_speed: fall_speed(profile, gravity),
         drag: None,
         step_height: profile.number("MaxStepHeight"),
         steepest_slope: profile.number("MaxWalkableFloorAngle"),

@@ -216,7 +216,7 @@ fn scenarios_move_the_player() {
         let mut character = runner().character;
         character.movement.speed = 0.0;
         character.movement.friction = 0.0;
-        character.movement.gravity = 1.0;
+        character.movement.gravity = 980.0;
         scenario.player = Some(Sourced::unsourced(Player {
             character,
             weapons: Vec::new(),

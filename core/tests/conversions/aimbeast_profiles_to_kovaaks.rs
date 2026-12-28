@@ -1567,20 +1567,19 @@ const ON_SPAWN: [&str; 2] = ["ON SPAWN", "JUMP (IN AIR)"];
 /// A bot that gets another speed for each jump off the ground.
 const ON_JUMP: [&str; 2] = ["ON JUMP", "JUMP"];
 
-/// A bot that tries to jump again and again holds its key for an interval that is three
-/// times shorter, with a chance that leads to the same time between two jumps. A higher
-/// chance than that can have needs a bot that jumps at each landing while it holds its key, or
-/// only stands for several tries in the shortest time.
+/// A bot with jumps in the air has one less than Aimbeast counts, because that counts the one from the ground too. A higher chance than a
+/// key can have needs a bot that jumps at each landing while it holds its key. How often they jump is checked with the timers of both
+/// games (`feel/jumps.rs`).
 #[test]
 fn jumps_are_converted() {
     for ([timer, chance], count, expected) in [
-        ([3.0, 0.63], 1, ["1.0", "0.3", "0", "false"]),
-        ([0.3, 0.48], 4, ["0.1", "0.2", "3", "false"]),
-        ([0.5, 0.75], 1, ["0.166667", "0.5", "0", "false"]),
-        ([0.5, 0.8], 1, ["2.5", "0.8", "0", "true"]),
-        ([0.5, 0.9], 3, ["0.138889", "0.5", "2", "false"]),
-        ([0.05, 1.0], 1, ["0.05", "1.0", "0", "true"]),
-        ([0.05, 0.984_375], 1, ["0.005556", "0.5", "0", "false"]),
+        ([3.0, 0.63], 1, ["0", "false"]),
+        ([0.3, 0.48], 4, ["3", "false"]),
+        ([0.5, 0.75], 1, ["0", "false"]),
+        ([0.5, 0.8], 1, ["0", "true"]),
+        ([0.5, 0.9], 3, ["2", "false"]),
+        ([0.05, 1.0], 1, ["0", "true"]),
+        ([0.05, 0.984_375], 1, ["0", "false"]),
     ] {
         let pattern = [
             ("JumpTimer", number(timer)),
@@ -1590,11 +1589,9 @@ fn jumps_are_converted() {
         let new = convert_jumper(&[], &pattern);
         let found = new.get("Dodge", "Slow", "MinJumpTime");
         assert_eq!(new.get("Dodge", "Slow", "MaxJumpTime"), found);
-        assert_near(found, expected[0]);
-        assert_near(new.get("Dodge", "Slow", "JumpFrequency"), expected[1]);
         let mut body = vec![
-            ("AirJumpCount", expected[2]),
-            ("CanPogoJump", expected[3]),
+            ("AirJumpCount", expected[0]),
+            ("CanPogoJump", expected[1]),
             ("JumpVelocityMax", "230.0"),
             ("HasJetpack", "false"),
         ];
@@ -1638,105 +1635,33 @@ fn sure_jumps_are_converted() {
     }
 }
 
-/// A bot that soon swaps its movement profile tries to jump less often than its timer says,
-/// because that starts anew. It presses its key as often, also at each change of the profile,
-/// and never if the profile always ends before the first try. At a change, its key is up unless
-/// the other profile holds it. The last bot jumps at each landing while it holds its key. A bot that
-/// takes its profiles in order goes on with its interval at a change. If that is longer than the other
-/// profile, half of it or less is over at the next change.
+/// A bot that always swaps its movement profile before its first try never jumps, because each swap starts the timer anew. One that jumps
+/// at each try holds its key in turns.
 #[test]
-fn jumps_with_short_profiles_are_converted() {
-    let jumps = |timer, chance| {
-        vec![
-            ("CanJump?", flag(true)),
-            ("JumpTimer", number(timer)),
-            ("JumpChance", number(chance)),
-        ]
-    };
-    let convert_both = |slow, fast, [least, most]: [f32; 2], in_order| {
+fn profiles_that_end_before_a_try_never_jump() {
+    let convert_swapping = |timer, chance, in_order| {
         let bot = [
             ("GravityScale", number(1.0)),
             ("JumpVelocity", number(230.0)),
             ("CycleMovementProfiles?", flag(in_order)),
-            ("MovementProfileWeight01", number(1.0)),
-            ("MovementProfileWeight02", number(1.0)),
-            ("SwapProfileTimeMin", number(least)),
-            ("SwapProfileTimeMax", number(most)),
+            ("SwapProfileTimeMin", number(1.0)),
+            ("SwapProfileTimeMax", number(3.0)),
+        ];
+        let jumps = vec![
+            ("CanJump?", flag(true)),
+            ("JumpTimer", number(timer)),
+            ("JumpChance", number(chance)),
         ];
         let bot = change(moving(&["Slow", "Fast"]), &bot);
-        convert(
-            &[],
-            &[("A.bot", bot), ("Slow.lmp", slow), ("Fast.lmp", fast)],
-        )
+        let files = [("A.bot", bot), ("Slow.lmp", jumps), ("Fast.lmp", vec![])];
+        convert(&[], &files)
     };
-    let convert_swapping = |timer, chance, times, in_order| {
-        convert_both(jumps(timer, chance), vec![], times, in_order)
-    };
-    for (timer, chance, times, in_order, interval, expected) in [
-        (0.8, 0.48, [1.0, 3.0], false, 2.0 / 5.75, 0.194_776),
-        (0.4, 0.48, [1.0, 1.0], false, 1.0 / 5.75, 0.194_776),
-        (2.5, 0.48, [1.0, 3.0], false, 4.0, 0.169_587),
-        (2.8, 0.48, [1.0, 3.0], false, 8.0, 0.096),
-        (0.5, 0.9, [1.0, 1.0], false, 4.0, 1.8 / 2.3),
-        (0.8, 0.48, [1.0, 3.0], true, 2.0 / 5.5, 0.190_122),
-        (0.4, 0.48, [1.0, 1.0], true, 1.0 / 5.5, 0.190_122),
-        (2.5, 0.48, [1.0, 3.0], true, 3.0, 0.125_227),
-        (2.8, 0.48, [1.0, 3.0], true, 3.0, 0.048_794),
-        (0.5, 0.9, [1.0, 1.0], true, 1.5, 1.8 / 2.8),
-    ] {
-        let new = convert_swapping(timer, chance, times, in_order);
-        let expected = [
-            ("MinJumpTime", interval),
-            ("MaxJumpTime", interval),
-            ("JumpFrequency", expected),
-        ];
-        assert_numbers(&new, "Dodge", "Slow", &expected);
-    }
-    for (in_order, interval, turn) in [(false, 2.0 / 5.75, 0.8), (true, 2.0 / 6.0, 1.0)] {
-        let [slow, fast] = [0.8; 2].map(|timer| jumps(timer, 0.48));
-        let new = convert_both(slow, fast, [1.0, 3.0], in_order);
-        for name in ["Slow", "Fast"] {
-            let expected = [("JumpFrequency", 0.2), ("MinJumpTime", interval)];
-            assert_numbers(&new, "Dodge", name, &expected);
-        }
-        let new = convert_swapping(4.0, 0.48, [1.0, 3.0], in_order);
+    for in_order in [false, true] {
+        let new = convert_swapping(4.0, 0.48, in_order);
         assert_numbers(&new, "Dodge", "Slow", &[("JumpFrequency", 0.0)]);
-        let new = convert_swapping(1.0, 1.0, [1.0, 3.0], in_order);
+        let new = convert_swapping(1.0, 1.0, in_order);
         new.assert_profile("Dodge", "Slow", &[("AlterateJumpCrouchInput", "true")]);
-        assert_numbers(&new, "Dodge", "Slow", &[("ToggleUpDownMinTime", turn)]);
     }
-}
-
-/// A bot that first finishes its way keeps its directions for longer, but its time until the next
-/// try to jump starts anew at the swap. So it loses as many tries as one that does not finish.
-#[test]
-fn jumps_of_bots_that_finish_their_way_are_converted() {
-    let bot = [
-        ("GravityScale", number(1.0)),
-        ("JumpVelocity", number(230.0)),
-        ("SwapProfileTimeMin", number(1.0)),
-        ("SwapProfileTimeMax", number(3.0)),
-        ("FinishDodgeBeforeSwap?", flag(true)),
-    ];
-    let jumps = [
-        ("CanJump?", flag(true)),
-        ("JumpTimer", number(0.8)),
-        ("JumpChance", number(0.48)),
-    ];
-    let way = strafes([100.0, 100.0], [100.0, 100.0]);
-    let files = [
-        ("A.bot", change(moving(&["Slow", "Fast"]), &bot)),
-        ("Slow.lmp", change(way.clone(), &jumps)),
-        ("Fast.lmp", way),
-    ];
-    let new = convert(&[], &files);
-    let interval = 100.0 / 299.5;
-    let expected = [
-        ("MinJumpTime", interval),
-        ("MaxJumpTime", interval),
-        ("JumpFrequency", 0.199_778),
-    ];
-    assert_numbers(&new, "Dodge", "Slow", &expected);
 }
 
 /// Asserts that two numbers are almost the same.
@@ -2266,7 +2191,7 @@ fn falling_speeds_are_converted() {
     let gradually = Err("slows down gradually");
     for (limits, speed, drag, gravity, expected, result) in [
         (true, 360.0, 0.0, 1.0, "360.0", Ok(())),
-        (true, 360.0, 40.0, 1.0, "360.0", gradually),
+        (true, 360.0, 40.0, 1.0, "393.75", gradually),
         (true, 360.0, 40.0, 0.0, "360.0", Ok(())),
         (true, 0.0, 0.0, 1.0, "0.001", Ok(())),
         (false, 360.0, 40.0, 1.0, "0.0", Ok(())),

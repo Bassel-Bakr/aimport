@@ -9,7 +9,7 @@ use physics::PHYSICS;
 /// Lets a player hold the same keys for some seconds, and returns the player.
 fn walk(map: &Map, keys: Keys, time: f64, check: impl FnOnce(&Hero)) {
     let mut character = runner().character;
-    character.movement.gravity = 1.0;
+    character.movement.gravity = 980.0;
     character.movement.jump_speed = Range::new(500.0, 500.0);
     character.movement.keeps_jumping = true;
     character.movement.speed = 400.0;

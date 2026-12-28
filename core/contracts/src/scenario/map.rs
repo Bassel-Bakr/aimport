@@ -111,8 +111,8 @@ impl Effect {
             Self::Launch(launch) => Some(launch.way * launch.speed.mean()),
             Self::Throw(peak) => {
                 let way = *peak - middle;
-                let up = (2.0 * SCENARIO.map.gravity * gravity * way.z).sqrt();
-                let time = up / (SCENARIO.map.gravity * gravity);
+                let up = (2.0 * gravity * way.z).sqrt();
+                let time = up / gravity;
                 let level = if time > 0.0 { 1.0 / time } else { 0.0 };
                 let is_thrown = way.z >= 0.0 && gravity > 0.0;
                 is_thrown.then(|| Point::new(way.x * level, way.y * level, up))
