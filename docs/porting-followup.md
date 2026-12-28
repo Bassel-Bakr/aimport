@@ -246,8 +246,8 @@ The five keys in one table:
 `MapRangeClamped` returns its far end for a speed of 0 (`0x140a81540` in KovaaKs' copy of the engine), so
 `SpreadMoving` counts alone, although the player stands. KovaaKs takes the stationary tuple for such a
 player (`FUN_141237820`). So a new Aimbeast weapon gets the spread of standing in both keys then, and
-`SpreadMoving` is read as the spread of standing if `MovSpeed` is 0. Up to 14 installed scenarios have such a
-player and two different values.
+`SpreadMoving` is read as the spread of standing if `MovSpeed` is 0. 11 installed scenarios have such a player and
+two different values, such as e1se One Tap EASY, with 0 degrees for standing and 100 for moving.
 
 Correction to an earlier claim: the strength of Aimbeast's spread is no longer an estimate;
 the code above gives the exact formula (previous converter notes said "the strength of
@@ -1471,7 +1471,8 @@ flag of the weapon (+0x29c) and starts a timer with this time. The flag goes whe
 shot hits (`FUN_141229460`, `FUN_1412186c0`). Without the setting, the time is 0.25 s. While the flag is set, a shot
 only counts as an overshot (`FUN_14122f580`), so it lowers neither the accuracy nor `ScoreLossPerMiss`. With a time of
 0 the flag is never set. Aimbeast counts every miss. So a new KovaaKs file gets a time of 0, which plays the same, and
-to Aimbeast the report says that these misses count. That matters for 58 installed scenarios.
+to Aimbeast the report says that these misses count. That matters for 21 installed scenarios, in which misses change
+the score and the first weapon of the player is automatic.
 
 **Bullets [confirmed]** (`AB_C_Trainer.txt` L2443-2445, L2803-2805). Without `RefillAmmoOnHit?`, each hit
 puts `RefillAmmoOnHitAmount` bullets back, and each kill `RefillAmmoOnKillAmount` without

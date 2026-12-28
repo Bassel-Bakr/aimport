@@ -27,6 +27,7 @@ row in their report. It does not say how much of the difference you will notice.
 | `ScoreLossPerMiss` | Event for a miss with a points penalty | Close | Close | The score of Aimbeast never falls below 0. |
 | `ScoreLossPerReload` | `ScorePenaltyPerWeaponReload` | Close | Close | The score of Aimbeast never falls below 0. (6) |
 | `ScoreMultAccuracy` | Score multiplier `ACCURACY` | Same | Same | One multiplier of Aimbeast is a square root, so full accuracy takes both. |
+| `OvershotProtectionTimer` | – | Left out | Same | KovaaKs does not count the misses of an automatic weapon right after a kill, and Aimbeast counts all of them. New KovaaKs files count all of them too. (21) |
 | `ScoreMultDamageEfficiency`, `ScoreMultKillEfficiency` | Other score multipliers, `DivideByLifetime` | Left out | Left out | No setting in either direction. |
 | `ScorePerDistance`, `MBSEnable` | `ScoringSystem` for distance or movement | Close | Left out | Aimbeast only counts the time at full speed. The way back is not built. (27 for distance, 23 for strafes) |
 | `HeadshotOnly` | `OnlyHeadshot?` | Close | Close | One switch counts for all bots. Bots without a head take all hits. |
