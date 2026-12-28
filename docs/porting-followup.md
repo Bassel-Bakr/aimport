@@ -242,6 +242,13 @@ The five keys in one table:
 | `SpreadCrouch` | crouching hip-fire multiplier | multiplies Base when crouching and not ADS |
 | `SpreadADSCrouch` | crouching ADS multiplier | multiplies Base when crouching and `IsADSing?` |
 
+**A player who cannot walk [read in the code].** With a speed ceiling of 0, the range of step 3 is empty. Then
+`MapRangeClamped` returns its far end for a speed of 0 (`0x140a81540` in KovaaKs' copy of the engine), so
+`SpreadMoving` counts alone, although the player stands. KovaaKs takes the stationary tuple for such a
+player (`FUN_141237820`). So a new Aimbeast weapon gets the spread of standing in both keys then, and
+`SpreadMoving` is read as the spread of standing if `MovSpeed` is 0. Up to 14 installed scenarios have such a
+player and two different values.
+
 Correction to an earlier claim: the strength of Aimbeast's spread is no longer an estimate;
 the code above gives the exact formula (previous converter notes said "the strength of
 the spread is an estimate").

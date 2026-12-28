@@ -17,7 +17,8 @@ const CHARACTER_LOSSES: Losses = &[("the player's leaps are not converted yet", 
 /// Reason for a recording that cannot move the player.
 const NO_STEPS: &str = "it has too few steps to move the player, or it cannot be read";
 
-/// Reads the player with the weapon, as the files have them.
+/// Reads the player with the weapon, as the files have them. The shots of one without a speed always have the
+/// spread for moving (docs/porting-followup.md, C-003).
 pub(crate) fn read(name: &str, stances: Stances, files: &mut Files) -> Sourced<Player> {
     let profile = files.load(&CHARACTER, &CHARACTER_RECORDS, name);
     let mut caveats = profile.losses(CHARACTER_LOSSES);
@@ -32,10 +33,13 @@ pub(crate) fn read(name: &str, stances: Stances, files: &mut Files) -> Sourced<P
         crouches: stances.crouches && possession.is_none(),
         ..stances
     };
-    let weapon = profile.text("Weapon");
+    let mut weapon = weapon::read::read(&profile.text("Weapon"), stances, files);
+    if profile.number("MovSpeed") == 0.0 {
+        weapon.value.spread.standing = weapon.value.spread.moving;
+    }
     let player = Player {
         character: character(name, &profile),
-        weapons: vec![weapon::read::read(&weapon, stances, files)],
+        weapons: vec![weapon],
         clear_view: None,
         possession,
     };

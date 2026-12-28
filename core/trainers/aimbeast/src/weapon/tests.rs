@@ -1,12 +1,18 @@
 //! Compares what weapons do with recordings of the game.
 
+use crate::AIMBEAST;
 use crate::common::engine::pull;
 use crate::file::format::{StructArray, Tag, Value};
 use crate::file::parts::{NamedValue, number, text};
-use crate::file::schema::WEAPON;
-use crate::recorded::{Records, both, read_bot, read_player, read_weapon};
-use crate::weapon::read::split_knockback;
-use contracts::scenario::profiles::{Magazine, Slowdown, Weapon};
+use crate::file::presets::WEAPON_RECORDS;
+use crate::file::schema::{CHARACTER, WEAPON};
+use crate::read::player;
+use crate::recorded::{
+    NAME, Records, both, file, moving, read_bot, read_player, read_weapon, scenario, with_files,
+    written,
+};
+use crate::weapon::read::{Stances, split_knockback};
+use contracts::scenario::profiles::{Magazine, Slowdown, Spread, Weapon};
 use geometry::space::Point;
 use support::recorded::{Finding, Row, Table, compare, compare_equal, compare_within, drawn};
 
@@ -257,6 +263,48 @@ fn shots_have_the_same_spread() {
         };
         compare(&[found], &[row.number("half angle in degrees")])
     });
+}
+
+/// Returns the spread of the game for a player with this speed, whose fastest one is `ceiling`. An empty range gives
+/// its far end, as in `MapRangeClamped`.
+fn spread_at(speed: f64, ceiling: f64, [standing, moving]: [f64; 2]) -> f64 {
+    let part = if ceiling == 0.0 {
+        f64::from(speed >= ceiling)
+    } else {
+        (speed / ceiling).clamp(0.0, 1.0)
+    };
+    standing + (moving - standing) * part
+}
+
+/// A player who cannot walk gets the spread of standing from a new file, and is read with the one that the game takes.
+#[test]
+fn still_players_have_one_spread() {
+    let keys = ["Spread", "SpreadMoving"];
+    let mut weapon = read_weapon(Vec::new()).value;
+    let factor = AIMBEAST.weapon_write.spread_per_degree;
+    weapon.spread = Spread {
+        standing: 1.0,
+        moving: 3.0,
+    };
+    let bot = read_bot(moving(), Vec::new()).value;
+    let mut scenario = scenario(bot, weapon);
+    let player = scenario.player.as_mut().expect("there is a player");
+    player.value.character.movement.speed = 0.0;
+    let new = written(&scenario, &WEAPON, &WEAPON_RECORDS);
+    let spreads = keys.map(|key| new.number(key) / factor);
+    assert_eq!(spread_at(0.0, 0.0, spreads), 1.0);
+    let character = vec![("Weapon", text(NAME)), ("MovSpeed", number(0.0))];
+    let records = vec![(keys[0], number(factor)), (keys[1], number(3.0 * factor))];
+    let stances = Stances {
+        aims: false,
+        crouches: false,
+    };
+    let found = with_files(
+        &[file(&CHARACTER, character), file(&WEAPON, records)],
+        |files| player::read(NAME, stances, files),
+    );
+    let found = found.value.weapons[0].value.spread.standing;
+    assert_eq!(found, spread_at(0.0, 0.0, [1.0, 3.0]));
 }
 
 /// A shot turns the view as far, and the turn goes back or stays.

@@ -68,7 +68,7 @@ fn write_weapon(
     report: &mut Report,
 ) -> Result<String, Box<dyn Error>> {
     let mut reasons = Vec::new();
-    let mut changes = weapon::write::records(&weapon.value, &mut reasons);
+    let mut changes = weapon::write::records(&held(scenario, &weapon.value), &mut reasons);
     changes.extend(knockback::records(
         &weapon.value,
         scenario,
@@ -80,6 +80,17 @@ fn write_weapon(
     let target = format!("{name}.{}", WEAPON.extension);
     report.add_value(weapon, Some(target), &reasons);
     Ok(name)
+}
+
+/// Returns the weapon as the player of a scenario holds it. The shots of one who cannot walk always have the
+/// spread for moving in Aimbeast, so that becomes the one for standing (docs/porting-followup.md, C-003).
+fn held(scenario: &Scenario, weapon: &Weapon) -> Weapon {
+    let mut weapon = weapon.clone();
+    let player = scenario.player.as_ref();
+    if player.is_some_and(|player| is_still(&player.value)) {
+        weapon.spread.moving = weapon.spread.standing;
+    }
+    weapon
 }
 
 /// Writes the recording that moves the player, and returns the records of the character for it.
