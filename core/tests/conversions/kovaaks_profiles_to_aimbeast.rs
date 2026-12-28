@@ -110,6 +110,16 @@ impl Files {
         }
     }
 
+    /// Asserts that a record of a file is close to a number.
+    #[track_caller]
+    fn assert_near(&self, name: &str, key: &str, expected: f32, limit: f32) {
+        let mut records = self.part(name).records.iter();
+        let record = records.find(|record| record.name.to_string() == key);
+        let found = &record.expect("the record is there").value;
+        let is_near = matches!(found, Value::Float(found) if (found - expected).abs() <= limit);
+        assert!(is_near, "{key} is {found:?}, not {expected}");
+    }
+
     /// Asserts that a section has one entry, with this outcome and a reason with
     /// a text.
     #[track_caller]
@@ -1878,7 +1888,7 @@ fn flight_has_the_acceleration_of_the_game() {
 fn flight_is_converted() {
     let body = "IsFlyer=true\nFlightVelocityUp=300\nFlightVelocityDown=400\n\
                 FlightAccelUp=1000\nFlightAccelDown=2000\nBrakingDeceleration=3000\n\
-                AerialFriction=1";
+                AerialFriction=1\nGravity=0";
     let flyer = with(PROFILES, "Body", body);
     let files = convert("", &flyer);
     let level = [
@@ -2172,8 +2182,8 @@ fn useless_jetpacks_are_left_out() {
     }
 }
 
-/// The jetpack of a bot that nothing kills is on for half of the time at most if one second of it needs as much fuel as
-/// comes back in another. Other bots die before that matters, and fuel that lasts for half of a run is enough.
+/// The jetpack of a bot that nothing kills is on for as long as its fuel lasts in the game, which 150 runs of 0x14106c440 (3.9.16) with 480
+/// frames per second give. Other bots die before that matters.
 #[test]
 fn fuel_limits_jetpacks() {
     let body = "HasJetpack=true\nJetpackFuelIncPerSec=1";
@@ -2181,15 +2191,15 @@ fn fuel_limits_jetpacks() {
     let much = "JetpackFuelRegensInAir=true\nJetpackFullFuelTime=10";
     let on_ground = "JetpackFuelRegensInAir=false\nJetpackFullFuelTime=5";
     for (lives, fuel, chance) in [
-        (true, in_air, 0.5),
+        (true, in_air, 0.387),
         (false, in_air, 0.65),
-        (true, much, 0.65),
+        (true, much, 0.48),
         (true, on_ground, 0.65),
     ] {
         let top = format!("InvincibleBots={lives}\nTimelimit=60");
         let body = with(PROFILES, "Body", &format!("{body}\n{fuel}"));
         let files = convert(&top, &with(&body, "Dodge", "JumpFrequency=0.65"));
-        files.assert_records("Box - A.bot", &[("JetpackActivationChance", float(chance))]);
+        files.assert_near("Box - A.bot", "JetpackActivationChance", chance, 0.01);
         let reasons = reasons(&files, "[Character Profile] Body");
         assert_eq!(
             reasons.contains("on less often"),
