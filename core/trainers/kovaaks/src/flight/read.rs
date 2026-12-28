@@ -9,7 +9,7 @@
 mod tests;
 
 use crate::KOVAAKS;
-use crate::common::ability::{hurts, is_along, is_used, step};
+use crate::common::ability::{UNSEEN, hurts, is_along, is_used, needs_sight, step};
 use crate::common::charges::Charges;
 use crate::common::explosion::{damage, own_damage};
 use crate::common::fuse::AT_ONCE;
@@ -199,6 +199,10 @@ pub(crate) fn read(
     if means.moves.is_empty() || character.invincible || !glides || !is_sure {
         return None;
     }
+    let is_blind = means
+        .moves
+        .iter()
+        .any(|ability| needs_sight(&ability.value, bot));
     let (flight, has_steps) = play(&means, step(bot), character, line)?;
     let weapon = means.weapon.filter(|_| flight.shoots);
     let guns = means.guns.into_iter().flatten();
@@ -207,7 +211,10 @@ pub(crate) fn read(
     Some(Sourced {
         value: flight,
         sources: parts.flat_map(|part| part.sources).collect(),
-        caveats: Vec::from_iter(has_steps.then_some(AT_ONCE)),
+        caveats: [(has_steps, AT_ONCE), (is_blind, UNSEEN)]
+            .into_iter()
+            .filter_map(|(is_lost, caveat)| is_lost.then_some(caveat))
+            .collect(),
     })
 }
 

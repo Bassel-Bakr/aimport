@@ -1660,7 +1660,12 @@ that it had before. The simulation gave it that until 2026-12-28, and let every 
 have a speed left, and in 51 a bot that falls has a dash without gravity.
 
 In combat, which is as long as it has a living target, a bot only uses an ability while nothing is between it and the target (`FUN_1412452b0`), whatever its other
-limits are. A bot of Aimbeast does not ask for that, so the report says so for each ability with `AIUseInCombat` that is converted.
+limits are. A bot of Aimbeast does not ask for that, so the report says so for each ability with `AIUseInCombat` that is converted, also for one that shoots a weapon at the bot itself (C-043). A bot with
+`NoAiming` has no target by itself, so nothing is said for it.
+
+Two more times of 0 stop a timer [read]. An ability with `AIReuseTimer=0` is only tried once in a life. AimPort plays that for the abilities that end the life of a bot, and leaves such a dash, push or
+sprint out, which the report says. With `UseAbilityFreqMinTime` and `UseAbilityFreqMaxTime` at 0, a bot draws only once whether it wants to use its abilities (`FUN_1411daf70`). The conversion lets it draw at
+each try, and the report says so. No installed scenario has either.
 
 **Aimbeast [confirmed]** (`AB_M_BOT.txt` L3374-3507). `Blink ATimer` starts when the bot appears and
 again after each `BlinkInterval`, or a random time up to `BlinkIntervalMax` with

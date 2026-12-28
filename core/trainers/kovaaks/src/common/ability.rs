@@ -13,12 +13,15 @@ use contracts::scenario::profiles::{Heading, Range};
 use support::settings::Settings;
 
 /// Reason for the limits of an ability.
-pub(crate) const NO_LIMITS: &str =
-    "its limits for the distance, the angle and the health do not count";
+const NO_LIMITS: &str = "its limits for the distance, the angle and the health do not count";
 
 /// Reason for an ability that needs a free line to the player.
 pub(crate) const UNSEEN: &str =
     "it also uses its abilities while something hides the player from it";
+
+/// Reason for a bot that decides once in its life whether it uses its abilities.
+const UNDECIDED: &str =
+    "it decides anew at each try whether it uses its abilities, not once for its whole life";
 
 /// How a player shoots who holds the button.
 #[derive(Debug, Clone, Copy)]
@@ -54,9 +57,35 @@ pub(crate) fn is_limited(ability: &Settings) -> bool {
 }
 
 /// Tells whether a bot only tries an ability while nothing is between it and the living player. That counts for each one that it
-/// has in combat (docs/porting-followup.md, C-031).
-pub(crate) fn needs_sight(ability: &Settings) -> bool {
-    ability.flag("AIUseInCombat")
+/// has in combat (docs/porting-followup.md, C-031). A bot that does not aim has no target by itself, so it is out of combat.
+pub(crate) fn needs_sight(ability: &Settings, bot: &Settings) -> bool {
+    ability.flag("AIUseInCombat") && !bot.flag("NoAiming")
+}
+
+/// Tells whether a bot tries an ability only once in its life, because the timer that lets it try again ignores a time of 0
+/// (docs/porting-followup.md, C-031).
+pub(crate) fn is_tried_once(ability: &Settings) -> bool {
+    ability
+        .number("AIReuseTimer")
+        .is_some_and(|time| time <= 0.0)
+}
+
+/// Tells whether a bot decides only once whether it wants to use its abilities, because the timer for the next time ignores a
+/// time of 0.
+fn decides_once(bot: &Settings) -> bool {
+    let draw = ["UseAbilityFreqMinTime", "UseAbilityFreqMaxTime"].map(|key| bot.signed(key));
+    bot.signed("UseAbilityFrequency") < 1.0 && draw.iter().all(|time| *time <= 0.0)
+}
+
+/// Returns what is lost of the time at which a bot tries an ability.
+pub(crate) fn lost_tries(ability: &Settings, bot: &Settings) -> impl Iterator<Item = &'static str> {
+    let losses = [
+        (is_limited(ability), NO_LIMITS),
+        (needs_sight(ability, bot), UNSEEN),
+        (decides_once(bot), UNDECIDED),
+    ];
+    let losses = losses.into_iter().filter(|(is_lost, _)| *is_lost);
+    losses.map(|(_, caveat)| caveat)
 }
 
 /// Tells whether hits make a bot use an ability. Without any delay they do not, because the timer of the game ignores a

@@ -10,9 +10,7 @@
 mod tests;
 
 use crate::KOVAAKS;
-use crate::common::ability::{
-    NO_LIMITS, UNSEEN, hurts, is_limited, is_used, needs_sight, pause, step,
-};
+use crate::common::ability::{hurts, is_tried_once, is_used, lost_tries, pause, step};
 use crate::common::charges::Charges;
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{Character, Movement};
@@ -27,6 +25,9 @@ const HITS: &str = "hits do not make it sprint";
 
 /// Reason for a bot whose sprints do not work ahead and sideways at once.
 const SLANTED: &str = "its sprints also make it faster ahead and sideways at once";
+
+/// Reason for a sprint that a bot only tries once in its life.
+const ONCE: &str = "it does not sprint once after it appears";
 
 /// Keys that allow a sprint sideways, back and sideways at once, and back.
 const SIDES: [&str; 3] = ["90DegreeSprint", "135DegreeSprint", "180DegreeSprint"];
@@ -57,7 +58,7 @@ pub(crate) fn apply(
         } else {
             "AIUseOnGround"
         };
-        is_used(ability, bot) && ability.flag(key)
+        is_used(ability, bot) && ability.flag(key) && !is_tried_once(ability)
     };
     let used = abilities.iter().map(|ability| &ability.value);
     let used: Vec<_> = used.filter(|it| works(it)).collect();
@@ -68,6 +69,8 @@ pub(crate) fn apply(
         result = result.with(ability);
         let settings = &ability.value;
         if !works(settings) {
+            let is_once = is_tried_once(settings) && is_used(settings, bot);
+            result = caveat_if(result, is_once, ONCE);
             result = caveat_if(result, hurts(settings) && !character.invincible, HITS);
             continue;
         }
@@ -81,8 +84,8 @@ pub(crate) fn apply(
         result = caveat_if(result, is_slanted, SLANTED);
         let more = hurts(settings) && spell.share < 1.0 && !character.invincible;
         result = caveat_if(result, more, HITS);
-        result = caveat_if(result, is_limited(settings), NO_LIMITS);
-        result = caveat_if(result, needs_sight(settings), UNSEEN);
+        result = lost_tries(settings, bot)
+            .fold(result, |result, caveat| caveat_if(result, true, caveat));
     }
     if gains != Gains::default() {
         change(&mut character.movement, gains);

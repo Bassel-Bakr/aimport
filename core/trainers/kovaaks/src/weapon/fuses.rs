@@ -7,7 +7,9 @@
 //! (docs/porting-followup.md, C-048).
 
 use crate::KOVAAKS;
-use crate::common::ability::{hurts, is_limited, is_used, pause, step, wait};
+use crate::common::ability::{
+    hurts, is_limited, is_tried_once, is_used, lost_tries, pause, step, wait,
+};
 use crate::common::charges::Charges;
 use crate::common::explosion::{damage, own_damage};
 use crate::common::fuse::{AT_ONCE, Fuse};
@@ -70,10 +72,12 @@ pub(crate) fn read(
         return None;
     }
     let (fuse, has_steps) = burn(&ability.value, &weapon.value, bot, character.health)?;
+    let lost = lost_tries(&ability.value, bot);
+    let caveats = has_steps.then_some(AT_ONCE).into_iter().chain(lost);
     Some(Sourced {
         value: fuse,
+        caveats: caveats.collect(),
         sources: [ability.sources, weapon.sources].concat(),
-        caveats: Vec::from_iter(has_steps.then_some(AT_ONCE)),
     })
 }
 
@@ -93,6 +97,8 @@ pub(crate) fn drain(
     let is_steady = bot.signed("UseAbilityFrequency") >= 1.0;
     let ends = if is_steady {
         steady_uses(&ability.value, bot, count)
+    } else if count > 1 && is_tried_once(&ability.value) {
+        Vec::new()
     } else {
         mean_uses(&ability.value, bot, count)
     };
@@ -100,7 +106,8 @@ pub(crate) fn drain(
     let caveats = [(has_steps, AT_ONCE), (!is_steady, MEAN_LIFE)];
     let caveats = caveats
         .into_iter()
-        .filter_map(|(is_lost, it)| is_lost.then_some(it));
+        .filter_map(|(is_lost, it)| is_lost.then_some(it))
+        .chain(lost_tries(&ability.value, bot));
     Some(Sourced {
         value: fuse,
         sources: ability.sources.clone(),

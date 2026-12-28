@@ -6,8 +6,7 @@
 mod tests;
 
 use crate::common::ability::{
-    NO_LIMITS, UNSEEN, heading, hurts, is_along, is_limited, is_used, needs_sight, pause, step,
-    tries_after, wait,
+    heading, hurts, is_along, is_tried_once, is_used, lost_tries, pause, step, tries_after, wait,
 };
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{Along, Boost, Bot, Heading, Movement, Range};
@@ -33,6 +32,7 @@ fn is_boost(ability: &Settings, bot: &Settings) -> bool {
         && number("UpVelocity") > 0.0
         && ability.flag("AIUseOnGround")
         && is_used(ability, bot)
+        && !is_tried_once(ability)
 }
 
 /// Tells whether an ability adds to the level speed.
@@ -76,13 +76,13 @@ pub(crate) fn read(
     let losses = [
         (found.count() > 1, ONLY_ONE),
         (has_extra_charges(ability, boost), EXTRA),
-        (is_limited(ability), NO_LIMITS),
-        (needs_sight(ability), UNSEEN),
         (hurts(ability) && !bot.character.invincible, REACTS),
     ];
     let losses = losses.into_iter().filter(|(is_lost, _)| *is_lost);
     let sourced = Sourced::unsourced(boost).with(best);
-    Some(losses.fold(sourced, |boost, (_, caveat)| boost.caveat(caveat)))
+    let losses = losses.map(|(_, caveat)| caveat);
+    let losses = losses.chain(lost_tries(ability, settings));
+    Some(losses.fold(sourced, Sourced::caveat))
 }
 
 /// Reads where a push leads besides up.

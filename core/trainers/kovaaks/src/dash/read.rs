@@ -8,7 +8,7 @@
 
 use crate::KOVAAKS;
 use crate::common::ability::{
-    NO_LIMITS, Stream, UNSEEN, heading, hurts, is_along, is_limited, is_used, needs_sight, pause,
+    Stream, heading, hurts, is_along, is_tried_once, is_used, lost_tries, pause,
 };
 use crate::dash::drifts::is_drift;
 use crate::dash::hurts::chance;
@@ -43,7 +43,7 @@ fn is_dash(ability: &Settings, bot: &Settings) -> bool {
     let works = ["AIUseOnGround", "AIUseInAir"]
         .iter()
         .any(|key| ability.flag(key));
-    moves && works && is_used(ability, bot)
+    moves && works && is_used(ability, bot) && !is_tried_once(ability)
 }
 
 /// Tells whether a bot only uses an ability when a hit hurts it, and whether that moves it for some
@@ -110,7 +110,9 @@ pub(crate) fn read(
     }
     let pace = |dash: &Dash| dash.way / dash.pause.mean();
     let best = choose(dashes, pace)?;
-    Some(caveats(best, bot))
+    let lost: Vec<_> = lost_tries(&best.0.value, settings).collect();
+    let dash = caveats(best, bot);
+    Some(lost.into_iter().fold(dash, Sourced::caveat))
 }
 
 /// Reads the dash of a bot with these settings that only hits make. Of several, it is the longest
@@ -201,7 +203,7 @@ fn motion_losses(ability: &Settings, dash: Dash) -> [(bool, &'static str); 2] {
 }
 
 /// Says what the neutral scenario cannot have of the tries of a bot to dash.
-fn try_losses(ability: &Settings, bot: &Bot) -> [(bool, &'static str); 6] {
+fn try_losses(ability: &Settings, bot: &Bot) -> [(bool, &'static str); 4] {
     let [ground, air] = states(bot).map(|(key, is_there)| is_there && !ability.flag(key));
     [
         (ground, "it also dashes on the ground"),
@@ -210,8 +212,6 @@ fn try_losses(ability: &Settings, bot: &Bot) -> [(bool, &'static str); 6] {
             ability.number("ChargesOnSpawn").unwrap_or_default() > 1.0,
             "it has no extra dashes at the start",
         ),
-        (is_limited(ability), NO_LIMITS),
-        (needs_sight(ability), UNSEEN),
         (
             hurts(ability) && !bot.character.invincible,
             "hits do not make it dash",
