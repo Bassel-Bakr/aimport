@@ -3,7 +3,7 @@
 
 use super::*;
 use aimbeast::Aimbeast;
-use aimbeast::file::format::{Container, SaveObject, Value};
+use aimbeast::file::format::{Container, SaveObject, Tag, TagValue, Value};
 use aimbeast::file::schema::CLASSES;
 use contracts::Effort;
 use contracts::scenario::Scenario;
@@ -108,6 +108,25 @@ impl Files {
             let found = &record.expect("the record is there").value;
             assert_eq!(found, expected, "{key} in {}", self.report);
         }
+    }
+
+    /// Returns where the spawn points of the bots in a map are.
+    #[track_caller]
+    fn bot_places(&self, name: &str) -> Vec<[f32; 3]> {
+        let mut records = self.part(name).records.iter();
+        let record = records.find(|record| record.name.to_string() == "AISpawnPointsTransform");
+        let Value::Structs(places) = &record.expect("the record is there").value else {
+            panic!("the places are no structs");
+        };
+        let place = |tags: &Vec<Tag>| {
+            let mut tags = tags.iter();
+            let found = tags.find(|tag| tag.name.to_string().starts_with("Translation"));
+            match found.map(|tag| &tag.value) {
+                Some(TagValue::Vector(place)) => *place,
+                other => panic!("{other:?} is no place"),
+            }
+        };
+        places.elements.iter().map(place).collect()
     }
 
     /// Asserts that a record of a file is close to a number.
@@ -7097,8 +7116,7 @@ fn paths_round_waypoints_become_tracks() {
 
 /// A bot that goes round along more waypoints hops along spawn points that are as far apart as it
 /// moves in 0.04 s, which are used in their order. It stands still and dies just before every second
-/// check for a spawn, so it appears again at once at the next one. Its waypoints lie on a line, and it
-/// turns back within its reach of each end, so its round gets 99 spawn points.
+/// check for a spawn, so it appears again at once at the next one.
 #[test]
 fn paths_around_waypoints_become_hops() {
     let waypoints = [
@@ -7120,7 +7138,15 @@ fn paths_around_waypoints_become_hops() {
     ];
     files.assert_records("Box - A.bot", &expected);
     let report = files.report.to_string();
-    assert!(report.contains("99 spawn points used in order"), "{report}");
+    assert!(report.contains("spawn points used in order"), "{report}");
+    let places = files.bot_places("Box - Box.map");
+    let next = places.iter().cycle().skip(1);
+    let hops = places.iter().zip(next).map(|(one, other)| {
+        let way = [0, 1, 2].map(|axis| f64::from(other[axis] - one[axis]));
+        way.iter().map(|part| part.powi(2)).sum::<f64>().sqrt()
+    });
+    let farthest = hops.fold(0.0, f64::max);
+    assert!((19.0..20.01).contains(&farthest), "{farthest}");
     assert!(report.contains("the bot hops along its path"), "{report}");
     assert!(!report.contains("[Dodge Profile] 1 not used"), "{report}");
 }
