@@ -660,6 +660,34 @@ fn bots_share_the_slots() {
     }
 }
 
+/// Bots that each appear once in a round become a rotation without repeats, whatever their weights and their
+/// order say (`AI_Spawner_Manager`, offsets 1510 to 2740).
+#[test]
+fn rounds_become_a_rotation() {
+    let bots = ["A", "B", "A"].map(|name| name.into());
+    let (document, report) = convert(&[
+        ("Bots", Value::Strs(bots.to_vec())),
+        ("BotsWeight", Value::Floats(vec![1.0, 0.0, 2.0])),
+        ("BotNumber", Value::Int(2)),
+        ("SpawnInOrderBots?", Value::Bool(true)),
+        ("CycleBotProfiles?", Value::Bool(true)),
+        ("OnBotCycleFinished", text("RESET CYCLE")),
+    ]);
+    assert_eq!(value(&document, "AddedBots"), "Bots.rot;Bots.rot");
+    let mut sections = document.sections.iter();
+    let rotation = sections.find(|section| section.name == "Bot Rotation Profile");
+    let lines = rotation.expect("there is a rotation").lines.iter();
+    let lines = lines.map(ToString::to_string).collect::<Vec<_>>().join(" ");
+    let expected =
+        "ProfileNames=A;B;A ProfileWeights=1.0;1.0;1.0 Randomized=true AllowRepeatEntries=false";
+    assert!(lines.contains(expected), "{lines}");
+    let report = report.to_string();
+    assert!(
+        report.contains("goes through all bots by itself"),
+        "{report}"
+    );
+}
+
 /// An absurd number of bots does not make an absurd file.
 #[test]
 fn the_number_of_bots_is_limited() {

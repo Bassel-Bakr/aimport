@@ -16,6 +16,20 @@ const DELAY: [&str; 3] = [
     "SkipFirstSpawnDelay?",
 ];
 
+/// Records that let each bot appear once before one comes back, and what happens after such a round.
+const ROUNDS: [&str; 2] = ["CycleBotProfiles?", "OnBotCycleFinished"];
+
+/// Reason for a run that ends with the first round.
+const ENDS: &str =
+    "the run ends in Aimbeast once each bot has appeared, but here a new round begins";
+
+/// Record that leaves the choice of the next bot to events.
+const BY_EVENTS: &str = "Cycle Bot Profiles Only with Events?";
+
+/// Reason for bots that only an event changes.
+const EVENTS: &str =
+    "only events choose the next bot in Aimbeast, but here each bot that appears is the next one";
+
 /// Reason for bots that come back together.
 const ALL_AT_ONCE: &str = "Aimbeast waits until few bots are left and then brings back all of them at once, but \
                            here each one comes back by itself";
@@ -39,11 +53,7 @@ impl Source<'_> {
         let count = self.settings.number("BotNumber");
         let count = count.ok_or(MissingKey("BotNumber"))?;
         let count = threshold(&self.settings).map_or(count, |most| count.min(most));
-        let order = if in_turn(&self.settings) {
-            Order::InTurn
-        } else {
-            Order::Random
-        };
+        let order = order(&self.settings);
         let bots = Bots {
             count: count as i32,
             kinds: Vec::new(),
@@ -67,9 +77,30 @@ impl Source<'_> {
         if self.settings.flag(THRESHOLD[0]) {
             keys.extend(THRESHOLD);
         }
+        if order == Order::Rounds {
+            keys.extend(ROUNDS);
+        }
+        let by_events = order != Order::Rounds
+            && [BY_EVENTS, "Enable Events?"]
+                .iter()
+                .all(|key| self.settings.flag(key));
+        if by_events {
+            keys.push(BY_EVENTS);
+        }
         let mut bots = self.settings.sourced(bots, &keys);
         if self.settings.flag(THRESHOLD[0]) && spawns_at_once(&self.settings) {
             bots = bots.caveat(ALL_AT_ONCE);
+        }
+        if order == Order::Rounds
+            && self
+                .settings
+                .text(ROUNDS[1])
+                .eq_ignore_ascii_case("END SESSION")
+        {
+            bots = bots.caveat(ENDS);
+        }
+        if by_events && names.len() > 1 {
+            bots = bots.caveat(EVENTS);
         }
         if names.len() > AIMBEAST.read_list.most_bots {
             bots = bots.caveat("AimPort reads at most 1000 bots");
@@ -91,9 +122,9 @@ impl Source<'_> {
 
     /// Returns the bots in the list that appear, with their weights and the
     /// numbers of their spawn points. Without usable weights it is always the
-    /// first one.
+    /// first one. The game ignores the weights in turns and in rounds.
     pub(crate) fn entries(&self) -> Vec<Entry> {
-        let in_turn = in_turn(&self.settings);
+        let is_listed = order(&self.settings) != Order::Random;
         let weights: &[f32] = match self.value("BotsWeight") {
             Some(Value::Floats(weights)) if weights.len() > 1 => weights,
             _ => &[],
@@ -109,7 +140,7 @@ impl Source<'_> {
             .enumerate();
         let entries = names.map(|(index, name)| Entry {
             name,
-            weight: if in_turn {
+            weight: if is_listed {
                 1.0
             } else {
                 f64::from(weights.get(index).copied().unwrap_or_default())
@@ -124,7 +155,7 @@ impl Source<'_> {
             entries.truncate(1);
             entries.iter_mut().for_each(|entry| entry.weight = 1.0);
         }
-        if in_turn {
+        if is_listed {
             entries
         } else {
             without_repeats(entries)
@@ -132,9 +163,16 @@ impl Source<'_> {
     }
 }
 
-/// Tells whether the bots appear in their order.
-fn in_turn(settings: &Settings) -> bool {
-    settings.flag("SpawnInOrderBots?")
+/// Returns what decides which bot appears next. Rounds come before turns, as in the game
+/// (docs/porting-followup.md, C-080).
+fn order(settings: &Settings) -> Order {
+    if settings.flag(ROUNDS[0]) {
+        Order::Rounds
+    } else if settings.flag("SpawnInOrderBots?") {
+        Order::InTurn
+    } else {
+        Order::Random
+    }
 }
 
 /// Adds up the weights of entries for the same bot and spawn points.

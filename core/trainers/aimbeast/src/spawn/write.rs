@@ -7,6 +7,7 @@ use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, text};
 use crate::spawn::points::{Blocked, Points};
 use crate::spawn::waves;
+use contracts::scenario::Order;
 use contracts::scenario::map::Spawn;
 use contracts::scenario::profiles::Range;
 use geometry::space::Point;
@@ -51,10 +52,11 @@ pub(crate) fn marker(kind: &'static str, spawn: &Spawn) -> Block {
 
 /// Builds the records about spawning. The delay does not count for the first
 /// bot. Spawn points near the bots are blocked each time that a bot appears. All bots may appear
-/// together, or in their order.
+/// together. They follow the order, for which the game has a list and rounds (docs/porting-followup.md, C-080).
 pub(crate) fn records(
     delay: Option<Range>,
-    [together, in_turn]: [bool; 2],
+    together: bool,
+    order: Order,
     points: &Blocked,
 ) -> Vec<NamedValue> {
     let is_delayed = Value::Bool(delay.is_some());
@@ -75,8 +77,8 @@ pub(crate) fn records(
         waits,
         ("Spawn Bots Threshold", Value::Float(0.0)),
         ("SpawnInOrderID?", Value::Bool(false)),
-        ("SpawnInOrderBots?", Value::Bool(in_turn)),
-        ("CycleBotProfiles?", Value::Bool(false)),
+        ("SpawnInOrderBots?", Value::Bool(order == Order::InTurn)),
+        ("CycleBotProfiles?", Value::Bool(order == Order::Rounds)),
         ("OnBotCycleFinished", text("RESET CYCLE")),
         ("DisableSpawnOverlapProtection?", Value::Bool(false)),
         ("SpawnOverlapProtectionDurationType", text("TIME")),

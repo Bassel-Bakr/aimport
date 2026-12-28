@@ -4268,8 +4268,36 @@ conversion.
 slot of KovaaKs goes through a list of its own, so the converter writes two lists, with every second target in each. The
 reader took several lists for a random choice. Now lists of the same length become one list again: the first bot of
 each, then the second of each, and so on. This is only the same as long as the bots of all slots live equally long, and
-the report says so. Lists that choose at random, have weights that differ, or have different lengths still count as a
-random choice.
+the report says so. Lists that choose at random or have different lengths still count as a random choice.
+
+**Rotations of KovaaKs [confirmed in the code of 3.9.16]** (`FUN_14102ad60`, which runs at each spawn, with the rotation of the slot at
+bot+0x488). Each slot has its own state.
+
+| `Randomized` | `AllowRepeatEntries` | Next bot |
+|---|---|---|
+| false | no effect | the next entry of `ProfileNames`, from the first one on (`FUN_141032a70`). The weights are never read |
+| true | true | any entry by its weight (`FUN_1410a63e0`) |
+| true | false | an entry by its weight among those that are left in the round. Its weight becomes 0 in a copy of the list (bot+0x4e0), and the copy is filled again once nothing is left |
+
+So without repeats, each entry comes exactly once in a round, also one with a small weight, which only tends to come later. The same
+bot can only come twice in a row at the end of a round, or if the list has it twice. Both values are true in a new
+rotation (`FUN_140d083e0`). Which value a file without them gets was not read. No installed file lacks `Randomized`.
+
+**Rounds of Aimbeast [read in the code]** (`AI_Spawner_Manager`, offsets 1510 to 3080 and 3765 to 3829). `CycleBotProfiles?` comes before
+`SpawnInOrderBots?`. It draws any bot of the list that is left, each one alike, and takes it out once it has appeared. An empty list is
+filled again with `RESET CYCLE`, and ends the run with `END SESSION`. There is one list for all bots of a scenario.
+
+**Conversion.** The neutral scenario has `Rounds` besides the random choice and the turns. A rotation without repeats in all slots becomes
+`CycleBotProfiles?`, and the other way around. That is the same rule for one slot with equal weights. The report says if weights
+only change the order in a round, or if several slots share one round in Aimbeast. Before, AimPort drew each bot by its weight: in "VT
+PatStrafe Advanced", 2 of 12 bots with the weight 0.3 came in 2.8% of the spawns each instead of 1 of 12. 14 installed scenarios of KovaaKs
+have such rotations, among them "VT Popcorn Advanced S5", and 4 of Aimbeast have rounds. "REVENGE - BounceTrack Newcomer" has turns with
+weights that differ, which AimPort took for a random choice. Four versions of "EvoClick Revosect" have such turns too, but in slots
+beside those of a bot, so they stay a random choice, now of equal weights.
+
+**Limits, and in the report.** A rotation without repeats beside other bots is a random choice of equal weights. No installed
+scenario has one. With `Cycle Bot Profiles Only with Events?` and events, a spawn never chooses the next bot, only the
+event `CYCLE BOTS` does (offsets 1553 to 1620). "143 LINEAR CLICK" has that, with a step each 0.32 s. In AimPort, each spawn takes the next bot.
 
 **Boxes.** `SpawnOverlapProtectionShape` 1 blocks all points in a box around a bot, here 10,000 cm deep and 250 cm to
 the sides, up and down. The points of the scenario are 400 cm wide and 350 cm high, so the next target is on the other

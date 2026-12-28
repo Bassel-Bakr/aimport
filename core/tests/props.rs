@@ -71,7 +71,6 @@ const LEFT_OUT: [(&str, &[&str]); 2] = [
             "AIMinTargHealth",
             "AccelSpeedModifier",
             "AirJumpExtraControl",
-            "AllowRepeatEntries",
             "CircularSpread",
             "HealthRegainedonkill",
             "HurtboxDamage",

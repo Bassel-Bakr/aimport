@@ -10,6 +10,9 @@ use support::settings::{MissingKey, Settings};
 const ONE_ORDER: &str =
     "the bots of all slots follow each other in one order, which differs if some live longer";
 
+/// Reason for a rotation without repeats beside other bots.
+const REPEATS: &str = "a bot of the rotation may appear twice in a row here";
+
 /// Reads the bots of all slots, without their profiles. The weight of a bot is its number of slots,
 /// and the bots of a rotation share theirs. Each slot only has its own bots.
 pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Result<Sourced<Bots>, MissingKey> {
@@ -17,6 +20,7 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Result<Sourced<Bots>,
     let slots = split_names(top.text(key));
     let mut bots = top.sourced(Bots::default(), &[key]);
     let are_ordered = one_order(profiles, &slots).is_some();
+    let rounds = one_round(profiles, &slots);
     for (place, slot) in slots.iter().enumerate() {
         let (name, extension) = split_extension(slot, &["bot", "rot"]);
         let is_rotation = extension.eq_ignore_ascii_case("rot");
@@ -27,10 +31,17 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Result<Sourced<Bots>,
                 bots = bots.with(&rotation);
             }
             Some(rotation) => {
-                for kind in &rotation.value.kinds {
-                    bots.value.add(&kind.name, kind.weight, place);
+                let kinds = &rotation.value.kinds;
+                let is_even = rotation.value.order == Order::Rounds;
+                let even = 1.0 / kinds.len() as f64;
+                for kind in kinds {
+                    let weight = if is_even { even } else { kind.weight };
+                    bots.value.add(&kind.name, weight, place);
                 }
                 bots = bots.with(&rotation);
+                if is_even && rounds.is_none() {
+                    bots = bots.caveat(REPEATS);
+                }
                 bots.value.order = Order::Random;
                 if rotation.value.order == Order::InTurn && !are_ordered {
                     bots = bots.caveat("bots of a rotation appear at random, not in turn");
@@ -48,7 +59,29 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Result<Sourced<Bots>,
         bots.value.order = Order::InTurn;
         bots = bots.caveat(ONE_ORDER);
     }
+    if let Some(kinds) = rounds {
+        bots.value.kinds = kinds;
+        bots.value.order = Order::Rounds;
+    }
     Ok(bots)
+}
+
+/// Returns the bots of a rotation without repeats that is in all slots. Each slot goes through all of them by
+/// itself.
+fn one_round(profiles: &Profiles, slots: &[&str]) -> Option<Vec<BotKind>> {
+    let first = slots.first()?;
+    let (name, extension) = split_extension(first, &["bot", "rot"]);
+    let is_same = slots.iter().all(|slot| slot.eq_ignore_ascii_case(first));
+    let is_rotation = is_same && extension.eq_ignore_ascii_case("rot");
+    let found = is_rotation
+        .then(|| rotation(profiles, name))
+        .flatten()?
+        .value;
+    let kinds = found.kinds.into_iter().map(|kind| BotKind {
+        places: vec![kind.weight; slots.len()],
+        ..kind
+    });
+    (found.order == Order::Rounds).then(|| kinds.collect())
 }
 
 /// Returns the bots of several slots in the order in which they appear, as long as all of them live equally

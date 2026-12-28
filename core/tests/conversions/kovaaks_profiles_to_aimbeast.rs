@@ -2456,33 +2456,71 @@ fn rotations_are_converted() {
     );
     let same = convert("AddedBots=Turns.rot;Turns.rot", &random);
     assert!(!same.report.to_string().contains(reason));
-    for (change, is_lost) in [
-        ("Randomized=true\nAllowRepeatEntries=false", true),
-        ("Randomized=true\nAllowRepeatEntries=true", false),
-        ("AllowRepeatEntries=false", false),
+    for (change, in_turn, in_rounds) in [
+        ("Randomized=true\nAllowRepeatEntries=false", false, true),
+        ("Randomized=true\nAllowRepeatEntries=true", false, false),
+        ("AllowRepeatEntries=false", true, false),
+        ("ProfileWeights=1;3;1", true, false),
+        ("ProfileWeights=1;0;1", true, false),
         (
             "Randomized=true\nAllowRepeatEntries=false\nProfileWeights=1;0;1",
+            false,
             false,
         ),
     ] {
         let files = convert("AddedBots=Turns.rot", &with(&sections, "Turns", change));
-        let reasons = reasons(&files, "[Bot Rotation Profile] Turns");
-        let found = reasons.contains("twice in a row here");
-        assert_eq!(found, is_lost, "{change}: {reasons}");
+        let expected = [
+            ("SpawnInOrderBots?", flag(in_turn)),
+            ("CycleBotProfiles?", flag(in_rounds)),
+        ];
+        files.assert_records("", &expected);
+        let is_whole = in_turn || in_rounds;
+        let names: &[&str] = &["Box - A", "Box - B", "Box - A"];
+        let names = if is_whole { names } else { &names[..1] };
+        if is_whole || change.contains("1;0;1") {
+            files.assert_records("", &[("Bots", texts(names))]);
+        }
     }
-    for (bots, change) in [
-        ("AddedBots=Turns.rot;A.bot", ""),
-        ("AddedBots=Turns.rot", "ProfileWeights=1;3;1"),
+    let files = convert("AddedBots=Turns.rot;A.bot", &sections);
+    files.assert_records("", &[("SpawnInOrderBots?", flag(false))]);
+    files.assert_section(
+        "[Bot Rotation Profile] Turns",
+        Outcome::Approximated,
+        "not in turn",
+    );
+}
+
+/// A rotation at random without repeats brings each entry once before any of them comes back, whatever its
+/// weight is (`FUN_14102ad60` of KovaaKs 3.9.16). Aimbeast has one such round for all places.
+#[test]
+fn rounds_of_a_rotation() {
+    let change = "Randomized=true\nAllowRepeatEntries=false\nProfileWeights=0.3;1;1";
+    let rotation = "[Bot Rotation Profile]\nName=Turns\nProfileNames=A;B;A\n";
+    let sections =
+        PROFILES.to_owned() + "[Bot Profile]\nName=B\nCharacterProfile=Body\n" + rotation;
+    let sections = with(&sections, "Turns", change);
+    for (slots, is_shared) in [
+        ("AddedBots=Turns.rot", false),
+        ("AddedBots=Turns.rot;turns.rot", true),
     ] {
-        let files = convert(bots, &with(&sections, "Turns", change));
-        files.assert_records("", &[("SpawnInOrderBots?", flag(false))]);
-        let reason = "not in turn";
-        files.assert_section(
-            "[Bot Rotation Profile] Turns",
-            Outcome::Approximated,
-            reason,
+        let files = convert(slots, &sections);
+        let expected = [
+            ("CycleBotProfiles?", flag(true)),
+            ("OnBotCycleFinished", Value::Str("RESET CYCLE".into())),
+        ];
+        files.assert_records("", &expected);
+        let report = files.report.to_string();
+        assert!(report.contains("ignores the weights"), "{report}");
+        assert_eq!(
+            report.contains("for all places together"),
+            is_shared,
+            "{report}"
         );
     }
+    let mixed = convert("AddedBots=Turns.rot;B.bot", &sections);
+    mixed.assert_records("", &[("CycleBotProfiles?", flag(false))]);
+    let reasons = reasons(&mixed, "[Bot Rotation Profile] Turns");
+    assert!(reasons.contains("twice in a row here"), "{reasons}");
 }
 
 /// Bots of one spawn group come back together once all of them are dead, which only works for all

@@ -232,7 +232,7 @@ pub struct Multipliers {
 pub struct Bots {
     /// How many bots there are at the same time, at least 1.
     pub count: i32,
-    /// The different bots, at least one. If they appear in turn, the same one may
+    /// The different bots, at least one. If they appear in turn or in rounds, the same one may
     /// be there several times.
     pub kinds: Vec<BotKind>,
     /// Which bot appears next.
@@ -252,6 +252,9 @@ pub enum Order {
     Random,
     /// The bots follow each other in their order.
     InTurn,
+    /// Each bot appears once in a round before any of them comes back. A bot with a greater weight tends to
+    /// come earlier in it. The places have rounds of their own if the bots have weights for each place.
+    Rounds,
 }
 
 impl Bots {

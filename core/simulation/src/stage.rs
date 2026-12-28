@@ -29,6 +29,9 @@ pub(crate) struct Choice<'a> {
     list: Vec<usize>,
     /// How many have been chosen in turn.
     count: usize,
+    /// The weights of all kinds in the round of each place, one place after the other. It is 0 for a bot that has
+    /// already been in its round.
+    rounds: Vec<f64>,
 }
 
 impl<'a> Choice<'a> {
@@ -43,6 +46,7 @@ impl<'a> Choice<'a> {
             bots,
             list: list.collect(),
             count: 0,
+            rounds: rounds(bots),
         }
     }
 
@@ -55,17 +59,56 @@ impl<'a> Choice<'a> {
                 (self.count - 1) % self.bots.kinds.len()
             }
             Order::Random => {
-                let kinds = &self.bots.kinds;
-                let total: f64 = kinds.iter().map(|kind| kind.weight_at(slot)).sum();
-                let mut left = dice.roll() * total;
-                let chosen = kinds.iter().position(|kind| {
-                    left -= kind.weight_at(slot);
-                    left < 0.0
-                });
-                chosen.unwrap_or_default()
+                let kinds = self.bots.kinds.iter();
+                draw(kinds.map(|kind| kind.weight_at(slot)), dice)
             }
+            Order::Rounds => self.next_in_round(slot, dice),
         }
     }
+
+    /// Takes a bot out of the round of a place. A new round begins if none is left.
+    fn next_in_round(&mut self, slot: usize, dice: &mut Dice) -> usize {
+        let kinds = &self.bots.kinds;
+        let first = slot * kinds.len() % self.rounds.len();
+        let left = &mut self.rounds[first..first + kinds.len()];
+        if left.iter().all(|weight| *weight <= 0.0) {
+            for (weight, kind) in left.iter_mut().zip(kinds) {
+                *weight = kind.weight_at(slot);
+            }
+        }
+        let chosen = draw(left.iter().copied(), dice);
+        left[chosen] = 0.0;
+        chosen
+    }
+}
+
+/// Returns the full rounds of all places if the bots appear in rounds. There is a single one if all places
+/// are alike.
+fn rounds(bots: &Bots) -> Vec<f64> {
+    if bots.order != Order::Rounds {
+        return Vec::new();
+    }
+    let places = bots.kinds.iter().map(|kind| kind.places.len()).max();
+    let places = 0..places.unwrap_or_default().max(1);
+    let weights = |place| bots.kinds.iter().map(move |kind| kind.weight_at(place));
+    places.flat_map(weights).collect()
+}
+
+/// Draws the number of one of these weights. None that is 0 is drawn.
+fn draw(weights: impl Iterator<Item = f64> + Clone, dice: &mut Dice) -> usize {
+    let total: f64 = weights.clone().sum();
+    let mut left = dice.roll() * total;
+    let chosen = weights.clone().position(|weight| {
+        left -= weight;
+        left < 0.0
+    });
+    chosen.unwrap_or_else(|| {
+        let last = weights
+            .enumerate()
+            .filter(|(_, weight)| *weight > 0.0)
+            .last();
+        last.map_or(0, |(index, _)| index)
+    })
 }
 
 /// A bot that is there.

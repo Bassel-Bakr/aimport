@@ -60,6 +60,14 @@ const LOOKS: &str = "instead of its pushes to the side, the bots that it pushed 
 /// Reason for a helper whose pushes to the side are better replaced by nothing.
 const NO_LOOKS: &str = "the bots that it pushed to the side do not look for walls instead, because they move about more like before without that";
 
+/// Reason for places that each go through all bots by themselves.
+const ONE_ROUND: &str = "Aimbeast goes through all bots once before one comes back for all places together, not \
+                         for each place by itself";
+
+/// Reason for rounds in which some bots tend to come earlier.
+const EVEN_ROUND: &str = "each bot appears once in a round, but Aimbeast ignores the weights that make some of \
+                          them tend to come earlier in it";
+
 /// The bots of a new scenario.
 pub(crate) struct NewBots<'a> {
     /// The kinds that are kept. The lists below are in the same order.
@@ -70,8 +78,8 @@ pub(crate) struct NewBots<'a> {
     pub weights: Vec<f32>,
     /// How many bots there are at the same time.
     pub count: i32,
-    /// Whether the kinds appear in their order.
-    pub in_turn: bool,
+    /// What decides which kind appears next.
+    pub order: Order,
     /// Whether all bots appear at once, as soon as all of them are dead.
     pub together: bool,
     /// Whether hits on the body of any bot do nothing.
@@ -178,6 +186,8 @@ pub(crate) fn write<'a>(
     let mut reasons = Vec::new();
     if !is_known {
         reasons.push("bots are not converted yet, so Aimbeast needs ones with these names");
+    } else if bots.order == Order::Rounds {
+        reasons.extend(rounds_loss(&kinds, count));
     } else if kinds.len() > 1 && count > 1 && (bots.order != Order::Random || differ(&kinds)) {
         reasons.push("Aimbeast chooses a bot for every spawn, so the number of each bot varies");
     }
@@ -203,7 +213,7 @@ pub(crate) fn write<'a>(
         names,
         weights: kinds.iter().map(|kind| kind.weight as f32).collect(),
         count,
-        in_turn: bots.order == Order::InTurn,
+        order: bots.order,
         together: bots.together,
         only_headshots,
         delay,
@@ -227,6 +237,19 @@ fn differ(kinds: &[&BotKind]) -> bool {
         (0..places.unwrap_or_default()).filter(|place| weights(*place).any(|it| it > 0.0));
     let first = used.next();
     first.is_some_and(|first| used.any(|place| !weights(place).eq(weights(first))))
+}
+
+/// Says how the rounds of Aimbeast differ from those of these bots. It has one for all places, and draws each
+/// bot in it alike.
+fn rounds_loss(kinds: &[&BotKind], count: i32) -> Vec<&'static str> {
+    let has_own = count > 1 && kinds.iter().any(|kind| !kind.places.is_empty());
+    let is_even = kinds
+        .windows(2)
+        .all(|both| both[0].weight == both[1].weight);
+    let mut reasons = Vec::new();
+    reasons.extend(has_own.then_some(ONE_ROUND));
+    reasons.extend((!is_even).then_some(EVEN_ROUND));
+    reasons
 }
 
 /// Adds up how often some bots appear.

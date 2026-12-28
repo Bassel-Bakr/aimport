@@ -51,7 +51,7 @@ pub(crate) fn write(
     let records = [
         session::write::records(scenario, &character, bots.only_headshots, &map.name, report),
         bot_records(&bots),
-        spawn::write::records(bots.delay, [bots.together, bots.in_turn], &map.blocked),
+        spawn::write::records(bots.delay, bots.together, bots.order, &map.blocked),
         score.records(scenario),
         score.system.movement_records(score.factor),
         player_records(scenario, report),

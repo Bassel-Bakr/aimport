@@ -14,6 +14,10 @@ use contracts::scenario::{Bots, Order};
 /// Name of the rotations.
 const NAME: &str = "Bots";
 
+/// Reason for several bots at the same time that come from one round.
+const OWN_ROUNDS: &str = "each slot of KovaaKs goes through all bots by itself before one comes back, not all \
+                          slots together";
+
 /// The slots of a new scenario.
 #[derive(Debug, Default, PartialEq)]
 pub(crate) struct Slots {
@@ -35,7 +39,12 @@ pub(crate) fn fill(bots: &Bots, names: &[String], sections: &mut Sections) -> Sl
     let count = bots.count.clamp(0, KOVAAKS.spawn_write.most_slots) as usize;
     let differ = names.iter().any(|name| *name != names[0]);
     let (added, has_rotation) = match bots.order {
-        Order::Random if differ => (vec![random(bots, names, sections); count], true),
+        Order::Random | Order::Rounds if differ => {
+            if bots.order == Order::Rounds && count > 1 && shares_a_round(bots) {
+                slots.reasons.push(OWN_ROUNDS);
+            }
+            (vec![random(bots, names, sections); count], true)
+        }
         Order::InTurn if differ => (in_turn(names, count, sections, &mut slots.reasons), true),
         _ => (fixed(bots, names, count, &mut slots.reasons), false),
     };
@@ -48,6 +57,11 @@ pub(crate) fn fill(bots: &Bots, names: &[String], sections: &mut Sections) -> Sl
     }
     slots.added = added;
     slots
+}
+
+/// Tells whether the bots of all places come from the same round.
+fn shares_a_round(bots: &Bots) -> bool {
+    bots.kinds.iter().all(|kind| kind.places.is_empty())
 }
 
 /// Gives each bot some slots.
@@ -83,10 +97,11 @@ fn share_slots(bots: &Bots, slots: usize) -> Vec<usize> {
     shares
 }
 
-/// Adds the rotation that picks any bot by its weight, and returns its file.
+/// Adds the rotation that picks any bot by its weight, or any that has not been in the round, and returns its
+/// file.
 fn random(bots: &Bots, names: &[String], sections: &mut Sections) -> String {
     let weights = bots.kinds.iter().map(|kind| format_number(kind.weight));
-    add(names, &weights.collect::<Vec<_>>(), true, sections)
+    add(names, &weights.collect::<Vec<_>>(), bots.order, sections)
 }
 
 /// Adds a rotation for each slot, which together go through all bots in their
@@ -107,22 +122,23 @@ fn in_turn(
     let weights = vec![format_number(1.0); turns.max(names.len())];
     if count * turns > KOVAAKS.spawn_write.most_turns {
         let weights = &weights[..names.len()];
-        return vec![add(names, weights, false, sections); count];
+        return vec![add(names, weights, Order::InTurn, sections); count];
     }
     let slots = (0..count).map(|slot| {
         let entries = (0..turns).map(|turn| names[(slot + turn * count) % names.len()].clone());
         let entries: Vec<_> = entries.collect();
-        add(&entries, &weights[..turns], false, sections)
+        add(&entries, &weights[..turns], Order::InTurn, sections)
     });
     slots.collect()
 }
 
 /// Adds a rotation and returns its file.
-fn add(names: &[String], weights: &[String], is_random: bool, sections: &mut Sections) -> String {
+fn add(names: &[String], weights: &[String], order: Order, sections: &mut Sections) -> String {
     let changes = vec![
         ("ProfileNames", names.join(";")),
         ("ProfileWeights", weights.join(";")),
-        ("Randomized", is_random.to_string()),
+        ("Randomized", (order != Order::InTurn).to_string()),
+        ("AllowRepeatEntries", (order != Order::Rounds).to_string()),
     ];
     format!("{}.rot", sections.add(&ROTATION, NAME, changes))
 }

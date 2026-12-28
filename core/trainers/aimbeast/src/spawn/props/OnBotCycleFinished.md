@@ -3,7 +3,7 @@ label: On Bot Cycle Finished
 scenario: none
 unit: –
 depends on: CycleBotProfiles?
-status: inferred
+status: read
 rules:
 section: Spawns
 ---
