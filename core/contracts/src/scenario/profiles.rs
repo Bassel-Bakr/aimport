@@ -400,6 +400,8 @@ pub struct Bot {
     pub keeps_view: bool,
     /// Whether the bot only finds the player, and keeps its distance, once a hit of the player hurts it.
     pub finds_late: bool,
+    /// Number of its team, if others that are there at the same time can be in it too.
+    pub team: Option<i32>,
     /// Whether the bot and other characters block each other.
     pub blocks: bool,
     /// Time between the death and the next spawn.
@@ -605,6 +607,9 @@ pub struct Pattern {
     /// Distance from the player that the bot keeps, if it does. Outside of it, the
     /// bot moves back to the nearest end, whatever its pattern is.
     pub distance: Option<Range>,
+    /// Distance from another bot of its team that the bot keeps in the same way while it has not found the player. If it has
+    /// none from the player then, the hit with which it finds the player kills it.
+    pub mate_distance: Option<Range>,
     /// How the bot moves from one end of this distance to the other, if it does that. Its movement ahead and back is
     /// then only similar to that.
     pub crossing: Option<Passage>,

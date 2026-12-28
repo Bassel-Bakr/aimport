@@ -44,6 +44,10 @@ const ALIKE: &str = "flight, endless jumps, distance and turns at walls are the 
 const EARLY: &str =
     "it keeps its distance to the player from the start, and not only once a hit has hurt it";
 
+/// Reason for a bot that keeps its distance to another one of its team until it finds the player.
+const NO_MATE: &str =
+    "it does not keep its distance to another bot of its team while it has not found the player";
+
 /// Reason for a bot whose speed depends on the direction.
 const ONE_SPEED: &str =
     "an Aimbeast bot is equally fast in every direction, so some directions get another speed";
@@ -111,6 +115,8 @@ pub(crate) fn write(
     events.extend(waiting::events(bot, can_hurt, is_slowed));
     events.extend(flights);
     reasons.extend(early_moves(bot).filter(|_| is_early));
+    let has_mate = patterns.iter().any(|it| it.value.mate_distance.is_some());
+    reasons.extend(has_mate.then_some(NO_MATE));
     events.extend(reaction::write::events(&patterns, bot, shots, reasons));
     records.extend(events::write::records(events, reasons));
     let is_forced = |pattern: &&Sourced<Pattern>| movement::write::is_forced(&pattern.value);

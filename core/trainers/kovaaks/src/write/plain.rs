@@ -75,6 +75,7 @@ fn plain_bot(name: &str) -> Bot {
         waits: false,
         keeps_view: false,
         finds_late: false,
+        team: None,
         blocks: false,
         respawn_delay: Range::new(
             KOVAAKS.write_plain.plain_time,

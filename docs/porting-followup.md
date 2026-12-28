@@ -3891,6 +3891,14 @@ player on an arc.
 moves ahead and back by its own times, or not at all. The first hit that hurts it gives it the player as its target. 178
 installed scenarios have such bots with a distance, and in 21 they visibly move in another way than with the distance from the start.
 
+**It keeps to its team until then [read in the code]** (`FUN_141038ae0` of 3.9.16, `FUN_1411d9410` of 3.9.10). A bot of a team that has no target
+takes one of the other characters of its team that are alive, all with the same chance, and `FUN_1410391e0` applies `MinTargetDistance` and
+`MaxTargetDistance` to the way between the middles of both, up and down included, from the same frame on. When that one dies, the bot has no target
+for one frame, and draws again in the next one. The first hit by an enemy that it survives replaces it with that enemy (`FUN_14102f050`), and a hit that
+kills it comes to nothing before that (`14106.c` 8035). A bot that follows a path takes nobody. 63 installed scenarios have such bots with a distance and
+others in their team, and 35 of these have a shortest distance above 300 cm or a longest one below 3000 cm. With 100000 for both, as in "1w4t Pasu
+Raspberry Master", a bot always goes back while another one lives.
+
 **Aimbeast [confirmed]** (`AB_M_BOT.txt` L2458-2460). With `LockRotationOnSpawn?`, each frame turns the bot back to the
 rotation of `InitialSpawnTransform`, and its goals to the left, right, ahead and back turn with it. 23 of 78 installed
 bots have it. It is the rotation of the spawn block without its roll (`AI_Spawner_Manager`, `GetNextSpawnPoint` 1178-1957).
@@ -3899,16 +3907,19 @@ of the bot instead (`SetTargetFocus` 730-816).
 
 **Conversion.** `NoAiming` and `LockRotationOnSpawn?` are the same flag of a bot in the neutral scenario, in both
 directions. The simulations of turns at walls (C-039) and of zones (C-041) take the direction of the spawn point for
-such a bot. If each hit of the player kills it, it loses its distance. Otherwise it keeps it, and in Aimbeast it does that from
-the start, which the report says.
+such a bot. If each hit of the player kills it, it loses its distance to the player. Otherwise it keeps it, and in Aimbeast it does that from
+the start, which the report says. The distance to others of its team is a value of its own (`Pattern::mate_distance`), and a run of the scenario
+plays it (`simulation/src/stage/mates.rs`). A bot of Aimbeast only knows the player, so a conversion leaves it out and says so.
 
 **Why it matters.** 279 KovaaKs scenarios have bots with `NoAiming` that move. Until now, all of them went around the
 player. In "KovaaKs Sandbox Intro Scenario", the bot came down the front of the stairs on the right that way, which the
 user saw on 2026-12-21, and in KovaaKs it never leaves its line.
 A simulation of its strafes over the stairs came down the front in 8 of 32 runs before, and in none now.
 
-**Limits.** Searches for the distance that a bot keeps (C-038) still take the way ahead for the way to the player. In KovaaKs, a bot without a
-target takes a random other one of its team in the next frame and keeps its distance to that (`FUN_1411d9410`). AimPort leaves that out.
+**Limits.** Searches for the distance that a bot keeps (C-038) still take the way ahead for the way to the player. A bot that does aim also takes one of
+its team until its eyes find an enemy, but how often they look was not read. Neither was whether the player counts for bots of the player's own
+team, so AimPort only takes other bots. It leaves the frame without a target its own times instead of no keys. A bot whose slots have different teams keeps
+to nobody.
 
 ## C-072: Check of how bots move
 

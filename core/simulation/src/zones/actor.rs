@@ -190,6 +190,8 @@ pub struct Actor<'a, R> {
     player: Point,
     /// Whether it has not found the player yet, so that it keeps no distance.
     is_lost: bool,
+    /// Where the middle of the bot of its team is to which it keeps its distance meanwhile, if there is one.
+    mate: Option<Point>,
     /// Whether it waits for the first hit.
     sleeps: bool,
     /// What zones have done to it.
@@ -310,6 +312,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             chances,
             player: role.traveler.map.player_spawns[0].position,
             is_lost: can_wait && role.bot.finds_late,
+            mate: None,
             sleeps,
             fate: Fate::default(),
             turn: past.map_or(0, |past| past.turn),
@@ -413,6 +416,22 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.player = player;
     }
 
+    /// Tells whether it has not found the player yet.
+    pub fn is_lost(&self) -> bool {
+        self.is_lost
+    }
+
+    /// Tells it where the bot of its team is to which it keeps its distance while it has not found the player.
+    pub fn keep_to(&mut self, mate: Option<Point>) {
+        self.mate = mate;
+    }
+
+    /// Tells whether a hit lets it find the player, which it does not if it dies by that.
+    fn finds(&self) -> bool {
+        let pattern = self.run.pattern;
+        pattern.is_none_or(|it| it.distance.is_some() || it.mate_distance.is_none())
+    }
+
     /// Returns its body if others cannot move through it.
     pub fn blocker(&self) -> Option<Blocker> {
         let bot = self.role.bot;
@@ -435,7 +454,7 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Lets a shot hit it, and tells whether that kills it. The first hit wakes it. Its keys have gone on without any effect until
     /// then, so it may be in the middle of a direction (docs/porting-followup.md, C-016).
     pub fn hit(&mut self, damage: f64, now: f64) -> bool {
-        self.is_lost = false;
+        self.is_lost &= !self.finds();
         self.acts.hear(Cue::Hit, now);
         self.sleeps = false;
         self.burst(Moment::Hit, self.front(), now);
@@ -1512,18 +1531,26 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
     }
 
+    /// Returns how far it is from the one to whom it keeps its distance, and that distance, if it keeps any now.
+    fn kept(&self) -> Option<(f64, Range)> {
+        let pattern = self.run.pattern?;
+        if !self.is_lost {
+            return Some((self.away(), pattern.distance?));
+        }
+        let far = (self.mate? - self.run.middle()).length();
+        Some((far, pattern.mate_distance?))
+    }
+
     /// Returns where its keys lead: ahead and to the right.
     fn keys(&self, now: f64) -> [f64; 2] {
         if now < self.stops.until || self.is_adrift || self.sleeps {
             return [0.0; 2];
         }
         let run = &self.run;
-        let far = self.away();
-        let keeps = self.crossing.is_none() && self.legs.is_none() && !self.is_lost;
-        let kept = run.pattern.and_then(|it| it.distance);
-        let ahead = match kept.filter(|_| keeps) {
-            Some(kept) if far < kept.min => -1.0,
-            Some(kept) if far > kept.max => 1.0,
+        let keeps = self.crossing.is_none() && self.legs.is_none();
+        let ahead = match self.kept().filter(|_| keeps) {
+            Some((far, kept)) if far < kept.min => -1.0,
+            Some((far, kept)) if far > kept.max => 1.0,
             _ => run.ahead.way(now),
         };
         [ahead, -run.sides.way(now)]

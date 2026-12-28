@@ -838,6 +838,63 @@ fn bots_that_find_the_player_late_keep_no_distance() {
     assert!(lost > 200.0 && found < lost - 100.0, "{lost} {found}");
 }
 
+/// Returns how far ahead a bot is after a second that has not found the player, with a distance to another one of its team that is
+/// 1000 cm away from it. A shot without damage hits it before, if it has to.
+fn followed(distance: Range, has_mate: bool, is_hit: bool) -> f64 {
+    let mut bot = runner();
+    bot.finds_late = true;
+    let pattern = &mut bot.patterns[0].value;
+    (pattern.sideways, pattern.forward) = (None, None);
+    pattern.mate_distance = Some(distance);
+    let kind = BotKind {
+        name: "Bot".to_owned(),
+        weight: 1.0,
+        places: Vec::new(),
+        profile: Some(Sourced::unsourced(bot)),
+    };
+    let map = map(&[]);
+    let obstacles = Obstacles::of(&map);
+    let role = Role::new(&kind, &[], &map, &obstacles).expect("there is a place for it");
+    let manners = |_: &Bot, _: Option<&Pattern>| Manner {
+        growth: None,
+        acts: Arc::default(),
+        glider: None,
+        hops: None,
+        is_raised: false,
+        turns: Turning::pair(None, 1000.0),
+        height: Height::Stopped,
+        wings: None,
+        legs: None,
+        bursts: None,
+        sweep: None,
+    };
+    let mut actor = Actor::new(&role, 1, &manners, true, None);
+    let first = actor.away();
+    if is_hit {
+        actor.hit(0.0, 0.0);
+    }
+    for frame in 0..60 {
+        let mate = actor.middle() + Point::new(0.0, 0.0, 1000.0);
+        actor.keep_to(has_mate.then_some(mate));
+        actor.step(frame as f64 * PHYSICS.clock.frame);
+    }
+    first - actor.away()
+}
+
+/// A bot that has not found the player goes ahead if another one of its team is farther away than its longest distance, and back
+/// if that is closer than the shortest one, which comes first (`FUN_1410391e0` of KovaaKs 3.9.16). A hit that would kill it changes
+/// nothing about that.
+#[test]
+fn lost_bots_keep_their_distance_to_others_of_their_team() {
+    let [near, far] = [Range::new(0.0, 500.0), Range::new(1e5, 1e5)];
+    for is_hit in [false, true] {
+        assert!(followed(near, true, is_hit) > 100.0);
+        assert!(followed(far, true, is_hit) < -100.0);
+        assert!(followed(Range::new(500.0, 2000.0), true, is_hit).abs() < 1.0);
+        assert!(followed(near, false, is_hit).abs() < 1.0);
+    }
+}
+
 /// A bot whose shortest distance is longer than its longest one goes back while it is between them.
 #[test]
 fn shortest_distances_come_first() {

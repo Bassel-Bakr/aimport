@@ -52,6 +52,7 @@ impl<'a, R: Rule> Stage<'a, R> {
             kind,
             born: now,
             is_awake: !self.can_wait,
+            mate: None,
             actor: last,
         })
     }
@@ -68,6 +69,7 @@ impl<'a, R: Rule> Stage<'a, R> {
             *blocker = slot.blocker();
         }
         for index in 0..self.slots.len() {
+            self.follow(index);
             let Some(living) = &mut self.slots[index].bot else {
                 continue;
             };

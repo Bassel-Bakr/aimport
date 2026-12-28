@@ -399,6 +399,7 @@ fn apply(bot: &mut Bot, found: &Found) {
         pattern.upward = swing(up);
         pattern.first = first;
         pattern.distance = None;
+        pattern.mate_distance = None;
         pattern.walls = None;
         pattern.turns = true;
     }

@@ -49,4 +49,15 @@ impl Roster {
         });
         slots.map(|(_, team)| *team)
     }
+
+    /// Returns the number of a bot's team, if it is the same in all of its slots and another slot has it too.
+    pub(crate) fn shared(&self, name: &str) -> Option<i32> {
+        let mut teams = self.teams(name);
+        let team = teams.next().filter(|team| *team != Teams(0))?;
+        let is_used = |names: &[String]| names.iter().any(|name| !name.is_empty());
+        let slots = self.0.iter();
+        let slots = slots.filter(|(names, other)| *other == team && is_used(names));
+        let is_shared = teams.all(|other| other == team) && slots.count() > 1;
+        is_shared.then(|| team.0.trailing_zeros() as i32 + 1)
+    }
 }

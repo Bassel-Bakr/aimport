@@ -71,6 +71,7 @@ pub(crate) fn pattern(
         jumps: jumps(profile).filter(|_| movement.flight.is_none() && can_jump),
         crouching: None,
         distance: keeps_distance.then_some(distance),
+        mate_distance: None,
         crossing: None,
         turns: false,
         renewal: Some(Renewal {

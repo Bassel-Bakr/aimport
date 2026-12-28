@@ -39,7 +39,8 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Result<Sourced<Bots>,
     let roster = Roster::read(top, profiles);
     for kind in &mut bots.value.kinds {
         let is_mate = is_mate(top, &roster, &kind.name);
-        let mut bot = bot(profiles, &kind.name, &named_by, top, is_mate);
+        let team = roster.shared(&kind.name);
+        let mut bot = bot(profiles, &kind.name, &named_by, top, is_mate, team);
         let others = names.iter().filter(|name| **name != kind.name);
         let foes = gunfire::Foes {
             player: !is_mate,
@@ -56,13 +57,14 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Result<Sourced<Bots>,
     Ok(bots)
 }
 
-/// Reads a bot, which may be in the player's team. Hits on one that is do not count.
+/// Reads a bot, which may be in the player's team. Hits on one that is do not count. It may also have the same team as others.
 fn bot(
     profiles: &Profiles,
     name: &str,
     named_by: &[String],
     top: &Settings,
     is_mate: bool,
+    team: Option<i32>,
 ) -> Sourced<Bot> {
     let found = profiles.find(&BOT, name, named_by);
     let profile = &found.value;
@@ -77,6 +79,9 @@ fn bot(
         || !character.movement.floats() && boosts::needs_keys(&abilities, profile);
     let mut patterns = patterns(profiles, &found, &body.value, &mut character, needs_keys);
     let finds_late = profile.flag("NoAiming");
+    if finds_late && team.is_some() {
+        keep_to_mates(&mut patterns);
+    }
     if finds_late && !invincible.value && hits::kills_at_once(profiles, top, character.health) {
         forget_distances(&mut patterns);
     }
@@ -98,6 +103,7 @@ fn bot(
         waits: profile.flag("StandStillUntilHurt"),
         keeps_view: profile.flag("NoAiming"),
         finds_late,
+        team,
         blocks: !body.value.flag("DisableCharacterCollision"),
         respawn_delay: respawns::read(profile, &body.value),
         group: Some(profile.signed("SpawnGroup") as i32).filter(|group| *group != 0),
@@ -196,8 +202,15 @@ fn arm(
     );
 }
 
+/// Lets a bot that has not found the player keep its distances to another one of its team (docs/porting-followup.md, C-071).
+fn keep_to_mates(patterns: &mut [Sourced<Pattern>]) {
+    for pattern in patterns {
+        pattern.value.mate_distance = pattern.value.distance;
+    }
+}
+
 /// Takes the distances away from a bot that only finds the player once a hit hurts it, and dies by that hit
-/// (docs/porting-followup.md, C-071).
+/// (docs/porting-followup.md, C-071). Those to others of its team stay.
 fn forget_distances(patterns: &mut [Sourced<Pattern>]) {
     for pattern in patterns {
         pattern.value.distance = None;

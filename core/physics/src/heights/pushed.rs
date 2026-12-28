@@ -410,6 +410,7 @@ pub mod samples {
             gun: None,
             keeps_view: false,
             finds_late: false,
+            team: None,
             blocks: false,
             blast: 0.0,
             scores: true,

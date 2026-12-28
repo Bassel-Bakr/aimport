@@ -1,5 +1,6 @@
 //! The bots that are there at the same time, which appear, live and die (docs/app.md).
 
+mod mates;
 mod play;
 #[cfg(test)]
 mod tests;
@@ -121,6 +122,8 @@ pub struct Living<'a, R> {
     born: f64,
     /// Whether it has got the first hit, or needs none.
     is_awake: bool,
+    /// The number of the bot of its team to which it keeps its distance, if there is one.
+    mate: Option<u64>,
     /// The bot.
     pub actor: Actor<'a, R>,
 }
@@ -157,6 +160,8 @@ pub struct Stage<'a, R> {
     delays: Dice,
     /// The number from which the chance of each bot comes.
     seed: u64,
+    /// The chance for the one of its team to which a bot keeps its distance.
+    company: Dice,
     /// How many bots have appeared.
     count: u64,
     /// The bots that are there at the same time.
@@ -204,6 +209,7 @@ impl<'a, R: Rule> Stage<'a, R> {
             dice: Dice(next()),
             delays: Dice(next()),
             seed: next(),
+            company: Dice(next()),
             count: 0,
             slots: slots.collect(),
             blockers: (0..count).map(|_| None).collect(),
