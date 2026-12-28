@@ -29,6 +29,9 @@ const SLANTED: &str = "its sprints also make it faster ahead and sideways at onc
 /// Reason for a sprint that a bot only tries once in its life.
 const ONCE: &str = "it does not sprint once after it appears";
 
+/// Reason for sprints that end as soon as the keys of the bot lead where they do not work.
+const GOES_ON: &str = "its sprints do not end when it moves where they do not work";
+
 /// Keys that allow a sprint sideways, back and sideways at once, and back.
 const SIDES: [&str; 3] = ["90DegreeSprint", "135DegreeSprint", "180DegreeSprint"];
 
@@ -84,6 +87,8 @@ pub(crate) fn apply(
         result = caveat_if(result, is_slanted, SLANTED);
         let more = hurts(settings) && spell.share < 1.0 && !character.invincible;
         result = caveat_if(result, more, HITS);
+        let goes_on = gain != 0.0 && settings.flag("TapToSprint");
+        result = caveat_if(result, goes_on, GOES_ON);
         result = lost_tries(settings, bot)
             .fold(result, |result, caveat| caveat_if(result, true, caveat));
     }

@@ -2876,7 +2876,7 @@ one way (5 scenarios, such as the MSS Insanity Raspberry ones). Nothing of it wa
 `SpeedModifier` for `AbilityDuration`, or without an end if that is 0. The bot tries it like a dash (C-031). The keys `45DegreeSprint`, `90DegreeSprint`,
 `135DegreeSprint` and `180DegreeSprint` allow it ahead and sideways, sideways, back and sideways, and back. Straight ahead it always works.
 Its own acceleration limits how much faster or slower a bot gets within one sprint. A bot has one sprint at a time: a new one replaces the last one, and the end of
-any of them (0x141040760) ends the one that goes on.
+any of them (0x141040760) ends the one that goes on. With `TapToSprint` (0xd94, read at 0x1411b9f00), a sprint also ends as soon as the keys lead where it does not work, or nowhere (0x141064380).
 
 **Aimbeast.** A bot has no sprints. The event `SPEED UP/DOWN` changes the speed for good, and no event ends it after a
 time.
@@ -2891,7 +2891,7 @@ on the ground does nothing for a bot that floats, and one only in the air does n
 change. LDDH sprints for 0.05 s every 3 s. VSFSI Raspberry 85% and MSS Raspberry v2 have a sprint of 500 times the speed
 for 0.025 s, which their acceleration cuts down to a few percent.
 
-**Lost, and in the report.** The bursts themselves, a missing `45DegreeSprint`, because the neutral scenario has no speed of its own ahead and sideways, sprints at hits (11 scenarios, C-067), and the limits for distance, angle
+**Lost, and in the report.** The bursts themselves, `TapToSprint`, a missing `45DegreeSprint`, because the neutral scenario has no speed of its own ahead and sideways, sprints at hits (11 scenarios, C-067), and the limits for distance, angle
 and health. Nothing of it was tried in the game.
 
 ## C-048: Abilities that take health, and the other abilities
