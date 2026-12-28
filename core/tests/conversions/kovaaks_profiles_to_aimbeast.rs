@@ -5795,7 +5795,8 @@ fn pushes_up_become_events() {
 }
 
 /// The time between two pushes is that of a dash. A bot that is in the air for longer than that
-/// pushes itself up as soon as it has landed and wants to.
+/// pushes itself up as soon as it has landed and wants to. With a gravity of 80 cm/s², it flies for 22.5 s and then waits for 0.525 s on
+/// average, and the 21st end of a timer of 1.0964 s comes just then.
 #[test]
 fn pushes_up_come_at_the_right_time() {
     let moody = "AbilityUseTimer=0.2\nUseAbilityFrequency=0.5\nUseAbilityFreqMinTime=0.4\n\
@@ -5805,7 +5806,7 @@ fn pushes_up_come_at_the_right_time() {
         ("", "", "ChargeTimer=0.1\nDelayAfterUse=4", [4.2, 4.2]),
         (moody, "", "", [3.0, 3.85]),
         ("", "Gravity=0.1", "", [0.1, 0.1]),
-        (moody, "Gravity=0.1", "", [1.05, 1.05]),
+        (moody, "Gravity=0.1", "", [23.025 / 21.0, 23.025 / 21.0]),
         (moody, "HasJetpack=true", "", [1.05, 1.05]),
     ] {
         let files = convert_boost([bot, body, ""], ability);

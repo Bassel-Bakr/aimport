@@ -103,8 +103,9 @@ pub(crate) fn event(bot: &Bot) -> Option<NewEvent> {
             interval: None,
         });
     }
-    let interval = if is_ready_at_landing(boost, &bot.character.movement) {
-        let time = rhythm(boost, flight(boost, &bot.character.movement));
+    let movement = &bot.character.movement;
+    let interval = if is_ready_at_landing(boost, movement) {
+        let time = rhythm(boost, movement);
         Range::new(time, time)
     } else {
         boost.pause
@@ -124,10 +125,14 @@ pub(crate) fn event(bot: &Bot) -> Option<NewEvent> {
 }
 
 /// Returns the time of a timer whose first end after a flight comes as long after the landing as the push on average. It is close to
-/// the longest wait, so the end before that one comes well before the landing.
-fn rhythm(boost: &Boost, flight: f64) -> f64 {
-    let round = flight + boost.delay.mean();
+/// the longest wait, so the end before that one comes well before the landing. A bot with a jetpack lands at any moment of the timer, so half
+/// of the longest wait is its mean one.
+fn rhythm(boost: &Boost, movement: &Movement) -> f64 {
     let longest = boost.delay.max.max(AIMBEAST.common_lifts.shortest_jump);
+    if movement.jetpack.is_some() {
+        return longest;
+    }
+    let round = flight(boost, movement) + boost.delay.mean();
     round / (round / longest).floor().max(1.0)
 }
 
