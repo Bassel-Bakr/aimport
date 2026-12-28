@@ -3706,7 +3706,7 @@ diagonally. A target that nobody has killed stops after its drift and does not d
 **KovaaKs [read in the code].** A bot profile has a `SpawnGroup`, 0 by default. If a bot with another one dies, the game
 does not bring it back. It looks at all other bots of the same group (`CheckForSpawnGroups`, 0x141204630, called at
 0x141205adb): as long as one of them has health left, nothing happens. Once all are dead, each bot of the group comes
-back, after the respawn delay of the last one (C-102). A group does not choose spawn
+back, after a delay that is drawn for each one from the range of the bot that died last (C-102). A group does not choose spawn
 points.
 
 **Aimbeast [read in the code, not tried in the game]** (docs/aimbeast-decompiled-gaps.md, section 2.5 and L230-232).

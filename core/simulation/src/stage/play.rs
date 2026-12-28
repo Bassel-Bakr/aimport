@@ -5,7 +5,7 @@
 use super::{Living, Slot, Stage};
 use crate::SIMULATION;
 use crate::zones::actor::Actor;
-use contracts::scenario::profiles::{Bot, Gun};
+use contracts::scenario::profiles::{Bot, Gun, Range};
 use geometry::space::Point;
 use physics::distances::draw;
 use physics::walls::Rule;
@@ -122,30 +122,31 @@ impl<'a, R: Rule> Stage<'a, R> {
         };
         let bot = self.bots.kinds[living.kind].profile.as_ref();
         let group = bot.and_then(|bot| bot.value.group);
-        let delay = bot.map(|bot| bot.value.respawn_delay).unwrap_or_default();
-        let delay = draw(delay, &mut self.delays);
+        let range = bot.map(|bot| bot.value.respawn_delay).unwrap_or_default();
+        let delay = draw(range, &mut self.delays);
         let past = living.actor.past(now - living.born, delay);
         slot.past = past.map(|past| (living.kind, past));
         slot.next = now + delay;
         slot.was_used = true;
-        slot.group = group.map(|group| (group, delay));
+        slot.group = group;
         if let Some(group) = group {
-            self.gather(group, now);
+            self.gather(group, now, range);
         }
     }
 
-    /// Lets the dead bots of a group wait until all of them are dead, and then come back after their own delays
-    /// (docs/porting-followup.md, C-062).
-    fn gather(&mut self, group: i32, now: f64) {
+    /// Lets the dead bots of a group wait until all of them are dead, and then come back. The time that each of them waits is
+    /// drawn anew from the range of the one that died last (docs/porting-followup.md, C-062).
+    fn gather(&mut self, group: i32, now: f64, delay: Range) {
         let bots = self.slots.iter().filter_map(|slot| slot.bot.as_ref());
         let mut kinds = bots.filter_map(|bot| self.bots.kinds[bot.kind].profile.as_ref());
         let is_alone = !kinds.any(|bot| bot.value.group == Some(group));
-        for slot in self.slots.iter_mut().filter(|slot| slot.bot.is_none()) {
-            if let Some((own, delay)) = slot.group
-                && own == group
-            {
-                slot.next = if is_alone { now + delay } else { f64::INFINITY };
-            }
+        let slots = self.slots.iter_mut();
+        for slot in slots.filter(|slot| slot.bot.is_none() && slot.group == Some(group)) {
+            slot.next = if is_alone {
+                now + draw(delay, &mut self.delays)
+            } else {
+                f64::INFINITY
+            };
         }
     }
 }
