@@ -88,6 +88,8 @@ pub(crate) struct NewBots<'a> {
     pub delay: Option<Range>,
     /// Radius around each bot in which no other one appears.
     pub free_radius: f64,
+    /// Whether there are several bots that all pass through each other.
+    pub meet: bool,
     /// What the zones of the map do to each kind.
     pub fates: Vec<Option<Fate>>,
 }
@@ -218,9 +220,15 @@ pub(crate) fn write<'a>(
         only_headshots,
         delay,
         free_radius,
+        meet: count > 1 && !kinds.iter().any(|kind| blocks(kind)),
         fates,
         kinds,
     })
+}
+
+/// Tells whether a bot blocks others, or may do so because it is not known.
+fn blocks(kind: &BotKind) -> bool {
+    kind.profile.as_ref().is_none_or(|bot| bot.value.blocks)
 }
 
 /// Tells whether a kind of bots moves to a side, ahead or back.

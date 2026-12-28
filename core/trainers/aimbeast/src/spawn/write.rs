@@ -80,7 +80,10 @@ pub(crate) fn records(
         ("SpawnInOrderBots?", Value::Bool(order == Order::InTurn)),
         ("CycleBotProfiles?", Value::Bool(order == Order::Rounds)),
         ("OnBotCycleFinished", text("RESET CYCLE")),
-        ("DisableSpawnOverlapProtection?", Value::Bool(false)),
+        (
+            "DisableSpawnOverlapProtection?",
+            Value::Bool(points.nothing),
+        ),
         ("SpawnOverlapProtectionDurationType", text("TIME")),
         ("SpawnOverlapProtectionTime", number(blocked)),
         ("SpawnOverlapProtectionShape", Value::Int(0)),

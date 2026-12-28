@@ -60,6 +60,7 @@ pub(crate) fn write(
             blocked: Blocked {
                 radius: Some(bots.free_radius),
                 outlasts: false,
+                nothing: bots.meet && bots.free_radius == 0.0,
             },
         });
     };
@@ -104,9 +105,11 @@ pub(crate) fn write(
         count,
         delay,
         free_radius,
+        meet,
         ..
     } = *bots;
-    let blocked = points::blocked(&points, count, delay, free_radius, seen, &mut reasons);
+    let room = (free_radius, meet);
+    let blocked = points::blocked(&points, count, delay, room, seen, &mut reasons);
     let counts = [walls.len(), invisible.len(), points.all.len()];
     let lift = lift(&mut walls, &mut invisible, &mut points, &mut player);
     things.raise(lift);

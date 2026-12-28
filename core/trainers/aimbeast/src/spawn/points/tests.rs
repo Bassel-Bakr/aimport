@@ -47,3 +47,28 @@ fn the_view_is_wider_far_away() {
         assert!(found == radius || (found - radius).abs() < 1e-9, "{found}");
     }
 }
+
+/// Bots that pass through each other meet at a point in KovaaKs if their radius does not reach the bodies or no point is left
+/// (0x141068ac0 and 0x141064600 of 3.9.16), and otherwise keep apart. Bots that block each other always do.
+#[test]
+fn bots_may_meet() {
+    let place = |x| Spawn {
+        position: Point::new(x, 0.0, 0.0),
+        ..Spawn::default()
+    };
+    let points = Points {
+        all: [0.0, 500.0, 1000.0].map(place).to_vec(),
+        groups: vec![1; 3],
+        ..Points::default()
+    };
+    for (count, room, nothing) in [
+        (2, (0.0, true), true),
+        (2, (0.0, false), false),
+        (2, (100.0, true), false),
+        (4, (100.0, true), true),
+        (4, (100.0, false), false),
+    ] {
+        let found = blocked(&points, count, None, room, 0.0, &mut Vec::new());
+        assert_eq!(found.nothing, nothing, "{count}, {room:?}");
+    }
+}

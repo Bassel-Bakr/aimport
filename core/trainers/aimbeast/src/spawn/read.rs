@@ -38,7 +38,7 @@ const LEFT: &str =
 const TIMED: &str = "Aimbeast blocks the spawn points where a bot appeared or died for a time, \
                      not those near a bot";
 
-/// Reason for bots that block each other, but not the spawn points where they are.
+/// Reason for bots that do not block the spawn points where they are.
 const INSIDE: &str = "Aimbeast lets a bot appear where another one is";
 
 /// How an Aimbeast scenario blocks the spawn points near its bots.
@@ -137,7 +137,7 @@ fn sides(size: Option<&Value>) -> [f64; 3] {
 }
 
 /// Says how the blocked spawn points differ from those that are near a bot at
-/// the moment. The bots may move, and there may be several that block each other.
+/// the moment. The bots may move, and there may be several.
 pub(crate) fn block_caveats(settings: &Settings, moves: bool, meet: bool) -> Vec<&'static str> {
     let blocking = blocking(settings);
     let has_area = !matches!(blocking, Blocking::Occupied | Blocking::Nothing);

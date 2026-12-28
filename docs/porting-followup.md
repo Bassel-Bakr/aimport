@@ -1488,7 +1488,15 @@ may appear inside each other. Without it, it takes a point only if no bot has bl
 of a character within 10 cm of the point, and otherwise looks again 0.02 s later. So without the switch, a point is free if it is farther from
 a bot than the radius of the setting and 10 cm, and also farther than the radius of the bot's capsule and 10 cm, whatever the
 time and the radius of the setting are. AimPort had it the wrong way round until 2026-12-28. The switch is off in 358 of 436 installed scenarios, and
-the radius is 0 in 187. KovaaKs has no setting that lets bots which block each other appear inside each other, so there they stay apart.
+the radius is 0 in 187.
+
+**When bots of KovaaKs appear inside each other [read in the code of 3.9.16].** 0x141068ac0 never refuses a point: those with a character
+within the radius above only come last, whatever `DisableCharacterCollision` says. 0x141064600 then looks for room, which refuses the point, but
+not for a character with `DisableCharacterCollision` (`+0x841`). So bots with that switch appear inside each other if the
+radius around the points does not reach up to their bodies, or if no other point is left. Then the conversion switches the protection
+of Aimbeast off, if all bots have the switch. Of 1,065 installed scenarios with several bots, all have it in 198, and the radius does not reach their
+bodies in 10, such as Popcorn Palace Easy. In all others, the protection stays on. Back to KovaaKs, bots without protection still come last to a point with
+another one within 1.5 times their radius, which no setting changes, and the report says so.
 
 **Values that a file leaves out [confirmed]** (3.9.16). A character or a weapon takes them from the asset
 `ProfileDefaults`, which only stores what differs from the constructor. The asset changes these of the

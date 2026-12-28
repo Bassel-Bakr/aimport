@@ -187,8 +187,7 @@ impl Source<'_> {
         } = read_all(&self.entries(), &rules, files);
         let mut bots = kinds.iter().filter_map(|kind| kind.profile.as_ref());
         let moves = bots.any(|bot| !bot.value.patterns.is_empty());
-        let mut others = kinds.iter().filter_map(|kind| kind.profile.as_ref());
-        let meet = scenario.bots.value.count > 1 && others.any(|bot| bot.value.blocks);
+        let meet = scenario.bots.value.count > 1;
         scenario
             .bots
             .caveats

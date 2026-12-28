@@ -29,16 +29,19 @@ pub(crate) struct Blocked {
     pub radius: Option<f64>,
     /// Whether a bot that died still blocks its points when the next one appears.
     pub outlasts: bool,
+    /// Whether no point is blocked at all, not even one with a bot on it.
+    pub nothing: bool,
 }
 
 /// Decides which spawn points a number of bots block, which also keep a radius around them free. The
 /// player sees those within another radius around the last bot, if any. A dead bot only blocks its
-/// points for a short time, so only the living ones can use them up.
+/// points for a short time, so only the living ones can use them up. Bots that pass through each other may meet at a point if
+/// they keep no radius free, or if there are fewer points than bots (docs/porting-followup.md, C-027).
 pub(crate) fn blocked(
     points: &Points,
     count: i32,
     delay: Option<Range>,
-    free_radius: f64,
+    (free_radius, meet): (f64, bool),
     seen: f64,
     reasons: &mut Vec<&'static str>,
 ) -> Blocked {
@@ -59,16 +62,20 @@ pub(crate) fn blocked(
             return Blocked {
                 radius,
                 outlasts: true,
+                nothing: false,
             };
         }
     }
     let radius = lasting(count, free_radius);
-    if radius.is_none() {
+    let own = lasting(count, 0.0);
+    let nothing = meet && (free_radius == 0.0 || own.is_none());
+    if radius.is_none() && !nothing {
         reasons.push(TOO_FEW);
     }
     Blocked {
-        radius: radius.or_else(|| lasting(count, 0.0)),
+        radius: radius.or(own),
         outlasts: false,
+        nothing,
     }
 }
 
