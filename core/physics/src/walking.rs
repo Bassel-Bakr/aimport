@@ -578,7 +578,7 @@ impl Climb {
     /// Lets it fall. The pushes of others and its own jetpack can lift it.
     fn fall(&mut self, movement: &Movement, lift: f64, now: f64) {
         let jetpack = movement.jetpack.filter(|jetpack| {
-            self.key.is_down && self.speed < jetpack.speed && now >= self.jumped + jetpack.delay
+            self.key.is_down && self.speed < jetpack.speed && now - self.jumped >= jetpack.delay
         });
         let up = lift + jetpack.map_or(0.0, |jetpack| jetpack.acceleration);
         let pull = movement.gravity;

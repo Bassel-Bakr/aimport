@@ -308,6 +308,32 @@ fn bots_are_lifted() {
     }
 }
 
+/// A jump switches a jetpack off for its delay, which may have no end. Before the first jump, it works in any case.
+#[test]
+fn jumps_switch_jetpacks_off() {
+    for (delay, jumped, is_on) in [
+        (0.0, 0.0, true),
+        (0.5, 0.0, false),
+        (0.5, -0.5, true),
+        (f64::INFINITY, 0.0, false),
+        (f64::INFINITY, f64::NEG_INFINITY, true),
+    ] {
+        let movement = Movement {
+            jetpack: Some(Jetpack {
+                acceleration: 1500.0,
+                speed: 200.0,
+                air_control: 1.0,
+                delay,
+            }),
+            ..Movement::default()
+        };
+        let mut climb = Climb::new(None, &mut Dice(1));
+        (climb.key.is_down, climb.jumped) = (true, jumped);
+        climb.fall(&movement, 0.0, 0.0);
+        assert_eq!(climb.speed > 0.0, is_on, "{delay} {jumped}");
+    }
+}
+
 /// Returns when a body jumps in three seconds that holds its jump key at some times, in its first or a later life. Each of
 /// its jumps takes about a second.
 fn jumps(remembers: bool, life: usize, is_held: impl Fn(f64) -> bool) -> Vec<f64> {

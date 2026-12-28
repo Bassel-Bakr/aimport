@@ -217,7 +217,9 @@ pub fn read(source: &Source, bot: &Settings, character: &Settings) -> Option<Cli
         jetpack: flag(character, "HasJetpack").then(|| Jetpack {
             thrust: number_or(character, "JetpackThrust", 4000.0),
             speed: number_or(character, "JetpackMaxZVelocity", 400.0),
-            delay: number(character, "JetpackActivationDelay"),
+            delay: Some(number(character, "JetpackActivationDelay"))
+                .filter(|delay| *delay > 0.0)
+                .unwrap_or(f64::INFINITY),
             fuel: number(character, "JetpackFullFuelTime"),
             refill: number(character, "JetpackFuelIncPerSec"),
             refills_in_air: flag(character, "JetpackFuelRegensInAir"),

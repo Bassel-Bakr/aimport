@@ -73,10 +73,17 @@ pub(crate) fn read(profile: &Settings) -> Movement {
             acceleration: number("JetpackThrust"),
             speed: number("JetpackMaxZVelocity"),
             air_control: number("JetpackAirControlWithThrust"),
-            delay: number("JetpackActivationDelay"),
+            delay: jetpack_delay(profile),
         }),
     };
     rules::apply(profile, movement)
+}
+
+/// Reads for how long a jump switches the jetpack off. The timer that switches it on again ignores a time of 0, so then it
+/// stays off (docs/porting-followup.md, C-096).
+fn jetpack_delay(profile: &Settings) -> f64 {
+    let delay = profile.number("JetpackActivationDelay");
+    delay.map_or(0.0, |delay| if delay > 0.0 { delay } else { f64::INFINITY })
 }
 
 /// Reads what brakes a character that is too fast, if something does (docs/porting-followup.md, C-103).
@@ -235,9 +242,11 @@ pub(crate) fn jetpack_caveats(
     let is_used = bot.character.movement.jetpack.is_some()
         && patterns.any(|pattern| pattern.value.jumps.is_some());
     let number = |key| body.number(key).unwrap_or_default();
+    let stays_off = jetpack_delay(body).is_infinite();
     let starts_late = number("JetpackActivationDelay") > KOVAAKS.movement_read.frame;
     let ends = number("JetpackFullFuelTime") < KOVAAKS.movement_read.endless;
     [
+        (stays_off, "its jetpack still works after its first jump"),
         (starts_late, "its jetpack starts without a delay"),
         (ends, "the fuel of its jetpack never ends"),
     ]

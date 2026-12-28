@@ -5147,6 +5147,10 @@ work is 0.25 s later, or 0.25 / r s if r is less than 1, and with r = 1 it then 
 the key gives it fuel that lasts. A key that is held for 65% of the time then has the jetpack on for about a third of it, not for r / (1 + r), which AimPort took until
 2026-12-28.
 
+A jump also blocks the jetpack for `JetpackActivationDelay` (0x14106c810). Only the timer with that time ends the block (0x1410757d0), and it ignores a time of 0. So
+with 0, the jetpack only works until the first jump of a life **[read]**, which 2 installed scenarios have (Air Tracking 180, fuglaaXYLongstrafes). Aimbeast has nothing like it, and
+the report says so.
+
 **Conversion.** The jetpack of Aimbeast has no fuel. So the fuel of a bot that nothing kills is played for runs with the time limit of the scenario, and the chance of its
 jump key becomes the share of a run in which its jetpack is on: about 0.38 to 0.40 instead of 0.65 in the Air Angelic and Air Voltaic scenarios (25 in all, r = 1). Bots that die keep their chance, because they
 hardly live for the 13 seconds and more that the first fuel lasts. `fuel/tests.rs` compares the shares with the rule of the game in short frames. Mean heights over an endless life
