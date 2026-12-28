@@ -27,7 +27,7 @@ pub(crate) struct Steering {
     pub(crate) below: f64,
     /// Distance within which that point reaches a waypoint.
     pub(crate) reach: f64,
-    /// Whether the bot flies, so that it moves up and down along where it faces.
+    /// Whether the bot flies. If its flight obeys its pitch, it moves up and down along where it faces.
     pub(crate) flies: bool,
     /// Whether the bot rises with its jump key to a waypoint high above it, because its flight does not obey its
     /// pitch.
@@ -139,7 +139,7 @@ impl Steering {
     fn step(&self, mover: &mut Mover, target: Point) {
         let way = target - mover.position;
         mover.climbs = self.climbs && pitch(way) > KOVAAKS.path_steering.climb;
-        let key = self.key(mover.facing, way);
+        let key = self.key(mover, way);
         let below = way + Point::new(0.0, 0.0, self.below);
         mover.facing = self.turn(mover.facing, below, mover.position);
         mover.velocity = self.accelerate(mover.velocity, key);
@@ -172,10 +172,12 @@ impl Steering {
 
     /// Returns the direction of the key that a bot presses, by the angle on the level of the way to its
     /// waypoint from where it faces.
-    fn key(&self, facing: Point, way: Point) -> Point {
+    fn key(&self, mover: &Mover, way: Point) -> Point {
+        let facing = mover.facing;
         let ahead = level(facing).unit();
         let right = right_of(facing);
-        let along = if self.flies { facing } else { ahead };
+        let is_tilted = self.flies && (!self.climbs || mover.climbs);
+        let along = if is_tilted { facing } else { ahead };
         let angle = level(way)
             .dot(right)
             .atan2(level(way).dot(ahead))

@@ -74,24 +74,17 @@ fn bigger_bots_cut_corners_more() {
     assert!(cut(50.0) > 20.0, "{}", cut(50.0));
 }
 
-/// A bot that climbs with its jump key reaches three times as far, so that it cuts the corner at the top
-/// of a climb more than one after a descent.
+/// A bot that climbs with its jump key reaches a waypoint from three times as far.
 #[test]
-fn climbs_cut_corners_more() {
-    let corners = [
-        Point::new(0.0, 0.0, 0.0),
-        Point::new(1000.0, 0.0, 1000.0),
-        Point::new(2000.0, 0.0, 0.0),
-        Point::new(1000.0, 0.0, -1000.0),
-    ];
-    let climber = Steering {
-        climbs: true,
-        ..ball(20.0, 200.0, 1e6)
+fn climbs_reach_farther() {
+    let target = Point::new(60.0, 0.0, 60.0);
+    let climber = ball(20.0, 200.0, 1e6);
+    let arrives = |climbs| {
+        let mut mover = Mover::new(Point::default(), target);
+        mover.climbs = climbs;
+        climber.arrives(&mover, target)
     };
-    let round = play(climber, &corners);
-    let middle = |corner: Point| corner + Point::new(0.0, 0.0, 20.0);
-    let [top, side] = [1, 2].map(|index| nearest(&round, middle(corners[index])));
-    assert!(top > 1.5 * side, "{top} {side}");
+    assert_eq!([false, true].map(arrives), [false, true]);
 }
 
 /// A bot that walks stays at its height, and reaches a waypoint far below once it is within half
@@ -108,6 +101,23 @@ fn walkers_reach_waypoints_on_the_level() {
     let round = walker.play(&waypoints, Point::default(), None).unwrap();
     assert!(round.points.iter().all(|point| point.z == 0.0));
     assert!(nearest(&round, Point::new(500.0, 0.0, 0.0)) < 5.0);
+}
+
+/// Only a bot whose flight obeys its pitch goes down to a waypoint with its key for ahead. The key of any other one leads along the level
+/// (`FUN_14106ce50` and `FUN_142b34b30` in 3.9.16), so it passes above.
+#[test]
+fn flights_without_pitch_stay_level() {
+    let way = [Point::new(0.0, 0.0, 0.0), Point::new(3000.0, 0.0, -300.0)];
+    for (climbs, is_level) in [(false, false), (true, true)] {
+        let flyer = Steering {
+            climbs,
+            ..ball(100.0, 500.0, 1e6)
+        };
+        let round = flyer.play(&way, way[0], None).unwrap();
+        let lowest = round.points.iter().map(|point| point.z);
+        let lowest = lowest.fold(f64::INFINITY, f64::min);
+        assert_eq!(lowest > -1.0, is_level, "{climbs}: {lowest}");
+    }
 }
 
 /// Half of its reach on the level is enough for a bot that flies, so a high one also comes round.

@@ -3160,7 +3160,10 @@ than 30° above the level and the bot flies without `FlightObeysPitch` or has a 
 **Curves at waypoints.** AimPort plays a round of the path step by step, in frames of 1/240 s, with the rules above and
 the movement of the bot: its key adds its acceleration to its speed, up to its highest speed, and its friction on the
 ground turns its speed toward the key while it walks [inferred, as in the Unreal Engine]. One that flies moves along
-where it faces, up and down too [inferred for one without `FlightObeysPitch`]. One that walks stays at the height of its
+where it faces, up and down too, if it has `FlightObeysPitch`: its keys lead along the axes of its view, and all of them together count as one key
+(`FUN_14106ce50` of 3.9.16) [read]. Without it, they lead along the axes of its body, and the engine leaves out their part up and down
+(`FUN_142b34b30`, because such a bot is in the walking mode) [read]. So it stays at its height until it climbs. Until 2026-12-28, AimPort let it follow its view. 5 installed scenarios may have
+such bots: Easy XYZ Strafe, Flower 50cm, Flower Easier, Flower Hard 50cm and FlowerRawControl Easier. While it climbs, AimPort still moves it along its view, which only approximates its jump key. One that walks stays at the height of its
 spawn point, and the report says so if its waypoints are higher or lower. The tenth round, when the bot
 has settled, or the one in which the run ends, gives the points of the path, one each 1/60 s of the middle of its body. If a round
 from the spawn point takes at least as long as a run, that first round gives them instead, as before.
@@ -4161,8 +4164,8 @@ play, and 9 scenarios with projectiles have another hitbox for these (`ProjBB...
 
 **KovaaKs [confirmed].** A body takes the whole rotation of its spawn point, with its roll and pitch
 (`c018_turned_place.tsv`). A bot with `NoAiming` keeps it (C-071), and with `IsFlyer` and `FlightObeysPitch` it moves along its
-own axes [inferred: the "Hewchy's VAI" maps turn the spawn point so that the bot flies as many degrees off the vertical
-as their names say]. So the left and right of such a bot can lead up and down.
+own axes, which are those of its view [read: `FUN_14106ce50` of 3.9.16; the "Hewchy's VAI" maps turn the spawn point so that the bot flies as many
+degrees off the vertical as their names say]. So the left and right of such a bot can lead up and down.
 
 **Aimbeast.** The movement of a bot to its goals is level, and its flight up and down has times, speeds and weights of its
 own. The weights `FlyUpWeight` and `FlyDownWeight` choose the first direction as those of the sides do (C-040).
