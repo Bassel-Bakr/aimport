@@ -236,6 +236,11 @@ impl Surface {
         !matches!(self, Self::ShotClip | Self::Scenery)
     }
 
+    /// Tells whether nothing at all can pass, like a wall of the map itself.
+    pub fn is_solid(self) -> bool {
+        matches!(self, Self::Wall | Self::Glass)
+    }
+
     /// Tells whether shots cannot pass.
     pub fn stops_shots(self) -> bool {
         !matches!(self, Self::CharacterClip | Self::Scenery)

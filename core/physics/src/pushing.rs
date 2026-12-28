@@ -93,7 +93,7 @@ impl Pushers {
         let screens = if all.is_empty() {
             Obstacles::default()
         } else {
-            Obstacles::screens(map)
+            Obstacles::walls(map)
         };
         let own = kinds.iter().find(|kind| kind.name == name);
         let own = own.and_then(|kind| kind.profile.as_ref());

@@ -232,6 +232,12 @@ impl Obstacles {
         Self::new(solids.filter(|solid| solid.surface.stops_shots()))
     }
 
+    /// Returns everything in a map that stops both characters and shots.
+    pub fn walls(map: &Map) -> Self {
+        let solids = map.solids.iter();
+        Self::new(solids.filter(|solid| solid.surface.is_solid()))
+    }
+
     /// Collects some solids.
     pub fn new<'a>(solids: impl IntoIterator<Item = &'a Solid>) -> Self {
         Self {

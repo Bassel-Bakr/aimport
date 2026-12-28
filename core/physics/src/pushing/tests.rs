@@ -72,14 +72,23 @@ fn pushers_follow_their_target_along_walls() {
     );
 }
 
-/// A push ends at its reach from the surface of the target, and at what shots do not pass.
+/// A push ends at its reach from the surface of the target, and at walls. Brushes that only stop characters or shots
+/// have types of their own (`DefaultEngine.ini` of KovaaKs), which its line does not look for (0x1410a4b10).
 #[test]
 fn pushes_have_an_end() {
     let clip = Surface::CharacterClip;
     let moving = [1000.0, 1.0];
     assert_eq!(push(clip, moving, &[0.0], [0.0, 590.0])[1], -200.0);
     assert_eq!(push(clip, moving, &[0.0], [0.0, 570.0])[1], 0.0);
-    assert_eq!(push(Surface::Wall, moving, &[0.0], [0.0, 800.0]), [0.0; 3]);
+    for (surface, expected) in [
+        (Surface::Wall, 0.0),
+        (Surface::Glass, 0.0),
+        (Surface::ShotClip, 50.0),
+        (Surface::Scenery, 50.0),
+    ] {
+        let found = push(surface, moving, &[0.0], [0.0, 800.0]);
+        assert_eq!(found[2], expected, "{surface:?}");
+    }
 }
 
 /// Returns a bot in the middle of the map with its eyes at a height, which never looks at anybody if it has a view.

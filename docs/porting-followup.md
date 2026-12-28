@@ -2816,7 +2816,8 @@ walls (C-010). Aimbeast bots cannot push.
   stops it. So it stays right opposite the target, on the other side of its wall. One that does not move stays
   where it appears.
 - The push is the flat push of C-010, away from the root of the helper, while the target is within the reach of
-  its ball and the line between both is free. Walls that stop shots block that line (likely). In the Pasu maps,
+  its ball and the line between both is free. That line only looks for `WorldStatic` and `WorldDynamic` **[confirmed]** (0x1410a4b10, whose filter at
+  0x144d054e0 is 3). `Clip` and `WeaponClip` have types of their own (`DefaultEngine.ini` L206-207), so neither blocks it. In the Pasu maps,
   each helper looks out of a slit, so it reaches a wedge of the room: narrow at mid height, but up to the middle
   near the floor and the ceiling.
 - A push can make the target faster than its highest speed. With the keys in the same direction, only braking
