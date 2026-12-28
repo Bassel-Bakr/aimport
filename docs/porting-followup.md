@@ -2283,6 +2283,13 @@ Each was looked at, and none of them shows a rule that is missing:
 | 8 | they react within 0.01 s and draw a new pause in each frame, so the game is not like itself either with other frame rates |
 | 6 | the test hands the touches of our bot to the game, one frame before the game changes the profile that led to it |
 
+The distance to the player that a bot keeps is that between the middles of both bodies, also in height (`FUN_142b657c0`, called by `FUN_1411d9b10`). Until
+2026-12-28, the search for the turns of a conversion left the height out.
+
+**`NoAiming` at a touch [read in the code]** (`FUN_1411d3ca0`, bot+0x42b). A bot that moves neither ahead nor back still counts as one that moves ahead, until its time ahead or back
+is over for the first time (`FUN_1411d04d0`, `FUN_1411d8620`). Until then, a wall that is not across its way can turn it around, or not, against the rule above.
+The simulation leaves that out.
+
 One thing is left out: the game sets the highest speed for the keys every 0.02 s, and the simulation does it at once. It only matters with
 `StrafeSpeedMult` or `BackSpeedMult`, so in 153 of 1,928 installed scenarios, and very little: in the runs below with 4,800 frames per second,
 half of all moments are 0.41 cm apart instead of 0.27.

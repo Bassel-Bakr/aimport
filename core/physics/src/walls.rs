@@ -72,6 +72,8 @@ pub struct Walker {
     room: Vec<Layer>,
     /// Where the player is.
     player: [f64; 2],
+    /// How far the middle of the bot is above that of the player at its start.
+    above: f64,
     /// Its directions ahead and to the right, if they do not follow the player.
     view: Option<[[f64; 2]; 2]>,
     /// Where it can start.
@@ -132,6 +134,7 @@ impl Walker {
             walls,
             room: layers(ends, at),
             player: [player.x, player.y],
+            above: place.z + rise - player.z,
             view: bot.keeps_view.then(|| facing(areas[0].rotation)),
             starts: areas
                 .iter()

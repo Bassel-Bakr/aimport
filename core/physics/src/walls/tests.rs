@@ -40,6 +40,7 @@ fn walker(time: f64, walls: WallTurn) -> Walker {
             outlines: vec![vec![([1.0, 0.0], -1000.0)], vec![([-1.0, 0.0], -1000.0)]],
         }],
         player: [0.0, -100_000.0],
+        above: 0.0,
         view: None,
         starts: vec![[0.0; 2]],
         height: 0.0,

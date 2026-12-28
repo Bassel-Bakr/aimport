@@ -198,10 +198,15 @@ impl<'a, R: Rule> Run<'a, R> {
         leads_away(&self.body, [&self.sides, &self.ahead], front, before)
     }
 
+    /// Returns how far the middle of the bot is from that of the player, also in height.
+    fn away(&self) -> f64 {
+        let [x, y] = self.seen();
+        x.hypot(y).hypot(self.walker.above + self.climb.height)
+    }
+
     /// Moves it for a frame.
     fn step(&mut self, now: f64) {
-        let [x, y] = self.seen();
-        let far = x.hypot(y);
+        let far = self.away();
         let Range { min, max } = self.walker.distance;
         let ahead = if far > max {
             1.0
