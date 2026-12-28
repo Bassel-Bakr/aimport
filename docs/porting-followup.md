@@ -1151,9 +1151,9 @@ in 7 now, in which they also are in the original **[simulated]**.
 **Conversion.** To KovaaKs, a hit that fills the magazine becomes a kill that does. This is the same for
 all 8 installed scenarios with the setting, because each hit kills there. If a bot survives a hit, the
 report says that something is lost. To Aimbeast, a kill puts back the same number of shots. 30 installed
-scenarios put back part of a shot, which is rounded, and the report says so. Whether KovaaKs takes the
-bullet of the last shot away before or after a kill puts bullets back is not known, so one may be missing
-after a kill **[unresolved]**.
+scenarios put back part of a shot, which is rounded, and the report says so. KovaaKs takes `AmmoPerShot` off
+before the shot flies (`FUN_1412318f0`), and so does Aimbeast (`AB_C_Trainer.txt` L11523-11727, L79223-79541). So
+a kill puts the bullets back after that in both games, and none is missing [read in the code].
 
 ## C-020: Which bots are helpers
 
@@ -3383,8 +3383,11 @@ Damage that the player takes costs `ScoreLossPerDamageTaken` even with `Invincib
 `FireRate` seconds starts when it appears (`AB_M_BOT.txt` L3955-3969) and shoots each time that a line from the head or
 the middle of the bot reaches the player. There is no time to react, no way to turn and no range.
 
-- **Hits.** The shot goes to the middle of the player. With the chance `AverageAccuracy` it is at most 10 cm off along
-  each axis, else 150 to 300 cm. `AverageCritRate` is the chance that a hit does `HeadDamage`.
+- **Hits.** The shot goes to the middle of the player. Its line ends at the direction times 500,000, without the place
+  of the bot added (`AB_M_BOT.txt` L859-938). So it is off by about the distance of the bot from the origin of the map
+  times the way to the player / 500,000, such as 4 cm for a bot 20 m from the origin and a way of 10 m. With the
+  chance `AverageAccuracy` it is at most 10 cm off along each axis, else 150 to 300 cm. `AverageCritRate` is the chance
+  that a hit does `HeadDamage`.
 - **Damage.** A shot is one bullet whatever `BulletsPerShot` says, and does its damage once (L56-104). An invincible
   player takes none, but is pushed.
 - **Projectiles** start with the velocity that leads to the chest of the player, and `Shot By Bot` lets them hurt the
@@ -3504,8 +3507,9 @@ sums of the entries, from (0, 0) on, at 40 units for each degree with X to the r
   one, it waits until 1.1 of the time between two shots is over, so that it never starts while the button is held.
 - `PSRCrouchScale` and `PSRADSScale` become `RecoilScaleCrouch` and `RecoilScaleADS`, and their product
   `RecoilScaleADSCrouch`.
-- A weapon with a pattern has no random recoil in Aimbeast. Whether KovaaKs adds both is not known; the report has a
-  line if the source has both.
+- A weapon with a pattern has no random recoil in Aimbeast. KovaaKs adds both, because each shot draws the random
+  recoil without a look at the pattern (`FUN_141237cf0`) [read in the code]. The report has a line if the source has
+  both.
 
 **Sights.** Aimbeast's player can always aim down the sights, and the player's own settings decide about the zoom. A
 weapon with `CanAimDownSight` gives `ADSMovSpeed` and `ADSCrouchMovSpeed` the factor `ADSMoveFactor`, and
@@ -3551,7 +3555,10 @@ next shot and the view does not go back in between.
 ## C-059: Health for a hit or a kill
 
 **KovaaKs.** `HealthRegainedonkill` gives a character health for each kill, and `LifeStealPercent` a share of the damage
-of its hits [inferred from the names and values: up to 500, and up to 100].
+of its hits. A hit adds `LifeStealPercent` / 100 of its damage to the health of the shooter, up to the full health, also
+if the target is invincible (`FUN_14120c3a0`, `FUN_141212770`) [read in the code]. A kill adds a fixed number of the
+character (+0x7ac) in the same way (`RegenHealthFromKill`, `0x141210b80`) [read in the code], which is
+`HealthRegainedonkill` [inferred from the names].
 
 **Aimbeast [read in the code].** Only four things write the player's `Health` in `AB_C_Trainer`: damage takes some of
 it, and loading the character, a new run and a new life at a spawn point set all of it. A weapon and a character have no
