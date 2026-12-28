@@ -30,6 +30,9 @@ const FREE: &str = "the bot goes in the same directions, but its own speed and t
 /// Reason for the order of the steps.
 const MIXED: &str = "the game plays 6 directions in a row from a random place of the recording, and then 6 from another one";
 
+/// Reason for a player who stands still in a part of a recording.
+const PAUSES: &str = "where the recording has no direction, Aimbeast moves the player away from the middle of the map";
+
 /// Reason for a player whom a recording moves near walls.
 const TURNS: &str =
     "nearer than 3 m to a wall beside or behind the player, the next direction leads away from it";
@@ -93,7 +96,14 @@ pub(crate) fn possession(
     can_jump: bool,
 ) -> (Vec<NamedValue>, Vec<&'static str>) {
     let (records, mixed) = profile(&possession.recording);
-    let reasons = [(!possession.turns, TURNS), (can_jump, NO_JUMPS)].into_iter();
+    let mut steps = possession.recording.steps.iter();
+    let pauses = steps.any(|step| step.forward.is_none() && step.sideways.is_none());
+    let reasons = [
+        (!possession.turns, TURNS),
+        (can_jump, NO_JUMPS),
+        (pauses, PAUSES),
+    ]
+    .into_iter();
     let reasons = reasons.filter_map(|(is_so, reason)| is_so.then_some(reason));
     (records, mixed.into_iter().chain(reasons).collect())
 }

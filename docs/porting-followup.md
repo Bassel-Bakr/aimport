@@ -4938,7 +4938,9 @@ so in 4 of the 5 installed scenarios.
 
 If a wall is nearer than 300 cm, the player moves away from it: to the right if the wall is to the left, else to the
 left if it is to the right, else ahead if it is behind the player. The game looks in each frame (`EnvironmentCheck` and `AdjustMovementTDS`,
-`AB_C_Trainer` 61992 and 59074), also while a step lasts, and the new direction stays until the next step begins [read in the code]. The player also stands still for a random time (`IdleChance`,
+`AB_C_Trainer` 61992 and 59074), also while a step lasts, and the new direction stays until the next step begins [read in the code]. A step
+`Idle` does not stop the player: the place to go to becomes the place of the player, which the game takes for a direction (`AB_C_Trainer`
+53872), so the player moves away from the middle of the map, and the report says so [read in the code]. The player also stands still for a random time (`IdleChance`,
 only with `GameVersion` 1.9 or higher), jumps (`JumpChance`) and crouches (`CrouchChance`), each asked every 0.2 s. The installed
 recordings of players have none of the three. 5 of the 323 installed characters have a possession.
 
