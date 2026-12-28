@@ -42,6 +42,12 @@ impl Stays {
         }
     }
 
+    /// Returns for how long the bot keeps a profile on average, if it decides anew about its jump key at each change.
+    fn until_new_key(&self, place: usize) -> Option<f64> {
+        let is_drawn = !self.in_order && self.list.len() > 1;
+        is_drawn.then(|| self.list[place].1.mean())
+    }
+
     /// Returns the place of the first profile.
     fn first(&self, dice: &mut Dice) -> usize {
         if self.in_order { 0 } else { self.draw(dice) }
@@ -400,8 +406,8 @@ fn approach(
             break;
         }
         let last = keys.to_vec();
-        for (jumps, (wanted, found)) in keys.iter_mut().zip(pairs()) {
-            correct(jumps, wanted, found);
+        for (place, (jumps, pair)) in keys.iter_mut().zip(pairs()).enumerate() {
+            correct(jumps, pair, stays.until_new_key(place));
         }
         if *keys == last[..] {
             break;
@@ -544,8 +550,9 @@ fn correct_tries(tries: &mut Option<Tries>, (wanted, found): (f64, f64), stay: O
     tries.chance = chance.min(most);
 }
 
-/// Changes an interval halfway to the one that leads to as many jumps. A bot that jumps at each landing needs none.
-fn correct(jumps: &mut Option<Jumps>, wanted: f64, found: f64) {
+/// Changes an interval halfway to the one that leads to as many jumps. A bot that jumps at each landing needs none. One that keeps its profile
+/// for less than the interval until it decides anew only jumps less often by a lower chance.
+fn correct(jumps: &mut Option<Jumps>, (wanted, found): (f64, f64), until_new_key: Option<f64>) {
     let own = jumps
         .as_mut()
         .filter(|jumps| jumps.held != Held::ByChance(1.0));
@@ -555,7 +562,14 @@ fn correct(jumps: &mut Option<Jumps>, wanted: f64, found: f64) {
         && !is_by_chance(wanted, found)
     {
         let time = jumps.interval.mean();
-        let time = time.midpoint(time * found / wanted);
-        jumps.interval = Range::new(time, time);
+        let is_too_short = found > wanted && until_new_key.is_some_and(|stay| stay <= time);
+        if let Held::ByChance(chance) = &mut jumps.held
+            && is_too_short
+        {
+            *chance = chance.midpoint(*chance * wanted / found);
+        } else {
+            let time = time.midpoint(time * found / wanted);
+            jumps.interval = Range::new(time, time);
+        }
     }
 }
