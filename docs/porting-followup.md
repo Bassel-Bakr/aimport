@@ -1994,7 +1994,8 @@ replay as the judge.
 L8302-8360). `Fly System` `V2 (LMP)` has times up and down, and its own acceleration, braking and top
 speed for each way, much like the keys in KovaaKs. Within `Up Wall Detection Range` or `Down Wall
 Detection Range` of a ceiling or a floor, it flies away from that, and the time of this way starts when
-it has left. That is probably why it fits less: in KovaaKs, a target may turn again at any time after a
+it has left (offsets 4391 to 4544, looked at every 3 frames). With `FlyIgnoreWallDetection`, it does neither (102038 and 23650).
+That is probably why it fits less: in KovaaKs, a target may turn again at any time after a
 push, but this one goes on for its whole time **[inferred]**. After searches of the same size with the
 weight 1 above, the 42 targets are 13.5 away from KovaaKs in the mean, and 10.1 with the jetpack. The
 flight is closer for 6 of them, and by more than a fifth for 2. It has no gravity, and nobody has checked
