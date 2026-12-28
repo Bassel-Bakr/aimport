@@ -557,6 +557,10 @@ So writing `HeightFromGroundMin = -radius` with Keep=false and Random=false is a
 the bot code; the one indirect consequence to know is that the bot then counts as
 "not grounded" for the Aimbeast knockback factor selection.
 
+**From Aimbeast to KovaaKs.** The reader takes a negative height as it is since 2026-12-28, and as 0 before. The target and the body are
+the same in KovaaKs, and the engine moves a body out of the floor, so the report says that such a target can be in the ground. None of the
+installed bots has a negative height.
+
 ## C-008: KovaaKs speeds that depend on the direction
 
 Addresses are from the analysed exe (built 2026-09-28). The installed one (built 2026-12-10) has

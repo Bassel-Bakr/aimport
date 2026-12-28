@@ -16,7 +16,7 @@ use crate::read::movement;
 use crate::score::write::SCORE_MULTIPLIERS;
 use crate::spawn::blocked::{Body, Rule};
 use crate::spawn::heights::{
-    Height, Need, body, height, is_off_ground, rest_caveat, stands_below, stays_up,
+    Height, Need, body, height, is_off_ground, rest_caveat, stands_below, stays_up, sunk_caveat,
 };
 use crate::spawn::read::Room;
 use contracts::scenario::profiles::{Bot, Character, Hitbox, Movement, Range};
@@ -170,6 +170,7 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
     let health = profile.number("Health");
     let height = height(&profile, &hitbox);
     let body = rules.blocked.map(|rule| body(&profile, &hitbox, rule));
+    caveats.extend(sunk_caveat(&profile));
     if movement.gravity > 0.0 {
         caveats.extend(rest_caveat(&profile));
         if movement.fall_speed.is_some() && profile.number("TerminalVelocityDrag") > 0.0 {

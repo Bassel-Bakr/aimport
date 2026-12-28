@@ -22,8 +22,17 @@ const RAISED: &str = "the spawn point is so low that the player is put on top of
 
 /// Says how a bot that falls rests lower on the ground than in Aimbeast, if it does.
 pub(crate) fn rest_caveat(profile: &Profile) -> Option<&'static str> {
-    let is_raised = added_height(profile) != Range::default();
+    let is_raised = added_height(profile).max > 0.0;
     is_raised.then_some("it falls down to the ground, but its target stays above that in Aimbeast")
+}
+
+/// Says that the target of a bot can be in the ground on which its body stands, if it is lower than that
+/// (docs/porting-followup.md, C-007).
+pub(crate) fn sunk_caveat(profile: &Profile) -> Option<&'static str> {
+    let is_sunk = added_height(profile).min < 0.0;
+    is_sunk.then_some(
+        "its target is lower than its body in Aimbeast, also where that is in the ground",
+    )
 }
 
 /// Reads how high the target of a bot is where it appears. The target can be above
@@ -68,13 +77,14 @@ fn is_human(profile: &Profile) -> bool {
     profile.text("BotType").eq_ignore_ascii_case("HUMAN")
 }
 
-/// Returns how far the target of a bot always is above the body that moves,
+/// Returns how far the target of a bot always is above the body that moves, or below it if that is negative,
 /// besides the height of the spawn point.
 fn added_height(profile: &Profile) -> Range {
     if profile.flag("KeepSpawnHeightFromGround?") {
         return Range::default();
     }
-    profile.switched_range(IS_RANDOM, HEIGHTS[0], HEIGHTS[1])
+    let last = usize::from(profile.flag(IS_RANDOM));
+    Range::new(profile.signed(HEIGHTS[0]), profile.signed(HEIGHTS[last]))
 }
 
 /// Tells whether hits push a bot as if it were in the air, which only depends on where its
@@ -86,7 +96,7 @@ pub(crate) fn is_off_ground(profile: &Profile) -> bool {
         || used.any(|key| profile.signed(key).abs() > AIMBEAST.spawn_heights.on_ground)
 }
 
-/// Tells whether the target of a bot stays above the ground on which the bot
+/// Tells whether the target of a bot stays above or below the place that it has on the ground on which the bot
 /// itself stands.
 pub(crate) fn stays_up(profile: &Profile) -> bool {
     let is_raised = !profile.flag("SpawnInAir?") && added_height(profile) != Range::default();

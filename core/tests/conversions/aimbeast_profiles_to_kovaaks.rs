@@ -3205,6 +3205,35 @@ fn random_heights_are_upright() {
     assert_eq!(rotation.replace('-', ""), "0.000000, 0.000000, 0.000000");
 }
 
+/// The game does not clamp a height below 0, so such a target is lower than its body (`AB_M_BOT.txt` L6553-6616). The
+/// report says that it can be in the ground.
+#[test]
+fn targets_can_be_lower_than_their_body() {
+    let reason = "its target is lower than its body in Aimbeast, also where that is in the ground";
+    for (lowest, height) in [(0.0, 126), (-10.0, 116)] {
+        let map = map(&[], &[(1, [500.0, 10.0, 400.0])]);
+        let bot = change(
+            vec![("SpawnInAir?", flag(false))],
+            &[("HeightFromGroundMin", number(lowest))],
+        );
+        let new = convert(&[], &[("Box.map", map), ("A.bot", bot)]);
+        let place = new
+            .objects("SpawnPoint")
+            .pop()
+            .expect("the bot has a place");
+        assert_eq!(
+            place["location"],
+            format!("500.000000, 10.000000, {height}.000000")
+        );
+        assert_eq!(
+            new.report.to_string().contains(reason),
+            lowest < 0.0,
+            "{}",
+            new.report
+        );
+    }
+}
+
 /// A bot on the ground is as high as half its capsule, which is as large as a ball.
 /// One that keeps the height of its spawn point has its target above itself, by as
 /// much as that point is above the ground. Any other height is added, and may be
