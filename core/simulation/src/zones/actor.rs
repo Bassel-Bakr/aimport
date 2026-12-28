@@ -15,6 +15,7 @@ use super::keys::Keys;
 use super::legs::{Legs, Stand};
 use super::perch::Perch;
 use super::role::Role;
+use super::stance::Stance;
 use super::wings::Wings;
 use super::{Fate, Run, begins_back, capsule, renew, renew_upright};
 use crate::SIMULATION;
@@ -226,6 +227,8 @@ pub struct Actor<'a, R> {
     rush: Option<Rush>,
     /// Whether it crouches.
     stoop: Key,
+    /// How far down it is for that.
+    stance: Stance,
     /// How wide and how high it is, as multiples of what it is at first.
     size: [f64; 2],
     /// Its jetpack with its own times, once it uses one.
@@ -330,6 +333,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             stops,
             rush: None,
             stoop: Key::default(),
+            stance: Stance::default(),
             size: [1.0; 2],
             burner: None,
             crossing: None,
@@ -814,9 +818,7 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Takes the size that it has after a time.
     fn resize(&mut self, now: f64) {
         let wide = self.manner.growth.map_or(1.0, |growth| growth.size(now));
-        let crouching = self.run.pattern.and_then(|pattern| pattern.crouching);
-        let share = crouching.filter(|_| self.stoop.is_down);
-        self.size = [wide, wide * share.map_or(1.0, |crouching| crouching.height)];
+        self.size = [wide, wide * self.stance.height(now)];
     }
 
     /// Crouches or stands up if it is time for that, and changes its speed and its acceleration.
@@ -832,21 +834,18 @@ impl<'a, R: Rule> Actor<'a, R> {
             }
         }
         self.press_lifts(now);
+        let crouching = pattern.and_then(|pattern| pattern.crouching);
+        self.stance.step(crouching, self.stoop.is_down, now);
         self.hurry();
     }
 
     /// Takes the speed and the acceleration that it has now, which depend on whether it crouches and on what it did by itself.
     fn hurry(&mut self) {
         let own = &self.role.bot.character.movement;
-        let crouching = self.run.pattern.and_then(|pattern| pattern.crouching);
-        let crouching = crouching.filter(|_| self.stoop.is_down);
-        let [speed, acceleration] = crouching.map_or([1.0; 2], |crouching| {
-            [crouching.speed, crouching.acceleration]
-        });
-        let whole = own.speed * self.acts.speed(speed);
+        let whole = own.speed * self.acts.speed(self.stance.speed());
         let wings = self.wings.as_ref();
         self.movement.speed = wings.map_or(whole, |wings| wings.level(whole));
-        self.movement.acceleration = own.acceleration * acceleration;
+        self.movement.acceleration = own.acceleration * self.stance.acceleration();
     }
 
     /// Lets a flying bot use its keys for up and down (docs/porting-followup.md, C-100). The one for down is that for crouching.

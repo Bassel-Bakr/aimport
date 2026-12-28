@@ -33,6 +33,8 @@ pub struct All {
     pub common_steering: CommonSteering,
     /// Those of `common::weapons`.
     pub common_weapons: CommonWeapons,
+    /// Those of `crouch::read`.
+    pub crouch_read: CrouchRead,
     /// Those of `crouch::tries`.
     pub crouch_tries: CrouchTries,
     /// Those of `crouch::write`.
@@ -334,6 +336,16 @@ pub struct CommonWeapons {
     pub shortest_interval: f64,
     /// Speed in centimetres per second that a hit adds for each 1 in a record.
     pub push: f64,
+}
+
+/// The numbers of `crouch::read`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CrouchRead {
+    /// Seconds that a bot takes to go down or up, by the timeline `CrouchTL`.
+    pub time: f64,
+    /// Whether that way begins and ends slowly.
+    pub is_smooth: bool,
 }
 
 /// The numbers of `crouch::tries`.

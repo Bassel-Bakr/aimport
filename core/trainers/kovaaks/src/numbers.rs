@@ -19,6 +19,8 @@ pub struct All {
     pub common_engine: CommonEngine,
     /// Those of `common::explosion`.
     pub common_explosion: CommonExplosion,
+    /// Those of `crouch::read`.
+    pub crouch_read: CrouchRead,
     /// Those of `crouch::write`.
     pub crouch_write: CrouchWrite,
     /// Those of `dash::drifts`.
@@ -186,6 +188,16 @@ pub struct CommonExplosion {
     /// Distance in centimetres that no room is longer than. A shot without a flight explodes somewhere
     /// within it.
     pub room: f64,
+}
+
+/// The numbers of `crouch::read`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CrouchRead {
+    /// Seconds that a bot takes to go down or up, by the curve `CrouchCurve` at a `CrouchAnimationSpeed` of 1.
+    pub time: f64,
+    /// Whether that way begins and ends slowly.
+    pub is_smooth: bool,
 }
 
 /// The numbers of `crouch::write`.

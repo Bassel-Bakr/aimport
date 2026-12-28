@@ -5,7 +5,7 @@ use crate::common::events::read::Event;
 use crate::crouch::tries::Tries;
 use crate::crouch::write::{CHANGE, TIMES, straight};
 use crate::file::files::Profile;
-use contracts::scenario::profiles::{Crouching, Held, Hitbox, Range};
+use contracts::scenario::profiles::{Crouching, Held, Hitbox, Lowering, Range};
 
 /// Takes such a pair of events out of a list, and returns how the bot changes its speed.
 pub(crate) fn read_turns(events: &mut Vec<Event>) -> Option<Crouching> {
@@ -33,6 +33,7 @@ pub(crate) fn read_turns(events: &mut Vec<Event>) -> Option<Crouching> {
         speed,
         acceleration: 1.0,
         height: 1.0,
+        lowering: Lowering::default(),
     })
 }
 
@@ -78,6 +79,10 @@ pub(crate) fn read(profile: &Profile, bot: &Profile, hitbox: &Hitbox) -> Option<
         ),
         acceleration: 1.0,
         height: 1.0 - whole * (1.0 - left) / hitbox.height,
+        lowering: Lowering {
+            time: AIMBEAST.crouch_read.time,
+            is_smooth: AIMBEAST.crouch_read.is_smooth,
+        },
     };
     Some(crouching).filter(|it| it.speed != 1.0 || it.height != 1.0)
 }

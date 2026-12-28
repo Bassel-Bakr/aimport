@@ -63,6 +63,10 @@
     "shortest_interval": 0.001,
     "push": 100.0
   },
+  "crouch_read": {
+    "time": 0.05,
+    "is_smooth": false
+  },
   "crouch_tries": {
     "shortest": 0.05,
     "rest": 0.02,

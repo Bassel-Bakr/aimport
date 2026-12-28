@@ -76,8 +76,17 @@ pub(crate) fn character(bot: &Bot, reasons: &mut Vec<&'static str>) -> Vec<Pair>
         ("CrouchHeightModifier", format_number(mean(|it| it.height))),
         (
             "CrouchAnimationSpeed",
-            format_number(KOVAAKS.crouch_write.at_once),
+            format_number(rate(mean(|it| it.lowering.time))),
         ),
     ]);
     pairs
+}
+
+/// Returns the rate at which the curve of the game takes a bot down in a time.
+fn rate(time: f64) -> f64 {
+    if time > 0.0 {
+        KOVAAKS.crouch_read.time / time
+    } else {
+        KOVAAKS.crouch_write.at_once
+    }
 }

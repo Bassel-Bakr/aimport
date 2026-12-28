@@ -1520,13 +1520,13 @@ fn losses_of_crouching_are_reported() {
         (LOW.to_owned(), CROUCHES, feet, false),
         (LOW.to_owned(), &jumps, feet, true),
         (
-            LOW.replace("=100", "=1"),
+            LOW.replace("=100", "=6"),
             CROUCHES,
             "goes down and up faster",
             false,
         ),
         (
-            LOW.replace("=100", "=0.1"),
+            LOW.replace("=100", "=1"),
             CROUCHES,
             "goes down and up faster",
             true,

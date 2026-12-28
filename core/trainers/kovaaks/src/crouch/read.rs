@@ -7,8 +7,11 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use crate::common::turns::turns;
-use contracts::scenario::profiles::{Character, Crouching, Held, Hitbox, Movement, Range, Swing};
+use contracts::scenario::profiles::{
+    Character, Crouching, Held, Hitbox, Lowering, Movement, Range, Swing,
+};
 use support::settings::Settings;
 
 /// Reason for a bot that crouches in another way while it is in the air or jumps.
@@ -16,9 +19,6 @@ const IN_AIR: &str = "jumps and being in the air do not change when it crouches"
 
 /// Reason for a bot that accelerates in another way while it crouches.
 const ACCELERATION: &str = "it accelerates as well while it crouches as when it stands";
-
-/// Reason for a bot that takes its time to crouch.
-const AT_ONCE: &str = "it goes down and up faster when it crouches";
 
 /// Reason for a bot that only moves while it crouches.
 const NO_SPEED: &str = "it does not move while it crouches";
@@ -55,16 +55,15 @@ pub(crate) fn read(
         speed: part(movement.crouch_speed, movement.speed),
         acceleration: acceleration(body).map_or(1.0, |it| part(it, movement.acceleration)),
         height: height(body, &character.hitbox),
+        lowering: lowering(body),
     });
     let found = found.filter(|it| [it.speed, it.acceleration, it.height] != [1.0; 3]);
     let changes = found.is_some();
     let accelerates = acceleration(body).is_some_and(|it| it != movement.acceleration);
-    let is_slow = body.number("CrouchAnimationSpeed").unwrap_or(1.0) < 1.0;
     let moves = movement.speed > 0.0 || movement.crouch_speed == 0.0;
     let losses = [
         (changes && jumps && depends_on_air(dodge, body), IN_AIR),
         (keys.is_some() && accelerates, ACCELERATION),
-        (changes && is_slow, AT_ONCE),
         (keys.is_some() && !moves, NO_SPEED),
     ];
     let losses = losses.into_iter().filter(|(is_lost, _)| *is_lost);
@@ -110,6 +109,15 @@ fn part(crouching: f64, usual: f64) -> f64 {
 /// Reads the acceleration while a character crouches, which old files do not have.
 fn acceleration(body: &Settings) -> Option<f64> {
     body.number("CrouchingAcceleration")
+}
+
+/// Reads how a body goes down and up. The setting is the rate at which it plays the curve of the game.
+fn lowering(body: &Settings) -> Lowering {
+    let rate = body.number("CrouchAnimationSpeed").unwrap_or(1.0);
+    Lowering {
+        time: KOVAAKS.crouch_read.time / rate,
+        is_smooth: KOVAAKS.crouch_read.is_smooth,
+    }
 }
 
 /// Returns the part of its height that a body has while it crouches. It never gets lower than its

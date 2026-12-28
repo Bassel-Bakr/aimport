@@ -16,6 +16,10 @@
   "common_explosion": {
     "room": 5000.0
   },
+  "crouch_read": {
+    "time": 0.3,
+    "is_smooth": true
+  },
   "crouch_write": {
     "at_once": 100.0
   },

@@ -1297,8 +1297,23 @@ inovaTrack. The simulation plays that since 2026-12-27, so the searches make up 
 **Counts.** 45 installed scenarios changed. Before, the mean speed of a target was off by more than 5% in 36
 of 1889, now in 5. The 19 files of Snake Track were 7 to 33% too fast, and their mean speed is now the same.
 The other 5 have 21 profiles, of which Aimbeast keeps 10. 8 of the 11 scenarios with keys in turns fly without
-`CanCrouchInAir`, so they never crouch. How long a bot in KovaaKs takes to go down is not known, because
-`CrouchAnimationSpeed` is only the rate of a curve **[unresolved]**.
+`CanCrouchInAir`, so they never crouch.
+
+**The way down and up [read in the code and the assets of both games, 2026-12-28].** The height and the highest speed change together, on
+a way that takes its time. A bot that changes its mind on the way goes back from there.
+
+- KovaaKs plays the curve `CrouchCurve`: 0 at 0 s and 1 at 0.3 s, cubic and flat at both ends. `CrouchAnimationSpeed` is its rate
+  (`FUN_14304f3a0`), so a bot takes 0.3 s divided by that. `FUN_141065ef0` takes the value for the height, and `FUN_141072160` for
+  `MaxWalkSpeed`, from `MaxSpeed` to `MaxCrouchSpeed`. The key plays it forward (`FUN_14106bb80`) or back (`FUN_1410747b0`). The acceleration
+  changes at once with the key (addresses of 3.9.16).
+- Aimbeast plays the timeline `CrouchTL`, a straight line of 0.05 s, for the height and the speed (`AB_M_BOT.txt` L4280-4292). A death sets
+  it back to the start.
+
+The simulation plays both (`zones/stance.rs`), with the numbers of `crouch_read` in `constants/kovaaks.json` and `constants/aimbeast.json`.
+Until 2026-12-28, every bot was down at once. The mean speed of a conversion stays the same, because the ways down and up are equally long,
+unless a bot changes its mind before the end of one. To Aimbeast, the report names each bot that takes longer than 0.05 s. To KovaaKs,
+`CrouchAnimationSpeed` is 6, which takes 0.05 s too, and only the shape of the way differs. Bots that crouch in turns with another key keep the time of the
+events that change their speed, which is none.
 
 ## C-023: Jumps of bots that swap their movement profile
 

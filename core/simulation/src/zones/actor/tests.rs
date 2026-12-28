@@ -12,8 +12,8 @@ use contracts::scenario::BotKind;
 use contracts::scenario::Sourced;
 use contracts::scenario::map::Map;
 use contracts::scenario::profiles::{
-    Boost, Crouching, Dash, Draws, Flight, Freeze, Half, Held, Jumps, Leg, Renewal, Start, Swing,
-    WallTurn,
+    Boost, Crouching, Dash, Draws, Flight, Freeze, Half, Held, Jumps, Leg, Lowering, Renewal,
+    Start, Swing, WallTurn,
 };
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::Rotation;
@@ -338,6 +338,7 @@ fn crouching_bots_change_their_speed() {
         speed: 2.0,
         acceleration: 1.0,
         height: 1.0,
+        lowering: Lowering::default(),
     });
     let places = live(bot, &map(&[]), Height::Stopped, 4.0);
     let at = |time: f64| places[((time / PHYSICS.clock.frame).round() as usize).max(1) - 1].x;
@@ -393,6 +394,7 @@ fn crouching_bots_change_their_acceleration() {
             speed: 1.0,
             acceleration,
             height: 1.0,
+            lowering: Lowering::default(),
         });
         let places = live(bot, &map(&[]), Height::Stopped, 1.0);
         places[places.len() - 1].x - places[0].x
@@ -427,6 +429,7 @@ fn bots_change_their_size() {
         speed: 1.0,
         acceleration: 1.0,
         height: 0.5,
+        lowering: Lowering::default(),
     });
     let sizes = watch(bot, &map(&[]), (Height::Stopped, None), 2.0, |actor| {
         actor.seen()
@@ -501,6 +504,7 @@ fn fliers_crouch_while_they_fly_down() {
         speed: 0.5,
         acceleration: 1.0,
         height: 1.0,
+        lowering: Lowering::default(),
     });
     let usual = bot.character.movement.speed;
     let seen = watch(bot, &room, (Height::Stopped, None), 5.0, |actor| {

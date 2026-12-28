@@ -21,6 +21,7 @@ mod perch;
 mod reins;
 pub mod role;
 mod run;
+mod stance;
 mod tape;
 pub mod wings;
 

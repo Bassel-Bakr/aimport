@@ -15,6 +15,9 @@ pub(crate) const TIMES: &str =
 /// Reason for a bot that crouches in the air.
 const FEET: &str = "it also pulls up its feet when it crouches in the air";
 
+/// Reason for a bot that takes longer to crouch than those of the game.
+const FASTER: &str = "it goes down and up faster when it crouches";
+
 /// Reason for a bot that does not crouch in the game.
 const LOST: &str =
     "it does not crouch like this in Aimbeast, so it always has the mean of its speeds";
@@ -120,7 +123,9 @@ pub(crate) fn records(
     let hitbox = &bot.character.hitbox;
     let tries = Tries::new(crouching.interval.mean(), chance);
     let is_in_air = pattern.jumps.is_some() || bot.character.movement.floats();
+    let is_slower = crouching.lowering.time > AIMBEAST.crouch_read.time;
     reasons.extend((chance < 1.0).then_some(TIMES));
+    reasons.extend(is_slower.then_some(FASTER));
     reasons.extend((is_in_air && crouching.height != 1.0).then_some(FEET));
     vec![
         ("CanCrouch?", Value::Bool(true)),

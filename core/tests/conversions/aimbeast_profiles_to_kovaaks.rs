@@ -2572,7 +2572,7 @@ fn crouching_is_converted() {
             ("CanCrouch", "true"),
             ("CanCrouchInAir", "true"),
             ("CanJumpFromCrouch", "true"),
-            ("CrouchAnimationSpeed", "100.0"),
+            ("CrouchAnimationSpeed", "6.0"),
         ];
         new.assert_profile("Character", "A", &expected);
         let expected = [

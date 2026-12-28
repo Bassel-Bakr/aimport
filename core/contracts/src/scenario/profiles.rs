@@ -1133,6 +1133,29 @@ pub struct Crouching {
     pub acceleration: f64,
     /// Part of its height that it has meanwhile. Its feet stay where they are.
     pub height: f64,
+    /// How it gets down and up again.
+    pub lowering: Lowering,
+}
+
+/// How a bot goes down to crouch, and up on the same way. Its height and its speed change together.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Lowering {
+    /// Seconds that the whole way takes. A bot without a time does it at once.
+    pub time: f64,
+    /// Whether the way begins and ends slowly, as a cubic curve that is flat at both ends.
+    pub is_smooth: bool,
+}
+
+impl Lowering {
+    /// Returns how far down a bot is after a share of the time.
+    pub fn depth(self, share: f64) -> f64 {
+        let share = share.clamp(0.0, 1.0);
+        if self.is_smooth {
+            share * share * (3.0 - 2.0 * share)
+        } else {
+            share
+        }
+    }
 }
 
 impl Crouching {
