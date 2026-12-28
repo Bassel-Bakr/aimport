@@ -5085,7 +5085,11 @@ Orbitstrafe, inovaTrack and LeapTrack. Before, all their jumps were as high as t
 `JUMP` or `JUMP (IN AIR)`, or a `TIMER` of at most 0.05 s with `JUMP`, which only works on the ground. (The file has 0.0500000007 for 0.05, and until
 0.1.0-beta.10 that was too long, so BOUNCE 180 TRACKING and ae Bounce TEST stayed on the floor.) Each time, the power is drawn anew. In KovaaKs, that is a bot that always
 holds its jump key, with `CanPogoJump` and the powers as `JumpVelocityMin` and `JumpVelocityMax`. Until 0.1.0-beta.9, such a bot stayed on the floor if its powers were random, or
-if `ON LANDED` started them. If `ON LANDED` comes only by a chance, or the bot has a jetpack or jumps by itself, the event is still in the report.
+if `ON LANDED` started them. If `ON LANDED` comes only by a chance, or the bot has a jetpack, the event is still in the report.
+
+**Bots that bounce and also jump by themselves [read]** (2026-12-28). `Jump In Air` only launches the bot, and does not count as a jump. A try of the bot's own in the
+air needs a jump before it (offsets 85822 to 85916). So once `ON LANDED` throws a bot up each time, its own jumps never come again, and the event
+alone counts. Until 0.1.0-beta.10, the four such bots of BUNNYCLICK and LEAPTRACK REACT always jumped as high as their highest jump.
 
 **Pushes of random strength by a timer [read]** (2026-12-28). A `TIMER` with `JUMP` that is longer than 0.05 s or has a chance throws a bot up from the
 ground now and then. If the power is always the same, that is a push (C-034). A push of KovaaKs has a single speed, so if the power is random, the bot

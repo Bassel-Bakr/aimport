@@ -121,9 +121,10 @@ pub(crate) fn read(
     let jets = key.or_else(|| jetpack::read(bot, &tries, movement, caveats));
     let patterns = (&found.patterns[..], found.time, found.in_order);
     let own_jumps = jump::read::read(&tries, patterns, &mut events, movement, caveats);
-    let is_calm = jets.is_none() && own_jumps.iter().all(Option::is_none);
-    let bounces = is_calm
-        .then(|| bounces::read(&mut events, movement))
+    let jumps_itself = own_jumps.iter().any(Option::is_some);
+    let bounces = jets
+        .is_none()
+        .then(|| bounces::read(&mut events, movement, jumps_itself))
         .flatten();
     found.waits = waits;
     found.hovers = hovers;

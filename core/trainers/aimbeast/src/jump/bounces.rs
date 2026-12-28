@@ -50,13 +50,23 @@ fn thrown(event: &Event) -> Option<Throw> {
 }
 
 /// Takes the event out of a list that throws a bot up from the ground, and adds its powers to the movement. Returns when
-/// the bot holds its jump key for the same, which is always if the event comes at each landing.
-pub(crate) fn read(events: &mut Vec<Event>, movement: &mut Movement) -> Option<Jumps> {
+/// the bot holds its jump key for the same, which is always if the event comes at each landing. For a bot that also jumps by
+/// itself, only an event that comes with each landing counts, because its own jumps never come after that.
+pub(crate) fn read(
+    events: &mut Vec<Event>,
+    movement: &mut Movement,
+    jumps_itself: bool,
+) -> Option<Jumps> {
     if movement.gravity <= 0.0 || movement.jetpack.is_some() {
         return None;
     }
-    let Throw { powers, tries } = take(events, thrown)?;
+    let at_landing = take(events, |event| {
+        thrown(event).filter(|_| event.trigger == LANDED)
+    });
+    let Throw { powers, tries } =
+        at_landing.or_else(|| take(events, |event| thrown(event).filter(|_| !jumps_itself)))?;
     movement.jump_speed = powers;
+    movement.air_jumps = None;
     movement.keeps_jumping = tries.is_none_or(Tries::keeps_jumping);
     Some(tries.map_or_else(always, |tries| tries.jumps(movement.keeps_jumping, None)))
 }

@@ -1,13 +1,23 @@
 //! Tests of bots that bounce.
 
 use crate::file::format::Value;
-use crate::file::parts::{number, text};
+use crate::file::parts::{NamedValue, number, text};
 use crate::jump::tries::tries;
 use crate::recorded::{moving, read_bot};
 use contracts::scenario::profiles::{Bot, Held, Range};
 
 /// Returns a bot that falls and has an event with these names, this time and this chance.
-fn thrown([trigger, effect]: [&'static str; 2], time: f64, chance: f64) -> Bot {
+fn thrown(names: [&'static str; 2], time: f64, chance: f64) -> Bot {
+    with_profile(names, time, chance, Vec::new())
+}
+
+/// Returns such a bot whose movement profile has some records.
+fn with_profile(
+    [trigger, effect]: [&'static str; 2],
+    time: f64,
+    chance: f64,
+    profile: Vec<NamedValue>,
+) -> Bot {
     let records = vec![
         ("GravityScale", number(1.0)),
         ("EnableEvents?", Value::Bool(true)),
@@ -20,7 +30,7 @@ fn thrown([trigger, effect]: [&'static str; 2], time: f64, chance: f64) -> Bot {
         ("EventPowerMin_1", number(1200.0)),
         ("EventPowerMax_1", number(1350.0)),
     ];
-    read_bot([moving(), records].concat(), Vec::new()).value
+    read_bot([moving(), records].concat(), profile).value
 }
 
 /// A bot that an event throws up at each landing always holds its jump key, and jumps with the powers of the event.
@@ -38,6 +48,31 @@ fn bots_bounce_by_events() {
         assert!(movement.keeps_jumping && bot.boost.is_none(), "{names:?}");
         let jumps = bot.patterns[0].value.jumps.expect("it jumps");
         assert_eq!(jumps.held, Held::ByChance(1.0));
+    }
+}
+
+/// The own jumps of a bot never come again once an event throws it up at each landing. With a timer, both may come.
+#[test]
+fn only_events_at_landings_replace_own_jumps() {
+    for (names, throws) in [
+        (["ON LANDED", "JUMP (IN AIR)"], true),
+        (["TIMER", "JUMP"], false),
+    ] {
+        let profile = vec![
+            ("CanJump?", Value::Bool(true)),
+            ("JumpTimer", number(0.5)),
+            ("JumpChance", number(0.5)),
+            ("JumpMaxCount", Value::Int(3)),
+        ];
+        let bot = with_profile(names, 0.01, 1.0, profile);
+        let movement = &bot.character.movement;
+        assert_eq!(
+            movement.jump_speed == Range::new(1200.0, 1350.0),
+            throws,
+            "{names:?}"
+        );
+        assert_eq!(movement.air_jumps.is_none(), throws, "{names:?}");
+        assert_eq!(movement.keeps_jumping, throws, "{names:?}");
     }
 }
 
