@@ -346,6 +346,37 @@ fn crouching_bots_change_their_speed() {
     }
 }
 
+/// An event and crouching both set the speed of an Aimbeast bot from its own one, so only the last of them counts
+/// (docs/porting-followup.md, C-066). This one crouches from 1 s to 2 s with twice its speed, and gets three times its speed at 1.5 s.
+#[test]
+fn the_last_change_of_the_speed_counts() {
+    let mut bot = runner();
+    bot.character.movement.speed = 200.0;
+    bot.character.movement.braking_friction = 1.0;
+    bot.character.movement.gravity = 980.0;
+    bot.patterns[0].value.crouching = Some(Crouching {
+        interval: always(1.0),
+        held: Held::InTurns {
+            pause: Range::default(),
+        },
+        speed: 2.0,
+        acceleration: 1.0,
+        height: 1.0,
+    });
+    let act = Act {
+        cue: Cue::Timer(always(1.5)),
+        chance: 1.0,
+        deed: Deed::Pace(always(3.0)),
+    };
+    let change = |manner: &mut Manner<Turning>| manner.acts = Arc::new([act]);
+    let places = observe(bot, &map(&[]), change, 2.9, |actor| actor.middle().x);
+    let at = |time: f64| places[(time / PHYSICS.clock.frame).round() as usize];
+    let speeds = [0.5, 1.25, 1.75, 2.75].map(|time| (at(time + 0.1) - at(time)) / 0.1);
+    for (speed, expected) in speeds.into_iter().zip([200.0, 400.0, 600.0, 200.0]) {
+        assert!((speed - expected).abs() < 10.0, "{speeds:?}");
+    }
+}
+
 /// A bot that crouches all the time with four times its acceleration gets four times as far while it speeds up.
 #[test]
 fn crouching_bots_change_their_acceleration() {
@@ -1152,6 +1183,34 @@ static SINKING: LazyLock<Flying> = LazyLock::new(|| {
     });
     from_value(rules).expect("they are right")
 });
+
+/// Rules of a target that rises for good and takes its part of the speed.
+static RISING: LazyLock<Flying> = LazyLock::new(|| {
+    let rules = json!({
+        "inputs": ["frame", "height", "floor.height", "ceiling.height", "lift", "asked", "up.mark", "down.mark"],
+        "values": { "fast": 300.0 },
+        "state": { "direction": 0.0, "place": 0.0, "drain": 0.0 },
+        "tells": ["turned"],
+        "rules": { "begin": [], "frame": ["place = height + fast * frame", "drain = fast"], "send": [] }
+    });
+    from_value(rules).expect("they are right")
+});
+
+/// A bot with a speed of 500 cm/s that flies up at 300 cm/s has `sqrt(500² - 300²)` left on the level, in each frame of a run
+/// (`Update Movement Speed` 27 to 1739 of Aimbeast).
+#[test]
+fn flights_slow_the_way_on_the_level() {
+    let mut bot = runner();
+    bot.character.movement.speed = 500.0;
+    bot.character.movement.gravity = 0.0;
+    let change = |manner: &mut Manner<Turning>| {
+        manner.wings = Some(Arc::new(RISING.wings(&[])));
+    };
+    let places = observe(bot, &map(&[]), change, 3.0, |actor| actor.middle().x);
+    let at = |time: f64| places[(time / PHYSICS.clock.frame).round() as usize];
+    let speed = at(2.0) - at(1.0);
+    assert!((speed - 400.0).abs() < 1.0, "{speed}");
+}
 
 /// Only the target flies by rules. The body stays where it is, so not even the floor stops the target.
 #[test]

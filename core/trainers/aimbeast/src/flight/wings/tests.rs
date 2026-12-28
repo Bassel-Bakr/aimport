@@ -186,6 +186,49 @@ fn flights_take_their_part_of_the_speed() {
     }
 }
 
+/// A ceiling turns a bot around if it is less than 50 cm away and its look meets it. That of a bot from before version 1.9 ends 19 times
+/// half its size from it (offsets 52340, 53268, 53533 and 54398), so a ball of 4 cm only sees 38 cm.
+#[test]
+fn old_bots_only_turn_at_what_they_see() {
+    let tiny = Hitbox {
+        radius: 2.0,
+        height: 4.0,
+        ..BALL
+    };
+    for (version, way) in [(2.2, 50.0), (1.8, 38.0)] {
+        let mut records = vec![
+            ("GameVersion", number(version)),
+            ("FlyUpWeight", number(1.0)),
+            ("FlyDownWeight", number(0.0)),
+        ];
+        records.extend(both(["FlyUpMinTime", "FlyUpMaxTime"], 60.0));
+        records.extend(both(["FlyDownMinTime", "FlyDownMaxTime"], 60.0));
+        records.extend(both(["FlyUpSpeed", "FlyDownSpeed"], 100.0));
+        records.extend(both(["FlyUpAcceleration", "FlyDownAcceleration"], 1e5));
+        records.extend(both(["FlyUpDeceleration", "FlyDownDeceleration"], 1e5));
+        let bot = [file(&BOT, records)];
+        let mut wings = with_files(&bot, |files| {
+            wings(&files.load(&BOT, &BOT_RECORDS, NAME), &tiny)
+        });
+        let room = room([-1000.0, 200.0]);
+        let mut dice = Dice(1);
+        wings.begin(0.0, &mut dice);
+        let (mut height, mut highest) = (0.0, 0.0);
+        for number in 1..=(4.0 / frame()).round() as usize {
+            wings.look(&room, Point::new(0.0, 0.0, height));
+            height = wings
+                .step(height, 1.0, number as f64 * frame(), &mut dice)
+                .height;
+            highest = f64::max(highest, height);
+        }
+        let expected = 200.0 - 2.0 - way;
+        assert!(
+            (highest - expected).abs() < 3.0,
+            "{version}: {highest}, {expected}"
+        );
+    }
+}
+
 /// A bot that does not look for floors and ceilings flies through them.
 #[test]
 fn blind_bots_fly_through_floors() {
