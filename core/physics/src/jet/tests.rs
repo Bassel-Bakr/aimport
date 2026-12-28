@@ -156,6 +156,8 @@ fn jets_brake_and_limit() {
     let after = |jet: &Jet, speed: f64| {
         let mut dice = Dice(1);
         let mut burner = Burner::new(jet, 0.0, &mut dice);
+        let started = burner.step(jet, [500.0; 2], speed, 0.0, &mut dice);
+        assert_eq!(started, speed, "it only gives force from the next frame on");
         burner.step(jet, [500.0; 2], speed, 0.0, &mut dice)
     };
     let gain = 1200.0 * PHYSICS.clock.frame;

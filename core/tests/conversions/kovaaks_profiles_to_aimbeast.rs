@@ -3639,7 +3639,7 @@ fn misses_that_explode_can_cost_points() {
 fn spread_and_recoil_are_converted() {
     let aim = "SpreadSSH=1,1,0.5,0.5\nSpreadMSH=1,1,2,2\nMinRecoilUp=1\nMaxRecoilUp=2\n\
                MinRecoilHoriz=-0.5\nMaxRecoilHoriz=0.5\nRecoilAutoReset=true";
-    let files = convert_with("Gun", aim);
+    let files = convert("", &with(&with(PROFILES, "Me", "MaxSpeed=500"), "Gun", aim));
     let expected = [
         ("Spread", float(10.0)),
         ("SpreadMoving", float(40.0)),
@@ -3700,7 +3700,11 @@ fn growing_spread_is_converted() {
     ] {
         let outcome = reason.map_or(Outcome::Converted, |_| Outcome::Approximated);
         for (key, record) in [("SpreadSSH", "Spread"), ("SpreadMSH", "SpreadMoving")] {
-            let files = convert_with("Gun", &format!("TimeBetweenShots={pause}\n{key}={spread}"));
+            let gun = format!("TimeBetweenShots={pause}\n{key}={spread}");
+            let files = convert(
+                "",
+                &with(&with(PROFILES, "Me", "MaxSpeed=500"), "Gun", &gun),
+            );
             let expected = [(record, float((angle * 20.0) as f32))];
             files.assert_records("Box - Gun.weap", &expected);
             let reason = reason.unwrap_or_default();
@@ -4254,7 +4258,6 @@ fn reactions_without_effect_are_left_out() {
         ("", "MaxSpeed=0", "", false),
         ("", "", "ToggleLeftRight=false", false),
         ("", "", "DamageReactionChanceToIgnore=1", false),
-        ("", "", "DamageReactionCooldown=0", false),
         ("", "", "DamageReactionTriggersProfileChange=true", false),
         ("", "", damage, false),
         ("", "", "DamageReactionThreshold=1", true),
@@ -4278,6 +4281,18 @@ fn reactions_without_effect_are_left_out() {
             }
         }
     }
+}
+
+/// A timer of 0 never ends, so a bot only reacts to one hit in a whole run.
+#[test]
+fn reactions_only_once_are_reported() {
+    let files = convert_with(
+        "Dodge",
+        &format!("{TURNS_AT_HITS}\nDamageReactionCooldown=0"),
+    );
+    let once = "it reacts to a hit only once in a whole run, which is left out";
+    files.assert_section("[Dodge Profile] Dodge", Outcome::Approximated, once);
+    files.assert_records("Box - A.bot", &[("EnableEvents?", flag(false))]);
 }
 
 /// A hit that makes a bot take another movement profile has a reason, but only if the bot survives it.

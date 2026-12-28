@@ -11,7 +11,7 @@ use geometry::space::Rotation;
 
 /// A scenario with three bots, of which two share a character.
 const SCENARIO: &str = "Timelimit=60\nPlayerProfile=Me\nMapName=m.json\nMapScale=2\n\
-    AddedBots=a.bot;b.bot;mix.rot\nPlayerTeam=1\nBotTeams=2;3;2\n\
+    AddedBots=a.bot;b.bot;mix.rot\nPlayerTeam=1\nBotTeams=2;4;2\n\
     [Bot Profile]\nName=a\nCharacterProfile=Body\n\
     [Bot Profile]\nName=b\nCharacterProfile=Body\n\
     [Bot Profile]\nName=c\nCharacterProfile=Other\n\

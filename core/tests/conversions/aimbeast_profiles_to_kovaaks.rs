@@ -332,7 +332,8 @@ fn explosions_spare_the_player() {
         ("ProjectileSplashRange", number(200.0)),
     ];
     let launcher = convert(&[], &[("LG.weap", weapon)]);
-    launcher.assert_source("LG.weap", Outcome::Converted, "");
+    let walls = "shots that miss explode at walls too, where they can hurt bots nearby";
+    launcher.assert_source("LG.weap", Outcome::Approximated, walls);
     let expected = [
         ("Explosive", "true"),
         ("Radius", "200.0"),

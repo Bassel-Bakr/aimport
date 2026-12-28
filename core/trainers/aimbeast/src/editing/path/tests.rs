@@ -174,9 +174,9 @@ fn small_shapes_need_hops() {
     assert!(change(&["One", "Two"], &two, &[small]).is_err());
 }
 
-/// A bot that hops stays alone if another one would only have appeared after it was gone.
+/// Bots that wait until none is left all come back together (docs/porting-followup.md, C-062), so none of them is alone.
 #[test]
-fn hopping_bots_stay_alone() {
+fn bots_that_come_back_together_are_not_alone() {
     let waits = [
         ("Enable Spawn Bots Threshold?", Value::Bool(true)),
         ("Spawn Bots Threshold", number(0.0)),
@@ -186,7 +186,8 @@ fn hopping_bots_stay_alone() {
         key: "BotNumber".to_owned(),
         value: "2".to_owned(),
     };
-    let draft = change(&["One"], &waits, &[two, path("One", 0.0)]).expect("it is alone");
+    assert!(change(&["One"], &waits, &[two, path("One", 0.0)]).is_err());
+    let draft = change(&["One"], &waits, &[path("One", 0.0)]).expect("it is alone");
     assert_eq!(value(&draft, "top", "BotNumber"), "1");
 }
 
