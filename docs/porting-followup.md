@@ -1042,8 +1042,8 @@ too since C-054.
 
 In both games, the body of a ball is as high as the ball, so it touches the floor when it lies on it, as
 far as is known. In Aimbeast, the capsule of a `SPHERE` bot has the radius of its target (C-007)
-**[confirmed]**. In KovaaKs, the capsule gets `MainBBRadius` and half of `MainBBHeight`
-(`docs/porting-open-questions.md`, question 10) **[inferred]**. Nothing needs to be converted. In a few
+**[confirmed]**. In KovaaKs, the capsule gets the radius `MainBBRadius` and half of the height of the body, or of the body, the head
+offset and the head together **[read in the code: 0x141073510 in 3.9.16]**. Nothing needs to be converted. In a few
 scenarios, such as VT B180TI Intermediate and tamTargetSwitch Control Intermediate, the ball is written
 lower (60) than wide (69). The game then takes twice the radius as its height (C-018) **[confirmed]**.
 
@@ -1190,8 +1190,9 @@ in C-048, but how fast such a helper aims was not worked out. The other helpers 
 
 **KovaaKs.** A player who falls comes to rest with the feet on the ground, so the eyes are at
 `ground + MainBBHeight / 2 + CameraOffset`. This was measured in the game on 2026-12-19 for a player without a
-head: 262 cm in GRIDSHOT 3X3, where the formula gives 260 **[confirmed]**. The function that moves the camera
-was not found. Of the 1887 scenarios compared, 1644 have a player who cannot walk, and 219 of these fall.
+head: 262 cm in GRIDSHOT 3X3, where the formula gives 260 **[confirmed]**. The function that sets up the body (0x141073510 in 3.9.16)
+also moves the camera (0x141060dd0, 0x141061940 and 0x141060350): to the middle of the head, or of a body without one, and up by
+`CameraOffset` **[read in the code]**. Of the 1887 scenarios compared, 1644 have a player who cannot walk, and 219 of these fall.
 Their bodies are up to 600 cm high, and their eyes up to 665 cm above the middle.
 
 **Aimbeast.** Every player is 170 cm high, with the eyes 75 cm above the middle. The game multiplies
