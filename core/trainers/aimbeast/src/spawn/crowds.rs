@@ -179,8 +179,22 @@ fn most_points(map: &Map) -> usize {
     }
 }
 
-/// Builds at most `most` points in some areas. Those of small areas are there
-/// several times, because bots are equally likely to appear in each area.
+/// Returns how many points each area gets if its own points repeat, so that bots appear equally often in all of them. It
+/// is the lowest number that repeats all points of each area equally often, or else as evenly as possible.
+fn repeated(counts: &[usize], most: usize) -> usize {
+    let least = counts.iter().copied().max().unwrap_or_default();
+    let uneven = |total: usize| {
+        let rest = counts.iter().filter(|count| !total.is_multiple_of(**count));
+        rest.max().copied().unwrap_or_default() as f64 / total as f64
+    };
+    let totals = least..=most.max(least);
+    totals
+        .min_by(|one, other| uneven(*one).total_cmp(&uneven(*other)))
+        .unwrap_or(least)
+}
+
+/// Builds at most `most` points in some areas. Each area has the same number of them, because bots are equally likely to
+/// appear in each one (docs/porting-followup.md, C-018).
 fn spread(
     areas: &[Area],
     floats: bool,
@@ -191,17 +205,16 @@ fn spread(
         let reason = "bots appear at the points of a grid, not anywhere in an area";
         add_once(reasons, reason);
     }
-    let grids = areas
+    let share = most / areas.len();
+    let own = areas
         .iter()
-        .map(|area| grid(area, floats, most / areas.len()));
-    let grids: Vec<_> = grids.collect();
-    let count = |grid: &[usize; 3]| grid.iter().product::<usize>();
-    let largest = grids.iter().map(count).max().unwrap_or_default();
-    let points = areas.iter().zip(&grids).flat_map(|(area, grid)| {
-        let points = fill(area, *grid);
-        let times = largest / points.len();
-        points.repeat(times)
-    });
+        .map(|area| fill(area, grid(area, floats, share)));
+    let own: Vec<_> = own.collect();
+    let counts: Vec<_> = own.iter().map(Vec::len).collect();
+    let total = repeated(&counts, share);
+    let points = own
+        .iter()
+        .flat_map(|own| (0..total).map(|index| own[index * own.len() / total]));
     let points: Vec<_> = points.collect();
     if points.len() <= most {
         return points;

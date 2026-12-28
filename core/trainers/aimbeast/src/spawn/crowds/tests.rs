@@ -176,3 +176,46 @@ fn points_are_limited() {
     assert_eq!(share(&[500, 10, 900], 1000), [495, 10, 495]);
     assert_eq!(share(&[5, 10], 1000), [5, 10]);
 }
+
+/// `FUN_141209170` first draws an area and then a place in it, so each area gets the same number of points, whatever its
+/// size is, and each point of an area is there equally often if there is room for that.
+#[test]
+fn areas_are_equally_likely() {
+    for (sizes, most) in [
+        (&[0.0, 50.0, 75.0][..], 2000),
+        (&[0.0, 125.0, 175.0], 2000),
+        (&[25.0, 325.0, 425.0], 500),
+    ] {
+        let places = sizes.iter().zip(0..);
+        let areas: Vec<_> = places
+            .map(|(size, index)| area(f64::from(index) * 1000.0, 0.0, *size))
+            .collect();
+        let points = spread(&areas, true, most, &mut Vec::new());
+        assert!(points.len() <= most, "{sizes:?}");
+        let near = |index: usize| {
+            let middle = index as f64 * 1000.0;
+            let found = points.iter().map(|spawn| spawn.position);
+            let found: Vec<_> = found
+                .filter(|point| (point.x - middle).abs() < 500.0)
+                .collect();
+            let own = found
+                .iter()
+                .map(|one| found.iter().filter(|it| *it == one).count());
+            let own: Vec<_> = own.collect();
+            let [least, most] = [own.iter().min(), own.iter().max()]
+                .map(|count| *count.expect("an area has points"));
+            assert!(most - least <= 1, "{sizes:?}: {least} to {most}");
+            found.len()
+        };
+        let counts: Vec<_> = (0..areas.len()).map(near).collect();
+        assert_eq!(
+            counts,
+            vec![points.len() / areas.len(); areas.len()],
+            "{sizes:?}"
+        );
+    }
+    assert_eq!(
+        [repeated(&[8, 12, 1], 100), repeated(&[1, 1], 1000)],
+        [24, 1]
+    );
+}
