@@ -1589,6 +1589,9 @@ multiplied by `EndVelocityFactor` (0x14103d940, 0x14103e180), and a factor of 0 
 that it had before. The simulation gave it that until 2026-12-28, and let every bot fall. 112 of 125 installed scenarios with dashing bots
 have a speed left, and in 51 a bot that falls has a dash without gravity.
 
+In combat, which is as long as it has a living target, a bot only uses an ability while nothing is between it and the target (`FUN_1412452b0`), whatever its other
+limits are. A bot of Aimbeast does not ask for that, so the report says so for each ability with `AIUseInCombat` that is converted.
+
 **Aimbeast [confirmed]** (`AB_M_BOT.txt` L3374-3507). `Blink ATimer` starts when the bot appears and
 again after each `BlinkInterval`, or a random time up to `BlinkIntervalMax` with
 `BlinkRandomizeInterval`. Each time, the bot blinks with `BlinkChance` by `BlinkDistanceMin` to

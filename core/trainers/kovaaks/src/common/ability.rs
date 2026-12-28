@@ -16,6 +16,10 @@ use support::settings::Settings;
 pub(crate) const NO_LIMITS: &str =
     "its limits for the distance, the angle and the health do not count";
 
+/// Reason for an ability that needs a free line to the player.
+pub(crate) const UNSEEN: &str =
+    "it also uses its abilities while something hides the player from it";
+
 /// How a player shoots who holds the button.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Stream {
@@ -47,6 +51,12 @@ pub(crate) fn is_limited(ability: &Settings) -> bool {
         || health
             .iter()
             .any(|key| number(key) < KOVAAKS.common_ability.unhurt)
+}
+
+/// Tells whether a bot only tries an ability while nothing is between it and the living player. That counts for each one that it
+/// has in combat (docs/porting-followup.md, C-031).
+pub(crate) fn needs_sight(ability: &Settings) -> bool {
+    ability.flag("AIUseInCombat")
 }
 
 /// Tells whether hits make a bot use an ability. Without any delay they do not, because the timer of the game ignores a

@@ -6,7 +6,8 @@
 mod tests;
 
 use crate::common::ability::{
-    NO_LIMITS, heading, hurts, is_along, is_limited, is_used, pause, step, tries_after, wait,
+    NO_LIMITS, UNSEEN, heading, hurts, is_along, is_limited, is_used, needs_sight, pause, step,
+    tries_after, wait,
 };
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{Along, Boost, Bot, Heading, Movement, Range};
@@ -76,6 +77,7 @@ pub(crate) fn read(
         (found.count() > 1, ONLY_ONE),
         (has_extra_charges(ability, boost), EXTRA),
         (is_limited(ability), NO_LIMITS),
+        (needs_sight(ability), UNSEEN),
         (hurts(ability) && !bot.character.invincible, REACTS),
     ];
     let losses = losses.into_iter().filter(|(is_lost, _)| *is_lost);

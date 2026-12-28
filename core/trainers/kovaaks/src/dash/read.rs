@@ -8,7 +8,7 @@
 
 use crate::KOVAAKS;
 use crate::common::ability::{
-    NO_LIMITS, Stream, heading, hurts, is_along, is_limited, is_used, pause,
+    NO_LIMITS, Stream, UNSEEN, heading, hurts, is_along, is_limited, is_used, needs_sight, pause,
 };
 use crate::dash::drifts::is_drift;
 use crate::dash::hurts::chance;
@@ -201,7 +201,7 @@ fn motion_losses(ability: &Settings, dash: Dash) -> [(bool, &'static str); 2] {
 }
 
 /// Says what the neutral scenario cannot have of the tries of a bot to dash.
-fn try_losses(ability: &Settings, bot: &Bot) -> [(bool, &'static str); 5] {
+fn try_losses(ability: &Settings, bot: &Bot) -> [(bool, &'static str); 6] {
     let [ground, air] = states(bot).map(|(key, is_there)| is_there && !ability.flag(key));
     [
         (ground, "it also dashes on the ground"),
@@ -211,6 +211,7 @@ fn try_losses(ability: &Settings, bot: &Bot) -> [(bool, &'static str); 5] {
             "it has no extra dashes at the start",
         ),
         (is_limited(ability), NO_LIMITS),
+        (needs_sight(ability), UNSEEN),
         (
             hurts(ability) && !bot.character.invincible,
             "hits do not make it dash",
