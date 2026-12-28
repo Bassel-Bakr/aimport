@@ -58,6 +58,8 @@ pub struct View<'a, O> {
     pub side: Side,
     /// Its whole speed, with that up or down.
     pub speed: f64,
+    /// Which part of its highest speed it has while it crouches, or 1.
+    pub pace: f64,
     /// Its body.
     pub body: &'a Body,
     /// Where its right is, or its back.
@@ -274,7 +276,7 @@ impl Turning {
             return;
         }
         self.timers.look = self.timers.beat_after(view.now);
-        let limit = share * self.speed * view.body.share;
+        let limit = share * self.speed * view.pace * view.body.share;
         let is_whole = share >= 1.0 && view.speed <= limit * (1.0 + PHYSICS.walls.rounding);
         if view.speed < limit * (1.0 - PHYSICS.walls.rounding)
             || (is_whole && dice.roll() < PHYSICS.walls.rounded)

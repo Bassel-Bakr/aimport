@@ -177,6 +177,7 @@ impl<'a, R: Rule> Run<'a, R> {
             rests: own.rests,
             side: Side::of(own),
             speed: x.hypot(y).hypot(rise),
+            pace: 1.0,
             body: &self.body,
             right,
             radius: self.walker.radius,

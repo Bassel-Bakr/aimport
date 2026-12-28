@@ -112,6 +112,7 @@ fn play(row: &Row) -> Keys {
             rests: own.rests,
             side: Side::of(&own),
             speed: body.speed[0].abs(),
+            pace: 1.0,
             body: &body,
             right: front[1],
             radius: 0.0,

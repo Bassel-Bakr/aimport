@@ -290,6 +290,7 @@ fn time_without_looks_goes_on_after_a_death() {
             rests: 0.0,
             side: Side::Left,
             speed: if now < 0.2 { 1000.0 } else { 0.0 },
+            pace: 1.0,
             body: &body,
             right: [1.0, 0.0],
             radius: 50.0,
@@ -299,6 +300,33 @@ fn time_without_looks_goes_on_after_a_death() {
     });
     let first = turns.next().expect("it turns around");
     assert!((0.37..0.42).contains(&first), "{first}");
+}
+
+/// `FUN_1410390f0` compares with the highest speed now, to which `FUN_141072160` adds the part for crouching. So a bot of Close
+/// Fast Colosseum Robots, which has 1400 cm/s and crouches with 300, is not slow while it crouches, but is when it stands.
+#[test]
+fn crouching_bots_are_not_slow() {
+    let turns = |pace| {
+        let [mut rule, _] = Turning::pair(Some(at(Some(0.5))), 1400.0);
+        let body = Body::new([0.0; 2]);
+        let mut dice = Dice(1);
+        (0..60).any(|frame| {
+            let view = View::<Outline> {
+                now: f64::from(frame) * PHYSICS.clock.frame,
+                rests: 0.0,
+                side: Side::Left,
+                speed: 300.0,
+                pace,
+                body: &body,
+                right: [1.0, 0.0],
+                radius: 50.0,
+                near: &[],
+            };
+            rule.turn(&view, &mut dice).is_some()
+        })
+    };
+    assert!(!turns(300.0 / 1400.0));
+    assert!(turns(1.0));
 }
 
 /// A bot that falls into a niche has the walls of the niche only at the end.

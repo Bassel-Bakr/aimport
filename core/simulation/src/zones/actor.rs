@@ -1333,6 +1333,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             rests: own.rests,
             side: Side::of(own),
             speed,
+            pace: self.stance.speed(),
             body,
             right,
             radius: self.role.bot.character.hitbox.radius,

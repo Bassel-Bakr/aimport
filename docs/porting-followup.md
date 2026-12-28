@@ -2306,7 +2306,10 @@ left and right, also if the bot moves ahead and back.
   for 0.35 s. The 0.02 s are a beat that begins once with the bot (`FUN_1411c9d30`) and goes on through all of its lives. So the
   first look after the 0.35 s comes at the next beat. Until 0.1.0-beta.9, the simulation drew it by chance. `MaxWalkSpeed` has the
   factor of the keys that the bot uses (C-008), such as `StrafeSpeedMult`, and none in a pause. The simulation did not know that
-  until then, which matters for 57 installed scenarios.
+  until then, which matters for 57 installed scenarios. `MaxWalkSpeed` also goes down with a bot that crouches (`FUN_1410390f0` and
+  `FUN_141072160` in 3.9.16, C-022), so a bot is not slow only because it crouches. Until 2026-12-28, the simulation compared with the speed
+  of a standing bot, so one whose `MaxCrouchSpeed` is below that share turned around again and again while it crouched. 15 installed
+  files have such bots, such as Close Fast Colosseum Robots and MSS Insanity Raspberry.
 
 **Pauses and both rules [confirmed, run outside of the game, 2026-12-26].** A turn of any kind first draws the pause between
 `StrafeSwapMinPause` and `Max` (`FUN_1411d8710`). Only at the end of that, the bot goes to the other side and draws the time for it
