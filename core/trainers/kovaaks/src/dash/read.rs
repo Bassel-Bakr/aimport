@@ -172,12 +172,16 @@ fn dash(ability: &Settings, bot: &Settings, has_keys: bool) -> Dash {
         pause: pause(ability, bot),
         waits: ability.signed("ChargesOnSpawn") < 1.0,
         hits: None,
+        up: ability
+            .flag("NegateGravityForDuration")
+            .then(|| ability.signed("UpVelocity")),
+        kept: ability.number("EndVelocityFactor"),
     }
 }
 
 /// Says what the neutral scenario cannot have of a dash, and whether that applies to the bot.
 fn losses(ability: &Settings, bot: &Bot, dash: Dash) -> Vec<(bool, &'static str)> {
-    let mut losses = Vec::from(motion_losses(ability, bot, dash));
+    let mut losses = Vec::from(motion_losses(ability, dash));
     match dash.hits {
         Some(_) => losses.extend(reaction_losses(ability, dash)),
         None => losses.extend(try_losses(ability, bot)),
@@ -186,15 +190,11 @@ fn losses(ability: &Settings, bot: &Bot, dash: Dash) -> Vec<(bool, &'static str)
 }
 
 /// Says what the neutral scenario cannot have of the movement of a dash.
-fn motion_losses(ability: &Settings, bot: &Bot, dash: Dash) -> [(bool, &'static str); 3] {
-    let rest = ability.number("EndVelocityFactor").unwrap_or_default() * dash.way / dash.time;
-    let climbs = ability.flag("MainVelocityCanGoVertical") || ability.signed("UpVelocity") != 0.0;
+fn motion_losses(ability: &Settings, dash: Dash) -> [(bool, &'static str); 2] {
+    let speeds_up = dash.up.is_none() && ability.signed("UpVelocity") != 0.0;
+    let climbs = ability.flag("MainVelocityCanGoVertical") || speeds_up;
     let turns = dash.heading == Heading::Moving && !ability.flag("LockDirectionForDuration");
     [
-        (
-            rest > bot.character.movement.speed,
-            "the speed that is left after a dash is lost",
-        ),
         (climbs, "its dashes stay level"),
         (turns, "a new direction does not turn a dash"),
     ]

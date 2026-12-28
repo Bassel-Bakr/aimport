@@ -517,6 +517,10 @@ pub struct Dash {
     /// Chance that a hit which leaves the bot alive makes it dash, if only hits do. Then the pause
     /// and the wait do not count.
     pub hits: Option<f64>,
+    /// Its speed up all the time, if the bot does not fall while it lasts.
+    pub up: Option<f64>,
+    /// Which part of its speed the bot has at its end, up and down too, if that is known.
+    pub kept: Option<f64>,
 }
 
 /// A short time in which a bot does not move by itself, again and again, whatever else it does. It
@@ -531,7 +535,7 @@ pub struct Freeze {
     pub waits: bool,
 }
 
-/// Where a dash leads, or a push that a bot gives itself. It is always level.
+/// Where a dash leads, or a push that a bot gives itself, apart from its way up or down.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Heading {
     /// The way that the bot moves with its patterns at that moment, or ahead if it makes a pause.

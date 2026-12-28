@@ -52,6 +52,8 @@ pub(crate) fn read(
         pause: Range::default(),
         waits: false,
         hits: Some(1.0 - ability.value.signed("AIDamageReactionIgnoreChance")),
+        up: None,
+        kept: None,
     };
     let climbs = ability.value.signed("UpVelocity") != 0.0;
     let losses = [(climbs, LEVEL), (true, STAYS), (true, HEALTH)].into_iter();

@@ -1566,8 +1566,14 @@ starts its abilities without that (`FUN_1411f4da0`). 14 scenarios set it for a b
 
 A movement ability with an `AbilityDuration` sets the speed to `MainVelocity` for that time, along the
 pressed keys, or where the bot looks if it presses none or without `MainVelocitySetToMovementKeys`
-(`FUN_1411df9f0`, `FUN_1411debe0`). So the way is the product of both. At the end, the speed is
-multiplied by `EndVelocityFactor`. Without a duration, it is one push.
+(`FUN_1411df9f0`, `FUN_1411debe0`). So the way is the product of both. Without a duration, it is one push.
+
+**During and after a dash [read in 3.9.16].** In each frame, the ability sets the whole speed of the bot (0x14103e890, 0x14103e310). With
+`NegateGravityForDuration`, the speed up is `UpVelocity`, and gravity does nothing meanwhile. Without it, the bot goes on falling, and each
+frame adds `UpVelocity`, so its effect depends on the frame rate. At the end, the speed that the bot has by then, up and down too, is
+multiplied by `EndVelocityFactor` (0x14103d940, 0x14103e180), and a factor of 0 leaves 0.1 cm/s. The bot does not get the speed back
+that it had before. The simulation gave it that until 2026-12-28, and let every bot fall. 112 of 125 installed scenarios with dashing bots
+have a speed left, and in 51 a bot that falls has a dash without gravity.
 
 **Aimbeast [confirmed]** (`AB_M_BOT.txt` L3374-3507). `Blink ATimer` starts when the bot appears and
 again after each `BlinkInterval`, or a random time up to `BlinkIntervalMax` with
@@ -1598,7 +1604,9 @@ the same.
 
 **Lost, and in the report.** The limits for distance, angle and health (64 scenarios), the first dash
 right at the start (64), the speed after a dash (42), dashes after a hit (12), and the vertical part
-(32). LDDH Fixed only dashes from 15 m on, but its player starts 29 m away. In 13 scenarios, the interval
+(32). Since 2026-12-28, the report also names a bot that is slower than by itself after a dash, because a blink never stops it, and
+one that goes on falling during a dash, because a blink is level. The Blueprint sets no speed after a blink, and what `MoveComponentTo` of
+the engine leaves is **[not known]**. LDDH Fixed only dashes from 15 m on, but its player starts 29 m away. In 13 scenarios, the interval
 is 30 s or more, so their targets will hardly ever blink. Pushes up, single pushes, sprint and weapon
 abilities are not converted.
 

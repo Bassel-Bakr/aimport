@@ -700,6 +700,8 @@ fn bots_dash_stop_and_rise() {
         pause: often,
         waits: false,
         hits: None,
+        up: None,
+        kept: None,
     }));
     let end = |bot| {
         *live(bot, &map(&[]), Height::Stopped, 1.0)
@@ -730,6 +732,61 @@ fn bots_dash_stop_and_rise() {
     let places = live(boosts, &map(&[]), Height::Stopped, 1.0);
     let top = places.iter().map(|it| it.z).fold(0.0, f64::max);
     assert!(top > 150.0, "{top}");
+}
+
+/// Lets a bot that nothing slows down live for 0.75 s, in which it dashes for the first 0.25 s with 2000 cm/s, and returns where it
+/// is then and how high it was. It jumps with 400 cm/s as the dash begins, and falls with 800 cm/s².
+fn dashed(up: Option<f64>, kept: f64) -> [f64; 2] {
+    let often = Range::new(100.0, 100.0);
+    let mut bot = runner();
+    bot.patterns.clear();
+    let movement = &mut bot.character.movement;
+    (movement.gravity, movement.speed) = (800.0, 0.0);
+    (movement.acceleration, movement.friction) = (0.0, 0.0);
+    bot.dash = Some(Sourced::unsourced(Dash {
+        heading: Heading::Ahead,
+        way: 500.0,
+        time: 0.25,
+        pause: often,
+        waits: false,
+        hits: None,
+        up,
+        kept: Some(kept),
+    }));
+    bot.boost = Some(Sourced::unsourced(Boost {
+        speed: 400.0,
+        adds: false,
+        along: None,
+        in_air: true,
+        health: 0.0,
+        pause: often,
+        delay: Range::default(),
+        waits: false,
+        beat: None,
+    }));
+    let places = live(bot, &map(&[]), Height::Stopped, 0.75);
+    let top = places.iter().map(|it| it.z).fold(f64::MIN, f64::max);
+    [places[places.len() - 1].x, top - places[0].z]
+}
+
+/// A dash leaves the part of all its speed that it says, and the bot only falls meanwhile if the ability does not take its
+/// gravity away (KovaaKs, 0x14103e180 and 0x14103e310).
+#[test]
+fn dashes_leave_a_part_of_their_speed() {
+    for kept in [0.0, 0.1, 0.5, 1.0] {
+        let [level, _] = dashed(Some(0.0), kept);
+        let expected = 500.0 + 2000.0 * kept * 0.5;
+        assert!((level - expected).abs() < 40.0, "{kept}: {level}");
+    }
+}
+
+/// A bot rises evenly during a dash without gravity.
+#[test]
+fn dashes_can_take_gravity_away() {
+    for (up, expected) in [(Some(0.0), 0.0), (Some(400.0), 100.0), (None, 75.0)] {
+        let [_, top] = dashed(up, 0.0);
+        assert!((top - expected).abs() < 8.0, "{up:?}: {top}");
+    }
 }
 
 /// Returns how far from the player a bot is after a second, and after another one in which it was hurt.

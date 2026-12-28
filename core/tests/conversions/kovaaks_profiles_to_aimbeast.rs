@@ -5318,7 +5318,7 @@ fn assert_no_blink(files: &Files) {
 /// game stops a blink 2 cm before its end.
 #[test]
 fn dashes_become_blinks() {
-    let files = convert_dash(["", "", ""], "");
+    let files = convert_dash(["", "", ""], "EndVelocityFactor=0.083333");
     files.assert_records(
         "Box - A.bot",
         &[
@@ -5446,7 +5446,8 @@ fn dashes_keep_their_times() {
     }
 }
 
-/// What a blink cannot do has a reason, but only if it applies to the bot.
+/// What a blink cannot do has a reason, but only if it applies to the bot. One that keeps a twelfth of the speed of its dash
+/// is as fast as by itself then.
 #[test]
 fn lost_parts_of_dashes_are_reported() {
     let limits = "its limits for the distance, the angle and the health do not count";
@@ -5484,7 +5485,25 @@ fn lost_parts_of_dashes_are_reported() {
             "EndVelocityFactor=0.5",
             "the speed that is left after a dash is lost",
         ),
+        (
+            "",
+            "",
+            "EndVelocityFactor=0.05",
+            "it is as fast as before right after a dash",
+        ),
         ("", "", "UpVelocity=200", "its dashes stay level"),
+        (
+            "",
+            "",
+            "UpVelocity=200\nNegateGravityForDuration=true",
+            "its dashes stay level",
+        ),
+        (
+            "",
+            jumps,
+            "NegateGravityForDuration=false",
+            "it does not fall during a dash",
+        ),
         (
             "",
             "",
@@ -5507,16 +5526,22 @@ fn lost_parts_of_dashes_are_reported() {
         ("", "", "AIUseInAir=false"),
         ("Gravity=0", "", "AIUseOnGround=false"),
         ("", "", "AIMaxTargDist=10000\nAIMaxTargFOV=180"),
-        ("", "", "EndVelocityFactor=0.05"),
+        ("", "", ""),
+        ("", jumps, "NegateGravityForDuration=true"),
         (
             "",
             "",
             "AIDamageReaction=true\nAIDamageReactionIgnoreChance=1",
         ),
-        ("", "ToggleLeftRight=false", locked),
+        (
+            "",
+            "ToggleLeftRight=false",
+            "LockDirectionForDuration=false\nEndVelocityFactor=0",
+        ),
         ("", "StrafeSwapMaxPause=0.5\nToggleForwardBack=true", ""),
     ] {
-        let files = convert_dash(["", body, dodge], ability);
+        let ability = format!("EndVelocityFactor=0.083333\n{ability}");
+        let files = convert_dash(["", body, dodge], &ability);
         assert_eq!(reasons(&files, DASH), "", "{body} {dodge} {ability}");
     }
 }
@@ -5561,7 +5586,7 @@ fn assert_unused_ability(files: &Files) {
 
 /// Settings of a dash that only hits make, and one in four of them does not.
 const AT_HITS: &str = "AIUseInCombat=false\nAIUseOutOfCombat=false\nAIDamageReaction=true\n\
-                       AIDamageReactionIgnoreChance=0.25\nChargeTimer=0.1";
+                       AIDamageReactionIgnoreChance=0.25\nChargeTimer=0.1\nEndVelocityFactor=0.083333";
 
 /// A dash that only hits make becomes a blink at each hit that leaves the bot alive, by the same
 /// chance. Hits make it whatever its limits are, also where it has no use on the ground or in the air,

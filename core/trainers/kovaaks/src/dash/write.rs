@@ -71,12 +71,12 @@ pub(crate) fn write(
     Some(name)
 }
 
-/// Returns the settings of the ability without its charge, for a bot with this speed. After a dash
-/// along its movement, the bot goes on with its own speed.
+/// Returns the settings of the ability without its charge, for a bot with this speed. If the speed after a dash is not
+/// known, the bot goes on with its own one after one along its movement.
 fn ability(dash: &Dash, speed: f64) -> Vec<Pair> {
     let time = dash.time.max(KOVAAKS.common_ability.shortest_try);
     let dash_speed = dash.way / time;
-    let rest = if is_along(dash.heading) {
+    let own = if is_along(dash.heading) {
         (speed / dash_speed).min(1.0)
     } else {
         0.0
@@ -93,7 +93,9 @@ fn ability(dash: &Dash, speed: f64) -> Vec<Pair> {
             "MainVelocitySetToMovementKeys",
             is_along(dash.heading).to_string(),
         ),
-        ("EndVelocityFactor", format_number(rest)),
+        ("EndVelocityFactor", format_number(dash.kept.unwrap_or(own))),
+        ("NegateGravityForDuration", dash.up.is_some().to_string()),
+        ("UpVelocity", format_number(dash.up.unwrap_or_default())),
     ]
 }
 
@@ -129,7 +131,7 @@ fn losses(dash: &Dash, bot: &Bot) -> impl Iterator<Item = &'static str> + use<> 
         (dash.pause.min < dash.pause.max, SPREAD),
         (is_side(dash.heading), ONE_SIDE),
         (is_along && patterns.any(Pattern::stands_still), AHEAD),
-        (!is_along && bot.moves_level(), STOPS),
+        (!is_along && dash.kept.is_none() && bot.moves_level(), STOPS),
     ];
     let reasons = reasons.into_iter().filter(|(is_lost, _)| *is_lost);
     reasons.map(|(_, reason)| reason)

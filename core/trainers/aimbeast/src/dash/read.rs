@@ -79,6 +79,8 @@ pub(crate) fn read(
         },
         waits: !on_hit,
         hits: on_hit.then_some(chance.min(1.0)),
+        up: Some(0.0),
+        kept: None,
     };
     Some(profile.sourced(dash, losses))
 }

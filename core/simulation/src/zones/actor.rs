@@ -141,6 +141,10 @@ struct Rush {
     until: f64,
     /// Its speed.
     speed: [f64; 2],
+    /// Its speed up, if the bot does not fall.
+    up: Option<f64>,
+    /// Which part of its speed it leaves, if that is known.
+    kept: Option<f64>,
     /// The speed of the bot before it.
     before: [f64; 2],
 }
@@ -1383,6 +1387,11 @@ impl<'a, R: Rule> Actor<'a, R> {
         if self.wings.is_some() {
             return self.run.drift();
         }
+        if let Some(up) = self.rush.and_then(|rush| rush.up) {
+            self.run.climb.speed = up;
+            self.run.climb.stands &= up <= 0.0;
+            return self.run.drift();
+        }
         match (self.manner.height, self.movement.flight) {
             (Height::Kept, flight) if flight.is_some() || self.is_pushed() => {
                 return self.run.drift();
@@ -1556,8 +1565,7 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Begins and ends its dashes.
     fn dash(&mut self, now: f64) {
         if let Some(rush) = self.rush.filter(|rush| now >= rush.until) {
-            self.run.body.speed = rush.before;
-            self.rush = None;
+            self.end(rush);
             self.acts.hear(Cue::Dash, now);
         }
         let dash = self.role.bot.dash.as_ref().map(|dash| dash.value);
@@ -1569,12 +1577,26 @@ impl<'a, R: Rule> Actor<'a, R> {
             self.rush = Some(Rush {
                 until: now + dash.time,
                 speed,
+                up: dash.up,
+                kept: dash.kept,
                 before: self.run.body.speed,
             });
         }
         if let Some(rush) = self.rush {
             self.run.body.speed = rush.speed;
         }
+    }
+
+    /// Ends a dash. A part of the speed that it has by then may be left.
+    fn end(&mut self, rush: Rush) {
+        self.rush = None;
+        let run = &mut self.run;
+        let Some(kept) = rush.kept else {
+            run.body.speed = rush.before;
+            return;
+        };
+        run.body.speed = run.body.speed.map(|part| part * kept);
+        run.climb.speed *= kept;
     }
 }
 

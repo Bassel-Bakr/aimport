@@ -212,6 +212,8 @@ fn dashes_follow_recordings() {
             pause: Range::default(),
             waits: false,
             hits: None,
+            up: None,
+            kept: None,
         });
         dash.sources = vec!["[Movement Ability Profile] Rush".to_owned()];
         bot.dash = Some(dash);
