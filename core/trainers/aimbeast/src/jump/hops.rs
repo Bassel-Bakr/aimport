@@ -1,4 +1,5 @@
-//! Reads the timer after which a bot tries to jump with a movement profile, for a scenario that is played (docs/app.md).
+//! Reads the timer after which a bot tries to jump with a movement profile, and how it does so in a scenario that is played
+//! (docs/app.md).
 
 use crate::AIMBEAST;
 use crate::file::files::Profile;
@@ -8,16 +9,27 @@ use simulation::zones::hops::Hops;
 /// Returns how a bot tries to jump with a movement profile, if it does. The top of its body is this far above the place from
 /// which the game measures the room that it needs.
 pub(crate) fn hops(profile: &Profile, bot: &Profile, top: f64) -> Option<Hops> {
-    let speed = bot.number("JumpVelocity");
-    let version = profile.number("GameVersion") + AIMBEAST.common_lifts.rounding;
-    let has_two = version >= AIMBEAST.jump_boosts.two_timers;
+    let [pause, air_pause] = pauses(profile);
+    profile.flag("CanJump?").then(|| Hops {
+        pause,
+        air_pause,
+        chance: profile.number("JumpChance"),
+        speed: bot.number("JumpVelocity"),
+        most: (profile.number("JumpMaxCount") as u32).max(1),
+        room: room(bot, top),
+        restarts: is_from(profile, AIMBEAST.jump_boosts.two_timers),
+    })
+}
+
+/// Returns the times between two tries to jump from the ground and in the air. A time of 0 never ends.
+pub(crate) fn pauses(profile: &Profile) -> [Range; 2] {
     let first = profile.number("JumpTimer");
-    let pause = if version >= AIMBEAST.jump_boosts.drawn_timer {
+    let pause = if is_from(profile, AIMBEAST.jump_boosts.drawn_timer) {
         between(first, profile.number("JumpTimerMax"))
     } else {
         Range::new(first, first)
     };
-    let air_pause = if has_two {
+    let air_pause = if is_from(profile, AIMBEAST.jump_boosts.two_timers) {
         between(
             profile.number("InAirJumpTimer"),
             profile.number("InAirJumpTimerMax"),
@@ -25,15 +37,12 @@ pub(crate) fn hops(profile: &Profile, bot: &Profile, top: f64) -> Option<Hops> {
     } else {
         pause
     };
-    profile.flag("CanJump?").then(|| Hops {
-        pause,
-        air_pause,
-        chance: profile.number("JumpChance"),
-        speed,
-        most: (profile.number("JumpMaxCount") as u32).max(1),
-        room: room(bot, top),
-        restarts: has_two,
-    })
+    [pause, air_pause]
+}
+
+/// Tells whether a movement profile has some version of the game or a later one.
+fn is_from(profile: &Profile, version: f64) -> bool {
+    profile.number("GameVersion") + AIMBEAST.common_lifts.rounding >= version
 }
 
 /// Returns all times between two ends in any order.

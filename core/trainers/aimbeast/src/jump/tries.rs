@@ -2,6 +2,7 @@
 
 use crate::AIMBEAST;
 use crate::file::files::Profile;
+use crate::jump::hops::pauses;
 use contracts::scenario::profiles::{Bot, Held, Jumps, Movement, Pattern, Range, Stay, stay};
 
 /// Tells whether a bot must let go of its jump key before it can jump again.
@@ -109,18 +110,17 @@ pub(crate) struct Tries {
 }
 
 impl Tries {
-    /// Reads the tries of a movement profile for a bot whose jumps have some speed. If it has another
+    /// Reads the tries of a movement profile for a bot whose jumps have some speed, if its timer ever ends. If it has another
     /// time for those in the air, that one counts for a bot that has some.
     pub fn read(profile: &Profile, speed: f64) -> Option<Self> {
-        let air_jumps = (profile.number("JumpMaxCount") as u32).saturating_sub(1);
-        let has_two = profile.number("GameVersion")
-            >= AIMBEAST.jump_boosts.two_timers - AIMBEAST.common_lifts.rounding;
-        let timer = if has_two && air_jumps > 0 {
-            profile.range("InAirJumpTimer", "InAirJumpTimerMax").mean()
+        let [on_ground, in_air] = pauses(profile).map(|pause| pause.mean());
+        let air_jumps = if in_air > 0.0 {
+            (profile.number("JumpMaxCount") as u32).saturating_sub(1)
         } else {
-            profile.number("JumpTimer")
+            0
         };
-        (profile.flag("CanJump?") && speed > 0.0).then(|| Self {
+        let timer = if air_jumps > 0 { in_air } else { on_ground };
+        (profile.flag("CanJump?") && speed > 0.0 && on_ground > 0.0).then(|| Self {
             timer,
             chance: profile.number("JumpChance").min(1.0),
             air_jumps,
@@ -220,15 +220,16 @@ fn chance_in(Stay { changes, held, .. }: Stay, decisions: f64, jumps: f64) -> f6
     2.0 * jumps / (most + root)
 }
 
-/// Returns how many whole times fit into one from a range on average.
+/// Returns how many whole times end within one from a range on average. One that would end together with it does not.
 fn whole_times(range: Range, time: f64) -> f64 {
+    let count = |end: f64| ((end / time - AIMBEAST.common_lifts.rounding).ceil() - 1.0).max(0.0);
     let sum = |end: f64| {
-        let count = (end / time).floor();
+        let count = count(end);
         count * (end - time * (count + 1.0) / 2.0)
     };
     if range.max - range.min > AIMBEAST.common_lifts.rounding {
         (sum(range.max) - sum(range.min)) / (range.max - range.min)
     } else {
-        (range.max / time).floor()
+        count(range.max)
     }
 }

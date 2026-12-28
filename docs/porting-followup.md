@@ -1256,6 +1256,14 @@ average and none falls on the swap, and `JumpChance` is the number of jumps divi
 `CanPogoJump` get n/(1-p) tries with the chance p. For long profiles, this is the rule of C-011. The way
 back counts how many whole timers fit into the swap time of the file.
 
+**Special timers of Aimbeast files (2026-12-28) [read]** (`AB_M_BOT.txt` 24791 and L6402-6410). The bot sets its timer with exactly the time
+of the file, and the engine never ends a timer of 0. So with a `JumpTimer` of 0, a bot never jumps by itself, and from `GameVersion` 2.2 on,
+with an `InAirJumpTimer` of 0, it never jumps in the air. From 2.1 on, each time is drawn between `JumpTimer` and `JumpTimerMax`, whichever is
+longer, and KovaaKs gets the mean. A try that would come exactly with the swap of the profile is lost, because each timer begins in the frame after
+the one before has ended. Until 0.1.0-beta.10, only the pictures knew the times of 0 and the drawn ones. The bot of MINITRACK got two
+jumps in the air, with which it did not bounce by its event. ZOMBIE VIJIVANIE tried to jump in the air without a pause, and JUMPTRACK V2 INT jumped 600
+instead of 450 times a minute.
+
 **Counts.** 20 installed scenarios changed. Before, 14 had a different number of jumps without a reason
 in the report, and the bots of LDDH, MSS Insanity Raspberry and LG56 AIMGOD never jumped. Now 5 differ by
 more than 5%, all because Aimbeast keeps 10 of 21 profiles. LDDH and odb MFSI still jump about 0.82 and

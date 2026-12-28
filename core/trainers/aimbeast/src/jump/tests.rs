@@ -26,8 +26,56 @@ fn jumping(bot: Vec<NamedValue>, mut profile: Vec<NamedValue>) -> (Option<f64>, 
     (interval, air_jumps.map_or(0, |jumps| jumps.count))
 }
 
-/// A bot tries to jump equally often, and jumps as often as it can in the air. No file in this
-/// version has the settings that count from version 2.1 on.
+/// Returns the times of a movement profile with a version, on the ground and in the air.
+fn timers(version: f64, ground: [f64; 2], air: [f64; 2]) -> Vec<NamedValue> {
+    let ends = |[min, max]: [&'static str; 2], times: [f64; 2]| {
+        [(min, number(times[0])), (max, number(times[1]))]
+    };
+    let mut records = vec![
+        ("GameVersion", number(version)),
+        ("JumpMaxCount", Value::Int(3)),
+    ];
+    records.extend(ends(["JumpTimer", "JumpTimerMax"], ground));
+    records.extend(ends(["InAirJumpTimer", "InAirJumpTimerMax"], air));
+    records
+}
+
+/// A timer of 0 never ends, so the bot does not jump at all, or only from the ground if just the timer in the air is 0.
+#[test]
+fn timers_of_zero_never_end() {
+    let read = |ground, air| jumping(Vec::new(), timers(2.2, ground, air));
+    assert_eq!(read([0.0; 2], [0.5; 2]), (None, 0));
+    assert_eq!(read([0.5; 2], [0.0; 2]), (Some(0.5), 0));
+    assert_eq!(read([0.5; 2], [0.25; 2]), (Some(0.25), 2));
+}
+
+/// The longest time only counts from one version on. It may come first, and the bot gets the mean.
+#[test]
+fn bots_get_the_mean_of_drawn_timers() {
+    let read = |version, ground| jumping(Vec::new(), timers(version, ground, [0.0; 2]));
+    assert_eq!(read(2.0, [0.5, 1.0]), (Some(0.5), 2));
+    assert_eq!(read(2.1, [0.5, 1.0]), (Some(0.75), 2));
+    assert_eq!(read(2.1, [2.0, 0.0]), (Some(1.0), 2));
+}
+
+/// A try that would come exactly with the next profile is lost, so as many jumps come as with a slightly longer timer.
+#[test]
+fn tries_at_a_swap_are_lost() {
+    let jumps = |timer| {
+        let swaps = vec![
+            ("SwapMovementProfiles?", Value::Bool(true)),
+            ("MovementProfilesCount", number(2.0)),
+        ];
+        let times = both(["SwapProfileTimeMin", "SwapProfileTimeMax"], 1.0);
+        let profile = vec![("JumpTimer", number(timer))];
+        jumping([swaps, times.to_vec()].concat(), profile).0
+    };
+    let [exact, longer] = [0.25, 0.2501].map(|timer| jumps(timer).expect("the bot jumps"));
+    assert!((exact / longer - 1.0).abs() < 0.01, "{exact} {longer}");
+}
+
+/// A bot tries to jump equally often, and jumps as often as it can in the air. From version 2.1 on, it gets the mean of its
+/// times, which is not one of the recorded ones.
 #[test]
 fn bots_jump_at_the_same_times() {
     Table::read("aimbeast/jumps").check(&[], 96, |row| {
