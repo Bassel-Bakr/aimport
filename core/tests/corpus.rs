@@ -238,13 +238,19 @@ fn check_corpus(
     checked
 }
 
+/// Tells whether two texts only differ in how their lines end.
+fn have_same_lines(one: &str, other: &str) -> bool {
+    one.lines().eq(other.lines())
+}
+
 /// Parses and writes one `.sce` file. The written text must equal the decoded
-/// text, and reading it again must give the same document.
+/// text, but always has the line endings of the game (docs/kovaaks-sce-format.md,
+/// section 2). Reading it again must give the same document.
 fn check_sce(_: &Path, file: &[u8]) -> Result<BTreeSet<String>, String> {
     let (encoding, text) = decode_text(file).map_err(|problem| problem.to_string())?;
     let document = Document::parse(&text).map_err(|problem| problem.to_string())?;
     let written = document.to_string();
-    if written != text {
+    if !have_same_lines(&written, &text) {
         return Err("the written text differs".to_owned());
     }
     let (_, reread) = decode_text(written.as_bytes()).map_err(|problem| problem.to_string())?;
@@ -253,8 +259,10 @@ fn check_sce(_: &Path, file: &[u8]) -> Result<BTreeSet<String>, String> {
     }
     let bytes = if written.as_bytes() == file {
         "same bytes"
-    } else {
+    } else if written == text {
         "same text, other bytes"
+    } else {
+        "same lines, other line endings"
     };
     Ok(BTreeSet::from([format!("{encoding}: {bytes}")]))
 }
