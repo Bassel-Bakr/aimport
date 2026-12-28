@@ -631,7 +631,7 @@ impl Build {
             step: add(times(add(low, high), 0.5), [0.0, 0.0, height]),
             spread: [0, 1, 2].map(|axis| (high[axis] - low[axis]).abs() / 2.0),
             reach: 2.0 * radius,
-            below: top + added,
+            below: if is_ball { radius } else { height } / 2.0 + added,
             flies: floats(character),
             slide: slide(character),
             late: number(character, "MaxSpeed") * LOOKS / 2.0,

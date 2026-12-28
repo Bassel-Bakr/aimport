@@ -3,6 +3,7 @@
 use super::*;
 use crate::KOVAAKS;
 use crate::path::steering::{Facing, Steering};
+use contracts::scenario::profiles::Head;
 use geometry::space::off_line;
 
 /// Returns how far a bot with this body goes beside a closed path at most, once it has come round.
@@ -53,6 +54,35 @@ fn balls_follow_their_path() {
             let off = farthest(aim, &circle(count, radius), speed);
             assert!(off < 5.0 + 0.6 * step, "{count}, {radius}, {speed}: {off}");
         }
+    }
+}
+
+/// The point below the middle is where `FUN_141066280` of 3.9.16 puts it, seen from the middle of the body without its head:
+/// half the radius of a ball lower, half the height of another body, and half of what a head adds.
+#[test]
+fn points_below_match_the_game() {
+    let head = |radius, gap: f64| Head {
+        radius,
+        offset: gap + radius,
+    };
+    for (shape, radius, height, head, below) in [
+        (Shape::Sphere, 64.9, 129.8, None, 32.45),
+        (Shape::Cylinder, 30.0, 180.0, None, 90.0),
+        (Shape::Box, 30.0, 180.0, None, 90.0),
+        (Shape::Cylinder, 30.0, 180.0, Some(head(20.0, 5.0)), 112.5),
+    ] {
+        let aim = Aim::of(&Hitbox {
+            shape,
+            radius,
+            height,
+            head,
+            only_headshots: false,
+        });
+        let expected = Aim {
+            below,
+            reach: 2.0 * radius,
+        };
+        assert_eq!(aim, expected, "{shape:?}");
     }
 }
 

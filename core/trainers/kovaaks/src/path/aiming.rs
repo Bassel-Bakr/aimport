@@ -9,7 +9,7 @@ mod tests;
 
 use crate::KOVAAKS;
 use crate::path::steering::{level, pitch};
-use contracts::scenario::profiles::Hitbox;
+use contracts::scenario::profiles::{Hitbox, Shape};
 use geometry::space::Point;
 
 /// How a bot arrives at its waypoints.
@@ -22,11 +22,14 @@ pub(crate) struct Aim {
 }
 
 impl Aim {
-    /// Returns how a bot with this body arrives.
+    /// Returns how a bot with this body arrives. The game takes half the radius of a ball, half the height of other bodies.
     pub(crate) fn of(hitbox: &Hitbox) -> Self {
-        let head = hitbox.head.map_or(0.0, |head| head.radius + head.offset);
+        let body = match hitbox.shape {
+            Shape::Sphere => hitbox.radius,
+            Shape::Cylinder | Shape::Box => hitbox.height,
+        };
         Self {
-            below: hitbox.height / 2.0 + head,
+            below: body / 2.0 + hitbox.lift(),
             reach: 2.0 * hitbox.radius,
         }
     }

@@ -2988,11 +2988,14 @@ follows the path starts at the first one and then moves along all of them, which
 134 s, one run. Along its waypoints, before the curves below, that was 3,359 spawn points 32 cm apart in Aimbeast, and
 974 waypoints at 806.8 cm/s back in KovaaKs.
 
-**Reaching a waypoint [confirmed: the functions of 3.9.10 and 3.9.16 were run along the 45 paths of 21 scenarios].** Ten times a second
+**Reaching a waypoint [confirmed, but for the point below the middle: the functions of 3.9.10 and 3.9.16 were run along the 45 paths of 21 scenarios].** Ten times a second
 (a timer of 0.1 s, `FUN_1411d0050`), `FUN_1411cabb0` decides whether a bot has reached its waypoint: when the waypoint is nearer than its
-reach to a point below the middle of its body. That point is lower by half of `MainBBHeight` (`FUN_141206790`, `+0x6f4`; half of
-`MainBBRadius` in a case that was not read), and by twice the head radius and the head offset if the body has a head (field names after
-porting-open-questions.md). In the neutral scenario, that is half the height and the radius and the offset of the head. The reach is twice
+reach to a point below the middle of its capsule. That point is lower by half of `MainBBHeight` (`+0x6f4`), or for a ball by half of
+`MainBBRadius` (`+0x6f8`), and by twice the head radius and the head offset if the body has a head (field names after
+porting-open-questions.md) [read in the code: `FUN_141206790`, 0x141066280 in 3.9.16. It asks the entry `+0x1c8` of the table at `+0x4c0` for
+the shape, which is 0x141066260 and returns the `MainBBType` at `+0x6f0`: 0 and 1 are cylinders and boxes, 2 is a ball. The runs did not check
+this distance, because a stand-in answered for the function]. The capsule holds the head too (C-015), so its middle is half of the head's
+part above the middle of the body, and the point is half the height and half the head's part below that. The reach is twice
 `MainBBRadius` (`+0xd48` is 2, set only by the constructor), and three times that while the bot climbs (below). Any bot, flying or not, also
 arrives once it is within half its reach on the level, however high the waypoint is ("Arrived horizontally"). Then it waits for a random time
 between `BotPauseTimeMin` and `BotPauseTimeMax` of that waypoint (`+0x238`, `+0x23c`, `FUN_1411d1fa0`; no wait if the least is 0
