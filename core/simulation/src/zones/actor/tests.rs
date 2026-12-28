@@ -773,7 +773,7 @@ fn bots_dash_stop_and_rise() {
 
 /// Lets a bot that nothing slows down live for 0.75 s, in which it dashes for the first 0.25 s with 2000 cm/s, and returns where it
 /// is then and how high it was. It jumps with 400 cm/s as the dash begins, and falls with 800 cm/s².
-fn dashed(up: Option<f64>, kept: f64) -> [f64; 2] {
+fn dashed(up: Option<f64>, kept: Option<f64>) -> [f64; 2] {
     let often = Range::new(100.0, 100.0);
     let mut bot = runner();
     bot.patterns.clear();
@@ -788,7 +788,7 @@ fn dashed(up: Option<f64>, kept: f64) -> [f64; 2] {
         waits: false,
         hits: None,
         up,
-        kept: Some(kept),
+        kept,
     }));
     bot.boost = Some(Sourced::unsourced(Boost {
         speed: 400.0,
@@ -811,7 +811,7 @@ fn dashed(up: Option<f64>, kept: f64) -> [f64; 2] {
 #[test]
 fn dashes_leave_a_part_of_their_speed() {
     for kept in [0.0, 0.1, 0.5, 1.0] {
-        let [level, _] = dashed(Some(0.0), kept);
+        let [level, _] = dashed(Some(0.0), Some(kept));
         let expected = 500.0 + 2000.0 * kept * 0.5;
         assert!((level - expected).abs() < 40.0, "{kept}: {level}");
     }
@@ -821,9 +821,18 @@ fn dashes_leave_a_part_of_their_speed() {
 #[test]
 fn dashes_can_take_gravity_away() {
     for (up, expected) in [(Some(0.0), 0.0), (Some(400.0), 100.0), (None, 75.0)] {
-        let [_, top] = dashed(up, 0.0);
+        let [_, top] = dashed(up, Some(0.0));
         assert!((top - expected).abs() < 8.0, "{up:?}: {top}");
     }
+}
+
+/// A blink of Aimbeast only sets the place of a bot, so gravity goes on changing its speed up (docs/porting-followup.md,
+/// C-031). It jumps with 400 cm/s a frame before the blink, and only rises again with what is left of that after 0.25 s.
+#[test]
+fn bots_go_on_falling_inside_of_blinks() {
+    let [_, top] = dashed(Some(0.0), None);
+    let left = 400.0 - 800.0 * (0.25 + PHYSICS.clock.frame);
+    assert!((top - left * left / 1600.0).abs() < 0.01, "{top}");
 }
 
 /// Returns how far from the player a bot is after a second, and after another one in which it was hurt.

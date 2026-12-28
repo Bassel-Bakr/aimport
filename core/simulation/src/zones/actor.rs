@@ -1386,7 +1386,8 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.hopper.land(hops, since, &mut self.chances.height);
     }
 
-    /// Moves up or down.
+    /// Moves up or down. A dash that only sets its place keeps its height, but its speed goes on changing
+    /// (docs/porting-followup.md, C-031).
     fn rise(&mut self, now: f64) {
         self.boost(now);
         if !self.role.pushers.is_empty() && self.frame.is_multiple_of(SIMULATION.zones_actor.push) {
@@ -1397,11 +1398,27 @@ impl<'a, R: Rule> Actor<'a, R> {
         if self.wings.is_some() {
             return self.run.drift();
         }
-        if let Some(up) = self.rush.and_then(|rush| rush.up) {
-            self.run.climb.speed = up;
-            self.run.climb.stands &= up <= 0.0;
-            return self.run.drift();
+        match self.rush {
+            Some(Rush {
+                up: Some(up),
+                kept: Some(_),
+                ..
+            }) => {
+                self.run.climb.speed = up;
+                self.run.climb.stands &= up <= 0.0;
+                self.run.drift();
+            }
+            Some(Rush { up: Some(_), .. }) => {
+                let height = self.run.climb.height;
+                self.fall(now);
+                self.run.climb.height = height;
+            }
+            _ => self.fall(now),
         }
+    }
+
+    /// Moves up or down by its own speed and its gravity.
+    fn fall(&mut self, now: f64) {
         match (self.manner.height, self.movement.flight) {
             (Height::Kept, flight) if flight.is_some() || self.is_pushed() => {
                 return self.run.drift();

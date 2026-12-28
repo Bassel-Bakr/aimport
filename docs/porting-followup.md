@@ -1727,7 +1727,8 @@ right at the start (64), the speed after a dash (42), dashes after a hit (12), a
 one that goes on falling during a dash, because a blink is level. The Blueprint sets no speed after a blink. `MoveComponentTo` of
 the engine only sets the place and the rotation of the capsule in each frame, without a sweep, and never a speed **[read]**
 (`Aimbeast-Win64-Shipping.exe`, the update of its action at 0x142a1cbc0, which calls 0x142bb9d40). So the bot keeps the speed that it
-moves with. LDDH Fixed only dashes from 15 m on, but its player starts 29 m away. In 13 scenarios, the interval
+moves with. Nothing in `AB_M_BOT` stops the movement or the gravity for a blink either **[read]**, so a bot in the air gains the speed of its
+fall meanwhile and has it right after the blink **[inferred from the engine]**. LDDH Fixed only dashes from 15 m on, but its player starts 29 m away. In 13 scenarios, the interval
 is 30 s or more, so their targets will hardly ever blink. Pushes up, single pushes, sprint and weapon
 abilities are not converted.
 
