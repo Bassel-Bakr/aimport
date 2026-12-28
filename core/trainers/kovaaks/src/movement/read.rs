@@ -10,7 +10,7 @@ use crate::movement::rules;
 use contracts::scenario::Sourced;
 
 use contracts::scenario::profiles::{
-    AirJumps, Bot, Directions, Drag, Flight, Jetpack, JumpKey, Movement, Pattern, Range,
+    AirJumps, Bot, Directions, Drag, Flight, Fuel, Jetpack, JumpKey, Movement, Pattern, Range,
 };
 use support::settings::Settings;
 
@@ -74,9 +74,24 @@ pub(crate) fn read(profile: &Settings) -> Movement {
             speed: number("JetpackMaxZVelocity"),
             air_control: number("JetpackAirControlWithThrust"),
             delay: jetpack_delay(profile),
+            fuel: ground_fuel(profile),
         }),
     };
     rules::apply(profile, movement)
+}
+
+/// Reads the fuel of a jetpack that only comes back on the ground. What comes back in the air becomes a part of the chance of
+/// the jump key instead (see [`crate::flight::fuel`]).
+fn ground_fuel(profile: &Settings) -> Option<Fuel> {
+    let refill = profile.number("JetpackFuelIncPerSec").unwrap_or_default();
+    let comes_back = refill > 0.0 && profile.flag("JetpackFuelRegensInAir");
+    let size = profile.number("JetpackFullFuelTime");
+    size.filter(|_| !comes_back).map(|size| Fuel {
+        size,
+        refill,
+        debt: -KOVAAKS.flight_fuel.dry,
+        block: KOVAAKS.flight_fuel.block,
+    })
 }
 
 /// Reads for how long a jump switches the jetpack off. The timer that switches it on again ignores a time of 0, so then it

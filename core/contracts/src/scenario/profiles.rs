@@ -297,6 +297,21 @@ pub struct Jetpack {
     pub air_control: f64,
     /// Time after a jump until it works.
     pub delay: f64,
+    /// Its fuel, if that has an end and only comes back on the ground.
+    pub fuel: Option<Fuel>,
+}
+
+/// The fuel of a jetpack, as time for which it can be on.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Fuel {
+    /// How long a full tank lasts.
+    pub size: f64,
+    /// How much comes back in each second on the ground without the jetpack.
+    pub refill: f64,
+    /// How much is missing before it works again after it ran dry.
+    pub debt: f64,
+    /// For how long it does nothing after it ran dry.
+    pub block: f64,
 }
 
 /// The player.

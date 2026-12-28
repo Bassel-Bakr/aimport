@@ -423,6 +423,7 @@ pub mod samples {
         speed: 9999.0,
         air_control: 1.0,
         delay: 0.0,
+        fuel: None,
     };
 
     /// Jumps with a weak jetpack that works late.
@@ -433,6 +434,7 @@ pub mod samples {
             speed: 500.0,
             air_control: 1.0,
             delay: 0.8,
+            fuel: None,
         }),
     };
 

@@ -3,7 +3,7 @@
 use super::*;
 use crate::PHYSICS;
 use crate::walls::leads_away;
-use contracts::scenario::profiles::{Held, Jetpack, JumpKey};
+use contracts::scenario::profiles::{Fuel, Held, Jetpack, JumpKey};
 
 /// Returns a body that has moved for a frame against a wall at an angle of 45 degrees, at which it was
 /// before. It uses no keys.
@@ -276,6 +276,7 @@ fn bots_are_lifted() {
         speed: 200.0,
         air_control: 1.0,
         delay: 0.0,
+        fuel: None,
     };
     let jumps = Jumps {
         held: Held::ByChance(1.0),
@@ -308,6 +309,56 @@ fn bots_are_lifted() {
     }
 }
 
+/// Returns whether a jetpack is on in each frame, like in 0x14106c440 of the game (3.9.16) without `JetpackFuelRegensInAir`.
+fn burning(fuel: Fuel, frames: &[[bool; 2]]) -> Vec<bool> {
+    let frame = PHYSICS.clock.frame;
+    let (mut left, mut blocked) = (fuel.size, 0.0);
+    let pass = |(index, [is_held, stands]): (usize, &[bool; 2])| {
+        let now = index as f64 * frame;
+        let is_on = *is_held && now >= blocked && left >= 0.0;
+        if is_on {
+            left -= frame;
+            if left <= 0.0 {
+                (left, blocked) = (-0.25, now + 0.25);
+            }
+        } else if *stands {
+            left = (left + frame * fuel.refill).min(fuel.size);
+        }
+        is_on
+    };
+    frames.iter().enumerate().map(pass).collect()
+}
+
+/// Fuel lasts for its time, and only comes back on the ground, like in the game.
+#[test]
+fn fuel_comes_back_on_the_ground() {
+    let phases = [
+        ([true, false], 90),
+        ([false, false], 60),
+        ([true, false], 30),
+        ([false, true], 45),
+        ([true, false], 90),
+        ([true, true], 200),
+    ];
+    let frames: Vec<_> = phases.map(|(keys, count)| vec![keys; count]).concat();
+    for refill in [0.0, 0.47, 1.93] {
+        let fuel = Fuel {
+            size: 0.99,
+            refill,
+            debt: 0.25,
+            block: 0.25,
+        };
+        let mut tank = Tank::default();
+        let found = frames.iter().enumerate().map(|(index, keys)| {
+            let now = index as f64 * PHYSICS.clock.frame;
+            tank.pass(Some(fuel), *keys, now)
+        });
+        let found: Vec<_> = found.collect();
+        assert_eq!(found, burning(fuel, &frames), "{refill}");
+        assert!(found[0] && !found[70], "{refill}");
+    }
+}
+
 /// A jump switches a jetpack off for its delay, which may have no end. Before the first jump, it works in any case.
 #[test]
 fn jumps_switch_jetpacks_off() {
@@ -324,6 +375,7 @@ fn jumps_switch_jetpacks_off() {
                 speed: 200.0,
                 air_control: 1.0,
                 delay,
+                fuel: None,
             }),
             ..Movement::default()
         };

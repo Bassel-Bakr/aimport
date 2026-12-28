@@ -16,7 +16,7 @@ use crate::keys::{Key, Place};
 use crate::obstacles::{Line, Outline};
 
 use contracts::scenario::profiles::{
-    Directions, Draws, Half, Jumps, Movement, Range, Start, Swing,
+    Directions, Draws, Fuel, Half, Jumps, Movement, Range, Start, Swing,
 };
 use geometry::space::{Point, Rotation};
 
@@ -373,6 +373,8 @@ pub struct Climb {
     used: Used,
     /// When it last jumped.
     pub jumped: f64,
+    /// The fuel of its jetpack.
+    tank: Tank,
     /// Its own movement up and down.
     pub upward: Own,
     /// Whether it holds its keys for up and for down, if each of them goes by chance.
@@ -393,6 +395,7 @@ impl Climb {
             key: Key::default(),
             used: Used::default(),
             jumped: f64::NEG_INFINITY,
+            tank: Tank::default(),
             upward: Own::new(upward, None, dice),
             lifts: None,
             led: (0.0, 0.0),
@@ -578,7 +581,9 @@ impl Climb {
     /// Lets it fall. The pushes of others and its own jetpack can lift it.
     fn fall(&mut self, movement: &Movement, lift: f64, now: f64) {
         let jetpack = movement.jetpack.filter(|jetpack| {
-            self.key.is_down && self.speed < jetpack.speed && now - self.jumped >= jetpack.delay
+            let is_wanted = self.key.is_down && now - self.jumped >= jetpack.delay;
+            let is_on = self.tank.pass(jetpack.fuel, [is_wanted, self.stands], now);
+            is_on && self.speed < jetpack.speed
         });
         let up = lift + jetpack.map_or(0.0, |jetpack| jetpack.acceleration);
         let pull = movement.gravity;
@@ -594,6 +599,35 @@ impl Climb {
             let speed = self.speed + self.drive.gain;
             self.speed = speed.max(-fastest.min(most));
         }
+    }
+}
+
+/// What a jetpack has used of its fuel.
+#[derive(Debug, Default, Clone, Copy)]
+struct Tank {
+    /// How much of it is missing.
+    missing: f64,
+    /// When the jetpack works again after it ran dry.
+    ready: f64,
+}
+
+impl Tank {
+    /// Lets a frame pass in which a body wants to use its jetpack or not, and stands or not. Tells whether the jetpack is on.
+    fn pass(&mut self, fuel: Option<Fuel>, [is_wanted, stands]: [bool; 2], now: f64) -> bool {
+        let Some(fuel) = fuel else {
+            return is_wanted;
+        };
+        let frame = PHYSICS.clock.frame;
+        let is_on = is_wanted && now >= self.ready && self.missing <= fuel.size;
+        if is_on {
+            self.missing += frame;
+        } else if stands {
+            self.missing = (self.missing - fuel.refill * frame).max(0.0);
+        }
+        if is_on && self.missing >= fuel.size {
+            (self.missing, self.ready) = (fuel.size + fuel.debt, now + fuel.block);
+        }
+        is_on
     }
 }
 

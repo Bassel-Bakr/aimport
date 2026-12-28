@@ -86,6 +86,7 @@ pub(crate) fn read(
             movement.air_control
         },
         delay: 0.0,
+        fuel: None,
     });
     caveats.extend(bot.losses(LOSSES));
     if bot.number("JetpackTimeToFullForce") > 0.0 {
@@ -174,6 +175,7 @@ pub(crate) fn key_records(speed: f64, jumps: Jumps, air_control: f64) -> Vec<Nam
         speed: AIMBEAST.jump_jetpack.no_limit,
         air_control,
         delay: 0.0,
+        fuel: None,
     };
     let mut records = jetpack_records(jetpack, Jumps { interval, ..jumps }, air_control);
     records.extend([
