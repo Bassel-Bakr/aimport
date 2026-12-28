@@ -3620,6 +3620,10 @@ automatic weapon, whose bullets become one, needs one round for each shot.
 (`FUN_14122f580`), and gives `ScorePerHit` and takes `ScoreLossPerMiss` for each (`FUN_141423c70`). So if the bullets
 become one, its hit and its miss get the points of all of them, and the report says so. No installed scenario has that.
 
+**Speed of the shooter [read in the code]** (0x14108d9e0, +0x16a0). A projectile starts with its own speed and `InheritOwnerVelocity` times the
+speed of whoever shoots it. No setting of Aimbeast does that, so the report says so, for the player and for bots that shoot at them. 52 installed
+scenarios have a projectile weapon with it, but the characters with such a weapon can only move in 2 of them, and both times these are bots.
+
 **Bullets of one shot.** With `UsePerBulletSpread`, bullet i flies `PBSi=radius,angle` off the crosshair, which is
 radius × sin(angle) up and radius × cos(angle) to the right. If any of them is not at the crosshair, the weapon gets
 `EnableRecoil?` and `RecoilType = "PREDICTIVE (Multishot)"` with one point of `RecoilPattern` for each bullet, at

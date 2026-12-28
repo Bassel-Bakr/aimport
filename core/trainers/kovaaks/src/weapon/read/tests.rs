@@ -1,6 +1,7 @@
 //! Compares the weapons with those of the game.
 
 use super::*;
+use crate::file::kinds::CHARACTER;
 use crate::recorded::{Cells, Finding, Known, Row, Table, compare, compare_within, drawn};
 
 /// Highest angle of the spread in the game.
@@ -11,6 +12,27 @@ fn weapon(row: &Row, others: &[(&str, &str)]) -> Sourced<Weapon> {
     let sections = [row.section(&WEAPON, others)];
     let profiles = Profiles::new(&sections);
     read(&profiles, "", &[], &profiles.character(""))
+}
+
+/// Projectiles add `InheritOwnerVelocity` times the speed of who shoots them to their own (0x14108d9e0 of KovaaKs), and Aimbeast
+/// has nothing like it.
+#[test]
+fn speeds_of_shooters_are_reported() {
+    for (kind, share, speed, expected) in [
+        ("Projectile", "1.0", "400", true),
+        ("Projectile", "0.0", "400", false),
+        ("Projectile", "1.0", "0", false),
+        ("Hitscan", "1.0", "400", false),
+    ] {
+        let weapon = [("Type", kind), ("InheritOwnerVelocity", share)];
+        let weapon = WEAPON.settings(weapon.into_iter());
+        let body = CHARACTER.settings([("MaxSpeed", speed)].into_iter());
+        assert_eq!(
+            is_carried(&weapon, &body),
+            expected,
+            "{kind} {share} {speed}"
+        );
+    }
 }
 
 /// The player stands or moves with full speed, and shoots without aiming down the sight.

@@ -16,6 +16,16 @@ use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{Magazine, Projectile, Range, Recoil, Spread, Weapon};
 use support::settings::Settings;
 
+/// Reason for a weapon whose projectiles take over the speed of who shoots them.
+pub(crate) const CARRIED: &str =
+    "its projectiles do not take over the speed of the one who shoots them";
+
+/// Tells whether the projectiles of a weapon take over the speed of a character that can have one.
+pub(crate) fn is_carried(weapon: &Settings, body: &Settings) -> bool {
+    let share = weapon.number("InheritOwnerVelocity").unwrap_or_default();
+    is_projectile(weapon) && share != 0.0 && body.number("MaxSpeed") != Some(0.0)
+}
+
 /// Reads a weapon of a character with these settings.
 pub(crate) fn read(
     profiles: &Profiles,
@@ -88,6 +98,7 @@ pub(crate) fn read(
     let can_walk = player.number("MaxSpeed") != Some(0.0);
     let mut factors = ["AccelSpeedModifier", "MaxSpeedModifier"].into_iter();
     let slows = can_walk && factors.any(|key| !profile.is_default(key));
+    let carried = is_carried(profile, player);
     let mut weapon = aiming_losses
         .into_iter()
         .fold(found.map(|_| weapon), Sourced::caveat);
@@ -109,6 +120,9 @@ pub(crate) fn read(
     }
     if slows {
         weapon = weapon.caveat("how it changes the player's speed is not converted yet");
+    }
+    if carried {
+        weapon = weapon.caveat(CARRIED);
     }
     weapon
 }

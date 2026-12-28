@@ -108,8 +108,13 @@ pub(crate) fn read(
         chance: chance(&way.value),
         delay: delay(&way.value),
     };
-    let mut gun = profiles.find(&WEAPON, name, &[]).map(|_| gun);
+    let weapon = profiles.find(&WEAPON, name, &[]);
+    let is_carried = weapons::is_carried(&weapon.value, body);
+    let mut gun = weapon.map(|_| gun);
     gun.sources.extend_from_slice(&way.sources);
+    if is_carried {
+        gun = gun.caveat(weapons::CARRIED);
+    }
     Some((gun, way.value.signed("VerticalAimOffset")))
 }
 
