@@ -30,7 +30,7 @@ const BY_EVENTS: &str = "Cycle Bot Profiles Only with Events?";
 const EVENTS: &str =
     "only events choose the next bot in Aimbeast, but here each bot that appears is the next one";
 
-/// Reason for bots that come back together.
+/// Reason for bots that come back together before all of them are dead.
 const ALL_AT_ONCE: &str = "Aimbeast waits until few bots are left and then brings back all of them at once, but \
                            here each one comes back by itself";
 
@@ -52,13 +52,13 @@ impl Source<'_> {
         }
         let count = self.settings.number("BotNumber");
         let count = count.ok_or(MissingKey("BotNumber"))?;
-        let count = threshold(&self.settings).map_or(count, |most| count.min(most));
+        let left = threshold(&self.settings).filter(|_| count > 1.0);
         let order = order(&self.settings);
         let bots = Bots {
             count: count as i32,
             kinds: Vec::new(),
             order,
-            ..Bots::default()
+            together: left.is_some_and(|left| left < 1.0),
         };
         let is_delayed = self.settings.flag("CustomSpawnDelay?");
         let mut keys = vec![
@@ -88,7 +88,7 @@ impl Source<'_> {
             keys.push(BY_EVENTS);
         }
         let mut bots = self.settings.sourced(bots, &keys);
-        if self.settings.flag(THRESHOLD[0]) && spawns_at_once(&self.settings) {
+        if left.is_some_and(|left| left >= 1.0) {
             bots = bots.caveat(ALL_AT_ONCE);
         }
         if order == Order::Rounds

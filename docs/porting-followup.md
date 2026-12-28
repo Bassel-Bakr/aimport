@@ -3725,7 +3725,7 @@ points.
 **Aimbeast [read in the code, not tried in the game]** (docs/aimbeast-decompiled-gaps.md, section 2.5 and L230-232).
 The spawner looks every 0.02 s whether there are fewer bots than `BotNumber`. With `Enable Spawn Bots Threshold?` and
 `Spawn Bots Threshold` 0, it goes on only if there is none, and dead bots do not count. With the `SpawningSystem`
-`INSTANT` it then adds all missing bots at once. The groups of the spawn points (`AISpawnPointsGroups`) only say where a
+`INSTANT` it then adds all missing bots at once, and with `NORMAL` one each 0.02 s until all are there. The groups of the spawn points (`AISpawnPointsGroups`) only say where a
 kind of bot appears.
 
 **Conversion.** If the bots of all slots have the same group, those three records make them come back together. They
@@ -3886,11 +3886,12 @@ KovaaKs takes health away each 0.1 s, so the points fall in steps of 10 here. Th
 appears, only the sum at the kill. That a bot which loses its last health by itself gives no points is [inferred] from the
 many scenarios with such targets.
 
-**New bots only once few are left.** With `Enable Spawn Bots Threshold?`, Aimbeast only brings a new bot while at most
-`Spawn Bots Threshold` are there, one in each tick of 0.02 s with the `SpawningSystem` `NORMAL` [read in the code]. So there
-are never more than one more than the threshold, and the conversion has that many bots, if `BotNumber` is not lower
-[inferred: a dead bot no longer counts]. With `INSTANT`, all bots come back at once, which KovaaKs cannot do, and the report
-says so. 1 scenario, 143 DOUBLE SPEED, now has one bot at a time instead of two.
+**New bots only once few are left.** With `Enable Spawn Bots Threshold?`, Aimbeast waits until at most `Spawn Bots Threshold` bots
+are there. That opens a gate (`AI_Spawner_Manager`, 4981 to 5277), which only closes once there are `BotNumber` bots again (5949 to 5970)
+[read in the code]. So all missing bots come back, one in each tick of 0.02 s with the `SpawningSystem` `NORMAL`, and at once with
+`INSTANT`. With a threshold of 0, that is a spawn group of all bots in KovaaKs (C-062). With a higher one, each bot comes back by itself
+there, and the report says so. All 3 scenarios with the switch have a threshold of 0, such as 143 DOUBLE and 143 DOUBLE SPEED. Until 2026-12-28,
+AimPort took the threshold for the most bots at a time, so these had one bot instead of two.
 
 **Impossible: time penalties** (PRESSURE BALANCE and PRESSURE BALANCE - 1.25X). The event `TIME PENALTY` takes a second away
 for each bot that nobody has killed after 2.99 s. The scenario settings of KovaaKs have a time limit and time that a kill

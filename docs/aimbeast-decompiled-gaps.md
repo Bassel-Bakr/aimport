@@ -56,7 +56,7 @@ Related MB_* timers (`StartScoringTimers` → `MovementBasedLRScoringTimer` / `M
 ### 2.5 Spawn-threshold gate and shrink logic (§7)
 
 `AI_Spawner_Manager` ubergraph `Spawn AI` entry (bytecode 4814-5970):
-- Gate: only consulted when `Enable Spawn Bots Threshold?`; passes while `LessEqual(LastIndex(SpawnedBots) + 1, Spawn Bots Threshold)` — i.e. spawn while `len(SpawnedBots) <= threshold` (always at least `threshold + 1` bots). When the gate fails, code jumps to the trim loop.
+- Gate: only consulted when `Enable Spawn Bots Threshold?`; passes while `LessEqual(LastIndex(SpawnedBots) + 1, Spawn Bots Threshold)` — i.e. a gate opens at `len(SpawnedBots) <= threshold` (4981-5277). It is a `Gate` node, so it stays open while bots spawn and only closes once `len(SpawnedBots) == BotNumber` (5949-5970): the bots come back in waves, up to `BotNumber`. While the gate is closed, code jumps to the trim loop.
 - Trim loop: while `Greater(LastIndex(SpawnedBots), BotNumber - 1)`: get last, `K2_DestroyActor()`, `Array_RemoveItem`. This runs every `Spawn AI` pass regardless of the gate.
 - "Update Bots Number" event branch at `Spawn AI` entry: `Less(LastIndex(SpawnedBots), BotNumber - 1)` → spawn one more; room branch respects the gate above; no room → trim loop.
 

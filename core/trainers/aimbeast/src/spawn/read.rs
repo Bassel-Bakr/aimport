@@ -168,13 +168,12 @@ pub(crate) fn spawns_at_once(settings: &Settings) -> bool {
     system.eq_ignore_ascii_case("INSTANT")
 }
 
-/// Returns how many bots there are at the same time at most, if a new one only appears while few are
-/// left.
+/// Returns how many bots are left at most when new ones appear, if they wait for that. Then all that are missing appear
+/// (docs/porting-followup.md, C-062).
 pub(crate) fn threshold(settings: &Settings) -> Option<f64> {
     let [switch, most] = THRESHOLD;
-    let waits = settings.flag(switch) && !spawns_at_once(settings);
-    let most = waits.then(|| settings.number(most).unwrap_or_default());
-    most.map(|most| most.floor() + 1.0)
+    let waits = settings.flag(switch);
+    waits.then(|| settings.number(most).unwrap_or_default())
 }
 
 /// Reads where bots can appear in a map, with the number of those that do.

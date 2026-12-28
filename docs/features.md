@@ -126,7 +126,7 @@ Notes about where and when bots appear are in the reports of 902 scenarios.
 | `MinRespawnDelay`, `MaxRespawnDelay`, `UseMinimumRespawnTime` | `CustomSpawnDelay` | Close | Close | All Aimbeast bots share one delay, wait one after the other, and always come back. |
 | `BlockedSpawnRadius`, `BlockSpawnFOV` | `SpawnOverlapProtection` settings | Close | Close | Aimbeast has one radius for all bots. New bots keep away from where the last one died, not from where the player looks. Only the narrowest side of the box of Aimbeast is kept for KovaaKs. |
 | Bot slots and `Bot Rotation Profile` | `Bots`, `BotsWeight`, `SpawnInOrderBots?` | Close | Close | Aimbeast chooses a bot for every spawn, so the number of each kind varies. |
-| `SpawnGroup` | `Enable Spawn Bots Threshold?` | Close | Close | Bots come back together if all share one group (3). Several groups are left out: no setting (2). |
+| `SpawnGroup` | `Enable Spawn Bots Threshold?` | Close | Close | Bots come back together if all share one group (3), also in KovaaKs if Aimbeast waits until none is left. Several groups are left out: no setting (2). |
 
 ## Map shapes
 

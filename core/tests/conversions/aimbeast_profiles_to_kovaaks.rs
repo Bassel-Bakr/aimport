@@ -3585,23 +3585,28 @@ fn fading_points_depend_on_health() {
     }
 }
 
-/// New bots that only come while few are left are never more than one more than that. If all come at
-/// once, only the report says so.
+/// The gate of `Spawn AI` (offsets 4981 to 5277) opens at the threshold and closes at `BotNumber`, so all bots come back once no
+/// more than that are left. A spawn group does the same if none may be left, and otherwise the report says so.
 #[test]
-fn few_bots_at_a_time_are_converted() {
-    for (system, bots, outcome) in [
-        ("NORMAL", "A.bot;A.bot", Outcome::Converted),
-        ("INSTANT", "A.bot;A.bot;A.bot;A.bot", Outcome::Approximated),
+fn bots_come_back_once_few_are_left() {
+    for (system, left, group, outcome) in [
+        ("NORMAL", 0.0, "1", Outcome::Converted),
+        ("INSTANT", 0.0, "1", Outcome::Converted),
+        ("NORMAL", 1.0, "0", Outcome::Approximated),
+        ("INSTANT", 1.0, "0", Outcome::Approximated),
     ] {
         let rules = [
             ("BotNumber", Value::Int(4)),
             ("Enable Spawn Bots Threshold?", flag(true)),
-            ("Spawn Bots Threshold", number(1.0)),
+            ("Spawn Bots Threshold", number(left)),
             ("SpawningSystem", text(system)),
             ("SpawnOverlapProtectionTime", number(0.02)),
         ];
         let new = convert(&rules, &[("A.bot", Vec::new())]);
-        new.assert_top("AddedBots", bots);
+        new.assert_top("AddedBots", "A.bot;A.bot;A.bot;A.bot");
+        let mut sections = new.document.sections.iter();
+        let own = sections.find_map(|section| find(&section.lines, "SpawnGroup"));
+        assert_eq!(own, Some(group), "{system}, {left}");
         new.assert_source("Enable Spawn Bots Threshold?=true", outcome, "");
     }
 }

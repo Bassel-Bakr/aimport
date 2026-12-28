@@ -8,6 +8,9 @@ use crate::file::profiles::Profiles;
 use contracts::scenario::Bots;
 use support::settings::Settings;
 
+/// Group of all bots of a new scenario that come back together. Any number but 0 is one.
+const ALL: i32 = 1;
+
 /// Reason for a bot that waits for some of the others, but not for all.
 const ALONE: &str =
     "it comes back as soon as it is dead, not only when all bots of its spawn group are";
@@ -24,6 +27,12 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Vec<Vec<(String, i32)
         names.collect()
     });
     groups.collect()
+}
+
+/// Returns the group of a bot in a new scenario, if it has one. All bots have the same one if they come back together.
+pub(crate) fn record(together: bool, group: Option<i32>) -> Option<(&'static str, String)> {
+    let group = if together { Some(ALL) } else { group };
+    group.map(|group| ("SpawnGroup", group.to_string()))
 }
 
 /// Decides whether all bots come back together, from the spawn groups of the bots in each slot. If

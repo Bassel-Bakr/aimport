@@ -21,7 +21,7 @@ use crate::movement::write::Dodges;
 use crate::path::aiming::Aim;
 use crate::path::write::{follow, of_bot};
 use crate::session::write::bot_lives;
-use crate::spawn::{respawns, write as slots};
+use crate::spawn::{groups, respawns, write as slots};
 use crate::weapon::write as weapons;
 use crate::write::abilities;
 use crate::write::map::Body;
@@ -165,6 +165,10 @@ pub(crate) fn profiles(
         let dodges = movements::write(&bot.value, follows, sections, recordings, report);
         let mut pairs = settings(&bot.value, &character, &dodges);
         pairs.extend(abilities.bot);
+        pairs.extend(groups::record(
+            scenario.bots.value.together,
+            bot.value.group,
+        ));
         let name = sections.add(&BOT, &kind.name, pairs);
         let target = format!("{}, {}", show(&BOT, &name), show(&CHARACTER, &character));
         report.add_value(&bot, Some(target), &reasons);
