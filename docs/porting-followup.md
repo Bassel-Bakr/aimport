@@ -5077,7 +5077,14 @@ Orbitstrafe, inovaTrack and LeapTrack. Before, all their jumps were as high as t
 `JUMP` or `JUMP (IN AIR)`, or a `TIMER` of at most 0.05 s with `JUMP`, which only works on the ground. (The file has 0.0500000007 for 0.05, and until
 0.1.0-beta.10 that was too long, so BOUNCE 180 TRACKING and ae Bounce TEST stayed on the floor.) Each time, the power is drawn anew. In KovaaKs, that is a bot that always
 holds its jump key, with `CanPogoJump` and the powers as `JumpVelocityMin` and `JumpVelocityMax`. Until 0.1.0-beta.9, such a bot stayed on the floor if its powers were random, or
-if `ON LANDED` started them. If the event comes only by a chance, or the bot has a jetpack or jumps by itself, the event is still in the report.
+if `ON LANDED` started them. If `ON LANDED` comes only by a chance, or the bot has a jetpack or jumps by itself, the event is still in the report.
+
+**Pushes of random strength by a timer [read]** (2026-12-28). A `TIMER` with `JUMP` that is longer than 0.05 s or has a chance throws a bot up from the
+ground now and then. If the power is always the same, that is a push (C-034). A push of KovaaKs has a single speed, so if the power is random, the bot
+jumps instead: its jump key gets the timer and the chance as those of a movement profile without jumps in the air (C-011), and the powers become
+`JumpVelocityMin` and `JumpVelocityMax`. The timer of an event goes on when the bot lands or changes its movement profile, so nothing begins it anew.
+Until 0.1.0-beta.10, the four installed bots with such an event never left the floor: ASCENDED TRACKING 180 and 90, POP CLICK 180 and cisA Smoothsphere
+Intermediate. A bot that also jumps by itself or has a jetpack keeps the event in the report.
 
 **Limits.** The player of Aimbeast has no events, so all jumps of a player are as high as the highest one. A jetpack
 that stands for endless jumps in the air has one speed for all (C-011). The report says both.

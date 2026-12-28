@@ -1,43 +1,71 @@
-//! Reads bots that an event throws up again as soon as they land (docs/porting-followup.md, C-099).
+//! Reads bots that an event throws up from the ground, at each landing or by a timer (docs/porting-followup.md, C-099).
 
 #[cfg(test)]
 mod tests;
 
 use crate::AIMBEAST;
 use crate::common::events::read::{Event, take};
+use crate::jump::tries::Tries;
 use contracts::scenario::profiles::{Held, Jumps, Movement, Range};
 
 /// What starts an event at a landing.
 const LANDED: &str = "ON LANDED";
 
-/// Names of the events that throw a bot up from the ground.
-const THROWS: [[&str; 2]; 3] = [
-    [LANDED, "JUMP"],
-    [LANDED, "JUMP (IN AIR)"],
-    ["TIMER", "JUMP"],
-];
+/// Names of the event that throws a bot up from the ground when its timer ends.
+const TIMER: [&str; 2] = ["TIMER", "JUMP"];
 
-/// Returns how fast an event throws a bot up at each landing, if it does.
-fn thrown(event: &Event) -> Option<Range> {
+/// Names of the events that throw a bot up from the ground.
+const THROWS: [[&str; 2]; 3] = [[LANDED, "JUMP"], [LANDED, "JUMP (IN AIR)"], TIMER];
+
+/// How an event throws a bot up from the ground.
+struct Throw {
+    /// Speeds up that it draws from.
+    powers: Range,
+    /// When it comes, if that is not at each landing.
+    tries: Option<Tries>,
+}
+
+/// Returns how an event throws a bot up, if the jumps of a bot can stand for that. If a timer always throws it up as fast,
+/// that is a push instead (see [`boosts`](super::boosts)).
+fn thrown(event: &Event) -> Option<Throw> {
     let powers = THROWS
         .into_iter()
         .find_map(|names| event.powers_of(names))?;
     let soon = AIMBEAST.jump_bounces.soon + AIMBEAST.common_lifts.rounding;
     let is_soon = event.trigger == LANDED || event.interval.max <= soon;
-    (is_soon && event.chance == 1.0).then_some(powers)
+    if is_soon && event.chance == 1.0 {
+        let tries = None;
+        return Some(Throw { powers, tries });
+    }
+    let is_drawn = event.is(TIMER) && powers.min != powers.max && event.chance > 0.0;
+    is_drawn.then(|| Throw {
+        powers,
+        tries: Some(Tries {
+            timer: event.interval.mean(),
+            chance: event.chance,
+            air_jumps: 0,
+            swap_time: None,
+        }),
+    })
 }
 
-/// Takes the event out of a list that throws a bot up at each landing, and adds its powers to the movement. Returns how the
-/// bot holds its jump key for the same, which is always.
+/// Takes the event out of a list that throws a bot up from the ground, and adds its powers to the movement. Returns when
+/// the bot holds its jump key for the same, which is always if the event comes at each landing.
 pub(crate) fn read(events: &mut Vec<Event>, movement: &mut Movement) -> Option<Jumps> {
     if movement.gravity <= 0.0 || movement.jetpack.is_some() {
         return None;
     }
-    movement.jump_speed = take(events, thrown)?;
-    movement.keeps_jumping = true;
+    let Throw { powers, tries } = take(events, thrown)?;
+    movement.jump_speed = powers;
+    movement.keeps_jumping = tries.is_none_or(Tries::keeps_jumping);
+    Some(tries.map_or_else(always, |tries| tries.jumps(movement.keeps_jumping, None)))
+}
+
+/// Returns the jumps of a bot that never lets go of its key.
+fn always() -> Jumps {
     let time = AIMBEAST.jump_bounces.held;
-    Some(Jumps {
+    Jumps {
         interval: Range::new(time, time),
         held: Held::ByChance(1.0),
-    })
+    }
 }
