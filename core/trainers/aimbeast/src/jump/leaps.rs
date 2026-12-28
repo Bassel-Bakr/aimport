@@ -92,9 +92,18 @@ fn own_speed(heading: Heading, movement: &Movement) -> f64 {
     }
 }
 
+/// Tells whether a bot is still in the air when its next push comes, without a jump that it could use there.
+fn leaps_in_air(boost: &Boost, movement: &Movement) -> bool {
+    let is_up = 2.0 * boost.speed > movement.gravity * boost.pause.mean();
+    boost.in_air && is_up && movement.air_jumps.is_none()
+}
+
 /// Returns the speed up of a leap that gets a bot as high as its push. The jump at the start has
-/// already done a part of that.
+/// already done a part of that, unless the bot is in the air, where it does nothing.
 fn speed_up(boost: &Boost, movement: &Movement) -> f64 {
+    if leaps_in_air(boost, movement) {
+        return boost.speed;
+    }
     let gravity = movement.gravity;
     let height = movement.jump_speed.max * AIMBEAST.jump_leaps.delay
         - gravity * AIMBEAST.jump_leaps.delay * AIMBEAST.jump_leaps.delay / 2.0;
@@ -128,3 +137,6 @@ pub(crate) fn losses(
 fn is_diagonal(pattern: &Pattern) -> bool {
     pattern.sideways.is_some() && (pattern.forward.is_some() || pattern.distance.is_some())
 }
+
+#[cfg(test)]
+mod tests;

@@ -1923,6 +1923,10 @@ scenarios changed: LDDH (3) and Skeet Tracking (4). LDDH Fixed is on the floor 7
 cannot do: the jump shows before it, and a bot that can push itself as soon as it appears has to wait. No
 bot that comes with Aimbeast leaps, and nobody has seen these two in the game yet.
 
+The jump comes 0.2 s before the leap (`AB_M_BOT.txt` 62610-62624), and the leap then replaces the whole speed (15117). From the ground, the bot is
+already higher by then, so the leap has less speed up. In the air, a bot without jumps there does not jump, so its leap has the
+whole speed of the push. AimPort takes a bot to be in the air if its push also comes there and lasts longer than the mean pause (since 2026-12-28).
+
 **Corrections.** A missing `ChargesOnSpawn` means 1. Pasu Viscose Entry Small and Pasu Revosect do not
 stay on the floor, as an earlier replay said: it did not know `JetpackJumpBeforeActivation`. 20 files with
 endless jumps in the air have the same gap, also all of VT Pasu S5.

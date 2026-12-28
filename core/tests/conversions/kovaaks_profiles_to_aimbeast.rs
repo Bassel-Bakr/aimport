@@ -6055,14 +6055,14 @@ fn pushes_along_lead_ahead_without_keys() {
 }
 
 /// A leap starts with a normal jump 0.2 s before. Its speed up is lower by what that already did, so
-/// the bot gets as high as with its push.
+/// the bot gets as high as with its push. The last one is still in the air at its next push, where it does not jump.
 #[test]
 fn leaps_get_as_high_as_pushes() {
     for (body, speed) in [
         ("Gravity=3.675\nJumpVelocity=0", 2500.0),
         ("Gravity=3.675\nJumpVelocity=100", 2500.0),
         ("Gravity=3.675\nJumpVelocity=800", 2378.0127),
-        ("Gravity=1.225\nJumpVelocity=800", 2444.3438),
+        ("Gravity=1.225\nJumpVelocity=800", 2500.0),
     ] {
         let files = convert_boost(["", body, ""], &format!("{LEAP}\nUpVelocity=2500"));
         let speed = float(speed);
