@@ -2302,6 +2302,13 @@ the speed ahead and back was more than 25% off in 11 and is in 9 now, and the ti
 13 now (C-092). The search knows neither walls nor jumps, so bots that jump are still off, such as those of JUMPTRACK V2 INT. A bot
 with recorded movement goes from end to end too (C-089), and gets the same search.
 
+**Bots that jump all the time [open, 2026-12-28].** The search moves only bots that float as in the air (`Body::new` in
+`core/physics/src/distances.rs`). JUMPTRACK INT jumps with 1000 cm/s every 0.2 s by a timer, so it is in the air for 95% of the time,
+where it has a quarter of its acceleration. A simulation of the rules above with its values needs 1.58 s for a way between its ends on
+the ground, which fits the 1.51 s of the search, but 3.05 s with its jumps. So the converted bot turns about twice as often as it should.
+10 of the 73 installed bots that keep a distance and move ahead and back jump like that with an `AirControl` below 1: JUMPTRACK INT, JUMPTRACK and 8 of
+BOUNCETRACK.
+
 **Open.** The player stands still here. A bot that floats has its friction and control in the air here, but the search still moves one that jumps as
 on the ground. A bot whose movement
 profiles have distances far apart only keeps that of the profile in use most. Nothing of it was tried in the game.
