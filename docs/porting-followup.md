@@ -4497,8 +4497,9 @@ crouching stay as they are.
 
 ## C-082: Spawn points without a team
 
-**KovaaKs [read in the code of 3.9.10].** `FUN_1412bfe00` lets a character use a spawn point if the bit of its team is
-in the `TeamMask` of the point, or if the character has team 0. So nobody with a team appears at a point with the mask
+**KovaaKs [read in the code of 3.9.10 and 3.9.16].** `FUN_1412bfe00` (`FUN_14111ab10` in 3.9.16) lets a character use a spawn point if the
+number of its team and the `TeamMask` of the point have a bit in common, or if the character has team 0. The number itself is the
+mask, so team 3 uses the points of the teams 1 and 2, and only team 4 has the next bit for itself. No installed scenario has a team above 2. So nobody with a team appears at a point with the mask
 0. The reader took such a point for one that all use. In "33 - Smooth Thin Strafe Always Left s2ena order", the only one
 is 27 m above the player. The bot often appeared there, fell down next to the player, and stayed there.
 

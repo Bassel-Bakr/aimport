@@ -1,20 +1,20 @@
 //! Reads the teams of the player and the bots, which decide where they appear and whom they hurt.
 
+#[cfg(test)]
+mod tests;
+
 use crate::common::slots;
 use crate::file::profiles::Profiles;
 use support::settings::{Settings, parse_number};
 
-/// Some teams, with a bit for each one. The first team has the lowest bit.
+/// Some teams, with the bits of their numbers, which the game compares with those of a place (docs/porting-followup.md, C-082).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Teams(pub(crate) u32);
 
 impl Teams {
     /// Reads the number of a team, where 0 is no team.
     pub(crate) fn of(number: &str) -> Self {
-        match parse_number(number).unwrap_or_default() as u32 {
-            number @ 1..=32 => Self(1 << (number - 1)),
-            _ => Self(0),
-        }
+        Self(parse_number(number).unwrap_or_default() as u32)
     }
 
     /// Adds other teams.
@@ -58,6 +58,6 @@ impl Roster {
         let slots = self.0.iter();
         let slots = slots.filter(|(names, other)| *other == team && is_used(names));
         let is_shared = teams.all(|other| other == team) && slots.count() > 1;
-        is_shared.then(|| team.0.trailing_zeros() as i32 + 1)
+        is_shared.then(|| i32::try_from(team.0).unwrap_or(i32::MAX))
     }
 }
