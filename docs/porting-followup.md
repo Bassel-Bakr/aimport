@@ -2790,24 +2790,26 @@ one way (5 scenarios, such as the MSS Insanity Raspberry ones). Nothing of it wa
 
 ## C-047: Sprints of bots
 
-**KovaaKs [inferred from the files].** A `[Sprint Ability Profile]` multiplies the highest speed of a bot by
-`SpeedModifier` for `AbilityDuration`. The bot tries it like a dash (C-031). The keys `90DegreeSprint`,
-`135DegreeSprint` and `180DegreeSprint` allow it sideways, back and sideways, and back. Ahead it always works, by the
-names of the keys. Its own acceleration limits how much faster or slower a bot gets within one sprint.
+**KovaaKs [read]** (0x1410407d0, 0x141072160, 0x141073850). A `[Sprint Ability Profile]` multiplies the highest speed of a bot by
+`SpeedModifier` for `AbilityDuration`, or without an end if that is 0. The bot tries it like a dash (C-031). The keys `45DegreeSprint`, `90DegreeSprint`,
+`135DegreeSprint` and `180DegreeSprint` allow it ahead and sideways, sideways, back and sideways, and back. Straight ahead it always works.
+Its own acceleration limits how much faster or slower a bot gets within one sprint. A bot has one sprint at a time: a new one replaces the last one, and the end of
+any of them (0x141040760) ends the one that goes on.
 
 **Aimbeast.** A bot has no sprints. The event `SPEED UP/DOWN` changes the speed for good, and no event ends it after a
 time.
 
 **Conversion.** The bot gets the mean speed in each direction for good. A sprint adds `share * (factor - 1)` to the
 speed, where the share is `AbilityDuration` over the mean pause of C-031, at most 1, and the factor is at most
-`1 + acceleration * AbilityDuration / speed` (or at least `1 -` that). Several sprints add up. A sprint that only works
+`1 + acceleration * AbilityDuration / speed` (or at least `1 -` that). The tries of a bot with several sprints are played for 600 s, which gives each its share and how
+long it goes on until another one replaces or ends it (3 scenarios). A sprint that only works
 on the ground does nothing for a bot that floats, and one only in the air does nothing for one that does not.
 
 **Counts.** 14 scenarios. The MSS Insanity Raspberry targets strafe, and their sprints allow no side, so they hardly
 change. LDDH sprints for 0.05 s every 3 s. VSFSI Raspberry 85% and MSS Raspberry v2 have a sprint of 500 times the speed
 for 0.025 s, which their acceleration cuts down to a few percent.
 
-**Lost, and in the report.** The bursts themselves, sprints at hits (4 scenarios), and the limits for distance, angle
+**Lost, and in the report.** The bursts themselves, a missing `45DegreeSprint`, because the neutral scenario has no speed of its own ahead and sideways, sprints at hits (4 scenarios), and the limits for distance, angle
 and health. Nothing of it was tried in the game.
 
 ## C-048: Abilities that take health, and the other abilities

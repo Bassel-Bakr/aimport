@@ -31,7 +31,9 @@
     "frame": 0.02
   },
   "dash_sprints": {
-    "least": 0.01
+    "least": 0.01,
+    "played": 600.0,
+    "seed": 47
   },
   "distance_search": {
     "limits": [

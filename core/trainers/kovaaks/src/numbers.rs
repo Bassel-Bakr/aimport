@@ -228,6 +228,10 @@ pub struct DashRead {
 pub struct DashSprints {
     /// Smallest factor of the speed, so that slow sprints never stop a bot for good.
     pub least: f64,
+    /// How long the tries of a bot with several sprints are played.
+    pub played: f64,
+    /// Seed of the random numbers for them.
+    pub seed: u64,
 }
 
 /// The numbers of `distance::search`.
