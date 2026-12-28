@@ -1102,6 +1102,8 @@ turning around at hits (C-014).
 **KovaaKs [confirmed]** (`FPSCharacter.txt` L259-265, `range.txt` L47590-47670). With `TaggingDuration` `D`,
 `TaggingHitFactor` `H` and `TaggingMaxFactor` `M`, each hit sets the factor of the speed to
 `max(M, factor * H)`, and then it goes back to 1 evenly over `D`. Both factors have to be below 1.
+In 3.9.16, the Blueprint `FPSCharacter` still does the same **[read]**: `CharacterTagged` sets `TagFactor` and starts the timeline
+`UnTag` anew at the speed `1 / D`, and its curve is a straight line from 0 to 1 within a second.
 `StunDuration` stops all movement of the target for that time. Further hits start it anew.
 
 **Run outside the game [confirmed]** (both builds, see C-027). A hit only slows down a target that is
@@ -1701,8 +1703,10 @@ the same.
 **Lost, and in the report.** The limits for distance, angle and health (64 scenarios), the first dash
 right at the start (64), the speed after a dash (42), dashes after a hit (12), and the vertical part
 (32). Since 2026-12-28, the report also names a bot that is slower than by itself after a dash, because a blink never stops it, and
-one that goes on falling during a dash, because a blink is level. The Blueprint sets no speed after a blink, and what `MoveComponentTo` of
-the engine leaves is **[not known]**. LDDH Fixed only dashes from 15 m on, but its player starts 29 m away. In 13 scenarios, the interval
+one that goes on falling during a dash, because a blink is level. The Blueprint sets no speed after a blink. `MoveComponentTo` of
+the engine only sets the place and the rotation of the capsule in each frame, without a sweep, and never a speed **[read]**
+(`Aimbeast-Win64-Shipping.exe`, the update of its action at 0x142a1cbc0, which calls 0x142bb9d40). So the bot keeps the speed that it
+moves with. LDDH Fixed only dashes from 15 m on, but its player starts 29 m away. In 13 scenarios, the interval
 is 30 s or more, so their targets will hardly ever blink. Pushes up, single pushes, sprint and weapon
 abilities are not converted.
 
