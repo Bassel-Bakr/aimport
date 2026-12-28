@@ -2816,7 +2816,7 @@ on the ground does nothing for a bot that floats, and one only in the air does n
 change. LDDH sprints for 0.05 s every 3 s. VSFSI Raspberry 85% and MSS Raspberry v2 have a sprint of 500 times the speed
 for 0.025 s, which their acceleration cuts down to a few percent.
 
-**Lost, and in the report.** The bursts themselves, a missing `45DegreeSprint`, because the neutral scenario has no speed of its own ahead and sideways, sprints at hits (4 scenarios), and the limits for distance, angle
+**Lost, and in the report.** The bursts themselves, a missing `45DegreeSprint`, because the neutral scenario has no speed of its own ahead and sideways, sprints at hits (11 scenarios, C-067), and the limits for distance, angle
 and health. Nothing of it was tried in the game.
 
 ## C-048: Abilities that take health, and the other abilities
@@ -3797,8 +3797,8 @@ lost.
 Below the threshold, each hit starts the timer of `AIDamageReactionResetTimer` again, which sets the damage to 0. `AIDamageReactionCooldown` only sets
 a flag that nothing near the abilities reads. That holds for dashes and for sprints alike. 11 installed scenarios have bots with such a sprint: LDDH (3), Smoothair
 Voltaic (2) and the Raspberry scenarios of MSS, MSSI and VSFSI (6). When the delay is over, the ability only needs a whole charge and the end
-of `DelayAfterUse` (0x141054c90 in the installed exe), whatever its settings for the air, distances and angles say. AimPort does not make hits start sprints
-yet, and the report says so [later].
+of `DelayAfterUse` (0x141054c90 in the installed exe, and `FUN_141054810`). These functions read none of its settings for the air, distances and angles.
+AimPort does not make hits start sprints yet, and the report says so [later].
 
 **Conversion.** As in C-066: the bot always has its speed times the mean power. All five bots with this event cannot die and
 live for 15 s, so a player who tracks them hits them soon, and from then on that is their mean speed.
