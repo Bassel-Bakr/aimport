@@ -17,8 +17,10 @@ pub(crate) struct Charges {
     recharge: f64,
     /// Most charges that it can have.
     most: f64,
-    /// Charges after the last try.
+    /// Charges after the last look at them.
     charges: f64,
+    /// Time of that look.
+    counted: f64,
     /// Time of the last try that was not blocked.
     tried: f64,
     /// Time of the last use.
@@ -39,6 +41,7 @@ impl Charges {
             recharge: number("ChargeTimer").max(KOVAAKS.common_ability.shortest_try),
             most: number("MaxCharges"),
             charges: number("ChargesOnSpawn"),
+            counted: 0.0,
             tried: f64::NEG_INFINITY,
             used: f64::NEG_INFINITY,
         }
@@ -46,20 +49,28 @@ impl Charges {
 
     /// Tries to use the ability at a time, and tells whether that works.
     pub(crate) fn take(&mut self, time: f64) -> bool {
-        let is_over = |start: f64, length: f64| {
-            start.is_infinite() || time > start + length + KOVAAKS.common_ability.rounding
-        };
-        if !is_over(self.tried, self.block) {
+        if !is_over(self.tried, self.block, time) {
             return false;
         }
-        let gain = (time - self.tried.max(0.0) - KOVAAKS.common_ability.rounding) / self.recharge;
-        self.charges = (self.charges + gain).min(self.most);
         self.tried = time;
-        let is_ready = self.charges >= 1.0 && is_over(self.used, self.rest);
+        self.react(time)
+    }
+
+    /// Uses the ability at a time because of a hit, which no try blocks, and tells whether that works.
+    pub(crate) fn react(&mut self, time: f64) -> bool {
+        let gain = (time - self.counted - KOVAAKS.common_ability.rounding) / self.recharge;
+        self.charges = (self.charges + gain).min(self.most);
+        self.counted = time;
+        let is_ready = self.charges >= 1.0 && is_over(self.used, self.rest, time);
         if is_ready {
             self.charges -= 1.0;
             self.used = time;
         }
         is_ready
     }
+}
+
+/// Tells whether a time after a start is over.
+fn is_over(start: f64, length: f64, now: f64) -> bool {
+    start.is_infinite() || now > start + length + KOVAAKS.common_ability.rounding
 }

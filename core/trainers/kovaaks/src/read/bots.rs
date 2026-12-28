@@ -73,7 +73,8 @@ fn bot(
     let invincible = sessions::invincible(top, &body.value, "InvincibleBots");
     let mut character = characters::read(body_name, &body.value, invincible.value);
     let sprints = abilities::of_kind(profiles, &found, &body.value, &SPRINT, "abilsprint");
-    let sprints = sprints::apply(&sprints, profile, &mut character);
+    let stream = hits::stream(profiles, top);
+    let sprints = sprints::apply(&sprints, profile, &mut character, stream);
     let abilities = abilities::of_kind(profiles, &found, &body.value, &DASH, "abilmov");
     let needs_keys = dashes::needs_keys(&abilities, profile)
         || !character.movement.floats() && boosts::needs_keys(&abilities, profile);
@@ -133,8 +134,7 @@ fn bot(
     }
     bot.boost = boosts::read(&abilities, profile, &bot, side);
     let drift = drifts::read(&abilities, profile, &mut bot);
-    bot.dash =
-        drift.or_else(|| dashes::read(abilities, profile, &bot, hits::stream(profiles, top)));
+    bot.dash = drift.or_else(|| dashes::read(abilities, profile, &bot, stream));
     let heals = !invincible.value && heals(&body.value) && shoots(profiles, profile, &body.value);
     let caveats = jetpack_caveats(&bot, &body.value)
         .chain(air_jump_caveat(&bot, &body.value))
