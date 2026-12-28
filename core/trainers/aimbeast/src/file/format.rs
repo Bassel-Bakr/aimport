@@ -32,13 +32,11 @@ const STRUCT_TYPE: &str = "StructProperty";
 /// Identifier of the structs that belong to the engine.
 const NO_GUID: [u8; 16] = [0; 16];
 
-/// Structs that the engine stores as bare numbers instead of fields. No known
-/// file has a list of them that is not empty.
-const BARE_STRUCTS: [&str; 3] = ["Vector", "Rotator", "Quat"];
-
-/// The only one of these structs that this codec has lists of. They stand for
-/// points.
+/// Name of the struct for a point.
 const POINT: &str = "Vector2D";
+
+/// Structs that the engine stores as bare numbers instead of fields.
+const BARE_STRUCTS: [&str; 4] = [POINT, "Vector", "Rotator", "Quat"];
 
 /// Payload bytes in each compressed record of every known file.
 const CHUNK_SIZE: NonZeroUsize = NonZeroUsize::new(0x2_0000).unwrap();
@@ -274,7 +272,7 @@ pub struct StructArray {
     pub struct_name: FString,
     /// Identifier of the struct type.
     pub guid: [u8; 16],
-    /// Fields of each struct. A point has none, so it is one [`Tag::point`].
+    /// Fields of each struct. One of [`BARE_STRUCTS`] has none, so it is one [`Tag::bare`].
     pub elements: Vec<Vec<Tag>>,
 }
 
@@ -290,13 +288,18 @@ pub struct Tag {
 }
 
 impl Tag {
-    /// Builds a point in a list of them, which has no name.
-    pub fn point(axes: [f32; 2]) -> Self {
+    /// Builds a struct without fields in a list of them, which has no name.
+    fn bare(value: TagValue) -> Self {
         Self {
             name: FString::from(""),
             array_index: 0,
-            value: TagValue::Point(axes),
+            value,
         }
+    }
+
+    /// Builds a point in a list of them.
+    pub fn point(axes: [f32; 2]) -> Self {
+        Self::bare(TagValue::Point(axes))
     }
 }
 
@@ -315,6 +318,8 @@ pub enum TagValue {
     Point([f32; 2]),
     /// X, Y and Z.
     Vector([f32; 3]),
+    /// A rotation as pitch, yaw and roll in degrees.
+    Rotator([f32; 3]),
     /// A rotation as X, Y, Z and W.
     Quat([f32; 4]),
     /// Fields of a rotation, a translation and a scale.
@@ -701,21 +706,12 @@ impl<'a> Reader<'a> {
         }
         let size = self.length()?;
         let array_index = self.i32()?;
-        let struct_offset = self.offset;
         let struct_name = self.string()?;
-        if count > 0 && BARE_STRUCTS.contains(&struct_name.known_name()) {
-            let message = format!("lists of {struct_name} structs are not supported");
-            return Err(self.problem_at(struct_offset, message));
-        }
         let guid = self.array()?;
         self.no_property_guid()?;
         let mut body = self.region(size)?;
-        let are_points = struct_name.known_name() == POINT;
         let elements = (0..count)
-            .map(|_| match are_points {
-                true => Ok(vec![Tag::point(body.numbers()?)]),
-                false => body.tags(depth),
-            })
+            .map(|_| body.element(struct_name.known_name(), depth))
             .collect::<Result<_, _>>()?;
         body.finish()?;
         Ok(StructArray {
@@ -725,6 +721,18 @@ impl<'a> Reader<'a> {
             guid,
             elements,
         })
+    }
+
+    /// Reads one struct of a list: the numbers of one without fields, or else its fields.
+    fn element(&mut self, struct_name: &str, depth: usize) -> Result<Vec<Tag>, Problem> {
+        let value = match struct_name {
+            POINT => TagValue::Point(self.numbers()?),
+            "Vector" => TagValue::Vector(self.numbers()?),
+            "Rotator" => TagValue::Rotator(self.numbers()?),
+            "Quat" => TagValue::Quat(self.numbers()?),
+            _ => return self.tags(depth),
+        };
+        Ok(vec![Tag::bare(value)])
     }
 
     /// Reads struct fields up to the name that ends them. There may be `depth`
@@ -936,9 +944,9 @@ impl Writer {
         self.put([0]);
         let start = self.0.len();
         let mut elements = array.elements.iter();
-        if array.struct_name.known_name() == POINT {
-            let mut points = elements.flatten();
-            points.try_for_each(|point| self.tag_value(&point.value))?;
+        if BARE_STRUCTS.contains(&array.struct_name.known_name()) {
+            let mut values = elements.flatten();
+            values.try_for_each(|tag| self.tag_value(&tag.value))?;
         } else {
             elements.try_for_each(|element| self.tags(element))?;
         }
@@ -985,6 +993,7 @@ impl Writer {
             TagValue::Float(_) => "FloatProperty",
             TagValue::Point(_)
             | TagValue::Vector(_)
+            | TagValue::Rotator(_)
             | TagValue::Quat(_)
             | TagValue::Transform(_) => STRUCT_TYPE,
             TagValue::Structs(_) => "ArrayProperty",
@@ -998,6 +1007,7 @@ impl Writer {
             TagValue::Bool(value) => self.put([u8::from(*value)]),
             TagValue::Point(_) => self.engine_struct(POINT)?,
             TagValue::Vector(_) => self.engine_struct("Vector")?,
+            TagValue::Rotator(_) => self.engine_struct("Rotator")?,
             TagValue::Quat(_) => self.engine_struct("Quat")?,
             TagValue::Transform(_) => self.engine_struct("Transform")?,
             TagValue::Structs(_) => self.text(STRUCT_TYPE)?,
@@ -1016,6 +1026,7 @@ impl Writer {
             TagValue::Float(value) => self.put(value.to_le_bytes()),
             TagValue::Point(axes) => self.numbers(axes),
             TagValue::Vector(axes) => self.numbers(axes),
+            TagValue::Rotator(angles) => self.numbers(angles),
             TagValue::Quat(axes) => self.numbers(axes),
             TagValue::Transform(tags) => self.tags(tags)?,
             TagValue::Structs(array) => self.struct_array(array)?,

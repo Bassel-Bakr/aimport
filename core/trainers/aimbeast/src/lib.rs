@@ -284,6 +284,7 @@ fn describe_tag(tag: &Tag, depth: usize, lines: &mut Vec<String>) {
         TagValue::Float(value) => format!("[Float] = {value:?}"),
         TagValue::Point(axes) => format!("[Vector2D] = {axes:?}"),
         TagValue::Vector(axes) => format!("[Vector] = {axes:?}"),
+        TagValue::Rotator(angles) => format!("[Rotator] = {angles:?}"),
         TagValue::Quat(axes) => format!("[Quat] = {axes:?}"),
         TagValue::Transform(tags) => {
             lines.push(format!("{}{} [Transform]", "  ".repeat(depth), tag.name));

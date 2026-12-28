@@ -112,6 +112,8 @@ Before, it was 38 of only 42 (90%). What the other 72 lose, where a scenario can
 
 - Not built yet: bots that leap or shoot, and scenario events that cycle through bots. Blinks at hits are converted
   (C-046), and so is a single bot that hops along spawn points in their order, which follows a path then (C-051).
+- Not built yet: containers, which are blocks of a map with an event of their own, such as hiding after some time. 4 of the installed
+  scenarios have them (2026-12-28), and the report counts them.
 - Only close: directions of dashes that are drawn by weights, random ways and times of dashes, pushes up and stops,
   stops of random length, and the times at which a jetpack is on. Runs that end at a miss shoot projectiles that
   explode (C-064). Stops after blinks or turns come as often, but at other moments (C-065). Speeds that a timer or hits

@@ -743,14 +743,15 @@ fn describe_save_schema(class: &Class, file: &[u8]) -> Vec<String> {
         .collect()
 }
 
-/// Describes a struct array with the fields of all its elements. How many points a list has is no part of
-/// the layout, because the points of a recoil pattern have no fields. No installed weapon has any (C-058).
+/// Describes a struct array with the fields of all its elements. How many structs without fields a list has, such as
+/// the points of a recoil pattern, is no part of the layout.
 fn describe_structs(array: &StructArray) -> String {
     let describe = |tag: &Tag| {
         let kind = match &tag.value {
             TagValue::Bool(_) => "Bool".to_owned(),
             TagValue::Point(_) => "Vector2D".to_owned(),
             TagValue::Vector(_) => "Vector".to_owned(),
+            TagValue::Rotator(_) => "Rotator".to_owned(),
             TagValue::Quat(_) => "Quat".to_owned(),
             TagValue::Transform(_) => "Transform".to_owned(),
             TagValue::Str(_) => "Str".to_owned(),
@@ -761,16 +762,8 @@ fn describe_structs(array: &StructArray) -> String {
         };
         format!("{}[{}]: {kind}", tag.name, tag.array_index)
     };
-    let is_point = |tags: &&Vec<Tag>| {
-        matches!(
-            tags[..],
-            [Tag {
-                value: TagValue::Point(_),
-                ..
-            }]
-        )
-    };
-    let elements = array.elements.iter().filter(|tags| !is_point(tags));
+    let is_bare = |tags: &&Vec<Tag>| tags.iter().any(|tag| tag.name.to_string().is_empty());
+    let elements = array.elements.iter().filter(|tags| !is_bare(tags));
     let elements: Vec<Vec<_>> = elements
         .map(|tags| tags.iter().map(describe).collect())
         .collect();

@@ -410,23 +410,32 @@ fn points_have_no_fields() {
     }
 }
 
-/// Other structs without fields can only be in empty lists.
+/// Lists of the other structs without fields only have their numbers too, as the places and turns of containers do.
 #[test]
-fn bare_structs_are_a_problem() {
-    let pattern = |elements| StructArray {
-        struct_name: "Vector".into(),
-        ..structs("RecoilPattern", elements)
-    };
-    let weapon = |elements| {
-        let pattern = Value::Structs(pattern(elements));
-        object(&WEAPON, vec![record("RecoilPattern", pattern)])
-    };
-    let empty = weapon(Vec::new());
-    assert_eq!(SaveObject::decode(&encode(&empty), &WEAPON), Ok(empty));
-    let payload = encode(&weapon(vec![Vec::new()]));
-    let problem = SaveObject::decode(&payload, &WEAPON).expect_err("it has a struct");
-    let message = "lists of Vector structs are not supported";
-    assert_eq!(problem.message, message);
+fn bare_structs_have_no_fields() {
+    for (name, value, size) in [
+        ("Vector", TagValue::Vector([1.0, -2.0, 3.5]), 12),
+        ("Rotator", TagValue::Rotator([10.0, 0.0, -90.0]), 12),
+        ("Quat", TagValue::Quat([0.0, 0.0, 0.6, 0.8]), 16),
+    ] {
+        let weapon = |elements| {
+            let list = StructArray {
+                struct_name: name.into(),
+                guid: NO_GUID,
+                ..structs("RecoilPattern", elements)
+            };
+            let list = Value::Structs(list);
+            object(&WEAPON, vec![record("RecoilPattern", list)])
+        };
+        let files = [0, 2].map(|count| weapon(vec![vec![Tag::bare(value.clone())]; count]));
+        let payloads = files.each_ref().map(encode);
+        assert_eq!(payloads[1].len(), payloads[0].len() + 2 * size, "{name}");
+        for (payload, file) in payloads.iter().zip(files) {
+            assert_eq!(SaveObject::decode(payload, &WEAPON), Ok(file));
+        }
+        let cut = &payloads[1][..payloads[1].len() - 1];
+        assert!(SaveObject::decode(cut, &WEAPON).is_err(), "{name}");
+    }
 }
 
 /// Payloads are split at the chunk size and joined again.

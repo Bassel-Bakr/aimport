@@ -355,7 +355,8 @@ Notes:
 - A `ByteProperty` top-level value is not a byte; it is the enum value's FString name
   (`EEasingFunc::EaseOut`, `EEasingFunc::EaseInOut`). This is confirmed for the two observed weapon
   fields; a `ByteProperty` inside a struct tag list is unobserved.
-- `Vector` and `Quat` appear only nested inside `Transform` tags (raw 3×f32 / 4×f32 bodies);
+- `Vector` and `Quat` appear nested inside `Transform` tags (raw 3×f32 / 4×f32 bodies), and `Vector` and
+  `Rotator` as items of lists in `Container_Struct` (§9.7);
   `Vector2D` appears only as the declared element struct of the always-empty `RecoilPattern`.
 - `AC` strings are full UE class object paths such as
   `/Game/Aimbeast/Editor/Blocks/SM_Platform_4x4.SM_Platform_4x4_C`.
@@ -389,7 +390,7 @@ Observed top-level struct arrays and their headers:
 | `ObjectsTransform`, `InvisibleWallsTransform`, `AISpawnPointsTransform`, `PSpawnPointsTransform` (`.map`) | `Transform` | 16 zero bytes | 0..154 |
 | `JumpPads` (`.map`) | `Jump_Pad_Struct` | `747a385db8223944b99ea73e718b7d38` | 0, 135 |
 | `Teleporters` (`.map`) | `Teleporter_Struct` | `fb23f4de89e36348a2d46962a5f84e33` | 0, 1 |
-| `Containers` (`.map`) | `Container_Struct` | `f59a4723077d7e4e94609eb5a21c2d4a` | 0 only |
+| `Containers` (`.map`) | `Container_Struct` | `f59a4723077d7e4e94609eb5a21c2d4a` | 0, 1, 2 |
 | `RecoilPattern` (`.weap`) | `Vector2D` | 16 zero bytes | 0 only |
 
 The user-defined-struct GUIDs correspond to UAsset Guid properties: Jump_Pad_Struct
@@ -449,9 +450,9 @@ tag = name FString, type FString, size i32, array_index i32 (=0 always), payload
 | `IntProperty` | `u8 has_guid=0`, i32 | 4 | |
 | `BoolProperty` | `u8 value` (0/1), `u8 has_guid=0` | 0 | **value byte comes before the has-guid byte**, and there is no body after it; `01 00` = true, `00 00` = false |
 | `StrProperty` | `u8 has_guid=0`, FString | byte length of FString | |
-| `ByteProperty` | `u8 has_guid=0`, FString enum literal | byte length of FString | unobserved inside tag lists (containers never populated) |
+| `ByteProperty` | `u8 has_guid=0`, FString enum literal | byte length of FString | only in `Container_Struct` (§9.7) |
 | `StructProperty` | `struct_name` FString, 16-byte GUID (all zero), `u8 struct_flag=0`, then `size` body bytes | body length | body parsed as nested tag list only when `struct_name == "Transform"` (253 bytes); other struct bodies are raw (`Quat` 16 = 4×f32, `Vector` 12 = 3×f32) |
-| `ArrayProperty` | `inner_type` FString, `u8 has_guid=0`, then `size` body bytes | body length | body = `u32 count` + items. Scalar inner (`IntProperty`, `FloatProperty`, `StrProperty`, `BoolProperty`, `ByteProperty`): `count` raw items (4-byte int/float, FString, 1-byte bool/byte). Struct inner (`StructProperty`): after count, one repeated struct tag header (`name` FString, `"StructProperty"` FString, `size` i32, `array_index` i32, `struct_name` FString, 16-byte GUID, `u8 flag`) then `count` tag lists. |
+| `ArrayProperty` | `inner_type` FString, `u8 has_guid=0`, then `size` body bytes | body length | body = `u32 count` + items. Scalar inner (`IntProperty`, `FloatProperty`, `StrProperty`, `BoolProperty`, `ByteProperty`): `count` raw items (4-byte int/float, FString, 1-byte bool/byte). Struct inner (`StructProperty`): after count, one repeated struct tag header (`name` FString, `"StructProperty"` FString, `size` i32, `array_index` i32, `struct_name` FString, 16-byte GUID, `u8 flag`) then `count` tag lists, or only the numbers of each item for `Vector2D`, `Vector`, `Rotator` and `Quat` (§9.7). |
 
 Tag names inside user-defined-struct arrays carry a Blueprint GUID suffix of the form
 `<FieldName>_<Index>_<32-hex GUID>` (e.g. `Transform_2_838FEC674885AD481EF67B97882E9264`);
@@ -1316,7 +1317,7 @@ the listed record-count variants.
 | 8 | `PSpawnPointsTransform` | AS:Transform | all | — | total 44 elems, 1..1 per file, empty 0 | Transform array for PSpawnPoints elements. |
 | 9 | `JumpPads` | AS:Jump_Pad_Struct | all | — | total 270 elems, 0..135 per file, empty 42 | Array<Jump_Pad_Struct> jump pad placements. |
 | 10 | `Teleporters` | AS:Teleporter_Struct | all | — | total 1 elems, 0..1 per file, empty 43 | Array<Teleporter_Struct> teleporter placements. |
-| 11 | `Containers` | AS:Container_Struct | 14 | — | always empty (34 files) | Array<Container_Struct>; present only in 14-record maps, always empty in corpus. |
+| 11 | `Containers` | AS:Container_Struct | 14 | — | empty but for 4 Workshop maps (§9.7) | Array<Container_Struct>; present only in 14-record maps. |
 | 13 | `LastEdited` | S | all | — | 33 distinct: `27/12/2021`×5, `21/09/2021`×3, `14/10/2021`×2, `07/11/2021`×2, `16/12/2021`×2, `10/02/2022`×2, `13/02/2023`×2, +26 more | Last-edited date string in DD/MM/YYYY format. |
 | 14 | `GameVersion` | F | all | — | files: 1.0×25, 1.1×3, 1.3×1, 1.5×3, 1.7×1, 1.8×11 | Format/game version marker (f32; observed 1.0, 1.1, 1.3, 1.5, 1.7, 1.8). |
 
@@ -1615,39 +1616,44 @@ Value layout: `u32 count`, 80-byte header (`inner_name = "Containers"`, `type_fi
 `f5 9a 47 23 07 7d 7e 4e 94 60 9e b5 a2 1c 2d 4a`, flag 0), then `count` tag-list elements.
 With `count = 0` the value is 84 bytes.
 
-Corpus: the record exists only in the 14-record variant (34 files) and is empty in all 34
-(`count = 0`). No `Container_Struct` element exists in the corpus, so element-level byte sizes
-and encodings are **unresolved**: the schema below is the 24-tag Blueprint layout from the class
-definition; the empty header is confirmed.
+Corpus: the record exists only in the 14-record variant and is empty in the 34 maps that this document was first
+written for. Four Workshop maps read on 2026-12-28 have elements: `FMSS CLOSE.map` has 1, and three
+copies of `BIRDSWITCH.map` have 2 each. All 24 tags of the Blueprint layout are in each element, in
+this order, and the files come out the same to the byte when written again.
 
-Element tag schema (tag names/types from the class layout; nothing observed at element level):
+The lists `Locations`, `Rotations` and `Scales` hold structs without fields: after the header of the
+list, each item is only its numbers. A `Vector` has X, Y and Z, and a `Rotator` pitch, yaw and roll,
+each as f32. That is 12 bytes for an item. The order in a `Rotator` is that of Unreal Engine 4
+**[inferred]**, because all known ones are zero.
+
+Element tag schema:
 
 | # | tag field name | type | value layout | observed in corpus | meaning |
 |---|---|---|---|---|---|
-| 0 | `Transform_69_444A06D948B559B80983CC9AD160E5F1` | StructProperty | struct Transform, 253 B | never observed | Placement Transform (Rotation/Translation/Scale3D). |
-| 1 | `BlockIndex_26_57EF6FCC471720C46A6AD5966C553CBC` | IntProperty | size 4; i32 | never observed | Container block index. |
-| 2 | `ShowinGame?_5_1E1F38194B7E264B843CEBAFC53C12F6` | BoolProperty | size 0; 1 value byte before has_guid byte | never observed | Show container in game. |
-| 3 | `EventTrigger_29_98F134434A1548476B466D8BB4C7C35D` | StrProperty | size = FString bytes | never observed | Container event trigger string. |
-| 4 | `EventChance_32_3004C0394137F7059F6ADDBC312CC787` | FloatProperty | size 4; f32 | never observed | Container event chance. |
-| 5 | `EventTimer_34_74E4823847AFDFD283B001B99DC87FD7` | FloatProperty | size 4; f32 | never observed | Container event timer (s). |
-| 6 | `EventTriggered_38_86050C644D5367B0163105982B9ABABD` | StrProperty | size = FString bytes | never observed | Container event effect string. |
-| 7 | `TransformsAmount_41_EEC40C574BBF725FC34838A1342B2E2F` | IntProperty | size 4; i32 | never observed | Number of keyframe transforms. |
-| 8 | `Locations_84_DD51EB474C3F82414D3F6780FB8B71C3` | ArrayProperty | Array<StructProperty:Vector> | never observed | Keyframe locations; tag body would be ArrayProperty(StructProperty Vector). |
-| 9 | `Rotations_86_526E963E4B905EA05E347DAA37A46ECC` | ArrayProperty | Array<StructProperty:Rotator> | never observed | Keyframe rotations; tag body would be ArrayProperty(StructProperty Rotator). |
-| 10 | `Scales_83_8E8FD2844124E81E70BCD5B61D6E3105` | ArrayProperty | Array<StructProperty:Vector> | never observed | Keyframe scales; tag body would be ArrayProperty(StructProperty Vector). |
-| 11 | `OnTransformsEndCycle_50_1FA9C190438343A6AA9CCEBEBAD85BD1` | StrProperty | size = FString bytes | never observed | Behaviour when the transform cycle ends. |
-| 12 | `RandomizeTransformsCycle?_54_2649443E48ADA992D797559904614F13` | BoolProperty | size 0; 1 value byte before has_guid byte | never observed | Randomize transform cycle order. |
-| 13 | `TransformsInterpolationSpeed_57_3CED9C314C8FC93F204545ABF10169B2` | FloatProperty | size 4; f32 | never observed | Transform interpolation speed. |
-| 14 | `DisableCollisionsOnHide?_60_B4E5AF8F4E0D001F09908E9B2DE96847` | BoolProperty | size 0; 1 value byte before has_guid byte | never observed | Disable collisions while hidden. |
-| 15 | `HideWeight_65_DA1A4DAC44F3CC49A146239EA5BC19AD` | FloatProperty | size 4; f32 | never observed | Weight for hide selection. |
-| 16 | `UnhideWeight_66_2B19F8E7435F4540EA05C2A9C283D17C` | FloatProperty | size 4; f32 | never observed | Weight for unhide selection. |
-| 17 | `KillsRequired_72_6B2C1EAD4607682E8D4BD78113A49AF4` | IntProperty | size 4; i32 | never observed | Kills required to trigger. |
-| 18 | `SessionTimeRequired_74_61B4739B4B648C279DA09D9449DD610E` | IntProperty | size 4; i32 | never observed | Session time required (s) to trigger. |
-| 19 | `EaseFunction_90_2D5510F048452ADD5BD7138EA3C37C57` | ByteProperty | size = FString bytes (ByteProperty enum literal, unobserved) | never observed | Easing function (ByteProperty enum). |
-| 20 | `EaseBlendExp_94_8FDEC6814784543D4603F8A11192C66D` | FloatProperty | size 4; f32 | never observed | Easing blend exponent. |
-| 21 | `EaseSteps_96_C158E6104FB6C78492C9B881DFD32830` | IntProperty | size 4; i32 | never observed | Easing steps. |
-| 22 | `InitialStartDelay_99_EE63FFE0437DDAB12A6A6B8A65B67F51` | FloatProperty | size 4; f32 | never observed | Initial start delay (s). |
-| 23 | `SessionTimeLessMore_102_8B854F9D41D1A2C009F731823D09C863` | StrProperty | size = FString bytes | never observed | Session-time comparison mode. |
+| 0 | `Transform_69_444A06D948B559B80983CC9AD160E5F1` | StructProperty | struct Transform, 253 B | 4 maps | Placement Transform (Rotation/Translation/Scale3D). |
+| 1 | `BlockIndex_26_57EF6FCC471720C46A6AD5966C553CBC` | IntProperty | size 4; i32 | 4 maps | Container block index. |
+| 2 | `ShowinGame?_5_1E1F38194B7E264B843CEBAFC53C12F6` | BoolProperty | size 0; 1 value byte before has_guid byte | 4 maps | Show container in game. |
+| 3 | `EventTrigger_29_98F134434A1548476B466D8BB4C7C35D` | StrProperty | size = FString bytes | 4 maps | Container event trigger string. |
+| 4 | `EventChance_32_3004C0394137F7059F6ADDBC312CC787` | FloatProperty | size 4; f32 | 4 maps | Container event chance. |
+| 5 | `EventTimer_34_74E4823847AFDFD283B001B99DC87FD7` | FloatProperty | size 4; f32 | 4 maps | Container event timer (s). |
+| 6 | `EventTriggered_38_86050C644D5367B0163105982B9ABABD` | StrProperty | size = FString bytes | 4 maps | Container event effect string. |
+| 7 | `TransformsAmount_41_EEC40C574BBF725FC34838A1342B2E2F` | IntProperty | size 4; i32 | 4 maps | Number of keyframe transforms. |
+| 8 | `Locations_84_DD51EB474C3F82414D3F6780FB8B71C3` | ArrayProperty | Array<StructProperty:Vector> | 4 maps | Keyframe locations. |
+| 9 | `Rotations_86_526E963E4B905EA05E347DAA37A46ECC` | ArrayProperty | Array<StructProperty:Rotator> | 4 maps | Keyframe rotations. |
+| 10 | `Scales_83_8E8FD2844124E81E70BCD5B61D6E3105` | ArrayProperty | Array<StructProperty:Vector> | 4 maps | Keyframe scales. |
+| 11 | `OnTransformsEndCycle_50_1FA9C190438343A6AA9CCEBEBAD85BD1` | StrProperty | size = FString bytes | 4 maps | Behaviour when the transform cycle ends. |
+| 12 | `RandomizeTransformsCycle?_54_2649443E48ADA992D797559904614F13` | BoolProperty | size 0; 1 value byte before has_guid byte | 4 maps | Randomize transform cycle order. |
+| 13 | `TransformsInterpolationSpeed_57_3CED9C314C8FC93F204545ABF10169B2` | FloatProperty | size 4; f32 | 4 maps | Transform interpolation speed. |
+| 14 | `DisableCollisionsOnHide?_60_B4E5AF8F4E0D001F09908E9B2DE96847` | BoolProperty | size 0; 1 value byte before has_guid byte | 4 maps | Disable collisions while hidden. |
+| 15 | `HideWeight_65_DA1A4DAC44F3CC49A146239EA5BC19AD` | FloatProperty | size 4; f32 | 4 maps | Weight for hide selection. |
+| 16 | `UnhideWeight_66_2B19F8E7435F4540EA05C2A9C283D17C` | FloatProperty | size 4; f32 | 4 maps | Weight for unhide selection. |
+| 17 | `KillsRequired_72_6B2C1EAD4607682E8D4BD78113A49AF4` | IntProperty | size 4; i32 | 4 maps | Kills required to trigger. |
+| 18 | `SessionTimeRequired_74_61B4739B4B648C279DA09D9449DD610E` | IntProperty | size 4; i32 | 4 maps | Session time required (s) to trigger. |
+| 19 | `EaseFunction_90_2D5510F048452ADD5BD7138EA3C37C57` | ByteProperty | size = FString bytes (ByteProperty enum literal, such as `EEasingFunc::Linear`) | 4 maps | Easing function (ByteProperty enum). |
+| 20 | `EaseBlendExp_94_8FDEC6814784543D4603F8A11192C66D` | FloatProperty | size 4; f32 | 4 maps | Easing blend exponent. |
+| 21 | `EaseSteps_96_C158E6104FB6C78492C9B881DFD32830` | IntProperty | size 4; i32 | 4 maps | Easing steps. |
+| 22 | `InitialStartDelay_99_EE63FFE0437DDAB12A6A6B8A65B67F51` | FloatProperty | size 4; f32 | 4 maps | Initial start delay (s). |
+| 23 | `SessionTimeLessMore_102_8B854F9D41D1A2C009F731823D09C863` | StrProperty | size = FString bytes | 4 maps | Session-time comparison mode. |
 
 Empty value in `APEXField.map` (payload offset 10650, 84 bytes):
 
@@ -1906,10 +1912,8 @@ does.
 - Non-empty `RecoilPattern` (`Array<StructProperty Vector2D>` in `.weap`, §8.3): the inner
   `Vector2D` struct tag layout (header fields, 8-byte body, nested tag list or raw body) was
   inferred from `Transform`/`Vector` patterns, not observed.
-- `Container_Struct` elements (§9.7): every installed map has `count = 0`; the 24 nested tags
-  (Str, Byte enum, Int, Float, Bool, Transform, and the three `Array<StructProperty>` tags
-  `Locations` Vector, `Rotations` Rotator, `Scales` Vector) are documented from the class layout
-  only. The `Rotator` body layout (12 raw bytes, component order) is not observed.
+- `Container_Struct` elements (§9.7): the order of the numbers in a `Rotator` is not observed, because all known
+  ones are zero.
 - `Image_Block_Settings` elements (§9.8): `Transform` wrapper plus `ImageBytes`
   (`Array<ByteProperty>`); the empty struct-array header size (90 bytes) and GUID are inferred, not
   observed.

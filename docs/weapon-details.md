@@ -58,8 +58,7 @@ code, "recorded" means calculated by the game's own code.
 - **Sights:** the player's own settings turn them on. A scenario decides `ADSMovSpeed`, `ADSCrouchMovSpeed`,
   `SpreadADS`, `SpreadADSCrouch`, `RecoilScaleADS` and `RecoilScaleADSCrouch`.
 - **File format:** a list of `Vector2D` has the same header as other lists of structs, and then two 32-bit numbers for
-  each point without names. `format.rs` rejects such lists unless they are empty. This is how the engine stores them;
-  no known file has one.
+  each point without names. This is how the engine stores them; no known file has one.
 
 ## Plan
 

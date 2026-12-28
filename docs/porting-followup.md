@@ -3448,7 +3448,8 @@ standing without one, and the report says so if that is not right for both. With
 
 **File format.** A list of `Vector2D` is stored as the header of every list of structs and then two 32-bit numbers for
 each point, without names. This is how Unreal Engine 4 stores such structs. **[inferred]** No known file has a filled
-list, so that Aimbeast accepts it was not seen. If it did not, the 8 scenarios with patterns and the 14 with places
+list of `Vector2D`, so that Aimbeast accepts it was not seen. Its own maps store `Vector` and `Rotator` in lists this
+way (aimbeast-sgo-format.md §9.7). If it did not accept one, the 8 scenarios with patterns and the 14 with places
 would have a weapon that shoots straight at best.
 
 **Counts.** 11 scenarios have 8 bullets on a ring of 0.5° and 2 in the middle, 2 a ring of 0.7°, 1 a ring of 0.12°. 8

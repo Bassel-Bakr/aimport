@@ -272,9 +272,9 @@ measurements; full output in §5.7).
     `OutIDs` Array<Int> empty, `OutWeights` Array<Float> empty; single element in
     `3561470921\APEXField.map` at translation `(1878,0,1530)`, scale `(0.95,0.08,0.58)`,
     identity rotation; 43 maps empty.
-  - `Containers` (`Container_Struct`): 24-tag Blueprint layout, never observed at
-    element level because all 34 serialized `Containers` records are empty;
-    element layout is [unresolved] (`docs/aimbeast-sgo-format.md` §9.7).
+  - `Containers` (`Container_Struct`): 24-tag Blueprint layout, empty in
+    these 34 maps; read since then in 4 maps of the Workshop
+    (`docs/aimbeast-sgo-format.md` §9.7).
   - `Image Planes` (`Image_Block_Settings`: `Transform` + `ImageBytes` Array<Byte>):
     declared but never serialized in the corpus (`docs/aimbeast-sgo-format.md` §9.8).
 - **[confirmed]** Map metadata: `LastEdited` 33 distinct strings in `DD/MM/YYYY`
