@@ -2611,6 +2611,13 @@ in, 3.3 cm earlier on average.
 - A teleporter moves the middle of the body to the way out of another one. That is 40 cm + 10 cm times the scale
   ahead of its place, and 100 cm times the scale - 30 cm above it. `OutIDs` has the numbers of the other ones,
   which are counted from 1. With `ResetVelocity`, the body goes on with 25 cm/s.
+- A teleporter begins to work when somebody touches its box, not while they stay in it. A use closes it and the one with its way out, and each of both opens
+  again after 0.1 s, the first one counted from when somebody leaves its box [read: `Teleporter`, 854 to 904, 2076 and 3858]. Whoever touches a closed one stays, and has
+  to come again. Without `ResetVelocity`, the body goes on with its whole speed along the way out. With several numbers in `OutIDs`, it takes one after the other. AimPort plays no closed
+  teleporters: no installed map of Aimbeast has one that leads anywhere, but 25 installed scenarios of KovaaKs have teleporters [later].
+- A launch pad only throws whoever begins to touch it, also if others are in the box [read: `LaunchPad`, 2976 to 3289]. It does not throw the player before the start of the run (`Player Frozen`,
+  `LaunchPad`, 0 to 283). When that ends, `LaunchpadFix` lets the pads throw all in their boxes (`AB_C_Trainer`, `Toggle Freeze Character`, 776).
+  `DisablePlayerMovement` is another setting, which no pad asks for.
 - `Kill_Block` kills the player, and everybody sees it. Nothing hurts bots, and no teleporter waits.
 - All of them also work for a player who may not move: that only switches off the keys.
 
