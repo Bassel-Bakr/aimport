@@ -531,8 +531,10 @@ Notes:
   `W`); 17 files record it lowercase `with` (16 of the 19 81-record files plus 78-record
   `REACTIVE SHOT.scen`) and 3 files record capital `With` (`NEVER MISS.scen`,
   `QUICK SHOT MICRO.scen`, `GROUND BENCHMARK.scen`, all 81 records, 4.27.2). A Rust reader
-  must treat the schema as a *type hint* keyed by the exact recorded name (accept both
-  spellings) and a writer must preserve the header and names exactly as read.
+  must treat the schema as a *type hint* keyed by the recorded name in any case (accept both
+  spellings) and a writer must preserve the header and names exactly as read. The Unreal Engine ignores the case of
+  names [inferred from the engine, not run], and the classes of the game mix `FireRate` and `Firerate` too. One installed
+  weapon of version 1.0 (`PISTOL.weap` in Workshop `2804347022`) has `Firerate`.
 - `MB_TimeRange` and `MB_RangeMultiplier` are 4-element static arrays in the class (`ArrayDim=4`)
   serialized as four separate top-level Float records `..._1`..`..._4`.
 - Enum-like fields are plain `Str` values. Observed values (full counts in the table above):

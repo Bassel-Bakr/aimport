@@ -41,11 +41,12 @@ pub struct Class {
 }
 
 impl Class {
-    /// Returns the type of a property, if the class has it.
+    /// Returns the type of a property, if the class has it. The game ignores the case of names, and some old files have
+    /// another one (docs/aimbeast-scen-format.md, section 7).
     pub(crate) fn kind(&self, name: &str) -> Option<Kind> {
         let mut groups = self.properties.iter();
         groups
-            .find(|(_, names)| names.contains(&name))
+            .find(|(_, names)| names.iter().any(|known| known.eq_ignore_ascii_case(name)))
             .map(|(kind, _)| *kind)
     }
 }
@@ -83,7 +84,6 @@ pub static SCENARIO: Class = Class {
                 "EndGameOnMiss?",
                 "Enable Events?",
                 "Cycle Bot Profiles Only with Events?",
-                "Cycle Bot Profiles Only With Events?",
             ],
         ),
         (
