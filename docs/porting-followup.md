@@ -5391,10 +5391,10 @@ the highest speed off, and the game at 144 fps is 0.68% off from itself at 480) 
 
 **Up and down without `FlightObeysPitch`** comes from `HandleJump` (`FUN_1412010e0` and `FUN_1412026b0`; 0x141060b10 and 0x1410620e0):
 
-- Without `UseAerialVerticalFriction`, each way begins from rest at once, whatever the speed was, and is `acceleration * time` up to its highest speed. So gravity and
+- Without `UseAerialVerticalFriction`, which is also the default for a file that does not have it (0x1411a9180), each way begins from rest at once, whatever the speed was, and is `acceleration * time` up to its highest speed. So gravity and
   pushes do nothing as long as a key is held. Without a key, the character only stops at once if its `Gravity` is 0. Otherwise it keeps its speed and gravity pulls it.
 - With it, the speed loses `AerialVerticalTurningFriction` of itself in a second while the key leads the other way, and
-  `AerialVerticalBreakingFriction` without a key. Gravity adds to both. What is above the highest speed is cut off at once while a key is held.
+  `AerialVerticalBreakingFriction` without a key (100,000 and 0 for a file without them). Gravity adds to both. What is above the highest speed is cut off at once while a key is held.
 
 Gravity comes from the engine (`PhysFalling`, 0x142b3d020), not from `HandleJump`: such a character is never in the flying mode of the engine, but in the
 walking one (0x1410715f0), and so it falls in the air **[read]**. A key that is weaker than gravity does not lift it. Until 2026-12-28, AimPort let no gravity pull without a key, and no row of
@@ -5422,7 +5422,8 @@ speed in each second and turns 15% of it to the keys. AimPort leaves that out, w
 
 **Pauses with gravity.** A flight of Aimbeast has none, and slows down in its pauses in the same way after both directions. So after its way up, a bot slows down by
 the gravity of the source and its friction. After its way down it would have to go on. If the whole change by gravity in a pause, `gravity * pause / 2` on average, is less than the speed that a stop takes away, the
-pause becomes a part of the way before it instead. The report says that the bot does not sink.
+pause becomes a part of the way before it instead. The report says that the bot does not sink. This limit is a choice of the conversion and not a rule of a game, like the one for friction alone: with
+that, a pause belongs to the way before it if the bot keeps more than half of its speed (`flight_write.drifting`).
 
 **To Aimbeast.** A flight there has a steady deceleration, so a bot gets the one that stops it as soon as its acceleration `a` and the friction do
 together: `a · x / ln(1 + x)` with `x = friction · speed / a`. If the friction stops it at once, that takes 0.001 s. The speed is the highest one that the

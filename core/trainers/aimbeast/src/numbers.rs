@@ -561,6 +561,8 @@ pub struct FlightWrite {
     pub long_frame: f64,
     /// Which share of its speed a flying bot may gain in such a frame because its brakes are stronger than its engine.
     pub most_jump: f64,
+    /// Share of its speed that a flying bot has to keep in a pause, so that the pause is a part of the way before it.
+    pub drifting: f64,
 }
 
 /// The numbers of `jump::air`.

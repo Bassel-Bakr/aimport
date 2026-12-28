@@ -106,11 +106,12 @@ fn pauses(movement: &Movement, flight: Flight) -> [f64; 2] {
 
 /// Tells whether a flying bot goes on with most of its speed in its pauses between up and down, because only friction
 /// in the air slows it down. What gravity changes in a pause has to be less than what a stop would, which is wrong for each
-/// way down (docs/porting-followup.md, C-100).
+/// way down. Both limits are choices of the conversion, not rules of a game (docs/porting-followup.md, C-100).
 fn drifts(swing: &Swing, movement: &Movement, flight: Flight) -> bool {
     let speed = f64::midpoint(flight.up_speed, flight.down_speed);
     let pause = swing.pause.mean();
-    let is_slow = drag(speed, movement, flight) * pause < speed / 2.0;
+    let kept = 1.0 - drag(speed, movement, flight) * pause / speed;
+    let is_slow = kept > AIMBEAST.flight_write.drifting;
     swing.pause.max > 0.0 && turns(flight) && is_slow && flight.pull * pause / 2.0 < speed
 }
 
