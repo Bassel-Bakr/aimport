@@ -818,9 +818,9 @@ Key functions and offsets:
   normal branch resets state, then calls `FUN_141214080(player)` (conditional lives reset above) and
   `FUN_141204b10(player, flag)`. It does not write `+0x550` directly.
 - **Unresolved details of bot lives:** the per-death decrement uses the same character field `+0x550` and handler
-  `FUN_141205860`; how a bot with remaining lives is respawned after a death (whether the slot spawner creates a new
-  character and re-reads `slot+0x340`, or the existing actor is reset without going through the conditional
-  `PlayerMaxLives` reset) was not traced, nor the exact object/flag `+0x528` polled by `FUN_141389820`.
+  `FUN_141205860`. It brings a bot with remaining lives back as the same actor: `FUN_141213aa0` calls
+  `FUN_1412111d0`, at once or after a timer, and the controller at `+0x8c8` stays (`FUN_1411caa70`). The exact
+  object/flag `+0x528` polled by `FUN_141389820` was not traced.
 
 ### 9.4 Status of §8.7 open items after this pass
 

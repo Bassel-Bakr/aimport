@@ -15,7 +15,7 @@ use contracts::scenario::{Scenario, Sourced};
 use support::settings::Settings;
 
 /// Reason for a reaction whose cooldown never ends.
-const ONCE: &str = "it reacts only to the first hit that is strong enough, which is left out";
+const ONCE: &str = "it reacts to a hit only once in a whole run, which is left out";
 
 /// Reason for a bot that follows the strafes of the player.
 const FOLLOWS: &str = "it goes on with its own strafes while the player strafes, instead of following \
