@@ -4901,7 +4901,7 @@ wherever the player looks.
 
 **Aimbeast [read in the code of the game of 6 December 2026]** (`AB_C_Trainer.txt` L2424-2430, `T_HUD.txt` L1571-1576). When a
 reload starts, the game rounds `ScorePenaltyPerWeaponReload` and takes that from the score, which never falls below 0. A
-value of 0 or less does nothing. 8 installed scenarios have the setting, and 1 of them uses it, with 25 points.
+value of 0 or less does nothing. 129 of 461 installed scenarios have the setting, and 49 of them use it, with 25 points.
 
 **KovaaKs [read].** `ScoreLossPerReload` takes its points for each reload. The score can fall below 0. 6 installed scenarios use
 it, with 1, 15 and four times 25 points.
@@ -5435,7 +5435,7 @@ ReactiveTrack (83% to 92%), DeceptiveTrack Newcomer (88% to 96%) and SmoothTrack
 
 ## C-105: Which bots a place of KovaaKs can have
 
-**KovaaKs [confirmed in the code]** (docs/kovaaks-decompiled.md, 9.3). `AddedBots` has one entry for each place. A `.bot` always comes back to its place, and a `.rot` only brings the bots of
+**KovaaKs [confirmed in the code]** (`FUN_14102ad60`, C-080). `AddedBots` has one entry for each place. A `.bot` always comes back to its place, and a `.rot` only brings the bots of
 its own rotation there. 86 of 2,044 installed scenarios have places with different entries of which some are rotations, such as "REVENGE - AirTrack", which has a rotation of three targets
 and two helpers that push them up and down.
 
