@@ -8,7 +8,7 @@ use crate::obstacles::Obstacles;
 use contracts::scenario::BotKind;
 use contracts::scenario::map::{Area, Map};
 use contracts::scenario::profiles::{Bot, Push};
-use geometry::space::Point;
+use geometry::space::{Point, Rotation};
 
 /// A bot that pushes others, or its share if it has several places.
 #[derive(Debug, Clone)]
@@ -19,11 +19,16 @@ struct Pusher {
     push: Push,
     /// Its part of the pushes if there are more places than bots.
     share: f64,
+    /// How far its eyes are above its middle.
+    eyes: f64,
+    /// Where it looks if it never looks at anybody.
+    view: Option<Point>,
 }
 
 impl Pusher {
     /// Returns a bot that appears at a place and pushes others from there.
-    fn new(bot: &Bot, push: Push, start: Point, share: f64, obstacles: &Obstacles) -> Self {
+    fn new(bot: &Bot, push: Push, area: &Area, share: f64, obstacles: &Obstacles) -> Self {
+        let start = area.position;
         let movement = &bot.character.movement;
         let follows = movement.speed > 0.0;
         let reaches = [follows, follows, follows && movement.flight.is_some()];
@@ -45,7 +50,18 @@ impl Pusher {
             corners: [end(-1.0), end(1.0)],
             push,
             share,
+            eyes: bot.character.eye_height,
+            view: bot.keeps_view.then(|| level(area.rotation)),
         }
+    }
+
+    /// Tells whether its ball touches a body with some radius if its eyes are at a place. One that looks at
+    /// others has the ball on the way to them.
+    fn touches(&self, eyes: Point, body: Point, radius: f64) -> bool {
+        let way = body - eyes;
+        let view = self.view.unwrap_or_else(|| way.unit());
+        let middle = view * (self.push.reach - self.push.ball);
+        (way - middle).length() <= self.push.ball + radius
     }
 
     /// Returns where it is if the one that it pushes is at a place.
@@ -63,6 +79,8 @@ pub struct Pushers {
     all: Vec<Pusher>,
     /// What they cannot push through.
     screens: Obstacles,
+    /// How far the eyes of the pushed bot are above its middle.
+    eyes: f64,
 }
 
 impl Pushers {
@@ -77,7 +95,13 @@ impl Pushers {
         } else {
             Obstacles::screens(map)
         };
-        Self { all, screens }
+        let own = kinds.iter().find(|kind| kind.name == name);
+        let own = own.and_then(|kind| kind.profile.as_ref());
+        Self {
+            all,
+            screens,
+            eyes: own.map_or(0.0, |bot| bot.value.character.eye_height),
+        }
     }
 
     /// Tells whether there are none.
@@ -99,8 +123,8 @@ impl Pushers {
         pushers.fold(Point::default(), |sum, pusher| {
             let from = pusher.place(place);
             let away = place - from;
-            let way = away.length();
-            if way - radius > pusher.push.reach || !self.sees(from, away, way) {
+            let eyes = [from + up(pusher.eyes), place + up(self.eyes)];
+            if !pusher.touches(eyes[0], place, radius) || !self.is_free(eyes) {
                 return sum;
             }
             let aside = pusher.push.aside.mean() / away.x.hypot(away.y).max(f64::EPSILON);
@@ -108,14 +132,26 @@ impl Pushers {
         })
     }
 
-    /// Tells whether nothing is in the way from a place.
-    fn sees(&self, from: Point, away: Point, way: f64) -> bool {
+    /// Tells whether nothing is in the way from one place to another.
+    fn is_free(&self, [from, to]: [Point; 2]) -> bool {
+        let away = to - from;
         let ahead = away.unit();
         let blocked = self
             .screens
             .way(from - ahead * PHYSICS.pushing.behind, ahead);
-        blocked.is_none_or(|blocked| blocked >= way + PHYSICS.pushing.behind)
+        blocked.is_none_or(|blocked| blocked >= away.length() + PHYSICS.pushing.behind)
     }
+}
+
+/// Returns a step up.
+fn up(height: f64) -> Point {
+    Point::new(0.0, 0.0, height)
+}
+
+/// Returns the level direction in which a turn looks.
+fn level(rotation: Rotation) -> Point {
+    let [ahead, ..] = rotation.axes();
+    Point::new(ahead.x, ahead.y, 0.0).unit()
 }
 
 /// Returns the bots of a kind that push others. Each place has at most one of them, and none appears where
@@ -138,7 +174,7 @@ fn pushers(kind: &BotKind, map: &Map, obstacles: &Obstacles) -> Vec<Pusher> {
     let share = (kind.weight / areas.len() as f64).min(1.0);
     let pushers = areas.iter().flat_map(|area| {
         let pushes = bot.pushes.iter();
-        pushes.map(|push| Pusher::new(bot, *push, area.position, share, obstacles))
+        pushes.map(|push| Pusher::new(bot, *push, area, share, obstacles))
     });
     pushers.collect()
 }

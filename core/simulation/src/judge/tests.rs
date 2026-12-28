@@ -142,6 +142,7 @@ fn helpers_push_the_judged_bot() {
             up: 0.0,
             aside: Range::new(200_000.0, 200_000.0),
             reach: 700.0,
+            ball: 340.0,
         }];
         BotKind {
             name,

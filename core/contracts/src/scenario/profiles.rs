@@ -584,8 +584,10 @@ pub struct Push {
     /// Mean accelerations to the side that they give together, away from the bot. Each time, it is one of
     /// these by chance. Negative ones are towards the bot.
     pub aside: Range,
-    /// How far they reach from the middle of the bot.
+    /// How far they reach ahead of the eyes of the bot.
     pub reach: f64,
+    /// Radius of the ball that they fill, which hangs in front of the eyes and ends at their reach.
+    pub ball: f64,
 }
 
 /// A pattern of movement.

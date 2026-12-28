@@ -685,9 +685,11 @@ damage, the surface and `DamageKnockbackFactor` play no part, and a damage of 0 
 **How often [confirmed].** With all its timers at 0.01, a helper pushes 50 times per second at 100 or
 more frames per second, and at half the frame rate below that.
 
-**Whom it reaches [confirmed].** Characters of other teams that touch a ball with `HurtboxRadius` in
+**Whom it reaches [confirmed]** (0x14103c790, 0x14103cac0). Characters of other teams that touch a ball with `HurtboxRadius` in
 centimetres, right in front of the helper, if the line between both is free. `MapScale` does not
-change the radius.
+change the radius. The ball hangs on the camera of the helper, its middle `MainBBRadius + HurtboxRadius` ahead of it, and the line goes from
+this camera to that of the target. A helper with `NoAiming` always looks the way of its spawn point (C-071), so it reaches only what is ahead of
+that: 22 installed scenarios have such helpers, and all but one of these do not move. The helper pushes away from its middle, not from its eyes.
 
 **The targets lift themselves [confirmed].** While the jump key is held and the vertical speed is below
 `JetpackMaxZVelocity`, `JetpackThrust * dt` is added to it (`FUN_14120cbf0`). A bot holds the key for
@@ -2821,6 +2823,8 @@ walls (C-010). Aimbeast bots cannot push.
   slows it down then, and not below that speed (`FUN_1411e1a30`, as in the engine: too fast means more than 1%
   over the square). Almost all of these targets have `Friction=0`, so they keep the speed until
   they turn or hit a wall. In Pasu Revosect, the target is faster than its own top speed most of the time.
+- The ball hangs in front of the eyes, and a helper with `NoAiming` looks the way of its spawn point (C-010). `pushing.rs` does the same since
+  2026-12-28; a helper that looks for others is taken to look right at the middle of the target.
 - A helper only pushes bots of other teams. Pushes that reach nobody are now left out when the file is read.
 
 **What the converter does.** `pushing.rs` puts the helpers into the room simulation of C-039 and C-042, but only

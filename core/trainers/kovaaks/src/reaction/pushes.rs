@@ -20,16 +20,18 @@ pub(crate) fn pushes(profiles: &Profiles, bot: &Settings, body: &Settings) -> Ve
 }
 
 /// Reads the pushes of a melee ability, if it has any. They reach all that touches a ball
-/// right in front of the bot (docs/porting-followup.md, C-010).
+/// right in front of the eyes of the bot (docs/porting-followup.md, C-010).
 pub(crate) fn push(ability: &Settings, bot: &Settings, body: &Settings) -> Option<Push> {
     let number = |settings: &Settings, key| settings.number(key).unwrap_or_default();
     let upward = ability.range("FlatKnockbackVerticalMin", "FlatKnockbackVertical");
     let sideways = ability.range("FlatKnockbackHorizontalMin", "FlatKnockbackHorizontal");
     let interval = push_interval(ability, bot);
+    let ball = number(ability, "HurtboxRadius");
     let push = Push {
         up: upward.mean() / interval,
         aside: Range::new(sideways.min / interval, sideways.max / interval),
-        reach: number(body, "MainBBRadius") + 2.0 * number(ability, "HurtboxRadius"),
+        reach: number(body, "MainBBRadius") + 2.0 * ball,
+        ball,
     };
     (push.up != 0.0 || push.aside != Range::default()).then_some(push)
 }

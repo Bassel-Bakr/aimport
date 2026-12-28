@@ -40,6 +40,7 @@ fn push(surface: Surface, [speed, count]: [f64; 2], places: &[f64], target: [f64
         up: 50.0,
         aside: Range::new(100.0, 300.0),
         reach: 500.0,
+        ball: 240.0,
     }];
     let kinds = [BotKind {
         name: "Pusher".to_owned(),
@@ -79,6 +80,64 @@ fn pushes_have_an_end() {
     assert_eq!(push(clip, moving, &[0.0], [0.0, 590.0])[1], -200.0);
     assert_eq!(push(clip, moving, &[0.0], [0.0, 570.0])[1], 0.0);
     assert_eq!(push(Surface::Wall, moving, &[0.0], [0.0, 800.0]), [0.0; 3]);
+}
+
+/// Returns a bot in the middle of the map with its eyes at a height, which never looks at anybody if it has a view.
+fn pusher(eyes: f64, view: Option<Point>) -> Pusher {
+    Pusher {
+        corners: [Point::default(); 2],
+        push: Push {
+            up: 50.0,
+            aside: Range::default(),
+            reach: 500.0,
+            ball: 240.0,
+        },
+        share: 1.0,
+        eyes,
+        view,
+    }
+}
+
+/// The ball hangs in front of the eyes (0x14103c790 of KovaaKs: its middle is `MainBBRadius` and `HurtboxRadius`
+/// ahead of the camera). So a bot that looks at nobody only reaches what is ahead.
+#[test]
+fn balls_hang_in_front_of_the_eyes() {
+    let ahead = Some(Point::new(1.0, 0.0, 0.0));
+    for (view, place, expected) in [
+        (ahead, [100.0, 0.0, 0.0], true),
+        (ahead, [510.0, 0.0, 0.0], true),
+        (ahead, [530.0, 0.0, 0.0], false),
+        (ahead, [-10.0, 0.0, 0.0], false),
+        (ahead, [260.0, 250.0, 0.0], true),
+        (ahead, [0.0, 100.0, 0.0], false),
+        (None, [-100.0, 0.0, 0.0], true),
+        (None, [0.0, 510.0, 0.0], true),
+        (None, [0.0, 530.0, 0.0], false),
+    ] {
+        let touches = pusher(0.0, view).touches(Point::default(), Point::from(place), 20.0);
+        assert_eq!(touches, expected, "{view:?} {place:?}");
+    }
+}
+
+/// The line that has to be free goes from eyes to eyes (0x14103cac0 of KovaaKs), so both look over a low wall.
+#[test]
+fn pushes_look_from_eyes_to_eyes() {
+    let wall = Solid {
+        shape: Shape::Box,
+        position: Point::new(100.0, 0.0, 0.0),
+        rotation: Rotation::default(),
+        size: Point::new(10.0, 1000.0, 100.0),
+        surface: Surface::Wall,
+    };
+    for (eyes, expected) in [(0.0, 0.0), (60.0, 50.0)] {
+        let pushers = Pushers {
+            all: vec![pusher(eyes, None)],
+            screens: Obstacles::new([&wall]),
+            eyes,
+        };
+        let found = pushers.push(Point::new(200.0, 0.0, 0.0), 20.0, true);
+        assert_eq!(found.z, expected, "{eyes}");
+    }
 }
 
 /// Each place has one bot at most, and none appears where the player is.
