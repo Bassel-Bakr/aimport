@@ -279,6 +279,24 @@ impl Hand {
         self.due = now + endless(dice.within(time));
     }
 
+    /// Passes over the decisions that do nothing, because the bot is in the air without a jump left until some time. The last ones
+    /// before that still come. With a fixed interval, this leaves the key like all decisions would.
+    fn pass(&mut self, jumps: Option<Jumps>, until: f64, dice: &mut Dice) {
+        let Some(Jumps {
+            interval,
+            held: Held::ByChance(chance),
+        }) = jumps
+        else {
+            return;
+        };
+        let passed = ((until - self.due) / interval.min).floor() - 1.0;
+        let is_fixed = interval.min > 0.0 && interval.min == interval.max;
+        if self.left == 0 && is_fixed && passed.is_finite() && passed >= 1.0 {
+            self.due += passed * interval.min;
+            self.is_locked &= dice.roll() < chance.powf(passed);
+        }
+    }
+
     /// Keeps the key as it is for a time, and returns how often the bot jumps in it (`FUN_14120cfc0`).
     fn keep(&mut self, [mut now, end]: [f64; 2], body: &mut Body, dice: &mut Dice) -> f64 {
         if !self.is_held {
@@ -327,6 +345,7 @@ fn by_keys(keys: &[Option<Jumps>], stays: &Stays, mut body: Body, time: f64) -> 
     while now < time {
         let end = (now + stays.time(place, &mut dice)).min(time);
         while now < end {
+            hand.pass(keys[place], body.lands().min(push).min(end), &mut dice);
             if hand.due <= now {
                 hand.decide(keys[place], now, &mut dice);
             }
