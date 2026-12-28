@@ -12,6 +12,7 @@ use crate::file::presets::Preset;
 use crate::file::schema::{BOT, CHARACTER, Class, Kind, MOVEMENT, WEAPON};
 use crate::read::bots::{Entry, ReadBots, Rules, read_all};
 use crate::read::player;
+use crate::spawn::read::Room;
 use crate::weapon::read::Stances;
 use crate::write;
 use contracts::report::Report;
@@ -90,8 +91,7 @@ pub(crate) fn read_bots(bot: Vec<NamedValue>, profile: Vec<NamedValue>) -> ReadB
         gravity: 1.0,
         only_headshots: false,
         delay: Range::default(),
-        free_radius: 0.0,
-        free_box: None,
+        room: Room::default(),
         knockback: [1.0, 0.0],
         slows: false,
         blocked: None,

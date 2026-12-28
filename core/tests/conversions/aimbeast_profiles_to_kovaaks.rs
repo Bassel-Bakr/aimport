@@ -2837,7 +2837,8 @@ fn spawn_delay_is_the_bots_own() {
 }
 
 /// A bot does not appear within the blocked area around another one, which
-/// reaches to the edge of the ball that marks a point.
+/// reaches to the edge of the ball that marks a point. It never appears in the body of another one, unless the scenario
+/// switches that off (`AI_Spawner_Manager`, offsets 3430 and 4200).
 #[test]
 fn spawn_points_near_bots_are_blocked() {
     let area = [
@@ -2854,11 +2855,11 @@ fn spawn_points_near_bots_are_blocked() {
     let short = ("SpawnOverlapProtectionTime", number(0.02));
     let moves = moving(&["Slow"]);
     for (rules, bot, radius, reason) in [
-        (&[][..], &[][..], "10.0", "for a time"),
-        (&[short], &[], "0.0", ""),
+        (&[][..], &[][..], "35.0", "for a time"),
+        (&[short], &[], "35.0", ""),
         (std::slice::from_ref(&wide), &[], "210.0", "for a time"),
         (&[wide.clone(), follows.clone()], &[], "210.0", ""),
-        (&[wide.clone(), off], &[], "10.0", ""),
+        (&[wide.clone(), off], &[], "0.0", ""),
         (&[wide.clone(), lasts.clone()], &[], "210.0", ""),
         (
             &[wide.clone(), lasts],

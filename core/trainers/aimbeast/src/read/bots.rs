@@ -18,6 +18,7 @@ use crate::spawn::blocked::{Body, Rule};
 use crate::spawn::heights::{
     Height, Need, body, height, is_off_ground, rest_caveat, stands_below, stays_up,
 };
+use crate::spawn::read::Room;
 use contracts::scenario::profiles::{Bot, Character, Hitbox, Movement, Range};
 use contracts::scenario::{BotKind, Sourced};
 
@@ -53,10 +54,8 @@ pub(crate) struct Rules {
     pub only_headshots: bool,
     /// Time before each spawn.
     pub delay: Range,
-    /// Radius around each bot in which no other one appears.
-    pub free_radius: f64,
-    /// The same for a box around each bot, as how far its sides are from the middle.
-    pub free_box: Option<[f64; 3]>,
+    /// The area around each bot in which no other one appears.
+    pub room: Room,
     /// How strongly hits push a bot whose target appears at the height of its body, and any
     /// other bot.
     pub knockback: [f64; 2],
@@ -159,6 +158,7 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
     let floats = stays_up(&profile) && !walks;
     let mut movement = physics(&profile, &rules.player, rules.gravity, floats);
     let hitbox = hitbox(&profile, &mut caveats);
+    let radius = hitbox.radius;
     let moves = movement::read(&profile, &hitbox, &mut movement, files, &mut caveats);
     if !moves.patterns.is_empty() {
         caveats.extend(profile.losses(MOVING_LOSSES));
@@ -202,8 +202,8 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
         blocks: profile.flag("EnableBotCollisions?"),
         respawn_delay: rules.delay,
         group: None,
-        free_radius: rules.free_radius,
-        free_box: rules.free_box,
+        free_radius: rules.room.radius(radius),
+        free_box: rules.room.sides(radius),
         is_helper: false,
         pushes: Vec::new(),
         boost: moves.boost,

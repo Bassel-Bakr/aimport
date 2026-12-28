@@ -24,7 +24,7 @@ use crate::session::read::{
     field_of_view, infinite_time, kill_limit, miss_limit, player_lives, time_limit,
 };
 use crate::spawn::blocked::Rule;
-use crate::spawn::read::{BLOCKED, block_caveats, free_box, free_radius, spawn_delay};
+use crate::spawn::read::{BLOCKED, Room, block_caveats, spawn_delay};
 use crate::weapon::read::{Stances, split_knockback};
 use crate::{path, score};
 use contracts::report::Report;
@@ -172,8 +172,7 @@ impl Source<'_> {
             gravity,
             only_headshots: scenario.points.only_headshots.value,
             delay: spawn_delay(&self.settings),
-            free_radius: free_radius(&self.settings, size),
-            free_box: free_box(&self.settings, size),
+            room: Room::read(&self.settings, size),
             knockback,
             slows,
             blocked: Rule::read(self.settings.text(BLOCKED)),
@@ -188,10 +187,12 @@ impl Source<'_> {
         } = read_all(&self.entries(), &rules, files);
         let mut bots = kinds.iter().filter_map(|kind| kind.profile.as_ref());
         let moves = bots.any(|bot| !bot.value.patterns.is_empty());
+        let mut others = kinds.iter().filter_map(|kind| kind.profile.as_ref());
+        let meet = scenario.bots.value.count > 1 && others.any(|bot| bot.value.blocks);
         scenario
             .bots
             .caveats
-            .extend(block_caveats(&self.settings, moves));
+            .extend(block_caveats(&self.settings, moves, meet));
         scenario.bots.value.kinds = kinds;
         multiply(&mut scenario.points, &factors);
         let kills = scenario.player.as_ref().is_some_and(|player| {

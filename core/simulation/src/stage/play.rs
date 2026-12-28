@@ -154,10 +154,9 @@ impl<'a, R: Rule> Stage<'a, R> {
 /// Tells whether a bot is far enough from all others.
 fn is_free<R: Rule>(bot: &Bot, actor: &Actor<R>, slots: &[Slot<R>]) -> bool {
     let place = actor.middle();
-    let least = bot.free_radius.max(bot.character.hitbox.radius);
     let is_outside = |way: Point| match bot.free_box {
         Some([x, y, z]) => way.x.abs() >= x || way.y.abs() >= y || way.z.abs() >= z,
-        None => way.length() >= least,
+        None => way.length() >= bot.free_radius,
     };
     let mut others = slots.iter().filter_map(|slot| slot.bot.as_ref());
     others.all(|other| is_outside(other.actor.middle() - place))

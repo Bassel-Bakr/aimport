@@ -38,13 +38,16 @@ const LEFT: &str =
 const TIMED: &str = "Aimbeast blocks the spawn points where a bot appeared or died for a time, \
                      not those near a bot";
 
+/// Reason for bots that block each other, but not the spawn points where they are.
+const INSIDE: &str = "Aimbeast lets a bot appear where another one is";
+
 /// How an Aimbeast scenario blocks the spawn points near its bots.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Blocking {
+    /// No point is blocked, not even one with a bot on it.
+    Nothing,
     /// Only a point with a bot on it is not used.
     Occupied,
-    /// No point is blocked.
-    Nothing,
     /// For a time after a bot appeared or died nearby.
     Timed,
     /// As long as the bot lives that appeared nearby.
@@ -58,7 +61,7 @@ fn blocking(settings: &Settings) -> Blocking {
     let kind = settings.text("SpawnOverlapProtectionDurationType");
     let time = settings.number("SpawnOverlapProtectionTime");
     if settings.flag("DisableSpawnOverlapProtection?") {
-        Blocking::Occupied
+        Blocking::Nothing
     } else if kind.eq_ignore_ascii_case("BOT LIFETIME") {
         Blocking::Lifetime
     } else if settings.flag(BLOCKING[6]) {
@@ -66,28 +69,52 @@ fn blocking(settings: &Settings) -> Blocking {
     } else if time.is_some_and(|time| time > AIMBEAST.spawn_read.frame) {
         Blocking::Timed
     } else {
-        Blocking::Nothing
+        Blocking::Occupied
     }
 }
 
-/// Returns how far a spawn point must be from every bot to be used. The blocked area may be a box, which
-/// has this size then.
-pub(crate) fn free_radius(settings: &Settings, size: Option<&Value>) -> f64 {
-    let radius = settings.number("SpawnOverlapProtectionRadius");
-    match blocking(settings) {
-        Blocking::Nothing => 0.0,
-        Blocking::Occupied => mark(),
-        _ if blocks_a_box(settings) => narrowest_side(size) + mark(),
-        _ => radius.unwrap_or_default() + mark(),
-    }
+/// The area around each bot in which a spawn point is not used (docs/porting-followup.md, C-027).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) struct Room {
+    /// Its radius, or nothing if no point is blocked. That of a box reaches to its nearest side.
+    radius: Option<f64>,
+    /// How far its sides are from the bot, if it is a box.
+    sides: Option<[f64; 3]>,
 }
 
-/// Returns how far a spawn point must be from every bot in one of the three directions to be used, if the
-/// blocked area is a box of this size.
-pub(crate) fn free_box(settings: &Settings, size: Option<&Value>) -> Option<[f64; 3]> {
-    let is_box = blocks_a_box(settings)
-        && !matches!(blocking(settings), Blocking::Occupied | Blocking::Nothing);
-    is_box.then(|| sides(size).map(|side| side + mark()))
+impl Room {
+    /// Reads the area, which has this size if it is a box.
+    pub(crate) fn read(settings: &Settings, size: Option<&Value>) -> Self {
+        let is_box = blocks_a_box(settings);
+        let radius = settings.number("SpawnOverlapProtectionRadius");
+        match blocking(settings) {
+            Blocking::Nothing => Self::default(),
+            Blocking::Occupied => Self {
+                radius: Some(0.0),
+                sides: None,
+            },
+            _ => Self {
+                radius: Some(if is_box {
+                    narrowest_side(size)
+                } else {
+                    radius.unwrap_or_default()
+                }),
+                sides: is_box.then(|| sides(size)),
+            },
+        }
+    }
+
+    /// Returns how far a spawn point must be from a bot whose body has a radius.
+    pub(crate) fn radius(self, body: f64) -> f64 {
+        self.radius.map_or(0.0, |radius| radius.max(body) + mark())
+    }
+
+    /// Returns how far a spawn point must be from a bot whose body has a radius in one of the three directions, if
+    /// the area is a box.
+    pub(crate) fn sides(self, body: f64) -> Option<[f64; 3]> {
+        let sides = self.sides?;
+        Some(sides.map(|side| side.max(body) + mark()))
+    }
 }
 
 /// Tells whether the blocked area around a bot is a box.
@@ -110,8 +137,8 @@ fn sides(size: Option<&Value>) -> [f64; 3] {
 }
 
 /// Says how the blocked spawn points differ from those that are near a bot at
-/// the moment. The bots may move.
-pub(crate) fn block_caveats(settings: &Settings, moves: bool) -> Vec<&'static str> {
+/// the moment. The bots may move, and there may be several that block each other.
+pub(crate) fn block_caveats(settings: &Settings, moves: bool, meet: bool) -> Vec<&'static str> {
     let blocking = blocking(settings);
     let has_area = !matches!(blocking, Blocking::Occupied | Blocking::Nothing);
     let mut reasons = Vec::new();
@@ -121,6 +148,7 @@ pub(crate) fn block_caveats(settings: &Settings, moves: bool) -> Vec<&'static st
     match blocking {
         Blocking::Timed => reasons.push(TIMED),
         Blocking::Lifetime if moves => reasons.push(LEFT),
+        Blocking::Nothing if meet => reasons.push(INSIDE),
         _ => {}
     }
     reasons

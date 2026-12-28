@@ -1437,6 +1437,14 @@ same place for 0.25 s, and 0.1 s more time for the game to notice a death, are c
 the games. The inverted rule, with bots only where the player looks, has no counterpart (137 scenarios,
 such as Air CELESTIAL and Air Pure Perfected).
 
+**Which spawn points Aimbeast refuses [read in the code].** `AI_Spawner_Manager` (offsets 3430 to 3484 and 4200 to 4331) looks at the
+next point before it uses it. With `DisableSpawnOverlapProtection?`, it takes the point at once, and no bot blocks any point (3890), so bots
+may appear inside each other. Without it, it takes a point only if no bot has blocked it and `IsAnyBotInRange?` of `AI_Spawn` finds no capsule
+of a character within 10 cm of the point, and otherwise looks again 0.02 s later. So without the switch, a point is free if it is farther from
+a bot than the radius of the setting and 10 cm, and also farther than the radius of the bot's capsule and 10 cm, whatever the
+time and the radius of the setting are. AimPort had it the wrong way round until 2026-12-28. The switch is off in 358 of 436 installed scenarios, and
+the radius is 0 in 187. KovaaKs has no setting that lets bots which block each other appear inside each other, so there they stay apart.
+
 **Values that a file leaves out [confirmed]** (3.9.16). A character or a weapon takes them from the asset
 `ProfileDefaults`, which only stores what differs from the constructor. The asset changes these of the
 constructor: `StrafeSpeedMult`, `BackSpeedMult` and `ForwardSpeedBias` are 1, `AllowBufferedJumps` is on,
