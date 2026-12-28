@@ -1,2 +1,5 @@
 /target
 /dist
+
+# Decompiled code of the games, which never belongs into the repository
+/decompiled/
