@@ -3612,9 +3612,9 @@ next shot and the view does not go back in between.
 
 **KovaaKs.** `HealthRegainedonkill` gives a character health for each kill, and `LifeStealPercent` a share of the damage
 of its hits. A hit adds `LifeStealPercent` / 100 of its damage to the health of the shooter, up to the full health, also
-if the target is invincible (`FUN_14120c3a0`, `FUN_141212770`) [read in the code]. A kill adds a fixed number of the
-character (+0x7ac) in the same way (`RegenHealthFromKill`, `0x141210b80`) [read in the code], which is
-`HealthRegainedonkill` [inferred from the names].
+if the target is invincible (`FUN_14120c3a0`, `FUN_141212770`) [read in the code]. A kill adds `HealthRegainedonkill` in
+the same way (`RegenHealthFromKill`, `0x141210b80`) [read in the code]: it takes the number at +0x7ac of the character,
+whose profile begins at +0x610 (`mCharacterProfileNative`), and `HealthRegainedonkill` is read into +0x19c of a profile.
 
 **Aimbeast [read in the code].** Only four things write the player's `Health` in `AB_C_Trainer`: damage takes some of
 it, and loading the character, a new run and a new life at a spawn point set all of it. A weapon and a character have no
