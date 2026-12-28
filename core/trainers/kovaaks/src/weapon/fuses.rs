@@ -71,7 +71,7 @@ pub(crate) fn read(
     if !is_steady || !is_same {
         return None;
     }
-    let (fuse, has_steps) = burn(&ability.value, &weapon.value, bot, character.health)?;
+    let (fuse, has_steps) = burn(&ability.value, &weapon.value, bot, character)?;
     let lost = lost_tries(&ability.value, bot);
     let caveats = has_steps.then_some(AT_ONCE).into_iter().chain(lost);
     Some(Sourced {
@@ -170,21 +170,22 @@ fn fuse(ends: &[f64], count: usize, health: f64, hurt: f64, blast: f64) -> Optio
     Some((fuse, early + 1 < count))
 }
 
-/// Returns how a bot with so much health kills itself, and whether it hurts itself more than once
+/// Returns how a bot with this character kills itself, and whether it hurts itself more than once
 /// while the player can hit it.
 fn burn(
     ability: &Settings,
     weapon: &Settings,
     bot: &Settings,
-    health: f64,
+    character: &Character,
 ) -> Option<(Fuse, bool)> {
-    let [delay, hurt] = own_damage(weapon)?;
+    let health = character.health;
+    let [delay, hurt] = own_damage(weapon, character.hitbox.radius)?;
     let count = (health / hurt).ceil().max(1.0) as usize;
     let mut gun = Gun::new(ability, weapon);
     let step = step(bot);
     let shots =
         (1..=KOVAAKS.weapon_fuses.tries).filter_map(|number| gun.shoot(f64::from(number) * step));
     let ends: Vec<_> = shots.take(count).map(|shot| shot + delay).collect();
-    let blast = damage(weapon, KOVAAKS.common_explosion.room).unwrap_or_default();
+    let blast = damage(weapon, KOVAAKS.common_explosion.room, 0.0).unwrap_or_default();
     fuse(&ends, count, health, hurt, blast)
 }

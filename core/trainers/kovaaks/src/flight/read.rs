@@ -241,7 +241,7 @@ fn leads_to_player(ability: &Settings) -> bool {
 fn touch(weapon: &Settings, health: f64) -> Option<f64> {
     let explodes = weapon.flag("Explosive") && weapon.flag("ExplodesOnContactWithEnemy");
     let flies = weapon.text("Type").eq_ignore_ascii_case("Projectile");
-    let hurt = damage(weapon, 0.0).filter(|_| explodes && flies)?;
+    let hurt = damage(weapon, 0.0, 0.0).filter(|_| explodes && flies)?;
     let own = hurt * weapon.number("SelfDamageMultiplier").unwrap_or_default();
     (own >= health).then_some(hurt)
 }
@@ -273,6 +273,8 @@ fn play(means: &Means, step: f64, character: &Character, line: Line) -> Option<(
         .collect();
     let strikes = means.strikes.iter().map(|ability| &ability.value);
     let mut strikes: Vec<_> = strikes.map(|all| (all, Charges::new(all))).collect();
+    let body = character.hitbox.radius;
+    let player = line.contact - body;
     let mut has_steps = false;
     let mut time = 0.0;
     while time < KOVAAKS.flight_read.longest {
@@ -300,8 +302,8 @@ fn play(means: &Means, step: f64, character: &Character, line: Line) -> Option<(
             if !course.allows(ability, character.health) || !charges.take(time) {
                 continue;
             }
-            course.blast += damage(weapon, course.distance).unwrap_or_default();
-            let Some([delay, hurt]) = own_damage(weapon) else {
+            course.blast += damage(weapon, course.distance, player).unwrap_or_default();
+            let Some([delay, hurt]) = own_damage(weapon, body) else {
                 continue;
             };
             course.health -= hurt;

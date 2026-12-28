@@ -1603,6 +1603,10 @@ hit. The damage to the others goes evenly from `DamageAtCenter` to `DamageAtEdge
 `Radius`, and the player who shot takes it times `SelfDamageMultiplier` (`FUN_14122b330`). Bullets
 without a way to fly can explode too (`FUN_141235fb0`).
 
+**The edge [read in 3.9.16, `14108.c` L11074 and L11215-11240].** The game takes everybody whose body touches the ball with
+`Radius`. The distance goes from the middle of the ball to the middle of the body, and counts at most as `Radius`. So a body that
+only touches the ball takes `DamageAtEdge`.
+
 **Aimbeast [confirmed].** Each bot within `ProjectileSplashRange` takes the whole damage once, and the
 player none (C-028).
 
