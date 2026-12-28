@@ -147,3 +147,13 @@ fn recordings_of_players_are_written() {
     let (records, reasons) = super::possession(&possession(2, 2, false), false);
     assert_eq!((count(&records), reasons), (7, vec![TURNS]));
 }
+
+/// A step without a direction does not stop the player: `AB_C_Trainer` (53821 to 53849) then takes the place of the player for
+/// the next direction. So the report says it, but only for a recording that has such a step.
+#[test]
+fn pauses_of_recordings_are_reported() {
+    let mut possession = possession(9, AIMBEAST.movement_recordings.run, true);
+    assert!(super::possession(&possession, false).1.is_empty());
+    possession.recording.steps[4].sideways = None;
+    assert_eq!(super::possession(&possession, false).1, [PAUSES]);
+}
