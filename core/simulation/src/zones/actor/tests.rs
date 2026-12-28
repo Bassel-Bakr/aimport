@@ -364,6 +364,7 @@ fn the_last_change_of_the_speed_counts() {
         speed: 2.0,
         acceleration: 1.0,
         height: 1.0,
+        lowering: Lowering::default(),
     });
     let act = Act {
         cue: Cue::Timer(always(1.5)),
