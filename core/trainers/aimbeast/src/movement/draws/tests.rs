@@ -14,6 +14,7 @@ const EXACT: f64 = 1e-6;
 
 /// Each next direction has the same chance and lasts as long as in the game, unless the bot takes both in turns or has to turn
 /// around after a change of its movement profile. In the table, the bot also moves to both sides if it draws a way ahead or back.
+/// It has only one of the two times that a rest ahead or back can take there (`AB_M_BOT`, offsets 71309 to 71348), so those are not compared.
 #[test]
 fn next_directions_have_the_same_chances() {
     Table::read("aimbeast/directions").check(&[], 90, |row| {
@@ -61,7 +62,7 @@ fn next_directions_have_the_same_chances() {
         let times = row.named_cells().filter(|(name, _)| *name == "its time");
         let rest = times
             .last()
-            .filter(|_| wanted.iter().sum::<f64>() < 1.0 - EXACT);
+            .filter(|_| way.others.is_empty() && wanted.iter().sum::<f64>() < 1.0 - EXACT);
         let rest = rest.map(|(_, cell)| {
             cell.split(',')
                 .map(|time| time.parse().expect("it is a time"))

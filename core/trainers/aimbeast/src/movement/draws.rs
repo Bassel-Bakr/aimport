@@ -65,14 +65,10 @@ impl Way {
             chances: chances(shares, self.tries, profile.flag(self.forced)),
             turns: avoids_repeating(profile).then_some(shares),
             times,
-            rest: if self.others.is_empty() {
-                Range::new(
-                    f64::midpoint(there.min, back.min),
-                    f64::midpoint(there.max, back.max),
-                )
-            } else {
-                back
-            },
+            rest: Range::new(
+                f64::midpoint(there.min, back.min),
+                f64::midpoint(there.max, back.max),
+            ),
         }
     }
 }

@@ -5426,7 +5426,8 @@ that the last one is over, and can get the same one again, or rest:
 
 - The game asks for both directions, one after the other in a random order. The chance of each is its share of the weights: for left and
   right, of those two, and for ahead and back, of all four. So with four equal weights, a bot goes ahead with 22%, back with 22%, and rests with 56%.
-- Left and right are asked for twice. If both miss each time, a forced bot takes any of them, and others rest: for the mean time of both sides, or for the time of the way back.
+- Left and right are asked for twice. If both miss each time, a forced bot takes any of them, and others rest: for the mean time of both sides. Ahead and back,
+  the rest lasts as long as a way ahead or as one back, each with a chance of 50% [read in the code] (71309 to 71348). A conversion takes the mean of both.
 - A bot that avoids repeating but is not forced is only asked for the other direction, once. After a rest, it can take both.
 
 `directions.tsv` has the chances of the game, and a test compares them with those of the reader.
