@@ -490,8 +490,7 @@ three objects by half a box. It changes no other object.
 
 `TeamMask` has a bit for each team, of which team 1 is the lowest. A character appears only at points with the bit of
 its team, and one of team 0 at any [read in the code of 3.9.10, `FUN_1412bfe00`]. So a point with 0 is only for team 0.
-Each installed point has a `TeamMask`. The code of the game only looks its value up (`FUN_141110f70`, name at 0x1450960f8) and has no default
-for a missing one, which AimPort reads as 0 [open].
+Each installed point has a `TeamMask`. A missing one is 0, and a missing `Weight` 1 (table `MapCreator/KovaaKMapCreatorGameObjectTable` of the game).
 The `Path` grammar is partially inferred (values `T0,B180`, waypoint name lists). `LoopingPath=true` in 202 of 61549 SpawnPoints; `TeamMask` values 2 (59861), 1 (1633),
 0 (39), 63 (12), 4 (4).
 

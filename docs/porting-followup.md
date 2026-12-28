@@ -1409,8 +1409,9 @@ the same profile nearly each time, and the worst such case is still 36% off.
 material and a collision profile **[confirmed]**. `DefaultNoCollision` has no collision, so bodies and
 shots pass it. In the installed files, it has materials for its sides as `Default` has, so it is drawn
 like a wall **[confirmed]**. `Clip` lets shots pass, and `WeaponClip` stops only them
-(`DefaultEngine.ini` L184-218) **[confirmed]**. The table that links the names to the profiles is not
-extracted, so the profiles of `Default` and `FullClip` are **[inferred]**.
+(`DefaultEngine.ini` L184-218) **[confirmed]**. The table `MapCreator/KovaakMapCreatorBrushTable` of the game links the names to the
+profiles **[confirmed]**: `NoCollision` for `DefaultNoCollision`, and `Clip` and `WeaponClip` for the names that are the same. `Default` and `FullClip`
+have none, so both stop the same: bodies and shots. A `FullClip` looks like glass (`MI_TR_Glass2`), and only a `Clip` is not drawn at all.
 
 **Aimbeast.** Every visible block of the editor that AimPort writes is solid. An image block may be
 visible without stopping anything, but this was never tried in the game **[unresolved]**, and the editor only offers it to
@@ -1450,6 +1451,11 @@ that the game does not have.
 The corners of a brush may miss the plane of their side a little. In 8481 brushes of 274 installed Reflex
 maps, they do so by at most 0.712 cm. AimPort allows 1 cm. Before, the limit grew with the length, so
 long walls up to 64 cm thick became flat.
+
+**Boxes [read in the code].** KovaaKs makes a `Cube` of a brush of an old map with 8 corners, 24 indices and 6 sides if the four edges in each of its three
+directions differ by at most 0.001 in length and in the cosine between them (`FUN_1411161a0`, `FUN_1411166e0`). It does not check
+for right angles, but in all 9770 installed brushes that pass, the angles are right. So the `Cube` has the same corners as the
+body of the reader.
 
 A map with nothing solid gets a plain floor, because a player of Aimbeast who falls needs something to
 stand on. It is below the body of the player and of every bot.
@@ -1868,8 +1874,9 @@ cm, size 1.564 in Aimbeast), the distance to the player at the start (1664 cm), 
 140) and the times of the strafes with `ForwardTimeMult` 1.1. Each scenario allows a range for the field
 of view, so a target only looks as big as in the other game if the player uses the same one in both.
 
-**Rotation of blocks [confirmed by the corners].** KovaaKs writes a rotation as roll, pitch and yaw in
-degrees, and a cube turns around its location, which is one of its corners: it goes from there 100 cm
+**Rotation of blocks [confirmed by the corners and the code].** KovaaKs writes a rotation as roll, pitch and yaw in
+degrees (`FUN_1409de310`), reads three numbers in this order (`FUN_1409db4e0`, `FUN_1409e2c90`) and turns by roll, then pitch, then yaw as `FRotator` does
+(`FUN_1415501f0`), and a cube turns around its location, which is one of its corners: it goes from there 100 cm
 along x, y and z, times its scale and `MapScale`. The cube of Aimbeast goes from its place along x, -y
 and z, and has a quaternion. So the converter has to move the place when it turns a cube.
 
