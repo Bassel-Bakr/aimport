@@ -154,16 +154,14 @@ pub(crate) fn share(
     Some(SHARED)
 }
 
-/// Returns the flight of another character, which has its own speeds up and down. Without
-/// `UseAerialVerticalFriction`, each way up or down starts from rest, and gravity does nothing to it (docs/porting-followup.md, C-100).
+/// Returns the flight of another character, which has its own speeds up and down. Gravity always pulls it. Without
+/// `UseAerialVerticalFriction`, each way up or down starts from rest and gravity does nothing on it, and only a character
+/// without gravity stops when it lets its keys go (docs/porting-followup.md, C-100).
 fn own_flight(profile: &Settings) -> Flight {
     let number = |key| profile.number(key).unwrap_or_default();
     let has_friction = profile.flag("UseAerialVerticalFriction");
-    let pull = if has_friction {
-        number("Gravity") * pull()
-    } else {
-        0.0
-    };
+    let gravity = number("Gravity") * pull();
+    let pull = if has_friction { gravity } else { 0.0 };
     Flight {
         up_speed: number("FlightVelocityUp"),
         down_speed: number("FlightVelocityDown"),
@@ -178,11 +176,16 @@ fn own_flight(profile: &Settings) -> Flight {
         },
         stopping: Some(if has_friction {
             number("AerialVerticalBreakingFriction")
-        } else {
+        } else if gravity == 0.0 {
             KOVAAKS.movement_read.at_once
+        } else {
+            0.0
         }),
         level_braking: 0.0,
         lands: true,
+        pull: gravity,
+        restarts: !has_friction,
+        is_cut: true,
     }
 }
 

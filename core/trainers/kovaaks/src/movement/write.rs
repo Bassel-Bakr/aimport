@@ -188,10 +188,14 @@ pub(crate) fn character(movement: &Movement, forward_part: f64) -> Vec<Pair> {
     pairs
 }
 
-/// Returns the settings for how a character flies. Without its own friction up and down, it would stop at once
-/// before it turns around, and with it, gravity counts too (docs/porting-followup.md, C-100).
+/// Returns the settings for how a character flies. Without its own friction up and down, each way begins from rest,
+/// and with it, gravity counts too (docs/porting-followup.md, C-100).
 fn flight(flight: Flight, movement: &Movement) -> [Pair; 8] {
-    let pull = movement.gravity;
+    let pull = if flight.restarts {
+        0.0
+    } else {
+        movement.gravity
+    };
     let stopping = flight.stopping.unwrap_or_else(|| {
         let speed = flight.up_speed.max(KOVAAKS.movement_write.slowest);
         Flight::friction_like(flight.up_acceleration, speed)
@@ -203,7 +207,7 @@ fn flight(flight: Flight, movement: &Movement) -> [Pair; 8] {
         ("FlightVelocityDown", number(flight.down_speed)),
         ("FlightAccelUp", number(flight.up_acceleration + pull)),
         ("FlightAccelDown", number(flight.down_acceleration - pull)),
-        ("UseAerialVerticalFriction", true.to_string()),
+        ("UseAerialVerticalFriction", (!flight.restarts).to_string()),
         ("AerialVerticalTurningFriction", number(flight.turning)),
         ("AerialVerticalBreakingFriction", number(stopping)),
     ]

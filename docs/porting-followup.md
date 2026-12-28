@@ -5216,9 +5216,15 @@ the highest speed off, and the game at 144 fps is 0.68% off from itself at 480) 
 
 **Up and down without `FlightObeysPitch`** comes from `HandleJump` (`FUN_1412010e0` and `FUN_1412026b0`; 0x141060b10 and 0x1410620e0):
 
-- Without `UseAerialVerticalFriction`, each way begins from rest at once, the character stops at once without a key, and gravity does nothing.
+- Without `UseAerialVerticalFriction`, each way begins from rest at once, whatever the speed was, and is `acceleration * time` up to its highest speed. So gravity and
+  pushes do nothing as long as a key is held. Without a key, the character only stops at once if its `Gravity` is 0. Otherwise it keeps its speed and gravity pulls it.
 - With it, the speed loses `AerialVerticalTurningFriction` of itself in a second while the key leads the other way, and
-  `AerialVerticalBreakingFriction` without a key. Gravity adds to the acceleration.
+  `AerialVerticalBreakingFriction` without a key. Gravity adds to both. What is above the highest speed is cut off at once while a key is held.
+
+Gravity comes from the engine (`PhysFalling`, 0x142b3d020), not from `HandleJump`: such a character is never in the flying mode of the engine, but in the
+walking one (0x1410715f0), and so it falls in the air **[read]**. A key that is weaker than gravity does not lift it. Until 2026-12-28, AimPort let no gravity pull without a key, and no row of
+`c100_movement.tsv` has both. 21 installed scenarios do, such as VT Smoothbot Novice, Intermediate and Advanced, whose targets go on with their speed up in
+their pauses of 0.1 to 0.2 s and lose 1960 cm/s of it in a second.
 
 **The keys of a flight [run, 2026-12-27].** Up is the jump key and down the crouch key, and both at once cancel each other out:
 
@@ -5238,6 +5244,10 @@ first way up counts for bots that never die, because Aimbeast takes it again in 
 **In AimPort.** The neutral flight has both frictions. A bot with `FlightObeysPitch` that uses two or three of the directions at once gets `1/√n` of the speed
 and the acceleration in each, which is right on average but not in each moment (43 scenarios, 5.9% off, and 0.6% with one speed for all). With `FlightObeysPitch`, the engine also takes 15% of the
 speed in each second and turns 15% of it to the keys. AimPort leaves that out, which costs up to 5% of the highest speed.
+
+**Pauses with gravity.** A flight of Aimbeast has none, and slows down in its pauses in the same way after both directions. So after its way up, a bot slows down by
+the gravity of the source and its friction. After its way down it would have to go on. If the whole change by gravity in a pause, `gravity * pause / 2` on average, is less than the speed that a stop takes away, the
+pause becomes a part of the way before it instead. The report says that the bot does not sink.
 
 **To Aimbeast.** A flight there has a steady deceleration, so a bot gets the one that stops it as soon as its acceleration `a` and the friction do
 together: `a · x / ln(1 + x)` with `x = friction · speed / a`. If the friction stops it at once, that takes 0.001 s. The speed is the highest one that the

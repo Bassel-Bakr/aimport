@@ -265,6 +265,13 @@ pub struct Flight {
     pub level_braking: f64,
     /// Whether it walks on a floor that it reaches, until it flies up again.
     pub lands: bool,
+    /// How many cm/s² pull it down while it uses no key. Its accelerations already have what pulls it meanwhile.
+    pub pull: f64,
+    /// Whether its keys alone make its speed: each way begins from rest, whatever its speed was, and nothing else
+    /// changes it on the way.
+    pub restarts: bool,
+    /// Whether a key takes away at once what it has above the highest speed of its way.
+    pub is_cut: bool,
 }
 
 impl Flight {

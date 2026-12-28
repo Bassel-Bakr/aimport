@@ -377,6 +377,8 @@ pub struct Climb {
     pub upward: Own,
     /// Whether it holds its keys for up and for down, if each of them goes by chance.
     pub lifts: Option<[bool; 2]>,
+    /// Where its keys last led while it flew, and for how long they have done that.
+    led: (f64, f64),
 }
 
 impl Climb {
@@ -393,6 +395,7 @@ impl Climb {
             jumped: f64::NEG_INFINITY,
             upward: Own::new(upward, None, dice),
             lifts: None,
+            led: (0.0, 0.0),
         }
     }
 
@@ -485,16 +488,38 @@ impl Climb {
             _ => 0.0,
         };
         let frame = PHYSICS.clock.frame;
+        self.led = (way, self.led_for(way) + frame);
         self.speed *= 1.0 - (friction * frame).min(1.0);
         self.drive = Drive::none(self.speed);
         if way == 0.0 && flight.stopping.is_some() {
-            return;
+            self.sink(flight.pull);
+        } else if flight.restarts {
+            self.speed = way * (gain * self.led.1).min(most);
+            self.drive = Drive::none(self.speed);
+        } else if flight.is_cut {
+            self.drive.gain = way * gain * frame;
+            self.drive.most = most;
+            self.speed = way * (way * self.speed + gain * frame).min(most);
+        } else {
+            let step = gain.abs() * frame;
+            let missing = way * most - self.speed;
+            self.drive.gain = step * missing.signum();
+            self.drive.most = most.max(self.speed.abs());
+            self.speed += missing.clamp(-step, step);
         }
-        let step = gain.abs() * frame;
-        let missing = way * most - self.speed;
-        self.drive.gain = step * missing.signum();
+    }
+
+    /// Returns for how long its keys have led this way without a break.
+    fn led_for(&self, way: f64) -> f64 {
+        if way == self.led.0 { self.led.1 } else { 0.0 }
+    }
+
+    /// Lets it fall for a frame while it flies without a key.
+    fn sink(&mut self, pull: f64) {
+        let most = PHYSICS.heights.fastest_fall;
+        self.drive.gain = -pull * PHYSICS.clock.frame;
         self.drive.most = most.max(self.speed.abs());
-        self.speed += missing.clamp(-step, step);
+        self.speed = (self.speed + self.drive.gain).max(-self.drive.most);
     }
 
     /// Lets a player hold the jump key or not.

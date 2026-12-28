@@ -215,6 +215,101 @@ fn keys_change_the_speed_in_the_air_like_in_the_game() {
     });
 }
 
+/// Keys of a flight: for how many frames each leads up, down or nowhere.
+const FLIGHT: [(usize, f64); 7] = [
+    (20, 1.0),
+    (12, 0.0),
+    (20, 1.0),
+    (15, -1.0),
+    (30, 0.0),
+    (40, 1.0),
+    (60, 0.0),
+];
+
+/// Returns the speed up of a character in the air after each frame of [`FLIGHT`], like `HandleJump` of the game sets it (0x141060b10
+/// without `UseAerialVerticalFriction` and 0x1410620e0 with it, in 3.9.16) before gravity changes it while the character falls.
+fn flown(settings: &Settings) -> Vec<f64> {
+    let number = |key| settings.number(key).unwrap_or_default();
+    let frame = PHYSICS.clock.frame;
+    let pull = number("Gravity") * 800.0 * frame;
+    let has_friction = settings.flag("UseAerialVerticalFriction");
+    let [turning, stopping] = [
+        "AerialVerticalTurningFriction",
+        "AerialVerticalBreakingFriction",
+    ]
+    .map(|key| (number(key) * frame).min(1.0));
+    let (mut speed, mut held, mut last) = (0.0, 0.0, 0.0);
+    let keys = FLIGHT.iter().flat_map(|&(count, way)| vec![way; count]);
+    let step = |way: f64| {
+        held = if way == last { held + frame } else { frame };
+        last = way;
+        let [most, gain] = if way > 0.0 {
+            ["FlightVelocityUp", "FlightAccelUp"].map(number)
+        } else {
+            ["FlightVelocityDown", "FlightAccelDown"].map(number)
+        };
+        let ahead = way * speed;
+        speed = match (has_friction, way == 0.0) {
+            (false, true) if pull == 0.0 => 0.0,
+            (false, true) => speed,
+            (true, true) => speed * (1.0 - stopping),
+            (false, false) => way * (held * gain).min(most),
+            (true, false) if ahead < 0.0 => {
+                way * (ahead * (1.0 - turning) + gain * frame).min(most)
+            }
+            (true, false) => way * (ahead + gain * frame).min(most),
+        };
+        speed -= pull;
+        speed
+    };
+    keys.map(step).collect()
+}
+
+/// Gravity pulls a flying character while it uses no key, and also on its way if it has its own friction up and down. A frame
+/// of gravity may lie between the speeds, because the game takes it away after it has set the speed of a key.
+#[test]
+fn gravity_pulls_flying_characters_like_in_the_game() {
+    let own = [
+        ["2.45", "false", "0", "0", "2050", "0", "1900", "0"],
+        ["0", "false", "0", "0", "500", "400", "1200", "900"],
+        ["0.35", "false", "0", "0", "210", "180", "1440", "1440"],
+        ["1", "true", "10", "0", "333", "333", "1600", "1600"],
+        ["0.3", "true", "100000", "0", "180", "270", "180", "270"],
+        ["0.3", "true", "3", "2", "550", "640", "550", "640"],
+    ];
+    for values in own {
+        let keys = [
+            "Gravity",
+            "UseAerialVerticalFriction",
+            "AerialVerticalTurningFriction",
+            "AerialVerticalBreakingFriction",
+            "FlightVelocityUp",
+            "FlightVelocityDown",
+            "FlightAccelUp",
+            "FlightAccelDown",
+        ];
+        let settings = keys.into_iter().zip(values);
+        let settings = CHARACTER.settings(settings.chain([("IsFlyer", "true")]));
+        let movement = read(&settings);
+        let mut dice = Dice(1);
+        let mut climb = Climb::new(None, &mut dice);
+        let ways = FLIGHT.iter().flat_map(|&(count, way)| vec![way; count]);
+        let limit = movement.gravity * PHYSICS.clock.frame + 1e-6;
+        for (frame, (way, expected)) in ways.zip(flown(&settings)).enumerate() {
+            let now = frame as f64 * PHYSICS.clock.frame;
+            let half = if way < 0.0 { Half::Back } else { Half::There };
+            climb.upward.hold((way != 0.0).then_some(half), now);
+            climb.step(&movement, None, None, [f64::MIN, f64::MAX], now, &mut dice);
+            let gap = (climb.speed - expected).abs();
+            assert!(
+                gap <= limit,
+                "{values:?} {frame}: {} and {expected}",
+                climb.speed
+            );
+        }
+    }
+}
+
 /// A character that is too fast slows down in all directions together. A hundredth of its speed may differ if it gets too fast in
 /// the middle of a frame.
 #[test]

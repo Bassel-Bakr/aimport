@@ -18,6 +18,9 @@ pub(crate) const BEFORE_FLOORS: &str =
 /// Reason for a bot with little friction that pauses between up and down.
 const DRIFTS: &str = "it goes on with its speed in its pauses between up and down, so they are a part of the times before them";
 
+/// Reason for a bot that gravity pulls down in its pauses between up and down.
+const SINKS: &str = "gravity does not make it sink in its pauses between up and down";
+
 /// Tells whether a flying bot can turn around with the acceleration of its next direction.
 fn turns(flight: Flight) -> bool {
     flight.up_acceleration > 0.0 && flight.down_acceleration > 0.0
@@ -84,12 +87,31 @@ fn drag(speed: f64, movement: &Movement, flight: Flight) -> f64 {
     )
 }
 
+/// Returns how fast a flying bot slows down in a pause after its way up and after its way down. Gravity stops it on its way
+/// up. On its way down, only friction can, or what makes it turn around if there is less than gravity
+/// (docs/porting-followup.md, C-100).
+fn pauses(movement: &Movement, flight: Flight) -> [f64; 2] {
+    let [up, down] =
+        [flight.up_speed, flight.down_speed].map(|speed| drag(speed, movement, flight));
+    let down = if down > flight.pull {
+        down - flight.pull
+    } else {
+        brakes(flight)[1]
+    };
+    [
+        slowed(up + flight.pull, flight.up_speed, 0.0),
+        slowed(down, flight.down_speed, 0.0),
+    ]
+}
+
 /// Tells whether a flying bot goes on with most of its speed in its pauses between up and down, because only friction
-/// in the air slows it down.
+/// in the air slows it down. What gravity changes in a pause has to be less than what a stop would, which is wrong for each
+/// way down (docs/porting-followup.md, C-100).
 fn drifts(swing: &Swing, movement: &Movement, flight: Flight) -> bool {
     let speed = f64::midpoint(flight.up_speed, flight.down_speed);
-    let lost = drag(speed, movement, flight) * swing.pause.mean();
-    swing.pause.max > 0.0 && turns(flight) && lost < speed / 2.0
+    let pause = swing.pause.mean();
+    let is_slow = drag(speed, movement, flight) * pause < speed / 2.0;
+    swing.pause.max > 0.0 && turns(flight) && is_slow && flight.pull * pause / 2.0 < speed
 }
 
 /// A way up or down in turns with another one.
@@ -194,9 +216,10 @@ pub(crate) fn records(
     let swing = if drifts { joined(&swing) } else { swing };
     let flight = reached(flight, &swing);
     let stops = swing.pause.max > 0.0;
-    let slows = if stops && turns(flight) {
-        [flight.up_speed, flight.down_speed]
-            .map(|speed| slowed(drag(speed, movement, flight), speed, 0.0))
+    let sinks = stops && flight.pull > 0.0;
+    reasons.extend(sinks.then_some(SINKS));
+    let slows = if stops && (turns(flight) || flight.pull > 0.0) {
+        pauses(movement, flight)
     } else if stops {
         [movement.braking_deceleration; 2]
     } else {
