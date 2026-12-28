@@ -4013,7 +4013,7 @@ installed scenarios have such bots with a distance, and in 21 they visibly move 
 takes one of the other characters of its team that are alive, all with the same chance, and `FUN_1410391e0` applies `MinTargetDistance` and
 `MaxTargetDistance` to the way between the middles of both, up and down included, from the same frame on. When that one dies, the bot has no target
 for one frame, and draws again in the next one. The first hit by an enemy that it survives replaces it with that enemy (`FUN_14102f050`), and a hit that
-kills it comes to nothing before that (`14106.c` 8035). A bot that follows a path takes nobody. 63 installed scenarios have such bots with a distance and
+kills it comes to nothing before that (`14106.c` 8035). In the frame without a target, the game also presses no keys, which AimPort leaves out. A bot that follows a path takes nobody. 63 installed scenarios have such bots with a distance and
 others in their team, and 35 of these have a shortest distance above 300 cm or a longest one below 3000 cm. With 100000 for both, as in "1w4t Pasu
 Raspberry Master", a bot always goes back while another one lives.
 
