@@ -8,11 +8,17 @@ use crate::file::profiles::Profiles;
 use crate::read::{bots, characters};
 use crate::session::read as sessions;
 use crate::spawn::room::{INVERTED, blocks_view, clear_view};
-use crate::weapon::backfire::explosion_losses;
+use crate::weapon::backfire::{Shooter, explosion_losses};
 use crate::weapon::read as weapons;
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{Player, Weapon};
 use support::settings::Settings;
+
+/// Tells whether the number of hits or misses changes the score.
+fn scores_hits(top: &Settings) -> bool {
+    let changes = |key| top.number(key).unwrap_or_default() != 0.0;
+    top.flag("ScoreMultAccuracy") || ["ScorePerHit", "ScoreLossPerMiss"].into_iter().any(changes)
+}
 
 /// Reads the player.
 pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Sourced<Player> {
@@ -20,17 +26,23 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Sourced<Player> {
     let found = characters::find(profiles, top.text("PlayerProfile"), &named_by);
     let profile = &found.value;
     let invincible = sessions::invincible(top, profile, "InvinciblePlayer");
+    let character = characters::read(top.text("PlayerProfile"), profile, invincible.value);
+    let shooter = Shooter {
+        is_invincible: invincible.value,
+        knockback: character.knockback,
+        scores_hits: scores_hits(top),
+    };
     let mut weapons: Vec<Sourced<Weapon>> = Vec::new();
     for name in split_names(profile.text("WeaponProfileNames")) {
         let weapon = weapons::read(profiles, name, &found.sources, profile);
-        let losses = explosion_losses(profiles.section(&WEAPON, name), invincible.value);
+        let losses = explosion_losses(profiles.section(&WEAPON, name), shooter);
         let weapon = losses.fold(weapon, Sourced::caveat);
         if !weapons.contains(&weapon) {
             weapons.push(weapon);
         }
     }
     let player = Player {
-        character: characters::read(top.text("PlayerProfile"), profile, invincible.value),
+        character,
         weapons,
         clear_view: clear_view(profile),
         possession: None,

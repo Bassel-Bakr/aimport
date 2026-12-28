@@ -1,5 +1,8 @@
 //! Reads what a miss costs a player whose shots explode at walls (docs/porting-followup.md, C-057).
 
+#[cfg(test)]
+mod tests;
+
 use crate::file::format::Section;
 use crate::file::kinds::WEAPON;
 use crate::file::profiles::Profiles;
@@ -13,6 +16,32 @@ const WALL: &str = "a shot that misses does not explode at a wall, where it woul
 
 /// Reason for a weapon whose explosions would hurt the player.
 pub(crate) const PLAYER: &str = "explosions do not hurt the player who shot";
+
+/// Reason for a weapon whose explosions would push the player.
+const PUSH: &str = "explosions do not push the player who shot";
+
+/// Reason for explosions at bots if hits or misses change the score.
+const EACH_BOT: &str =
+    "an explosion counts as one hit, however many bots it reaches, and that is lost";
+
+/// Settings for pushes that do not depend on the damage.
+const FLAT_PUSHES: [&str; 4] = [
+    "FlatKnockbackHorizontalMin",
+    "FlatKnockbackHorizontal",
+    "FlatKnockbackVerticalMin",
+    "FlatKnockbackVertical",
+];
+
+/// Who shoots a weapon that explodes, as far as it matters for that.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Shooter {
+    /// Whether nothing hurts the player.
+    pub is_invincible: bool,
+    /// Factor of the player for pushes by damage.
+    pub knockback: f64,
+    /// Whether hits or misses change the score.
+    pub scores_hits: bool,
+}
 
 /// Reason for a miss that counts instead of an explosion near the player.
 const ANY_MISS: &str = "every miss counts like an explosion that reaches the player, also one that \
@@ -80,7 +109,7 @@ pub(crate) fn apply(profiles: &Profiles, scenario: &mut Scenario) {
     let is_over = deadly == Some(1.0);
     let player = scenario.player.as_mut();
     if let Some(weapon) = player.and_then(|player| player.value.weapons.first_mut()) {
-        let is_done = |caveat| caveat == PLAYER || is_over && caveat == WALL;
+        let is_done = |caveat| caveat == PLAYER || is_over && [WALL, PUSH].contains(&caveat);
         weapon.caveats.retain(|caveat| !is_done(*caveat));
     }
 }
@@ -135,7 +164,7 @@ fn hurts_player(bot: &Bot) -> bool {
 /// projectiles that hit a bot only with a switch (docs/porting-followup.md, C-029).
 pub(crate) fn explosion_losses(
     section: Option<&Section>,
-    is_invincible: bool,
+    shooter: Shooter,
 ) -> impl Iterator<Item = &'static str> {
     let profile = WEAPON.read(section);
     let number = |key| profile.number(key).unwrap_or_default();
@@ -143,7 +172,11 @@ pub(crate) fn explosion_losses(
     let explodes = profile.flag("Explosive") && number("Radius") > 0.0;
     let is_projectile = profile.text("Type").eq_ignore_ascii_case("Projectile");
     let hits = profile.flag("ExplodesOnContactWithEnemy");
-    let hurts_player = center.max(edge) * number("SelfDamageMultiplier") > 0.0 && !is_invincible;
+    let to_player = center.max(edge) * number("SelfDamageMultiplier");
+    let hurts_player = to_player > 0.0 && !shooter.is_invincible;
+    let factors = ["KnockbackFactor", "KnockbackFactorAir"].map(|key| profile.signed(key));
+    let by_damage = factors.map(|factor| to_player * factor * shooter.knockback);
+    let is_flat = FLAT_PUSHES.iter().any(|key| profile.signed(key) != 0.0);
     let varies = [center, edge] != [number("DamagePerShot"); 2];
     let losses = [
         (
@@ -152,6 +185,14 @@ pub(crate) fn explosion_losses(
         ),
         (is_projectile && !hits, backfire::WALL),
         (is_projectile && hurts_player, backfire::PLAYER),
+        (
+            is_projectile && (is_flat || by_damage != [0.0; 2]),
+            backfire::PUSH,
+        ),
+        (
+            is_projectile && hits && shooter.scores_hits,
+            backfire::EACH_BOT,
+        ),
         (
             is_projectile && hits && varies,
             "explosions do the same damage at any distance",
