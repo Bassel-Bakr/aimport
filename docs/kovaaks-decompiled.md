@@ -403,8 +403,10 @@ if pcVar16[0] != 0: score *= fVar27                     // scenario+0x1f8
   charged `ScoreLossPerMiss`, [3] earns `ScorePerHit`).
 - **Inferred**: `FUN_141387520(DAT_14532a740)` is the remaining-time getter, so `P[0x2c] * that` is the
   `ScorePerTimeRemaining` term (the explicit twin `FUN_14137d0b0(scenario, t)` multiplies by `scenario+0x15c`).
-- **Unresolved (post-multipliers)**: `pcVar16 = scenario+0x1f8` is the struct from ScenarioProfileNative's unknown
-  `+0x1c8` region. If byte `+0x01` is set the score is divided by `fVar1`, if byte `+0x00` is set multiplied by
+- **Confirmed (the last two factors)**: `pcVar16 = scenario+0x1f8` is the adaptive difficulty. Byte `+0x00` is
+  `IsTimeDilationActive` and byte `+0x01` `IsTargetSizeActive` (the setters of the properties, 0x1407cf610 and 0x1407f1680
+  in 3.9.10), `+0x20` is `TimeDilationBaseMultiplier` and `+0x24` `TargetSizeBaseMultiplier` (the offsets of the
+  properties). With `IsTargetSizeActive` the score is divided by `fVar1`, and with `IsTimeDilationActive` multiplied by
   `fVar27`. `fVar1 = (FUN_140eb4b90(param_3)+0x2fc ? *(float*)(lVar12+0x2f8) : *(float*)(pcVar16+0x24))`;
   `fVar27 = (lVar12+0x31c ? *(float*)(lVar12+0x318) : *(float*)(pcVar16+0x20))`. Names/semantics not identified
   (candidates: adaptive-difficulty target size/speed or custom challenge modifiers). This is the only consumer of

@@ -127,7 +127,7 @@
   {
     "switches": ["IsTimeDilationActive", "IsTargetSizeActive"],
     "idle": "it has no effect without IsTimeDilationActive or IsTargetSizeActive",
-    "reason": "adaptive difficulty is not converted yet",
+    "reason": "adaptive difficulty is not converted yet, and the score does not depend on the size or the speed that the targets had",
     "keys": [
       ["IsTimeDilationActive", "false"],
       ["IsTargetSizeActive", "false"],

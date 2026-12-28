@@ -4664,6 +4664,11 @@ statistics of a run have the mean factor. In 34 runs of "Avasive DomiSphere Slow
 3 of "Controlsphere Avasive Adapt" it is 0.649, and the rule gives 0.648. In the few runs with kills per second, the steps seem to be up to
 1.5 times larger if the player is much better than the target. Why is not known.
 
+**The score [read in the code]** (0x141297d80 of 3.9.16; docs/kovaaks-decompiled.md). At the end, it is
+divided by the factor for the size and multiplied by the one for the speed, if these are on. Aimbeast has nothing for a factor that
+only the run decides, so the report says that it is lost. All 8 installed scenarios start with a factor of 1, so there is no fixed one to
+convert.
+
 **Aimbeast [read in the code, not tried in the game]** (`AI_Spawner_Manager`). Nothing changes the size of a living target. But a
 target gets its profile when it appears, and with `Cycle Bot Profiles Only with Events?` only events choose the next one from the
 list of bots: `CYCLE BOTS` goes one place `FORWARD` or `BACK`, and from one end of the list to the other.
