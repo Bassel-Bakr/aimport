@@ -296,8 +296,14 @@ pub struct FileText {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FlightFuel {
-    /// Part of a run in which the first fuel has to last so that it hardly ever runs out.
-    pub most: f64,
+    /// Fuel in seconds of a jetpack that has just run dry.
+    pub dry: f64,
+    /// Time in seconds for which such a jetpack does nothing.
+    pub block: f64,
+    /// How many seconds of runs are played at least.
+    pub played: f64,
+    /// Number with which the random numbers of these runs begin.
+    pub seed: u64,
 }
 
 /// The numbers of `flight::glides`.

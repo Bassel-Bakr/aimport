@@ -5140,20 +5140,24 @@ that stands for endless jumps in the air has one speed for all (C-011). The repo
 
 **Fuel in KovaaKs [read]** (0x14106c440). Each second with the jetpack takes a second of fuel, of which there are
 `JetpackFullFuelTime` at first. Without the jetpack, `JetpackFuelIncPerSec` comes back each second, on the ground and with
-`JetpackFuelRegensInAir` also in the air. An empty jetpack stops for 0.25 s. So with r new fuel per second, it is on
-for r / (1 + r) of the time at most, which is half of the time in all installed scenarios where this matters.
+`JetpackFuelRegensInAir` also in the air. A jetpack that runs dry gets a fuel of -0.25 s, and a timer blocks it for 0.25 s
+**[read, 0x14106c6b3 and 0x14106c76a]**. It only works again with a fuel of 0 or more. So with r new fuel per second, the next moment in which it can
+work is 0.25 s later, or 0.25 / r s if r is less than 1, and with r = 1 it then runs dry at once as long as the bot holds the key. Only the time without
+the key gives it fuel that lasts. A key that is held for 65% of the time then has the jetpack on for about a third of it, not for r / (1 + r), which AimPort took until
+2026-12-28.
 
-**Conversion.** The jetpack of Aimbeast has no fuel. If the first fuel of a bot that nothing kills ends before half of the run is
-over, the chance of its jump key becomes r / (1 + r). Bots that die keep their chance, because they hardly live for the
-13 seconds and more that the first fuel lasts. That changed 21 scenarios. Mean heights over an endless life **[simulated]**:
+**Conversion.** The jetpack of Aimbeast has no fuel. So the fuel of a bot that nothing kills is played for runs with the time limit of the scenario, and the chance of its
+jump key becomes the share of a run in which its jetpack is on: about 0.38 to 0.40 instead of 0.65 in the Air Angelic and Air Voltaic scenarios (25 in all, r = 1). Bots that die keep their chance, because they
+hardly live for the 13 seconds and more that the first fuel lasts. `fuel/tests.rs` compares the shares with the rule of the game in short frames. Mean heights over an endless life
+**[simulated]** with the old share of a half:
 
-| Target | With endless fuel | Now | KovaaKs |
+| Target | With endless fuel | With a half | KovaaKs |
 |---|---|---|---|
 | VT AirStrafe Advanced | 906 cm | 374 cm | 288 cm |
 | AA4V OW | 561 cm | 217 cm | 204 cm |
 | Air Angelic 4 Voltaic | 556 cm | 217 cm | 200 cm |
 
-**Limits.** At the start of a run, the target is lower than in KovaaKs, where the jetpack still has all of its fuel. Fuel that only
+**Limits.** At the start of a run, the target is lower than in KovaaKs, where the jetpack still has all of its fuel, and later it is a bit higher. Fuel that only
 comes back on the ground is still taken as endless. Targets like those of 1w2ts Pasu Perfected rise higher the longer they live,
 while KovaaKs lets them sink after about 13 seconds.
 

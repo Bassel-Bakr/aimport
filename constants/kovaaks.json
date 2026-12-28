@@ -70,7 +70,10 @@
     "shortest_delay": 0.001
   },
   "flight_fuel": {
-    "most": 0.5
+    "dry": -0.25,
+    "block": 0.25,
+    "played": 100000.0,
+    "seed": 96
   },
   "flight_glides": {
     "first": 900.0,
