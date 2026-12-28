@@ -27,15 +27,30 @@ fn harms(profiles: &Profiles, name: &str) -> bool {
     })
 }
 
+/// Returns the weapon that one with these settings becomes in the sights, if that harms anybody. The game takes the
+/// whole text as a single name.
+fn in_sights<'s>(profiles: &Profiles, profile: &Settings<'s>) -> Option<&'s str> {
+    let name = Some(profile.text("ADSShoot"));
+    name.filter(|name| !name.is_empty() && harms(profiles, name))
+}
+
+/// Returns the names of the weapons that shoot with each shot of one with these settings, if they harm anybody.
+fn followers<'s>(profiles: &Profiles, profile: &Settings<'s>) -> Vec<&'s str> {
+    let names = split_names(profile.text("AlsoShoot")).into_iter();
+    names.filter(|name| harms(profiles, name)).collect()
+}
+
+/// Returns the weapon with a name, if the file has it.
+fn named<'a>(profiles: &Profiles<'a>, name: &str) -> Option<Settings<'a>> {
+    let section = profiles.section(&WEAPON, name)?;
+    Some(WEAPON.read(Some(section)))
+}
+
 /// Returns the weapon that one with these settings shoots in the sights, if its own projectiles vanish before
 /// they can hit anybody (docs/porting-followup.md, C-087).
 pub(crate) fn only_in_sights<'s>(profiles: &Profiles, profile: &Settings<'s>) -> Option<&'s str> {
-    let names = split_names(profile.text("ADSShoot"));
-    let name = names
-        .first()
-        .copied()
-        .filter(|name| harms(profiles, name))?;
-    let other = WEAPON.read(Some(profiles.section(&WEAPON, name)?));
+    let name = in_sights(profiles, profile)?;
+    let other = named(profiles, name)?;
     let is_only = profile.flag("CanAimDownSight") && vanishes(profile) && !vanishes(&other);
     is_only.then_some(name)
 }
@@ -46,21 +61,16 @@ pub(crate) fn second_weapons<'a>(
     profiles: &Profiles<'a>,
     profile: &Settings,
 ) -> (Vec<Settings<'a>>, bool) {
-    let read = |key: &str| {
-        let names = split_names(profile.text(key)).into_iter();
-        let names = names.filter(|name| harms(profiles, name));
-        let read = |name| {
-            profiles
-                .section(&WEAPON, name)
-                .map(|it| WEAPON.read(Some(it)))
-        };
-        names.map(read).collect::<Option<Vec<_>>>()
-    };
-    let together =
-        read("AlsoShoot").filter(|others| others.iter().all(|other| shoot_as_one(profile, other)));
-    let is_same = !profile.flag("CanAimDownSight")
-        || read("ADSShoot")
-            .is_some_and(|others| others.iter().all(|other| do_the_same(profile, other)));
+    let own = followers(profiles, profile);
+    let others = own.iter().map(|name| named(profiles, name));
+    let together = others
+        .collect::<Option<Vec<_>>>()
+        .filter(|others| others.iter().all(|other| shoot_as_one(profile, other)));
+    let sights = in_sights(profiles, profile).filter(|_| profile.flag("CanAimDownSight"));
+    let is_same = sights.is_none_or(|name| {
+        named(profiles, name)
+            .is_some_and(|other| followers(profiles, &other) == own && do_the_same(profile, &other))
+    });
     let is_lost = together.is_none() || !is_same;
     (together.unwrap_or_default(), is_lost)
 }
@@ -72,20 +82,19 @@ fn vanishes(profile: &Settings) -> bool {
     is_projectile(profile) && reach.is_some_and(|reach| reach < KOVAAKS.weapon_together.nearest)
 }
 
-/// Tells whether a second weapon hits the same as another one with each of its shots, so that both can become one.
+/// Tells whether a second weapon hits the same as another one with each of its shots, so that both can become one. It
+/// shoots whenever the first one does, whatever its own pause is (docs/porting-followup.md, C-087).
 fn shoot_as_one(first: &Settings, second: &Settings) -> bool {
-    let pause = |profile: &Settings| profile.number("TimeBetweenShots").unwrap_or_default();
-    let is_straight = |key| {
-        Growth::read(second.text(key)).last(pause(first), KOVAAKS.weapon_spread.played_frame) == 0.0
-    };
+    let pause = first.number("TimeBetweenShots").unwrap_or_default();
+    let is_straight =
+        |key| Growth::read(second.text(key)).last(pause, KOVAAKS.weapon_spread.played_frame) == 0.0;
     let are_plain = [first, second].into_iter().all(|profile| {
         !is_projectile(profile)
             && !profile.flag("Explosive")
             && profile.number("ShotsPerClick").unwrap_or(1.0) <= 1.0
             && falloff(profile).is_none()
     });
-    let is_ready = pause(second) <= pause(first);
-    are_plain && is_ready && ["SpreadSSH", "SpreadMSH"].into_iter().all(is_straight)
+    are_plain && ["SpreadSSH", "SpreadMSH"].into_iter().all(is_straight)
 }
 
 /// Tells whether the hits of a weapon do the same as those of another one, about as often.

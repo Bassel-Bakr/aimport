@@ -202,14 +202,15 @@ fn harmless_second_weapons_are_not_reported() {
         ("DamagePerShot=0\nExplosive=true\nDamageAtCenter=0", false),
     ] {
         let sections = with(PROFILES, "Gun", "AlsoShoot=Bow");
-        let bow = format!("[Weapon Profile]\nName=Bow\nTimeBetweenShots=9\n{settings}\n");
+        let bow = format!("[Weapon Profile]\nName=Bow\nShotsPerClick=2\n{settings}\n");
         let files = convert("", &format!("{sections}{bow}"));
         let found = reasons(&files, GUN).contains("the second weapon that shoots too");
         assert_eq!(found, harms, "{settings}");
     }
 }
 
-/// Two weapons that shoot straight at the same time become one with the damage of both. Others stay two.
+/// Two weapons that shoot straight at the same time become one with the damage of both, also if the second one has
+/// a longer pause (KovaaKs, 0x141091260). Others stay two.
 #[test]
 fn weapons_that_shoot_together_become_one() {
     let sections = with(
@@ -220,7 +221,7 @@ fn weapons_that_shoot_together_become_one() {
     for (settings, is_one) in [
         ("", true),
         ("HeadshotCapable=true\nHeadshotMultiplier=3", true),
-        ("TimeBetweenShots=0.2", false),
+        ("TimeBetweenShots=0.2", true),
         ("ShotsPerClick=2", false),
         ("Type=Projectile", false),
         ("Explosive=true", false),
@@ -275,6 +276,7 @@ fn equal_weapons_for_the_sights_are_not_reported() {
         ("TimeBetweenShots=0.1", true),
         ("DamagePerShot=2", true),
         ("ShotsPerClick=3", true),
+        ("AlsoShoot=Gun", true),
         ("FlatKnockbackVertical=100", true),
     ] {
         let bow = "[Weapon Profile]\nName=Bow\nType=Hitscan\n";

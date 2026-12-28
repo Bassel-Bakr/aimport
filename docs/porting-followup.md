@@ -4626,11 +4626,16 @@ PulseShot Valorant Adapt).
 **Second weapons.** A KovaaKs weapon can name another one that shoots with it (`AlsoShoot`), or in the sights (`ADSShoot`). An
 Aimbeast character has a single weapon, so there are three cases that become one:
 - *Both shoot straight at once* (1w1ts flick pressure Test). If both hit at once with one bullet and without spread, explosion or loss of
-  damage, and the second one is ready for each shot, their damage and pushes are added. A shot then counts as one hit, not two.
+  damage, their damage and pushes are added. A shot then counts as one hit, not two.
 - *Only the weapon in the sights does something* (Reflex Flick - Windowmaker). If the projectiles of the first one vanish
   within 1 m, the player gets the weapon for the sights, and does not have to aim down the sights for it.
 - *The weapon in the sights does the same* (Multi-FOV Warmup). With the same damage, bullets and pushes, and up to a fifth more
   or fewer shots, nothing is lost.
+
+**The game [read in 3.9.16].** Each shot shoots every weapon of `AlsoShoot` in the same call, whatever its own `TimeBetweenShots` is
+(0x141091260). `ADSShoot` is a single name. In the sights, the weapon becomes that one as a whole, also with the `AlsoShoot` of that one
+instead of its own (0x141090980, 0x141094140), and without such a weapon it stays as it is. None of 2,044 installed files has a second
+weapon with damage that has a longer pause than the first.
 
 Any other second weapon that hurts or pushes is still lost, and in the report. Of the installed scenarios, only Multi-FOV Warmup has
 one, for weapons that the player would have to choose first.
