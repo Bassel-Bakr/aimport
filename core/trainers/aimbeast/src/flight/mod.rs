@@ -1,6 +1,7 @@
 //! How bots fly up and down.
 
 pub(crate) mod floors;
+pub(crate) mod level;
 pub(crate) mod lost;
 pub(crate) mod read;
 #[cfg(test)]

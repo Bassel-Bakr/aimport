@@ -11,7 +11,7 @@ static SINKING: LazyLock<Flying> = LazyLock::new(|| {
     let rules = json!({
         "inputs": ["frame", "height", "floor.height", "ceiling.height", "lift", "asked", "up.mark", "down.mark"],
         "values": { "near": 100.0, "fast": 300.0 },
-        "state": { "place": 0.0, "speed": 0.0, "direction": 0.0 },
+        "state": { "place": 0.0, "speed": 0.0, "direction": 0.0, "drain": 0.0 },
         "tells": ["turned"],
         "rules": {
             "begin": ["speed = -fast"],
@@ -57,7 +57,7 @@ static HELD: LazyLock<Flying> = LazyLock::new(|| {
     let rules = json!({
         "inputs": ["frame", "height", "floor.height", "ceiling.height", "lift", "asked", "up.mark", "down.mark"],
         "values": { "gap": 2.0 },
-        "state": { "place": 0.0, "direction": 0.0 },
+        "state": { "place": 0.0, "direction": 0.0, "drain": 0.0 },
         "tells": ["turned"],
         "rules": {
             "begin": [],

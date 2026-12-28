@@ -843,7 +843,9 @@ impl<'a, R: Rule> Actor<'a, R> {
         let [speed, acceleration] = crouching.map_or([1.0; 2], |crouching| {
             [crouching.speed, crouching.acceleration]
         });
-        self.movement.speed = own.speed * speed * self.acts.pace.max(0.0);
+        let whole = own.speed * self.acts.speed(speed);
+        let wings = self.wings.as_ref();
+        self.movement.speed = wings.map_or(whole, |wings| wings.level(whole));
         self.movement.acceleration = own.acceleration * acceleration;
     }
 
@@ -1505,8 +1507,21 @@ impl<'a, R: Rule> Actor<'a, R> {
         wings.look(self.run.traveler.obstacles, middle);
         let flown = wings.step(middle.z, self.acts.lift, now, &mut self.chances.flight);
         perch.raised += flown.height - middle.z;
+        self.level();
         if flown.has_turned {
             self.acts.hear(Cue::Upright, now);
+        }
+    }
+
+    /// Takes the speed that its flight leaves it, and loses at once what it has too much.
+    fn level(&mut self) {
+        let last = self.movement.speed;
+        self.hurry();
+        let most = self.movement.speed;
+        let speed = &mut self.run.body.speed;
+        let length = speed[0].hypot(speed[1]);
+        if most != last && length > most {
+            *speed = speed.map(|part| part * most / length);
         }
     }
 

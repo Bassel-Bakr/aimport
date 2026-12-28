@@ -36,6 +36,7 @@ pub(crate) fn wings(bot: &Profile, hitbox: &Hitbox) -> Wings {
         ("alternates", flag("FlyAvoidRepeatingDodgeDirections")),
         ("is_forced", flag("FlyForcedUD?")),
         ("is_scaled", flag("FlySpeedScaledAccelerationDeceleration")),
+        ("normalizes", flag("FlyNormalizeMovementSpeed")),
         ("flies_fully", flag("ForceFullMovement?")),
         ("shortest", bot.number("MinimumDistanceThreshold")),
         ("pauses", flag("FlyPauseSwap")),

@@ -3769,7 +3769,8 @@ too, but they have no blinks, so nothing is lost there, and the report says why.
 
 **Aimbeast [read in the code].** The event `SPEED UP/DOWN` sets the speed of a bot to `MovementSpeed` times its power,
 drawn anew between both ends each time. It does not build up, and holds until the next event, the end of a stop, or the
-next spawn.
+next spawn. Crouching and standing up set the speed as well (offsets 102649 to 102805), so only the last one of both counts, and they are never
+multiplied.
 
 **KovaaKs [read in the code].** A bot has one highest speed, `MaxSpeed` of its character. Its dodge profiles have none, so
 a change of the profile cannot change the speed. A sprint can (C-047), but only again and again for some time.
@@ -4068,6 +4069,13 @@ that is higher than the way to the floor or the ceiling is around the middle of 
 
 **Older bots** only are too close to a floor or a ceiling if their look, which ends at a fixed point before version 1.9, meets it (offsets 52340, 53268, 53533 and
 54398). With the usual 50 cm, that is the same for all but tiny bots.
+
+**One speed for both [read in the code].** With `FlyNormalizeMovementSpeed` and the Fly System `V2 (LMP)`, `Update Movement Speed` (offsets 27 to 1739) sets
+the speed on the level to `sqrt(speed² - v²)`, or 0, where `v` is how fast the bot flies up or down now. It does so after each step of the flight
+(78559), and a bot that is faster then loses the rest at once. With accelerations by share, `v` is 0 as soon as the bot wants to go neither up nor down. 14 installed
+bots have the switch, 12 of them with this Fly System, such as DIAG (450 cm/s, of which 360 up and down leave 270). A run of a scenario plays that by
+the rules in `constants/aimbeast/flight.json`. KovaaKs has nothing like it, so a conversion gives the bot the mean of its level speeds over the
+times that it flies up, flies down and rests, without its accelerations, and says so. Until 0.1.0-beta.10, these bots had their whole speed on the level.
 
 **Conversion.** A bot that flies up and down always looks for walls. If walls at its sides should not count, their
 ranges are 0. Until 2026-12-22, 21 bots in 15 scenarios did not look at all.

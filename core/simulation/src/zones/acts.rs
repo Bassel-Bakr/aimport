@@ -157,6 +157,8 @@ pub struct Acts {
     all: [Option<Due>; MOST],
     /// Its speed as a multiple of its own.
     pub pace: f64,
+    /// Whether this has changed since it last crouched or stood up.
+    is_paced: bool,
     /// Its speeds up and down as multiples of its own.
     pub lift: f64,
 }
@@ -169,6 +171,7 @@ impl Acts {
         Self {
             all: from_fn(|number| acts.get(number).map(&mut begin)),
             pace: 1.0,
+            is_paced: false,
             lift: 1.0,
         }
     }
@@ -193,6 +196,7 @@ impl Acts {
         for due in all.filter(|due| now >= due.resumes) {
             due.resumes = f64::INFINITY;
             self.pace = 1.0;
+            self.is_paced = true;
         }
         let mut all = self.all.iter_mut().flatten();
         let due = all.find(|due| due.next <= now)?;
@@ -213,6 +217,7 @@ impl Acts {
         if let Done::Stop(time) = done {
             due.resumes = now + time;
         }
+        self.is_paced |= matches!(done, Done::Pace(_) | Done::Stop(_));
         self.change(done);
         Some(done)
     }
@@ -230,6 +235,17 @@ impl Acts {
     /// Gives the bot its own speed again.
     pub fn recover(&mut self) {
         self.pace = 1.0;
+        self.is_paced = false;
+    }
+
+    /// Returns its speed as a multiple of its own one, with that of the way in which it crouches or stands. The last change
+    /// of both counts (docs/porting-followup.md, C-066).
+    pub fn speed(&self, crouched: f64) -> f64 {
+        if self.is_paced {
+            self.pace.max(0.0)
+        } else {
+            crouched
+        }
     }
 }
 

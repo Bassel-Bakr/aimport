@@ -9,6 +9,7 @@ use crate::dash;
 use crate::file::files::{Files, Losses, Purpose};
 use crate::file::presets::BOT_RECORDS;
 use crate::file::schema::BOT;
+use crate::flight::level;
 use crate::movement::waiting::early_moves;
 use crate::reaction::slowing;
 use crate::read::movement;
@@ -161,6 +162,9 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
     let moves = movement::read(&profile, &hitbox, &mut movement, files, &mut caveats);
     if !moves.patterns.is_empty() {
         caveats.extend(profile.losses(MOVING_LOSSES));
+    }
+    if files.purpose != Purpose::Play {
+        caveats.extend(level::share(&profile, &moves.patterns, &mut movement));
     }
     let factors = SCORE_MULTIPLIERS.map(|key| profile.number(key));
     let health = profile.number("Health");

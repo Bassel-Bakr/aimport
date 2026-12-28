@@ -50,6 +50,15 @@ const SETTINGS: [&str; 32] = [
     "FlyDownDeceleration",
 ];
 
+/// The body of a bot that is a ball.
+const BALL: Hitbox = Hitbox {
+    shape: Shape::Sphere,
+    radius: 50.0,
+    height: 100.0,
+    head: None,
+    only_headshots: false,
+};
+
 /// How far a height may be from the table, which has a frame more or less for a time that ends between two of them.
 const CLOSE: f64 = 1.5;
 
@@ -124,6 +133,57 @@ fn bots_fly_like_in_the_game() {
             &expected,
         )
     });
+}
+
+/// With the switch, a bot keeps what the speed of its flight leaves of its whole speed: `sqrt(speed² - v²)`, or nothing, after each step
+/// (`Update Movement Speed` 27 to 1739). Without it, it always keeps all.
+#[test]
+fn flights_take_their_part_of_the_speed() {
+    let cases = [(true, false), (true, true), (false, false)];
+    for (normalizes, is_scaled) in cases {
+        let bot = [file(
+            &BOT,
+            vec![
+                ("GameVersion", number(2.2)),
+                ("DisableWallDetection?", Value::Bool(true)),
+                ("FlyNormalizeMovementSpeed", Value::Bool(normalizes)),
+                (
+                    "FlySpeedScaledAccelerationDeceleration",
+                    Value::Bool(is_scaled),
+                ),
+                ("FlyUpWeight", number(1.0)),
+                ("FlyDownWeight", number(0.0)),
+                ("FlyUpMinTime", number(5.0)),
+                ("FlyUpMaxTime", number(5.0)),
+                ("FlyUpSpeed", number(360.0)),
+                ("FlyUpAcceleration", number(500.0)),
+            ],
+        )];
+        let mut wings = with_files(&bot, |files| {
+            wings(&files.load(&BOT, &BOT_RECORDS, NAME), &BALL)
+        });
+        let mut dice = Dice(1);
+        wings.begin(0.0, &mut dice);
+        let (mut height, mut fastest) = (0.0, 0.0);
+        let count = (2.0 / frame()).round() as usize;
+        for number in 1..=count {
+            let next = wings.step(height, 1.0, number as f64 * frame(), &mut dice);
+            let flown = (next.height - height) / frame();
+            height = next.height;
+            fastest = f64::max(fastest, flown);
+            let expected = if normalizes {
+                f64::max(450.0 * 450.0 - flown * flown, 0.0).sqrt()
+            } else {
+                450.0
+            };
+            let found = wings.level(450.0);
+            assert!(
+                (found - expected).abs() < 1e-6,
+                "{number}: {found}, {expected}"
+            );
+        }
+        assert!((fastest - 360.0).abs() < 1e-6, "{fastest}");
+    }
 }
 
 /// A bot that does not look for floors and ceilings flies through them.

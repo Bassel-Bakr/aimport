@@ -2,7 +2,7 @@
   "early": 1e-6,
   "inputs": [
     "frame", "height", "floor.height", "ceiling.height", "lift", "asked",
-    "is_blind", "ignores_surfaces", "alternates", "is_forced", "is_scaled", "flies_fully", "shortest",
+    "is_blind", "ignores_surfaces", "alternates", "is_forced", "is_scaled", "normalizes", "flies_fully", "shortest",
     "pauses", "pause.min", "pause.max",
     "up.weight", "up.time.min", "up.time.max", "up.speed.min", "up.speed.max", "up.speed.varies", "up.speed.by_timer",
     "up.acceleration", "up.deceleration", "up.mark",
@@ -28,6 +28,7 @@
     "ceiling.way": 0.0,
     "direction": 0.0,
     "delay.start": 0.0,
+    "drain": 0.0,
     "down.share": 0.0,
     "down.speed": 0.0,
     "first_is_down": 0.0,
@@ -183,7 +184,14 @@
       "go find_aim",
       { "if": "aim != 0 or acceleration != 0", "then": [
         { "if": "is_scaled", "then": ["go change_speed"], "else": ["go change_share"] },
-        "go fly"
+        "go fly",
+        { "if": "normalizes", "then": ["go find_drain"] }
+      ] }
+    ],
+    "find_drain": [
+      "go find_aim",
+      { "if": "is_scaled", "then": ["drain = abs(speed)"], "else": [
+        "drain = either(aim != 0, abs(lift * acceleration * either(acceleration > 0, up.speed, down.speed)), 0)"
       ] }
     ],
     "change_speed": [

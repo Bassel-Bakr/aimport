@@ -38,6 +38,8 @@ pub struct Flying {
     place: usize,
     /// Where its direction is: above 0 for up, below for down, and 0 for a rest.
     direction: usize,
+    /// Where the part of its whole speed is that its flight takes.
+    drain: usize,
     /// How the rules tell that it has another direction.
     turned: usize,
 }
@@ -61,6 +63,7 @@ impl TryFrom<Program> for Flying {
             asked: program.place("asked")?,
             place: program.place("place")?,
             direction: program.place("direction")?,
+            drain: program.place("drain")?,
             turned: program.tell("turned")?,
             program,
         })
@@ -166,11 +169,24 @@ impl Wings {
         self.memory.get(self.flying.direction)
     }
 
+    /// Returns which part of a whole speed the flight leaves for the way to the sides, ahead and back.
+    pub fn level(&self, whole: f64) -> f64 {
+        level(whole, self.memory.get(self.flying.drain))
+    }
+
     /// Runs a rule.
     fn run(&mut self, rule: Rule, now: f64, dice: &mut Dice) {
         let program = &self.flying.program;
         program.run(rule, &mut self.memory, now, &mut || dice.roll());
     }
+}
+
+/// Returns how fast a bot is on the level if its whole speed is limited and it flies up or down this fast.
+pub fn level(whole: f64, flown: f64) -> f64 {
+    if flown == 0.0 {
+        return whole;
+    }
+    (whole * whole - flown * flown).max(0.0).sqrt()
 }
 
 #[cfg(test)]
