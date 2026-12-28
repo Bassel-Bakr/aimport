@@ -274,6 +274,7 @@ fn equal_weapons_for_the_sights_are_not_reported() {
     for (settings, is_lost) in [
         ("TimeBetweenShots=0.045", false),
         ("TimeBetweenShots=0.1", true),
+        ("DamagePerShot=0", true),
         ("DamagePerShot=2", true),
         ("ShotsPerClick=3", true),
         ("AlsoShoot=Gun", true),

@@ -27,11 +27,12 @@ fn harms(profiles: &Profiles, name: &str) -> bool {
     })
 }
 
-/// Returns the weapon that one with these settings becomes in the sights, if that harms anybody. The game takes the
-/// whole text as a single name.
-fn in_sights<'s>(profiles: &Profiles, profile: &Settings<'s>) -> Option<&'s str> {
-    let name = Some(profile.text("ADSShoot"));
-    name.filter(|name| !name.is_empty() && harms(profiles, name))
+/// Returns the weapon that one with these settings becomes in the sights. The game takes the whole text as a single
+/// name.
+fn in_sights<'s>(profile: &Settings<'s>) -> Option<&'s str> {
+    let is_used = profile.flag("CanAimDownSight");
+    let name = is_used.then(|| profile.text("ADSShoot"));
+    name.filter(|name| !name.is_empty())
 }
 
 /// Returns the names of the weapons that shoot with each shot of one with these settings, if they harm anybody.
@@ -49,9 +50,9 @@ fn named<'a>(profiles: &Profiles<'a>, name: &str) -> Option<Settings<'a>> {
 /// Returns the weapon that one with these settings shoots in the sights, if its own projectiles vanish before
 /// they can hit anybody (docs/porting-followup.md, C-087).
 pub(crate) fn only_in_sights<'s>(profiles: &Profiles, profile: &Settings<'s>) -> Option<&'s str> {
-    let name = in_sights(profiles, profile)?;
+    let name = in_sights(profile)?;
     let other = named(profiles, name)?;
-    let is_only = profile.flag("CanAimDownSight") && vanishes(profile) && !vanishes(&other);
+    let is_only = harms(profiles, name) && vanishes(profile) && !vanishes(&other);
     is_only.then_some(name)
 }
 
@@ -66,8 +67,7 @@ pub(crate) fn second_weapons<'a>(
     let together = others
         .collect::<Option<Vec<_>>>()
         .filter(|others| others.iter().all(|other| shoot_as_one(profile, other)));
-    let sights = in_sights(profiles, profile).filter(|_| profile.flag("CanAimDownSight"));
-    let is_same = sights.is_none_or(|name| {
+    let is_same = in_sights(profile).is_none_or(|name| {
         named(profiles, name)
             .is_some_and(|other| followers(profiles, &other) == own && do_the_same(profile, &other))
     });
