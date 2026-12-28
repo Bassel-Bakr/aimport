@@ -507,7 +507,7 @@ fn settings_without_equivalent_are_reported() {
         ("EndChallengeAfterDamage=100", "amount of damage"),
         ("ScoreLossPerDamageTaken=1", "take points away"),
         ("ScoreLossPerDeath=1", "take points away"),
-        ("ScoreLossPerMidairDirected=1", "take points away"),
+        ("ScoreLossPerMidairDirected=1", "direct hits"),
         ("ScoreLossPerAnyDirected=1", "take points away"),
         (
             "OvershotProtectionTimer=0",

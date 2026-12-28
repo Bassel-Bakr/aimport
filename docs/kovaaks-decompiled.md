@@ -378,7 +378,7 @@ base =  stat_0xa18 * P[0x10]        // ScorePerMidairDirect * midair count
         + stat_0xa30 * P[0x68]                          // reloads * ScoreLossPerReload (name inferred)
         + stat_0xa14 * P[0x24]                          // ScoreLossPerAnyDirected
         + DamageTaken(0xa24) * P[0x18]                  // ScoreLossPerDamageTaken
-        + stat_0xa18 * P[0x20]                          // ScoreLossPerMidairDirected
+        + stat_0xa18 * P[0x20]                          // ScoreLossPerMidairDirected, for the player's own hits
         + deaths(0x9cc) * P[0x1c] );                    // ScoreLossPerDeath
 
 if P[0x28] != 0: score *= (P[0x6c] ? sqrt(f2) : f2)     // ScoreMultAccuracy, MultSqrtAcc (f2 = 2nd FUN_142e9ca00)

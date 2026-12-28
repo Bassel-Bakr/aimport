@@ -36,7 +36,7 @@ pub(crate) fn points(top: &Settings, hit_damage: Option<HitDamage>) -> Points {
         per_damage: top.sourced_number("ScorePerDamage"),
         capped_damage: top.sourced(capped, &["EnableOverDamage"]),
         hit_damage,
-        per_midair_direct: top.sourced_number("ScorePerMidairDirect"),
+        per_midair_direct: per_midair_direct(top),
         per_any_direct: top.sourced_number("ScorePerAnyDirect"),
         per_second_left: per_second_left(top),
         per_distance: top.sourced_number("ScorePerDistance"),
@@ -44,6 +44,15 @@ pub(crate) fn points(top: &Settings, hit_damage: Option<HitDamage>) -> Points {
         strafes: strafes(top),
         ..Points::default()
     }
+}
+
+/// Reads the points for a direct hit in the air. The game takes the loss away for the same hits
+/// (docs/kovaaks-decompiled.md, section 8).
+fn per_midair_direct(top: &Settings) -> Sourced<f64> {
+    let loss = top.sourced_number("ScoreLossPerMidairDirected");
+    let mut points = top.sourced_number("ScorePerMidairDirect").with(&loss);
+    points.value -= loss.value;
+    points
 }
 
 /// Reads the points for the time left.
@@ -101,7 +110,7 @@ pub(crate) fn losses(top: &Settings, forgives: bool) -> Losses {
         per_miss: missed(top, top.sourced_number("ScoreLossPerMiss"), forgives),
         per_damage_taken: top.sourced_number("ScoreLossPerDamageTaken"),
         per_death: top.sourced_number("ScoreLossPerDeath"),
-        per_midair_direct_taken: top.sourced_number("ScoreLossPerMidairDirected"),
+        per_midair_direct_taken: Sourced::default(),
         per_any_direct_taken: top.sourced_number("ScoreLossPerAnyDirected"),
         per_reload: top.sourced_number("ScoreLossPerReload"),
         stops_at_zero: false,

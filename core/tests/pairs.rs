@@ -105,7 +105,6 @@ const CHANGES: &[(&str, Change)] = &[
     ("other losses", |s| {
         s.losses.per_damage_taken.value = 1.0;
         s.losses.per_death.value = 2.0;
-        s.losses.per_midair_direct_taken.value = 3.0;
         s.losses.per_any_direct_taken.value = 4.0;
         s.losses.per_reload.value = 5.0;
     }),
