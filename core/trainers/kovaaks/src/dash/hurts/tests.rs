@@ -41,3 +41,29 @@ fn reactions_without_a_delay_never_happen() {
         }
     });
 }
+
+/// The timer of the game that forgets the damage ignores a time of 0, so single hits add up however far apart they are
+/// (`FUN_1411f4840` in 3.9.10).
+#[test]
+fn damage_is_never_forgotten_without_a_time() {
+    let stream = Stream {
+        damage: 10.0,
+        interval: 1.0,
+    };
+    let chance = |reset| {
+        let ability = [
+            ("AIDamageReaction", "true"),
+            ("AIDamageReactionThreshold", "15"),
+            ("AIDamageReactionIgnoreChance", "0"),
+            ("AIDamageReactionMinDelay", "0.01"),
+            ("AIDamageReactionMaxDelay", "0.01"),
+            ("AIDamageReactionResetTimer", reset),
+            ("AbilityDuration", "0.1"),
+            ("MaxCharges", "1"),
+            ("ChargeTimer", "0.1"),
+        ];
+        super::chance(&DASH.settings(ability.into_iter()), stream)
+    };
+    assert_eq!(chance("0.5"), 0.0);
+    assert!((chance("0") - 0.5).abs() < 0.01);
+}

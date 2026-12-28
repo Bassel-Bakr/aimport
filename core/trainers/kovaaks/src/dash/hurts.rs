@@ -20,7 +20,7 @@ use support::settings::Settings;
 struct Reaction {
     /// Damage that it needs.
     threshold: f64,
-    /// Time after the last hit at which the damage is forgotten.
+    /// Time after the last hit at which the damage is forgotten, which is never if it is infinite.
     memory: f64,
     /// Chance that the bot does not react.
     ignored: f64,
@@ -39,9 +39,13 @@ struct Reaction {
 /// Returns the chance for each hit with which a bot dashes as often as in the game, while the player shoots all the time.
 pub(crate) fn chance(ability: &Settings, stream: Stream) -> f64 {
     let number = |key| ability.number(key).unwrap_or_default();
+    let reset = ability.number("AIDamageReactionResetTimer");
     let reaction = Reaction {
         threshold: number("AIDamageReactionThreshold"),
-        memory: number("AIDamageReactionResetTimer"),
+        memory: match reset {
+            Some(time) if time <= 0.0 => f64::INFINITY,
+            _ => reset.unwrap_or_default(),
+        },
         ignored: number("AIDamageReactionIgnoreChance"),
         delay: reaction_delay(ability),
         rest: number("DelayAfterUse"),

@@ -2755,7 +2755,7 @@ Nothing of it was tried in the game.
 
 **KovaaKs [run]** (`FUN_1411cd490`, `FUN_1411f4840`, `core/tests/recorded/c046_reactions.tsv`, the same in 3.9.10 and 3.9.16). With
 `AIDamageReaction`, hits make a bot use an ability:
-- The damage of the hits adds up. `AIDamageReactionResetTimer` after the last hit, it is forgotten.
+- The damage of the hits adds up. `AIDamageReactionResetTimer` after the last hit, it is forgotten. With 0, it is never forgotten [read].
 - When it reaches `AIDamageReactionThreshold`, it begins anew, and with `AIDamageReactionIgnoreChance` nothing else happens.
 - Otherwise the ability comes after a random time from `AIDamageReactionMinDelay` to `AIDamageReactionMaxDelay`. The next reaction starts
   that time again. So a bot with a low threshold only dashes in a pause of the hits that is longer than the delay.
