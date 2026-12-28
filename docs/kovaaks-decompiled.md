@@ -408,9 +408,9 @@ if pcVar16[0] != 0: score *= fVar27                     // scenario+0x1f8
   in 3.9.10), `+0x20` is `TimeDilationBaseMultiplier` and `+0x24` `TargetSizeBaseMultiplier` (the offsets of the
   properties). With `IsTargetSizeActive` the score is divided by `fVar1`, and with `IsTimeDilationActive` multiplied by
   `fVar27`. `fVar1 = (FUN_140eb4b90(param_3)+0x2fc ? *(float*)(lVar12+0x2f8) : *(float*)(pcVar16+0x24))`;
-  `fVar27 = (lVar12+0x31c ? *(float*)(lVar12+0x318) : *(float*)(pcVar16+0x20))`. Names/semantics not identified
-  (candidates: adaptive-difficulty target size/speed or custom challenge modifiers). This is the only consumer of
-  `scenario+0x1f8` found this pass.
+  `fVar27 = (lVar12+0x31c ? *(float*)(lVar12+0x318) : *(float*)(pcVar16+0x20))`: a value of the run if there is one,
+  else the base value. That the value of the run is the mean is [inferred] from the statistics (docs/porting-followup.md,
+  C-086).
 - `ScoreToWin` (`scenario+0x130`) has only the getter (`0x1415ae0a0` → `FUN_141468b20`; no static
   callers — called through the UFunction table). No comparison of the calculated score against `ScoreToWin` was
   located, and recorded runs of 820 scenarios have more points, so it does not end a run [confirmed].

@@ -3583,9 +3583,6 @@ Controlsphere NeverMiss and SHIM 1wall6targets TE NeverMiss Level 4. In e1se Bar
   the run.
 - In Midair Mix, the rocket explodes near the player who can walk, with less damage at its edge. That stays lost: there is
   nothing in Aimbeast that hurts the player for it.
-- In 1w2ts NeverMiss, nothing can kill the player, so only the damage to other bots is lost.
-- In 1 wall no bitches, bullets without a flight explode, with 0.001 damage to every bot within 100 m. That stays lost
-  too. Nothing of this was tried in the game.
 - The explosion also pushes the player who shot [read in the code of 3.9.16]: by the flat push of the weapon (0x141063300), and by
   its damage to the player × `KnockbackFactor` (`KnockbackFactorAir` in the air) × `DamageKnockbackFactor` of the player (0x141063480). A splash of Aimbeast
   only looks for bots. So the report says that the push is lost, unless the first miss ends the run. Of the installed
@@ -3593,6 +3590,9 @@ Controlsphere NeverMiss and SHIM 1wall6targets TE NeverMiss Level 4. In e1se Bar
 - An explosion that hurts bots counts as one hit, however many they are (0x14108aca0). In
   Aimbeast, each bot that a splash hurts is a hit (`AB_Projectile` 5214, `AB_C_Trainer` 34408). The report says so if hits or misses change the
   score. No installed scenario has that with explosions at bots.
+- In 1w2ts NeverMiss, nothing can kill the player, so only the damage to other bots is lost.
+- In 1 wall no bitches, bullets without a flight explode, with 0.001 damage to every bot within 100 m. That stays lost
+  too. Nothing of this was tried in the game.
 
 ## C-058: Details of weapons
 
