@@ -56,6 +56,7 @@ pub(crate) fn write(
             slowdown_loss(&weapon.value, bots, only_headshots),
             refill_loss(&weapon.value, bots, only_headshots),
             aiming_loss(&weapon.value),
+            wall_loss(&weapon.value),
         ];
         let reasons: Vec<_> = losses.into_iter().flatten().collect();
         report.add_value(weapon, Some(show(&WEAPON, &name)), &reasons);
@@ -227,6 +228,13 @@ fn aiming_loss(weapon: &Weapon) -> Option<&'static str> {
     let has_places = weapon.aiming.places.iter().any(|place| place.size() > 0.0);
     let is_lost = has_places || weapon.aiming.pattern.is_some();
     is_lost.then_some("recoil patterns and places of bullets are not converted yet")
+}
+
+/// Says that a projectile with an explosion also explodes at walls (docs/porting-followup.md, C-029).
+fn wall_loss(weapon: &Weapon) -> Option<&'static str> {
+    let bullet = weapon.projectile?;
+    let explodes = bullet.explosion_radius > 0.0;
+    explodes.then_some("shots that miss explode at walls too, where they can hurt bots nearby")
 }
 
 /// Writes a number without a fraction.

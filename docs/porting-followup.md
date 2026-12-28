@@ -1629,8 +1629,9 @@ much.
 - A direction with the weight 0 can still be taken by a forced bot (C-101).
 
 **Not covered.** The spawner, the controller of the bots and the blocks of maps are not exported. A
-projectile vanishes without an explosion at anything without the tag `PROJECTILE_BLOCK`, and whether
-walls have it is not known **[unresolved]**. Walking, traces, the jump of the engine and the order within
+projectile vanishes without an explosion at anything without the tag `PROJECTILE_BLOCK`. Of all 1273 assets that were
+unpacked, only the trainer, the bots and the projectile itself have this name, and no block does [read in the files], so a projectile that
+hits a wall is a miss without a splash (C-057). Walking, traces, the jump of the engine and the order within
 a frame are machine code.
 
 ## C-029: Explosions of projectiles
@@ -1665,7 +1666,8 @@ of its room, which was below 0.
 
 **Why.** The level has an actor with the tag `M_E_GRID` (mesh `SM_M_E_Grid`, flat, 250 m to each side).
 Loading a scenario only hides it, and nothing in `Main_GI.txt` (L1897-1909) turns its collision off
-**[confirmed]**. So it probably lies at 0 and stops shots **[inferred]**. None of 40 maps made in
+**[confirmed]**. It lies at 0, 0, 0 of the level `Menu` without a scale or a turn, and its collision is only for traces (`QueryOnly`). Its
+answer to the channel `Projectile` is to block, and only dead bodies pass, so it stops shots **[confirmed in the file of the level]**. None of 40 maps made in
 Aimbeast has a block or a spawn point below 0.
 
 **Conversion.** The whole map goes up by whole centimetres until no body at its spawn point and no block
@@ -3554,8 +3556,9 @@ first miss ends the run. In e1se Bardpill, four misses do. In VT 1w4ts Novice S5
 - The splash of a shot of the player only looks for bots (`AB_Projectile`, 4294-5770), so an explosion never hurts the
   player.
 - A shot that touches something that lets no projectile through (the tag that `AllowedTags` names) counts as a miss and
-  then has its splash (5771-5811). Anything else destroys it first (7158-7258), and only the miss counts. Whether
-  blocks of a map have the tag is not known [unresolved], so the report says that nothing explodes at a wall.
+  then has its splash (5771-5811). Anything else destroys it first (7158-7258), and only the miss counts. No block of a
+  map has the tag [read in the files] (C-028), so nothing explodes at a wall, and the report says so. Launchers from Aimbeast explode at walls
+  in KovaaKs, which the report says too. No installed scenario has one.
 - Shots without a flight have no splash.
 - `EndGameOnMiss?` ends the run once there are `EndGameOnMissCount` misses, and an event takes points away for each
   miss (C-028).
