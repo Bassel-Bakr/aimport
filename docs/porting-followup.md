@@ -604,7 +604,8 @@ set without any effect in 47.
 
 **Slower after jumps [read in the code].** With `JumpSpeedPenaltyDuration` (+0x7b8) and `JumpSpeedPenaltyPercent` (+0x7bc) above 0, the speed is multiplied
 by `1 - min(1, JumpSpeedPenaltyPercent)` for that time, each time that a fall begins or ends (`FUN_14106fd70` of 3.9.16). Only two installed scenarios have
-both: "MSS Raspberry v2" and "VSFSI Raspberry 85%". AimPort does not convert that yet.
+both: "MSS Raspberry v2" and "VSFSI Raspberry 85%". That the function at +0x568 of the movement component tells whether the character falls is inferred. AimPort
+does not convert or play that yet, and the report says so.
 
 **Unresolved.** The names of other factors of the speed, which are the same in every direction except
 for that of a sprint (+0xd8c, with a switch for each direction at +0xd90 to +0xd93). Nothing was measured in the running games.

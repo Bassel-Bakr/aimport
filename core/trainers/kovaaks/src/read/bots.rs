@@ -14,7 +14,7 @@ use crate::file::profiles::Profiles;
 use crate::flight::{boosts, fuel};
 use crate::movement::patterns::{pattern, vertical_caveat};
 use crate::movement::read::{air_jump_caveat, jetpack_caveats};
-use crate::movement::{cooldowns, patterns, read as movements};
+use crate::movement::{cooldowns, patterns, penalty, read as movements};
 use crate::reaction::{pushes, read as reactions};
 use crate::read::{abilities, characters, player};
 use crate::session::read as sessions;
@@ -138,6 +138,7 @@ fn bot(
     let heals = !invincible.value && heals(&body.value) && shoots(profiles, profile, &body.value);
     let caveats = jetpack_caveats(&bot, &body.value)
         .chain(air_jump_caveat(&bot, &body.value))
+        .chain(penalty::caveat(&bot, &body.value))
         .chain(shared);
     let boost = bot.boost.as_ref().map(|it| &it.sources);
     let dash = bot.dash.as_ref().map(|it| &it.sources);
