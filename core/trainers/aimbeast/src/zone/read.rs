@@ -1,5 +1,6 @@
 //! Reads the launch pads and teleporters of a map.
 
+use crate::AIMBEAST;
 use crate::common::blocks::Kind;
 use crate::common::places::{find_tag, placement};
 use crate::file::files::Profile;
@@ -8,7 +9,7 @@ use crate::zone::things::{EXIT, PAD, PAD_FIELDS, PADS, PORTAL, PORTAL_FIELDS, PO
 use contracts::scenario::map::{Effect, Launch, Passage, Zone};
 use contracts::scenario::profiles::Range;
 use geometry::mesh::Placement;
-use geometry::space::Rotation;
+use geometry::space::{Point, Rotation};
 
 /// Reason for things that look different.
 const VISIBLE: &str = "launch pads and teleporters that can be seen are invisible";
@@ -86,7 +87,10 @@ pub(crate) fn read(profile: &Profile) -> (Vec<Zone>, Vec<&'static str>) {
     let mut caveats = Vec::new();
     let pads = Thing::all(profile, PADS.name, PAD_FIELDS[0]);
     let portals = Thing::all(profile, PORTALS.name, PORTAL_FIELDS[0]);
-    let mut zones: Vec<_> = pads.iter().map(|pad| launch(pad, &mut caveats)).collect();
+    let version = AIMBEAST.zone_read.turned_angles as f32;
+    let is_turned = profile.number("GameVersion") as f32 >= version;
+    let zones = pads.iter().map(|pad| launch(pad, is_turned, &mut caveats));
+    let mut zones: Vec<_> = zones.collect();
     let ways = portals.iter().zip(1..);
     zones.extend(ways.filter_map(|(portal, id)| passage(portal, id, &portals, &mut caveats)));
     let is_visible = |thing: &Thing, name| thing.is_on(name);
@@ -96,18 +100,34 @@ pub(crate) fn read(profile: &Profile) -> (Vec<Zone>, Vec<&'static str>) {
     (zones, caveats)
 }
 
-/// Reads a launch pad.
-fn launch(pad: &Thing, caveats: &mut Vec<&'static str>) -> Zone {
+/// Returns the speed of a throw before the pad and its direction turn it. Its angles turn that in newer maps
+/// and add a speed to the sides in older ones.
+fn throw(height: f64, [x, y]: [f64; 2], is_turned: bool) -> Point {
+    if is_turned {
+        let [_, _, up] = Rotation::from_degrees(y, x, 0.0).axes();
+        up * height
+    } else {
+        let aside = AIMBEAST.zone_read.angle_speed;
+        Point::new(-x * aside, y * aside, height)
+    }
+}
+
+/// Reads a launch pad, whose angles turn its throw or not.
+fn launch(pad: &Thing, is_turned: bool, caveats: &mut Vec<&'static str>) -> Zone {
     let numbers: [f64; 9] = std::array::from_fn(|index| pad.number(PAD_FIELDS[index + 2]));
     let [low, high, x, most_x, y, most_y, roll, pitch, yaw] = numbers;
-    let is_random = (x, y) != (0.0, 0.0) || most_x.max(x) != x || most_y.max(y) != y;
+    let high = high.max(low);
+    let angles = [(x + most_x) / 2.0, (y + most_y) / 2.0];
+    let bends = !is_turned && angles != [0.0; 2] && low != high;
+    let is_random = x != most_x || y != most_y || bends;
     if is_random && !caveats.contains(&RANDOM) {
         caveats.push(RANDOM);
     }
-    let [_, _, up] = Rotation::from_degrees(roll, pitch, yaw).axes();
+    let direction = Rotation::from_degrees(roll, pitch, yaw);
+    let speeds = [low, (low + high) / 2.0, high].map(|height| throw(height, angles, is_turned));
     let effect = Effect::Launch(Launch {
-        way: pad.place.rotation.apply(up),
-        speed: Range::new(low, high.max(low)),
+        way: pad.place.rotation.apply(direction.apply(speeds[1].unit())),
+        speed: Range::new(speeds[0].length(), speeds[2].length()),
     });
     pad.zone(PAD, effect)
 }

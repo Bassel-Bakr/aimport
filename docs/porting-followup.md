@@ -2578,6 +2578,10 @@ in, 3.3 cm earlier on average.
 - A launch pad gives a fixed speed: the up direction, turned by `DirectionX` (roll), `DirectionY` (pitch) and
   `DirectionZ` (yaw), and then like the pad, times a random number from `MinHeight` to `MaxHeight`. These are
   cm/s, not heights. It replaces the whole speed.
+- The two angles between `MinAngleX` and `MaxAngleX` and between `MinAngleY` and `MaxAngleY` are random too **[read in the code]**
+  (`LaunchPad` 1125-2193, `Main_GI` 61210-61266). In maps of version 1.9 or later, they turn the throw first: X is a pitch, and Y a roll. In older
+  ones, they add a speed instead, before the direction and the pad turn it: 15 cm/s for each degree of Y to the right, and of X back. AimPort takes
+  the middle of both, and the report says so if they are random.
 - A teleporter moves the middle of the body to the way out of another one. That is 40 cm + 10 cm times the scale
   ahead of its place, and 100 cm times the scale - 30 cm above it. `OutIDs` has the numbers of the other ones,
   which are counted from 1. With `ResetVelocity`, the body goes on with 25 cm/s.

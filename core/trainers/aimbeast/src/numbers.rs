@@ -183,6 +183,8 @@ pub struct All {
     pub write_map: WriteMap,
     /// Those of `zone::parts`.
     pub zone_parts: ZoneParts,
+    /// Those of `zone::read`.
+    pub zone_read: ZoneRead,
     /// Those of `zone::things`.
     pub zone_things: ZoneThings,
     /// Those of `zone::users`.
@@ -1280,6 +1282,16 @@ pub struct ZoneParts {
     /// Share of the radius of a body by which the parts of a zone end before their neighbours begin. Then a
     /// body always touches one of them, and seldom another one.
     pub apart: f64,
+}
+
+/// The numbers of `zone::read`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZoneRead {
+    /// First version of maps in which the random angles of launch pads turn the throw.
+    pub turned_angles: f64,
+    /// Speed in cm/s to the side for each degree of these angles in older maps.
+    pub angle_speed: f64,
 }
 
 /// The numbers of `zone::things`.

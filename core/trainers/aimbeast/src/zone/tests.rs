@@ -1,13 +1,16 @@
 //! Compares launch pads and teleporters of maps with recordings of the game.
 
 use crate::AIMBEAST;
+use crate::common::places::structs;
 use crate::file::files::Profile;
+use crate::file::format::{TagValue, Value};
 use crate::file::parts::NamedValue;
 use crate::file::schema::{BOT, Class, MAP};
 use crate::read::map;
 use crate::recorded::{NAME, file, read_weapon, scenario, with_files};
 use crate::write;
 use crate::zone::samples;
+use crate::zone::things::{PAD, PADS, pad};
 use contracts::Effort;
 use contracts::report::Report;
 use contracts::scenario::map::{Area, Effect, Harm, Map, Passage, Spawn, SpawnGroup, Zone};
@@ -41,6 +44,44 @@ fn rotation(row: &Row, [pitch, yaw, roll]: [&str; 3]) -> Rotation {
 /// Reads a point from three columns.
 fn point(row: &Row, columns: [&str; 3]) -> Point {
     Point::from(columns.map(|column| row.number(column)))
+}
+
+/// The angles of a launch pad turn its throw since version 1.9 and add a speed of 15 cm/s per degree to its sides before
+/// (`LaunchPad`, 1125-2193). The expected speeds follow from these instructions: up, turned by the angles, their direction and the pad.
+#[test]
+fn launch_pads_have_angles() {
+    let angles = |ends: [f64; 4], version: f32| {
+        let block = PAD.fill(
+            Point::default(),
+            Rotation::default(),
+            Point::new(1.0, 1.0, 1.0),
+        );
+        let mut fields = pad(&block, 1000.0, [0.0, 0.0, 90.0]);
+        for (field, end) in fields[4..8].iter_mut().zip(ends) {
+            field.value = TagValue::Float(end as f32);
+        }
+        let list = structs(&PADS, vec![fields]);
+        let map = file(&MAP, vec![("GameVersion", Value::Float(version)), list]);
+        let read = with_files(&[map], |files| map::read(NAME, files));
+        let mut read = read.convert(&[], false);
+        let is_random = read
+            .caveats
+            .iter()
+            .any(|it| it.contains("random direction"));
+        let zone = read.value.zones.remove(0);
+        let speed = zone.effect.speed(Point::default(), 0.0);
+        (speed.expect("it throws").axes().map(f64::round), is_random)
+    };
+    for (ends, version, expected) in [
+        ([10.0, 10.0, 0.0, 0.0], 1.8, ([0.0, -150.0, 1000.0], false)),
+        ([0.0, 0.0, 10.0, 10.0], 1.8, ([-150.0, 0.0, 1000.0], false)),
+        ([0.0, 20.0, 0.0, 0.0], 1.8, ([0.0, -150.0, 1000.0], true)),
+        ([30.0, 30.0, 0.0, 0.0], 1.9, ([0.0, -500.0, 866.0], false)),
+        ([0.0, 0.0, 30.0, 30.0], 1.9, ([-500.0, 0.0, 866.0], false)),
+        ([-30.0, 30.0, 0.0, 0.0], 1.9, ([0.0, 0.0, 1000.0], true)),
+    ] {
+        assert_eq!(angles(ends, version), expected, "{ends:?} {version}");
+    }
 }
 
 /// A launch pad gives the same speed.

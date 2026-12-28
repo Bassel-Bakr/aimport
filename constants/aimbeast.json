@@ -463,6 +463,10 @@
     "growth": 1.05,
     "apart": 0.7
   },
+  "zone_read": {
+    "turned_angles": 1.9,
+    "angle_speed": 15.0
+  },
   "zone_things": {
     "pad_middle": 10.0
   },
