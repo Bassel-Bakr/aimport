@@ -490,6 +490,12 @@ Record-count variants (all are order-preserving subsequences of the 81-row canon
 | 67 | 20 (12 4.26.1, 8 4.27.2) | mixed | `CustomSpawnDelayMax`, `Enable Spawn Bots Threshold?`, `Spawn Bots Threshold`, `SpawnOverlapProtectionDurationType`, `SpawnOverlapProtectionShape`, `SpawnOverlapProtectionBoxScale`, `SpawnOverlapProtectionRefreshBeforeSpawning?`, `DivideByLifetime(ScorePerKill)`, `RandomizeInitialPlayerSpawnPoint`, `DistanceTraveledLimit`, `Enable Events?`, `Events Amount`, `Events`, `Cycle Bot Profiles Only with Events?` |
 | 64 | 1 (`GOOBS GRIDSHOT.scen`) | 4.26.1 | as 67 plus `SkipFirstSpawnDelay?`, `DisableThirdPerson?`, `OnPlayerDeath` |
 
+Newer versions of the game write more records, which these 43 files do not have yet: 2.1 `ScorePenaltyPerWeaponReload`, a Float
+behind `ScorePerHeadshot`, and 2.2 seven Floats. `StrafeMovementSpeedThreshold` is behind `ScoringSystem`, and
+`MP_MinValidStrafeTime`, `MP_ValidStrafeTimeLimit`, `MP_MaxTimeWithStrafeTimeBelowMinTime`, `MP_InvalidDirectionMaxTime`,
+`MP_PointsPenalty` and `MP_PointsPenaltyInterval` are in this order right before `GameVersion`. The 24 installed files of version
+2.2 (2026-12-28) all have the values of the class, which docs/aimbeast-decompiled-gaps.md, section 2.7, lists.
+
 Counting the lowercase-`with` and capital-`With` 81-record files separately gives 7 distinct
 ordered name lists (schemas) across these 6 record counts.
 

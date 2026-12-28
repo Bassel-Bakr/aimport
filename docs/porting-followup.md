@@ -2839,7 +2839,9 @@ adds 20 points for each second in which the level speed of the player is at leas
 `DistanceTraveledLimit` if that is above 0. MOVEMENT BASED (L/R) or (F/B) checks every `MB_CheckInterval` and adds
 `MB_BonusPoints` times the factor of the first range whose end the time of the current strafe has not passed, while
 that time is between `MB_MinValidTime` and `MB_ValidTimeLimit`. The time starts anew when the player is slower than its
-walk speed.
+walk speed. Since version 2.2 [read in the code], `StrafeMovementSpeedThreshold` is the share of the walk speed that it needs for both. It was
+always 0.9999 before, and is so in a file without it. MOVEMENT PENALTY (L/R) is new in 2.2 too: it takes `MP_PointsPenalty` points every
+`MP_PointsPenaltyInterval` while the player strafes too long, too briefly or in another direction (docs/aimbeast-semantics.md).
 
 **Conversion.** Points for distance become DISTANCE TRAVELED. At full speed v, the player gets `ScorePerDistance` times v
 points in a second in KovaaKs and 20 in Aimbeast, so all other points get the factor 20 / (`ScorePerDistance` × v), and
@@ -2858,7 +2860,8 @@ between the ends of two ranges has other points. Their time only counts at full 
 slows down, their points have no limit, and they also count while no bot is alive. Points of a strafe never shrink
 while it lasts. A condition for the distance is not converted. Nothing of it was tried in the game.
 
-**Left.** The Aimbeast reader does not read its scoring systems into the neutral scenario yet.
+**Left.** The Aimbeast reader does not read its scoring systems into the neutral scenario yet. The report names the system and each of its
+settings that differs from a new scenario, also those of version 2.2. New files leave these out, so the game uses its usual values.
 
 ## C-051: Paths along waypoints
 

@@ -85,7 +85,8 @@ copies the scoring fields from the Scenario SGO (T_HUD:161-165) and starts scori
 
 | Property | Type | Semantics | Evidence |
 |---|---|---|---|
-| `ScoringSystem` | Str | `"NORMAL"`, `"DISTANCE TRAVELED"`, `"MOVEMENT BASED (L/R)"`, `"MOVEMENT BASED (F/B)"`, `"CONDITIONAL (AIMER7)"`. Only these exact (case-insensitive `StriStri`) strings trigger the extra behaviours below; anything else behaves as `NORMAL` (CurrentScore + ExtraScore). | [code] T_HUD:803, 1320-1331 |
+| `ScoringSystem` | Str | `"NORMAL"`, `"DISTANCE TRAVELED"`, `"MOVEMENT BASED (L/R)"`, `"MOVEMENT BASED (F/B)"`, `"CONDITIONAL (AIMER7)"`, and since version 2.2 `"MOVEMENT PENALTY (L/R)"`. Only these exact (case-insensitive `StriStri`) strings trigger the extra behaviours below; anything else behaves as `NORMAL` (CurrentScore + ExtraScore). | [code] T_HUD:803, 1320-1331 |
+| `StrafeMovementSpeedThreshold` | Float | The share of `MaxWalkSpeed` that the level speed of the player must reach. Below it, the time of the current strafe is 0 and `DistanceTraveled` does not grow. So it matters for all systems but `NORMAL` and `CONDITIONAL (AIMER7)`. New in version 2.2; before, it was always 0.9999, which is also the value of a file without it. | [code] `AB_C_Trainer` ubergraph 10385, 43802-43981 |
 | `ScorePerKill` | Float | `UpdateScoreKill(KilledBotTimeAlive, Multiplier)`: `add = round(ScorePerKill * Multiplier / (DivideByLifetime(ScorePerKill) ? KilledBotTimeAlive : 1))`; `CurrentScore += add` (T_HUD:514-520 off. 14722-14952). Then KillLimit check. | [code] |
 | `DivideByLifetime(ScorePerKill)` | Bool | Denominator switch in the kill score formula above. | [code] T_HUD:517 |
 | `ScorePerBodyHit` | Float | `UpdateScoreBody(Multiplier)`: `CurrentScore += round(ScorePerBodyHit * Multiplier)` (T_HUD:1470-1474). | [code] |
@@ -101,6 +102,10 @@ copies the scoring fields from the Scenario SGO (T_HUD:161-165) and starts scori
 | `CS_BotLeftMov`, `CS_BotRightMov`, `CS_BotForwardMov`, `CS_BotForwardLeftMov`, `CS_BotForwardRightMov`, `CS_BotBackMov`, `CS_BotBackLeftMov`, `CS_BotBackRightMov` | Str | `CONDITIONAL (AIMER7)`: per-position requirement on the bot's movement direction relative to the player, values `LEFT`, `RIGHT`, `ANY IS VALID` (and `NONE` as "no movement" in the player state machine). Timer checks `CurrentConditionalMovement != "NONE"` and `CurrentPlayerMovement != "NONE"`; `"ANY IS VALID"` always scores, otherwise requires `CurrentPlayerMovement == CurrentConditionalMovement` (case-sensitive `StrStr` compare); success adds `trunc(CS_BonusPoints)` to `ExtraScore` per tick (T_HUD:1343-1359). Exact mapping of each `CS_Bot*Mov` to the position sector is not traced. | [code] partial; **[infer]** sector mapping |
 | `CS_BonusPoints` | Float | Points per successful conditional check tick. | [code] T_HUD:1350-1353 |
 | `CS_CheckInterval` | Float (s) | Repeating timer interval for conditional checks (`CMCheckInterval`). | [code] T_HUD:1330-1335 |
+| `MP_MinValidStrafeTime`, `MP_ValidStrafeTimeLimit` | Float (s), Float (s) | `MOVEMENT PENALTY (L/R)`, new in version 2.2: a strafe is right while `MP_MinValidStrafeTime < MovementTime < MP_ValidStrafeTimeLimit`. At or over the limit, the penalty starts at once. | [code] `T_HUD` ubergraph 48615-48815, 49612 |
+| `MP_MaxTimeWithStrafeTimeBelowMinTime` | Float (s) | The penalty starts when no strafe has been longer than `MP_MinValidStrafeTime` for more than this time. | [code] `T_HUD` ubergraph 49627-49835 |
+| `MP_InvalidDirectionMaxTime` | Float (s) | The penalty starts when the player holds anything but only left or only right for more than this time during a strafe that is long enough. Ahead or back together with a side counts as wrong too. | [code] `T_HUD` ubergraph 48829-49488 |
+| `MP_PointsPenalty`, `MP_PointsPenaltyInterval` | Float, Float (s) | While the penalty is on, `CurrentScore = max(CurrentScore - trunc(MP_PointsPenalty), 0)` every `MP_PointsPenaltyInterval`. It ends as soon as a strafe is right again. | [code] `T_HUD` ubergraph 49998-50127, 47388-47476 |
 
 `CalculateScore` (T_HUD:799-876):
 
@@ -168,6 +173,13 @@ The class default object `Default__Scenario_C` was parsed sequentially out of
 | `SpawnOverlapProtectionBoxScale` | `(0.0, 0.0, 0.0)` (Vector) |
 | `OnPlayerDeath` | `"Respawn"` |
 | `Events` | `Array<Scenario_Event_Entry_Struct>`, 10 default entries (tag size 13,953 bytes) |
+| `StrafeMovementSpeedThreshold` (2.2) | `0.9999` |
+| `MP_MinValidStrafeTime` (2.2) | `0.2` |
+| `MP_ValidStrafeTimeLimit` (2.2) | `1.0` |
+| `MP_MaxTimeWithStrafeTimeBelowMinTime` (2.2) | `0.75` |
+| `MP_InvalidDirectionMaxTime` (2.2) | `0.25` |
+| `MP_PointsPenalty` (2.2) | `5.0` |
+| `MP_PointsPenaltyInterval` (2.2) | `0.1` |
 
 Every other Scenario property is absent from the CDO, i.e. its engine default is zero/empty:
 Int `0`, Float `0.0`, Bool `false`, Str `""`, Array empty. [code] CDO dump.
@@ -284,7 +296,7 @@ and if count `>= BotNumber` destroy the excess last spawned bots and remove them
 `Kill_Block` / `End_Game_Block` / `Container` overlaps are handled in `AB_C_Trainer:2356-2362`. [code]
 
 **Movement-time stats.** Each tick: `CurrentMovementTime += GetWorldDeltaSeconds()`; if
-`VSizeXY(Velocity) < MaxWalkSpeed * 0.9999` (approx; constant `0.99989998`) ->
+`VSizeXY(Velocity) < MaxWalkSpeed * StrafeMovementSpeedThreshold` (always `0.99989998` before version 2.2) ->
 `CurrentMovementTime = 0`. `DistanceTraveled += GetWorldDeltaSeconds() * 20.0` while
 `Player Frozen` is false (AB_C_Trainer:1619-1635, off. 43971-44403). Because
 `GetWorldDeltaSeconds` is time-dilated, `TimeScale` scales both traversal distance and
@@ -335,7 +347,7 @@ code adds:
   `Cycle Bot Profiles Only with Events?`, `DistanceTraveledLimit`, `CustomSpawnDelayMax`,
   threshold fields, overlap shape fields, etc.) are valid older-format files; §2 gives the
   effective defaults.
-- CDO has only the 4 tagged props listed in §2; everything else serializes as zero/empty
+- CDO has only the 4 tagged props listed in §2, and since version 2.2 the 7 new ones; everything else serializes as zero/empty
   defaults, so a writer that omits a property changes gameplay (notably `TimeScale = 0`).
 - `GameVersion` is appended by the game and absent from `Scenario.uasset`; preserve it and do
   not interpret it.

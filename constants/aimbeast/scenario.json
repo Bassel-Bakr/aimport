@@ -78,7 +78,14 @@
       ["CS_BotBackLeftMov", "RIGHT"],
       ["CS_BotBackRightMov", "LEFT"],
       ["CS_BonusPoints", "10"],
-      ["CS_CheckInterval", "0.05"]
+      ["CS_CheckInterval", "0.05"],
+      ["StrafeMovementSpeedThreshold", "0.9999"],
+      ["MP_MinValidStrafeTime", "0.2"],
+      ["MP_ValidStrafeTimeLimit", "1"],
+      ["MP_MaxTimeWithStrafeTimeBelowMinTime", "0.75"],
+      ["MP_InvalidDirectionMaxTime", "0.25"],
+      ["MP_PointsPenalty", "5"],
+      ["MP_PointsPenaltyInterval", "0.1"]
     ]
   },
   {

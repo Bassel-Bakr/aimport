@@ -442,6 +442,21 @@ fn reloads_take_points() {
     }
 }
 
+/// Each changed setting of the penalty for strafes is in the report, and the usual ones are not.
+#[test]
+fn strafe_penalties_are_reported() {
+    let reason = "scoring system are not converted yet";
+    let system = ("ScoringSystem", text("MOVEMENT PENALTY (L/R)"));
+    let usual = ("StrafeMovementSpeedThreshold", Value::Float(0.9999));
+    let penalty = ("MP_PointsPenalty", Value::Float(9.0));
+    let (_, report) = convert(&[system, usual, penalty]);
+    let source = "ScoringSystem=MOVEMENT PENALTY (L/R)";
+    assert_entry(&report, source, Outcome::NotConverted, reason);
+    assert_entry(&report, "MP_PointsPenalty=9", Outcome::NotConverted, reason);
+    let text = report.to_string();
+    assert!(!text.contains("StrafeMovementSpeedThreshold"), "{text}");
+}
+
 /// Events that always take points for a miss add up.
 #[test]
 fn miss_events_take_points() {
@@ -503,6 +518,12 @@ fn records_without_equivalent_are_reported() {
             "no effect without",
         ),
         ("HFOVRangeMin", Value::Float(98.0), "98", "no effect"),
+        (
+            "StrafeMovementSpeedThreshold",
+            Value::Float(0.5),
+            "0.5",
+            "no effect while ScoringSystem is NORMAL",
+        ),
         ("Difficulty", text("HARD"), "HARD", "only describes"),
         (
             "Mystery",

@@ -89,7 +89,7 @@ Bot scale (`Update Bot Scale Multiplier 1`): sets `Bot Scale Multiplier 1` on ev
 
 ### 2.7 Scenario CDO defaults (§7 #11, scen-format §11 #4)
 
-`Default__Scenario_C` (Scenario.json from pakchunk111) has only 4 serialized defaults:
+`Default__Scenario_C` (Scenario.json from pakchunk111) has only 4 serialized defaults, and since version 2.2 also `StrafeMovementSpeedThreshold = 0.9999`, `MP_MinValidStrafeTime = 0.2`, `MP_ValidStrafeTimeLimit = 1`, `MP_MaxTimeWithStrafeTimeBelowMinTime = 0.75`, `MP_InvalidDirectionMaxTime = 0.25`, `MP_PointsPenalty = 5` and `MP_PointsPenaltyInterval = 0.1`:
 - `SpawnOverlapProtectionDurationType = "TIME"`;
 - `SpawnOverlapProtectionBoxScale = (0, 0, 0)`;
 - `OnPlayerDeath = "Respawn"`;
