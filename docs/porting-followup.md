@@ -1578,7 +1578,8 @@ starts its abilities without that (`FUN_1411f4da0`). 14 scenarios set it for a b
 
 A movement ability with an `AbilityDuration` sets the speed to `MainVelocity` for that time, along the
 pressed keys, or where the bot looks if it presses none or without `MainVelocitySetToMovementKeys`
-(`FUN_1411df9f0`, `FUN_1411debe0`). So the way is the product of both. Without a duration, it is one push.
+(`FUN_1411df9f0`, `FUN_1411debe0`). So the way is the product of both. Without a duration, it is one push: `MainVelocity` is added to the speed that the bot has,
+and `EndVelocityFactor` does nothing. Until 2026-12-28, the flight of a bot at the player took it for a new speed instead.
 
 **During and after a dash [read in 3.9.16].** In each frame, the ability sets the whole speed of the bot (0x14103e890, 0x14103e310). With
 `NegateGravityForDuration`, the speed up is `UpVelocity`, and gravity does nothing meanwhile. Without it, the bot goes on falling, and each

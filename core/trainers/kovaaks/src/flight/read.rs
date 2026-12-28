@@ -5,6 +5,9 @@
 //! weapon explodes as soon as it touches the player. All of that only depends on the distance, so it
 //! is played along the line to the player.
 
+#[cfg(test)]
+mod tests;
+
 use crate::KOVAAKS;
 use crate::common::ability::{hurts, is_along, is_used, step};
 use crate::common::charges::Charges;
@@ -126,11 +129,18 @@ impl Course {
         is_there
     }
 
-    /// Lets an ability push the bot.
+    /// Lets an ability push the bot. One without a duration adds its speed to that of the bot, which keeps all of it
+    /// (docs/porting-followup.md, C-031).
     fn push(&mut self, ability: &Settings) {
-        self.speed = ability.signed("MainVelocity");
+        let speed = ability.signed("MainVelocity");
         self.thrust = ability.number("AbilityDuration").unwrap_or_default();
-        self.rest = self.speed * ability.number("EndVelocityFactor").unwrap_or_default();
+        if self.thrust > 0.0 {
+            self.speed = speed;
+            self.rest = speed * ability.number("EndVelocityFactor").unwrap_or_default();
+        } else {
+            self.speed += speed;
+            self.rest = self.speed;
+        }
     }
 
     /// Lets an ability hit the player if the bot uses it. It reaches everybody in a ball right in front of the
