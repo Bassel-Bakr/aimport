@@ -1,8 +1,10 @@
 //! Tests of the points of a scenario.
 
+use super::gallery::Gallery;
+use super::perfect::Aim;
 use super::score;
 use crate::samples::{runner, weapon};
-use contracts::scenario::profiles::{Bot, Magazine, Player, Range, Weapon};
+use contracts::scenario::profiles::{Bot, Magazine, Player, Projectile, Range, Weapon};
 use contracts::scenario::{BotKind, Bots, Order, Scenario, Sourced};
 use contracts::score::{Best, FactKind, Score};
 
@@ -208,4 +210,43 @@ fn accuracy_changes_what_is_level() {
     let duel = reckon(&scenario).duel.expect("somebody clicks");
     assert_eq!(duel.balanced, Some(1.2));
     assert!(duel.level.is_some_and(|level| level < 1.0));
+}
+
+/// Returns the damage that gives points of a shot with some bullets at a bot, if only the health that is left does.
+fn counted(health: f64, bullets: f64, projectile: Option<Projectile>) -> f64 {
+    let mut scenario = scenario(&[bot(health)]);
+    scenario.points.capped_damage.value = true;
+    let weapon = gun(&mut scenario);
+    weapon.damage.body = 30.0;
+    weapon.bullets = bullets;
+    weapon.projectile = projectile;
+    let weapon = weapon.clone();
+    let mut gallery = Gallery::new(&scenario);
+    gallery.fill(0.0);
+    gallery.shoot(0, &weapon, Aim::Body, 0.0).damage
+}
+
+/// Bullets that hit at once all count up to the health before the shot (0x141088cb0 and 0x141084a50 of KovaaKs 3.9.16).
+#[test]
+fn bullets_are_capped_alone() {
+    assert_eq!(counted(100.0, 1.0, None), 30.0);
+    assert_eq!(counted(20.0, 1.0, None), 20.0);
+    assert_eq!(counted(100.0, 5.0, None), 150.0);
+    assert_eq!(counted(20.0, 5.0, None), 100.0);
+}
+
+/// Projectiles count up to the health after their damage (0x1410786b0 and 0x141078a10 of KovaaKs 3.9.16).
+#[test]
+fn projectiles_that_kill_give_nothing() {
+    let bullet = Some(Projectile {
+        speed: 10_000.0,
+        gravity: 0.0,
+        radius: 10.0,
+        explosion_radius: 0.0,
+        has_trail: false,
+    });
+    assert_eq!(counted(30.0, 1.0, bullet), 0.0);
+    assert_eq!(counted(50.0, 1.0, bullet), 20.0);
+    assert_eq!(counted(100.0, 1.0, bullet), 30.0);
+    assert_eq!(counted(70.0, 3.0, bullet), 40.0);
 }

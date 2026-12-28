@@ -135,7 +135,8 @@ pub struct Points {
     pub only_headshots: Sourced<bool>,
     /// Points for each point of damage.
     pub per_damage: Sourced<f64>,
-    /// Whether damage beyond the health that a bot has left gives no points.
+    /// Whether damage beyond the health that a bot has left gives no points. Each bullet of a shot counts alone, and for
+    /// projectiles the health after their damage counts (docs/porting-followup.md, C-069).
     pub capped_damage: Sourced<bool>,
     /// Damage of the player's hits, if it is always the same.
     pub hit_damage: Option<HitDamage>,

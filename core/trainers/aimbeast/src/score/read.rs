@@ -161,8 +161,13 @@ pub(crate) fn multiply(points: &mut Points, factors: &[[f64; 3]]) {
     }
 }
 
-/// Tells whether each hit on the body kills any of these bots.
+/// Tells whether each hit on the body kills any of these bots with a single bullet that does not have to fly. Only then
+/// points for the health that is left are worth the same in every game (docs/porting-followup.md, C-069).
 pub(crate) fn kills_at_once(player: &Player, kinds: &[BotKind]) -> bool {
+    let mut weapons = player.weapons.iter().map(|it| &it.value);
+    if weapons.any(|weapon| weapon.projectile.is_some() || weapon.bullets != 1.0) {
+        return false;
+    }
     let damages = player.weapons.iter().map(|it| it.value.damage.body);
     let weakest = damages.fold(f64::INFINITY, f64::min);
     let mut bots = kinds.iter().filter_map(|kind| kind.profile.as_ref());

@@ -3973,7 +3973,11 @@ BONUS`) and takes 2 points each 0.02 s (`TIMER`, `POINTS PENALTY`) for its life 
 150 − 100 t points, and a bot that nobody kills 0 [read in the code].
 
 KovaaKs gives points for damage (`ScorePerDamage`), and with `EnableOverDamage=false` only for the health that the bot has
-left [the usual recipe for health as score, docs/kovaaks-semantics.md, section 2.2; the code that reads it was not found].
+left [read in the code of 3.9.16] (0x141084a50). Each bullet of a shot is capped alone, by the health before the shot, because the
+damage of all of them is taken once every bullet has its hit (0x14108ef50). Projectiles and explosions do their damage first (0x1410786b0, 0x141078a10,
+0x14108aca0), so they are capped by the health after it: one that kills gives nothing. So the points below are only given to a weapon with
+one bullet and no projectile. 55 installed files with points for damage have the setting off, and 255 do not have it, which means on. None of
+the 55 has several bullets, projectiles or explosions.
 A bot with a life time already loses its health evenly (C-028), so the health that a kill takes shows how long the bot has
 lived. The points for the damage are the bonus divided by the health of the bot. That is only done if every bot that gives
 points has both events with the same result, the penalties of a whole life add up to the bonus within 5%, and a hit kills

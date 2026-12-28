@@ -142,6 +142,11 @@ impl<'a> Gallery<'a> {
         let bot = target.bot;
         let full = target.damage(weapon, aim);
         let left = target.health;
+        let counted = if is_capped {
+            target.capped(weapon, aim)
+        } else {
+            full
+        };
         let is_mortal = !bot.character.invincible;
         let is_dead = is_mortal && full > 0.0 && left <= full;
         let age = now - target.born;
@@ -153,7 +158,7 @@ impl<'a> Gallery<'a> {
         }
         Strike {
             is_head: aim == Aim::Head && bot.character.hitbox.head.is_some(),
-            damage: if is_capped && is_dead { left } else { full },
+            damage: counted,
             age: is_dead.then_some(age),
         }
     }
@@ -162,13 +167,35 @@ impl<'a> Gallery<'a> {
 impl Target<'_> {
     /// Returns the damage of a shot with all bullets.
     fn damage(&self, weapon: &Weapon, aim: Aim) -> f64 {
+        self.damage_of_one(weapon, aim) * weapon.bullets
+    }
+
+    /// Returns the damage of a shot that gives points if only the health that is left does. Bullets that hit at once
+    /// all count up to the health before the shot, and projectiles up to the health after each of them. Nothing takes
+    /// health from an invincible bot (docs/porting-followup.md, C-069).
+    fn capped(&self, weapon: &Weapon, aim: Aim) -> f64 {
+        let one = self.damage_of_one(weapon, aim);
+        if weapon.projectile.is_none() {
+            return one.min(self.health) * weapon.bullets;
+        }
+        let taken = if self.bot.character.invincible {
+            0.0
+        } else {
+            one
+        };
+        let hits = (1..=weapon.bullets as u32).map(f64::from);
+        let counted = hits.map(|hit| one.min((self.health - hit * taken).max(0.0)));
+        counted.sum()
+    }
+
+    /// Returns the damage of one bullet.
+    fn damage_of_one(&self, weapon: &Weapon, aim: Aim) -> f64 {
         let hitbox = &self.bot.character.hitbox;
-        let damage = match aim {
+        match aim {
             Aim::Head if hitbox.head.is_some() => weapon.damage.head,
             _ if hitbox.only_headshots => 0.0,
             _ => weapon.damage.body,
-        };
-        damage * weapon.bullets
+        }
     }
 
     /// Returns how many shots it takes until it dies.

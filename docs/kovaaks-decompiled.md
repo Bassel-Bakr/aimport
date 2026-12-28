@@ -558,7 +558,7 @@ Two independent sources were extracted; they agree on every `.sce`-relevant key 
 3. `Timescale` vs `Timelimit` / `TimeRefilledByKill`; `TimeRefilledByKill` consumer.
 4. `OvershotProtectionTimer` is read by `KilledMob` (`FUN_141231550`), see docs/porting-followup.md, C-028.
    Open: `DistanceScoreCondition` +
-   `DistScoreCondAcceptTime` consumer; `EnableOverDamage` consumer; `MBSFBInstead` consumer.
+   `DistScoreCondAcceptTime` consumer; `EnableOverDamage` is read at 0x141084a50 of 3.9.16 (C-069); `MBSFBInstead` consumer.
 5. Meaning of scenario bytes `+0x311`/`+0x312`; semantics of `FUN_14121b950`, `FUN_14121c3c0`, `FUN_14121b6b0`
    edge case, `FUN_1407bf620`.
 6. Names of player-state stat offsets `+0xa10` vs `+0xa14`; layout of `FUN_14120bab0`'s 4-int output; which of the
