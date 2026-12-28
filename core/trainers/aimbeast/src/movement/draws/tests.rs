@@ -50,7 +50,7 @@ fn next_directions_have_the_same_chances() {
         );
         records.extend(times.into_iter().zip([0.5, 1.0, 2.0, 4.0].map(number)));
         let draws = with_files(&[file(&MOVEMENT, records)], |files| {
-            way.draws(&files.load(&MOVEMENT, &MOVEMENT_RECORDS, NAME))
+            way.draws(&files.load(&MOVEMENT, &MOVEMENT_RECORDS, NAME), None)
         });
         let last = match row.text("direction before") {
             "None" => None,
@@ -84,16 +84,18 @@ fn next_directions_have_the_same_chances() {
 #[test]
 fn similar_movement_lasts_as_long() {
     let second = Range::new(1.0, 1.0);
-    let draws = |chance: f64, turns| Draws {
+    let draws = |chance: f64, turn: f64, sure: f64| Draws {
         chances: [chance; 2],
-        turns,
+        turns: [turn; 2],
+        sure: [sure; 2],
         times: [second; 2],
         rest: second,
     };
     for (draws, [way, pause]) in [
-        (draws(0.5, None), [2.0, 0.0]),
-        (draws(0.25, None), [4.0 / 3.0, 4.0 / 3.0]),
-        (draws(0.25, Some([0.5; 2])), [1.0, 1.0]),
+        (draws(0.5, 1.0, 0.0), [2.0, 0.0]),
+        (draws(0.5, 1.0, 0.5), [4.0 / 3.0, 0.0]),
+        (draws(0.25, 0.0, 0.0), [4.0 / 3.0, 4.0 / 3.0]),
+        (draws(0.25, 0.5, 1.0), [1.0, 1.0]),
     ] {
         let swing = similar(&draws, Range::default());
         let found = [swing.there.mean(), swing.back.mean(), swing.pause.mean()];
@@ -101,5 +103,21 @@ fn similar_movement_lasts_as_long() {
             compare_within(EXACT, &found, &[way, way, pause]),
             Finding::Same
         );
+    }
+}
+
+/// A change of the profile comes in a way as often as its time is longer than what is left until the change, at any moment.
+#[test]
+fn changes_come_in_a_part_of_the_ways() {
+    let always = |time| Range::new(time, time);
+    for (way, stay, wanted) in [
+        (always(1.0), always(1.0), 1.0),
+        (always(0.5), always(1.0), 0.5),
+        (Range::new(0.0, 1.0), always(1.0), 0.5),
+        (always(1.0), Range::new(0.0, 2.0), 0.75),
+        (always(1.0), always(0.0), 0.0),
+    ] {
+        let found = [changed(way, stay)];
+        assert_eq!(compare_within(EXACT, &found, &[wanted]), Finding::Same);
     }
 }

@@ -4272,9 +4272,16 @@ Found with the list of C-076, in the 38 installed bots of Aimbeast that have the
 **Turns at profile changes [confirmed]** (`AB_M_BOT.txt` L6460-6464, L2559, L2256). At each change of the movement profile,
 `ChooseOppositeDirectionOnSwapLR?` makes the next direction to the side the opposite one, also if the profile does
 not have `AvoidRepeatingDodgeDirections`. The choice of the next direction ends that. `ChooseOppositeDirectionOnSwapFB?` does
-the same ahead and back. With `FinishDodgeBeforeSwap?`, the time of the current direction goes on. So if the profile
-changes at least once in the shortest time of a direction, the bot always takes both in turns. 5 bots have the
-switch, all with a change each 0.1 s. For 4 of them, the report said that the directions are random.
+the same ahead and back. With `FinishDodgeBeforeSwap?`, the time of the current direction goes on, and its end takes the opposite one if the profile
+has changed in the meantime. A forced bot surely does that, and another one with the share of the weight of that direction (62949 to 63676). Without a change, the profile of the
+way is still there and draws again. So what counts is for how long the bot keeps this profile, and how long its own ways last, not those of other profiles.
+
+- If the longest time of the profile is no longer than its shortest way, the bot always takes both directions in turns.
+- Otherwise, a part of the ways has a change in it. If a way of the time *t* begins at any moment, the profile is still there after it in the part
+  ∫ₜ^∞ P(*S* > *u*) d*u* / E[*S*], where *S* is the time for which the bot keeps it. The mean of that over the times of the ways gives how often the bot has to turn around. That
+  a way begins at any moment is an approximation, because each way begins where the last one ended.
+
+Until 2026-12-28, only the first case counted, with the longest time of all profiles. "MICROSPHERE V2" changes its profile every 0.6 to 2.4 s, with ways of 0.4 to 0.7 s, and turned 26% too seldom.
 
 **Resting with one profile [run in the interpreter]** (`LoadMovementProfile`, offsets 8450 to 8491). With `FinishDodgeBeforeSwap?`, a change of the
 profile chooses no direction. Only the end of the time of the last one does. In a profile without a direction, that time was 0, and the game

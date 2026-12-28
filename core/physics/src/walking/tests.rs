@@ -457,10 +457,14 @@ fn bots_draw_their_next_direction() {
         back: second,
         ..Swing::default()
     };
-    for (turns, wanted) in [(None, [0.5, 0.3]), (Some([0.6, 0.4]), [0.3505, 0.2577])] {
+    for (turns, sure, wanted) in [
+        ([0.0; 2], 0.0, [0.5, 0.3]),
+        ([0.6, 0.4], 1.0, [0.3505, 0.2577]),
+    ] {
         let draws = Draws {
             chances: [0.5, 0.3],
             turns,
+            sure: [sure; 2],
             times: [second; 2],
             rest: second,
         };
@@ -483,7 +487,7 @@ fn bots_draw_their_next_direction() {
             pairs.all(|(found, wanted)| (found - wanted).abs() < 0.01),
             "{counts:?}"
         );
-        assert_eq!(repeats == 0, turns.is_some());
+        assert_eq!(repeats == 0, sure > 0.0);
     }
 }
 

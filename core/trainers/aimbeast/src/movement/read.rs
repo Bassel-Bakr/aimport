@@ -78,49 +78,36 @@ pub(crate) fn factors(bot: &Profile) -> [f64; 2] {
 }
 
 /// Tells whether a bot takes two directions in turns with a movement profile. Then their weights only
-/// count for the first one.
-fn takes_turns(profile: &Profile, bot: &Profile, directions: [&str; 2], axis: &str) -> bool {
+/// count for the first one. That is also so if it changes its profile in each way, which asks for the opposite one then.
+fn takes_turns(profile: &Profile, way: draws::Way, stay: Option<Range>) -> bool {
+    let times = way.directions;
     let times =
-        directions.map(|name| profile.range(&format!("{name}MinTime"), &format!("{name}MaxTime")));
-    profile.flag(&format!("Forced{axis}?"))
-        && (avoids_repeating(profile) || turns_at_swaps(bot, axis, times))
-}
-
-/// Tells whether a bot takes the opposite direction after each time because its movement profile changes
-/// at least once in it, and that asks for the opposite direction (docs/porting-followup.md, C-077).
-fn turns_at_swaps(bot: &Profile, axis: &str, times: [Range; 2]) -> bool {
-    let is_opposite = bot.flag(&format!("ChooseOppositeDirectionOnSwap{axis}?"));
+        times.map(|name| profile.range(&format!("{name}MinTime"), &format!("{name}MaxTime")));
     let used = times.iter().filter(|time| time.max > 0.0);
     let shortest = used.map(|time| time.min).fold(f64::INFINITY, f64::min);
-    is_opposite && finishes(bot) && longest_swap(bot).is_some_and(|time| time <= shortest)
+    let is_changed = stay.is_some_and(|stay| stay.max > 0.0 && stay.max <= shortest);
+    profile.flag(way.forced) && (avoids_repeating(profile) || is_changed)
 }
 
-/// Returns the longest time after which a bot changes its movement profile, if it does.
-fn longest_swap(bot: &Profile) -> Option<f64> {
-    let count = bot.number("MovementProfilesCount").round() as usize;
-    let swaps = count > 1 && bot.flag("SwapMovementProfiles?");
-    let shared = bot.range("SwapProfileTimeMin", "SwapProfileTimeMax").max;
-    let slots = PROFILES.iter().take(count);
-    let times = slots.map(|&[_, _, has_time, min, max]| {
-        if bot.flag(has_time) {
-            bot.range(min, max).max
-        } else {
-            shared
-        }
-    });
-    times.reduce(f64::max).filter(|_| swaps)
+/// Returns for how long a bot keeps a movement profile, if its next change asks for the opposite direction at the end of a way
+/// (`AB_M_BOT`, offsets 8322 to 8375 and 62949; docs/porting-followup.md, C-077).
+fn until_opposite(bot: &Profile, axis: &str, stay: Option<Range>) -> Option<Range> {
+    let is_opposite = bot.flag(&format!("ChooseOppositeDirectionOnSwap{axis}?"));
+    stay.filter(|_| is_opposite && finishes(bot))
 }
 
 /// Reads a movement profile with which a bot chooses its directions. Directions without any time move
-/// the bot nowhere. How it crouches with the profile comes with what is different about that.
+/// the bot nowhere. If it changes its profile, this needs for how long it keeps this one. How it crouches with the profile comes with what is different about that.
 pub(crate) fn chosen(
     profile: &Profile,
     bot: &Profile,
+    stay: Option<Range>,
     (crouching, crouching_caveat): (Option<Crouching>, Option<&'static str>),
 ) -> Sourced<Pattern> {
     let mut caveats = profile.losses(PATTERN_LOSSES);
-    let sure_sides = takes_turns(profile, bot, ["Left", "Right"], "LR");
-    let sure_ends = takes_turns(profile, bot, ["Forward", "Back"], "FB");
+    let stays = ["LR", "FB"].map(|axis| until_opposite(bot, axis, stay));
+    let sure_sides = takes_turns(profile, SIDES, stays[0]);
+    let sure_ends = takes_turns(profile, ENDS, stays[1]);
     let mut swing = |way: draws::Way, is_sure: bool, pause: [&str; 3]| {
         let times = way.times(profile, is_sure);
         if times.iter().all(|time| time.max > 0.0) && !is_sure {
@@ -144,15 +131,15 @@ pub(crate) fn chosen(
     };
     let mut sideways = swing(SIDES, sure_sides, PAUSES[0]);
     let mut forward = swing(ENDS, sure_ends, PAUSES[1]);
-    let draw = |swing: &mut Option<Swing>, is_sure: bool, way: draws::Way| {
+    let draw = |swing: &mut Option<Swing>, is_sure: bool, way: draws::Way, stay| {
         let own = swing.filter(|it| !is_sure && it.there.max > 0.0 && it.back.max > 0.0)?;
-        let draws = way.draws(profile);
+        let draws = way.draws(profile, stay);
         *swing = Some(similar(&draws, own.pause));
         Some(draws)
     };
     let draws = [
-        draw(&mut sideways, sure_sides, SIDES),
-        draw(&mut forward, sure_ends, ENDS),
+        draw(&mut sideways, sure_sides, SIDES, stays[0]),
+        draw(&mut forward, sure_ends, ENDS, stays[1]),
     ];
     caveats.extend(crouching_caveat);
     let weights = |directions: [&str; 2]| {

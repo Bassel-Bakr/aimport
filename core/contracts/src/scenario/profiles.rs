@@ -865,8 +865,11 @@ pub struct WallTurn {
 pub struct Draws {
     /// Chances of the first and of the second half. Without either, the bot rests.
     pub chances: [f64; 2],
-    /// Chances of both halves right after the other one, if the bot never takes the same one twice in a row.
-    pub turns: Option<[f64; 2]>,
+    /// Chances of both halves right after the other one, if the bot must not take the same one again.
+    pub turns: [f64; 2],
+    /// How often it must not do that after each half: always if it never takes the same one twice in a row, and else if its pattern
+    /// changed in that half and asks for the other one then.
+    pub sure: [f64; 2],
     /// How long each half lasts.
     pub times: [Range; 2],
     /// How long a rest lasts.
@@ -876,11 +879,14 @@ pub struct Draws {
 impl Draws {
     /// Returns the chances of both halves after one of them, or after a rest.
     pub fn after(&self, last: Option<Half>) -> [f64; 2] {
-        match (self.turns, last) {
-            (Some([_, back]), Some(Half::There)) => [0.0, back],
-            (Some([there, _]), Some(Half::Back)) => [there, 0.0],
-            _ => self.chances,
-        }
+        let [there, back] = self.turns;
+        let (sure, turn) = match last {
+            Some(Half::There) => (self.sure[0], [0.0, back]),
+            Some(Half::Back) => (self.sure[1], [there, 0.0]),
+            None => return self.chances,
+        };
+        let mixed = |half: usize| (1.0 - sure) * self.chances[half] + sure * turn[half];
+        [mixed(0), mixed(1)]
     }
 }
 

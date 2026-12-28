@@ -205,7 +205,7 @@ fn profiles(
     let is_played = files.purpose == Purpose::Play;
     let mut read = |index: usize| {
         let name = bot.text(PROFILES[index][0]);
-        pattern(&name, 1.0, is_recorded, bot, hitbox, movement, files).0
+        pattern(&name, None, is_recorded, bot, hitbox, movement, files).0
     };
     let beginning = if is_played && !is_recorded {
         None
@@ -228,6 +228,7 @@ fn profiles(
         places = vec![places.pop().unwrap_or_default().max(usize::from(is_fresh))];
     }
     let walls = wall::read::read(bot);
+    let time = bot.range("SwapProfileTimeMin", "SwapProfileTimeMax");
     let mut patterns = Vec::new();
     let mut tries = Vec::new();
     if bot.flag("EnableBotMovement?") {
@@ -238,11 +239,13 @@ fn profiles(
             } else {
                 1.0
             };
+            let own_time = (swaps && bot.flag(has_time)).then(|| bot.range(min, max));
+            let stay = swaps.then(|| own_time.unwrap_or(time));
             let name = bot.text(profile);
             let (mut found, own_tries) =
-                pattern(&name, weight, is_recorded, bot, hitbox, movement, files);
-            let has_time = swaps && bot.flag(has_time);
-            found.value.time = has_time.then(|| bot.range(min, max));
+                pattern(&name, stay, is_recorded, bot, hitbox, movement, files);
+            found.value.weight = weight;
+            found.value.time = own_time;
             found.value.turns = turns;
             if let Some(beginning) = &beginning {
                 found.value.detour = beginning.detour;
@@ -258,7 +261,6 @@ fn profiles(
             caveats.extend((turns && patterns.iter().any(turns_around)).then_some(TURNS));
         }
     }
-    let time = bot.range("SwapProfileTimeMin", "SwapProfileTimeMax");
     for (tries, pattern) in tries.iter_mut().zip(&patterns) {
         if let Some(tries) = tries.as_mut().filter(|_| swaps) {
             tries.swap_time = Some(pattern.value.time.unwrap_or(time));
@@ -278,11 +280,11 @@ fn profiles(
     (found, tries, in_game)
 }
 
-/// Reads one movement profile, and how a bot tries to jump with it. The times ahead and back
+/// Reads one movement profile, which a bot may only keep for some time, and how it tries to jump with it. The times ahead and back
 /// only count if the bot moves in these directions at all.
 fn pattern(
     name: &str,
-    weight: f64,
+    stay: Option<Range>,
     is_recorded: bool,
     bot: &Profile,
     hitbox: &Hitbox,
@@ -297,7 +299,7 @@ fn pattern(
         let tries = Tries::read(&profile, movement.jump_speed.max);
         let crouching = crouch::read::read(&profile, bot, hitbox);
         let caveat = crouch::read::caveat(crouching);
-        let found = chosen(&profile, bot, (crouching, caveat));
+        let found = chosen(&profile, bot, stay, (crouching, caveat));
         let found = match files.purpose {
             Purpose::Play => found,
             Purpose::Conversion => coupled::turn(found, &profile, &events::read::events(bot)),
@@ -321,6 +323,6 @@ fn pattern(
         }
     }
     found.value.name = name.to_owned();
-    found.value.weight = weight;
+    found.value.weight = 1.0;
     (found, tries)
 }

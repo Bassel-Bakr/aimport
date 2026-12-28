@@ -18,7 +18,7 @@ pub(crate) struct Way {
     /// How often the game asks for both directions until it rests.
     tries: i32,
     /// The switch with which the bot never rests.
-    forced: &'static str,
+    pub forced: &'static str,
 }
 
 /// To the left and to the right.
@@ -41,7 +41,7 @@ impl Way {
     /// Returns how long each direction lasts that a bot can take, and no time for others. A bot that surely takes both in
     /// turns can take them without any weight.
     pub fn times(&self, profile: &Profile, takes_turns: bool) -> [Range; 2] {
-        let draws = self.draws(profile);
+        let draws = self.draws(profile, None);
         [0, 1].map(|index| {
             if takes_turns || draws.chances[index] > 0.0 {
                 draws.times[index]
@@ -51,8 +51,9 @@ impl Way {
         })
     }
 
-    /// Returns how a bot draws its next direction on this way, if it does not take both in turns.
-    pub fn draws(&self, profile: &Profile) -> Draws {
+    /// Returns how a bot draws its next direction on this way, if it does not take both in turns. If a change of its movement profile
+    /// asks for the opposite one, this needs the time for which it keeps this one.
+    pub fn draws(&self, profile: &Profile, stay: Option<Range>) -> Draws {
         let weight = |name: &&str| profile.number(&format!("{name}Weight")).max(0.0);
         let own = self.directions.each_ref().map(weight);
         let all = own.iter().sum::<f64>() + self.others.iter().map(weight).sum::<f64>();
@@ -63,7 +64,16 @@ impl Way {
         let [there, back] = times;
         Draws {
             chances: chances(shares, self.tries, profile.flag(self.forced)),
-            turns: avoids_repeating(profile).then_some(shares),
+            turns: if profile.flag(self.forced) {
+                [1.0; 2]
+            } else {
+                shares
+            },
+            sure: times.map(|time| match stay {
+                _ if avoids_repeating(profile) => 1.0,
+                Some(stay) => changed(time, stay),
+                None => 0.0,
+            }),
             times,
             rest: Range::new(
                 f64::midpoint(there.min, back.min),
@@ -82,6 +92,47 @@ pub(crate) fn lasting(time: Range) -> Range {
             AIMBEAST.movement_draws.lasting,
             AIMBEAST.movement_draws.lasting,
         )
+    }
+}
+
+/// Returns in which part of its ways a bot changes its movement profile, if it keeps each for some time and a way begins at any moment
+/// of that. The engine sets no timer for a time of 0. The integral of the chance to keep the profile gives the mean over all ways.
+pub(crate) fn changed(way: Range, stay: Range) -> f64 {
+    let (mean, spread) = (stay.mean(), stay.max - stay.min);
+    if mean <= 0.0 {
+        return 0.0;
+    }
+    let until_least = |time: f64| time - time * time / (2.0 * mean);
+    let kept = |time: f64| {
+        if time <= stay.min {
+            until_least(time)
+        } else {
+            let left = (stay.max - time).max(0.0);
+            let later = if spread > 0.0 {
+                (spread.powi(3) - left.powi(3)) / (6.0 * mean * spread)
+            } else {
+                0.0
+            };
+            until_least(stay.min) + later
+        }
+    };
+    let is_same = way.max <= way.min;
+    let still = if is_same {
+        still_there(way.min, stay)
+    } else {
+        (kept(way.max) - kept(way.min)) / (way.max - way.min)
+    };
+    1.0 - still
+}
+
+/// Returns how often a bot still has its movement profile some time after any moment.
+fn still_there(time: f64, stay: Range) -> f64 {
+    if time <= stay.min {
+        1.0 - time / stay.mean()
+    } else if time < stay.max {
+        (stay.max - time).powi(2) / ((stay.max - stay.min) * (stay.max + stay.min))
+    } else {
+        0.0
     }
 }
 

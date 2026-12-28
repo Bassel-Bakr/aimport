@@ -120,7 +120,8 @@ fn bots_go_on_drawing_directions() {
     });
     pattern.draws[0] = Some(Draws {
         chances: [0.5; 2],
-        turns: None,
+        turns: [0.0; 2],
+        sure: [0.0; 2],
         times: [second; 2],
         rest: second,
     });
