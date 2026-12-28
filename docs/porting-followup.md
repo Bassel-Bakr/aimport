@@ -990,7 +990,9 @@ from the bot itself:
 1. During the cooldown, nothing happens, and the damage is not added up.
 2. The damage is added to a sum. Below `DamageReactionThreshold`, the sum is kept for `...ResetTimer`
    after the last hit. With a timer of 0, each hit has to reach the threshold alone.
-3. At the threshold, the sum is cleared and the cooldown starts. A cooldown of 0 never ends.
+3. At the threshold, the sum is cleared and the cooldown starts. A cooldown of 0 never ends, because its timer never
+   fires (`FUN_1411d14f0`). So such a bot reacts once, which the conversion leaves out and reports. Whether it can
+   react again after it died was not read. No installed scenario has that.
 4. The bot reacts with the chance 1 - `...ChanceToIgnore`, after a delay between `...MinimumDelay` and
    `...MaximumDelay`. If it changes direction left or right by itself before, the reaction is dropped.
 

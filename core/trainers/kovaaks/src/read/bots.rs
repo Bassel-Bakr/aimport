@@ -263,7 +263,8 @@ fn patterns(
         };
         let caveats = vertical_caveat(&found.value, body)
             .into_iter()
-            .chain(losses);
+            .chain(losses)
+            .chain(reactions::only_once(&found.value, changes));
         let found = found.map(|_| pattern);
         caveats.fold(found, Sourced::caveat)
     });

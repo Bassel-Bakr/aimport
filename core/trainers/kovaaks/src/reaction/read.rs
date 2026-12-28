@@ -14,6 +14,9 @@ use contracts::scenario::profiles::{Change, Character, Pattern, Reaction};
 use contracts::scenario::{Scenario, Sourced};
 use support::settings::Settings;
 
+/// Reason for a reaction whose cooldown never ends.
+const ONCE: &str = "it reacts only to the first hit that is strong enough, which is left out";
+
 /// Reason for a bot that follows the strafes of the player.
 const FOLLOWS: &str = "it goes on with its own strafes while the player strafes, instead of following \
                        the player or moving against that";
@@ -81,6 +84,19 @@ pub(crate) fn settle_followers(scenario: &mut Scenario) {
 /// Reads how a bot reacts to hits, if it does that more than once and it can show
 /// (docs/porting-followup.md, C-014).
 pub(crate) fn to_hits(profile: &Settings) -> Option<Reaction> {
+    any_to_hits(profile).filter(|reaction| reaction.cooldown > 0.0)
+}
+
+/// Returns the reason for a bot that only reacts to hits once, because its cooldown never ends. A bot may
+/// have other movement profiles to change to.
+pub(crate) fn only_once(profile: &Settings, changes: bool) -> Option<&'static str> {
+    let reaction = any_to_hits(profile)?;
+    let shows = changes || reaction.change != Change::Pattern;
+    (shows && reaction.cooldown <= 0.0).then_some(ONCE)
+}
+
+/// Reads how a bot reacts to hits, even if it does that only once.
+fn any_to_hits(profile: &Settings) -> Option<Reaction> {
     let number = |key| profile.number(key).unwrap_or_default();
     let reaction = Reaction {
         change: change_by_hits(profile)?,
@@ -90,7 +106,7 @@ pub(crate) fn to_hits(profile: &Settings) -> Option<Reaction> {
         damage: number("DamageReactionThreshold"),
         memory: number("DamageReactionResetTimer"),
     };
-    (reaction.chance > 0.0 && reaction.cooldown > 0.0).then_some(reaction)
+    (reaction.chance > 0.0).then_some(reaction)
 }
 
 /// Reads what hits make a bot do. Only the first of several switches counts, and a change of the

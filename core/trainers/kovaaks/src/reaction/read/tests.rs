@@ -2,7 +2,7 @@
 
 use crate::Kovaaks;
 use crate::file::kinds::DODGE;
-use crate::reaction::read::{FOLLOWS, RETURNS, change_by_hits, to_hits};
+use crate::reaction::read::{FOLLOWS, ONCE, RETURNS, change_by_hits, to_hits};
 use crate::recorded::{Cells, Finding, Row, Table, compare_equal, drawn, shown};
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{Bot, Change, Reaction};
@@ -109,6 +109,20 @@ fn bots_react_to_hits() {
             None => Finding::Same,
         }
     });
+}
+
+/// A cooldown of 0 never ends in the game, so such a bot reacts once, which has a reason for the report.
+#[test]
+fn endless_cooldowns_are_reported() {
+    for (cooldown, repeats) in [("0.0", false), ("0.5", true)] {
+        let dodge = format!(
+            "ToggleLeftRight=true\nDamageReactionChangesDirection=true\n\
+             DamageReactionChanceToIgnore=0.0\nDamageReactionCooldown={cooldown}"
+        );
+        let bot = bot([500.0; 2], &dodge);
+        assert_eq!(bot.value.patterns[0].value.reaction.is_some(), repeats);
+        assert_eq!(has(&bot, ONCE), !repeats);
+    }
 }
 
 /// Says what five hits in a row do to a bot with this reaction. Before the last one, the cooldown
