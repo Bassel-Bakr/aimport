@@ -75,6 +75,8 @@ pub struct All {
     pub map_reflex: MapReflex,
     /// Those of `map::write`.
     pub map_write: MapWrite,
+    /// Those of `movement::changes`.
+    pub movement_changes: MovementChanges,
     /// Those of `movement::cooldowns`.
     pub movement_cooldowns: MovementCooldowns,
     /// Those of `movement::pieces`.
@@ -541,6 +543,14 @@ pub struct MapWrite {
     pub slope: f64,
     /// The same as `LEVEL` for the blocks of an old map.
     pub old_level: f64,
+}
+
+/// The numbers of `movement::changes`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MovementChanges {
+    /// How often the search for the part of its own times with which a bot moves as in the source halves what is left.
+    pub rounds: usize,
 }
 
 /// The numbers of `movement::cooldowns`.

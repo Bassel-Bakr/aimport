@@ -11,6 +11,7 @@ use crate::file::recordings::Recording;
 use crate::file::sections::{Pair, Sections, show};
 use crate::file::templates::{AIM, BOT, CHARACTER};
 use crate::file::text::format_number;
+use crate::movement::changes;
 use crate::movement::directions::{
     TURNS, both_parts, forward_part, part_reason, parts_in_use, turns_in_air,
 };
@@ -133,7 +134,7 @@ pub(crate) fn profiles(
             reasons.push(NO_HEAD);
         }
         reasons.extend(turns_in_air(&bot.value).then_some(TURNS));
-        reasons.extend(movements::renewal_loss(&bot.value));
+        reasons.extend(changes::fit(&mut bot.value));
         let mut parts = parts_in_use(&bot.value);
         reasons.extend(part_reason(&parts));
         reasons.extend(stop_reason(&bot.value.character.movement));

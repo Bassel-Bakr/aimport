@@ -16,7 +16,7 @@ use crate::jump::jetpack::read_key;
 use crate::jump::tries::Tries;
 use crate::jump::{boosts, bounces, jetpack};
 use crate::movement::read::{
-    TURNS, chosen, factors, finish, finishes, first_profile_caveat, reachable, turns_around,
+    TURNS, chosen, factors, finishes, first_profile_caveat, reachable, turns_around,
 };
 use crate::movement::recordings::RECORDED;
 use crate::movement::{coupled, freezes, recordings, restarts, speeds, stops, waiting};
@@ -217,7 +217,7 @@ fn profiles(
     let (mut places, caveat) = if is_random && !is_fresh {
         reachable(bot, count)
     } else {
-        (count, None)
+        ((0..count.min(PROFILES.len())).collect(), None)
     };
     caveats.extend(caveat);
     let swaps = places.len() > 1 && bot.flag("SwapMovementProfiles?") && !is_fresh;
@@ -266,11 +266,7 @@ fn profiles(
     }
     let in_game = Stays::new(&patterns, time, in_order);
     let found = Read {
-        time: if turns || is_played {
-            time
-        } else {
-            finish(time, &mut patterns)
-        },
+        time,
         patterns,
         in_order,
         waits: false,

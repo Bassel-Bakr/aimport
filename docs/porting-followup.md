@@ -965,7 +965,7 @@ pause is over. So a bot whose ways last 3 to 5 s and whose profile lasts 1 to 5 
   all of its profiles (`core/simulation/src/renewals.rs`), and each profile gets the times that ways really have that begin in it: the same mean, and as
   far as possible the same spread. If that differs by up to 5% from the settings, they stay. The report names it.
 - **To KovaaKs.** A bot with one profile gets a time of 10 hours, because the times of its ways must not begin anew. Before, it had the 1 to 60 s of the
-  template. With several profiles, the way at each change takes another time, which the report says.
+  template. With several profiles, see "Ways that go on" below.
 - **Limits.** Long and short ways follow each other by chance, not in the order that the profiles lead to. If a turn and the end of a profile
   are less than a frame apart, the frame rate can decide which one comes first, in the game too: 3 of the 90 recorded bots differ for that reason.
 - **Playback [run]** (3.9.10 and 3.9.16). The functions of the game and `Actor` got the same settings and the same random numbers: turns, pauses, the
@@ -979,8 +979,35 @@ pause is over. So a bot whose ways last 3 to 5 s and whose profile lasts 1 to 5 
 
 Both directions are converted. How much of its time a bot takes a profile is its weight times how long
 the profile lasts, and this now decides which profiles count most, for example for the only speed of an
-Aimbeast bot. An own time of 0 to 0 in an Aimbeast file would probably never end, while KovaaKs then uses
-the time of the bot **[inferred]**. No known file has that.
+Aimbeast bot. An own time of 0 to 0 makes KovaaKs use the time of the bot **[read in the code]** (`FUN_1411cbfa0`). In an Aimbeast file it would
+probably never end **[inferred]**. No known file has that.
+
+**Ways that go on [read in the code].** With `FinishDodgeBeforeSwap?`, a bot of Aimbeast changes its profile on time all the same (`AB_M_BOT`, offset 96970).
+`LoadMovementProfile` takes over all values of the new one at once (3514 to 8141), and the time of the next change is drawn after that (97047). Only the
+choice of a direction is left out (8450 to 8491, 73572). The time of the way goes on, and its end asks the profile of that moment for the side, the pause and
+the next time. So if the changes come faster than the ways end, each way draws a profile by its share of the time. 49 of 607 installed bots do that,
+and 28 of them change their profile every 0.1 s.
+
+KovaaKs has nothing like it: `FUN_1411d8060` draws the times of both ways anew at each change. So the conversion (`kovaaks/src/movement/changes.rs`) does one of two things:
+
+- **One profile of all**, if no way is shorter than the longest time of a profile, and the profiles only differ in their ways. Its ways have the mean of all
+  that the bot draws, and their spread as far as no way gets shorter than the shortest one. Both directions keep times of their own, and the pauses
+  stay. Lost, and in the report: the rhythm of the changes, and that ways of some lengths come more often than those between them.
+- **Shorter times**, for all others, such as bots that jump with their profiles, because the game starts the times of their keys anew with them. The profiles
+  keep their times. The times of all ways are multiplied by one factor for the sides and one for ahead and back. Both are found by playing the keys, so that a way
+  lasts as long on average as in the source. Lost, and in the report: the ways are spread differently. The first direction does not come back at each change.
+
+Two profiles for each one, to the left and to the right, would keep the lengths of the ways to the sides. But each turn to a side would then begin the
+time of the way ahead or back anew, which most of these bots have too.
+
+Until 2026-12-28, the reader made the times of the profiles as long as the ways instead. KovaaKs then cut many ways off or began them again.
+
+**Checked** with 45 of the 49 bots (3 have recorded movement, and one names a profile that is not installed): the turns to the sides per second by the rule of
+the game and the files of Aimbeast, against the rule of KovaaKs and the converted files, for 6000 s each. Before, the bots turned 39% too seldom in the median, and 50% at
+worst. Now the median is 0.4%, and 44 of them are within 6%. 29 have one profile now.
+
+**Limit.** "MICROSPHERE V2" turns 26% too seldom. `ChooseOppositeDirectionOnSwapLR?` only counts in a conversion if the profile changes in each way (C-077), and there,
+it changes in some.
 
 ## C-014: Reactions to damage
 
@@ -1315,7 +1342,7 @@ the changes of the profiles, the flights and the jumps in the air for many tries
 jumps as often with each profile. It stops when the difference is no larger than the standard deviation of the numbers of jumps, or when a few rounds in a row bring no improvement (`jump_counts.worse_rounds`), and takes the best one. The highest speed
 of the fall counts in all flights ([game-logic.md](game-logic.md)). The way to Aimbeast starts with the rules above and changes the chance of the tries in the same way, and their time if the chance would
 be above 1. The report says that a bot jumps less often only if it still does after that. The tries of Aimbeast are counted with the swap times of the file, and those of KovaaKs with the times that the
-conversion gives it, which are longer with `FinishDodgeBeforeSwap?`. The pushes of an event count too: in Aimbeast they take the jumps in the air from the bot, because `JumpCurrentCount` is still 0 (85732 to 86070).
+conversion gives it. The pushes of an event count too: in Aimbeast they take the jumps in the air from the bot, because `JumpCurrentCount` is still 0 (85732 to 86070).
 
 **Pushes by a timer (2026-12-28) [read in the code]** (`AB_M_BOT.txt` 25208 to 25382, 88667 and 95747). The timer of an event runs on in the air too, where `JUMP` does nothing. So
 the time from one push to the next is the first end of the timer after the landing, and each end without luck adds an interval. A bot of KovaaKs tries its abilities by the

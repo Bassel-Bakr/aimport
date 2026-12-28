@@ -114,6 +114,17 @@ pub fn real_ways(bot: &Bot) -> Vec<[Option<Swing>; 2]> {
     ways.collect()
 }
 
+/// Returns how long the ways of a bot last on average with all of its patterns, to the sides and ahead or back, if it moves there.
+pub fn mean_ways(bot: &Bot) -> [Option<f64>; 2] {
+    AXES.map(|axis| {
+        let ways = play(bot, axis);
+        let ways = ways.iter().flatten();
+        let all = ways.map(|tally| (tally.count, tally.sum));
+        let (count, sum) = all.fold((0.0, 0.0), |all, way| (all.0 + way.0, all.1 + way.1));
+        (count > 0.0).then(|| sum / count)
+    })
+}
+
 /// Plays the keys of a bot for one direction, and returns the times of the ways both there and back that began with each
 /// pattern.
 fn play(bot: &Bot, axis: Axis) -> Vec<[Tally; 2]> {

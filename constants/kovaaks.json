@@ -233,6 +233,9 @@
     "part": 0.02,
     "long": 60.0
   },
+  "movement_changes": {
+    "rounds": 12
+  },
   "movement_write": {
     "endless": 999.0,
     "slowest_fall": 0.001,

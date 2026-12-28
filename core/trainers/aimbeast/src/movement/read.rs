@@ -59,40 +59,11 @@ pub(crate) fn first_profile_caveat(bot: &Profile, in_order: bool) -> Option<&'st
     }
 }
 
-/// Tells whether a bot first finishes its way in one direction before it changes
-/// its movement profile. Old files do not say it, and then it does not.
+/// Tells whether a bot goes on in its direction when its movement profile changes. The profile changes on time all the same, and only
+/// the choice of a direction waits for the end of the way (`AB_M_BOT`, offsets 96970 and 8450 to 8491). Old files do not say it, and
+/// then it does not.
 pub(crate) fn finishes(bot: &Profile) -> bool {
     matches!(bot.value("FinishDodgeBeforeSwap?"), Some(Value::Bool(true)))
-}
-
-/// Raises the own times of movement profiles if a bot first finishes its way in one direction,
-/// and returns the time for all others.
-pub(crate) fn finish(time: Range, patterns: &mut [Sourced<Pattern>]) -> Range {
-    for pattern in patterns.iter_mut() {
-        let way = Vec::from_iter(longer_way(&pattern.value));
-        pattern.value.time = pattern.value.time.map(|time| at_least(time, &way));
-    }
-    let others = patterns.iter().filter(|it| it.value.time.is_none());
-    let ways: Vec<_> = others.filter_map(|it| longer_way(&it.value)).collect();
-    at_least(time, &ways)
-}
-
-/// Returns how long a bot goes in the direction for which it takes longer, with a movement
-/// profile that moves it.
-fn longer_way(pattern: &Pattern) -> Option<Range> {
-    let swing = pattern.sideways.or(pattern.forward)?;
-    let is_back = swing.back.mean() > swing.there.mean();
-    Some(if is_back { swing.back } else { swing.there })
-}
-
-/// Returns a time that is raised to the mean of some others.
-fn at_least(time: Range, ways: &[Range]) -> Range {
-    let count = ways.len().max(1) as f64;
-    let mean = |end: fn(&Range) -> f64| ways.iter().map(end).sum::<f64>() / count;
-    Range::new(
-        time.min.max(mean(|way| way.min)),
-        time.max.max(mean(|way| way.max)),
-    )
 }
 
 /// Returns how far a bot moves ahead and back for each part of its way if it

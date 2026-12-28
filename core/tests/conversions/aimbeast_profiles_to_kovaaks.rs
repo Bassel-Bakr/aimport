@@ -737,8 +737,7 @@ fn headshots_get_their_points() {
     new.assert_source("ScorePerHeadshot=3", Outcome::Approximated, reason);
 }
 
-/// Movement profiles keep their times. A bot that finishes its way has the next
-/// one later.
+/// Movement profiles keep their times, also if the bot finishes its way first.
 #[test]
 fn movement_profiles_are_converted() {
     let fast = change(
@@ -799,7 +798,7 @@ fn movement_profiles_are_converted() {
     new.assert_profile("Dodge", "Fast", &expected);
     new.assert_source("Fast.lmp", Outcome::Approximated, "directions alternate");
     let expected = [
-        ("DodgeProfileMinChangeTime", "0.3"),
+        ("DodgeProfileMinChangeTime", "0.1"),
         ("DodgeProfileMaxChangeTime", "2.0"),
     ];
     let new = convert_swaps(true);
@@ -934,14 +933,10 @@ fn waiting_flights_are_converted() {
     }
 }
 
-/// A movement profile with its own time keeps it, and is no loss. If the bot finishes its way
-/// first, each time is as long as the ways of the profiles that it counts for.
+/// A movement profile with its own time keeps it, and is no loss, also if the bot finishes its way first.
 #[test]
 fn own_times_of_movement_profiles_are_converted() {
-    for (finishes, own, shared) in [
-        (false, ["0.1", "0.8"], ["0.1", "2.0"]),
-        (true, ["0.4", "1.2"], ["0.2", "2.0"]),
-    ] {
+    for finishes in [false, true] {
         let changes = [
             ("SwapProfileTimeMin", number(0.1)),
             ("SwapProfileTimeMax", number(2.0)),
@@ -957,10 +952,13 @@ fn own_times_of_movement_profiles_are_converted() {
         ];
         let new = convert(&[], &files);
         let keys = ["MinProfileChangeTime", "MaxProfileChangeTime"];
-        assert_eq!(keys.map(|key| new.get("Dodge", "Slow", key)), own);
+        assert_eq!(
+            keys.map(|key| new.get("Dodge", "Slow", key)),
+            ["0.1", "0.8"]
+        );
         assert_eq!(keys.map(|key| new.get("Dodge", "Fast", key)), ["0.0"; 2]);
         let keys = ["DodgeProfileMinChangeTime", "DodgeProfileMaxChangeTime"];
-        assert_eq!(keys.map(|key| new.get("Bot", "A", key)), shared);
+        assert_eq!(keys.map(|key| new.get("Bot", "A", key)), ["0.1", "2.0"]);
         let found = entries(&new.report, "A.bot").remove(0).1;
         assert!(!found.contains("equally long"), "{found}");
     }
