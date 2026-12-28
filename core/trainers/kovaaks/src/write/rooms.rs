@@ -2,6 +2,7 @@
 //! (docs/porting-followup.md, C-039).
 
 use crate::distance::walls::{Walled, trail};
+use crate::movement::changes;
 use crate::read::read;
 use crate::write::write;
 use contracts::report::Report;
@@ -34,10 +35,18 @@ fn stays(player: &Player) -> bool {
     player.character.movement.speed <= 0.0 && player.possession.is_none()
 }
 
-/// Writes a scenario without any search, and reads it again.
+/// Writes a scenario without any search, and reads it again. Each pattern is played by itself then, so it keeps the times of its ways, also
+/// if a bot with several gets shorter ones.
 fn again(scenario: &Scenario) -> Option<Scenario> {
     let options = Options::from(Effort::Quick);
-    let (document, _) = write(scenario, options, &mut Report::default());
+    let mut scenario = scenario.clone();
+    let bots = scenario.bots.value.kinds.iter_mut();
+    for bot in bots.filter_map(|kind| kind.profile.as_mut()) {
+        if changes::goes_on(&bot.value) {
+            bot.value = changes::anew(&bot.value);
+        }
+    }
+    let (document, _) = write(&scenario, options, &mut Report::default());
     let (written, _) = read(&document, &scenario.name.value).ok()?;
     Some(written)
 }

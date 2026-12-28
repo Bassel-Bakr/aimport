@@ -1009,10 +1009,11 @@ Until 2026-12-28, the reader made the times of the profiles as long as the ways 
 
 **Checked** with 45 of the 49 bots (3 have recorded movement, and one names a profile that is not installed): the turns to the sides per second by the rule of
 the game and the files of Aimbeast, against the rule of KovaaKs and the converted files, for 6000 s each. Before, the bots turned 39% too seldom in the median, and 50% at
-worst. Now the median is 0.4%, and 44 of them are within 6%. 29 have one profile now.
+worst. Now the median is 0.8%, and all of them are within 6%.
 
-**Limit.** "MICROSPHERE V2" turns 26% too seldom. `ChooseOppositeDirectionOnSwapLR?` only counts in a conversion if the profile changes in each way (C-077), and there,
-it changes in some.
+**Two things about the search.** If all ways last almost as long, the bot turns at nearly each change with a slightly smaller factor, and nearly never with a slightly
+larger one. So the search halves its range 24 times: with 12, the ways ahead and back of "JUMPTRACK INT" lasted 12.5 s instead of 1.51 s. And the search for walls ahead and
+behind (C-039) plays each pattern by itself, so it gets the times before they become shorter. Otherwise they would become shorter twice.
 
 ## C-014: Reactions to damage
 

@@ -234,7 +234,7 @@
     "long": 60.0
   },
   "movement_changes": {
-    "rounds": 12
+    "rounds": 24
   },
   "movement_write": {
     "endless": 999.0,

@@ -45,6 +45,16 @@ fn slow_changes_make_ways_shorter() {
     assert!((found / wanted - 1.0).abs() < 0.05, "{found} {wanted}");
 }
 
+/// Ways that all last almost as long keep their mean too, although only a tiny part of the times is right for that.
+#[test]
+fn narrow_times_are_found() {
+    let source = bot(&[[1.58, 1.59], [1.58, 1.59]], 0.2);
+    let mut new = source.clone();
+    shorten(&mut new);
+    let [wanted, found] = [&source, &anew(&new)].map(|bot| mean_ways(bot)[0].expect("it moves"));
+    assert!((found / wanted - 1.0).abs() < 0.05, "{found} {wanted}");
+}
+
 /// A bot with one profile, and one whose times begin anew in the source too, stay the same.
 #[test]
 fn other_bots_stay_the_same() {

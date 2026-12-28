@@ -41,7 +41,7 @@ pub(crate) fn fit(bot: &mut Bot) -> Option<&'static str> {
 }
 
 /// Tells whether the ways of a bot go on when it takes another pattern.
-fn goes_on(bot: &Bot) -> bool {
+pub(crate) fn goes_on(bot: &Bot) -> bool {
     let mut patterns = bot.patterns.iter().map(|it| &it.value);
     let is_plain = |it: &Pattern| !it.turns && it.renewal.is_none();
     bot.patterns.len() > 1 && bot.has_direction() && patterns.all(is_plain)
@@ -195,7 +195,7 @@ fn scale(bot: &mut Bot, own: &[Pattern], axis: usize, factor: f64) {
 }
 
 /// Returns a bot whose times begin anew with each pattern, as they do in the game.
-fn anew(bot: &Bot) -> Bot {
+pub(crate) fn anew(bot: &Bot) -> Bot {
     let mut bot = bot.clone();
     for pattern in &mut bot.patterns {
         pattern.value.renewal = Some(Renewal {
