@@ -197,8 +197,6 @@ pub struct Losses {
     pub per_damage_taken: Sourced<f64>,
     /// Points that a death of the player takes away.
     pub per_death: Sourced<f64>,
-    /// Points that a direct hit on the player in the air takes away.
-    pub per_midair_direct_taken: Sourced<f64>,
     /// Points that any direct hit on the player takes away.
     pub per_any_direct_taken: Sourced<f64>,
     /// Points that reloading takes away.

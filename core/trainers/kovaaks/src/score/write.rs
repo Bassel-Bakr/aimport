@@ -14,9 +14,6 @@ use contracts::scenario::{Losses, Multipliers, Points, Scenario, Sourced};
 const SAME_POINTS: &str = "KovaaKs only gives headshots other points together with other damage, which does not fit \
                            here, so headshots count as body hits";
 
-/// Reason for points that hits on the player in the air take away.
-const OWN_HITS: &str = "KovaaKs only takes such points away for hits by the player";
-
 /// Writes what gives points, takes them away and multiplies them, for some bots and what tells headshots
 /// from other hits on them.
 pub(crate) fn write(
@@ -171,7 +168,6 @@ fn kills(header: &mut Header, scenario: &Scenario) {
 fn losses(header: &mut Header, losses: &Losses) {
     header.convert_number(&losses.per_damage_taken, "ScoreLossPerDamageTaken");
     header.convert_number(&losses.per_death, "ScoreLossPerDeath");
-    header.leave_out(&losses.per_midair_direct_taken, &[OWN_HITS]);
     header.convert_number(&losses.per_any_direct_taken, "ScoreLossPerAnyDirected");
     header.convert_number(&losses.per_reload, "ScoreLossPerReload");
 }

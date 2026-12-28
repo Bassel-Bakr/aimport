@@ -1,6 +1,9 @@
 //! Reads the rules of the score (docs/kovaaks-decompiled.md, section 8). KovaaKs counts the time left
 //! in game seconds, of which `Timescale` pass in a real second.
 
+#[cfg(test)]
+mod tests;
+
 use crate::file::header::limit;
 use contracts::scenario::{HitDamage, Losses, Multipliers, Points, Sourced, Strafes, Tier};
 use support::settings::Settings;
@@ -110,7 +113,6 @@ pub(crate) fn losses(top: &Settings, forgives: bool) -> Losses {
         per_miss: missed(top, top.sourced_number("ScoreLossPerMiss"), forgives),
         per_damage_taken: top.sourced_number("ScoreLossPerDamageTaken"),
         per_death: top.sourced_number("ScoreLossPerDeath"),
-        per_midair_direct_taken: Sourced::default(),
         per_any_direct_taken: top.sourced_number("ScoreLossPerAnyDirected"),
         per_reload: top.sourced_number("ScoreLossPerReload"),
         stops_at_zero: false,

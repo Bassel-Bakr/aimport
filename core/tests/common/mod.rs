@@ -150,7 +150,6 @@ fn fields(scenario: &Scenario) -> Vec<Field> {
         ("miss", &losses.per_miss),
         ("damage taken", &losses.per_damage_taken),
         ("death", &losses.per_death),
-        ("midair direct hit taken", &losses.per_midair_direct_taken),
         ("direct hit taken", &losses.per_any_direct_taken),
         ("reload", &losses.per_reload),
     ] {

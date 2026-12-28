@@ -288,11 +288,7 @@ fn report_missing_rules(scenario: &Scenario, is_race: bool, report: &mut Report)
     let target = has_blasts.then(|| BLAST.to_owned());
     let reason = if has_blasts { NO_DEBT } else { NO_LOSS };
     report.add_value(&losses.per_damage_taken, target, &[reason]);
-    for loss in [
-        &losses.per_death,
-        &losses.per_midair_direct_taken,
-        &losses.per_any_direct_taken,
-    ] {
+    for loss in [&losses.per_death, &losses.per_any_direct_taken] {
         report.add_value(loss, None, &[NO_LOSS]);
     }
     let multipliers = &scenario.multipliers;
