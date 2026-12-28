@@ -17,7 +17,7 @@ pub(super) struct Reins<'a> {
     turns: bool,
     /// The chance for the places where it goes on.
     dice: Dice,
-    /// How much it leads ahead and to the right, from -1 to 1.
+    /// How much it leads ahead and to the right, from -1 to 1. A wall changes that until the next step begins.
     ways: [f64; 2],
 }
 
@@ -42,11 +42,10 @@ impl<'a> Reins<'a> {
         obstacles: &Obstacles,
     ) -> [f64; 2] {
         if let Some(step) = self.tape.step(now, &mut self.dice) {
-            self.ways = if self.turns {
-                away(step, |way| is_near(place, yaw, way, obstacles))
-            } else {
-                ways(step)
-            };
+            self.ways = ways(step);
+        }
+        if self.turns {
+            self.ways = away(self.ways, |way| is_near(place, yaw, way, obstacles));
         }
         self.ways
     }
@@ -63,8 +62,7 @@ fn ways(step: Step) -> [f64; 2] {
 }
 
 /// Returns the same, but leads away from a wall at one side: to the left, else to the right, else behind the player.
-fn away(step: Step, is_near: impl Fn([f64; 2]) -> bool) -> [f64; 2] {
-    let [ahead, right] = ways(step);
+fn away([ahead, right]: [f64; 2], is_near: impl Fn([f64; 2]) -> bool) -> [f64; 2] {
     if is_near([0.0, -1.0]) {
         [ahead, 1.0]
     } else if is_near([0.0, 1.0]) {

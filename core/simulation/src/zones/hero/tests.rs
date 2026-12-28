@@ -75,15 +75,15 @@ fn players_begin_again() {
     });
 }
 
-/// Lets a recording that only goes to the left move a player who looks along the x axis and holds the key ahead, and
-/// returns how far the player gets in each direction in a second.
-fn lead(map: &Map, turns: bool) -> Point {
+/// Lets a recording that only goes to the left move a player who looks along the x axis and holds the key ahead, in steps
+/// of a time, and returns how far the player gets in each direction in a second.
+fn lead(map: &Map, turns: bool, time: f64) -> Point {
     let mut character = runner().character;
     character.movement.speed = 400.0;
     let step = Step {
         sideways: Some(Half::There),
         forward: None,
-        time: 0.1,
+        time,
     };
     let possession = Possession {
         name: String::new(),
@@ -107,19 +107,34 @@ fn lead(map: &Map, turns: bool) -> Point {
     hero.middle() - start.position
 }
 
+/// Returns a map with a wall at a distance to the left of the player.
+fn walled(distance: f64) -> Map {
+    let mut map = map(&[]);
+    let mut block = map.solids[0].clone();
+    block.position = map.player_spawns[0].position + Point::new(0.0, -distance, 0.0);
+    block.size = Point::new(500.0, 20.0, 500.0);
+    map.solids.push(block);
+    map
+}
+
 /// A recording takes the place of the player's keys, and leads away from walls if it does that.
 #[test]
 fn recordings_lead_players() {
     let free = map(&[]);
-    let way = lead(&free, true);
+    let way = lead(&free, true, 0.1);
     assert!(way.x.abs() < 1.0 && (way.y + 400.0).abs() < 15.0, "{way:?}");
-    let mut narrow = map(&[]);
-    let wall = narrow.player_spawns[0].position + Point::new(0.0, -250.0, 0.0);
-    let mut block = narrow.solids[0].clone();
-    block.position = wall;
-    block.size = Point::new(500.0, 20.0, 500.0);
-    narrow.solids.push(block);
-    assert!(lead(&narrow, false).y < -100.0);
-    let way = lead(&narrow, true);
+    let narrow = walled(250.0);
+    assert!(lead(&narrow, false, 0.1).y < -100.0);
+    let way = lead(&narrow, true, 0.1);
+    assert!(way.y > 0.0, "{way:?}");
+}
+
+/// `EnvironmentCheck` and `AdjustMovementTDS` of `AB_C_Trainer` run in each frame, so a player turns around 300 cm from a
+/// wall although the step still lasts, and keeps that direction until the next one.
+#[test]
+fn walls_turn_players_during_a_step() {
+    let wide = walled(400.0);
+    assert!(lead(&wide, false, 2.0).y < -300.0);
+    let way = lead(&wide, true, 2.0);
     assert!(way.y > 0.0, "{way:?}");
 }
