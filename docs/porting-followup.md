@@ -5338,7 +5338,7 @@ hardly live for the 13 seconds and more that the first fuel lasts. `fuel/tests.r
 
 **Limits.** At the start of a run, the target is lower than in KovaaKs, where the jetpack still has all of its fuel, and later it is a bit higher. Fuel that only
 comes back on the ground, or never, ends in the simulation too (since 2026-12-28), where a body burns it whenever it holds its key, also at the highest speed of the jetpack. In Aimbeast, it is still
-endless, and the report says so. Targets like those of 1w2ts Pasu Perfected rise higher the longer they live,
+endless, and the report says so. 7 installed scenarios have such fuel for less than a run, for example the three of Avasive Control Track. Targets like those of 1w2ts Pasu Perfected rise higher the longer they live,
 while KovaaKs lets them sink after about 13 seconds.
 
 **Friction [read in both games].** Both use the movement of the Unreal Engine, and the movement of KovaaKs differs from it only as C-055
