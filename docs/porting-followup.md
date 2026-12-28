@@ -906,7 +906,7 @@ reads the setting. In KovaaKs, the keys of a bot also count in the air. 650 of 1
 have targets that jump, use a jetpack or float, and that change direction.
 
 A bot that never lands gets no direction at all without the setting, because each spawn resets it to
-"None + None" **[inferred]**. So every bot from KovaaKs gets the setting. The other way round, KovaaKs
+"None + None" **[read in the code]** (`Reset Bot Variables`, offsets 375 to 430; `UpdateNextMovementPosition`, 65725 to 65785 and 67292). So every bot from KovaaKs gets the setting. The other way round, KovaaKs
 cannot keep a direction in the air, which the report says.
 
 **First directions [confirmed].** A KovaaKs bot always starts with `InitialRightMovementState` or
