@@ -828,6 +828,7 @@ normal jump in the air:
 - `JetpackJumpBeforeActivation` with `JetpackAllowJumpInAir` jumps with `JumpVelocity` whenever the
   jetpack starts. The jetpack is on and off like the jump key in KovaaKs, so with a force of 0, this
   is the same jump at the same times. It has no limit, so it fits the 23 scenarios.
+  A start close to the floor gives force from the next frame on, and in the frame in which the ceiling stops the jetpack, it still brakes a fall (L4437-4526).
 - `CanJump?` with `JumpMaxCount` above 1 jumps in the air after a jump from the ground, until the count
   is used up. It fits the 151 scenarios with `JumpMaxCount = AirJumpCount + 1`. Each try is
   independent, so `JumpChance = 3p(1-p)` and three times the interval give the same mean and spread of

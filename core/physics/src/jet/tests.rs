@@ -165,3 +165,31 @@ fn jets_brake_and_limit() {
     let braked = -600.0 * (1.0 - 6.0 * PHYSICS.clock.frame) + gain;
     assert!((after(&brakes, -600.0) - braked).abs() < 1e-9);
 }
+
+/// A start close to the floor gives force from the next frame on, and the frame in which a ceiling stops a jetpack still brakes a
+/// fall, like in `Jetpack Apply Force` of the game (`AB_M_BOT.txt` L4437-4526).
+#[test]
+fn jets_switch_like_in_the_game() {
+    let minds = Jet {
+        clearances: [200.0, 100.0],
+        braking: 6.0,
+        ..jet()
+    };
+    let mut dice = Dice(1);
+    let mut burner = Burner::new(&minds, 0.0, &mut dice);
+    let frame = PHYSICS.clock.frame;
+    let braked = -600.0 * (1.0 - 6.0 * frame);
+    for (index, (room, expected)) in [
+        ([150.0, 500.0], -600.0),
+        ([150.0, 500.0], braked + 1200.0 * frame),
+        ([500.0, 50.0], braked),
+        ([500.0, 50.0], -600.0),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let now = index as f64 * frame;
+        let found = burner.step(&minds, room, -600.0, now, &mut dice);
+        assert!((found - expected).abs() < 1e-9, "{index}: {found}");
+    }
+}

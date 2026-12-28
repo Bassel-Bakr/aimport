@@ -77,7 +77,8 @@ impl Burner {
     }
 
     /// Returns the speed up of a bot after a frame with its jetpack, before gravity changes it. The bot has
-    /// some room below and above it, and stands on the ground without any below.
+    /// some room below and above it, and stands on the ground without any below. A start close to the floor gives force from the next frame
+    /// on, and the frame in which the ceiling stops the jetpack still brakes a fall (`Jetpack Apply Force`, `AB_M_BOT.txt` L4437-4526).
     pub fn step(
         &mut self,
         jet: &Jet,
@@ -91,25 +92,29 @@ impl Burner {
             self.turn_on(jet, now, dice);
         }
         let mut starts = self.switch(jet, now, dice);
-        let [floor, ceiling] = jet.clearances;
-        if self.force.is_none() {
-            starts |= below < floor || jet.grounded && stands;
-        } else if above < ceiling {
-            self.turn_off(jet, now, dice);
-        }
         if starts {
+            self.begin(jet, stands, now, dice);
+        }
+        let [floor, ceiling] = jet.clearances;
+        let force = self.force;
+        if force.is_none() && !starts && (below < floor || jet.grounded && stands) {
+            starts = true;
             self.begin(jet, stands, now, dice);
         }
         let can_jump = |hop: &Hop| (hop.in_air || stands) && above >= hop.room;
         let hop = jet.jump.filter(|hop| starts && can_jump(hop));
         let speed = hop.map_or(speed, |hop| hop.speed);
-        let Some(force) = self.force else {
+        let Some(force) = force else {
             return speed;
         };
-        let missing = ((self.full - now) / jet.ramp.max(PHYSICS.clock.frame)).clamp(0.0, 1.0);
-        let force = force * (1.0 - missing);
         let kept = 1.0 - (jet.braking * PHYSICS.clock.frame).min(1.0);
         let braked = if speed < 0.0 { speed * kept } else { speed };
+        if above < ceiling {
+            self.turn_off(jet, now, dice);
+            return braked;
+        }
+        let missing = ((self.full - now) / jet.ramp.max(PHYSICS.clock.frame)).clamp(0.0, 1.0);
+        let force = force * (1.0 - missing);
         (braked + force * PHYSICS.clock.frame).min(jet.speed)
     }
 
