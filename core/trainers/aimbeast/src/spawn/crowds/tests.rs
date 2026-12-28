@@ -216,7 +216,7 @@ fn areas_are_equally_likely() {
     }
 }
 
-/// Areas get points by their `Weight`, as `FUN_141068ac0` of KovaaKs draws them, and the fewest that do it exactly. One that
+/// Areas get points by their `Weight`, as `FUN_141068ac0` of the other game draws them, and the fewest that do it exactly. One that
 /// would get less than half a point has none.
 #[test]
 fn areas_follow_their_weights() {

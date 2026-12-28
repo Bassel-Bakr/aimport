@@ -14,7 +14,7 @@ fn weapon(row: &Row, others: &[(&str, &str)]) -> Sourced<Weapon> {
     read(&profiles, "", &[], &profiles.character(""))
 }
 
-/// Projectiles add `InheritOwnerVelocity` times the speed of who shoots them to their own (0x14108d9e0 of KovaaKs), and Aimbeast
+/// Projectiles add `InheritOwnerVelocity` times the speed of who shoots them to their own (0x14108d9e0 of KovaaKs), and the other game
 /// has nothing like it.
 #[test]
 fn speeds_of_shooters_are_reported() {

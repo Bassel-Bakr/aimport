@@ -57,7 +57,7 @@ fn factor(multipliers: &Multipliers) -> f64 {
     factors.into_iter().product()
 }
 
-/// KovaaKs counts each bullet of a shot as a shot and as a hit, so one bullet in the place of three gets the points of
+/// The other game counts each bullet of a shot as a shot and as a hit, so one bullet in the place of three gets the points of
 /// all of them.
 #[test]
 fn one_bullet_scores_for_all_of_a_shot() {

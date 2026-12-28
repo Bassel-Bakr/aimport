@@ -48,7 +48,7 @@ fn the_view_is_wider_far_away() {
     }
 }
 
-/// Bots that pass through each other meet at a point in KovaaKs if their radius does not reach the bodies or no point is left
+/// Bots that pass through each other meet at a point in the other game if their radius does not reach the bodies or no point is left
 /// (0x141068ac0 and 0x141064600 of 3.9.16), and otherwise keep apart. Bots that block each other always do.
 #[test]
 fn bots_may_meet() {
