@@ -63,6 +63,20 @@ fn mirrored_items_stay_mirrored() {
     assert_near(place.scale.axes(), mirrored.place.scale.axes());
 }
 
+/// A flat block stays flat where somebody puts it, but no other block gets as thin.
+#[test]
+fn flat_items_stay_flat() {
+    let mut flat = block();
+    flat.place.scale = Point::new(0.0, 2.0, 4.0);
+    let item = flat.item(String::new(), "block", String::new(), 2.0);
+    let place = flat.put([item.middle, item.size, item.turn], 2.0);
+    let place = place.expect("the place is usable");
+    assert_near(place.scale.axes(), [0.0, 2.0, 4.0]);
+    let place = block().put([[0.0; 3]; 3], 1.0);
+    let place = place.expect("the place is usable");
+    assert_near(place.scale.axes(), [SUPPORT.draft.smallest / 100.0; 3]);
+}
+
 /// A mark keeps its size.
 #[test]
 fn marks_have_no_size() {

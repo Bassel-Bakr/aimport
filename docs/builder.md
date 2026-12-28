@@ -21,7 +21,8 @@ The page of `aimport app` (docs/app.md) can also change a scenario. It always wo
    - "Duplicate" puts a copy next to it, "Delete" or the key Del removes it.
    - "Add" puts something new where the middle of the upper picture looks: a cube, a ball, a cylinder, a ramp, an invisible wall, or
      a spawn point for bots or for the player. It stands on what is there, or hangs 10 m ahead if nothing is. Blocks are 1 m long.
-   - Places and sizes snap to 10 cm. With Alt they do not.
+   - Places and sizes snap to 10 cm. With Alt they do not. Nothing gets thinner than 0.1 cm, but what already is, such as a flat block,
+     stays as it is when it is moved.
 5. **Paths.** "Export" with "Path" (docs/app.md) opens a copy whose bot follows the marked stretch again and again. That is one
    change like all others: the pictures show it at once, and "Undo" takes it back.
 6. **Spawns and shapes.** Spawn points, waypoints or any object of the map in a circle, a polygon or another shape, spread evenly, which

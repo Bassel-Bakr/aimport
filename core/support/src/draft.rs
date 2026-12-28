@@ -161,7 +161,7 @@ impl Body {
     }
 
     /// Returns where the file must put it, so that the box around it is there in a map at this scale. What is mirrored
-    /// stays so.
+    /// stays so, and so does what is thinner than anything can get.
     pub fn put(
         &self,
         [middle, size, turn]: [[f64; 3]; 3],
@@ -176,12 +176,14 @@ impl Body {
         }
         let [low, high] = self.ends;
         let [whole, old] = [(high - low).axes(), self.place.scale.axes()];
+        let own = (self.size() * scale).axes();
         let stretch = std::array::from_fn(|axis| {
             let is_flat = !self.can_size || whole[axis] <= 0.0;
             if is_flat {
                 old[axis]
             } else {
-                (size[axis].max(SUPPORT.draft.smallest) / scale / whole[axis]).copysign(old[axis])
+                let least = SUPPORT.draft.smallest.min(own[axis]);
+                (size[axis].max(least) / scale / whole[axis]).copysign(old[axis])
             }
         });
         let stretch = Point::from(stretch);
