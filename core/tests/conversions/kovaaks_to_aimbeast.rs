@@ -511,7 +511,7 @@ fn settings_without_equivalent_are_reported() {
         ("ScoreLossPerAnyDirected=1", "take points away"),
         (
             "OvershotProtectionTimer=0",
-            "does not convert this setting yet",
+            "no effect if misses do not change the score",
         ),
         ("TimeRefilledByKill=1", "add time"),
         ("ScorePerMidairDirect=1", "direct hits"),

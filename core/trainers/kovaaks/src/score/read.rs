@@ -5,6 +5,12 @@ use crate::file::header::limit;
 use contracts::scenario::{HitDamage, Losses, Multipliers, Points, Sourced, Strafes, Tier};
 use support::settings::Settings;
 
+/// Setting for the time after a kill in which misses do not count.
+const FORGIVEN: &str = "OvershotProtectionTimer";
+
+/// Reason for the misses that KovaaKs does not count.
+const ALL_COUNT: &str = "KovaaKs does not count the misses of an automatic weapon right after a kill, and here they count";
+
 /// Settings of the points for strafes.
 const STRAFES: [&str; 10] = [
     "MBSEnable",
@@ -76,10 +82,23 @@ fn strafes(top: &Settings) -> Option<Sourced<Strafes>> {
     Some(top.sourced(strafes, &STRAFES))
 }
 
-/// Reads what takes points away.
-pub(crate) fn losses(top: &Settings) -> Losses {
+/// Adds that the game may forgive misses to what depends on them, if they change the score.
+fn missed(top: &Settings, value: Sourced<f64>, forgives: bool) -> Sourced<f64> {
+    if value.value == 0.0 {
+        return value;
+    }
+    let value = value.with(&top.sourced((), &[FORGIVEN]));
+    if forgives {
+        value.caveat(ALL_COUNT)
+    } else {
+        value
+    }
+}
+
+/// Reads what takes points away. The game may forgive misses right after a kill.
+pub(crate) fn losses(top: &Settings, forgives: bool) -> Losses {
     Losses {
-        per_miss: top.sourced_number("ScoreLossPerMiss"),
+        per_miss: missed(top, top.sourced_number("ScoreLossPerMiss"), forgives),
         per_damage_taken: top.sourced_number("ScoreLossPerDamageTaken"),
         per_death: top.sourced_number("ScoreLossPerDeath"),
         per_midair_direct_taken: top.sourced_number("ScoreLossPerMidairDirected"),
@@ -89,11 +108,12 @@ pub(crate) fn losses(top: &Settings) -> Losses {
     }
 }
 
-/// Reads what the score is multiplied by.
-pub(crate) fn multipliers(top: &Settings) -> Multipliers {
+/// Reads what the score is multiplied by. The game may forgive misses right after a kill.
+pub(crate) fn multipliers(top: &Settings, forgives: bool) -> Multipliers {
     let kills = "ScoreMultKillEfficiency";
+    let accuracy = multiplier(top, "ScoreMultAccuracy", "MultSqrtAcc");
     Multipliers {
-        accuracy: multiplier(top, "ScoreMultAccuracy", "MultSqrtAcc"),
+        accuracy: missed(top, accuracy, forgives),
         damage_efficiency: multiplier(top, "ScoreMultDamageEfficiency", "MultSqrtDamageEff"),
         kill_efficiency: top.sourced(f64::from(top.flag(kills)), &[kills]),
         ..Multipliers::default()

@@ -29,6 +29,10 @@ fn points_for_the_time_left_depend_on_the_time_scale() {
     let text = String::from_utf8_lossy(&new.content);
     assert!(text.contains("\r\nScorePerTime=5.0\r\n"), "{text}");
     assert!(text.contains("\r\nTimelimit=48.0\r\n"), "{text}");
+    assert!(
+        text.contains("\r\nOvershotProtectionTimer=0.0\r\n"),
+        "{text}"
+    );
     let (found, _) = Kovaaks
         .read(&new.content, "File", &find_nothing)
         .expect("the file is valid");

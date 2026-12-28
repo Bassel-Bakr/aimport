@@ -75,17 +75,33 @@ pub(crate) fn slowdown(profile: &Settings) -> Option<Slowdown> {
 
 /// Returns how the first weapon of the player shoots while the button is held, if it goes on then.
 pub(crate) fn stream(profiles: &Profiles, top: &Settings) -> Option<Stream> {
-    let name = top.text("PlayerProfile");
-    let character = CHARACTER.read(Some(profiles.section(&CHARACTER, name)?));
-    let weapons = split_names(character.text("WeaponProfileNames"));
-    let weapon = WEAPON.read(Some(profiles.section(&WEAPON, weapons.first()?)?));
+    let weapon = first_weapon(profiles, top)?;
     let number = |key| weapon.number(key).unwrap_or_default();
-    let is_held = weapon.text("Category").eq_ignore_ascii_case("FullyAuto");
     let interval = number("TimeBetweenShots");
-    (is_held && interval > 0.0).then(|| Stream {
+    (is_held(&weapon) && interval > 0.0).then(|| Stream {
         damage: number("DamagePerShot") * number("ShotsPerClick").max(1.0),
         interval,
     })
+}
+
+/// Tells whether misses right after a kill do not count, which only automatic weapons have
+/// (docs/porting-followup.md, C-028).
+pub(crate) fn forgives_misses(profiles: &Profiles, top: &Settings) -> bool {
+    let time = top.number("OvershotProtectionTimer").unwrap_or_default();
+    time > 0.0 && first_weapon(profiles, top).is_some_and(|weapon| is_held(&weapon))
+}
+
+/// Tells whether a weapon goes on shooting while the button is held.
+fn is_held(weapon: &Settings) -> bool {
+    weapon.text("Category").eq_ignore_ascii_case("FullyAuto")
+}
+
+/// Returns the settings of the first weapon of the player.
+fn first_weapon<'a>(profiles: &Profiles<'a>, top: &Settings<'a>) -> Option<Settings<'a>> {
+    let name = top.text("PlayerProfile");
+    let character = CHARACTER.read(Some(profiles.section(&CHARACTER, name)?));
+    let weapons = split_names(character.text("WeaponProfileNames"));
+    Some(WEAPON.read(Some(profiles.section(&WEAPON, weapons.first()?)?)))
 }
 
 /// Tells whether the first hit of the player always kills a target with so much health.

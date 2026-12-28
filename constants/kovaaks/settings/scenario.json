@@ -49,6 +49,13 @@
     ]
   },
   {
+    "switches": ["ScoreMultAccuracy", "ScoreLossPerMiss"],
+    "idle": "it has no effect if misses do not change the score",
+    "keys": [
+      ["OvershotProtectionTimer", "0.25"]
+    ]
+  },
+  {
     "switches": ["ScoreMultDamageEfficiency"],
     "idle": "it has no effect without ScoreMultDamageEfficiency",
     "keys": [
@@ -149,7 +156,6 @@
     "reason": "AimPort does not convert this setting yet",
     "keys": [
       ["IsHeightLocked", "false"],
-      ["OvershotProtectionTimer", "0.25"],
       ["BlockProjectilePredictors", "false"],
       ["BlockCheats", "true"],
       ["BlockHealthbars", "false"],

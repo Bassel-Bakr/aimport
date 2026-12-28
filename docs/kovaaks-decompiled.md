@@ -556,8 +556,8 @@ Two independent sources were extracted; they agree on every `.sce`-relevant key 
 1. What `ScoreToWin` is for (only getter located; it does not end a run).
 2. `PlayerMaxLives` / `BotMaxLives` (esp. 0 = unlimited?) and their consumers; `FUN_141389820`'s exact trigger.
 3. `Timescale` vs `Timelimit` / `TimeRefilledByKill`; `TimeRefilledByKill` consumer.
-4. `OvershotProtectionTimer` consumer (`IsOverShotProtectionActive`/`OvershotsFiredThisKill` strings exist at
-   `0x144243590`/`0x144243578` but the function bodies were not decompiled); `DistanceScoreCondition` +
+4. `OvershotProtectionTimer` is read by `KilledMob` (`FUN_141231550`), see docs/porting-followup.md, C-028.
+   Open: `DistanceScoreCondition` +
    `DistScoreCondAcceptTime` consumer; `EnableOverDamage` consumer; `MBSFBInstead` consumer.
 5. Meaning of scenario bytes `+0x311`/`+0x312`; semantics of `FUN_14121b950`, `FUN_14121c3c0`, `FUN_14121b6b0`
    edge case, `FUN_1407bf620`.

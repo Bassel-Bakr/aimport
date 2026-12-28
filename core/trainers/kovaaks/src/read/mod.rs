@@ -65,11 +65,12 @@ pub(crate) fn read(document: &Document, file_name: &str) -> Result<(Scenario, Re
 fn scenario(profiles: &Profiles, top: &Settings, file_name: &str) -> Result<Scenario, MissingKey> {
     let found = Some(top.text("Name")).filter(|name| !name.is_empty());
     let run = sessions::read(top);
+    let forgives = hits::forgives_misses(profiles, top);
     Ok(Scenario {
         name: top.sourced(found.unwrap_or(file_name).to_owned(), &["Name"]),
         points: scores::points(top, hits::hit_damage(profiles, top)),
-        losses: scores::losses(top),
-        multipliers: scores::multipliers(top),
+        losses: scores::losses(top, forgives),
+        multipliers: scores::multipliers(top, forgives),
         character: name(top, "PlayerProfile", &[])?,
         player: Some(player::read(profiles, top)),
         map: name(top, "MapName", &["json", "map"])?,

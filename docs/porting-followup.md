@@ -1456,6 +1456,14 @@ multiply by the efficiency of kills or of damage keep the accuracy and lose the 
 only such a multiplier, which Aimbeast does not know. A race has `TIME REMAINING` twice, or once next to
 the accuracy. Then the score is the root of that in KovaaKs, which ranks runs in the same order.
 
+**Misses right after a kill [read in the code]** (3.9.16, exe of 3.9.10 for the addresses). Each kill calls `KilledMob`
+of the weapon (`FUN_141231550`). If its category is `FullyAuto` and `OvershotProtectionTimer` is above 0, that sets a
+flag of the weapon (+0x29c) and starts a timer with this time. The flag goes when the timer ends (`0x1412337a0`) or a
+shot hits (`FUN_141229460`, `FUN_1412186c0`). Without the setting, the time is 0.25 s. While the flag is set, a shot
+only counts as an overshot (`FUN_14122f580`), so it lowers neither the accuracy nor `ScoreLossPerMiss`. With a time of
+0 the flag is never set. Aimbeast counts every miss. So a new KovaaKs file gets a time of 0, which plays the same, and
+to Aimbeast the report says that these misses count. That matters for 58 installed scenarios.
+
 **Bullets [confirmed]** (`AB_C_Trainer.txt` L2443-2445, L2803-2805). Without `RefillAmmoOnHit?`, each hit
 puts `RefillAmmoOnHitAmount` bullets back, and each kill `RefillAmmoOnKillAmount` without
 `RefillAmmoOnKill?`. That stops a reload.

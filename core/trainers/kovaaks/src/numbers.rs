@@ -743,6 +743,8 @@ pub struct ScoreHeadshots {
 pub struct Session {
     /// Time limit in game seconds from which KovaaKs authors mean "no time limit".
     pub infinite_time: f64,
+    /// Time after a kill in which new files forgive misses (docs/porting-followup.md, C-028).
+    pub forgiven_time: f64,
 }
 
 /// The numbers of `spawn::room`.

@@ -14,6 +14,8 @@ const CHALLENGE: &str = "AimPort treats every scenario as a challenge with a tim
 pub(crate) fn write(header: &mut Header, scenario: &Scenario) {
     let target = Some("IsChallenge = true".to_owned());
     header.report.add(&[], target, &[CHALLENGE]);
+    let forgiven = format_number(KOVAAKS.session.forgiven_time);
+    header.set("OvershotProtectionTimer", forgiven);
     time_limit(header, scenario);
     header.convert_number(&scenario.time_scale, "Timescale");
     header.convert_number(&scenario.time_per_kill, "TimeRefilledByKill");

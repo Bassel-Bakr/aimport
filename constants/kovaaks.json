@@ -284,7 +284,8 @@
     "close": 1e-9
   },
   "session": {
-    "infinite_time": 100000.0
+    "infinite_time": 100000.0,
+    "forgiven_time": 0.0
   },
   "spawn_room": {
     "own_room": 1.5
