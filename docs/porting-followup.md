@@ -3476,6 +3476,10 @@ What the settings do was read and recorded before; `weapon-details.md` has the e
 that a shot has in the new file, and a magazine is read back as `AmmoCount` divided by `BulletsPerShot`. An
 automatic weapon, whose bullets become one, needs one round for each shot.
 
+**Points of such bullets [read in the code].** KovaaKs counts each bullet of `ShotsPerClick` as a shot and as a hit
+(`FUN_14122f580`), and gives `ScorePerHit` and takes `ScoreLossPerMiss` for each (`FUN_141423c70`). So if the bullets
+become one, its hit and its miss get the points of all of them, and the report says so. No installed scenario has that.
+
 **Bullets of one shot.** With `UsePerBulletSpread`, bullet i flies `PBSi=radius,angle` off the crosshair, which is
 radius × sin(angle) up and radius × cos(angle) to the right. If any of them is not at the crosshair, the weapon gets
 `EnableRecoil?` and `RecoilType = "PREDICTIVE (Multishot)"` with one point of `RecoilPattern` for each bullet, at

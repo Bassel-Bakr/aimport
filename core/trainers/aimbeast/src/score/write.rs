@@ -20,6 +20,9 @@ pub(crate) const GAINS: usize = 3;
 /// Reason for points that nothing takes away.
 const NO_LOSS: &str = "an Aimbeast scenario cannot take points away for this";
 
+/// Reason for the points of a hit that several bullets had.
+const ALL_HIT: &str = "a hit scores for all bullets of a shot, which are one here";
+
 /// Name of the record with the points that a reload takes away.
 const RELOAD: &str = "ScorePenaltyPerWeaponReload";
 
@@ -217,6 +220,20 @@ fn gives_other_points(points: &Points) -> bool {
     points.others || extra || others.iter().any(|points| points.value > 0.0)
 }
 
+/// Returns the points that a shot gives or takes if each of its bullets did that before, and says so.
+pub(crate) fn for_all_bullets(
+    points: &Sourced<f64>,
+    bullets: f64,
+    caveat: &'static str,
+) -> Sourced<f64> {
+    let mut points = points.clone();
+    if points.value == 0.0 || bullets == 1.0 {
+        return points;
+    }
+    points.value *= bullets;
+    points.caveat(caveat)
+}
+
 /// Returns the points for hits on the body and the head, which include the
 /// points for the damage of such a hit. If that varies, the new weapon decides.
 pub(crate) fn hit_points(scenario: &Scenario) -> [Sourced<f64>; 2] {
@@ -228,7 +245,7 @@ pub(crate) fn hit_points(scenario: &Scenario) -> [Sourced<f64>; 2] {
     let [body, head] = damage.map(|damage| damage * bullets);
     let caveat = match (points.hit_damage, weapon) {
         (Some(_), _) if bullets == 1.0 => None,
-        (Some(_), _) => Some("a hit scores for all bullets of a shot, which are one here"),
+        (Some(_), _) => Some(ALL_HIT),
         (None, Some(_)) => Some(
             "the player's hits do not all do one known damage, so each scores like a close one of \
              the first weapon",
@@ -239,11 +256,13 @@ pub(crate) fn hit_points(scenario: &Scenario) -> [Sourced<f64>; 2] {
     };
     let add_damage = |hit: &Sourced<f64>, amount: f64| {
         let per_damage = &points.per_damage;
+        let hit = for_all_bullets(hit, bullets, ALL_HIT);
         if per_damage.value == 0.0 {
-            return hit.clone();
+            return hit;
         }
-        let mut hit = hit.clone().with(per_damage);
+        let mut hit = hit.with(per_damage);
         hit.value += per_damage.value * amount;
+        let caveat = caveat.filter(|caveat| !hit.caveats.contains(caveat));
         hit = caveat.into_iter().fold(hit, Sourced::caveat);
         if points.capped_damage.value {
             let caveat = "the hit that kills scores in full, not only for the health that was left";

@@ -5,6 +5,7 @@ use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, text};
 use crate::file::schema::{BOT, SCENARIO};
 use crate::recorded::{NAME, Records, check_report, file, moving, read_bot, read_weapon, scenario};
+use crate::score::factor::event_points;
 use contracts::Effort;
 use contracts::report::Report;
 use contracts::scenario::{Multipliers, Scenario};
@@ -54,6 +55,26 @@ fn factor(multipliers: &Multipliers) -> f64 {
     ];
     let factors = powers.map(|(base, power)| f64::powf(base, power.value));
     factors.into_iter().product()
+}
+
+/// KovaaKs counts each bullet of a shot as a shot and as a hit, so one bullet in the place of three gets the points of
+/// all of them.
+#[test]
+fn one_bullet_scores_for_all_of_a_shot() {
+    let mut weapon = read_weapon(Vec::new()).value;
+    weapon.is_automatic = true;
+    weapon.bullets = 3.0;
+    let mut scenario = scenario(read_bot(moving(), Vec::new()).value, weapon);
+    scenario.points.per_body_hit.value = 2.0;
+    scenario.points.per_headshot.value = 2.0;
+    scenario.losses.per_miss.value = 0.5;
+    let score = |shots: f64, hits: f64| 2.0 * hits - 0.5 * (shots - hits);
+    let points = event_points(&scenario);
+    let [body, head, miss] = [1, 2, 3].map(|index: usize| points[index].value);
+    assert_eq!(
+        [body, head, -miss],
+        [score(3.0, 3.0), score(3.0, 3.0), score(3.0, 0.0)]
+    );
 }
 
 /// A run gets the same score.

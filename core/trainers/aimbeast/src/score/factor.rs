@@ -1,9 +1,10 @@
 //! Chooses the factor that makes the points of a scenario whole numbers, as the game stores them.
 
 use crate::AIMBEAST;
+use crate::common::weapons::{first_weapon, merged_bullets};
 use crate::score::penalties::blasts;
 use crate::score::systems::System;
-use crate::score::write::{GAINS, hit_points};
+use crate::score::write::{GAINS, for_all_bullets, hit_points};
 use contracts::report::{NO_POINTS, Report, SCORE};
 use contracts::scenario::{Scenario, Sourced};
 
@@ -56,6 +57,9 @@ fn whole_factor(values: &[f64]) -> Option<f64> {
     factors.find(|factor| values.iter().all(|value| is_whole(value * factor)))
 }
 
+/// Reason for the points of a miss that several bullets had.
+const ALL_MISS: &str = "a miss costs the points of all bullets of a shot, which are one here";
+
 /// Tells whether a number of points is whole as the file stores it.
 fn is_whole(value: f64) -> bool {
     (value as f32).fract() == 0.0
@@ -67,11 +71,12 @@ pub(crate) fn event_points(scenario: &Scenario) -> Vec<Sourced<f64>> {
     let points = &scenario.points;
     let per_kill = points.per_kill.clone().with(&points.by_lifetime);
     let [per_body_hit, per_headshot] = hit_points(scenario);
+    let bullets = first_weapon(scenario).map_or(1.0, merged_bullets);
     let mut all = vec![
         per_kill,
         per_body_hit,
         per_headshot,
-        scenario.losses.per_miss.clone(),
+        for_all_bullets(&scenario.losses.per_miss, bullets, ALL_MISS),
         scenario.losses.per_reload.clone(),
     ];
     all.extend(blasts(scenario));
