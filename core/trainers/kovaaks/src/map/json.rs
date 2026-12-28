@@ -336,9 +336,6 @@ pub(crate) fn add_game_object(
     let teams = property(object, "TeamMask").as_u64().unwrap_or_default();
     let names = property(object, "PermittedCharacterProfiles").as_str();
     let weight = property(object, "Weight").as_f64();
-    if weight.is_some_and(|weight| weight != 1.0) {
-        layout.add_caveat("every spawn point is equally likely");
-    }
     layout.places.push(Place {
         area: Area {
             position: placement.position + placement.rotation.apply(size * 0.5),
@@ -349,6 +346,7 @@ pub(crate) fn add_game_object(
                 Rotation::default()
             },
             size,
+            weight: weight.map_or(1.0, |weight| weight.max(0.0)),
             ..Area::default()
         },
         teams: Teams(u32::try_from(teams).unwrap_or_default()),

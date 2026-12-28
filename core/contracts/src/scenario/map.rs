@@ -179,7 +179,7 @@ pub struct Path {
 }
 
 /// A box in which bots appear at random, or a point if it has no size.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Area {
     /// Middle of the box, which is also where the middle of a body is if the box
     /// has no size.
@@ -193,6 +193,22 @@ pub struct Area {
     /// Length along each axis of the map of a random step that the size has in it. Bots do not
     /// appear in the corners of a turned box that are out of its reach.
     pub spread: Point,
+    /// How often bots appear here compared to the other areas.
+    pub weight: f64,
+}
+
+impl Default for Area {
+    /// Returns a point at the origin that is as likely as any other.
+    fn default() -> Self {
+        Self {
+            position: Point::default(),
+            rotation: Rotation::default(),
+            turn: Rotation::default(),
+            size: Point::default(),
+            spread: Point::default(),
+            weight: 1.0,
+        }
+    }
 }
 
 impl Area {

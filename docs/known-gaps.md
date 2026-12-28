@@ -139,8 +139,6 @@ In this order. The reports of testers are done (C-094 to C-099).
    Its points stay lost, and the report says so (C-098).
 3. **Jetpacks whose fuel only comes back on the ground**, such as in WALLHACK - Rinsphere. Their targets fly too high, because Aimbeast
    has no fuel (C-096, C-097). So do targets that can be killed, but live longer than their fuel lasts. ClusterXY loses its jetpack and flies too low.
-4. **Weights of spawn points.** KovaaKs chooses a spawn point or volume by its `Weight`. AimPort takes them as equally likely, and the
-   report says so. This matters in 4 scenarios, such as 1wXts Enhanced and the two "Revolving Avasive Easier".
 
 ## What was never tried in a game
 

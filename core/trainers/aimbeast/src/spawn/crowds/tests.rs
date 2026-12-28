@@ -214,8 +214,27 @@ fn areas_are_equally_likely() {
             "{sizes:?}"
         );
     }
-    assert_eq!(
-        [repeated(&[8, 12, 1], 100), repeated(&[1, 1], 1000)],
-        [24, 1]
-    );
+}
+
+/// Areas get points by their `Weight`, as `FUN_141068ac0` of KovaaKs draws them, and the fewest that do it exactly. One that
+/// would get less than half a point has none.
+#[test]
+fn areas_follow_their_weights() {
+    for (counts, weights, most, expected, fair) in [
+        (
+            &[8, 12, 1][..],
+            &[1.0, 1.0, 1.0][..],
+            300,
+            &[24, 24, 24][..],
+            true,
+        ),
+        (&[1, 1], &[1.0, 1.0], 2000, &[1, 1], true),
+        (&[1, 1, 1], &[1.0, 3.0, 2.0], 5000, &[1, 3, 2], true),
+        (&[4, 1], &[0.5, 1.0], 2000, &[4, 8], true),
+        (&[1, 1], &[100_000.0, 1.0], 5000, &[1, 0], false),
+    ] {
+        let shares = repeated(counts, weights, most);
+        assert_eq!(shares, expected, "{counts:?}, {weights:?}");
+        assert_eq!(is_fair(&shares, weights), fair, "{weights:?}");
+    }
 }

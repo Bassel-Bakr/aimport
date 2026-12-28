@@ -194,10 +194,22 @@ impl<'a> Traveler<'a> {
         Some(fate)
     }
 
+    /// Draws one of the areas where it starts by their weights.
+    fn area(&self, dice: &mut Dice) -> &Area {
+        let total: f64 = self.starts.iter().map(|area| area.weight).sum();
+        let mut left = total * dice.roll();
+        let mut areas = self.starts.iter();
+        let found = areas.find(|area| {
+            left -= area.weight;
+            left <= 0.0
+        });
+        found.unwrap_or(&self.starts[self.starts.len() - 1])
+    }
+
     /// Returns a random place in one of the areas where it starts, and the direction in which it always
     /// looks if it does not follow the player.
     fn start(&self, dice: &mut Dice) -> (Point, Option<[[f64; 2]; 2]>) {
-        let area = &self.starts[dice.pick(self.starts.len())];
+        let area = self.area(dice);
         let mut within =
             |size: Point| Point::from(size.axes().map(|side| dice.span([-0.5, 0.5]) * side));
         let [box_step, own_step] = [area.fixed_size(), area.spread].map(&mut within);

@@ -12,6 +12,10 @@ use contracts::scenario::map::{Area, Map, Spawn};
 use geometry::space::Point;
 use physics::obstacles::Obstacles;
 
+/// Reason for places whose weights are too different for the number of points.
+const UNFAIR: &str =
+    "a place where bots hardly ever appear is left out, or places are a bit more or less likely";
+
 /// Bots that share spawn points.
 struct Crowd<'a> {
     /// Where they appear.
@@ -25,13 +29,18 @@ struct Crowd<'a> {
 }
 
 impl Crowd<'_> {
-    /// Returns how many points the areas need.
+    /// Returns how many points the areas need, with those that repeat because of different weights.
     fn need(&self) -> usize {
-        let grids = self
-            .areas
-            .iter()
-            .map(|area| grid(area, self.floats, AIMBEAST.spawn_crowds.most_points));
-        grids.map(|grid| grid.iter().product::<usize>()).sum()
+        let most = AIMBEAST.spawn_crowds.most_points;
+        let grids = self.areas.iter().map(|area| grid(area, self.floats, most));
+        let counts: Vec<usize> = grids.map(|grid| grid.iter().product()).collect();
+        let points = counts.iter().sum();
+        let weights: Vec<_> = self.areas.iter().map(|area| area.weight).collect();
+        if weights.windows(2).all(|pair| pair[0] == pair[1]) {
+            return points;
+        }
+        let repeated: usize = repeated(&counts, &weights, most).iter().sum();
+        repeated.max(points)
     }
 }
 
@@ -179,22 +188,48 @@ fn most_points(map: &Map) -> usize {
     }
 }
 
-/// Returns how many points each area gets if its own points repeat, so that bots appear equally often in all of them. It
-/// is the lowest number that repeats all points of each area equally often, or else as evenly as possible.
-fn repeated(counts: &[usize], most: usize) -> usize {
+/// Returns how many of at most `most` points each area gets if its own points repeat, so that bots appear in it as often as
+/// its weight says. These are the fewest that do so exactly and repeat all points of an area equally often, or else come
+/// closest to that.
+fn repeated(counts: &[usize], weights: &[f64], most: usize) -> Vec<usize> {
     let least = counts.iter().copied().max().unwrap_or_default();
-    let uneven = |total: usize| {
-        let rest = counts.iter().filter(|count| !total.is_multiple_of(**count));
-        rest.max().copied().unwrap_or_default() as f64 / total as f64
+    let heaviest = weights.iter().copied().fold(0.0, f64::max);
+    let parts = weights.iter().map(|weight| weight / heaviest);
+    let parts: Vec<_> = parts
+        .map(|part| if part.is_finite() { part } else { 1.0 })
+        .collect();
+    let shares = |total: usize| {
+        let wanted = parts.iter().map(move |part| part * total as f64);
+        wanted.map(|wanted| (wanted.round() as usize, wanted))
     };
-    let totals = least..=most.max(least);
-    totals
-        .min_by(|one, other| uneven(*one).total_cmp(&uneven(*other)))
-        .unwrap_or(least)
+    let uneven = |total: usize| {
+        let areas = shares(total).zip(counts);
+        let gaps = areas.map(|((own, wanted), count)| {
+            let off = (own as f64 / wanted - 1.0).abs();
+            let rest = (!own.is_multiple_of(*count)).then(|| *count as f64 / own as f64);
+            off.max(rest.unwrap_or_default())
+        });
+        gaps.fold(0.0, f64::max)
+    };
+    let sum = |total: usize| shares(total).map(|(own, _)| own).sum::<usize>();
+    let totals =
+        (least..=most.max(least)).take_while(|total| *total == least || sum(*total) <= most);
+    let total = totals.min_by(|one, other| uneven(*one).total_cmp(&uneven(*other)));
+    let own = shares(total.unwrap_or(least)).map(|(own, _)| own);
+    own.collect()
 }
 
-/// Builds at most `most` points in some areas. Each area has the same number of them, because bots are equally likely to
-/// appear in each one (docs/porting-followup.md, C-018).
+/// Tells whether areas with some numbers of points are as likely as their weights say, in the precision of the game.
+fn is_fair(shares: &[usize], weights: &[f64]) -> bool {
+    let points = shares.iter().sum::<usize>() as f64;
+    let total: f64 = weights.iter().sum();
+    let mut areas = shares.iter().zip(weights);
+    total == 0.0
+        || areas.all(|(own, weight)| (*own as f64 / points) as f32 == (weight / total) as f32)
+}
+
+/// Builds at most `most` points in some areas. Each area has as many of them as its weight says, because each point is equally
+/// likely (docs/porting-followup.md, C-018).
 fn spread(
     areas: &[Area],
     floats: bool,
@@ -211,10 +246,15 @@ fn spread(
         .map(|area| fill(area, grid(area, floats, share)));
     let own: Vec<_> = own.collect();
     let counts: Vec<_> = own.iter().map(Vec::len).collect();
-    let total = repeated(&counts, share);
+    let weights: Vec<_> = areas.iter().map(|area| area.weight).collect();
+    let shares = repeated(&counts, &weights, most);
+    if !is_fair(&shares, &weights) {
+        add_once(reasons, UNFAIR);
+    }
     let points = own
         .iter()
-        .flat_map(|own| (0..total).map(|index| own[index * own.len() / total]));
+        .zip(shares)
+        .flat_map(|(own, share)| (0..share).map(move |index| own[index * own.len() / share]));
     let points: Vec<_> = points.collect();
     if points.len() <= most {
         return points;

@@ -387,5 +387,10 @@ fn turned_box(area: &Area) -> (Rotation, Point) {
 /// Builds the place of an area where bots with these characters appear.
 pub(crate) fn bot_spawn(area: &Area, characters: &str) -> Value {
     let (rotation, size) = turned_box(area);
-    spawn(BOTS, area.position, rotation, size, characters)
+    let mut place = spawn(BOTS, area.position, rotation, size, characters);
+    let properties = place["properties"].as_array_mut().into_iter().flatten();
+    for weight in properties.filter(|property| property["name"] == "Weight") {
+        weight["value"] = json!(area.weight);
+    }
+    place
 }

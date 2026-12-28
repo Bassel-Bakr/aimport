@@ -6977,6 +6977,24 @@ fn convert_path_with(path: &str, looping: bool, waypoints: &[String], player: &s
     convert_text(&place_text(&sections, &objects.join(",")))
 }
 
+/// Aimbeast draws each spawn point equally often, so one of KovaaKs with twice the `Weight` of another one (0x141068ac0 of
+/// 3.9.16) becomes two.
+#[test]
+fn weights_of_spawn_points_are_kept() {
+    let place = |side: i32, weight: f64| {
+        format!(
+            r#"{{"type":"gameObject","name":"SpawnPoint","location":"1000.0, {side}.0, 400.0",
+            "rotation":"0.0, 0.0, 0.0","scale":"1.0, 1.0, 1.0",
+            "properties":[{{"name":"TeamMask","value":2}},{{"name":"Weight","value":{weight}}}]}}"#
+        )
+    };
+    let objects = [spawn_point(1, 0, 100), place(0, 1.0), place(500, 2.0)];
+    let files = convert_text(&place_text(PROFILES, &objects.join(",")));
+    let sides = files.bot_places("Box - Box.map");
+    let sides: Vec<_> = sides.iter().map(|place| place[1]).collect();
+    assert_eq!(sides, [0.0, 500.0, 500.0], "{}", files.report);
+}
+
 /// A bot that follows its path until it fights strafes from the start if it looks for the player, and keeps its path if not.
 #[test]
 fn paths_until_a_fight_need_a_bot_that_looks_away() {

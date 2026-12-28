@@ -1156,8 +1156,9 @@ one) and scales both. Nobody has compared the box with places of bots in the run
 
 **How likely each place is [read in the code]** (`FUN_141209170`, 0x141068ac0 in 3.9.16). The game first draws a spawn point or volume by
 its `Weight`, 1 in all but 4 installed scenarios, and then a place in it. So a small volume is as likely as a large one. In Aimbeast,
-all points are equally likely, so each volume gets the same number of points: its own ones repeat, all of them equally often if the most
-points of a map allow it. Until 2026-12-28, volumes with fewer points came up to 36% too rarely, in 24 of 71 scenarios with several places.
+all points are equally likely, so each volume gets as many points as its weight says: its own ones repeat, all of them equally often if the
+most points of a map allow it. A place that would get less than half a point has none, and the report says so. That is so in the two "Revolving
+Avasive Easier" with weights of 100,000 and 1. The simulation draws by the weights too. Until 2026-12-28, volumes with fewer points came up to 36% too rarely, in 24 of 71 scenarios with several places.
 
 **Whom a point is for [confirmed]** (`FUN_1412bfd00`, 0x14111aa10 in 3.9.16). An empty
 `PermittedCharacterProfiles` means everyone. Otherwise it is split at commas only, empty parts are
