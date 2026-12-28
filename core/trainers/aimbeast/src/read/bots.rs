@@ -56,6 +56,8 @@ pub(crate) struct Rules {
     pub delay: Range,
     /// The area around each bot in which no other one appears.
     pub room: Room,
+    /// Radius around the middle of the player in which no bot appears.
+    pub player_radius: f64,
     /// How strongly hits push a bot whose target appears at the height of its body, and any
     /// other bot.
     pub knockback: [f64; 2],
@@ -205,6 +207,7 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
         group: None,
         free_radius: rules.room.radius(radius),
         free_box: rules.room.sides(radius),
+        player_radius: rules.player_radius,
         is_helper: false,
         pushes: Vec::new(),
         boost: moves.boost,

@@ -109,6 +109,12 @@ impl Room {
         self.radius.map_or(0.0, |radius| radius.max(body) + mark())
     }
 
+    /// Returns how far a spawn point must be from a player whose body has a radius. The player blocks no points, but none is
+    /// used that the body touches.
+    pub(crate) fn player(self, body: f64) -> f64 {
+        self.radius.map_or(0.0, |_| body + mark())
+    }
+
     /// Returns how far a spawn point must be from a bot whose body has a radius in one of the three directions, if
     /// the area is a box.
     pub(crate) fn sides(self, body: f64) -> Option<[f64; 3]> {

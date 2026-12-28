@@ -150,6 +150,35 @@ fn bots_appear_apart() {
     }
 }
 
+/// No bot appears near the player, whom both games treat like another character (0x141068ac0 of KovaaKs 3.9.16 and
+/// `IsAnyBotInRange?` of Aimbeast).
+#[test]
+fn bots_appear_away_from_the_player() {
+    let mut scenario = scenario(1, &["Bot"], Order::Fixed);
+    let mut character = runner().character;
+    character.movement.speed = 0.0;
+    let bot = scenario.bots.value.kinds[0].profile.as_mut();
+    let bot = &mut bot.expect("the bot is known").value;
+    bot.character.movement.speed = 0.0;
+    bot.player_radius = 900.0;
+    let map = &mut scenario.geometry.as_mut().expect("there is a map").value;
+    map.player_spawns[0].position = map.spawn_groups[0].areas[0].position;
+    scenario.player = Some(Sourced::unsourced(Player {
+        character,
+        weapons: Vec::new(),
+        clear_view: None,
+        possession: None,
+    }));
+    let scene = watch(&scenario, 20.0, Some(0.1));
+    let moments = scene.tracks[0].chunks(NUMBERS);
+    let places: Vec<_> = moments
+        .filter(|moment| moment[0] >= 0.0)
+        .map(|moment| moment[2])
+        .collect();
+    assert!(places.len() > 20);
+    assert!(places.iter().all(|side| side.abs() >= 899.0), "{places:?}");
+}
+
 /// Bots with a box around them can appear near each other if they are outside in one direction.
 #[test]
 fn boxes_keep_bots_apart() {

@@ -428,6 +428,8 @@ pub struct Bot {
     /// How far the sides of the box around the others are from their middle in which it does not appear, if that
     /// is a box. The radius then reaches to the nearest side.
     pub free_box: Option<[f64; 3]>,
+    /// Radius around the middle of the player in which this bot does not appear.
+    pub player_radius: f64,
     /// Whether the bot is no target and only helps the others, if there are any. It is on the
     /// player's side, or hits neither hurt it nor give points.
     pub is_helper: bool,

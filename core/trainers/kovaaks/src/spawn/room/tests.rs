@@ -85,6 +85,30 @@ fn bodies_above_their_points_block_less() {
     }
 }
 
+/// The room for a new body reaches 1.5 of its radii to the body of the player (0x141064600 of 3.9.16), and the radius
+/// around its point to the middle of the player (0x141068ac0). Only the room depends on the collisions.
+/// The player has the same body here.
+#[test]
+fn players_block_like_bots() {
+    for (blocked, collides, expected) in [
+        (0.0, true, 250.0),
+        (0.0, false, 150.0),
+        (400.0, true, 400.0),
+    ] {
+        let body = format!(
+            "MainBBRadius=100\nMainBBHeight=200\nMainBBHasHead=false\nVerticalSpawnOffset=-200\nBlockedSpawnRadius={blocked}\n\
+             DisableCharacterCollision={}",
+            !collides
+        );
+        let scenario = scenario("", "", &body);
+        assert_eq!(
+            bot(&scenario).player_radius,
+            expected,
+            "{blocked}, {collides}"
+        );
+    }
+}
+
 /// Reads numbers with commas between them.
 fn numbers(text: &str) -> Vec<f64> {
     text.split(',').filter_map(parse_signed).collect()

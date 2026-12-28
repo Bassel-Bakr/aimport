@@ -38,7 +38,7 @@ impl<'a, R: Rule> Stage<'a, R> {
             Actor::new(role, seed, self.manners, self.can_wait, past)
         });
         let mut last = actors.next()?;
-        while !is_free(role.bot, &last, &self.slots) {
+        while !is_free(role.bot, &last, &self.slots, self.player) {
             let Some(next) = actors.next() else {
                 break;
             };
@@ -59,6 +59,7 @@ impl<'a, R: Rule> Stage<'a, R> {
 
     /// Tells all bots where the middle of the player is.
     pub fn face(&mut self, player: Point) {
+        self.player = Some(player);
         let bots = self.slots.iter_mut().filter_map(|slot| slot.bot.as_mut());
         bots.for_each(|bot| bot.actor.face(player));
     }
@@ -151,13 +152,14 @@ impl<'a, R: Rule> Stage<'a, R> {
     }
 }
 
-/// Tells whether a bot is far enough from all others.
-fn is_free<R: Rule>(bot: &Bot, actor: &Actor<R>, slots: &[Slot<R>]) -> bool {
+/// Tells whether a bot is far enough from all others and from the player.
+fn is_free<R: Rule>(bot: &Bot, actor: &Actor<R>, slots: &[Slot<R>], player: Option<Point>) -> bool {
     let place = actor.middle();
     let is_outside = |way: Point| match bot.free_box {
         Some([x, y, z]) => way.x.abs() >= x || way.y.abs() >= y || way.z.abs() >= z,
         None => way.length() >= bot.free_radius,
     };
     let mut others = slots.iter().filter_map(|slot| slot.bot.as_ref());
-    others.all(|other| is_outside(other.actor.middle() - place))
+    player.is_none_or(|player| (player - place).length() >= bot.player_radius)
+        && others.all(|other| is_outside(other.actor.middle() - place))
 }

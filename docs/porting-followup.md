@@ -1498,6 +1498,11 @@ of Aimbeast off, if all bots have the switch. Of 1,065 installed scenarios with 
 bodies in 10, such as Popcorn Palace Easy. In all others, the protection stays on. Back to KovaaKs, bots without protection still come last to a point with
 another one within 1.5 times their radius, which no setting changes, and the report says so.
 
+**The player blocks points too [read in the code].** In KovaaKs, both rules count every character, so also the player. In Aimbeast,
+the radius of the setting only lies around bots, but `IsAnyBotInRange?` finds the capsule of the player too, so without the switch no bot
+appears within 10 cm of it. The neutral scenario has the distance to the player besides the one to other bots (`player_radius`), and the simulation
+keeps it. No setting of either game changes it alone.
+
 **Values that a file leaves out [confirmed]** (3.9.16). A character or a weapon takes them from the asset
 `ProfileDefaults`, which only stores what differs from the constructor. The asset changes these of the
 constructor: `StrafeSpeedMult`, `BackSpeedMult` and `ForwardSpeedBias` are 1, `AllowBufferedJumps` is on,

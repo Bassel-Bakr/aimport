@@ -162,6 +162,8 @@ pub struct Stage<'a, R> {
     seed: u64,
     /// The chance for the one of its team to which a bot keeps its distance.
     company: Dice,
+    /// Where the middle of the player is, if there is one.
+    player: Option<Point>,
     /// How many bots have appeared.
     count: u64,
     /// The bots that are there at the same time.
@@ -210,6 +212,7 @@ impl<'a, R: Rule> Stage<'a, R> {
             delays: Dice(next()),
             seed: next(),
             company: Dice(next()),
+            player: None,
             count: 0,
             slots: slots.collect(),
             blockers: (0..count).map(|_| None).collect(),

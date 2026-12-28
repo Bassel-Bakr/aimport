@@ -39,6 +39,9 @@ pub async fn host<R: Rule>(
     let mut hero = stand.map(Hero::new);
     let mut fire = Fire::new(screens, stage.slots.len());
     let mut frame = 0;
+    if let Some(hero) = &hero {
+        stage.face(hero.middle());
+    }
     stage.fill(0.0);
     let mut moments = vec![moment(&stage, hero.as_ref(), Vec::new(), 0.0)];
     while let Some(turn) = talk(std::mem::take(&mut moments)).await {

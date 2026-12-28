@@ -92,6 +92,7 @@ pub(crate) fn read_bots(bot: Vec<NamedValue>, profile: Vec<NamedValue>) -> ReadB
         only_headshots: false,
         delay: Range::default(),
         room: Room::default(),
+        player_radius: 0.0,
         knockback: [1.0, 0.0],
         slows: false,
         blocked: None,

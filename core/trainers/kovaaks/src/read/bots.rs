@@ -19,7 +19,7 @@ use crate::reaction::{pushes, read as reactions};
 use crate::read::{abilities, characters, player};
 use crate::session::read as sessions;
 use crate::session::teams::{has_enemies, is_mate};
-use crate::spawn::room::free_radius;
+use crate::spawn::room::{free_radius, player_radius};
 use crate::spawn::{groups, read as slots, respawns};
 use crate::weapon::{fuses, gunfire, hits};
 use contracts::scenario::profiles::{Bot, Change, Character, Pattern, Renewal, Weapon};
@@ -37,10 +37,14 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Result<Sourced<Bots>,
         .map(|kind| kind.name.clone())
         .collect();
     let roster = Roster::read(top, profiles);
+    let player = profiles.character(top.text("PlayerProfile"));
+    let width = player.number("MainBBRadius").unwrap_or_default();
     for kind in &mut bots.value.kinds {
         let is_mate = is_mate(top, &roster, &kind.name);
         let team = roster.shared(&kind.name);
         let mut bot = bot(profiles, &kind.name, &named_by, top, is_mate, team);
+        let body = profiles.character(&bot.value.character.name);
+        bot.value.player_radius = player_radius(&body, width);
         let others = names.iter().filter(|name| **name != kind.name);
         let foes = gunfire::Foes {
             player: !is_mate,
@@ -110,6 +114,7 @@ fn bot(
         group: Some(profile.signed("SpawnGroup") as i32).filter(|group| *group != 0),
         free_radius: free_radius(&body.value),
         free_box: None,
+        player_radius: 0.0,
         is_helper: is_mate || (!scores && invincible.value),
         pushes: pushes::pushes(profiles, profile, &body.value),
         boost: None,

@@ -326,6 +326,9 @@ fn watch<R: Rule>(
     }
     let mut fire = Fire::new(screens, stage.slots.len());
     let life = wish.life.map(|life| life * speed);
+    if let Some(guest) = &guest {
+        stage.face(guest.hero.middle());
+    }
     for frame in 0..frames {
         let now = frame as f64 * PHYSICS.clock.frame;
         stage.fill(now);

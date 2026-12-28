@@ -84,6 +84,7 @@ fn plain_bot(name: &str) -> Bot {
         group: None,
         free_radius: 0.0,
         free_box: None,
+        player_radius: 0.0,
         is_helper: false,
         pushes: Vec::new(),
         boost: None,

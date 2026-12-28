@@ -167,12 +167,14 @@ impl Source<'_> {
         let mut weapons = player.value.weapons.iter();
         let slows = weapons.any(|weapon| weapon.value.slowdown.is_some());
         let size = self.value("SpawnOverlapProtectionBoxScale");
+        let room = Room::read(&self.settings, size);
         let rules = Rules {
             player: player.value.character.movement.clone(),
             gravity,
             only_headshots: scenario.points.only_headshots.value,
             delay: spawn_delay(&self.settings),
-            room: Room::read(&self.settings, size),
+            room,
+            player_radius: room.player(player.value.character.hitbox.radius),
             knockback,
             slows,
             blocked: Rule::read(self.settings.text(BLOCKED)),
