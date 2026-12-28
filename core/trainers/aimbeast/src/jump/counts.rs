@@ -352,35 +352,42 @@ fn is_by_chance(one: f64, other: f64) -> bool {
 
 /// Changes the intervals after which a bot decides about its jump key until it jumps as often as in the game with each of its
 /// movement profiles. The flights count too, also those after a push by a timer, because the bot loses its tries there, and its key
-/// goes on. The bot may keep its
-/// profiles for another time in the game than in the neutral scenario, so both come with their own ones, the game first.
+/// goes on. The bot may keep its profiles for another time in the game than in the neutral scenario, so both come with their own ones, the
+/// game first. A profile with which it never jumps in the game leaves the key up.
 pub(crate) fn fit(
     tries: &[Option<Tries>],
     stays: [&Stays; 2],
     (movement, push): (&Movement, Option<&Boost>),
     keys: &mut [Option<Jumps>],
 ) {
+    let mut wanted = Vec::new();
     for events in AIMBEAST.jump_counts.events {
-        approach(tries, stays, (movement, push), keys, events);
+        wanted = approach(tries, stays, (movement, push), keys, events);
+    }
+    for (jumps, wanted) in keys.iter_mut().zip(wanted) {
+        if let Some(jumps) = jumps.as_mut().filter(|_| wanted == 0.0) {
+            jumps.held = Held::ByChance(0.0);
+        }
     }
 }
 
-/// Changes the intervals like [`fit`] by the jumps in so many events, until a round brings no improvement.
+/// Changes the intervals like [`fit`] by the jumps in so many events, until a round brings no improvement. Returns the jumps with each profile in
+/// the game, or none if the bot never lands.
 fn approach(
     tries: &[Option<Tries>],
     [in_game, stays]: [&Stays; 2],
     (movement, push): (&Movement, Option<&Boost>),
     keys: &mut [Option<Jumps>],
     events: usize,
-) {
+) -> Vec<f64> {
     let Some(body) = Body::new(movement, push) else {
-        return;
+        return Vec::new();
     };
     let wanted = by_timers(tries, in_game, body, events);
     let mut best = (f64::INFINITY, keys.to_vec());
     for _ in 0..AIMBEAST.jump_read.rounds {
         let Some(body) = Body::new(movement, push) else {
-            return;
+            break;
         };
         let found = by_keys(keys, stays, body, wanted.time);
         let pairs = || wanted.jumps.iter().copied().zip(found.iter().copied());
@@ -401,6 +408,7 @@ fn approach(
         }
     }
     keys.clone_from_slice(&best.1);
+    wanted.jumps
 }
 
 /// The timer and the chance with which a bot tries to jump with one of its movement profiles.
