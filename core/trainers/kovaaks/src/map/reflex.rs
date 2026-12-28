@@ -12,6 +12,7 @@ use crate::common::waypoints::Path;
 use crate::map::json::{TRANSPORT, UNKNOWN};
 use crate::map::read::{Layout, Place};
 use contracts::scenario::map::Area;
+use geometry::GEOMETRY;
 use geometry::mesh::{Part, Placement};
 use geometry::solid::{Solid, Surface};
 use geometry::space::{Point, Rotation};
@@ -46,11 +47,25 @@ pub(crate) enum Block {
     Hidden,
 }
 
+/// What the lines of a brush are about.
+#[derive(Debug, Default)]
+enum Stage {
+    /// Its corners.
+    #[default]
+    Corners,
+    /// Its faces.
+    Faces,
+    /// Nothing any more, because a face had too few or too many corners.
+    Over,
+}
+
 /// A solid as the file has it.
 #[derive(Debug, Default)]
 pub(crate) struct Brush {
-    /// Whether the lines are about its faces already, not its corners.
-    is_in_faces: bool,
+    /// What its next line is about.
+    stage: Stage,
+    /// The numbers of the corners of each face that the game reads.
+    faces: Vec<Vec<usize>>,
     /// Its corners, with nothing for each line that is no corner.
     pub(crate) corners: Vec<Option<Point>>,
     /// What it stops by the last one of its faces with a material that matters.
@@ -212,24 +227,44 @@ impl Brush {
     fn read(&mut self, words: &[&str]) {
         match words {
             [] => {}
-            ["vertices"] => self.is_in_faces = false,
-            ["faces"] => self.is_in_faces = true,
-            words if self.is_in_faces => {
-                let material = words.last().copied().unwrap_or_default();
-                let mut known = MATERIALS.iter();
-                if material.eq_ignore_ascii_case(BLACKOUT) {
-                    self.is_deadly = true;
-                } else if let Some((_, surface)) =
-                    known.find(|(name, _)| material.eq_ignore_ascii_case(name))
-                {
-                    self.surface = Some(*surface);
-                    self.is_deadly = false;
+            ["vertices"] => self.stage = Stage::Corners,
+            ["faces"] => self.stage = Stage::Faces,
+            words => match self.stage {
+                Stage::Corners if self.corners.len() <= KOVAAKS.map_json.most_corners => {
+                    self.corners.push(point(words))
                 }
-            }
-            words if self.corners.len() <= KOVAAKS.map_json.most_corners => {
-                self.corners.push(point(words))
-            }
-            _ => {}
+                Stage::Faces => self.read_face(words),
+                Stage::Corners | Stage::Over => {}
+            },
+        }
+    }
+
+    /// Reads a face: five numbers for its picture, its corners, a colour and a material. One without three or four
+    /// corners ends the list.
+    fn read_face(&mut self, words: &[&str]) {
+        self.read_material(words.last().copied().unwrap_or_default());
+        let corners = words.iter().skip(5);
+        let corners = corners.take_while(|word| !word.starts_with("0x"));
+        let corners: Vec<usize> = corners
+            .map(|word| word.parse().unwrap_or_default())
+            .collect();
+        if matches!(corners.len(), 3 | 4) {
+            self.faces.push(corners);
+        } else {
+            self.stage = Stage::Over;
+        }
+    }
+
+    /// Reads the material of a face.
+    fn read_material(&mut self, material: &str) {
+        let mut known = MATERIALS.iter();
+        if material.eq_ignore_ascii_case(BLACKOUT) {
+            self.is_deadly = true;
+        } else if let Some((_, surface)) =
+            known.find(|(name, _)| material.eq_ignore_ascii_case(name))
+        {
+            self.surface = Some(*surface);
+            self.is_deadly = false;
         }
     }
 
@@ -239,25 +274,54 @@ impl Brush {
             layout.leave_out("brush", DEADLY);
             return;
         }
-        match self.solid() {
-            Some(solid) => layout.solids.push(solid),
+        match self.solids() {
+            Some(solids) => layout.solids.extend(solids),
             None => layout.leave_out("brush", NO_CORNERS),
         }
     }
 
-    /// Returns the solid, if it has enough usable corners.
-    pub(crate) fn solid(self) -> Option<Solid> {
+    /// Returns the solid, if it has enough usable corners. If the game leaves out some of its faces, it is a thin
+    /// plate for each other one.
+    pub(crate) fn solids(self) -> Option<Vec<Solid>> {
         let is_usable = (4..=KOVAAKS.map_json.most_corners).contains(&self.corners.len());
         let corners = self.corners.into_iter().collect::<Option<Vec<_>>>();
         let corners = corners.filter(|_| is_usable)?;
+        let parts = match self.stage {
+            Stage::Over => plates(&corners, &self.faces),
+            Stage::Corners | Stage::Faces => vec![Part::convex(&corners)],
+        };
         let place = Placement {
             position: Point::default(),
             rotation: Rotation::default(),
             scale: Point::new(1.0, 1.0, 1.0),
         };
         let surface = self.surface.unwrap_or(Surface::Wall);
-        Some(Part::convex(&corners).place(&place, surface))
+        let solids = parts.iter().map(|part| part.place(&place, surface));
+        Some(solids.collect())
     }
+}
+
+/// Builds a plate behind each face of a convex body with these corners.
+fn plates(corners: &[Point], faces: &[Vec<usize>]) -> Vec<Part> {
+    let sum = corners.iter().fold(Point::default(), |sum, it| sum + *it);
+    let middle = sum * (1.0 / corners.len() as f64);
+    let faces = faces.iter().filter_map(|face| {
+        let own = face.iter().map(|index| corners.get(*index).copied());
+        plate(&own.collect::<Option<Vec<_>>>()?, middle)
+    });
+    faces.collect()
+}
+
+/// Builds a plate from a face towards a point behind it. A face without an area has none.
+fn plate(face: &[Point], inside: Point) -> Option<Part> {
+    let [first, second, third, ..] = face else {
+        return None;
+    };
+    let normal = (*second - *first).cross(*third - *first).unit();
+    let depth = GEOMETRY.mesh.thinnest.copysign(normal.dot(inside - *first));
+    let back = face.iter().map(|corner| *corner + normal * depth);
+    let corners: Vec<_> = face.iter().copied().chain(back).collect();
+    (normal != Point::default()).then(|| Part::convex(&corners))
 }
 
 impl Entity {

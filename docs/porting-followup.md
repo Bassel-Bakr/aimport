@@ -4978,19 +4978,25 @@ the map editor reads an old Reflex map into the same objects as a map of now:
   `GameVersion` before its second dot, read as a number (`FUN_1411168a0`): "2.0.5.3" is 2.0, "v2.8.2" is 0, and a text without a second
   dot counts as new. The reader writes `GameVersion` at +0x2d0 of the header (`FUN_1411b4c40`), `FUN_1411de7c0` and `FUN_1411e8e00` copy
   the header to +0x30 of the scenario (`FUN_141162690`, `FUN_141162090`), and the function reads that text at +0x300.
+- **Faces.** A face has three or four corners. One with any other number ends the list of the faces of its block, so it is missing
+  together with all later ones (`FUN_141116e50`). The mesh has only the faces that were read (`FUN_141118900`), and so has the
+  collision: its component starts with `bUseComplexAsSimpleCollision` (`FUN_1409f84f0`, +0x478), so the body collides by its triangles,
+  from both sides (`FUN_1409fee80`, `FUN_140a09e90`), and nothing in the code adds a convex body to it (`FUN_1409fa9e0`). 10 installed
+  scenarios have such blocks. Each block misses one or two faces, of which the first has five corners.
 - **Surfaces.** The sides of a block that is no box get a surface of the first group by the upward part z of their
   direction: ground above 0.9, ceiling below −0.9, wall from −0.1 to 0.1, and ramp for all others.
 - `WorldSpawn` with the sky, `Effect` and `CameraPath` are among the entities without any effect.
 
 **AimPort.** The reader follows the paths of old maps as those of new ones (C-051). 242 spawn points in six installed scenarios
 have one: "3D Switching", "e1se Far Angle Smoothness EASY" and four versions of "Fireworks Flick". "Update this map" of the builder writes what the
-table says (docs/builder.md, "Old maps"), with the lower place of old objects as their position.
+table says (docs/builder.md, "Old maps"), with the lower place of old objects as their position. A block with missing faces becomes a plate
+of 1 cm behind each face that it still has. All other installed blocks are closed, so they stay solid bodies.
 
 Seven installed scenarios have a lower player, all of them versions of "6 Sphere Hipfire" and "10 Sphere Hipfire". Their
 `VerticalSpawnOffset` of 3000 makes up for it: the player is at −338 cm, between the targets at ±1151 cm. Before, AimPort put the player
 at 3002 cm, far above them.
 
-**Limits.** Of `angles`, only the yaw is read. Two installed maps have other ones, for bots, which stand upright anyway. Jump pads
+**Limits.** The game shows a face only from outside, and AimPort shows the plates of an open block from inside, too. Of `angles`, only the yaw is read. Two installed maps have other ones, for bots, which stand upright anyway. Jump pads
 and teleporters are reported and not converted, and so are blocks that kill. No installed old map has any.
 
 ## C-094: Possession, a player whom a recording moves

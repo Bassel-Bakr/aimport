@@ -123,6 +123,37 @@ fn blocks_can_be_hidden() {
     );
 }
 
+/// A face with five corners ends the list of faces, so the brush is open there and at all later ones, and its other
+/// faces are thin (`FUN_141116e50`, `FUN_141118900` and `FUN_1409f84f0` of KovaaKs 3.9.16). This one is a house
+/// whose gables have five corners.
+#[test]
+fn faces_with_five_corners_are_open() {
+    let text = "reflex map version 8\nglobal\n\tbrush\n\t\tvertices\n\
+        \t\t\t0 0 0\n\t\t\t100 0 0\n\t\t\t100 100 0\n\t\t\t50 150 0\n\t\t\t0 100 0\n\
+        \t\t\t0 0 300\n\t\t\t100 0 300\n\t\t\t100 100 300\n\t\t\t50 150 300\n\t\t\t0 100 300\n\
+        \t\tfaces\n\
+        \t\t\t0 0 1 1 0 0 1 6 5 0x00000000 \n\t\t\t0 0 1 1 0 1 2 7 6 0x00000000 \n\
+        \t\t\t0 0 1 1 0 2 3 8 7 0x00000000 \n\t\t\t0 0 1 1 0 0 1 2 3 4 0x00000000 \n\
+        \t\t\t0 0 1 1 0 3 4 9 8 0x00000000 internal/editor/textures/editor_clip\n";
+    let layout = read(text);
+    assert_eq!(layout.solids.len(), 3);
+    assert_eq!(layout.solids[0].surface, Surface::Wall);
+    let map = Map {
+        solids: layout.solids,
+        ..Map::default()
+    };
+    let obstacles = Obstacles::of(&map);
+    let tops = |right| {
+        let found = obstacles.column(150.0, right);
+        let tops = found.iter().map(|heights| heights.max.round());
+        tops.collect::<Vec<_>>()
+    };
+    let mut roofed = tops(75.0);
+    roofed.sort_by(f64::total_cmp);
+    assert_eq!(roofed, [1.0, 125.0]);
+    assert_eq!(tops(25.0), [1.0]);
+}
+
 /// Broken brushes are left out, and lines outside of any block are ignored.
 #[test]
 fn broken_brushes_are_left_out() {

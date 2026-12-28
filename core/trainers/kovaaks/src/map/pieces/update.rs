@@ -74,10 +74,11 @@ fn moves(text: &str) -> bool {
 /// Returns the objects that a block of an old map becomes.
 fn updated(piece: Piece, meshes: &[Mesh], unplaced: Point) -> impl Iterator<Item = Piece> {
     let texts = match reflex::block(&piece.text) {
-        Some(Block::Brush(brush)) => brush.solid().map_or_else(Vec::new, |solid| {
-            let brushes = brushes(&boxed(solid), meshes, old_side);
-            brushes.iter().map(object_text).collect()
-        }),
+        Some(Block::Brush(brush)) => {
+            let solids = brush.solids().into_iter().flatten();
+            let brushes = solids.flat_map(|solid| brushes(&boxed(solid), meshes, old_side));
+            brushes.map(|brush| object_text(&brush)).collect()
+        }
         Some(Block::Entity(entity)) => object(&entity, unplaced).into_iter().collect(),
         Some(Block::Hidden) | None => Vec::new(),
     };
