@@ -93,7 +93,7 @@ pub(crate) fn split(text: &str) -> Vec<Piece> {
         let depth = line.len() - line.trim_start_matches('\t').len();
         let is_new = !is_empty && (depth == 0 || depth == 1 && is_global);
         if depth == 0 && !is_empty {
-            is_global = is_start(line, "global");
+            is_global |= is_start(line, "global");
         }
         match pieces.last_mut() {
             Some(piece) if !is_new => piece.text.push_str(line),
@@ -125,11 +125,11 @@ pub(crate) fn block(text: &str) -> Option<Block> {
     Some(block)
 }
 
-/// Reads a block, if it is a solid or a spawn point.
-pub(crate) fn read(text: &str) -> Option<Shown> {
+/// Reads a block, if it is a solid or a spawn point. One without a position is at `unplaced`.
+pub(crate) fn read(text: &str, unplaced: Point) -> Option<Shown> {
     match block(text)? {
         Block::Brush(brush) => solid(brush),
-        Block::Entity(entity) => spawn(&entity),
+        Block::Entity(entity) => spawn(&entity, unplaced),
         Block::Hidden => None,
     }
 }
@@ -155,9 +155,9 @@ fn solid(brush: Brush) -> Option<Shown> {
 }
 
 /// Describes a spawn point.
-fn spawn(entity: &Entity) -> Option<Shown> {
+fn spawn(entity: &Entity, unplaced: Point) -> Option<Shown> {
     let body = Body::mark(Placement {
-        position: entity.position,
+        position: entity.place(unplaced),
         rotation: Rotation::from_degrees(0.0, 0.0, entity.yaw),
         scale: Point::default(),
     });

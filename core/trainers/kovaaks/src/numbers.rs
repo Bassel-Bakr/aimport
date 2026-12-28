@@ -518,6 +518,10 @@ pub struct MapRead {
 pub struct MapReflex {
     /// Most words of a line that matter.
     pub most_words: usize,
+    /// Newest version of the game whose files put objects without a position lower.
+    pub old_version: f64,
+    /// By how many centimetres they are lower, after the scale of the map.
+    pub old_drop: f64,
 }
 
 /// The numbers of `map::write`.

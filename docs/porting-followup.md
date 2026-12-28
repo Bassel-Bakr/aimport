@@ -4820,19 +4820,32 @@ the map editor reads an old Reflex map into the same objects as a map of now:
 | `entity` `JumpPad`, `Teleporter` | the same, with `target` |
 | any other `entity` | nothing |
 
-- **Materials.** Only the last word of a face matters, and only for four materials: `editor_clip`, `editor_fullclip`,
-  `editor_weaponclip`, and one that makes the block a `Hurt` zone that kills, which no installed map has. All others,
-  and the number for the colour before them, have no effect.
+- **Materials.** Only the last word of a face matters, and only for four materials, compared as a whole path without regard to case:
+  `internal/editor/textures/editor_clip`, `…/editor_fullclip`, `…/editor_weaponclip`, and `common/materials/misc/blackout`, which makes
+  a box a `Hurt` zone that kills and leaves out any other block. No installed map has the last one. The last face with one of the four
+  decides about the whole block, so a single clip face makes it a clip. All others, and the number for the colour before them, have
+  no effect.
+- **Blocks.** `global` never ends: a line only closes the block above if it is less than two tabs deep (`FUN_141118160`, table at
+  0x143e0ca50). So the blocks of a `prefab` behind it count, and only those before it don't.
+- **Objects without a position** (`FUN_141119b50`, `FUN_141119c60`). A `PlayerSpawn` or `Target` without the line `position` is at
+  0, 0, 0. In files up to version 2.4 it is 3340 cm lower (0x143e0ca90, 0x143e0ca94), after `MapScale`. The version is the text of
+  `GameVersion` before its second dot, read as a number (`FUN_1411168a0`): "2.0.5.3" is 2.0, "v2.8.2" is 0, and a text without a second
+  dot counts as new. That this text is `GameVersion` is [inferred]: the reader writes it at +0x2d0 of the header (`FUN_1411b4c40`),
+  whose first text is at +0x30 of the scenario, and the function reads it at +0x300.
 - **Surfaces.** The sides of a block that is no box get a surface of the first group by the upward part z of their
   direction: ground above 0.9, ceiling below −0.9, wall from −0.1 to 0.1, and ramp for all others.
 - `WorldSpawn` with the sky, `Effect` and `CameraPath` are among the entities without any effect.
 
 **AimPort.** The reader follows the paths of old maps as those of new ones (C-051). 242 spawn points in six installed scenarios
 have one: "3D Switching", "e1se Far Angle Smoothness EASY" and four versions of "Fireworks Flick". "Update this map" of the builder writes what the
-table says (docs/builder.md, "Old maps").
+table says (docs/builder.md, "Old maps"), with the lower place of old objects as their position.
+
+Seven installed scenarios have a lower player, all of them versions of "6 Sphere Hipfire" and "10 Sphere Hipfire". Their
+`VerticalSpawnOffset` of 3000 makes up for it: the player is at −338 cm, between the targets at ±1151 cm. Before, AimPort put the player
+at 3002 cm, far above them.
 
 **Limits.** Of `angles`, only the yaw is read. Two installed maps have other ones, for bots, which stand upright anyway. Jump pads
-and teleporters are reported and not converted. No installed old map has any.
+and teleporters are reported and not converted, and so are blocks that kill. No installed old map has any.
 
 ## C-094: Possession, a player whom a recording moves
 

@@ -64,7 +64,7 @@ fn everything_stays_where_it_is() {
     let pieces = updated_pieces(&map);
     let new = pieces.map();
     assert!(matches!(new, Map::Json(_)));
-    let [before, after] = [maps::read(&map, 2.0), maps::read(&new, 2.0)];
+    let [before, after] = [maps::read(&map, 2.0, ""), maps::read(&new, 2.0, "")];
     assert_eq!((before.solids.len(), after.solids.len()), (2, 2));
     for (one, other) in before.solids.iter().zip(&after.solids) {
         assert_eq!(one.surface, other.surface);

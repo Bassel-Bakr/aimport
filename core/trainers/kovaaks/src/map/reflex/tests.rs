@@ -1,8 +1,37 @@
 //! Tests for Reflex maps.
 
-use super::*;
+use super::{read as read_at, *};
 use contracts::scenario::map::Map;
 use physics::obstacles::Obstacles;
+
+/// Reads a map of the current version.
+fn read(text: &str) -> Layout {
+    read_at(text, Point::default())
+}
+
+/// Objects without a position are 3340 cm lower in files up to version 2.4, after the scale of the map. The
+/// game reads the version up to its second dot (`FUN_1411168a0`, `FUN_141119b50` of KovaaKs 3.9.16).
+#[test]
+fn old_versions_have_another_height() {
+    let text = "global\n\tentity\n\t\ttype PlayerSpawn\n\tentity\n\t\ttype PlayerSpawn\n\t\tVector3 position 1 2 3\n";
+    for (version, is_old) in [
+        ("2.0.5.3", true),
+        ("2.4.0", true),
+        ("v2.8.2", true),
+        ("2.5.0", false),
+        ("3.0.3", false),
+        ("2.0", false),
+        ("", false),
+    ] {
+        let places = read_at(text, unplaced(version, 4.0)).places;
+        let found = [0, 1].map(|place: usize| places[place].area.position.z * 4.0);
+        assert_eq!(
+            found,
+            [if is_old { -3340.0 } else { 0.0 }, 8.0],
+            "{version}"
+        );
+    }
+}
 
 /// A clipped ramp, which rises to the right. It is 100 wide, 50 high and 300
 /// long.
@@ -34,11 +63,20 @@ fn brushes_are_read() {
     assert_eq!(top(80.0, 250.0), None);
 }
 
-/// The material says what a brush stops. One with different faces is a wall.
+/// The material says what a brush stops, by the last face with one that matters (`FUN_141118160` of KovaaKs
+/// 3.9.16).
 #[test]
 fn materials_are_read() {
     let mixed = RAMP.replacen("editor_clip", "editor_nolight", 1);
-    assert_eq!(read(&mixed).solids[0].surface, Surface::Wall);
+    assert_eq!(read(&mixed).solids[0].surface, Surface::CharacterClip);
+    let other = RAMP.replace("internal/editor/textures/", "somewhere/else/");
+    assert_eq!(read(&other).solids[0].surface, Surface::Wall);
+    let deadly = RAMP.replace(
+        "internal/editor/textures/editor_clip",
+        "Common/materials/misc/blackout",
+    );
+    let deadly = read(&deadly);
+    assert_eq!((deadly.solids.len(), deadly.left_out.len()), (0, 1));
     let glass = RAMP.replace("editor_clip", "editor_fullclip");
     assert_eq!(read(&glass).solids[0].surface, Surface::Glass);
     let shots = RAMP.replace("editor_clip", "editor_weaponclip");
@@ -69,16 +107,20 @@ fn spawn_points_are_read() {
 }
 
 /// A note after the start of a block changes nothing. One before it hides the block, without
-/// changing the one above. So does anything that is not in `global`.
+/// changing the one above. So does anything before `global`, but nothing after it.
 #[test]
 fn blocks_can_be_hidden() {
     let layout = read(
         "reflex map version 8\nprefab box\n\tentity\n\t\ttype PlayerSpawn\nglobal\n\
          \tentity //a\n\t\ttype PlayerSpawn\n\t\tVector3 position 1.0 2.0 3.0\n\
-         \t//entity //b\n\t\ttype PlayerSpawn\n\t\tVector3 position 4.0 5.0 6.0\n",
+         \t//entity //b\n\t\ttype PlayerSpawn\n\t\tVector3 position 4.0 5.0 6.0\n\
+         prefab box\n\tentity\n\t\ttype PlayerSpawn\n\t\tVector3 position 7.0 8.0 9.0\n",
     );
     let places: Vec<_> = layout.places.iter().map(|it| it.area.position).collect();
-    assert_eq!(places, [Point::new(3.0, 1.0, 2.0)]);
+    assert_eq!(
+        places,
+        [Point::new(3.0, 1.0, 2.0), Point::new(9.0, 7.0, 8.0)]
+    );
 }
 
 /// Broken brushes are left out, and lines outside of any block are ignored.

@@ -23,6 +23,9 @@ const LIGHT: &str = "it only changes the light or the sky";
 /// Reason for brushes without enough usable corners.
 const NO_CORNERS: &str = "it does not have between 4 and 32 usable corners";
 
+/// Reason for brushes that kill who touches them.
+const DEADLY: &str = "it kills who touches it, and such a part of an old map is not converted";
+
 /// What a place is that paths lead to.
 pub(crate) const MARKER: &str = "Target";
 
@@ -50,8 +53,10 @@ pub(crate) struct Brush {
     is_in_faces: bool,
     /// Its corners, with nothing for each line that is no corner.
     pub(crate) corners: Vec<Option<Point>>,
-    /// What its faces stop, or nothing before the first one.
+    /// What it stops by the last one of its faces with a material that matters.
     pub(crate) surface: Option<Surface>,
+    /// Whether that material kills instead.
+    is_deadly: bool,
 }
 
 /// An object as the file has it. Values that are missing are 0.
@@ -59,8 +64,8 @@ pub(crate) struct Brush {
 pub(crate) struct Entity {
     /// What it is.
     pub(crate) kind: String,
-    /// Where it is.
-    pub(crate) position: Point,
+    /// Where it is, if the file says so.
+    position: Option<Point>,
     /// How it is turned about the axis up, in degrees.
     pub(crate) yaw: f64,
     /// The teams that may use it.
@@ -73,49 +78,74 @@ pub(crate) struct Entity {
     pub(crate) looping: bool,
 }
 
-/// Reads the blocks of a map. Those that are not in `global` do not count, and unknown lines have no
-/// effect.
-pub(crate) fn read(text: &str) -> Layout {
-    let mut is_global = false;
-    let mut blocks: Vec<Block> = Vec::new();
-    let mut words = Vec::new();
-    for line in text.lines().filter(|line| !line.trim().is_empty()) {
-        let depth = line.len() - line.trim_start_matches('\t').len();
-        match (depth, blocks.last_mut()) {
-            (0, _) => {
-                is_global = is_start(line, "global");
-                blocks.push(Block::Hidden);
-            }
-            (1, _) if is_global => blocks.push(Block::new(line)),
-            (_, Some(block)) => {
-                words.clear();
-                words.extend(line.split_whitespace().take(KOVAAKS.map_reflex.most_words));
-                block.read(&words);
-            }
-            (_, None) => {}
-        }
-    }
-    let markers = markers(&blocks);
+/// Returns where spawn points and markers without a position are, before the scale of their map. Older
+/// versions of the game put them below the others (docs/porting-followup.md, C-093).
+pub(crate) fn unplaced(version: &str, scale: f64) -> Point {
+    let numbers = &KOVAAKS.map_reflex;
+    let is_old = release(version) <= numbers.old_version && scale != 0.0;
+    let height = if is_old {
+        -numbers.old_drop / scale
+    } else {
+        0.0
+    };
+    Point::new(0.0, 0.0, height)
+}
+
+/// Returns the first two parts of a version as a number, as the game does. That is 0 for one that does not
+/// start with a number, and one without a second dot is newer than all others.
+fn release(version: &str) -> f64 {
+    let Some((end, _)) = version.match_indices('.').nth(1) else {
+        return f64::INFINITY;
+    };
+    let starts = (1..=end).rev().filter_map(|end| version.get(..end));
+    starts.filter_map(parse_signed).next().unwrap_or_default()
+}
+
+/// Reads the blocks of a map. Those before `global` do not count, and unknown lines have no effect. Objects
+/// without a position are at `unplaced`.
+pub(crate) fn read(text: &str, unplaced: Point) -> Layout {
+    let blocks = blocks(text);
+    let markers = markers(&blocks, unplaced);
     let mut layout = Layout::default();
     for block in blocks {
         match block {
             Block::Brush(brush) => brush.add_to(&mut layout),
-            Block::Entity(entity) => entity.add_to(&markers, &mut layout),
+            Block::Entity(entity) => entity.add_to(&markers, unplaced, &mut layout),
             Block::Hidden => {}
         }
     }
     layout
 }
 
+/// Returns the blocks after `global`, which never ends. A block ends with the first line that is not deeper
+/// than two tabs.
+fn blocks(text: &str) -> Vec<Block> {
+    let mut blocks: Vec<Block> = Vec::new();
+    let mut words = Vec::new();
+    let lines = text.lines().filter(|line| !line.trim().is_empty());
+    for line in lines.skip_while(|line| !is_start(line, "global")).skip(1) {
+        let depth = line.len() - line.trim_start_matches('\t').len();
+        match blocks.last_mut() {
+            Some(block) if depth > 1 && !matches!(block, Block::Hidden) => {
+                words.clear();
+                words.extend(line.split_whitespace().take(KOVAAKS.map_reflex.most_words));
+                block.read(&words);
+            }
+            _ => blocks.push(Block::new(line)),
+        }
+    }
+    blocks
+}
+
 /// Returns where the markers of a map are, by their names. The first one with a name counts.
-fn markers(blocks: &[Block]) -> BTreeMap<String, Point> {
+fn markers(blocks: &[Block], unplaced: Point) -> BTreeMap<String, Point> {
     let mut markers = BTreeMap::new();
     for block in blocks {
         if let Block::Entity(entity) = block
             && entity.kind == MARKER
         {
             let place = markers.entry(entity.name.clone());
-            place.or_insert(entity.position);
+            place.or_insert(entity.place(unplaced));
         }
     }
     markers
@@ -149,17 +179,21 @@ impl Block {
     }
 }
 
-/// Says what a face stops, which the name of its material at the end of the line
-/// decides.
-fn surface(words: &[&str]) -> Surface {
-    let material = words.last().copied().unwrap_or_default();
-    match material.rsplit('/').next() {
-        Some("editor_clip") => Surface::CharacterClip,
-        Some("editor_fullclip") => Surface::Glass,
-        Some("editor_weaponclip") => Surface::ShotClip,
-        _ => Surface::Wall,
-    }
-}
+/// The materials that decide what a brush stops.
+const MATERIALS: [(&str, Surface); 3] = [
+    (
+        "internal/editor/textures/editor_clip",
+        Surface::CharacterClip,
+    ),
+    ("internal/editor/textures/editor_fullclip", Surface::Glass),
+    (
+        "internal/editor/textures/editor_weaponclip",
+        Surface::ShotClip,
+    ),
+];
+
+/// The material that kills.
+const BLACKOUT: &str = "common/materials/misc/blackout";
 
 /// Reads a point, with the axes in the order of the neutral scenario.
 pub(crate) fn point(words: &[&str]) -> Option<Point> {
@@ -174,16 +208,23 @@ pub(crate) fn point(words: &[&str]) -> Option<Point> {
 }
 
 impl Brush {
-    /// Reads a line. A brush with different faces is a wall.
+    /// Reads a line. The last face with a material that matters decides about the whole brush.
     fn read(&mut self, words: &[&str]) {
         match words {
             [] => {}
             ["vertices"] => self.is_in_faces = false,
             ["faces"] => self.is_in_faces = true,
             words if self.is_in_faces => {
-                let next = surface(words);
-                let is_same = self.surface.is_none_or(|surface| surface == next);
-                self.surface = Some(if is_same { next } else { Surface::Wall });
+                let material = words.last().copied().unwrap_or_default();
+                let mut known = MATERIALS.iter();
+                if material.eq_ignore_ascii_case(BLACKOUT) {
+                    self.is_deadly = true;
+                } else if let Some((_, surface)) =
+                    known.find(|(name, _)| material.eq_ignore_ascii_case(name))
+                {
+                    self.surface = Some(*surface);
+                    self.is_deadly = false;
+                }
             }
             words if self.corners.len() <= KOVAAKS.map_json.most_corners => {
                 self.corners.push(point(words))
@@ -194,6 +235,10 @@ impl Brush {
 
     /// Adds the solid to a map.
     fn add_to(self, layout: &mut Layout) {
+        if self.is_deadly {
+            layout.leave_out("brush", DEADLY);
+            return;
+        }
         match self.solid() {
             Some(solid) => layout.solids.push(solid),
             None => layout.leave_out("brush", NO_CORNERS),
@@ -220,7 +265,7 @@ impl Entity {
     fn new() -> Self {
         Self {
             kind: String::new(),
-            position: Point::default(),
+            position: None,
             yaw: 0.0,
             teams: Teams(0b11),
             name: String::new(),
@@ -233,7 +278,9 @@ impl Entity {
     fn read(&mut self, words: &[&str]) {
         match words {
             ["type", kind] => (*kind).clone_into(&mut self.kind),
-            ["Vector3", "position", axes @ ..] => self.position = point(axes).unwrap_or_default(),
+            ["Vector3", "position", axes @ ..] => {
+                self.position = Some(point(axes).unwrap_or_default());
+            }
             ["Vector3", "angles", yaw, ..] => self.yaw = parse_signed(yaw).unwrap_or_default(),
             ["Bool8", key, "0"] if key.eq_ignore_ascii_case("teamA") => self.teams.0 &= !0b01,
             ["Bool8", key, "0"] if key.eq_ignore_ascii_case("teamB") => self.teams.0 &= !0b10,
@@ -246,15 +293,20 @@ impl Entity {
         }
     }
 
+    /// Returns where it is. One without a position is at `unplaced`.
+    pub(crate) fn place(&self, unplaced: Point) -> Point {
+        self.position.unwrap_or(unplaced)
+    }
+
     /// Adds the object to a map with these markers, if it is a spawn point.
-    fn add_to(self, markers: &BTreeMap<String, Point>, layout: &mut Layout) {
+    fn add_to(self, markers: &BTreeMap<String, Point>, unplaced: Point, layout: &mut Layout) {
         let reason = match self.kind.as_str() {
             "WorldSpawn" => return,
             SPAWN => {
                 let path = Path::along(&self.path, self.looping, |name| markers.get(name).copied());
                 layout.places.push(Place {
                     area: Area {
-                        position: self.position,
+                        position: self.place(unplaced),
                         rotation: Rotation::from_degrees(0.0, 0.0, self.yaw),
                         ..Area::default()
                     },

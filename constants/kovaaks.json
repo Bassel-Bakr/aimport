@@ -191,7 +191,9 @@
     "prop_angle": 15.0
   },
   "map_reflex": {
-    "most_words": 64
+    "most_words": 64,
+    "old_version": 2.4,
+    "old_drop": 3340.0
   },
   "map_write": {
     "most_brushes": 50000,

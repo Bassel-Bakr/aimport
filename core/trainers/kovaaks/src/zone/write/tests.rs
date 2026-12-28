@@ -32,7 +32,7 @@ fn round(zones: &[Zone], frames: &[Frame]) -> (Vec<Zone>, Vec<&'static str>) {
     let mut reasons = Vec::new();
     let objects = write(zones, frames, &mut reasons);
     let text = json!({"objects": objects, "version": "1.0.0"}).to_string();
-    let layout = maps::read(&format::Map::Json(text.into()), 1.0);
+    let layout = maps::read(&format::Map::Json(text.into()), 1.0, "");
     (layout.zones, reasons)
 }
 

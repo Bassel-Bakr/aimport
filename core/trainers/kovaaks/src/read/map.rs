@@ -13,11 +13,11 @@ use crate::path::read as paths;
 use crate::zone::read as zones;
 use crate::zone::read::effect;
 
-/// Reads a map with this scale. One that cannot be read is empty.
-pub(crate) fn read(map: &format::Map, scale: f64) -> Layout {
+/// Reads a map with this scale, by a file of this version of the game. One that cannot be read is empty.
+pub(crate) fn read(map: &format::Map, scale: f64, version: &str) -> Layout {
     match map {
         format::Map::Json(text) => read_json(text, scale),
-        format::Map::Reflex(text) => reflex::read(text),
+        format::Map::Reflex(text) => reflex::read(text, reflex::unplaced(version, scale)),
     }
 }
 

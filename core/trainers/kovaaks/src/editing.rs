@@ -12,6 +12,7 @@ use crate::file::format::{Document, Line, Section};
 use crate::file::header;
 use crate::map::light::LIGHT;
 use crate::map::pieces::Pieces;
+use crate::map::reflex::unplaced;
 use contracts::NewScenario;
 use contracts::draft::{
     About, Change, Dial, Draft, Field, Goal, Group, Order, Pick, Sheet, dial, is_fleeting,
@@ -174,6 +175,7 @@ const MOVEMENT: &[Usual] = &[
 pub(crate) fn edit(document: &mut Document, order: Order) -> Result<Draft, String> {
     let Document { top, sections, map } = document;
     let mut pieces = Pieces::read(map, scale(top));
+    fit(&mut pieces, top);
     let mut trails = Trails::default();
     pieces.annotate(notes::take(sections));
     for (position, change) in order.changes.iter().enumerate() {
@@ -189,7 +191,7 @@ pub(crate) fn edit(document: &mut Document, order: Order) -> Result<Draft, Strin
         match change {
             Change::Set { group, key, value } => {
                 set(top, sections, group, key, value)?;
-                pieces.scale = scale(top);
+                fit(&mut pieces, top);
             }
             Change::Place {
                 item,
@@ -341,6 +343,13 @@ fn text<'a>(lines: &'a [Line], wanted: &str) -> Option<&'a str> {
         Line::Pair { key, value } if Key(key) == Key(wanted) => Some(value.as_ref()),
         _ => None,
     })
+}
+
+/// Gives the objects of a map its scale, and a place to those that have none.
+fn fit(pieces: &mut Pieces, top: &[Line]) {
+    let version = text(top, "GameVersion").unwrap_or_default();
+    pieces.scale = scale(top);
+    pieces.unplaced = unplaced(version, pieces.scale);
 }
 
 /// Returns the scale of the map.

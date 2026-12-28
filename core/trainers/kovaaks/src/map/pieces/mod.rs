@@ -22,6 +22,7 @@ use crate::file::value::Value;
 use crate::map::write::object_text;
 use contracts::draft::{Item, Kind, Mesh};
 use geometry::mesh::Placement;
+use geometry::space::Point;
 use serde::Deserialize;
 use serde_json::value::RawValue;
 use support::draft::{Body, fresh};
@@ -74,6 +75,8 @@ pub(crate) struct Pieces<'a> {
     form: Form,
     /// The scale of the map.
     pub(crate) scale: f64,
+    /// Where the objects of an old map are that have no position, before the scale.
+    pub(crate) unplaced: Point,
     /// The position of the change that is being made, if it can be taken back later.
     pub(crate) change: Option<usize>,
     /// What changes have taken out of the map, and the position of each of these changes.
@@ -142,8 +145,9 @@ fn span(text: &str, part: &str) -> Range<usize> {
 }
 
 impl Form {
-    /// Reads an object of a map with this scale, unless nobody can change it.
-    fn read(self, text: &str, scale: f64) -> Option<Shown> {
+    /// Reads an object of a map with this scale, unless nobody can change it. One of an old map without a
+    /// position is at `unplaced`.
+    fn read(self, text: &str, scale: f64, unplaced: Point) -> Option<Shown> {
         match self {
             Self::Json { origin } => {
                 if let Some(shown) = labels::read(text) {
@@ -152,7 +156,7 @@ impl Form {
                 let object: Value = serde_json::from_str(text).ok()?;
                 objects::read(&object, origin, scale)
             }
-            Self::Reflex => reflex::read(text),
+            Self::Reflex => reflex::read(text, unplaced),
         }
     }
 
@@ -204,6 +208,7 @@ impl<'a> Pieces<'a> {
                 is_open: true,
                 form: Form::Reflex,
                 scale,
+                unplaced: Point::default(),
                 change: None,
                 old: Vec::new(),
                 models: Vec::new(),
@@ -247,6 +252,7 @@ impl<'a> Pieces<'a> {
                 origin: objects::origin(&outline.version),
             },
             scale,
+            unplaced: Point::default(),
             change: None,
             old: Vec::new(),
             models: Vec::new(),
@@ -259,7 +265,7 @@ impl<'a> Pieces<'a> {
         let is_json = matches!(self.form, Form::Json { .. });
         let pieces = self.all.iter().enumerate();
         let items = pieces.filter_map(|(index, piece)| {
-            let shown = self.form.read(&piece.text, self.scale)?;
+            let shown = self.form.read(&piece.text, self.scale, self.unplaced)?;
             let Shown {
                 body, kind, name, ..
             } = shown;
@@ -289,7 +295,7 @@ impl<'a> Pieces<'a> {
     fn find(&self, id: &str) -> Result<(usize, Shown), &'static str> {
         let index: usize = id.parse().map_err(|_| NOTHING)?;
         let piece = self.all.get(index).ok_or(NOTHING)?;
-        let shown = self.form.read(&piece.text, self.scale);
+        let shown = self.form.read(&piece.text, self.scale, self.unplaced);
         Ok((index, shown.ok_or(NOTHING)?))
     }
 

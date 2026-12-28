@@ -32,8 +32,9 @@ use support::settings::{MissingKey, Settings};
 /// Reads a scenario into the neutral scenario, and reports the settings and sections that
 /// the neutral scenario has no place for.
 pub(crate) fn read(document: &Document, file_name: &str) -> Result<(Scenario, Report), MissingKey> {
-    let scale = header::read(document).number("MapScale");
-    let layout = map::read(&document.map, scale.unwrap_or(1.0));
+    let top = header::read(document);
+    let scale = top.number("MapScale").unwrap_or(1.0);
+    let layout = map::read(&document.map, scale, top.text("GameVersion"));
     let others = absent::leave_out(document, &layout);
     let document = others.as_ref().unwrap_or(document);
     let profiles = Profiles::new(&document.sections);

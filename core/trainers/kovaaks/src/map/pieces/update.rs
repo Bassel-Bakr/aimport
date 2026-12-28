@@ -39,11 +39,15 @@ impl Pieces<'_> {
             return Err(MOVES);
         }
         let meshes = old_meshes();
+        let unplaced = self.unplaced;
         let all = std::mem::take(&mut self.all).into_iter();
-        self.all = all.flat_map(|piece| updated(piece, &meshes)).collect();
+        self.all = all
+            .flat_map(|piece| updated(piece, &meshes, unplaced))
+            .collect();
         for list in [&mut self.old, &mut self.models] {
             let old = std::mem::take(list).into_iter();
-            let new = old.flat_map(|(by, piece)| updated(piece, &meshes).map(move |it| (by, it)));
+            let new = old
+                .flat_map(|(by, piece)| updated(piece, &meshes, unplaced).map(move |it| (by, it)));
             *list = new.collect();
         }
         let [start, end] = frame();
@@ -68,13 +72,13 @@ fn moves(text: &str) -> bool {
 }
 
 /// Returns the objects that a block of an old map becomes.
-fn updated(piece: Piece, meshes: &[Mesh]) -> impl Iterator<Item = Piece> {
+fn updated(piece: Piece, meshes: &[Mesh], unplaced: Point) -> impl Iterator<Item = Piece> {
     let texts = match reflex::block(&piece.text) {
         Some(Block::Brush(brush)) => brush.solid().map_or_else(Vec::new, |solid| {
             let brushes = brushes(&boxed(solid), meshes, old_side);
             brushes.iter().map(object_text).collect()
         }),
-        Some(Block::Entity(entity)) => object(&entity).into_iter().collect(),
+        Some(Block::Entity(entity)) => object(&entity, unplaced).into_iter().collect(),
         Some(Block::Hidden) | None => Vec::new(),
     };
     texts.into_iter().map(move |text| Piece {
@@ -110,9 +114,9 @@ fn is_in(point: Point, corners: &[Point]) -> bool {
 }
 
 /// Returns the text of the object that one of an old map becomes, if KovaaKs reads it.
-fn object(entity: &Entity) -> Option<String> {
+fn object(entity: &Entity, unplaced: Point) -> Option<String> {
     let place = Spawn {
-        position: entity.position,
+        position: entity.place(unplaced),
         rotation: Rotation::from_degrees(0.0, 0.0, entity.yaw),
     };
     match entity.kind.as_str() {

@@ -139,7 +139,7 @@ impl Pieces<'_> {
 
     /// Puts a copy of an object with this text somewhere, behind all others.
     fn repeat(&mut self, text: &str, middle: [f64; 3]) -> Result<(), String> {
-        let shown = self.form.read(text, self.scale);
+        let shown = self.form.read(text, self.scale, self.unplaced);
         let Shown { body, .. } = shown.ok_or(NO_SPAWNS)?;
         let old = body.item(String::new(), "spawn", String::new(), self.scale);
         let place = body.put([middle, old.size, old.turn], self.scale)?;
