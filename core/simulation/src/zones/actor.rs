@@ -20,7 +20,7 @@ use super::wings::Wings;
 use super::{Fate, Run, begins_back, capsule, renew, renew_upright};
 use crate::SIMULATION;
 use contracts::scenario::Sourced;
-use contracts::scenario::map::Path;
+use contracts::scenario::map::{Area, Path};
 use contracts::scenario::profiles::{
     Approach, Bot, Heading, Jumps, Movement, Pattern, Range, Renewal, Swing,
 };
@@ -264,7 +264,19 @@ impl<'a, R: Rule> Actor<'a, R> {
         can_wait: bool,
         past: Option<Past>,
     ) -> Self {
-        let mut run = Run::new(&role.traveler, seed);
+        Self::inside(role, seed, manners, can_wait, past, None)
+    }
+
+    /// Begins the life with a number like [`Actor::new`], in an area that it keeps or else draws.
+    pub(crate) fn inside(
+        role: &'a Role<'a>,
+        seed: u64,
+        manners: Manners<'a, R>,
+        can_wait: bool,
+        past: Option<Past>,
+        area: Option<&'a Area>,
+    ) -> Self {
+        let mut run = Run::new(&role.traveler, seed, area);
         let sleeps = can_wait && role.bot.waits;
         let last = past.and_then(|past| role.traveler.patterns.get(past.turn));
         if sleeps || last.is_some() {
@@ -371,6 +383,11 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
         let raised = if is_raised { self.run.sink() } else { 0.0 };
         self.perch = Some(Perch::new(raised));
+    }
+
+    /// Returns the area in which it appeared.
+    pub(crate) fn area(&self) -> &'a Area {
+        self.run.area
     }
 
     /// Returns where the middle of its target is, which is that of its body for most bots.

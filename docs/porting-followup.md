@@ -1163,6 +1163,13 @@ all points are equally likely, so each volume gets as many points as its weight 
 most points of a map allow it. A place that would get less than half a point has none, and the report says so. That is so in the two "Revolving
 Avasive Easier" with weights of 100,000 and 1. The simulation draws by the weights too. Until 2026-12-28, volumes with fewer points came up to 36% too rarely, in 24 of 71 scenarios with several places.
 
+**A volume that is blocked in part [read in the code, 3.9.16].** `FUN_14111ce50` keeps each free cell with the volume that it belongs to, so a
+volume counts as free if one of its cells is, and stays as likely as any other. `FUN_14111be00` then draws a free cell in it. So the
+simulation keeps the volume and draws the place again, and only takes another volume if it finds none. In Aimbeast, a blocked spawn block leaves
+the list (`Set Is Disabled`), and the game draws among the others, so the simulation draws a point without a width only once. If all weights
+are 0, KovaaKs takes the first free place of its list (0x141068ac0). The simulation takes the first one too, but stays there if it is
+blocked. None of 2,044 installed scenarios has a weight of 0.
+
 **Whom a point is for [confirmed]** (`FUN_1412bfd00`, 0x14111aa10 in 3.9.16). An empty
 `PermittedCharacterProfiles` means everyone. Otherwise it is split at commas only, empty parts are
 dropped, and one part must equal the whole name of the character. Spaces at the ends count, and upper and

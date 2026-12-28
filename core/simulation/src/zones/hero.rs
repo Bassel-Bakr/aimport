@@ -61,7 +61,7 @@ impl<'a> Stand<'a> {
 
     /// Begins a life.
     fn life(&'a self) -> Run<'a> {
-        let mut run = Run::new(&self.traveler, 0);
+        let mut run = Run::new(&self.traveler, 0, None);
         run.settle();
         run
     }

@@ -179,6 +179,40 @@ fn bots_appear_away_from_the_player() {
     assert!(places.iter().all(|side| side.abs() >= 899.0), "{places:?}");
 }
 
+/// A spawn volume that the player blocks in part comes up as often as a free one, because `FUN_14111ce50` of KovaaKs 3.9.16
+/// keeps a volume with any free place, and 0x141068ac0 draws the volume before the place in it.
+#[test]
+fn volumes_blocked_in_part_stay_as_likely() {
+    let mut scenario = scenario(1, &["Bot"], Order::Fixed);
+    let mut character = runner().character;
+    character.movement.speed = 0.0;
+    let bot = scenario.bots.value.kinds[0].profile.as_mut();
+    let bot = &mut bot.expect("the bot is known").value;
+    bot.character.movement.speed = 0.0;
+    bot.respawn_delay = Range::new(0.0, 0.0);
+    bot.player_radius = 800.0;
+    let map = &mut scenario.geometry.as_mut().expect("there is a map").value;
+    let areas = &mut map.spawn_groups[0].areas;
+    areas[0].size.y = 2000.0;
+    let mut free = areas[0];
+    free.position.y = 5000.0;
+    map.player_spawns[0].position = areas[0].position;
+    areas.push(free);
+    scenario.player = Some(Sourced::unsourced(Player {
+        character,
+        weapons: Vec::new(),
+        clear_view: None,
+        possession: None,
+    }));
+    let scene = watch(&scenario, 400.0, Some(0.1));
+    let moments = scene.tracks[0].chunks(NUMBERS);
+    let sides = moments.filter(|moment| moment[0] >= 0.0);
+    let sides: Vec<_> = sides.map(|moment| moment[2]).collect();
+    let near = sides.iter().filter(|side| **side < 2500.0).count();
+    let share = near as f64 / sides.len() as f64;
+    assert!((share - 0.5).abs() < 0.05, "{share}");
+}
+
 /// Bots with a box around them can appear near each other if they are outside in one direction.
 #[test]
 fn boxes_keep_bots_apart() {

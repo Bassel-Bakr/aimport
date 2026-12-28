@@ -5,8 +5,10 @@
 use super::{Living, Slot, Stage};
 use crate::SIMULATION;
 use crate::zones::actor::Actor;
+use contracts::scenario::map::Area;
 use contracts::scenario::profiles::{Bot, Gun, Range};
 use geometry::space::Point;
+use physics::PHYSICS;
 use physics::distances::draw;
 use physics::walls::Rule;
 
@@ -30,19 +32,28 @@ impl<'a, R: Rule> Stage<'a, R> {
         let past = self.slots[index].past;
         let past = past.filter(|(last, _)| *last == kind).map(|(_, past)| past);
         self.count += 1;
-        let first = self
-            .seed
-            .wrapping_add(self.count.wrapping_mul(SIMULATION.stage.tries));
-        let mut actors = (0..SIMULATION.stage.tries).map(|number| {
+        let tries = SIMULATION.stage.tries;
+        let first = self.seed.wrapping_add(self.count.wrapping_mul(tries));
+        let begin = |number: u64, area: Option<&'a Area>| {
             let seed = first.wrapping_add(number);
-            Actor::new(role, seed, self.manners, self.can_wait, past)
-        });
-        let mut last = actors.next()?;
-        while !is_free(role.bot, &last, &self.slots, self.player) {
-            let Some(next) = actors.next() else {
+            Actor::inside(role, seed, self.manners, self.can_wait, past, area)
+        };
+        let is_free = |actor: &Actor<R>| is_free(role.bot, actor, &self.slots, self.player);
+        let mut last = begin(0, None);
+        for number in 1..=tries {
+            let area = last.area();
+            let inside = 1..if is_wide(area) { tries } else { 1 };
+            let mut again = inside.map(|step| step.wrapping_mul(PHYSICS.distances.spread));
+            while !is_free(&last) {
+                let Some(step) = again.next() else {
+                    break;
+                };
+                last = begin(step.wrapping_add(number), Some(area));
+            }
+            if number == tries || is_free(&last) {
                 break;
-            };
-            last = next;
+            }
+            last = begin(number, None);
         }
         if self.slots[index].was_used {
             last.come_back();
@@ -150,6 +161,12 @@ impl<'a, R: Rule> Stage<'a, R> {
             };
         }
     }
+}
+
+/// Tells whether an area has several places beside each other. If it has not, all of it is blocked at once.
+fn is_wide(area: &Area) -> bool {
+    let size = area.fixed_size();
+    size.x != 0.0 || size.y != 0.0
 }
 
 /// Tells whether a bot is far enough from all others and from the player.

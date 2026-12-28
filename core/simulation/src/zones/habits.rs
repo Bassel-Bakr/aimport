@@ -53,7 +53,7 @@ pub fn play(name: &str, bot: &Bot, map: &Map, obstacles: &Obstacles, set: u64) -
     let mut places = [const { Vec::new() }; 3];
     let [mut speed, mut falls, mut count] = [0.0_f64; 3];
     for seed in 0..SIMULATION.zones_habits.played {
-        let mut run = Run::new(&traveler, seed + set * SIMULATION.zones_habits.played);
+        let mut run = Run::new(&traveler, seed + set * SIMULATION.zones_habits.played, None);
         let mut fate = Fate::default();
         let start = run.base;
         let mut lowest = start;

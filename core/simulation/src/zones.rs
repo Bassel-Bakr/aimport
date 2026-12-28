@@ -189,7 +189,7 @@ impl<'a> Traveler<'a> {
         }
         let mut fate = Fate::default();
         for run in 0..SIMULATION.zones.runs {
-            let death = Run::new(self, run).play(&mut fate);
+            let death = Run::new(self, run, None).play(&mut fate);
             fate.deaths.push(death);
         }
         Some(fate)
@@ -207,10 +207,9 @@ impl<'a> Traveler<'a> {
         found.unwrap_or(&self.starts[self.starts.len() - 1])
     }
 
-    /// Returns a random place in one of the areas where it starts, and the direction in which it always
-    /// looks if it does not follow the player.
-    fn start(&self, dice: &mut Dice) -> (Point, Option<[[f64; 2]; 2]>) {
-        let area = self.area(dice);
+    /// Returns a random place in an area where it starts, and the direction in which it always looks if it does not follow
+    /// the player.
+    fn start(&self, area: &Area, dice: &mut Dice) -> (Point, Option<[[f64; 2]; 2]>) {
         let mut within =
             |size: Point| Point::from(size.axes().map(|side| dice.span([-0.5, 0.5]) * side));
         let [box_step, own_step] = [area.fixed_size(), area.spread].map(&mut within);
@@ -304,6 +303,8 @@ impl<'a> Traveler<'a> {
 struct Run<'a> {
     /// The character.
     traveler: &'a Traveler<'a>,
+    /// The area in which it started.
+    area: &'a Area,
     /// The chance for everything.
     dice: Dice,
     /// How it moves now.
@@ -349,10 +350,12 @@ struct Run<'a> {
 }
 
 impl<'a> Run<'a> {
-    /// Begins the run with a number.
-    fn new(traveler: &'a Traveler<'a>, run: u64) -> Self {
+    /// Begins the run with a number, in an area that it keeps or else draws.
+    fn new(traveler: &'a Traveler<'a>, run: u64, kept: Option<&'a Area>) -> Self {
         let mut dice = Dice(run.wrapping_mul(PHYSICS.distances.spread));
-        let (start, view) = traveler.start(&mut dice);
+        let drawn = traveler.area(&mut dice);
+        let area = kept.unwrap_or(drawn);
+        let (start, view) = traveler.start(area, &mut dice);
         let mut came = 0;
         let pattern = traveler.pattern(&mut came, &mut dice);
         let until = traveler.pattern_end(0.0, pattern, &mut dice);
@@ -363,6 +366,7 @@ impl<'a> Run<'a> {
         let zones = traveler.map.zones.len();
         Self {
             traveler,
+            area,
             pattern,
             came,
             until,
