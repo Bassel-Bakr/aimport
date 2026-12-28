@@ -5349,6 +5349,10 @@ fn random_distances_are_not_turned() {
 /// The entry of the only dash of a bot in a report.
 const DASH: &str = "[Movement Ability Profile] Dash";
 
+/// What a report says about an ability that a bot with a target only uses while it has a free line to
+/// it (docs C-031).
+const FREE_LINE: &str = "it also uses its abilities while something hides the player from it";
+
 /// Converts a bot with abilities, each with a name and its settings. The other settings are for the
 /// bot, its character and its movement profile. The player clicks for each shot.
 fn convert_dashes([bot, body, dodge]: [&str; 3], abilities: &[(&str, &str)]) -> Files {
@@ -5385,7 +5389,7 @@ fn assert_no_blink(files: &Files) {
 /// game stops a blink 2 cm before its end.
 #[test]
 fn dashes_become_blinks() {
-    let files = convert_dash(["", "", ""], "EndVelocityFactor=0.083333");
+    let files = convert_dash(["NoAiming=true", "", ""], "EndVelocityFactor=0.083333");
     files.assert_records(
         "Box - A.bot",
         &[
@@ -5609,7 +5613,7 @@ fn lost_parts_of_dashes_are_reported() {
     ] {
         let ability = format!("EndVelocityFactor=0.083333\n{ability}");
         let files = convert_dash(["", body, dodge], &ability);
-        assert_eq!(reasons(&files, DASH), "", "{body} {dodge} {ability}");
+        assert_eq!(reasons(&files, DASH), FREE_LINE, "{body} {dodge} {ability}");
     }
 }
 
@@ -5804,7 +5808,7 @@ fn only_one_dash_is_kept() {
 /// game stays.
 #[test]
 fn dashes_of_others_are_reported() {
-    let helper = "[Bot Profile]\nName=B\nCharacterProfile=Other\nDisableScoring=true\n\
+    let helper = "[Bot Profile]\nName=B\nCharacterProfile=Other\nDisableScoring=true\nNoAiming=true\n\
                   [Character Profile]\nName=Other\nAbilityProfileNames=Dash.abilmov\n\
                   [Movement Ability Profile]\nName=Dash\n";
     let sections = format!("{PROFILES}{helper}");
@@ -5869,7 +5873,7 @@ fn timed_jump(power: f32, [min, max]: [f32; 2]) -> [(&'static str, Value); 10] {
 #[test]
 fn pushes_up_become_events() {
     for dodge in ["", "JumpFrequency=0.5\nMinJumpTime=0.2\nMaxJumpTime=0.4"] {
-        let files = convert_boost(["", "JumpVelocity=700", dodge], "");
+        let files = convert_boost(["NoAiming=true", "JumpVelocity=700", dodge], "");
         files.assert_records("Box - A.bot", &timed_jump(900.0, [3.0, 3.0]));
         files.assert_section(DASH, Outcome::Converted, "");
         assert_eq!(reasons(&files, DASH), "", "{dodge}");
@@ -5918,7 +5922,7 @@ fn jumps_stand_for_pushes_up() {
              MaxSpeed=500"
         );
         let before = convert_dash(["", &body, dodge], "MaxCharges=0");
-        let files = convert_boost(["", &body, dodge], "");
+        let files = convert_boost(["NoAiming=true", &body, dodge], "");
         let name = files
             .names()
             .into_iter()
@@ -6039,7 +6043,8 @@ fn pushes_along_become_leaps() {
             ("LifeTime?", Value::Bool(false)),
         ],
     );
-    files.assert_section(DASH, Outcome::Converted, "");
+    files.assert_section(DASH, Outcome::Approximated, "");
+    assert_eq!(reasons(&files, DASH), FREE_LINE);
     assert!(!loses_abilities(&files), "{}", files.report);
 }
 
@@ -6146,7 +6151,7 @@ fn leaps_keep_the_only_side() {
 #[test]
 fn pushes_up_in_the_air_become_events() {
     let ability = "AIUseInAir=true\nNegateGravityForDuration=true\nChargeTimer=0.95";
-    let files = convert_boost(["", "Gravity=0.1", ""], ability);
+    let files = convert_boost(["NoAiming=true", "Gravity=0.1", ""], ability);
     let mut expected = timed_jump(900.0, [1.0, 1.0]);
     expected[2].1 = text("JUMP (IN AIR)");
     files.assert_records("Box - A.bot", &expected);
@@ -6173,7 +6178,10 @@ fn lost_parts_of_leaps_are_reported() {
         ),
     ] {
         let body = format!("JumpVelocity=0\n{body}");
-        let files = convert_boost(["", &body, dodge], &format!("{LEAP}\n{ability}"));
+        let files = convert_boost(
+            ["NoAiming=true", &body, dodge],
+            &format!("{LEAP}\n{ability}"),
+        );
         files.assert_records("Box - A.bot", &[("EnableLeap?", Value::Bool(true))]);
         files.assert_section(DASH, Outcome::Approximated, reason);
         assert_eq!(
@@ -6240,7 +6248,16 @@ fn only_one_push_up_is_kept() {
     let reason = "only the strongest of its pushes up";
     assert!(reasons(&files, DASH).contains(reason), "{}", files.report);
     assert!(loses_abilities(&files), "{}", files.report);
-    let files = convert_dashes(["", "", ""], &[("Side", ""), ("Dash", BOOST)]);
+    let files = convert_dashes(
+        ["NoAiming=true", "", ""],
+        &[
+            (
+                "Side",
+                "EndVelocityFactor=0.083333\nNegateGravityForDuration=true",
+            ),
+            ("Dash", BOOST),
+        ],
+    );
     files.assert_records("Box - A.bot", &timed_jump(900.0, [3.0, 3.0]));
     files.assert_records("Box - A.bot", &[("EnableBlink?", Value::Bool(true))]);
     files.assert_section(DASH, Outcome::Converted, "");
