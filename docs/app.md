@@ -347,7 +347,7 @@ with 309 leaps, blinks and ends of blinks, and a test compares them. In short:
 **Jumps of a bot (Aimbeast) [read in the code]** (`AB_M_BOT.txt` 24791–25141, 85732–86070, 96764, 105935). A movement profile with `CanJump?`
 has a timer for its jumps. The pictures play it like the game, and only a conversion needs keys for it (C-011, C-023).
 
-- **When.** At the end of the timer, the bot tries to jump with `JumpChance`. That fails if the ceiling is closer to the middle of its target than
+- **When.** At the end of the timer, the bot tries to jump with `JumpChance`. That fails if the ceiling is closer to the top of its target (C-010) than
   `MinJumpCeilingClearance`, if the bot is in the air without a jump before, or if it has no jump left of its `JumpMaxCount`. After a
   try that fails, the timer begins anew at once, and after a jump one frame later.
 - **How long.** From `JumpTimer` to `JumpTimerMax`, which only counts from `GameVersion` 2.1 of the profile on. From 2.2 on, the time after a

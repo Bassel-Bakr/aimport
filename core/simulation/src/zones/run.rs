@@ -109,6 +109,11 @@ impl<'a> Run<'a> {
         }
     }
 
+    /// Returns how much room there is above its body.
+    pub(super) fn above(&self) -> f64 {
+        self.heights[1] - self.climb.height
+    }
+
     /// Lets it fall if the floor is further below it than a step.
     pub(super) fn stay(&mut self) {
         let step = self.traveler.character.movement.step_height.max(1.0);

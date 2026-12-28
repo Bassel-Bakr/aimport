@@ -6,9 +6,8 @@ use crate::file::files::Profile;
 use contracts::scenario::profiles::Range;
 use simulation::zones::hops::Hops;
 
-/// Returns how a bot tries to jump with a movement profile, if it does. The top of its body is this far above the place from
-/// which the game measures the room that it needs.
-pub(crate) fn hops(profile: &Profile, bot: &Profile, top: f64) -> Option<Hops> {
+/// Returns how a bot tries to jump with a movement profile, if it does.
+pub(crate) fn hops(profile: &Profile, bot: &Profile) -> Option<Hops> {
     let [pause, air_pause] = pauses(profile);
     profile.flag("CanJump?").then(|| Hops {
         pause,
@@ -16,7 +15,7 @@ pub(crate) fn hops(profile: &Profile, bot: &Profile, top: f64) -> Option<Hops> {
         chance: profile.number("JumpChance"),
         speed: bot.number("JumpVelocity"),
         most: (profile.number("JumpMaxCount") as u32).max(1),
-        room: room(bot, top),
+        room: room(bot),
         restarts: restarts(profile),
     })
 }
@@ -55,14 +54,11 @@ fn between(one: f64, other: f64) -> Range {
     Range::new(one.min(other), one.max(other))
 }
 
-/// Returns the room above its body that a bot needs for a jump.
-fn room(bot: &Profile, top: f64) -> f64 {
+/// Returns the room above its body that a bot needs for a jump, whether its movement profile, one of its events or its
+/// jetpack wants that. The game measures it from the top of the target.
+pub(crate) fn room(bot: &Profile) -> f64 {
     let room = bot.number("MinJumpCeilingClearance");
-    if room == 0.0 {
-        f64::NEG_INFINITY
-    } else {
-        room - top
-    }
+    if room == 0.0 { f64::NEG_INFINITY } else { room }
 }
 
 #[cfg(test)]

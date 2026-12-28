@@ -59,6 +59,7 @@ fn events_do_what_their_names_say() {
     let push = |in_air| Deed::Push {
         speed: power,
         in_air,
+        room: f64::NEG_INFINITY,
     };
     let effects = [
         ("JUMP", Some(push(false))),
@@ -84,6 +85,7 @@ fn speeds_of_jumps_need_the_ground() {
     let deed = Deed::Push {
         speed: Range::new(1.0, 3.0),
         in_air: false,
+        room: f64::NEG_INFINITY,
     };
     for chance in [0.5, 1.0] {
         let jump = played(["ON JUMP", "JUMP"], chance);

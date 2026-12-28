@@ -935,8 +935,8 @@ impl<'a, R: Rule> Actor<'a, R> {
         let Some(hops) = &self.manner.hops else {
             return;
         };
-        let Run { climb, heights, .. } = &mut self.run;
-        let above = heights[1] - climb.height;
+        let above = self.run.above();
+        let climb = &mut self.run.climb;
         let dice = &mut self.chances.height;
         if self.hopper.step(hops, climb.stands, above, now, dice) {
             climb.speed = hops.speed;
@@ -1029,7 +1029,7 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Does what it is time for at a moment at which it stands or not. It only notices then that it lands again, so each of its
     /// acts answers each time that it lands.
     fn finish_acts(&mut self, now: f64, stands: bool) {
-        while let Some(done) = self.acts.next(now, stands) {
+        while let Some(done) = self.acts.next(now, stands, self.run.above()) {
             self.perform(done, now);
         }
         self.land_again();

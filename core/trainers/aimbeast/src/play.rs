@@ -22,7 +22,7 @@ use crate::wall::looking::Looking;
 use crate::wall::read::ranges;
 use contracts::report::Report;
 use contracts::scenario::Scenario;
-use contracts::scenario::profiles::{Bot, Pattern, Shape};
+use contracts::scenario::profiles::{Bot, Pattern};
 use contracts::scene::{Scene, Show};
 use contracts::trainer::FindFile;
 use physics::distances::crossing::Sweep;
@@ -86,7 +86,7 @@ fn owns(scenario: &Scenario, find_file: FindFile) -> BTreeMap<String, Own> {
 /// Reads what only the file of a bot tells.
 fn own(bot: &Bot, file: &Profile, files: &mut Files) -> Own {
     let flies = bot.character.movement.flight.is_some();
-    let acts = acts(file, bot.character.movement.speed);
+    let acts = acts(file, bot);
     let has_wings = flies && has_times(file);
     let wings = has_wings.then(|| Arc::new(wings::wings(file, &bot.character.hitbox)));
     let glides = acts.iter().any(|act| matches!(act.deed, Deed::Glide(_)));
@@ -99,9 +99,7 @@ fn own(bot: &Bot, file: &Profile, files: &mut Files) -> Own {
         growth: growth(file),
         acts,
         glider: (glides && !has_wings).then(|| glider(file)),
-        hops: by_profile(bot, file, files, |profile| {
-            hops::hops(profile, file, top(bot))
-        }),
+        hops: by_profile(bot, file, files, |profile| hops::hops(profile, file)),
         legs: by_profile(bot, file, files, |profile| {
             legs::legs(profile, file, &bot.character.hitbox).map(Arc::new)
         }),
@@ -134,10 +132,27 @@ fn manner(owns: &BTreeMap<String, Own>, bot: &Bot, pattern: Option<&Pattern>) ->
     }
 }
 
-/// Reads what the events of a bot with a speed let it do.
-fn acts(bot: &Profile, speed: f64) -> Arc<[Act]> {
-    let events = started(bot, speed).events;
-    events.iter().filter_map(act).collect()
+/// Reads what the events of a bot let it do.
+fn acts(file: &Profile, bot: &Bot) -> Arc<[Act]> {
+    let events = started(file, bot.character.movement.speed).events;
+    let room = hops::room(file);
+    let acts = events.iter().filter_map(act);
+    acts.map(|act| minding(act, room)).collect()
+}
+
+/// Returns an act of a bot that needs some room above it for a push.
+fn minding(act: Act, room: f64) -> Act {
+    match act.deed {
+        Deed::Push { speed, in_air, .. } => Act {
+            deed: Deed::Push {
+                speed,
+                in_air,
+                room,
+            },
+            ..act
+        },
+        _ => act,
+    }
 }
 
 /// Reads something about a bot with each of its movement profiles. One with recorded movement has none of them.
@@ -159,13 +174,6 @@ fn by_profile<T>(
         Some((name.clone(), read(&profile)?))
     });
     all.collect()
-}
-
-/// Returns how far the middle of a bot is below the point from which it looks for a ceiling before it jumps.
-fn top(bot: &Bot) -> f64 {
-    let hitbox = &bot.character.hitbox;
-    let is_ball = hitbox.shape == Shape::Sphere;
-    if is_ball { hitbox.radius } else { 0.0 }
 }
 
 /// Reads how the target of a bot flies the ways that its events give it.
@@ -238,7 +246,7 @@ fn jet(bot: &Profile) -> Option<Jet> {
             .map(|key| bot.number(key)),
         jump: jumps.then(|| Hop {
             speed: bot.number("JumpVelocity"),
-            room: bot.number("MinJumpCeilingClearance"),
+            room: hops::room(bot),
         }),
     })
 }

@@ -9,7 +9,8 @@ pub(crate) fn has_times(bot: &Profile) -> bool {
     bot.text("Fly System").eq_ignore_ascii_case("V2 (LMP)")
 }
 
-/// Returns what an event of a bot lets it do, if that is played like in the game.
+/// Returns what an event of a bot lets it do, if that is played like in the game. The event does not know the room that the
+/// bot needs above it for a push.
 pub(crate) fn act(event: &Event) -> Option<Act> {
     let cue = match event.trigger.as_str() {
         "TIMER" => Cue::Timer(event.interval),
@@ -30,10 +31,12 @@ pub(crate) fn act(event: &Event) -> Option<Act> {
         "JUMP" => Deed::Push {
             speed: power,
             in_air: false,
+            room: f64::NEG_INFINITY,
         },
         "JUMP (IN AIR)" => Deed::Push {
             speed: power,
             in_air: true,
+            room: f64::NEG_INFINITY,
         },
         "FLY UP/DOWN" => Deed::Glide(power),
         "SPEED UP/DOWN" => Deed::Pace(power),

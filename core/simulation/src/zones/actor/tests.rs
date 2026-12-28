@@ -1009,6 +1009,7 @@ fn pushed_bots_fall_or_go_on() {
         let push = Deed::Push {
             speed: always(speed),
             in_air: true,
+            room: 0.0,
         };
         let change = |manner: &mut Manner<Turning>| manner.acts = act(Cue::Spawn, push);
         let places = observe(bot, &map(&[]), change, 2.0, |actor| actor.middle().z);
@@ -1025,6 +1026,7 @@ fn first_jump(pause: f64, speed: f64) -> Option<f64> {
     let push = Deed::Push {
         speed: always(speed),
         in_air: true,
+        room: 0.0,
     };
     let change = |manner: &mut Manner<Turning>| {
         manner.acts = act(Cue::Timer(always(pause)), push);
@@ -1120,6 +1122,7 @@ fn bots_notice_a_ceiling() {
         let push = |speed| Deed::Push {
             speed: always(speed),
             in_air: true,
+            room: 0.0,
         };
         let act = |cue, speed| Act {
             cue,
@@ -1156,6 +1159,7 @@ fn acts_answer_each_landing() {
     let down = Deed::Push {
         speed: always(-100.0),
         in_air: true,
+        room: 0.0,
     };
     let stop = Deed::Stop(always(glide::frame() / 2.0));
     let acts = [(Cue::Spawn, down), (Cue::Land, down), (Cue::Land, stop)];
@@ -1215,6 +1219,7 @@ fn bots_answer_a_change_at_once() {
     let push = Deed::Push {
         speed: always(900.0),
         in_air: false,
+        room: 0.0,
     };
     let acts: Arc<[Act]> = Arc::new([
         act(Cue::Jump, Deed::Turn(Axis::Along)),

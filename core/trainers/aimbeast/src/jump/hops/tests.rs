@@ -8,7 +8,7 @@ use crate::file::schema::{BOT, MOVEMENT};
 use crate::recorded::{NAME, file, with_files};
 
 /// Returns how a bot jumps whose movement profile has a version, with 0.25 to 0.5 s on the ground and 0.125 to 0.25 s in the air. It
-/// needs 300 cm of room above it, and its body ends 80 cm above the place from which that counts.
+/// needs 300 cm of room above it.
 fn read(version: f64, can_jump: bool) -> Option<Hops> {
     let profile = vec![
         ("CanJump?", Value::Bool(can_jump)),
@@ -25,7 +25,7 @@ fn read(version: f64, can_jump: bool) -> Option<Hops> {
     ];
     with_files(&[file(&BOT, bot), file(&MOVEMENT, profile)], |files| {
         let bot = files.load(&BOT, &BOT_RECORDS, NAME);
-        hops(&files.load(&MOVEMENT, &MOVEMENT_RECORDS, NAME), &bot, 80.0)
+        hops(&files.load(&MOVEMENT, &MOVEMENT_RECORDS, NAME), &bot)
     })
 }
 
@@ -42,10 +42,10 @@ fn versions_have_other_times() {
     assert_eq!(times(2.2), (drawn, Range::new(0.125, 0.25), true));
 }
 
-/// A bot jumps with its own speed, and only if its profile lets it. The room counts from the top of its body.
+/// A bot jumps with its own speed, and only if its profile lets it. The room counts from the top of its target.
 #[test]
 fn bots_jump_like_their_profiles_say() {
     let hops = read(2.2, true).expect("the bot jumps");
-    assert_eq!((hops.speed, hops.chance, hops.room), (600.0, 0.5, 220.0));
+    assert_eq!((hops.speed, hops.chance, hops.room), (600.0, 0.5, 300.0));
     assert_eq!(read(2.2, false), None);
 }

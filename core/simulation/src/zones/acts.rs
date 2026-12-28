@@ -55,6 +55,8 @@ pub enum Deed {
         speed: Range,
         /// Whether it does not have to stand for that.
         in_air: bool,
+        /// Room above its body that it needs.
+        room: f64,
     },
     /// Its target flies a way up or down.
     Glide(Range),
@@ -92,7 +94,7 @@ pub enum Done {
     Lift(f64),
     /// It stops for this time.
     Stop(f64),
-    /// Nothing, because chance did not want it to, or because it was in the air.
+    /// Nothing, because chance did not want it to, or because it was in the air or too close to the ceiling.
     Nothing,
 }
 
@@ -184,8 +186,9 @@ impl Acts {
         }
     }
 
-    /// Takes the next thing that the bot does until a moment, if there is one. It may stand on a floor.
-    pub fn next(&mut self, now: f64, stands: bool) -> Option<Done> {
+    /// Takes the next thing that the bot does until a moment, if there is one. It may stand on a floor, and has some room
+    /// above its body.
+    pub fn next(&mut self, now: f64, stands: bool, above: f64) -> Option<Done> {
         let all = self.all.iter_mut().flatten();
         for due in all.filter(|due| now >= due.resumes) {
             due.resumes = f64::INFINITY;
@@ -198,6 +201,7 @@ impl Acts {
         let done = match due.act.deed {
             _ if !is_lucky => Done::Nothing,
             Deed::Push { in_air, .. } if !stands && !in_air => Done::Nothing,
+            Deed::Push { room, .. } if above < room => Done::Nothing,
             Deed::Push { speed, .. } => Done::Push(dice.within(speed)),
             Deed::Glide(way) => Done::Glide(dice.within(way)),
             Deed::Turn(axis) => Done::Turn(axis),

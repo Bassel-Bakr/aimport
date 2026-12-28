@@ -712,7 +712,9 @@ that push it up, so the sum matters for none of them.
 **[confirmed]** (`AB_M_BOT.txt` L4456-4499). While it is off and the floor is closer than
 `JetpackMinFloorClearance`, it starts at once. While it is on and the ceiling is closer than
 `JetpackMinCeilingClearance`, it stops. Both are measured from the body along the WallDetection
-channel, which invisible blocks stop too: `Invisible_Block` only ignores Visibility and Projectile.
+channel, which invisible blocks stop too: `Invisible_Block` only ignores Visibility and Projectile. The places are the sockets `Up` and
+`Down` of the target **[read in the meshes of the game of 6 December]**: 50 cm above and below the middle of `sphere_c` and `box_c`, which are
+100 cm high, and at the lower end of `c_bottom_c`. So the room counts from the top and the bottom of the target, not from its middle.
 
 The zone of a helper reaches from the floor to its own height plus its reach. With that zone times
 (acceleration of the push / thrust), the jetpack does the same work as the push. With the whole zone, it

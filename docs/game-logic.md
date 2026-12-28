@@ -24,7 +24,7 @@ Words like **[read]** and **[run]** say how sure a rule is: we read the code, or
 
 `JUMP` (25173 to 25449) draws the chance, then looks whether the bot walks on the ground (`IsMovingOnGround`), and then throws it up with `EventPowerMin`, or a random power up to
 `EventPowerMax`. In the air, nothing happens, and that try is lost. `JUMP (IN AIR)` (from 25450) does not look for the ground. `Jump In Air` replaces the speed up and keeps the level one. It does nothing if
-the ceiling is closer than `MinJumpCeilingClearance`.
+the ceiling is closer to the top of the target than `MinJumpCeilingClearance` (7856, 7866). A value of 0 needs no room.
 
 So with an interval T, a chance p and a flight F, the bot is thrown up again at the first end after its landing that has luck: at `T * ceil(F / T)`, and with each end without luck T later.
 
