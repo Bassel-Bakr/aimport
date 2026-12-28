@@ -4976,8 +4976,8 @@ the map editor reads an old Reflex map into the same objects as a map of now:
 - **Objects without a position** (`FUN_141119b50`, `FUN_141119c60`). A `PlayerSpawn` or `Target` without the line `position` is at
   0, 0, 0. In files up to version 2.4 it is 3340 cm lower (0x143e0ca90, 0x143e0ca94), after `MapScale`. The version is the text of
   `GameVersion` before its second dot, read as a number (`FUN_1411168a0`): "2.0.5.3" is 2.0, "v2.8.2" is 0, and a text without a second
-  dot counts as new. That this text is `GameVersion` is [inferred]: the reader writes it at +0x2d0 of the header (`FUN_1411b4c40`),
-  whose first text is at +0x30 of the scenario, and the function reads it at +0x300.
+  dot counts as new. The reader writes `GameVersion` at +0x2d0 of the header (`FUN_1411b4c40`), `FUN_1411de7c0` and `FUN_1411e8e00` copy
+  the header to +0x30 of the scenario (`FUN_141162690`, `FUN_141162090`), and the function reads that text at +0x300.
 - **Surfaces.** The sides of a block that is no box get a surface of the first group by the upward part z of their
   direction: ground above 0.9, ceiling below −0.9, wall from −0.1 to 0.1, and ramp for all others.
 - `WorldSpawn` with the sky, `Effect` and `CameraPath` are among the entities without any effect.
