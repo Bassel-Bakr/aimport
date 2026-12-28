@@ -3933,10 +3933,13 @@ the explosion. The player can be hurt and has as many lives as the source has mi
 
 ## C-065: Bots that stop after a blink or a change of direction
 
-**Aimbeast [read in the code].** The event `FREEZE` sets the speed of a bot to 0 for the time that its power gives. It can
-come from `ON BLINK`, which fires at the end of each blink, and from `ON DIRECTION CHANGED (L/R)` or `(F/B)`, which fire
-when the next direction differs from the one before. A bot without `EnableBlink?` never blinks, so an event from its
-blinks never comes.
+**Aimbeast [confirmed, 2026-12-28]** (`AB_M_BOT.txt`). The event `FREEZE` sets the speed of a bot to 0 for the time that its power
+gives (offsets 27174 to 27348), and then to `MovementSpeed` (17504). Another one within that time starts it anew, because the
+wait is a `RetriggerableDelay`. It can come from `ON BLINK`, which fires at the end of each blink (13370 to 13381), and from
+`ON DIRECTION CHANGED (L/R)` or `(F/B)`, which fire when the next direction differs from the one before (`Check Next Movement
+Changed`, called at 66013). In the air, that needs `ForceMaxAirAcceleration?` (67292). A pause between two ways is a direction as
+well (55143), so such a turn fires twice, at the start and at the end of its pause. A bot without `EnableBlink?` never blinks, so
+an event from its blinks never comes.
 
 **KovaaKs.** Nothing starts an ability of a bot after another one or at a change of direction [inferred: the change of
 direction only starts its own timers again]. A bot can stop again and again by itself (C-049).
@@ -3946,12 +3949,15 @@ sum over the events of `chance * rate of what starts it`. Blinks come once in ea
 movement profile changes direction twice in each round of its two directions and their pauses. The rates of several
 profiles are weighted by the share of the time for which the bot has them. The shortest time between two stops is the
 longest stop, and the mean time is `1 / rate`. The length of a stop is the mean of the events, weighted by their rates.
+**Limit:** a turn with a pause counts once and not twice. No installed bot with such an event has pauses.
 
 **Lost, and in the report.** The stops come at other moments than the blinks and the turns. Blinks that only hits start
 have no rate, so their stops stay lost.
 
-**Counts.** GROUND DEMONIC, in 2 scenarios. DECEIVING STRAFES and deceiving strafes 2 in GROUND BENCHMARK have such an event
-too, but they have no blinks, so nothing is lost there, and the report says why.
+**Counts.** 11 bots in 9 folders of the workshop: GROUND DEMONIC (twice), CONSECUTIVE TRACKING (twice), STRAFE DEMON, BEE NEWCOMER,
+AIR 2 CLOSE MAIN, AIR 2 FAR MAIN, AIR 3 MAIN, DECEPTIVE MAIN and DECEPTIVE NEWCOMER. Their stops last 0.2 s at most. DECEIVING
+STRAFES (twice) and deceiving strafes 2 have such an event too, but they have no blinks, so nothing is lost there, and the report
+says why.
 
 ## C-066: Bots whose timer changes their speed
 
@@ -3992,8 +3998,9 @@ live for 15 s, so a player who tracks them hits them soon, and from then on that
 
 ## C-068: Changes to the sides that also turn a bot ahead or back
 
-**Aimbeast [read in the code].** The event `ON DIRECTION CHANGED (L/R)` with `SWITCH DIRECTION (F/B)` turns a bot from ahead
-to back or the other way by a chance, unless it moves in neither. A movement profile that has weights but no times ahead
+**Aimbeast [confirmed, 2026-12-28]** (`AB_M_BOT.txt`, offsets 27572 to 27678 and 100345 to 100800). The event `ON DIRECTION CHANGED
+(L/R)` with `SWITCH DIRECTION (F/B)` turns a bot from ahead to back or the other way by a chance, unless it moves in neither.
+The time of its way goes on. A movement profile that has weights but no times ahead
 and back takes one of them at first and never changes it by itself [inferred: the engine starts no timer for 0 s].
 
 **KovaaKs [read in the code].** The timers for the sides and for ahead and back do not depend on each other.
@@ -4005,7 +4012,8 @@ random.
 **Lost, and in the report.** The bot turns ahead or back at other moments than to the sides.
 
 **Counts.** 1 scenario, REACTIVE SHOT, whose bot moves ahead and back again. Before, it only moved to the sides, and the
-report did not say so.
+report did not say so. The bot of CONTROLTRACK XYZ has such an event and times of its own ahead and back, so it keeps these, and the
+event stays lost.
 
 ## C-069: Points and new bots by a timer, and what stays lost
 
@@ -4543,8 +4551,8 @@ bot moves at 480 cm/s for 10 s, then at 960 cm/s for 10 s, and so on. The conver
 **KovaaKs.** The bot holds its keys for jumping and for crouching in turns (`AlterateJumpCrouchInput`, C-022), each for
 `ToggleUpDownMinTime` to `ToggleUpDownMaxTime`. It cannot jump, and crouching only changes its speed.
 
-**Aimbeast [read in the code].** Crouching there has a chance and no fixed times. But the timer of an event starts anew
-after each event, and `SPEED UP/DOWN` sets the speed to `MovementSpeed` times its power until the next one (C-066).
+**Aimbeast [confirmed, 2026-12-28]** (`AB_M_BOT.txt`, offsets 88727, 95747 and 26898 to 27150). Crouching there has a chance and no
+fixed times. But the timer of an event starts anew after each event, also after one that its chance prevented, and `SPEED UP/DOWN` sets the speed to `MovementSpeed` times its power until the next one (C-066).
 
 **Conversion.** Two events: one sets the other speed after each time T, and one sets the own speed after each 2 T + 0.05
 s. At T only the first one comes. At 2 T both come, and the own speed wins because it comes later. A timer loses up to a
