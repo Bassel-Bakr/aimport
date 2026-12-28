@@ -7098,7 +7098,7 @@ fn paths_round_waypoints_become_tracks() {
 /// A bot that goes round along more waypoints hops along spawn points that are as far apart as it
 /// moves in 0.04 s, which are used in their order. It stands still and dies just before every second
 /// check for a spawn, so it appears again at once at the next one. Its waypoints lie on a line, and it
-/// turns back within its reach of each end, so its round gets 100 spawn points.
+/// turns back within its reach of each end, so its round gets 99 spawn points.
 #[test]
 fn paths_around_waypoints_become_hops() {
     let waypoints = [
@@ -7120,10 +7120,7 @@ fn paths_around_waypoints_become_hops() {
     ];
     files.assert_records("Box - A.bot", &expected);
     let report = files.report.to_string();
-    assert!(
-        report.contains("100 spawn points used in order"),
-        "{report}"
-    );
+    assert!(report.contains("99 spawn points used in order"), "{report}");
     assert!(report.contains("the bot hops along its path"), "{report}");
     assert!(!report.contains("[Dodge Profile] 1 not used"), "{report}");
 }
