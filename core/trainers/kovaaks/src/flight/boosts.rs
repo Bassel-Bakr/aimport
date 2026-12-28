@@ -124,12 +124,8 @@ fn beat(ability: &Settings, bot: &Settings, movement: &Movement) -> Option<f64> 
     let fall = Fall::new(movement, 0.0, ability.signed("UpVelocity"));
     let flight = fall.filter(|_| !ability.flag("AIUseInAir") && movement.jetpack.is_none());
     let flight = flight.map_or(1.0, |fall| tries_after(fall.time(), step).max(1.0));
-    let blocks = ["DelayAfterUse", "ChargeTimer"].into_iter();
-    let is_ready = blocks
-        .map(time)
-        .all(|time| tries_after(time, step) <= flight)
-        && reuse > 0.0
-        && tries_after(reuse, step) <= 1.0;
+    let blocks = [time("DelayAfterUse"), time("ChargeTimer"), reuse];
+    let is_ready = reuse > 0.0 && blocks.iter().all(|time| tries_after(*time, step) <= flight);
     let chance = bot.signed("UseAbilityFrequency").min(1.0);
     let draw = bot.range("UseAbilityFreqMinTime", "UseAbilityFreqMaxTime");
     let is_drawn = chance == 1.0 || draw.max <= step;

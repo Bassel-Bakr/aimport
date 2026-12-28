@@ -61,7 +61,7 @@ Without the setting, the engine stops a fall at 4,000 cm/s in both games.
 3. The ability must be ready: it has a charge, of which one comes back each `ChargeTimer`, and `DelayAfterUse` is over.
 4. It must be allowed there: on the ground with `AIUseOnGround`, and in the air with `AIUseInAir`. The health, the distance, the angle and a free line to the target count too, if the ability has limits for them.
    Else the try is lost.
-5. After each try, the ability is blocked for `AIReuseTimer`. A time of 0 blocks it for good, because the timer never ends.
+5. After each try that is allowed there, the ability is blocked for `AIReuseTimer`. A lost try blocks nothing. A time of 0 blocks it for good, because the timer never ends.
 
 ### What brakes a character [run] (`FUN_141203be0`, C-103)
 
