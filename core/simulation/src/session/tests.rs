@@ -174,8 +174,8 @@ fn hits_wake_and_kill() {
     assert_eq!((next.number, next.health), (2, 100.0));
 }
 
-/// A dead bot waits until all others of its group are dead, and then all of them come back after their own delays. One
-/// without a group does not wait.
+/// A dead bot waits until all others of its group are dead, and then all of them come back after the delay of the one that
+/// died last, which `FUN_141204630` of KovaaKs draws for each of them. One without a group does not wait.
 #[test]
 fn groups_come_back_at_once() {
     let mut scenario = scenario();
@@ -214,7 +214,7 @@ fn groups_come_back_at_once() {
         [false, true, false],
         [false, true, true],
         [false, false, true],
-        [true, false, true],
+        [false, false, true],
         [true; 3],
     ];
     assert_eq!(there.collect::<Vec<_>>(), expected);
