@@ -2695,18 +2695,20 @@ fn slab(height: i32) -> String {
 }
 
 /// Returns a scenario with a target that appears 500 cm above 0, and with bots that push
-/// it from these heights, in a map with blocks at some other heights.
+/// it from these heights, in a map with blocks at some other heights. The number of each team is a power
+/// of 2, because KovaaKs takes it as the mask of its spawn points (docs C-082).
 fn pushed_text(target: &str, pushers: &[(i32, String)], slabs: &[i32]) -> String {
-    let point = |team: u32, height| spawn_point(1 << (team - 1), 500, height - BODY_HEIGHT);
+    let point = |team, height| spawn_point(team, 500, height - BODY_HEIGHT);
     let mut objects: Vec<_> = slabs.iter().copied().map(slab).collect();
     objects.extend([point(1, 100), point(2, 500)]);
     let mut sections = target.to_owned();
     let [mut bots, mut teams] = ["AddedBots=A.bot", "BotTeams=2"].map(str::to_owned);
-    for (team, (height, ability)) in (3..).zip(pushers) {
-        bots += &format!(";P{team}.bot");
+    for (number, (height, ability)) in (3..).zip(pushers) {
+        let team = 1 << (number - 1);
+        bots += &format!(";P{number}.bot");
         teams += &format!(";{team}");
         objects.push(point(team, *height));
-        sections += &pusher(&format!("P{team}"), true, ability);
+        sections += &pusher(&format!("P{number}"), true, ability);
     }
     let text = place_text(&sections, &objects.join(","));
     let text = text.replace("AddedBots=A.bot", &bots);
@@ -6856,12 +6858,11 @@ fn pushed_aside(ability: &str, teams: &str) -> String {
     let mut objects = vec![side_wall(800), side_wall(-800), slab(-100)];
     objects.extend([spawn_point(1, 0, 100), spawn_point(2, 500, 100)]);
     let mut sections = target;
-    for (team, side) in [(3_u32, 900), (4, -900)] {
-        let point = spawn_point(1 << (team - 1), 500, 100);
+    for (name, team, side) in [("P3", 4, 900), ("P4", 8, -900)] {
+        let point = spawn_point(team, 500, 100);
         objects.push(point.replace("500.0, 0.0,", &format!("500.0, {side}.0,")));
-        let name = format!("P{team}");
         let helper = pusher(
-            &name,
+            name,
             true,
             &format!("{TIMERS}\nHurtboxRadius=300\n{ability}"),
         );
@@ -6881,8 +6882,8 @@ fn pushes_to_the_side_are_imitated() {
     let reason = "no other bot pushes it to the side in Aimbeast";
     let lost = "pushes other bots to the side";
     for (effort, teams, is_imitated) in [
-        (Effort::Usual, "2;3;4", true),
-        (Effort::Quick, "2;3;4", false),
+        (Effort::Usual, "2;4;8", true),
+        (Effort::Quick, "2;4;8", false),
         (Effort::Usual, "2;2;2", false),
     ] {
         let files = convert_text_with(&pushed_aside(aside, teams), effort);
@@ -6920,9 +6921,9 @@ fn pushes_to_the_side_are_imitated() {
 fn helpers_become_a_look_for_walls() {
     let usual = Effort::Usual;
     for (push, effort, teams, is_replaced) in [
-        (60, usual, "2;3;4", Some(true)),
-        (4, usual, "2;3;4", Some(false)),
-        (60, Effort::Quick, "2;3;4", None),
+        (60, usual, "2;4;8", Some(true)),
+        (4, usual, "2;4;8", Some(false)),
+        (60, Effort::Quick, "2;4;8", None),
         (60, usual, "2;2;2", None),
     ] {
         let text = pushed_aside(&format!("FlatKnockbackHorizontal={push}"), teams);
