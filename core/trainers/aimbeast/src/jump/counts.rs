@@ -377,7 +377,7 @@ pub(crate) fn fit(
     }
 }
 
-/// Changes the intervals like [`fit`] by the jumps in so many events, until a round brings no improvement. Returns the jumps with each profile in
+/// Changes the intervals like [`fit`] by the jumps in so many events, until some rounds in a row bring no improvement. Returns the jumps with each profile in
 /// the game, or none if the bot never lands.
 fn approach(
     tries: &[Option<Tries>],
@@ -391,6 +391,7 @@ fn approach(
     };
     let wanted = by_timers(tries, in_game, body, events);
     let mut best = (f64::INFINITY, keys.to_vec());
+    let mut worse = 0;
     for _ in 0..AIMBEAST.jump_read.rounds {
         let Some(body) = Body::new(movement, push) else {
             break;
@@ -398,11 +399,13 @@ fn approach(
         let found = by_keys(keys, stays, body, wanted.time);
         let pairs = || wanted.jumps.iter().copied().zip(found.iter().copied());
         let error = pairs().map(|(wanted, found)| (wanted - found).abs()).sum();
-        if error >= best.0 {
-            break;
+        if error < best.0 {
+            (best, worse) = ((error, keys.to_vec()), 0);
+        } else {
+            worse += 1;
         }
-        best = (error, keys.to_vec());
-        if pairs().all(|(wanted, found)| is_by_chance(wanted, found)) {
+        let is_same = pairs().all(|(wanted, found)| is_by_chance(wanted, found));
+        if is_same || worse == AIMBEAST.jump_counts.worse_rounds {
             break;
         }
         let last = keys.to_vec();

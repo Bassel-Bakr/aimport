@@ -616,6 +616,9 @@ pub struct JumpCounts {
     /// How many ends of timers and landings are played to count jumps, first few to get close fast and then more of them. More make the
     /// result more exact and the conversion slower.
     pub events: [usize; 3],
+    /// After how many rounds without an improvement the search for the interval of a key ends. A slightly longer interval can lead to more jumps
+    /// if a flight lasts about as long as some whole intervals, so the first such round is not the end yet.
+    pub worse_rounds: usize,
 }
 
 /// The numbers of `jump::read`.

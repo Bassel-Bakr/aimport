@@ -179,7 +179,8 @@
     "delay": 0.2
   },
   "jump_counts": {
-    "events": [4000, 40000, 400000]
+    "events": [4000, 40000, 400000],
+    "worse_rounds": 4
   },
   "jump_read": {
     "rounds": 30

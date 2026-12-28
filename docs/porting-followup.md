@@ -1277,7 +1277,7 @@ jumps, but not equally many. In Aimbeast, the timer of a profile below `GameVers
 it anew, so a flight and the whole wait follow each other. In KovaaKs, the bot goes on to decide about its key in the air, and a key that is down at the landing must first
 be up on the ground, unless the bot has `CanPogoJump`. The rules above leave the flights out. So for a bot of Aimbeast, AimPort plays the timers with their draws,
 the changes of the profiles, the flights and the jumps in the air for many tries (`jump_counts.events`), does the same with the keys, and changes their intervals until the bot
-jumps as often with each profile. It stops when the difference is no larger than the standard deviation of the numbers of jumps, or when a round brings no improvement. The highest speed
+jumps as often with each profile. It stops when the difference is no larger than the standard deviation of the numbers of jumps, or when a few rounds in a row bring no improvement (`jump_counts.worse_rounds`), and takes the best one. The highest speed
 of the fall counts in all flights ([game-logic.md](game-logic.md)). The way to Aimbeast starts with the rules above and changes the chance of the tries in the same way, and their time if the chance would
 be above 1. The report says that a bot jumps less often only if it still does after that. The tries of Aimbeast are counted with the swap times of the file, and those of KovaaKs with the times that the
 conversion gives it, which are longer with `FinishDodgeBeforeSwap?`. The pushes of an event count too: in Aimbeast they take the jumps in the air from the bot, because `JumpCurrentCount` is still 0 (85732 to 86070).
