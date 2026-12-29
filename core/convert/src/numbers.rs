@@ -10,10 +10,20 @@ pub static CONVERT: Numbers<Convert> = Numbers::new("convert");
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Convert {
+    /// Those of `fitting`.
+    pub fitting: Fitting,
     /// Those of `rebounds`.
     pub rebounds: Rebounds,
     /// Those of `tuning`.
     pub tuning: Tuned,
+}
+
+/// The numbers of `fitting`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Fitting {
+    /// By how much everything grows at most.
+    pub most: f64,
 }
 
 /// The numbers of `tuning`.

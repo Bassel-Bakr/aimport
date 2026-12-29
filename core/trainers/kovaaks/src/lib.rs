@@ -27,6 +27,7 @@ pub(crate) mod zone;
 use std::error::Error;
 
 use crate::file::format::{Document, Line, Map, decode_played, decode_text};
+use crate::file::lengths;
 use crate::file::recordings;
 use crate::file::recordings::Recording;
 use crate::movement::recordings::{beside, possess, settle};
@@ -116,6 +117,11 @@ impl Trainer for Kovaaks {
             takes::PROFILE => Some("Dodge"),
             _ => None,
         }
+    }
+
+    /// Enlarges the map and all settings that are lengths, speeds or accelerations.
+    fn enlarged(&self, file: &[u8], factor: f64) -> Option<Vec<u8>> {
+        lengths::enlarged(file, factor)
     }
 
     /// Parses the file and lists its oddities.

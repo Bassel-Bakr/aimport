@@ -42,7 +42,7 @@ use contracts::report::Report;
 use contracts::scenario::Scenario;
 use contracts::scene::Show;
 use contracts::take::{Saved, Take};
-use contracts::trainer::{FindFile, Playing, Search, Trainer};
+use contracts::trainer::{Figure, FindFile, Playing, Search, Trainer};
 use contracts::{Effort, NewScenario, Options};
 
 pub use numbers::AIMBEAST;
@@ -152,6 +152,15 @@ impl Trainer for Aimbeast {
             "Maps",
             "Weapons",
         ]
+    }
+
+    /// Returns the body of all players, which no setting changes.
+    fn body(&self) -> Option<Figure> {
+        let bodies = &AIMBEAST.common_bodies;
+        Some(Figure {
+            height: 2.0 * bodies.half_player,
+            eyes: bodies.half_player + bodies.eye_height,
+        })
     }
 
     /// Returns the folder that has the files that come with the game.

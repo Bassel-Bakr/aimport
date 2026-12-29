@@ -7896,3 +7896,18 @@ If something multiplies the score at the end, the points stay as large as the po
 themselves (C-050). If no factor up to 1,000 makes all points whole, they get that one and are rounded, which the report says.
 
 Until 2026-12-29, the factor was always 10, 100 or 1,000, so the highest score of Anti-Centering Easy was 600,600 instead of 6,006. Now it is 7,800.
+
+## C-117: Rooms for a smaller player
+
+**KovaaKs [read in the files].** The player can have any size. In "Doom - @wa11p1per", he is 30 cm high and 20 cm wide, and the rooms are 72 cm high.
+
+**Aimbeast [read]** (C-041). Every player is 170 cm high and 52 cm wide. So the player of Doom had no room at the start, the engine moved the body out of the walls, and it fell out of the map.
+
+**Conversion [chosen, since 2026-12-29]** (`core/convert/src/fitting.rs`). If the player can walk and the new body has no room between the floor and the ceiling where a run begins, everything in the source grows by the same factor before it is converted: `MapScale`, and each setting whose unit has centimetres (`constants/kovaaks/lengths.json`), such as sizes, distances, speeds,
+accelerations and pushes, as well as the factors `Gravity`, `GravityScale` and `KnockbackFactor`. All angles and times stay. So targets look as large, move as fast on the screen and need the same time for each way, and a jump gets past the same things.
+
+- The factor is the one with which the player is as high as the new one, or with which the eyes are as high, whichever is larger. In Doom, that is 5.7.
+- A test compares the table with the units in the props, so that no new setting is forgotten.
+- A scenario stays as it is if the factor would be above 12, if it gives points for distances (`ScorePerDistance`), or if it plays a recording of places (`AbsolutePosition`), because these would not grow.
+- A setting that is not in the file keeps the default of the game, which does not grow. Files that the game has saved have all of them.
+- The report says it, and shows the numbers of the larger scenario after that.

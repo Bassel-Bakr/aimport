@@ -584,3 +584,19 @@ fn strings_are_found() {
     "#;
     assert_eq!(strings(code), ["First", "Second name", "Third"]);
 }
+
+/// Everything whose unit has centimetres grows with a scenario (docs/porting-followup.md, C-117).
+#[test]
+fn lengths_are_known() {
+    let text = std::fs::read_to_string(place("constants/kovaaks/lengths.json"));
+    let known: serde_json::Value =
+        serde_json::from_str(&text.expect("the file is there")).expect("it is JSON");
+    let known = known["lengths"].as_array().expect("it is a list").iter();
+    let known: BTreeSet<_> = known
+        .filter_map(|name| name.as_str().map(str::to_owned))
+        .collect();
+    let props = props("kovaaks");
+    let has_length = |prop: &&Prop| matches!(prop.field("unit"), "cm" | "cm/s" | "cm/s²");
+    let lengths: BTreeSet<_> = props.iter().filter(has_length).map(Prop::name).collect();
+    assert_eq!(known, lengths);
+}

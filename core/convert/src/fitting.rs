@@ -1,0 +1,81 @@
+//! Reads a scenario so that the player of the other game fits into its rooms (docs/porting-followup.md, C-117).
+//!
+//! A game can have a single size for all players. If the rooms of a scenario are lower than that because its player is smaller, everything in it grows until the eyes are as high as those of the new player. All angles and times stay, so it looks and plays as before.
+
+#[cfg(test)]
+mod tests;
+
+use crate::numbers::CONVERT;
+use crate::rebounds::Played;
+use contracts::report::{Chapter, Note, Report};
+use contracts::scenario::Scenario;
+use contracts::trainer::{Figure, Trainer};
+use physics::obstacles::Obstacles;
+use std::borrow::Cow;
+use std::error::Error;
+
+/// A scenario that has been read, with its report and the file that has it.
+pub(crate) type Fitted<'a> = (Scenario, Report, Cow<'a, [u8]>);
+
+/// Reads a scenario for another game. The file is another one than before if everything in it had to grow.
+pub(crate) fn read<'a>(
+    source: &Played<'a>,
+    target: &dyn Trainer,
+) -> Result<Fitted<'a>, Box<dyn Error>> {
+    let Played {
+        game,
+        file,
+        name,
+        find_file,
+    } = *source;
+    let (scenario, report) = game.read(file, name, find_file)?;
+    let factor = target.body().and_then(|body| factor(&scenario, body));
+    let larger = factor.and_then(|factor| Some((game.enlarged(file, factor)?, factor)));
+    let Some((larger, factor)) = larger else {
+        return Ok((scenario, report, Cow::Borrowed(file)));
+    };
+    let (scenario, mut report) = game.read(&larger, name, find_file)?;
+    report.note(note(factor));
+    Ok((scenario, report, Cow::Owned(larger)))
+}
+
+/// Returns how much larger everything has to be for a player with another body, if that has no room where the player begins, and if the player can walk.
+fn factor(scenario: &Scenario, body: Figure) -> Option<f64> {
+    let character = &scenario.player.as_ref()?.value.character;
+    let map = &scenario.geometry.as_ref()?.value;
+    let half = character.hitbox.height / 2.0;
+    let movement = &character.movement;
+    if movement.speed <= 0.0 || movement.gravity <= 0.0 || movement.flight.is_some() {
+        return None;
+    }
+    let start = map.player_spawns.first()?.position;
+    let column = Obstacles::of(map).column(start.x, start.y);
+    let floor = column.iter().map(|solid| solid.max);
+    let floor = floor
+        .filter(|top| *top <= start.z)
+        .fold(f64::NEG_INFINITY, f64::max);
+    let ceiling = column.iter().map(|solid| solid.min);
+    let ceiling = ceiling
+        .filter(|low| *low > start.z)
+        .fold(f64::INFINITY, f64::min);
+    let eyes = body.eyes / (half + character.eye_height);
+    let factor = eyes.max(body.height / character.hitbox.height);
+    let fits = factor > 1.0 && factor <= CONVERT.fitting.most;
+    (ceiling - floor < body.height && fits).then_some(factor)
+}
+
+/// Tells somebody who goes on with the new scenario why everything in it is larger.
+fn note(factor: f64) -> Note {
+    Note {
+        key: "larger",
+        chapter: Chapter::Map,
+        title: format!("Everything is {factor:.1} times as large"),
+        summary: "The rooms are too low for the player of the new game, so the whole scenario grew, with all speeds. It looks and plays as before.".to_owned(),
+        before: vec!["The player is smaller than in the new game, and the rooms are made for that.".to_owned()],
+        after: vec![format!(
+            "The map, all bodies, distances, speeds, accelerations and the gravity are {factor:.2} times as large. So all angles and times are the same."
+        )],
+        differences: vec!["The rest of this report shows the numbers of the larger scenario.".to_owned()],
+        changes: vec!["If you change a length or a speed, multiply the original one by the same number.".to_owned()],
+    }
+}

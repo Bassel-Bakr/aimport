@@ -16,7 +16,7 @@ use contracts::run::Talk;
 use contracts::scene::{Scene, Show, Traits, Wish};
 use contracts::trainer::{FileName, FindFile, Trainer};
 use contracts::{NewScenario, Options, Part};
-use convert::{Conversion, TRAINERS};
+use convert::{Conversion, Played, TRAINERS};
 use serde::{Deserialize, Serialize};
 use simulation::session::finish;
 use simulation::traits::traits;
@@ -146,8 +146,6 @@ impl Old<'_> {
         let source = self.game;
         let target = self.target()?;
         let describe = |error: Box<dyn std::error::Error>| error.to_string();
-        let read = source.read(self.content, self.name, self.find);
-        let (scenario, report) = read.map_err(describe)?;
         let name = format!(
             "{}2{} {}",
             source.short_name(),
@@ -158,8 +156,13 @@ impl Old<'_> {
             uses_recordings: self.uses_recordings,
             ..Options::default()
         };
-        let conversion = Conversion::new(scenario, report, target, &name, options);
-        let conversion = conversion.watch(source, self.content, self.name, self.find);
+        let played = Played {
+            game: source,
+            file: self.content,
+            name: self.name,
+            find_file: self.find,
+        };
+        let conversion = Conversion::read(played, target, &name, options).map_err(describe)?;
         let can_record = conversion.can_record();
         let (files, report) = conversion.write().map_err(describe)?;
         let fresh = Fresh {

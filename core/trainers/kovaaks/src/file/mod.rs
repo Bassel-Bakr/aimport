@@ -5,6 +5,7 @@ pub mod format;
 pub(crate) mod header;
 pub(crate) mod json;
 pub(crate) mod kinds;
+pub(crate) mod lengths;
 pub(crate) mod names;
 pub(crate) mod objects;
 pub(crate) mod profiles;

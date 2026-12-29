@@ -3,6 +3,7 @@
 use super::*;
 use crate::recorded::{read_weapon, scenario as sample};
 use crate::spawn::samples::{area, kind};
+use crate::zone::things::PAD_SIZE;
 use contracts::scenario::Sourced;
 use contracts::scenario::map::{Area, Spawn, SpawnGroup, Zone};
 use contracts::scenario::profiles::Drag;
@@ -125,6 +126,34 @@ fn rooms_throw_the_player_back() {
         assert!(pad.range > 0.0 && pad.spreads[0] > 0.0);
     }
     assert!(first.speed.x > 0.0 && first.block.position.x < -800.0);
+}
+
+/// The bots reach 200 cm from 1120 cm, so they hit the player whose eyes are 920 cm away from the middle. With the eyes there, the new body touches each launch pad with its side, its head or its feet.
+#[test]
+fn eyes_turn_back_at_the_same_places() {
+    let shoves = lay(&house(), &mut Report::default()).expect("it has some");
+    let bodies = &AIMBEAST.common_bodies;
+    let (head, feet) = (
+        bodies.half_player - bodies.eye_height,
+        bodies.half_player + bodies.eye_height,
+    );
+    let reaches = [
+        bodies.player_radius,
+        bodies.player_radius,
+        bodies.player_radius,
+        bodies.player_radius,
+        head,
+        feet,
+    ];
+    for (pad, body) in shoves.pads.iter().zip(reaches) {
+        let place = middle(pad);
+        let axis = place.unit().axes().map(f64::abs);
+        let size = pad.block.scale.axes().map(|scale| scale * PAD_SIZE.x);
+        let height = pad.block.scale.z * PAD_SIZE.z;
+        let thickness = axis[0] * size[0] + axis[1] * size[1] + axis[2] * height;
+        let turned = place.length() - thickness / 2.0 - body;
+        assert!((turned - 920.0).abs() < 1.0, "{place:?}: {turned}");
+    }
 }
 
 /// Without one of the six bots, or if the player has keys to move, the launch pads could not do the same.

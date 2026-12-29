@@ -1,4 +1,7 @@
 {
+  "fitting": {
+    "most": 12.0
+  },
   "rebounds": {
     "leaning": [0.01, 89.99],
     "time": 20.0,

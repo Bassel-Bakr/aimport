@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use crate::game_file::{GameFile, find_scenario_game};
 use contracts::Options;
-use convert::Conversion;
+use convert::{Conversion, Played};
 use platform::library::Library;
 
 /// Converts a file and returns the report. The scenario and its parts are named
@@ -56,14 +56,19 @@ pub fn read(
     let find_file = |name: &_| library.find(name);
     let name = input.file_stem().unwrap_or_default().to_string_lossy();
     let new_name = output.file_stem().unwrap_or_default().to_string_lossy();
-    let found = file.game.read(&file.content, &name, &find_file);
-    let (scenario, report) = found.map_err(|error| format!("{}: {error}", input.display()))?;
-    let conversion = Conversion::new(scenario, report, target, &new_name, options);
+    let source = Played {
+        game: file.game,
+        file: &file.content,
+        name: &name,
+        find_file: &find_file,
+    };
+    let conversion = Conversion::read(source, target, &new_name, options);
+    let conversion = conversion.map_err(|error| format!("{}: {error}", input.display()))?;
     Ok(Unwritten {
         input: input.to_owned(),
         output: output.to_owned(),
         warnings: file.warning_lines(input),
-        conversion: conversion.watch(file.game, &file.content, &name, &find_file),
+        conversion,
     })
 }
 

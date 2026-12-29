@@ -33,7 +33,7 @@ const WRAPPER_FOOTER: &[u8] = b"\x0e\x16\x28\x4a\x04\x00\x00\x00\x00\x00\x00\x00
 \x78\x9c\x63\x60\x60\x60\x00\x00\x00\x04\x00\x01\x98\x35\xc7\x2b";
 
 /// Name of the final section, which holds the map instead of keys.
-const MAP_SECTION: &str = "Map Data";
+pub(crate) const MAP_SECTION: &str = "Map Data";
 
 /// What stands for the lines after it, up to [`JSON_END`], as the value of a setting.
 const JSON_START: &str = "<JSON>";

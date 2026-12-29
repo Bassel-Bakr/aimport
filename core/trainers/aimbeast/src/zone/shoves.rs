@@ -147,15 +147,10 @@ fn house(shovers: &[Shover], player: &Player, map: &Map) -> Option<Vec<Pad>> {
     let way = |side: &Side| side.reach + side.inward().dot(eyes - middle);
     let nearest = all().min_by(|one, other| way(one.0).total_cmp(&way(other.0)))?;
     let thin = AIMBEAST.zone_shoves.thinnest;
-    let body = eyes - Point::new(0.0, 0.0, rise());
+    let body = eyes - Point::new(0.0, 0.0, AIMBEAST.common_bodies.eye_height);
     let first = pad(nearest, [body, Point::new(thin, thin, thin)]);
     let walls = all().map(|it| pad(it, it.0.room(middle, &sides, &obstacles)));
     Some(walls.chain([first]).collect())
-}
-
-/// Returns how far the eyes of a player are above the middle of the body.
-fn rise() -> f64 {
-    AIMBEAST.common_bodies.eye_height - AIMBEAST.common_bodies.half_player
 }
 
 /// Returns the side of a room at which a bot is, if it is clearly on one.
@@ -186,8 +181,8 @@ impl Side {
     fn room(&self, middle: Point, sides: &[Self], obstacles: &Obstacles) -> [Point; 2] {
         let bodies = &AIMBEAST.common_bodies;
         let body = match (self.axis, self.is_far) {
-            (2, true) => bodies.half_player - rise(),
-            (2, false) => bodies.half_player + rise(),
+            (2, true) => bodies.half_player - bodies.eye_height,
+            (2, false) => bodies.half_player + bodies.eye_height,
             _ => bodies.player_radius,
         };
         let wall = self.wall(middle, obstacles).unwrap_or(self.place);

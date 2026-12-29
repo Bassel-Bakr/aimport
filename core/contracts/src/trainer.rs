@@ -30,6 +30,15 @@ pub struct Alone<'a> {
 /// A scenario that is played. It only has to wait if somebody plays it.
 pub type Playing<'a> = Later<'a, Result<Scene, Box<dyn Error>>>;
 
+/// The size of a body in centimetres.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Figure {
+    /// Its height.
+    pub height: f64,
+    /// How far its eyes are above its feet.
+    pub eyes: f64,
+}
+
 /// An aim trainer, and what AimPort can do with its files.
 pub trait Trainer: Sync {
     /// Returns the name of the game.
@@ -68,6 +77,17 @@ pub trait Trainer: Sync {
     /// Returns the folder that has the [`Self::part_folders`] of the game's own
     /// files, seen from the `steamapps` folder of a Steam library.
     fn installed_folder(&self) -> Option<&'static str> {
+        None
+    }
+
+    /// Returns the body that every player of the game has, if it has only one.
+    fn body(&self) -> Option<Figure> {
+        None
+    }
+
+    /// Returns the file of a scenario in which everything is larger by a factor, with all speeds and accelerations, so that all angles and times stay. There is none if
+    /// something in it cannot grow.
+    fn enlarged(&self, _file: &[u8], _factor: f64) -> Option<Vec<u8>> {
         None
     }
 

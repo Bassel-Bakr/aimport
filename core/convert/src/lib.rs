@@ -1,5 +1,6 @@
 //! Conversion between any two games, through the neutral scenario.
 
+mod fitting;
 mod numbers;
 mod observing;
 mod rebounds;
@@ -9,7 +10,8 @@ use std::error::Error;
 use std::sync::Arc;
 
 use numbers::CONVERT;
-use rebounds::{Bounces, Played};
+use rebounds::Bounces;
+pub use rebounds::Played;
 
 use contracts::report::Report;
 use contracts::scenario::{Scenario, Sourced};
@@ -53,9 +55,13 @@ pub fn convert(
     find_file: FindFile,
     options: impl Into<Options>,
 ) -> Result<(NewScenario, Report), Box<dyn Error>> {
-    let (scenario, report) = source.read(file, name, find_file)?;
-    let conversion = Conversion::new(scenario, report, target, new_name, options);
-    conversion.watch(source, file, name, find_file).write()
+    let played = Played {
+        game: source,
+        file,
+        name,
+        find_file,
+    };
+    Conversion::read(played, target, new_name, options)?.write()
 }
 
 /// A scenario that has been read, and is to be written for another game.
@@ -73,8 +79,24 @@ pub struct Conversion<'a> {
 }
 
 impl<'a> Conversion<'a> {
+    /// Reads a scenario for another game, gives it a new name, and plays it as far as that helps.
+    pub fn read(
+        source: Played,
+        target: &'a dyn Trainer,
+        new_name: &str,
+        options: impl Into<Options>,
+    ) -> Result<Self, Box<dyn Error>> {
+        let (scenario, report, file) = fitting::read(&source, target)?;
+        let source = Played {
+            file: &file,
+            ..source
+        };
+        let new = Self::new(scenario, report, target, new_name, options);
+        Ok(new.watch(source))
+    }
+
     /// Takes a scenario that a game has read with its report, and renames it.
-    pub fn new(
+    fn new(
         mut scenario: Scenario,
         report: Report,
         target: &'a dyn Trainer,
@@ -92,19 +114,7 @@ impl<'a> Conversion<'a> {
     }
 
     /// Plays the source, so that the new bots can be compared with what is seen of those in their own game. That takes some seconds.
-    pub fn watch(
-        mut self,
-        game: &dyn Trainer,
-        file: &[u8],
-        name: &str,
-        find_file: FindFile,
-    ) -> Self {
-        let source = Played {
-            game,
-            file,
-            name,
-            find_file,
-        };
+    fn watch(mut self, source: Played) -> Self {
         if let Some(scenario) = observing::observed(&source, &self.scenario, self.options.effort) {
             self.scenario = scenario;
         }

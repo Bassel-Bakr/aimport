@@ -72,7 +72,7 @@ struct Life {
 
 /// A scenario file that can be played.
 #[derive(Clone, Copy)]
-pub(crate) struct Played<'a> {
+pub struct Played<'a> {
     /// The game.
     pub game: &'a dyn Trainer,
     /// The content of the file.
