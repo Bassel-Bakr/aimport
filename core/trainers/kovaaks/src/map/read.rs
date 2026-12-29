@@ -379,6 +379,7 @@ impl Layout {
             zones: self.zones.iter().map(|it| scaled_zone(it, scale)).collect(),
             looks: self.looks.iter().map(|it| scaled_look(it, scale)).collect(),
             exits: Vec::new(),
+            movers: Vec::new(),
         };
         let mut map = top.sourced(map, &["MapScale", "PlayerTeam", "BotTeams"]);
         map.sources.insert(0, MAP_DATA.to_owned());

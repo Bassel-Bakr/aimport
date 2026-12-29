@@ -584,6 +584,17 @@ pub struct Player {
     pub rocket: Option<Rocket>,
     /// Where a player without gravity and without own movement gets another speed, one after the other, if others push them around.
     pub course: Vec<Bend>,
+    /// Whether the player touches bots instead of shooting at them.
+    pub touches: bool,
+}
+
+/// What happens when the player touches a bot.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Touch {
+    /// The points that it gives.
+    pub points: f64,
+    /// Whether it ends the run. If not, the bot is gone.
+    pub ends: bool,
 }
 
 /// A place where a player on a straight way gets another speed.
@@ -782,6 +793,8 @@ pub struct Bot {
     pub blast: f64,
     /// Damage that the player takes from a touch of the bot.
     pub bite: f64,
+    /// What happens when the player touches the bot, if the player does not have to shoot at it.
+    pub touch: Option<Touch>,
     /// Whether the bot gives points.
     pub scores: bool,
 }

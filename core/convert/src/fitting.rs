@@ -7,6 +7,7 @@ mod tests;
 
 use crate::numbers::CONVERT;
 use crate::rebounds::Played;
+use crate::touches;
 use contracts::report::{Chapter, Note, Report};
 use contracts::scenario::Scenario;
 use contracts::trainer::{Figure, Trainer};
@@ -35,12 +36,15 @@ pub(crate) fn read<'a>(
         return Ok((scenario, report, Cow::Borrowed(file)));
     };
     let (scenario, mut report) = game.read(&larger, name, find_file)?;
-    report.note(note(factor));
+    report.note(note(factor, touches::contact(&scenario).is_some()));
     Ok((scenario, report, Cow::Owned(larger)))
 }
 
-/// Returns how much larger everything has to be for a player with another body, if that has no room where the player begins, and if the player can walk.
+/// Returns how much larger everything has to be for a player with another body, if that has no room where the player begins, and if the player can walk. If the player only touches bots, something as wide as the new body has to touch it where a bot of the source does.
 fn factor(scenario: &Scenario, body: Figure) -> Option<f64> {
+    if let Some(contact) = touches::contact(scenario) {
+        return Some(2.0 * body.radius / contact);
+    }
     let character = &scenario.player.as_ref()?.value.character;
     let map = &scenario.geometry.as_ref()?.value;
     let half = character.hitbox.height / 2.0;
@@ -65,17 +69,31 @@ fn factor(scenario: &Scenario, body: Figure) -> Option<f64> {
 }
 
 /// Tells somebody who goes on with the new scenario why everything in it is larger.
-fn note(factor: f64) -> Note {
+fn note(factor: f64, is_for_touches: bool) -> Note {
+    let [summary, before] = if is_for_touches {
+        [
+            "You touch bots where you did before, so the whole scenario got another size, with all speeds. It plays as before.",
+            "The player has another width than in the new game.",
+        ]
+    } else {
+        [
+            "The rooms are too low for the player of the new game, so the whole scenario grew, with all speeds. It looks and plays as before.",
+            "The player is smaller than in the new game, and the rooms are made for that.",
+        ]
+    };
     Note {
         key: "larger",
         chapter: Chapter::Map,
-        title: format!("Everything is {factor:.1} times as large"),
-        summary: "The rooms are too low for the player of the new game, so the whole scenario grew, with all speeds. It looks and plays as before.".to_owned(),
-        before: vec!["The player is smaller than in the new game, and the rooms are made for that.".to_owned()],
+        title: format!("Everything is {factor:.2} times as large"),
+        summary: summary.to_owned(),
+        before: vec![before.to_owned()],
         after: vec![format!(
             "The map, all bodies, distances, speeds, accelerations and the gravity are {factor:.2} times as large. So all angles and times are the same."
         )],
-        differences: vec!["The rest of this report shows the numbers of the larger scenario.".to_owned()],
-        changes: vec!["If you change a length or a speed, multiply the original one by the same number.".to_owned()],
+        differences: vec!["The rest of this report shows the numbers of the new size.".to_owned()],
+        changes: vec![
+            "If you change a length or a speed, multiply the original one by the same number."
+                .to_owned(),
+        ],
     }
 }

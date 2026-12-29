@@ -53,6 +53,7 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Sourced<Player> {
         above: None,
         rocket: rocket(first, shooter),
         course: Vec::new(),
+        touches: false,
     };
     let keeps_away = profile.signed("BlockedSpawnRadius") > 0.0;
     let caveat = "nothing keeps other characters away from where the player appears";

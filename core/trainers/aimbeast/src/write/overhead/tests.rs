@@ -75,6 +75,28 @@ fn players_stand_where_the_camera_was() {
     assert!(lift(&new, &mut report).is_none());
 }
 
+/// A player who touches bots stays on the ground. What everybody sees 40 to 60 cm above the floor lies on it now, so the player walks on it. The wall gets an invisible copy that stands 20 cm farther into the room to each side, because the new body is that much thinner, and the floor gets none.
+#[test]
+fn players_who_touch_stay_on_the_ground() {
+    let mut scenario = seen_from_above();
+    let player = &mut scenario.player.as_mut().expect("there is one").value;
+    player.touches = true;
+    player.character.movement.step_height = 0.0;
+    let mut report = Report::default();
+    let new = lift(&scenario, &mut report).expect("it is above");
+    let [old, map] = [&scenario, &new].map(|it| &it.geometry.as_ref().expect("it has one").value);
+    assert_eq!(map.player_spawns, old.player_spawns);
+    let [_, _, _, plate, copy] = map.solids.as_slice() else {
+        panic!("there is one copy: {}", map.solids.len());
+    };
+    assert_eq!(plate.surface, Surface::Wall);
+    assert!((plate.position.z + plate.size.z / 2.0).abs() < 1e-9);
+    assert_eq!(copy.surface, Surface::CharacterClip);
+    assert_eq!(copy.position, old.solids[1].position);
+    let wider = 2.0 * (46.0 - AIMBEAST.common_bodies.player_radius);
+    assert!((copy.size.x - 20.0 - wider).abs() < 1e-9);
+}
+
 /// A hit ends the run if it does as much damage as nobody may do, or if the bot bites a player with the last life who is seen from above.
 #[test]
 fn deadly_touches_end_the_run() {

@@ -31,7 +31,7 @@ use crate::wall::rebounds;
 use crate::write::bots::{Choosing, NewBots};
 use crate::write::map::Helpers;
 use crate::write::trials::Trials;
-use crate::zone::{shoves, springs, trapdoors};
+use crate::zone::{movers, shoves, springs, trapdoors};
 use crate::{session, spawn};
 use contracts::report::Report;
 use contracts::scenario::Scenario;
@@ -152,6 +152,7 @@ pub(crate) fn files(
     if hopped.is_some() {
         replace(&mut records, hops::records());
     }
+    replace(&mut records, movers::records(scenario));
     if let Some(sides) = &sides {
         replace(&mut records, sides::records(sides));
     }

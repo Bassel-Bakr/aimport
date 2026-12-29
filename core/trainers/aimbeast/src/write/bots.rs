@@ -35,7 +35,7 @@ use crate::reaction::pushes::Pushes;
 use crate::reaction::replacement::Effect;
 use crate::reaction::slowing;
 use crate::reaction::slowing::is_used;
-use crate::score::penalties::penalty;
+use crate::score::penalties::{penalty, touch};
 use crate::score::write::SCORE_MULTIPLIERS;
 use crate::session::write::ends_by_kills;
 use crate::spawn::once::appear_once;
@@ -54,7 +54,7 @@ use crate::write::trials::{Candidate, Trials};
 use crate::zone::write::ends_run;
 use contracts::Effort;
 use contracts::report::Report;
-use contracts::scenario::profiles::{Bot, Range, Rebound};
+use contracts::scenario::profiles::{Bot, Range, Rebound, Touch};
 use contracts::scenario::{BotKind, Order, Scenario, Sourced};
 use contracts::trainer::Search;
 use simulation::zones::Fate;
@@ -143,6 +143,8 @@ pub(crate) struct Fixtures {
     rebound: Option<Rebound>,
     /// Whether a hit on it ends the run.
     ends: bool,
+    /// What happens when the player touches it, with the points of the new scenario.
+    touch: Option<Touch>,
     /// Records for what others do to it, and what is lost of that.
     effect: Effect,
 }
@@ -167,6 +169,7 @@ impl Fixtures {
             height: self.height,
             rebound: self.rebound,
             ends: self.ends,
+            touch: self.touch,
         };
         write_bot(
             name,
@@ -223,7 +226,10 @@ impl Cast<'_> {
             lives::add(fate, &mut effect.records, &mut effect.reasons);
         }
         let meet = scenario.bots.value.count > 1 && kinds.iter().any(|kind| moves(kind));
-        let blocks = ("EnableBotCollisions?", Value::Bool(meet && bot.blocks));
+        let blocks = (
+            "EnableBotCollisions?",
+            Value::Bool(meet && bot.blocks || bot.touch.is_some()),
+        );
         effect.records.push(blocks);
         let map = scenario.geometry.as_ref().map(|map| &map.value);
         effect.records.extend(slopes::records(map, &kind.name, bot));
@@ -242,7 +248,8 @@ impl Cast<'_> {
             penalty: penalty(scenario, ends_by_kills(scenario), bot),
             height: pushes.free_height(kind),
             rebound: self.rebounds.get(&kind.name).copied(),
-            ends: overhead::ends_run(self.source, bot),
+            ends: bot.touch.is_none() && overhead::ends_run(self.source, bot),
+            touch: touch(scenario, ends_by_kills(scenario), bot),
             effect,
         }
     }

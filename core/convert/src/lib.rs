@@ -5,6 +5,7 @@ mod fitting;
 mod numbers;
 mod observing;
 mod rebounds;
+mod touches;
 mod tuning;
 
 use std::error::Error;
@@ -92,6 +93,7 @@ impl<'a> Conversion<'a> {
             file: &file,
             ..source
         };
+        touches::settle(source, &mut scenario);
         let course = courses::course(source, &scenario);
         if let Some(player) = &mut scenario.player {
             player.value.course = course;

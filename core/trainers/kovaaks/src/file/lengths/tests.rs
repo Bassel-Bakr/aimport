@@ -27,9 +27,15 @@ fn maps_without_a_scale_get_one() {
 fn others_stay_as_they_are() {
     for line in [
         "ScorePerDistance=0.1",
-        "PlaybackOptions.PlaybackMode=AbsolutePosition",
+        "PlaybackOnSpawn=Way\r\nPlaybackOptions.PlaybackMode=AbsolutePosition",
     ] {
         assert_eq!(doubled(&format!("{line}\r\n[Map Data]\r\n{{}}")), None);
     }
-    assert!(doubled("ScorePerDistance=0.0\r\n[Map Data]\r\n{}").is_some());
+    for line in [
+        "ScorePerDistance=0.0",
+        "PlaybackOnSpawn=\r\nPlaybackOptions.PlaybackMode=AbsolutePosition",
+        "PlaybackOnSpawn=Way\r\n[Character Profile]\r\nPlaybackOptions.PlaybackMode=AbsolutePosition",
+    ] {
+        assert!(doubled(&format!("{line}\r\n[Map Data]\r\n{{}}")).is_some());
+    }
 }

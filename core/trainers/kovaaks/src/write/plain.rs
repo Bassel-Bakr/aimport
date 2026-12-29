@@ -64,6 +64,7 @@ fn plain_player(name: &str) -> Player {
         above: None,
         rocket: None,
         course: Vec::new(),
+        touches: false,
     }
 }
 
@@ -99,6 +100,7 @@ fn plain_bot(name: &str) -> Bot {
         gun: None,
         blast: 0.0,
         bite: 0.0,
+        touch: None,
         scores: true,
     }
 }

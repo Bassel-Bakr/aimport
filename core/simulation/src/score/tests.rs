@@ -42,6 +42,7 @@ fn scenario(bots: &[Bot]) -> Scenario {
             above: None,
             rocket: None,
             course: Vec::new(),
+            touches: false,
         })),
         bots: Sourced::unsourced(Bots {
             count: 1,

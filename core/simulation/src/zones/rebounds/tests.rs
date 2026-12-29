@@ -24,6 +24,7 @@ fn player(bounces: bool) -> Player {
         above: None,
         rocket: None,
         course: Vec::new(),
+        touches: false,
         possession: Some(Sourced::unsourced(Possession {
             name: "Ahead".to_owned(),
             recording: Recording {

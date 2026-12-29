@@ -33,6 +33,7 @@ pub(crate) fn write(
         above: _,
         rocket,
         course: _,
+        touches: _,
     } = &player.value;
     let mut reasons = Vec::new();
     if !is_still(&player.value) && !is_as_big(character) {

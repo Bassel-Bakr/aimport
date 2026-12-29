@@ -126,9 +126,10 @@ pub(crate) fn player_records(scenario: &Scenario, report: &mut Report) -> Vec<Na
     let target = format!("FixedHFOVRange? = true, HFOVRangeMin = {min}, HFOVRangeMax = {max}");
     report.add_value(limits, limits.value.map(|_| target), &[]);
     let is_still = player.is_some_and(|player| is_still(&player.value));
+    let is_fixed = !player.is_some_and(|player| player.value.touches);
     vec![
         ("DisablePlayerMovement?", Value::Bool(is_still)),
-        ("DisableThirdPerson?", Value::Bool(true)),
+        ("DisableThirdPerson?", Value::Bool(is_fixed)),
         ("RandomizeInitialPlayerSpawnPoint", Value::Bool(false)),
         ("FixedHFOVRange?", Value::Bool(limits.value.is_some())),
         ("HFOVRangeMin", number(min)),

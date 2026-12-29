@@ -32,7 +32,7 @@ fn bends_are_between_the_places() {
     let whole: f64 = legs.iter().map(|(.., time)| time).sum();
     let count = (whole * 30.0) as usize;
     let track: Vec<_> = (0..count).map(|moment| at(moment as f64 / 30.0)).collect();
-    let found = bends(&track, 30.0);
+    let found = bends(&track, 30.0, 30.0);
     assert_eq!(found.len(), 3);
     for (bend, (from, speed, _)) in found.iter().zip(&legs) {
         assert!((bend.place - *from).length() < 1.0, "{bend:?}");
@@ -43,5 +43,5 @@ fn bends_are_between_the_places() {
 /// Nobody who stands still has a bend.
 #[test]
 fn still_players_have_no_course() {
-    assert!(bends(&[Point::new(1.0, 2.0, 3.0); 50], 30.0).is_empty());
+    assert!(bends(&[Point::new(1.0, 2.0, 3.0); 50], 30.0, 30.0).is_empty());
 }

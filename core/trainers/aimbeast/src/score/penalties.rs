@@ -4,7 +4,7 @@ use crate::common::events::write::NewEvent;
 use crate::score::factor::{chosen_factor, event_points};
 use crate::score::systems::System;
 use crate::score::write::is_race;
-use contracts::scenario::profiles::{Bot, Character, Range};
+use contracts::scenario::profiles::{Bot, Character, Range, Touch};
 use contracts::scenario::{Scenario, Sourced};
 
 /// Names of the event that takes points away when the life time of a bot is over. A timer just before that is
@@ -49,11 +49,30 @@ fn blast(scenario: &Scenario, bot: &Bot) -> f64 {
 /// Returns the points that a new bot takes away when it dies by itself. Nothing does in a race, which a
 /// number of kills ends.
 pub(crate) fn penalty(scenario: &Scenario, ends_by_kills: bool, bot: &Bot) -> f64 {
-    let events = event_points(scenario);
-    let (factor, _) = chosen_factor(&events, System::new(scenario), &scenario.multipliers);
+    let factor = factor(scenario);
     if is_race(scenario, ends_by_kills) {
         0.0
     } else {
         (blast(scenario, bot) * factor).round()
     }
+}
+
+/// Returns what happens when the player touches a bot, with the points of the new scenario.
+pub(crate) fn touch(scenario: &Scenario, ends_by_kills: bool, bot: &Bot) -> Option<Touch> {
+    let is_race = is_race(scenario, ends_by_kills);
+    bot.touch.map(|touch| Touch {
+        points: if is_race {
+            0.0
+        } else {
+            (touch.points * factor(scenario)).round()
+        },
+        ..touch
+    })
+}
+
+/// Returns by how much all points are multiplied.
+fn factor(scenario: &Scenario) -> f64 {
+    let events = event_points(scenario);
+    let (factor, _) = chosen_factor(&events, System::new(scenario), &scenario.multipliers);
+    factor
 }

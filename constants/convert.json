@@ -7,6 +7,12 @@
     "still": 5.0,
     "parallel": 1e-6
   },
+  "touches": {
+    "seed": 1,
+    "longest": 30.0,
+    "near": 0.1,
+    "same": 0.03
+  },
   "fitting": {
     "most": 12.0
   },

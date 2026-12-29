@@ -12,6 +12,9 @@ use serde::Deserialize;
 /// Settings that are lengths, speeds or accelerations.
 static LENGTHS: Numbers<Lengths> = Numbers::new("kovaaks/lengths");
 
+/// Name of the setting with the recording that a character plays. It comes before those that say how.
+const RECORDING: &str = "PlaybackOnSpawn";
+
 /// Name of the setting that scales the map.
 const MAP_SCALE: &str = "MapScale";
 
@@ -36,12 +39,17 @@ pub(crate) fn enlarged(file: &[u8], factor: f64) -> Option<Vec<u8>> {
     let (settings, map) = text.split_at(start);
     let mut new = String::with_capacity(text.len());
     let mut has_scale = false;
+    let mut plays = false;
     for line in settings.split_inclusive('\n') {
+        plays &= !line.starts_with('[');
         let Some((key, value)) = line.split_once('=') else {
             new.push_str(line);
             continue;
         };
-        if stays(key.trim(), value.trim()) {
+        if key.trim() == RECORDING {
+            plays = !value.trim().is_empty();
+        }
+        if stays(key.trim(), value.trim(), plays) {
             return None;
         }
         has_scale |= key.trim() == MAP_SCALE;
@@ -67,10 +75,10 @@ fn grows(key: &str) -> bool {
     names.into_iter().any(|name| name == key)
 }
 
-/// Tells whether a setting has something that cannot grow: points for a distance, or a recording of places.
-fn stays(key: &str, value: &str) -> bool {
+/// Tells whether a setting has something that cannot grow: points for a distance, or places from a recording, if its character plays one.
+fn stays(key: &str, value: &str, plays: bool) -> bool {
     let counts = LENGTHS.distances.iter().any(|name| name == key);
-    let is_place = key == "PlaybackOptions.PlaybackMode" && value == "AbsolutePosition";
+    let is_place = plays && key == "PlaybackOptions.PlaybackMode" && value == "AbsolutePosition";
     counts && value.parse::<f64>().is_ok_and(|value| value != 0.0) || is_place
 }
 

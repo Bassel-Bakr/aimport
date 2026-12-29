@@ -561,6 +561,10 @@
   "zone_things": {
     "pad_middle": 10.0
   },
+  "zone_movers": {
+    "thinnest": 1.0,
+    "often": 0.01
+  },
   "zone_trapdoors": {
     "width": 100.0,
     "thick": 2.0,

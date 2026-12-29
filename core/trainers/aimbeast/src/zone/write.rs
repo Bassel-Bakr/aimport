@@ -6,8 +6,9 @@ use crate::common::pads::TrackPad;
 use crate::common::places::structs;
 use crate::common::portals::{PORTAL, Portal, way_out};
 use crate::file::parts::NamedValue;
+use crate::zone::movers::Shuttle;
 use crate::zone::things::{Leading, PAD, PAD_SIZE, PADS, PORTALS, Pad, portal};
-use crate::zone::trapdoors::{CONTAINERS, Shaft, container};
+use crate::zone::trapdoors::{CONTAINERS, Shaft, vanishing};
 use crate::zone::users::{Users, Visitor};
 use contracts::scenario::map::{Effect, Harm, Map, Zone};
 use contracts::scenario::profiles::Character;
@@ -58,6 +59,8 @@ pub(crate) struct Things {
     rooms: Vec<Portal>,
     /// The trapdoors, each with the kills after which it vanishes.
     trapdoors: Vec<(Block, i32)>,
+    /// The blocks that end the run and go back and forth.
+    shuttles: Vec<Shuttle>,
 }
 
 /// Tells whether a zone ends the run, because it takes away more health at once than anybody may lose in it.
@@ -131,6 +134,8 @@ pub(crate) fn build(
         }
     }
     reasons.dedup();
+    let shuttles = map.movers.iter().map(|it| Shuttle::new(it, &LAST));
+    things.shuttles = shuttles.collect();
     things
 }
 
@@ -256,6 +261,8 @@ impl Things {
         let portals = self.portals.iter_mut().flatten().chain(rooms);
         let blocks = self.deadly.iter_mut().chain(&mut self.last);
         let blocks = blocks.chain(self.trapdoors.iter_mut().map(|(block, _)| block));
+        let shuttles = self.shuttles.iter_mut().flat_map(|it| &mut it.blocks);
+        let blocks = blocks.chain(shuttles);
         for block in blocks.chain(pads).chain(portals) {
             block.position.z += step;
         }
@@ -270,6 +277,7 @@ impl Things {
             (self.deadly.len(), "blocks that kill the player"),
             (self.last.len(), "blocks that end the run"),
             (self.trapdoors.len(), "trapdoors that vanish at a kill"),
+            (self.shuttles.len(), "moving blocks that end the run"),
         ];
         let counts = counts.iter().filter(|(count, _)| *count > 0);
         counts
@@ -307,11 +315,12 @@ impl Things {
             )
         });
         let trapdoors = self.trapdoors.iter();
-        let trapdoors = trapdoors.map(|(block, kills)| container(block, *kills));
+        let trapdoors = trapdoors.map(|(block, kills)| vanishing(block, *kills));
+        let shuttles = self.shuttles.iter().map(Shuttle::fields);
         [
             structs(&PADS, pads),
             structs(&PORTALS, portals.chain(rooms).collect()),
-            structs(&CONTAINERS, trapdoors.collect()),
+            structs(&CONTAINERS, trapdoors.chain(shuttles).collect()),
         ]
     }
 }

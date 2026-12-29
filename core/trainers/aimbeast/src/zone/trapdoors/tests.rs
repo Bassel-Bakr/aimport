@@ -164,7 +164,7 @@ fn shafts_have_a_teleporter_below_the_trapdoor() {
 #[test]
 fn trapdoors_vanish_at_a_kill() {
     let block = INVISIBLE.fill(CELL, Rotation::default(), Point::new(100.0, 100.0, 2.0));
-    let fields = container(&block, 5);
+    let fields = vanishing(&block, 5);
     let value = |start: &str| {
         let mut fields = fields.iter();
         let found = fields.find(|tag| tag.name.to_string().starts_with(start));

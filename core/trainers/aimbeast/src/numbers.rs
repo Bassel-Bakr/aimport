@@ -214,6 +214,8 @@ pub struct All {
     pub zone_shoves: ZoneShoves,
     /// Those of `zone::things`.
     pub zone_things: ZoneThings,
+    /// Those of `zone::movers`.
+    pub zone_movers: ZoneMovers,
     /// Those of `zone::trapdoors`.
     pub zone_trapdoors: ZoneTrapdoors,
     /// Those of `zone::users`.
@@ -1539,6 +1541,16 @@ pub struct ZoneShoves {
 pub struct ZoneThings {
     /// Height of the middle of the box of a launch pad above its place, at scale 1.
     pub pad_middle: f64,
+}
+
+/// The numbers of `zone::movers`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZoneMovers {
+    /// Half the width that a moving block has at least, in centimetres.
+    pub thinnest: f64,
+    /// How many seconds a moving block waits at most at an end before it goes back.
+    pub often: f64,
 }
 
 /// The numbers of `zone::trapdoors`.

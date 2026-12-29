@@ -132,6 +132,7 @@ fn bot(
         gun: None,
         blast: 0.0,
         bite: 0.0,
+        touch: None,
         scores,
     };
     let dodges = dodges(profiles, profile);

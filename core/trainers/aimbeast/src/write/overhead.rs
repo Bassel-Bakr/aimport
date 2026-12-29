@@ -8,9 +8,9 @@ mod tests;
 use crate::AIMBEAST;
 use crate::common::weapons::first_weapon;
 use contracts::report::{Chapter, Note, Report};
-use contracts::scenario::Scenario;
 use contracts::scenario::map::Map;
 use contracts::scenario::profiles::{Bot, Character};
+use contracts::scenario::{BotKind, Scenario};
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::Point;
 use physics::obstacles::Obstacles;
@@ -19,6 +19,9 @@ use physics::obstacles::Obstacles;
 pub(crate) fn lift(scenario: &Scenario, report: &mut Report) -> Option<Scenario> {
     let player = &scenario.player.as_ref()?.value;
     let above = player.above?;
+    if player.touches {
+        return Some(narrow(scenario, above, report));
+    }
     let map = &scenario.geometry.as_ref()?.value;
     let start = map.player_spawns.first()?.position;
     let body = Body::new(&player.character, start, map);
@@ -49,6 +52,30 @@ pub(crate) fn lift(scenario: &Scenario, report: &mut Report) -> Option<Scenario>
     }
     report.note(note(above));
     Some(new)
+}
+
+/// Returns the scenario of a player who touches bots, with invisible copies of all walls that stand farther into the room if the new body is thinner. What everybody sees as the floor becomes one.
+fn narrow(scenario: &Scenario, above: f64, report: &mut Report) -> Scenario {
+    let mut new = scenario.clone();
+    if let (Some(player), Some(map)) = (&mut new.player, &mut new.geometry) {
+        let character = &player.value.character;
+        let wider = character.hitbox.radius - AIMBEAST.common_bodies.player_radius;
+        let start = map.value.player_spawns.first().map(|spawn| spawn.position);
+        let body = start.map(|start| Body::new(character, start, &map.value));
+        if let Some(body) = &body {
+            body.lay_plates(&mut map.value.solids);
+            body.part(&mut map.value, &mut new.bots.value.kinds);
+        }
+        if let Some(body) = body.filter(|_| wider > AIMBEAST.write_overhead.thinnest) {
+            let walls = map.value.solids.iter();
+            let walls = walls.filter(|solid| body.meets(solid) && body.stands_before(solid));
+            let copies: Vec<_> = walls.map(|solid| raised(solid, 0.0, wider)).collect();
+            map.value.solids.extend(copies);
+        }
+        player.value.above = None;
+    }
+    report.note(touching(above));
+    new
 }
 
 /// Tells whether a hit of the player on a bot ends the run: because no damage may be done at all, or because in the source the bot kills the only life of a player who is that near.
@@ -110,6 +137,56 @@ impl Body {
     }
 }
 
+impl Body {
+    /// Puts the bots that wait for a touch on the floor, and what ends the run above them, because it would also do that when it touches a bot. The body of the player is high enough for both. A bot is as much thinner than its reach as the player is wide, but never thinner than the player.
+    fn part(&self, map: &mut Map, kinds: &mut [BotKind]) {
+        let bodies = &AIMBEAST.common_bodies;
+        for mover in &mut map.movers {
+            for place in &mut mover.ends {
+                place.z = self.feet + bodies.half_player;
+            }
+        }
+        for kind in kinds {
+            let bot = kind.profile.as_mut().map(|bot| &mut bot.value);
+            let Some(bot) = bot.filter(|bot| bot.touch.is_some()) else {
+                continue;
+            };
+            let hitbox = &mut bot.character.hitbox;
+            hitbox.radius = (hitbox.radius - bodies.player_radius).max(bodies.player_radius);
+            hitbox.height = 2.0 * hitbox.radius;
+            let groups = map.spawn_groups.iter_mut();
+            for group in groups.filter(|group| group.bots.contains(&kind.name)) {
+                for area in &mut group.areas {
+                    area.position.z = self.feet + hitbox.radius;
+                }
+            }
+        }
+    }
+
+    /// Lays things that everybody sees and that stop nothing onto the floor, if the player walks through them and they are flatter than the body is wide. From above, they are the floor.
+    fn lay_plates(&self, solids: &mut [Solid]) {
+        let plates = solids.iter_mut();
+        for plate in plates.filter(|solid| solid.surface == Surface::Scenery) {
+            let bodies = plate.bodies();
+            let heights = || bodies.iter().flatten().map(|corner| corner.z);
+            let low = heights().fold(f64::INFINITY, f64::min);
+            let high = heights().fold(f64::NEG_INFINITY, f64::max);
+            let is_flat = high - low < AIMBEAST.common_bodies.player_radius;
+            if is_flat && low < self.head && high > self.feet {
+                plate.surface = Surface::Wall;
+                plate.position.z += self.feet - high;
+            }
+        }
+    }
+
+    /// Tells whether something is higher than a step, so that nobody gets onto it.
+    fn stands_before(&self, solid: &Solid) -> bool {
+        let bodies = solid.bodies();
+        let heights = bodies.iter().flatten().map(|corner| corner.z);
+        heights.fold(f64::NEG_INFINITY, f64::max) > self.feet + self.step
+    }
+}
+
 /// Returns a copy of something solid that nobody sees, higher up. What stands upright is wider to all sides, for a body that is thinner by that.
 fn raised(solid: &Solid, rise: f64, wider: f64) -> Solid {
     let mut copy = solid.clone();
@@ -122,6 +199,26 @@ fn raised(solid: &Solid, rise: f64, wider: f64) -> Solid {
         copy.size.y = (copy.size.y + 2.0 * wider).max(least);
     }
     copy
+}
+
+/// Tells somebody who plays the new scenario what to do.
+fn touching(above: f64) -> Note {
+    Note {
+        key: "by-touch",
+        chapter: Chapter::Player,
+        title: "Walk into bots instead of shooting at them".to_owned(),
+        summary: "A touch collects a bot or ends the run, as in the original. The weapon does nothing.".to_owned(),
+        before: vec![format!(
+            "The camera is {above:.0} cm above the player and always looks straight down. The weapon always shoots by itself where the player is, so whoever they touch is hit."
+        )],
+        after: vec![
+            "Deadly bots are red blocks that go back and forth, because only blocks can tell in Aimbeast that it was the player who touched them.".to_owned(),
+            "All other bots give their points at a touch and are gone.".to_owned(),
+            format!("Only the person who plays can choose the camera. To see the map from above, set the camera behind the player in the settings of the game to {above:.0} cm, switch to it, and move the mouse all the way down once."),
+        ],
+        differences: vec!["The mouse turns the view.".to_owned(), "The deadly blocks are cubes.".to_owned()],
+        changes: vec!["The blocks are the containers of the map.".to_owned()],
+    }
 }
 
 /// Tells somebody who goes on with the new scenario why the player is up there.

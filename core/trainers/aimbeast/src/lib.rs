@@ -160,6 +160,7 @@ impl Trainer for Aimbeast {
         Some(Figure {
             height: 2.0 * bodies.half_player,
             eyes: bodies.half_player + bodies.eye_height,
+            radius: bodies.player_radius,
         })
     }
 

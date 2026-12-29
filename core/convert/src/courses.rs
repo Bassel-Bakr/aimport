@@ -13,7 +13,7 @@ use contracts::scene::{Scene, Show, Wish};
 use geometry::space::Point;
 use simulation::session::finish;
 
-/// Returns the bends of a run of a source, if others push its player and nothing else moves them.
+/// Returns the bends of a run of a source, if others push its player and nothing else moves them. The speeds are those per second of the game, which can go faster than a run.
 pub(crate) fn course(source: Played, scenario: &Scenario) -> Vec<Bend> {
     let numbers = &CONVERT.courses;
     if !is_pushed(scenario) {
@@ -34,7 +34,10 @@ pub(crate) fn course(source: Played, scenario: &Scenario) -> Vec<Bend> {
     } = source;
     let played = finish(game.play(file, name, find_file, Show::Watch(wish)));
     let scene = played.and_then(Result::ok);
-    scene.map_or_else(Vec::new, |scene| bends(&track(&scene), scene.rate))
+    scene.map_or_else(Vec::new, |scene| {
+        let rate = scene.rate / scenario.time_scale.value;
+        bends(&track(&scene), rate, numbers.same)
+    })
 }
 
 /// Tells whether bots push a player who does not move by themselves, and whom nothing pulls down.
@@ -56,8 +59,8 @@ fn track(scene: &Scene) -> Vec<Point> {
     places.collect()
 }
 
-/// Finds the straight parts of a way with so many places in a second, and returns where each one meets the next. Parts that are too short to tell their speed count to the bend.
-fn bends(track: &[Point], rate: f64) -> Vec<Bend> {
+/// Finds the straight parts of a way with so many places in a second, and returns where each one meets the next. Speeds that differ by less than a limit are the same. Parts that are too short to tell their speed count to the bend.
+pub(crate) fn bends(track: &[Point], rate: f64, same: f64) -> Vec<Bend> {
     let numbers = &CONVERT.courses;
     let speeds: Vec<_> = track
         .windows(2)
@@ -68,7 +71,7 @@ fn bends(track: &[Point], rate: f64) -> Vec<Bend> {
     for index in 1..=speeds.len() {
         let goes_on = speeds
             .get(index)
-            .is_some_and(|speed| (*speed - speeds[index - 1]).length() < numbers.same);
+            .is_some_and(|speed| (*speed - speeds[index - 1]).length() < same);
         if goes_on {
             continue;
         }
@@ -85,7 +88,7 @@ fn bends(track: &[Point], rate: f64) -> Vec<Bend> {
         let place = before.map_or(*place, |before| meeting(before, (*place, *speed)));
         let is_new = found
             .last()
-            .is_none_or(|last| (last.speed - *speed).length() >= numbers.same);
+            .is_none_or(|last| (last.speed - *speed).length() >= same);
         if is_new && speed.length() > numbers.still {
             found.push(Bend {
                 place,
@@ -94,6 +97,11 @@ fn bends(track: &[Point], rate: f64) -> Vec<Bend> {
         }
     }
     found
+}
+
+/// Returns how long the way from a bend to a place takes.
+pub(crate) fn straight(from: &Bend, to: Point) -> f64 {
+    (to - from.place).length() / from.speed.length()
 }
 
 /// Returns where two straight ways are nearest to each other, each by a place and a speed. If they are parallel, that is where the second one begins.

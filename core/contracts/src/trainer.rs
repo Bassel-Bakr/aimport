@@ -37,6 +37,8 @@ pub struct Figure {
     pub height: f64,
     /// How far its eyes are above its feet.
     pub eyes: f64,
+    /// Its radius.
+    pub radius: f64,
 }
 
 /// An aim trainer, and what AimPort can do with its files.

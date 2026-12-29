@@ -29,6 +29,9 @@ pub(crate) const CONTAINERS: List = List {
 /// The number of an invisible block among those that a container can be.
 const UNSEEN: i32 = 31;
 
+/// The number of a block that ends the run.
+const LAST: i32 = 30;
+
 /// Reason for a bot that a trapdoor takes the place of.
 const FALLS: &str = "nothing throws the player up in Aimbeast, so the player falls through an invisible trapdoor into a teleporter at the kill before";
 
@@ -247,28 +250,86 @@ impl Shaft {
     }
 }
 
+/// How a visible block that ends the run goes on and on from one place to the next.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Turning {
+    /// The places to which it goes, one after the other.
+    pub places: [Block; 2],
+    /// Seconds between two ends of its timer.
+    pub every: f64,
+    /// How much later the first one is.
+    pub wait: f64,
+    /// Seconds for each way.
+    pub time: f64,
+}
+
 /// Returns the fields of a container that is an invisible block and is gone after so many kills. All that other events need has the values of the editor.
-pub(crate) fn container(block: &Block, kills: i32) -> Vec<Tag> {
-    let text = |text: &str| TagValue::Str(FString::new(text));
+pub(crate) fn vanishing(block: &Block, kills: i32) -> Vec<Tag> {
+    let mut fields = plain(block);
+    fields[3].value = words("KILL COUNT");
+    fields[6].value = words("DESTROY");
+    fields[17].value = TagValue::Int(kills);
+    fields
+}
+
+/// Returns the fields of a container that ends the run at a touch and moves.
+pub(crate) fn container(block: &Block, turning: &Turning) -> Vec<Tag> {
+    let mut fields = plain(block);
+    let of = |value: fn(&Block) -> TagValue| turning.places.iter().map(value).collect();
+    let changes = [
+        (1, TagValue::Int(LAST)),
+        (2, TagValue::Bool(true)),
+        (3, words("TIMER")),
+        (5, TagValue::Float(turning.every as f32)),
+        (6, words("CHANGE TRANSFORM (CYCLE)")),
+        (7, TagValue::Int(turning.places.len() as i32)),
+        (8, list(FIELDS[8], "Vector", of(|it| vector(it.position)))),
+        (
+            9,
+            list(FIELDS[9], "Rotator", of(|_| TagValue::Rotator([0.0; 3]))),
+        ),
+        (10, list(FIELDS[10], "Vector", of(|it| vector(it.scale)))),
+        (11, words("LOOP")),
+        (13, TagValue::Float(turning.time as f32)),
+        (22, TagValue::Float(turning.wait as f32)),
+    ];
+    for (index, value) in changes {
+        fields[index].value = value;
+    }
+    fields
+}
+
+/// Returns a point as the file has it.
+fn vector(point: Point) -> TagValue {
+    TagValue::Vector(point.axes().map(|axis| axis as f32))
+}
+
+/// Returns a text as the file has it.
+fn words(text: &str) -> TagValue {
+    TagValue::Str(FString::new(text))
+}
+
+/// Returns the fields of a container that is an invisible block and does nothing, with the values of the editor.
+fn plain(block: &Block) -> Vec<Tag> {
     let values = [
         TagValue::Transform(transform(block)),
         TagValue::Int(UNSEEN),
         TagValue::Bool(false),
-        text("KILL COUNT"),
+        words("NONE"),
         TagValue::Float(1.0),
         TagValue::Float(1.0),
-        text("DESTROY"),
+        words("NONE"),
         TagValue::Int(1),
-        list(FIELDS[8], "Vector", TagValue::Vector([0.0; 3])),
-        list(FIELDS[9], "Rotator", TagValue::Rotator([0.0; 3])),
-        list(FIELDS[10], "Vector", TagValue::Vector([1.0; 3])),
-        text("NONE"),
+        list(FIELDS[8], "Vector", vec![TagValue::Vector([0.0; 3])]),
+        list(FIELDS[9], "Rotator", vec![TagValue::Rotator([0.0; 3])]),
+        list(FIELDS[10], "Vector", vec![TagValue::Vector([1.0; 3])]),
+        words("NONE"),
         TagValue::Bool(false),
         TagValue::Float(1.0),
         TagValue::Bool(true),
         TagValue::Float(1.0),
         TagValue::Float(1.0),
-        TagValue::Int(kills),
+        TagValue::Int(1),
         TagValue::Int(30),
         ease(),
         TagValue::Float(2.0),
@@ -280,14 +341,17 @@ pub(crate) fn container(block: &Block, kills: i32) -> Vec<Tag> {
     fields.map(|(name, value)| field(name, value)).collect()
 }
 
-/// Returns a list with one thing of a struct of the engine.
-fn list(name: &'static str, kind: &'static str, value: TagValue) -> TagValue {
+/// Returns a list with things of a struct of the engine.
+fn list(name: &'static str, kind: &'static str, values: Vec<TagValue>) -> TagValue {
     TagValue::Structs(StructArray {
         name: name.into(),
         array_index: 0,
         struct_name: kind.into(),
         guid: [0; 16],
-        elements: vec![vec![field("", value)]],
+        elements: values
+            .into_iter()
+            .map(|value| vec![field("", value)])
+            .collect(),
     })
 }
 

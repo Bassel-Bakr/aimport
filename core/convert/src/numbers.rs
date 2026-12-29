@@ -12,6 +12,8 @@ pub static CONVERT: Numbers<Convert> = Numbers::new("convert");
 pub struct Convert {
     /// Those of `courses`.
     pub courses: Courses,
+    /// Those of `touches`.
+    pub touches: Touches,
     /// Those of `fitting`.
     pub fitting: Fitting,
     /// Those of `rebounds`.
@@ -36,6 +38,20 @@ pub struct Courses {
     pub still: f64,
     /// How little two ways differ, as a part of the square of their speeds, if they count as parallel.
     pub parallel: f64,
+}
+
+/// The numbers of `touches`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Touches {
+    /// From where the chances of the run come.
+    pub seed: u64,
+    /// For how many seconds it is played at most.
+    pub longest: f64,
+    /// How far from each other the places of a bot can be at which it turns, if they count as one, as the seconds that it needs for that way.
+    pub near: f64,
+    /// Which part of the highest speed two speeds differ by at most, if they are the same.
+    pub same: f64,
 }
 
 /// The numbers of `fitting`.

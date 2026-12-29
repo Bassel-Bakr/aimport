@@ -240,6 +240,7 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
         gun: None,
         blast: 0.0,
         bite: 0.0,
+        touch: None,
         scores: factors != [0.0; 3],
     };
     bot.dash = dash::read::read(&profile, &bot, &mut caveats);

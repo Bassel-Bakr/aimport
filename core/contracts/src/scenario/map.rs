@@ -25,6 +25,21 @@ pub struct Map {
     pub looks: Vec<Look>,
     /// The ways out of all gates, one gate after the other.
     pub exits: Vec<Exit>,
+    /// What ends the run by a touch while it goes back and forth.
+    pub movers: Vec<Mover>,
+}
+
+/// Something that goes back and forth on a straight line for the whole run, and ends it when the player touches it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Mover {
+    /// The two places between which it moves. It begins at the first one.
+    pub ends: [Point; 2],
+    /// How many seconds of the game it waits there at first.
+    pub wait: f64,
+    /// How many seconds of the game it takes from one end to the other.
+    pub time: f64,
+    /// How near its middle comes to the axis of the player at a touch.
+    pub reach: f64,
 }
 
 /// The mesh that some solids stand for.

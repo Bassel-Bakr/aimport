@@ -33,7 +33,9 @@ use crate::{crouch, distance, flight, jump, movement, reaction};
 use contracts::Effort;
 use contracts::report::Report;
 use contracts::scenario::Sourced;
-use contracts::scenario::profiles::{Bot, First, Pattern, Range, Rebound, Swing, weighted_mean};
+use contracts::scenario::profiles::{
+    Bot, First, Pattern, Range, Rebound, Swing, Touch, weighted_mean,
+};
 use physics::distances::crossing::Sweep;
 use physics::walls::Room;
 use simulation::judge::Judge;
@@ -62,6 +64,22 @@ const OVER: NewEvent = NewEvent {
     interval: None,
 };
 
+/// Returns the events of a bot that the player touches: it gives points and is gone, or ends the run.
+fn touched(touch: Touch) -> impl Iterator<Item = NewEvent> {
+    let event = |effect: &'static str, power: Option<Range>| NewEvent {
+        names: ["ON COLLISION", effect],
+        chance: 1.0,
+        power,
+        interval: None,
+    };
+    let Touch { points, ends } = touch;
+    let bonus = event("POINTS BONUS", Some(Range::new(points, points)));
+    let last = event(if ends { "END MATCH" } else { "DESTROY" }, None);
+    [(points > 0.0).then_some(bonus), Some(last)]
+        .into_iter()
+        .flatten()
+}
+
 /// What the player and the room have to do with the movement of a bot.
 #[derive(Debug)]
 pub(crate) struct Influences {
@@ -85,6 +103,8 @@ pub(crate) struct Influences {
     pub rebound: Option<Rebound>,
     /// Whether a hit on it ends the run.
     pub ends: bool,
+    /// What happens when the player touches it, if they do not have to shoot at it.
+    pub touch: Option<Touch>,
 }
 
 /// Writes the movement profiles of a bot, and returns the records of the bot for
@@ -102,6 +122,7 @@ pub(crate) fn write(
         height,
         rebound,
         ends,
+        touch,
     }: Influences,
     body: &mut [NamedValue],
     parts: &mut Parts,
@@ -115,6 +136,7 @@ pub(crate) fn write(
     events.extend(freezes::event(bot));
     events.extend(penalties::event(&bot.character, penalty));
     events.extend(ends.then_some(OVER));
+    events.extend(touch.into_iter().flat_map(touched));
     let Some(main) = main.map(|pattern| &pattern.value) else {
         let mut records = events::write::records(events, reasons);
         records.push(("MovementSpeed", number(movement.speed)));

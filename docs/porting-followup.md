@@ -7914,7 +7914,7 @@ accelerations and pushes, as well as the factors `Gravity`, `GravityScale` and `
 
 - The factor is the one with which the player is as high as the new one, or with which the eyes are as high, whichever is larger. In Doom, that is 5.7.
 - A test compares the table with the units in the props, so that no new setting is forgotten.
-- A scenario stays as it is if the factor would be above 12, if it gives points for distances (`ScorePerDistance`), or if it plays a recording of places (`AbsolutePosition`), because these would not grow.
+- A scenario stays as it is if the factor would be above 12, if it gives points for distances (`ScorePerDistance`), or if a character plays a recording of places (`PlaybackOnSpawn` with `AbsolutePosition`), because these would not grow.
 - A setting that is not in the file keeps the default of the game, which does not grow. Files that the game has saved have all of them.
 - The report says it, and shows the numbers of the larger scenario after that.
 
@@ -7925,7 +7925,21 @@ the trigger. The shots go straight down from the eyes, so they hit whoever is wh
 
 **Aimbeast [read]** (`AB_C_Trainer`, 1161 to 1190 and 3659 to 3664). The camera behind the player is a setting of the person who plays (`DefaultCameraMode`, `TPCameraOffsetX`, `Y` and `Z` in `Config.cfg`), and a key. A scenario can only forbid it (`DisableThirdPerson?`). The mouse always turns the view, by at most 89.9° down (0x142ee9159). A start that looks down leans the whole body, so that it can hardly walk (0x1429f7220).
 
-**Conversion [chosen, since 2026-12-29]** (`core/trainers/aimbeast/src/write/overhead.rs`). The player is where the camera was:
+**Touching instead of shooting [chosen, since 2026-12-29]** (`core/convert/src/touches.rs`, `core/trainers/aimbeast/src/zone/movers.rs`). In "Infernal Maze" and "The World's Hardest Scenario", the player walks through a maze. The weapon shoots by itself where the player is, so whoever they touch is hit. This stays the way to play:
+
+- **Deadly bots** are those whose hit ends the run (`EndChallengeAfterDamage`) or whose bite takes the only life. All of them run back and forth on a straight line. Each becomes a block that ends the run and moves (`Container` with `TIMER`, `CHANGE TRANSFORM (CYCLE)` and `LOOP`): the capsule of the player asks a container whether it ends the run (`AB_C_Trainer` 65576 to 65696). A bot with `ON COLLISION` and
+  `END MATCH` cannot do that, because this event does not know what the bot has touched, so its first wall would end the run. The converter plays the source for the two ends, the speed and when the bot first turns.
+  A block cannot begin in the middle of its way, because each of its ways takes equally long. So it waits at its first end until the bot of the source turns there. If the player could run into it before that, it waits at the other end one way longer. After that, all of them have the rhythm of the source.
+- **All others** stand still. A touch (`ON COLLISION`) gives the points of a kill (`POINTS BONUS`) and takes them away (`DESTROY`), or ends the run if a hit does so in the source.
+- **Size.** A player of Aimbeast has a radius of 26 cm. The whole scenario gets the size at which a deadly block that is as wide as the player touches them where the source does: at the radius of the bot plus that of the shot or its explosion, or with a bite at the radii of both bodies. That is 0.17 times the size in Infernal Maze and 1.73 times in The World's Hardest Scenario. If the player of the source is still wider, invisible
+  copies of the walls stand that much farther into the room.
+- **Heights.** A block that ends the run also does that when it touches a bot (docs/app.md), and in both scenarios the deadly bots run through the others. So these lie on the floor, and the blocks move at the middle of the body of the player, who is high enough for both.
+- **Weapon.** It does no damage.
+- **Camera.** `DisableThirdPerson?` is off, so everybody can put the camera above the player with the settings of the game.
+
+**Limits.** The camera is a setting of the person who plays, and the mouse turns it. The blocks are cubes. After each way, a block waits for a frame or two (docs/app.md), so it needs a bit longer than in the source. A touch is no kill, so a number of kills cannot end the run. A bite reaches farther in the direction in which the bot looks.
+
+**Bots that can die and move**, as in "Worm The Eater" [chosen] (`core/trainers/aimbeast/src/write/overhead.rs`). A touch would also take them away at a wall. So the player is where the camera was:
 
 - The start, the zones, and invisible copies of all walls and floors that the player can touch are as much higher as the arm is long, minus what the eyes of both bodies differ. The copies are as much wider to each side as the old body was wider than the new one.
 - The weapon hits at once. With the mouse all the way down, it hits what is right below, which is where the player was.
@@ -7943,3 +7957,10 @@ for a direction, the leap goes where the player looks, and with a negative dista
 **Conversion [chosen, since 2026-12-29]** (`core/trainers/aimbeast/src/dash/rockets.rs`). The leap goes away from where the player looks, as strong and as steep as the shot at a level ground that throws the player farthest. `LeapChargeTime` is the time between two shots. A jump is as high as a shot straight down throws, because the leap only works in the air. The keys for walking still do nothing, because the speed is 0.
 
 **Limits.** The leap is always equally strong and steep, and it comes from the jump key, not from the shot. Shots at walls do nothing.
+
+**Open: the click itself [read, not built].** In KovaaKs, only the shot moves the player, so a jump key is wrong. Two ways were read in the code on 2026-12-29:
+
+- **The leap on the button for shooting.** `Leap` is an action of its own (`DefaultInput.ini`, space by default, "Leap / Blink" in the settings of the game), and one button may do several things (`AllowMultipleBindingsPerKey=True` in `DefaultGame.ini`). With it on the left mouse button, each click shoots and leaps. The person who plays has to set that once. The leap only works while the player falls (`AB_C_Trainer` 17920), so
+  very weak launch pads on all floors would have to keep them a bit above the ground. The leap does not know what the shot hits, and always throws equally far away from the view.
+- **Invisible bots in the floor and the walls.** The weapon of a bot does push the player, away from its muzzle by 100 cm/s for each unit of `GroundKnockback` or `AirKnockback` (`AB_M_BOT` 2065 and 7156). A bot shoots in the moment in which it appears (`InitializeBot` 72750), also when it comes back after a hit (`Reset Initialize` 101931), which takes 0.02 to 0.04 s. So a hit on such a bot throws the player away from it, without any setting.
+  But the push goes away from the middle of the bot and not from where the shot hit, and it does not get weaker with the distance. The course of "Frog the Escaper" is 168 m long, and its floors alone have about 1,300 m². With a bot for each square metre, which would still turn the push by up to 40 degrees near the feet, there would be more than 1,300 bots at the same time.
