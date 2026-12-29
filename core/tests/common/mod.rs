@@ -13,9 +13,6 @@ use convert::convert;
 /// larger one. The games store numbers with at least six digits.
 const PRECISION: f64 = 1e-5;
 
-/// Start of the report of a factor that all points were multiplied by.
-const FACTOR: &str = "all points multiplied by ";
-
 /// Text in a report before the distance by which a whole map was lifted.
 const LIFTED: &str = ", lifted by ";
 
@@ -172,14 +169,9 @@ fn is_limited_by_misses(report: &Report, name: &str) -> bool {
     name == "player lives" && reasons.any(|reason| reason.contains(MORTAL))
 }
 
-/// Returns the factor that a report says all points were multiplied by.
+/// Returns the factor that a report says all points were multiplied by, which its text only shows rounded.
 fn factor(report: &Report) -> f64 {
-    let entries = report.entries.iter();
-    let mut targets = entries.filter_map(|entry| entry.target.as_ref());
-    let factor = targets.find_map(|target| target.strip_prefix(FACTOR)?.split(' ').next());
-    factor.map_or(1.0, |factor| {
-        factor.parse().expect("the factor is a number")
-    })
+    report.factor.unwrap_or(1.0)
 }
 
 /// Returns how many centimetres a report says the whole map was lifted.
