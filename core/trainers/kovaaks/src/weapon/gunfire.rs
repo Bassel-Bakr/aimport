@@ -1,6 +1,7 @@
 //! Reads how bots shoot at the player (docs/porting-followup.md, C-056).
 
 use crate::KOVAAKS;
+use crate::common::times::times;
 use crate::file::kinds::{AIM, WEAPON};
 use crate::file::profiles::Profiles;
 use crate::weapon::read as weapons;
@@ -152,7 +153,7 @@ fn delay(way: &Settings) -> Range {
     if is_simple(way) {
         return Range::default();
     }
-    let reaction = way.range("MinReactionTime", "MaxReactionTime");
-    let pause = way.range("MinShootDelay", "MaxShootDelay");
+    let reaction = times(way, "MinReactionTime", "MaxReactionTime");
+    let pause = times(way, "MinShootDelay", "MaxShootDelay");
     Range::new(reaction.min + pause.min, reaction.max + pause.max)
 }

@@ -27,7 +27,7 @@ use crate::weapon::write as weapons;
 use crate::write::abilities;
 use crate::write::map::Body;
 use crate::write::plain::{NAME_ONLY, bot};
-use crate::write::rooms::walled;
+use crate::write::rooms::{jumping, walled};
 use crate::zone::write::Frame;
 use contracts::Effort;
 use contracts::report::Report;
@@ -92,9 +92,12 @@ pub(crate) fn write(
 
 /// Returns the searches for the distances that all bots keep.
 pub(crate) fn searches(scenario: &Scenario, effort: Effort) -> Vec<Search> {
-    let kinds = scenario.bots.value.kinds.iter();
-    let bots = kinds.filter_map(|kind| kind.profile.as_ref());
-    let searches = bots.flat_map(|bot| distance::write::searches(&bot.value, effort));
+    let kinds = scenario.bots.value.kinds.iter().zip(jumping(scenario));
+    let bots = kinds.filter_map(|(kind, jumping)| Some((kind.profile.as_ref()?, jumping)));
+    let searches = bots.flat_map(|(bot, jumping)| {
+        let part = forward_part(&parts_in_use(&bot.value));
+        distance::write::searches(&bot.value, jumping, part, effort)
+    });
     let walled = walled(scenario, effort).into_iter().flatten().flatten();
     searches.chain(walled.map(Walled::search)).collect()
 }
@@ -118,14 +121,17 @@ pub(crate) fn profiles(
         invincible,
     };
     let mut walled = walled(scenario, effort).into_iter();
-    for kind in kinds {
+    for (kind, jumping) in kinds.iter().zip(jumping(scenario)) {
         let mut bot = bot(kind);
         let path = of_bot(scenario, &kind.name);
         if let Some(path) = path {
             follow(&mut bot.value, path, &kind.name);
         }
         let walled = walled.next().filter(|_| path.is_none());
-        distance::write::fit(&mut bot.value, walled.unwrap_or_default(), effort);
+        let walled = walled.unwrap_or_default();
+        let own_parts = parts_in_use(&bot.value);
+        let part = forward_part(&own_parts);
+        let is_adapted = distance::write::fit(&mut bot.value, walled, jumping, part, effort);
         let mut reasons = Vec::new();
         crouching::fit(&mut bot.value, &mut reasons);
         let only_headshots = ignores_body_hits(scenario, player, &bot.value);
@@ -135,7 +141,11 @@ pub(crate) fn profiles(
         }
         reasons.extend(turns_in_air(&bot.value).then_some(TURNS));
         reasons.extend(changes::fit(&mut bot.value));
-        let mut parts = parts_in_use(&bot.value);
+        let mut parts = if is_adapted {
+            own_parts
+        } else {
+            parts_in_use(&bot.value)
+        };
         reasons.extend(part_reason(&parts));
         reasons.extend(stop_reason(&bot.value.character.movement));
         if parts.is_empty() {

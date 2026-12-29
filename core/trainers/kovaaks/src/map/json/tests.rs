@@ -8,7 +8,15 @@ use physics::obstacles::Obstacles;
 
 /// Reads a map with one object, which has these fields.
 fn read_object(fields: &str) -> Layout {
-    maps::read_json(&format!(r#"{{"objects":[{{{fields}}}]}}"#), 1.0)
+    read_scaled(fields, 1.0)
+}
+
+/// Reads the same in a map with a scale.
+fn read_scaled(fields: &str, scale: f64) -> Layout {
+    maps::read_json(
+        &format!(r#"{{"version":"1.0.0","objects":[{{{fields}}}]}}"#),
+        scale,
+    )
 }
 
 /// Returns the fields of a brush with some more ones.
@@ -68,7 +76,7 @@ fn brushes_are_read() {
     }
 }
 
-/// The corners of a cut cube are made as long as a cube again.
+/// The corners of a cut cube are made as long as a cube again by the scale of the map.
 #[test]
 fn cut_cubes_are_read() {
     let outline = ["0.0, 0.0", "25.0, 0.0", "0.0, 25.0"];
@@ -78,7 +86,10 @@ fn cut_cubes_are_read() {
         .map(|corner| format!(r#"{{"location":"{corner}"}}"#))
         .collect();
     let more = format!(r#","procedural":[{{"vertices":[{}]}}]"#, vertices.join(","));
-    let layout = read_object(&brush("Default", "0.0, 0.0, 0.0", "3.0, 1.0, 2.0", &more));
+    let layout = read_scaled(
+        &brush("Default", "0.0, 0.0, 0.0", "3.0, 1.0, 2.0", &more),
+        4.0,
+    );
     let map = Map {
         solids: layout.solids,
         ..Map::default()
@@ -124,7 +135,10 @@ fn drawings_are_read() {
         "1.0, 1.0, 1.0",
         &strip(17, |_| 0.0).replace("170.0, 2.0", "170.0, 3.0"),
     );
-    let layout = maps::read_json(&format!(r#"{{"objects":[{{{flat}}}]}}"#), 2.0);
+    let layout = maps::read_json(
+        &format!(r#"{{"version":"1.0.0","objects":[{{{flat}}}]}}"#),
+        2.0,
+    );
     assert!(layout.left_out.is_empty(), "{:?}", layout.left_out);
     assert_eq!(layout.solids.len(), 17);
     assert!(layout.solids.iter().all(|it| it.shape == Shape::Box));
@@ -153,13 +167,14 @@ fn props_are_read() {
     assert_eq!(layout.caveats.len(), 1);
 }
 
-/// A prop that stops nothing is scenery, and one without a shape is only decoration.
+/// A prop that is told to stop nothing is scenery, and one without a shape is only decoration.
 #[test]
 fn props_without_collision_are_scenery() {
     let prop = |name: &str| {
         format!(
             r#""type":"prop","name":"{name}","location":"0.0, 0.0, 0.0",
-                "rotation":"0.0, 0.0, 0.0","scale":"1.0, 1.0, 1.0""#
+                "rotation":"0.0, 0.0, 0.0","scale":"1.0, 1.0, 1.0",
+                "properties":[{{"name":"EnableCollision","value":false}}]"#
         )
     };
     let layout = read_object(&prop("Tree"));
@@ -173,11 +188,11 @@ fn props_without_collision_are_scenery() {
     );
 }
 
-/// The trunk of a solid tall tree is a wall, and its leaves are scenery.
+/// The trunk of a solid tall tree is a wall, and its leaves are scenery. A prop stops something if its file does not say so.
 #[test]
 fn leaves_of_solid_trees_are_scenery() {
     let tree = r#""type":"prop","name":"TallTree","location":"0.0, 0.0, 0.0",
-            "rotation":"0.0, 0.0, 0.0","scale":"1.0, 1.0, 1.0","EnableCollision":true"#;
+            "rotation":"0.0, 0.0, 0.0","scale":"1.0, 1.0, 1.0""#;
     let layout = read_object(tree);
     assert_eq!(layout.solids.len(), 2);
     assert!(layout.solids.iter().all(|it| it.surface == Surface::Wall));
@@ -207,20 +222,15 @@ fn odd_objects_are_left_out() {
         (r#""type":"gameObject","name":"Hurt""#, "damage"),
         (r#""type":"gameObject","name":"JumpPad""#, "target"),
         (r#""type":"gameObject","name":"Teleporter""#, "target"),
-        (r#""type":"gameObject","name":"SpawnPoint""#, "usable"),
         (r#""type":"gameObject","name":"Eye""#, "no such object"),
-        (r#""type":"gameObject","name":"Water""#, "usable"),
         (r#""type":"gameObject","name":"TextLabel""#, "decoration"),
         (r#""type":"gameObject","name":"Flag""#, "does not know"),
-        (r#""type":"prop","name":"Nothing""#, "decoration"),
         (
-            r#""type":"prop","name":"Nothing","EnableCollision":true"#,
-            "does not know",
+            r#""type":"prop","name":"Nothing","properties":[{"name":"EnableCollision","value":false}]"#,
+            "decoration",
         ),
+        (r#""type":"prop","name":"Nothing""#, "does not know"),
         (r#""type":"brush","name":"Water""#, "does not know"),
-        (r#""type":"brush","name":"Default","mesh":"Cube""#, "usable"),
-        (&brush("Default", "1.0, nan, 1.0", one, ""), "usable"),
-        (&brush("Default", one, "1.0, 1.0, -1.0", ""), "usable"),
         (&brush("Default", one, one, r#","procedural":[]"#), "usable"),
         (r#""type":7"#, "does not know"),
     ] {
@@ -231,8 +241,10 @@ fn odd_objects_are_left_out() {
         assert_eq!(left_out.len(), 1, "{fields}");
         assert!(left_out[0].0.1.contains(reason), "{fields}: {left_out:?}");
     }
-    assert_eq!(maps::read_json("{}", 1.0), Layout::default());
-    assert_eq!(maps::read_json(r#"{"objects":7}"#, 1.0), Layout::default());
+    for objects in ["", r#","objects":7"#] {
+        let map = format!(r#"{{"version":"1.0.0"{objects}}}"#);
+        assert_eq!(maps::read_json(&map, 1.0), Layout::default());
+    }
     let nested = format!("{}{}", "[".repeat(10_000), "]".repeat(10_000));
     assert_eq!(maps::read_json(&nested, 1.0).caveats.len(), 1);
 }

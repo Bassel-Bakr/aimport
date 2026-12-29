@@ -10,7 +10,7 @@ pub(crate) mod reflex;
 mod shapes;
 #[cfg(test)]
 mod tests;
-mod update;
+pub(crate) mod update;
 
 use std::borrow::Cow;
 use std::iter;

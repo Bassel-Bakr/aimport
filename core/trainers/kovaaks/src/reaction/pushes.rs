@@ -1,7 +1,7 @@
 //! Reads the melee abilities of helpers, which push others again and again (docs/porting-followup.md, C-010).
 
 use crate::KOVAAKS;
-use crate::common::ability::tries_after;
+use crate::common::ability::{is_used_once, tries_after};
 use crate::file::kinds::MELEE;
 use crate::file::names::{split_extension, split_names};
 use crate::file::profiles::Profiles;
@@ -14,7 +14,9 @@ pub(crate) fn pushes(profiles: &Profiles, bot: &Settings, body: &Settings) -> Ve
     let abilities = abilities.map(|name| split_extension(name, &["abilmelee"]));
     let melee = abilities.filter(|(_, extension)| !extension.is_empty());
     let melee = melee.map(|(name, _)| MELEE.read(profiles.section(&MELEE, name)));
-    melee
+    let lasting =
+        melee.filter(|ability| bot.signed("AbilityUseTimer") > 0.0 && !is_used_once(ability));
+    lasting
         .filter_map(|ability| push(&ability, bot, body))
         .collect()
 }

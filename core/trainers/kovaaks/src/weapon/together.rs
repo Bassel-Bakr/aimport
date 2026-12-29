@@ -4,11 +4,11 @@ use crate::KOVAAKS;
 use crate::file::kinds::WEAPON;
 use crate::file::names::split_names;
 use crate::file::profiles::Profiles;
-use crate::weapon::hits::{damage, falloff, knockback};
+use crate::weapon::hits::{damage, falloff, knockback, shot_pause};
 use crate::weapon::read::{is_projectile, projectile};
 use crate::weapon::spread::Growth;
 use contracts::scenario::profiles::Weapon;
-use support::settings::{Settings, parse_number};
+use support::settings::{Settings, parse_signed};
 
 /// Reason for a weapon that only shoots in the sights.
 pub(crate) const NO_SIGHTS: &str = "it also shoots without aiming down the sights";
@@ -77,7 +77,7 @@ pub(crate) fn second_weapons<'a>(
 
 /// Tells whether the projectiles of a weapon vanish before they can hit anybody.
 fn vanishes(profile: &Settings) -> bool {
-    let time = profile.get("MaxTravelTime").and_then(parse_number);
+    let time = profile.get("MaxTravelTime").and_then(parse_signed);
     let reach = time.map(|time| projectile(profile).speed * time);
     is_projectile(profile) && reach.is_some_and(|reach| reach < KOVAAKS.weapon_together.nearest)
 }
@@ -85,7 +85,7 @@ fn vanishes(profile: &Settings) -> bool {
 /// Tells whether a second weapon hits the same as another one with each of its shots, so that both can become one. It
 /// shoots whenever the first one does, whatever its own pause is (docs/porting-followup.md, C-087).
 fn shoot_as_one(first: &Settings, second: &Settings) -> bool {
-    let pause = first.number("TimeBetweenShots").unwrap_or_default();
+    let pause = shot_pause(first);
     let is_straight =
         |key| Growth::read(second.text(key)).last(pause, KOVAAKS.weapon_spread.played_frame) == 0.0;
     let are_plain = [first, second].into_iter().all(|profile| {
@@ -99,7 +99,6 @@ fn shoot_as_one(first: &Settings, second: &Settings) -> bool {
 
 /// Tells whether the hits of a weapon do the same as those of another one, about as often.
 fn do_the_same(first: &Settings, second: &Settings) -> bool {
-    let pause = |profile: &Settings| profile.number("TimeBetweenShots").unwrap_or_default();
     let hits = |profile: &Settings| {
         let bullets = profile.number("ShotsPerClick").unwrap_or(1.0).max(1.0);
         (damage(profile), knockback(profile), bullets)
@@ -107,8 +106,8 @@ fn do_the_same(first: &Settings, second: &Settings) -> bool {
     let are_plain = [first, second]
         .into_iter()
         .all(|profile| !is_projectile(profile) && !profile.flag("Explosive"));
-    let is_as_fast =
-        (pause(second) - pause(first)).abs() <= pause(first) * KOVAAKS.weapon_together.same_pause;
+    let is_as_fast = (shot_pause(second) - shot_pause(first)).abs()
+        <= shot_pause(first) * KOVAAKS.weapon_together.same_pause;
     are_plain && is_as_fast && hits(first) == hits(second)
 }
 

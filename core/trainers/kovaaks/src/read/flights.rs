@@ -46,6 +46,9 @@ pub(crate) fn add(profiles: &Profiles, scenario: &mut Scenario) {
 /// Returns the longest distance from the player at which a bot with this body gets into a zone that kills it on
 /// its way from the middle of a place where it appears.
 fn grave(map: &Map, name: &str, body: &Character) -> Option<f64> {
+    if !map.zones.iter().any(|zone| kills(&zone.effect)) {
+        return None;
+    }
     let player = map.player_spawns.first()?.position;
     let graves = map.areas(name).iter().filter_map(|area| {
         let way = area.position - player;
@@ -58,6 +61,11 @@ fn grave(map: &Map, name: &str, body: &Character) -> Option<f64> {
     graves.reduce(f64::max)
 }
 
+/// Tells whether what a zone does kills whoever is in it.
+fn kills(effect: &Effect) -> bool {
+    matches!(effect, Effect::Hurt(harm) if harm.damage.is_infinite())
+}
+
 /// Tells whether a zone kills a body with its middle at a place, or moves it to one where another zone does.
 fn is_deadly(map: &Map, place: Point, body: &Character) -> bool {
     let touched = |place| {
@@ -65,7 +73,6 @@ fn is_deadly(map: &Map, place: Point, body: &Character) -> bool {
         let zones = map.zones.iter();
         zones.filter(move |zone| zone.side(place, body.hitbox.radius, half).is_some())
     };
-    let kills = |effect: &Effect| matches!(effect, Effect::Hurt(harm) if harm.damage.is_infinite());
     touched(place).any(|zone| match zone.effect {
         Effect::Move(passage) if passage.delay == 0.0 => {
             let rise = Point::new(0.0, 0.0, passage.rise * body.hitbox.height);

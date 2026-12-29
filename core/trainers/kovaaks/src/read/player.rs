@@ -7,7 +7,7 @@ use crate::file::names::{split_extension, split_names};
 use crate::file::profiles::Profiles;
 use crate::read::{bots, characters};
 use crate::session::read as sessions;
-use crate::spawn::room::{INVERTED, blocks_view, clear_view};
+use crate::spawn::room::clear_view;
 use crate::weapon::backfire::{Shooter, explosion_losses};
 use crate::weapon::read as weapons;
 use contracts::scenario::Sourced;
@@ -47,11 +47,10 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Sourced<Player> {
         clear_view: clear_view(profile),
         possession: None,
     };
-    let has_inverted = profile.flag("InvertBlockedSpawn") && blocks_view(profile);
     let keeps_away = profile.signed("BlockedSpawnRadius") > 0.0;
     let caveat = "nothing keeps other characters away from where the player appears";
     let caveat = keeps_away.then_some(caveat);
-    let caveats = caveat.into_iter().chain(has_inverted.then_some(INVERTED));
+    let caveats = caveat.into_iter();
     let heals = !invincible.value && heals(profile) && is_hurt(profiles, top, profile);
     let caveats = caveats.chain(heals.then_some(HEALING));
     let player = found.map(|_| player).with(&invincible);

@@ -10,10 +10,12 @@ const FRAMES: [Frame; 2] = [
     Frame {
         half: 85.0,
         gravity: 1200.0,
+        moves: true,
     },
     Frame {
         half: 85.0,
         gravity: 0.0,
+        moves: true,
     },
 ];
 
@@ -39,16 +41,16 @@ fn round(zones: &[Zone], frames: &[Frame]) -> (Vec<Zone>, Vec<&'static str>) {
 /// Zones stay the same.
 #[test]
 fn zones_are_kept() {
-    let harm = |damage, spares_player| {
+    let harm = |damage| {
         Effect::Hurt(Harm {
             damage,
             pause: 0.5,
-            spares_player,
+            spares_player: false,
         })
     };
     let zones = [
-        harm(f64::INFINITY, true),
-        harm(25.0, false),
+        harm(f64::INFINITY),
+        harm(25.0),
         Effect::Throw(Point::new(100.0, 200.0, 900.0)),
         Effect::Move(Passage {
             place: Point::new(-100.0, 20.0, 30.0),
@@ -108,4 +110,29 @@ fn launches_become_throws() {
         panic!("it moves characters");
     };
     assert_eq!(passage.place, Point::new(5.0, 6.0, 530.0));
+}
+
+/// If the player stands still, a launch pad gives the bot its speed, although the player falls more slowly.
+#[test]
+fn launches_count_who_gets_there() {
+    let way = Point::new(0.6, 0.0, 0.8);
+    let speed = Range::new(1000.0, 1000.0);
+    let pad = zone(Effect::Launch(Launch { way, speed }));
+    let [player, _] = FRAMES;
+    let frames = [
+        Frame {
+            moves: false,
+            ..player
+        },
+        Frame {
+            gravity: 2.0 * player.gravity,
+            ..player
+        },
+    ];
+    let (found, reasons) = round(std::slice::from_ref(&pad), &frames);
+    assert_eq!(reasons, [""; 0]);
+    let middle = pad.position + Point::new(0.0, 0.0, 85.0 - pad.height() / 2.0);
+    let speed = found[0].effect.speed(middle, frames[1].gravity);
+    let speed = speed.expect("it throws");
+    assert!((speed - way * 1000.0).length() < 0.01, "{speed:?}");
 }

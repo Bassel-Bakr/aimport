@@ -233,7 +233,7 @@ pub(crate) fn solids(solids: &[Solid], reasons: &mut Vec<&'static str>) -> Vec<S
             reasons.push("AimPort writes at most 50000 brushes, so some are missing");
             break;
         }
-        objects.extend(brushes(solid, &meshes, side).iter().map(show));
+        objects.extend(brushes(solid, &meshes, side, 1.0).iter().map(show));
     }
     objects
 }
@@ -258,9 +258,9 @@ pub(crate) fn old_side(height: f64) -> char {
     }
 }
 
-/// Builds the brushes that fill a solid: a mesh of the same shape, or else cubes
+/// Builds the brushes that fill a solid in a map with this scale: a mesh of the same shape, or else cubes
 /// of which the corners are cut off.
-pub(crate) fn brushes(solid: &Solid, meshes: &[Mesh], side: Side) -> Vec<Value> {
+pub(crate) fn brushes(solid: &Solid, meshes: &[Mesh], side: Side, scale: f64) -> Vec<Value> {
     let found = meshes.iter().find_map(|mesh| {
         let placement = mesh.part.find(solid)?;
         Some(brush(solid.surface, mesh.name, &placement, mesh.surfaces))
@@ -270,7 +270,7 @@ pub(crate) fn brushes(solid: &Solid, meshes: &[Mesh], side: Side) -> Vec<Value> 
     }
     let bodies = solid.bodies().into_iter();
     bodies
-        .map(|corners| cut_cube(solid, &corners, side))
+        .map(|corners| cut_cube(solid, &corners, side, scale))
         .collect()
 }
 
@@ -295,8 +295,8 @@ fn brush(surface: Surface, mesh: &str, placement: &Placement, surfaces: &str) ->
 }
 
 /// Builds a convex part of a solid from its corners as a cube with other sides.
-/// They are in a cube that is 100 long, which the scale stretches.
-fn cut_cube(solid: &Solid, corners: &[Point], surface: Side) -> Value {
+/// They are in a cube that its brush stretches, and which is 100 long once the game has multiplied them with the scale of the map (0x1409d8f60).
+fn cut_cube(solid: &Solid, corners: &[Point], surface: Side, scale: f64) -> Value {
     let back = solid.rotation.inverse();
     let corners = corners
         .iter()
@@ -314,7 +314,7 @@ fn cut_cube(solid: &Solid, corners: &[Point], surface: Side) -> Value {
     let middle = Point::new(0.5, 0.5, 0.5);
     let corners = corners
         .iter()
-        .map(|corner| (*corner + middle) * KOVAAKS.file_json.length);
+        .map(|corner| (*corner + middle) * (KOVAAKS.file_json.length / scale));
     let sides = hull(&corners.collect::<Vec<_>>());
     let surfaces = sides.iter().map(|side| surface(side.normal.z));
     let placement = Placement {

@@ -14,6 +14,7 @@ pub(crate) mod rise;
 pub(crate) mod slots;
 pub(crate) mod step;
 pub(crate) mod teams;
+pub(crate) mod times;
 pub(crate) mod tries;
 pub(crate) mod turns;
 pub(crate) mod waypoints;

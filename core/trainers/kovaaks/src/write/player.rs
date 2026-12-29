@@ -2,6 +2,7 @@
 
 use crate::body::write as bodies;
 use crate::body::write::Role;
+use crate::crouch::write as crouching;
 use crate::file::header::Header;
 use crate::file::recordings::Recording;
 use crate::file::sections::{Sections, show};
@@ -61,14 +62,17 @@ pub(crate) fn character(
         can_crouch: character.movement.crouch_speed > 0.0,
         invincible: character.invincible && !ends_at_miss,
     };
+    let mut reasons = Vec::from_iter(part_reason(&parts));
     let mut movement = movements::character(&character.movement, forward_part(&parts));
+    if role.can_crouch {
+        movement.extend(crouching::player(&character.movement.crouch, &mut reasons));
+    }
     if let Some(possession) = &player.value.possession {
         movement.extend(movements::possess(possession, recordings, report));
     }
     let pairs = bodies::character(character, &role, movement);
     let name = sections.add(&CHARACTER, &scenario.character.value, pairs);
     let is_hurt = ends_at_miss && character.invincible;
-    let mut reasons = Vec::from_iter(part_reason(&parts));
     reasons.extend(stop_reason(&character.movement));
     reasons.extend(is_hurt.then_some(HURT));
     report.add_value(player, Some(show(&CHARACTER, &name)), &reasons);

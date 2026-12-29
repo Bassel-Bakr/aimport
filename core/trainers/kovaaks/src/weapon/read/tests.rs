@@ -3,6 +3,7 @@
 use super::*;
 use crate::file::kinds::CHARACTER;
 use crate::recorded::{Cells, Finding, Known, Row, Table, compare, compare_within, drawn};
+use geometry::maths::Maths;
 
 /// Highest angle of the spread in the game.
 const WIDEST: f64 = 360.0;
@@ -65,6 +66,7 @@ fn spread_is_round_or_square() {
         let keys = [
             ("CircularSpread", if is_circle { "true" } else { "false" }),
             ("SpreadSSH", &spread),
+            ("SpreadMSH", &spread),
         ];
         let weapon = weapon(row, &keys);
         let radius = weapon.value.spread.standing.min(WIDEST);
@@ -72,7 +74,7 @@ fn spread_is_round_or_square() {
         let dice = row.dice();
         let is_square = weapon.caveats.iter().any(|it| it.contains("a square"));
         if is_circle {
-            compare(&[radius * dice[0]], &[up.hypot(aside)])
+            compare(&[radius * dice[0]], &[up.hypotenuse(aside)])
         } else if is_square == (radius > 0.0) {
             let side = |dice: f64| radius * (2.0 * dice - 1.0);
             compare(&[side(dice[2]), side(dice[1])], &[up, aside])
@@ -102,7 +104,7 @@ fn recoil_turns_the_view() {
         let [peak, end] = ["at the peak", "at the end"]
             .map(|place| ["up", "aside"].map(|way| row.number(&format!("degrees {way} {place}"))));
         let returns = recoil.is_some_and(|it| it.returns);
-        let goes_back = end[0].hypot(end[1]) < peak[0].hypot(peak[1]);
+        let goes_back = end[0].hypotenuse(end[1]) < peak[0].hypotenuse(peak[1]);
         if returns != goes_back && peak != [0.0; 2] {
             return Finding::Different(format!("returns: {returns}"));
         }

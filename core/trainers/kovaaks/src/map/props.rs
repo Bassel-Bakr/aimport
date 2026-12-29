@@ -17,6 +17,11 @@ pub(crate) fn load() {
     PROPS.load();
 }
 
+/// Returns the names of all known props.
+pub(crate) fn names() -> impl Iterator<Item = &'static str> {
+    PROPS.load().keys().map(String::as_str)
+}
+
 /// Returns the parts of a prop in centimetres, or nothing if its shape is not known.
 pub(crate) fn parts(name: &str) -> Option<Vec<Part>> {
     PROPS.get(name).map(|it| forms::parts(it))

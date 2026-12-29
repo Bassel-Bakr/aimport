@@ -15,7 +15,7 @@ const OLD: &str = "reflex map version 8\nglobal\n\tbrush\n\t\tvertices\n\
     \t\t\t0.0 0.0 300.0\n\t\t\t100.0 0.0 300.0\n\t\t\t100.0 50.0 300.0\n\
     \t\tfaces\n\t\t\t0.0 0.0 1.0 1.0 0.0 0 1 2 0x00000000 internal/editor/textures/editor_clip\n\
     \tentity\n\t\ttype PlayerSpawn\n\t\tVector3 position 10.0 20.0 30.0\n\t\tVector3 angles 90.0 0.0 0.0\n\
-    \t\tBool8 teamA 0\n\t\tString256 path one,two\n\t\tBool8 loopingPath 1\n\
+    \t\tBool8 teamA 0\n\t\tString32 path one,two\n\t\tBool8 loopingPath 1\n\
     \tentity\n\t\ttype Target\n\t\tVector3 position 1.0 2.0 3.0\n\t\tString32 name one\n\
     \tentity\n\t\ttype Target\n\t\tVector3 position 4.0 5.0 6.0\n\t\tString32 name two\n\
     \tentity\n\t\ttype CameraPath\n";

@@ -35,8 +35,14 @@ const WRAPPER_FOOTER: &[u8] = b"\x0e\x16\x28\x4a\x04\x00\x00\x00\x00\x00\x00\x00
 /// Name of the final section, which holds the map instead of keys.
 const MAP_SECTION: &str = "Map Data";
 
-/// Names of the profile sections the game writes.
-const PROFILE_SECTIONS: [&str; 10] = [
+/// What stands for the lines after it, up to [`JSON_END`], as the value of a setting.
+const JSON_START: &str = "<JSON>";
+
+/// The line that ends such a value.
+const JSON_END: &str = "<JSON/>";
+
+/// Names of the profile sections the game knows (0x1411cc4d0).
+const PROFILE_SECTIONS: [&str; 11] = [
     "Aim Profile",
     "Bot Profile",
     "Bot Rotation Profile",
@@ -46,6 +52,7 @@ const PROFILE_SECTIONS: [&str; 10] = [
     "Weapon Ability Profile",
     "Movement Ability Profile",
     "Melee Ability Profile",
+    "Recall Ability Profile",
     "Sprint Ability Profile",
 ];
 
@@ -111,8 +118,29 @@ fn decode_utf16(bytes: &[u8]) -> Result<String, Problem> {
     }
 }
 
+/// Extracts the text of a file to play it, and the bytes behind it in a wrapped one. The game loads such a file whatever these are
+/// (0x141156760).
+pub(crate) fn decode_played(file: &[u8]) -> Result<(Cow<'_, str>, Option<&[u8]>), Problem> {
+    if let Some(wrapped) = file.strip_prefix(WRAPPER_MAGIC) {
+        let (text, rest) = split_wrapped(wrapped)?;
+        return Ok((text.into(), Some(rest)));
+    }
+    decode_text(file).map(|(_, text)| (text, None))
+}
+
 /// Decodes the text of a binary-wrapped file from the bytes after the magic.
 fn decode_wrapped(bytes: &[u8]) -> Result<&str, Problem> {
+    let (text, footer) = split_wrapped(bytes)?;
+    if footer != WRAPPER_FOOTER {
+        let offset = WRAPPER_MAGIC.len() + bytes.len() - footer.len();
+        let message = "the bytes after the text are not the known wrapper footer";
+        return Err(file_problem(offset, message));
+    }
+    Ok(text)
+}
+
+/// Splits the bytes after the magic of a binary-wrapped file into its text and what is behind that.
+fn split_wrapped(bytes: &[u8]) -> Result<(&str, &[u8]), Problem> {
     let length_offset = WRAPPER_MAGIC.len();
     let (length, rest) = bytes
         .split_first_chunk::<4>()
@@ -129,11 +157,7 @@ fn decode_wrapped(bytes: &[u8]) -> Result<&str, Problem> {
     let text = text
         .strip_suffix(b"\0")
         .ok_or_else(|| file_problem(text_offset + length, "the text has no closing NUL"))?;
-    if footer != WRAPPER_FOOTER {
-        let message = "the bytes after the text are not the known wrapper footer";
-        return Err(file_problem(text_offset + length, message));
-    }
-    decode_utf8(text, text_offset)
+    Ok((decode_utf8(text, text_offset)?, footer))
 }
 
 /// Builds a problem at a byte offset in the file.
@@ -144,6 +168,61 @@ fn file_problem(offset: usize, message: impl Into<String>) -> Problem {
 /// Builds a problem at a one-based line number.
 fn line_problem(number: usize, message: impl Into<String>) -> Problem {
     Problem::new(Location::Line(number), message)
+}
+
+/// Splits a text into lines as the game does, each with its place in the text. A line ends at each kind of line ending, and empty ones do not
+/// count (0x14149cbe0).
+fn full_lines(text: &str) -> Vec<(usize, &str)> {
+    let mut end = 0;
+    let lines = text.split(['\n', '\r']).map(|line| {
+        let start = end;
+        end += line.len() + 1;
+        (start, line)
+    });
+    lines.filter(|(_, line)| !line.is_empty()).collect()
+}
+
+/// Returns the number of the line at a place in a text.
+fn number_at(text: &str, place: usize) -> usize {
+    text[..place].matches('\n').count() + 1
+}
+
+/// Returns the kind of the section that a line begins, or nothing for the map. The game does not load a file with another line that begins
+/// with a bracket (0x1411cc4d0).
+fn kind_of(line: &str) -> Result<Option<&'static str>, String> {
+    let name = line
+        .strip_prefix('[')
+        .and_then(|line| line.strip_suffix(']'));
+    let is_named = |known: &str| name.is_some_and(|name| name.eq_ignore_ascii_case(known));
+    if is_named(MAP_SECTION) {
+        return Ok(None);
+    }
+    let kind = PROFILE_SECTIONS.into_iter().find(|kind| is_named(kind));
+    let unknown = || {
+        format!(
+            "the game does not load this scenario, because it does not know the section {line:?}"
+        )
+    };
+    kind.map(Some).ok_or_else(unknown)
+}
+
+/// Reads the first of some lines of a section, and tells how many lines it takes. The lines between `Key=<JSON>` and `<JSON/>` are one value
+/// without anything between them. A line that begins such a value without an end has no effect (0x141156550 and 0x141156220).
+fn setting<'a>(lines: &[(usize, &'a str)]) -> (Option<Line<'a>>, usize) {
+    let Some(((_, first), rest)) = lines.split_first() else {
+        return (None, 0);
+    };
+    let key = match Line::parse(first) {
+        Line::Pair { key, value } if value.eq_ignore_ascii_case(JSON_START) => key,
+        line => return (Some(line), 1),
+    };
+    let end = rest
+        .iter()
+        .position(|(_, line)| line.eq_ignore_ascii_case(JSON_END));
+    let Some(end) = end else { return (None, 1) };
+    let value: String = rest[..end].iter().map(|(_, line)| *line).collect();
+    let value = value.into();
+    (Some(Line::Pair { key, value }), end + 2)
 }
 
 /// A parsed `.sce` file. It keeps every line in order, so nothing is lost. All that was read points
@@ -188,6 +267,41 @@ impl<'a> Document<'a> {
             number,
             "the file ends before the content of [Map Data]",
         ))
+    }
+
+    /// Reads a text as the game does when it loads a scenario to play it (0x1411cc4d0 and 0x14116a9b0, docs/porting-followup.md, C-107).
+    ///
+    /// The names of sections count in any case, a file without a map has an empty one, and an unknown section stops it. Unlike [`Self::parse`],
+    /// it only keeps what the game takes from the file.
+    pub fn loaded(text: &'a str) -> Result<Self, Problem> {
+        let lines = full_lines(text);
+        let mut top = Vec::new();
+        let mut sections: Vec<Section> = Vec::new();
+        let mut next = 0;
+        while let Some((place, line)) = lines.get(next).copied() {
+            if line.starts_with('[') {
+                let kind = kind_of(line);
+                let kind = kind.map_err(|message| line_problem(number_at(text, place), message))?;
+                let Some(kind) = kind else {
+                    let map = Map::loaded(text, lines.get(next + 1).map(|(place, _)| *place))?;
+                    return Ok(Self { top, sections, map });
+                };
+                sections.push(Section {
+                    name: kind.into(),
+                    lines: Vec::new(),
+                });
+                next += 1;
+            } else if let Some(section) = sections.last_mut() {
+                let (line, count) = setting(&lines[next..]);
+                section.lines.extend(line);
+                next += count;
+            } else {
+                top.push(Line::parse(line));
+                next += 1;
+            }
+        }
+        let map = Map::loaded(text, None)?;
+        Ok(Self { top, sections, map })
     }
 
     /// Lists oddities that do not stop the file from being read: unknown
@@ -333,6 +447,19 @@ impl<'a> Map<'a> {
         } else {
             let message = "the map is neither a JSON object nor a Reflex map";
             Err(line_problem(first, message))
+        }
+    }
+
+    /// Takes the map whose first line is at a place in a text, if there is one. The game reads each one that does not begin with a brace as an old
+    /// map (0x141111fe0).
+    fn loaded(text: &'a str, start: Option<usize>) -> Result<Self, Problem> {
+        let start = start.unwrap_or(text.len());
+        let map = &text[start..];
+        if map.starts_with('{') {
+            check_json(map, number_at(text, start))?;
+            Ok(Self::Json(map.into()))
+        } else {
+            Ok(Self::Reflex(map.into()))
         }
     }
 

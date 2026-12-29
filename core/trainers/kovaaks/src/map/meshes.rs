@@ -8,6 +8,7 @@
 mod tests;
 
 use crate::KOVAAKS;
+use geometry::maths::Maths;
 use std::f64::consts::TAU;
 
 use crate::map::bends;
@@ -27,6 +28,27 @@ const SIMPLIFIED: [&str; 7] = [
     "Trim90In",
     "Trim90Out",
 ];
+
+/// Meshes whose parts are worked out here or in [`bends`].
+const WORKED_OUT: [&str; 11] = [
+    "Dome",
+    "Hemisphere",
+    "QuarterHemisphere",
+    "StairsA",
+    "StairsB",
+    "StairsConvex",
+    "StairsSpiral",
+    "Pipe90",
+    "Pipe180",
+    "Trim90In",
+    "Trim90Out",
+];
+
+/// Returns the names of all known meshes.
+pub(crate) fn names() -> impl Iterator<Item = &'static str> {
+    let listed = MESHES.load().keys().map(String::as_str);
+    listed.chain(WORKED_OUT)
+}
 
 /// Tells whether the parts of a mesh are not quite the same as the mesh.
 pub(crate) fn is_simplified(mesh: &str) -> bool {
@@ -81,7 +103,7 @@ fn steps(step: impl Fn(f64, f64) -> Part) -> Vec<Part> {
 fn half_ball(eighths: u32) -> Part {
     let circle = |height: f64| {
         (0..=eighths).map(move |side| {
-            let (sin, cos) = (TAU * f64::from(side) / 8.0).sin_cos();
+            let (sin, cos) = (TAU * f64::from(side) / 8.0).sine_cosine();
             let radius = (1.0 - height * height).sqrt();
             Point::new(radius * cos, radius * sin, height)
         })

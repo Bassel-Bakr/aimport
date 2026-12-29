@@ -8,14 +8,16 @@ use crate::KOVAAKS;
 use std::collections::BTreeMap;
 
 use crate::common::teams::Teams;
-use crate::common::waypoints::Path;
-use crate::map::json::{TRANSPORT, UNKNOWN};
+use crate::common::waypoints::{Path, Route, Stop};
+use crate::map::json::UNKNOWN;
 use crate::map::read::{Layout, Place};
-use contracts::scenario::map::Area;
+use crate::map::shells::Side;
+use contracts::scenario::map::{Area, Effect, Harm, Passage, Zone};
 use geometry::GEOMETRY;
 use geometry::mesh::{Part, Placement};
-use geometry::solid::{Solid, Surface};
-use geometry::space::{Point, Rotation};
+use geometry::solid::{Shape, Solid, Surface};
+use geometry::space::{Point, Rotation, bounds};
+use physics::obstacles::{Filling, made_scale};
 use support::settings::parse_signed;
 
 /// Reason for objects that nobody sees themselves.
@@ -24,8 +26,21 @@ const LIGHT: &str = "it only changes the light or the sky";
 /// Reason for brushes without enough usable corners.
 const NO_CORNERS: &str = "it does not have between 4 and 32 usable corners";
 
-/// Reason for brushes that kill who touches them.
-const DEADLY: &str = "it kills who touches it, and such a part of an old map is not converted";
+/// Reason for brushes whose corners the game cannot work out.
+const NO_SIZE: &str = "it has no length along an axis, and is no box";
+
+/// Reason for brushes that kill nobody, although their material says so.
+const DEADLY: &str =
+    "it would kill who touches it, but the game leaves it out, because it is no box";
+
+/// Reason for movers without a brush.
+const NO_ZONE: &str = "it does nothing, because there is no block behind it that says where it is";
+
+/// Reason for movers with a brush that is no box.
+const NO_BOX: &str = "it does nothing, because its block is no box";
+
+/// Reason for movers without a place to which they lead.
+const NO_TARGET: &str = "it does nothing, because the map does not have its target";
 
 /// What a place is that paths lead to.
 pub(crate) const MARKER: &str = "Target";
@@ -33,8 +48,27 @@ pub(crate) const MARKER: &str = "Target";
 /// What a place is where characters appear.
 pub(crate) const SPAWN: &str = "PlayerSpawn";
 
+/// What moves characters to a marker.
+const GATE: &str = "Teleporter";
+
+/// What throws characters up to a marker.
+const PAD: &str = "JumpPad";
+
 /// What moves characters.
-pub(crate) const MOVERS: [&str; 2] = ["Teleporter", "JumpPad"];
+pub(crate) const MOVERS: [&str; 2] = [GATE, PAD];
+
+/// The edges of a box along each of its axes, by the numbers of the corners where they start and end (0x1411161a0).
+const EDGES: [[[usize; 2]; 4]; 3] = [
+    [[2, 3], [1, 0], [6, 7], [5, 4]],
+    [[3, 0], [2, 1], [7, 4], [6, 5]],
+    [[7, 3], [4, 0], [5, 1], [6, 2]],
+];
+
+/// The number of the corners of a box.
+const CORNERS: usize = 8;
+
+/// The number of the faces of a box.
+const FACES: usize = 6;
 
 /// A part of a Reflex map.
 #[derive(Debug)]
@@ -83,6 +117,8 @@ pub(crate) struct Entity {
     position: Option<Point>,
     /// How it is turned about the axis up, in degrees.
     pub(crate) yaw: f64,
+    /// How far it looks up, in degrees. The game takes the last of the three angles for that (0x141119d10).
+    pub(crate) pitch: f64,
     /// The teams that may use it.
     pub(crate) teams: Teams,
     /// Its name, by which a path finds it.
@@ -91,6 +127,62 @@ pub(crate) struct Entity {
     pub(crate) path: String,
     /// Whether they go back to the first marker after the last one.
     pub(crate) looping: bool,
+    /// The name of the marker to which it moves characters.
+    target: String,
+}
+
+/// Where the box of a brush is.
+#[derive(Debug, Clone, Copy)]
+struct Frame {
+    /// Its middle.
+    position: Point,
+    /// How it is turned.
+    rotation: Rotation,
+    /// How long its sides are.
+    size: Point,
+}
+
+impl Frame {
+    /// Returns the box of a block in a map with a scale of 0. It has no size then, and no turn, because its edges have no length (0x14094ba30).
+    fn empty() -> Self {
+        Self {
+            position: Point::default(),
+            rotation: Rotation::default(),
+            size: Point::default(),
+        }
+    }
+
+    /// Returns it with the least size of a body, which it has from its corner on (0x142e731e0).
+    fn least(self) -> Self {
+        let length = KOVAAKS.play.least_scale * KOVAAKS.file_json.length;
+        let size = Point::new(length, length, length);
+        Self {
+            position: self.position + size * 0.5,
+            size,
+            ..self
+        }
+    }
+
+    /// Returns a solid that fills the box.
+    fn solid(self, surface: Surface) -> Solid {
+        Solid {
+            shape: Shape::Box,
+            position: self.position,
+            rotation: self.rotation,
+            size: self.size,
+            surface,
+        }
+    }
+
+    /// Returns a zone that fills the box.
+    fn zone(self, effect: Effect) -> Zone {
+        Zone {
+            position: self.position,
+            rotation: self.rotation,
+            size: self.size,
+            effect,
+        }
+    }
 }
 
 /// Returns where spawn points and markers without a position are, before the scale of their map. Older
@@ -116,18 +208,37 @@ fn release(version: &str) -> f64 {
     starts.filter_map(parse_signed).next().unwrap_or_default()
 }
 
-/// Reads the blocks of a map. Those before `global` do not count, and unknown lines have no effect. Objects
-/// without a position are at `unplaced`.
-pub(crate) fn read(text: &str, unplaced: Point) -> Layout {
+/// Reads the blocks of a map with this scale. Those before `global` do not count, and unknown lines have no effect. Objects
+/// without a position are at `unplaced`. The next brush behind an object that moves characters is its zone, unless there is another object
+/// between them (0x1411187a0 and 0x141118900).
+pub(crate) fn read(text: &str, unplaced: Point, scale: f64) -> Layout {
     let blocks = blocks(text);
     let markers = markers(&blocks, unplaced);
+    let stops = stops(&blocks, unplaced);
     let mut layout = Layout::default();
+    let mut mover: Option<Entity> = None;
     for block in blocks {
         match block {
-            Block::Brush(brush) => brush.add_to(&mut layout),
-            Block::Entity(entity) => entity.add_to(&markers, unplaced, &mut layout),
+            Block::Brush(brush) => brush.add_to(mover.take(), &stops, scale, &mut layout),
+            Block::Entity(entity) => {
+                let is_mover = MOVERS.contains(&entity.kind.as_str());
+                let (next, other) = if is_mover {
+                    (Some(entity), None)
+                } else {
+                    (None, Some(entity))
+                };
+                if let Some(idle) = std::mem::replace(&mut mover, next) {
+                    layout.leave_out(&idle.kind, NO_ZONE);
+                }
+                if let Some(other) = other {
+                    other.add_to((&markers, &stops), unplaced, &mut layout);
+                }
+            }
             Block::Hidden => {}
         }
+    }
+    if let Some(idle) = mover {
+        layout.leave_out(&idle.kind, NO_ZONE);
     }
     layout
 }
@@ -137,7 +248,7 @@ pub(crate) fn read(text: &str, unplaced: Point) -> Layout {
 fn blocks(text: &str) -> Vec<Block> {
     let mut blocks: Vec<Block> = Vec::new();
     let mut words = Vec::new();
-    let lines = text.lines().filter(|line| !line.trim().is_empty());
+    let lines = text.split(['\n', '\r']).filter(|line| !line.is_empty());
     for line in lines.skip_while(|line| !is_start(line, "global")).skip(1) {
         let depth = line.len() - line.trim_start_matches('\t').len();
         match blocks.last_mut() {
@@ -152,6 +263,14 @@ fn blocks(text: &str) -> Vec<Block> {
     blocks
 }
 
+/// Tells whether a value switches something on (0x14149eb70 and 0x14157e8d0).
+fn is_on(value: &str) -> bool {
+    let is_word = ["1", "t", "true", "yes", "on"]
+        .iter()
+        .any(|word| word.eq_ignore_ascii_case(value));
+    is_word || parse_signed(value).is_some_and(|number| number.trunc() != 0.0)
+}
+
 /// Returns where the markers of a map are, by their names. The first one with a name counts.
 fn markers(blocks: &[Block], unplaced: Point) -> BTreeMap<String, Point> {
     let mut markers = BTreeMap::new();
@@ -164,6 +283,21 @@ fn markers(blocks: &[Block], unplaced: Point) -> BTreeMap<String, Point> {
         }
     }
     markers
+}
+
+/// Returns all markers of a map with their names, in its order. No bot waits at them.
+fn stops(blocks: &[Block], unplaced: Point) -> Vec<(String, Stop)> {
+    let markers = blocks.iter().filter_map(|block| match block {
+        Block::Entity(entity) if entity.kind == MARKER => Some((
+            entity.name.clone(),
+            Stop {
+                place: entity.place(unplaced),
+                wait: [0.0; 2],
+            },
+        )),
+        _ => None,
+    });
+    markers.collect()
 }
 
 /// Tells whether a line starts with a name, as the game does. A note may follow.
@@ -206,6 +340,13 @@ const MATERIALS: [(&str, Surface); 3] = [
         Surface::ShotClip,
     ),
 ];
+
+/// What such a brush does to who touches it.
+const KILLS: Harm = Harm {
+    damage: f64::INFINITY,
+    pause: 0.0,
+    spares_player: false,
+};
 
 /// The material that kills.
 const BLACKOUT: &str = "common/materials/misc/blackout";
@@ -268,16 +409,177 @@ impl Brush {
         }
     }
 
-    /// Adds the solid to a map.
-    fn add_to(self, layout: &mut Layout) {
+    /// Returns the box that the corners make in a map with this scale, if all edges along each of its axes are the same. The game tells by the
+    /// order of the corners in the file which edges these are (0x1411161a0 and 0x1411166e0).
+    fn frame(&self, scale: f64) -> Option<Frame> {
+        let is_closed = self.faces.len() == FACES && self.faces.iter().all(|face| face.len() == 4);
+        let corners: Vec<_> = self.corners.iter().copied().collect::<Option<_>>()?;
+        if !is_closed || corners.len() != CORNERS {
+            return None;
+        }
+        if scale == 0.0 {
+            return Some(Frame::empty());
+        }
+        let place = |index: usize| {
+            let corner: Point = corners[index] * scale;
+            Point::from(corner.axes().map(|axis| f64::from(axis as f32)))
+        };
+        let near = KOVAAKS.map_reflex.same_edges;
+        let [ahead, right, up] = EDGES.map(|edges| {
+            let [first, others @ ..] = edges.map(|[from, to]| place(to) - place(from));
+            let is_same = |other: &Point| {
+                let turned = first.unit().dot(other.unit()) - 1.0;
+                (first.length() - other.length()).abs() <= near && turned.abs() <= near
+            };
+            others.iter().all(is_same).then_some(first)
+        });
+        let [ahead, right, up] = [ahead?, right?, up?];
+        let is_mirrored = ahead.cross(right).dot(up) < 0.0;
+        let axes = [ahead, right, if is_mirrored { up * -1.0 } else { up }];
+        let sum = corners.iter().fold(Point::default(), |sum, it| sum + *it);
+        Some(Frame {
+            position: sum * (1.0 / corners.len() as f64),
+            rotation: Rotation::from_axes(axes.map(|axis| axis.unit())),
+            size: Point::from(axes.map(|axis| axis.length() / scale)),
+        })
+    }
+
+    /// Adds the brush to a map with this scale: a zone that kills, the zone of an object that moves characters, which stops nothing, or a solid.
+    fn add_to(
+        mut self,
+        mover: Option<Entity>,
+        stops: &[(String, Stop)],
+        scale: f64,
+        layout: &mut Layout,
+    ) {
+        let frame = self.frame(scale);
         if self.is_deadly {
-            layout.leave_out("brush", DEADLY);
+            match frame {
+                Some(frame) => layout.add_zone(frame.zone(Effect::Hurt(KILLS))),
+                None => layout.leave_out("brush", DEADLY),
+            }
             return;
         }
+        if let Some(mover) = mover {
+            self.surface = Some(Surface::Scenery);
+            match (frame, mover.effect(stops)) {
+                (Some(frame), Some(effect)) => layout.add_zone(frame.zone(effect)),
+                (None, _) => layout.leave_out(&mover.kind, NO_BOX),
+                (_, None) => layout.leave_out(&mover.kind, NO_TARGET),
+            }
+        }
+        if scale == 0.0 {
+            return self.add_least(frame, layout);
+        }
+        let (mut origin, (mut sides, names)) = (self.origin(scale), self.triangles());
+        if frame.is_none() {
+            let is_flat = origin.scale.axes().map(|scale| scale as f32 == 0.0);
+            if is_flat.contains(&true) {
+                return self.add_void(is_flat, layout);
+            }
+            match made_scale(origin.scale) {
+                Some(made) if made != origin.scale => {
+                    let shares = Point::from(origin.scale.axes().map(f64::recip)).scaled(made);
+                    let low = origin.position * scale.recip();
+                    let corners = sides.iter_mut().flatten();
+                    corners.for_each(|corner| *corner = low + (*corner - low).scaled(shares));
+                    origin.scale = made;
+                }
+                Some(_) => {}
+                None => self.surface = Some(Surface::Scenery),
+            }
+        }
         match self.solids() {
-            Some(solids) => layout.solids.extend(solids),
+            Some(solids) => {
+                let first = layout.solids.len();
+                layout.solids.extend(solids);
+                layout.sink(first);
+                layout.fill(
+                    first,
+                    if frame.is_some() {
+                        Filling::Full
+                    } else {
+                        Filling::Closed
+                    },
+                );
+                if frame.is_none() && layout.solids.len() > first {
+                    layout.statics.push(first..layout.solids.len());
+                    layout.cover(first, sides);
+                    layout.names.insert(first, names);
+                    layout.origins.insert(first, origin);
+                }
+            }
             None => layout.leave_out("brush", NO_CORNERS),
         }
+    }
+
+    /// Leaves the brush out, because the game divides its corners by its length, which is nothing along some axes, so that they are no numbers there
+    /// (0x141118900). What stops something still has a body.
+    fn add_void(self, is_flat: [bool; 3], layout: &mut Layout) {
+        if self.surface != Some(Surface::Scenery) {
+            let corners: Vec<_> = self.corners.iter().flatten().copied().collect();
+            let (low, high) = bounds(&corners);
+            let end = |end: Point| {
+                Point::from(std::array::from_fn(|axis| {
+                    if is_flat[axis] {
+                        f64::NAN
+                    } else {
+                        end.axes()[axis]
+                    }
+                }))
+            };
+            let place = layout.take_place();
+            layout.voids.push((place, [end(low), end(high)]));
+        }
+        layout.leave_out("brush", NO_SIZE);
+    }
+
+    /// Adds the brush to a map with a scale of 0. If it is no box there, its corners are no numbers (0x141118900).
+    fn add_least(self, frame: Option<Frame>, layout: &mut Layout) {
+        let Some(frame) = frame else {
+            return self.add_void([true; 3], layout);
+        };
+        let first = layout.solids.len();
+        layout
+            .solids
+            .extend([frame.least().solid(self.surface.unwrap_or(Surface::Wall))]);
+        layout.sink(first);
+        layout.fill(first, Filling::Full);
+    }
+
+    /// Returns where its mesh is in a map with this scale. The game makes it as large as that of a cube, and stretches the block instead
+    /// (0x141118900).
+    fn origin(&self, scale: f64) -> Placement {
+        let corners: Vec<_> = self.corners.iter().flatten().copied().collect();
+        let (low, high) = bounds(&corners);
+        Placement {
+            position: low * scale,
+            rotation: Rotation::default(),
+            scale: (high - low) * (scale / KOVAAKS.file_json.length),
+        }
+    }
+
+    /// Returns the triangles of the faces that the game reads, which are all that somebody meets of a brush that is no cube. Seen from outside,
+    /// their corners turn to the left on paper. Each of these has a number, and none is one with a corner of another face (0x141118900).
+    fn triangles(&self) -> (Vec<Side>, Vec<Vec<usize>>) {
+        let corner = |index: &usize| self.corners.get(*index).copied().flatten();
+        let faces = self
+            .faces
+            .iter()
+            .filter_map(|face| face.iter().map(corner).collect::<Option<Side>>());
+        let mut count = 0;
+        let all = faces.flat_map(|face| {
+            let first = count;
+            count += face.len();
+            (2..face.len()).map(move |last| {
+                let own = [0, last - 1, last];
+                (
+                    own.map(|index| face[index]).to_vec(),
+                    own.map(|index| first + index).to_vec(),
+                )
+            })
+        });
+        all.unzip()
     }
 
     /// Returns the solid, if it has enough usable corners. If the game leaves out some of its faces, it is a thin
@@ -331,30 +633,86 @@ impl Entity {
             kind: String::new(),
             position: None,
             yaw: 0.0,
+            pitch: 0.0,
             teams: Teams(0b11),
             name: String::new(),
             path: String::new(),
             looping: false,
+            target: String::new(),
         }
     }
 
-    /// Reads a line.
+    /// Reads a line. The one with the kind starts the object anew, so what stands before it has no effect (0x141118160). Words count in any
+    /// case.
     fn read(&mut self, words: &[&str]) {
+        let is = |word: &str, wanted: &str| word.eq_ignore_ascii_case(wanted);
         match words {
-            ["type", kind] => (*kind).clone_into(&mut self.kind),
-            ["Vector3", "position", axes @ ..] => {
-                self.position = Some(point(axes).unwrap_or_default());
+            [word, kind] if is(word, "type") => {
+                let mut known = [SPAWN, MARKER, GATE, PAD].into_iter();
+                let kind = known.find(|known| is(kind, known)).unwrap_or(kind);
+                *self = Self {
+                    kind: kind.to_owned(),
+                    ..Self::new()
+                };
             }
-            ["Vector3", "angles", yaw, ..] => self.yaw = parse_signed(yaw).unwrap_or_default(),
-            ["Bool8", key, "0"] if key.eq_ignore_ascii_case("teamA") => self.teams.0 &= !0b01,
-            ["Bool8", key, "0"] if key.eq_ignore_ascii_case("teamB") => self.teams.0 &= !0b10,
-            [_, key, words @ ..] if key.eq_ignore_ascii_case("name") => self.name = words.join(" "),
-            [_, key, words @ ..] if key.eq_ignore_ascii_case("path") => self.path = words.join(" "),
-            [_, key, value] if key.eq_ignore_ascii_case("loopingPath") => {
-                self.looping = *value == "1";
-            }
+            _ if self.kind.is_empty() => {}
+            [word, key, axes @ ..] if is(word, "Vector3") => self.read_axes(key, axes),
+            [word, key, value] if is(word, "Bool8") => self.read_switch(key, is_on(value)),
+            [word, key, words @ ..] if is(word, "String32") => self.read_text(key, words.join(" ")),
             _ => {}
         }
+    }
+
+    /// Reads a setting with three numbers. A position without them is the middle of the map.
+    fn read_axes(&mut self, key: &str, axes: &[&str]) {
+        if key.eq_ignore_ascii_case("position") {
+            self.position = Some(point(axes).unwrap_or_default());
+        } else if let (true, [yaw, _, pitch]) = (key.eq_ignore_ascii_case("angles"), axes) {
+            [self.yaw, self.pitch] =
+                [yaw, pitch].map(|angle| parse_signed(angle).unwrap_or_default());
+        }
+    }
+
+    /// Reads a setting that is on or off.
+    fn read_switch(&mut self, key: &str, is_on: bool) {
+        let team = ["teamA", "teamB"]
+            .iter()
+            .position(|team| team.eq_ignore_ascii_case(key));
+        if let Some(team) = team {
+            self.teams.0 = self.teams.0 & !(1 << team) | u32::from(is_on) << team;
+        } else if key.eq_ignore_ascii_case("loopingPath") {
+            self.looping = is_on;
+        }
+    }
+
+    /// Reads a setting with a text.
+    fn read_text(&mut self, key: &str, text: String) {
+        let own = [
+            ("name", &mut self.name),
+            ("path", &mut self.path),
+            ("target", &mut self.target),
+        ];
+        let mut own = own.into_iter();
+        if let Some((_, own)) = own.find(|(own, _)| own.eq_ignore_ascii_case(key)) {
+            *own = text;
+        }
+    }
+
+    /// Returns what an object that moves characters does in a map with these markers, if it has the one to which it leads. The first one with
+    /// its name counts, also if both have none (0x141115c10 and 0x14111d550).
+    fn effect(&self, stops: &[(String, Stop)]) -> Option<Effect> {
+        let mut stops = stops.iter();
+        let (_, stop) = stops.find(|(name, _)| name.eq_ignore_ascii_case(&self.target))?;
+        Some(if self.kind == PAD {
+            Effect::Throw(stop.place)
+        } else {
+            Effect::Move(Passage {
+                place: stop.place,
+                rise: 1.0,
+                rotation: Rotation::default(),
+                delay: 0.0,
+            })
+        })
     }
 
     /// Returns where it is. One without a position is at `unplaced`.
@@ -363,7 +721,12 @@ impl Entity {
     }
 
     /// Adds the object to a map with these markers, if it is a spawn point.
-    fn add_to(self, markers: &BTreeMap<String, Point>, unplaced: Point, layout: &mut Layout) {
+    fn add_to(
+        self,
+        (markers, stops): (&BTreeMap<String, Point>, &[(String, Stop)]),
+        unplaced: Point,
+        layout: &mut Layout,
+    ) {
         let reason = match self.kind.as_str() {
             "WorldSpawn" => return,
             SPAWN => {
@@ -371,19 +734,21 @@ impl Entity {
                 layout.places.push(Place {
                     area: Area {
                         position: self.place(unplaced),
-                        rotation: Rotation::from_degrees(0.0, 0.0, self.yaw),
+                        rotation: Rotation::from_degrees(0.0, self.pitch, self.yaw),
                         ..Area::default()
                     },
                     teams: self.teams,
                     characters: String::new(),
                     path,
+                    route: Route::along(&self.path, self.looping, stops),
+                    is_volume: false,
+                    extent: Point::default(),
                 });
                 return;
             }
             "CameraPath" => "it only moves a camera for spectators",
             "Effect" => LIGHT,
             MARKER => "it only marks where other objects lead to",
-            kind if MOVERS.contains(&kind) => TRANSPORT,
             _ => UNKNOWN,
         };
         layout.leave_out(&self.kind, reason);

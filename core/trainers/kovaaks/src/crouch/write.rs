@@ -1,9 +1,14 @@
-//! Writes how bots crouch (docs/porting-followup.md, C-022).
+//! Writes how bots and the player crouch (docs/porting-followup.md, C-022).
+
+#[cfg(test)]
+mod tests;
 
 use crate::KOVAAKS;
 use crate::file::sections::Pair;
 use crate::file::text::format_number;
-use contracts::scenario::profiles::{Bot, Crouching, Held, Pattern, Shape, weighted_mean};
+use contracts::scenario::profiles::{
+    Bot, CrouchKey, Crouching, Held, Pattern, Shape, weighted_mean,
+};
 
 /// Reason for a bot that does not crouch here.
 const LOST: &str =
@@ -11,6 +16,9 @@ const LOST: &str =
 
 /// Reason for a bot that crouches in another way with each of its movement profiles.
 const ALIKE: &str = "it is equally fast and low with all its movement profiles while it crouches";
+
+/// Reason for a player of whom nobody says how low the body gets.
+const USUAL: &str = "the body of the player gets half as high while crouching, as usual in KovaaKs, because the source does not say how low it gets";
 
 /// Takes the crouching from a bot that cannot do it here as it should. It always has the mean of
 /// its speeds instead.
@@ -79,6 +87,27 @@ pub(crate) fn character(bot: &Bot, reasons: &mut Vec<&'static str>) -> Vec<Pair>
             format_number(rate(mean(|it| it.lowering.time))),
         ),
     ]);
+    pairs
+}
+
+/// Returns the settings of a character for what the crouch key of the player does. The game has values of its own for those that a file does not have
+/// (0x140d08460).
+pub(crate) fn player(key: &CrouchKey, reasons: &mut Vec<&'static str>) -> Vec<Pair> {
+    let mut pairs = vec![
+        ("CanCrouchInAir", (!key.only_on_ground).to_string()),
+        ("CanJumpFromCrouch", (!key.stops_jumps).to_string()),
+        ("IsFlyUpOnJumpAndCrouch", key.both_lead_up.to_string()),
+    ];
+    match key.low {
+        Some(low) => pairs.extend([
+            ("CrouchHeightModifier", format_number(low.height)),
+            (
+                "CrouchAnimationSpeed",
+                format_number(rate(low.lowering.time)),
+            ),
+        ]),
+        None => reasons.push(USUAL),
+    }
     pairs
 }
 

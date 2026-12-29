@@ -3,13 +3,13 @@
 #[cfg(test)]
 mod tests;
 
-use crate::common::ability::is_along;
 use crate::file::format::{Document, Line, Section};
-use crate::file::kinds::{BOT, DASH, DODGE};
+use crate::file::kinds::{BOT, DODGE};
 use crate::file::names::weighted;
-use crate::file::profiles::{Profiles, show};
+use crate::file::profiles::Profiles;
 use crate::file::recordings::{EXTENSION, Recording, Step, read};
-use contracts::scenario::profiles::{self, Bot, Half, Heading, Held, Pattern, recorded_swing};
+use contracts::problem::Problem;
+use contracts::scenario::profiles::{self, Half, Pattern, recorded_swing};
 use contracts::scenario::{Scenario, Sourced};
 use contracts::trainer::{FileName, FindFile};
 use support::settings::Settings;
@@ -100,37 +100,6 @@ fn of_able_bots(sections: &[Section]) -> Vec<String> {
     dodges.collect()
 }
 
-/// Gives the movement patterns of a scenario their recordings, so that it can be played.
-pub(crate) fn attach(
-    scenario: &mut Scenario,
-    document: &Document,
-    name: &str,
-    find_file: FindFile,
-) {
-    let sections = document.sections.iter().filter(|section| plays(section));
-    let users: Vec<_> = sections.map(|section| DODGE.read(Some(section))).collect();
-    if users.is_empty() {
-        return;
-    }
-    let recordings = find(name, find_file).unwrap_or_default();
-    let abilities = document.sections.iter();
-    let abilities = abilities.filter(|it| it.name == DASH.name && is_along(&DASH.read(Some(it))));
-    let along: Vec<_> = abilities.map(|it| show(DASH.name, it)).collect();
-    let bots = scenario.bots.value.kinds.iter_mut();
-    for bot in bots.filter_map(|kind| kind.profile.as_mut()) {
-        let patterns = bot.value.patterns.iter_mut();
-        patterns.for_each(|it| give(&mut it.value, &users, &recordings));
-        if bot
-            .value
-            .patterns
-            .iter()
-            .any(|it| it.value.recording.is_some())
-        {
-            follow_keys(&mut bot.value, &along);
-        }
-    }
-}
-
 /// A recording that moves a character from the moment it appears.
 struct Played {
     /// Its name.
@@ -198,6 +167,7 @@ impl Played {
                 name: self.name,
                 recording: self.recording,
                 turns: false,
+                whims: None,
             },
             sources: vec![file],
             caveats: self.caveats,
@@ -246,48 +216,6 @@ fn takes_over(profile: &Settings) -> bool {
         && profile.flag("PlaybackOptions.OverrideMovement")
 }
 
-/// Gives a pattern its recording, if one of these profiles is its own and plays one.
-fn give(pattern: &mut Pattern, users: &[Settings], recordings: &[Recording]) {
-    let own = |user: &&Settings| user.text("Name").eq_ignore_ascii_case(&pattern.name);
-    let user = users.iter().find(own);
-    let found = user.and_then(|user| Some((user, recording_of(user, recordings)?)));
-    if let Some((user, recording)) = found {
-        repeat(pattern, user, recording);
-    }
-}
-
-/// Lets the dash and the push of a bot follow the keys of its recordings, if they are of one of these abilities. The
-/// game asks for the pressed keys, whether a profile or a recording presses them.
-fn follow_keys(bot: &mut Bot, along: &[String]) {
-    let is_along = |sources: &[String]| sources.iter().any(|source| along.contains(source));
-    if let Some(dash) = bot.dash.as_mut().filter(|it| is_along(&it.sources)) {
-        dash.value.heading = Heading::Moving;
-    }
-    let boost = bot.boost.as_mut().filter(|it| is_along(&it.sources));
-    if let Some(push) = boost.and_then(|boost| boost.value.along.as_mut()) {
-        push.heading = Heading::Moving;
-    }
-}
-
-/// Lets a pattern repeat a recording. While that plays, the game ignores walls, hits and the distance, and the bot
-/// neither jumps nor crouches by chance. Only keys that take turns go on.
-fn repeat(pattern: &mut Pattern, profile: &Settings, recording: &Recording) {
-    let steps = directions(recording);
-    if steps.is_empty() {
-        return;
-    }
-    let run = steps.len();
-    let in_turns = profile.flag("AlterateJumpCrouchInput");
-    pattern.recording = Some(profiles::Recording { steps, run });
-    pattern.upward = pattern.upward.filter(|_| in_turns);
-    pattern.jumps = pattern
-        .jumps
-        .filter(|jumps| matches!(jumps.held, Held::InTurns { .. }));
-    pattern.distance = None;
-    pattern.walls = None;
-    pattern.reaction = None;
-}
-
 /// Returns the directions of a recording, each until the next step. The last step only tells where it ends.
 fn directions(recording: &Recording) -> Vec<profiles::Step> {
     let ends = recording.steps.iter().skip(1);
@@ -318,10 +246,24 @@ fn recording_of<'a>(profile: &Settings, recordings: &'a [Recording]) -> Option<&
 }
 
 /// Finds and reads the recordings of a scenario, or says why that does not work.
-fn find(name: &str, find_file: FindFile) -> Result<Vec<Recording>, &'static str> {
+pub(crate) fn find(name: &str, find_file: FindFile) -> Result<Vec<Recording>, &'static str> {
     let name = FileName::new(name, EXTENSION).ok_or(MISSING)?;
     let file = find_file(&name).ok_or(MISSING)?;
     read(&file).map_err(|_| DAMAGED)
+}
+
+/// Reads the recordings next to a scenario as the game does when it loads one. Without such a file, there are none, and a damaged one keeps the
+/// scenario from loading (0x14116a9b0).
+pub(crate) fn beside(name: &str, find_file: FindFile) -> Result<Vec<Recording>, Problem> {
+    let file = FileName::new(name, EXTENSION).and_then(|name| find_file(&name));
+    let recordings = file.map_or(Ok(Vec::new()), |file| read(&file));
+    recordings.map_err(|problem| Problem {
+        message: format!(
+            "the game does not load a scenario with a damaged .bin file: {}",
+            problem.message
+        ),
+        ..problem
+    })
 }
 
 /// Tells whether a bot stands still for as long as it has a movement profile, because the recording of that

@@ -18,11 +18,12 @@ use crate::file::profiles::Profiles;
 use crate::file::value::Value;
 use crate::path::aiming::Aim;
 use crate::path::steering::{Facing, Steering, round_length};
-use contracts::scenario::map::{Map, Path as Route};
+use contracts::scenario::map::{Map, Path as Route, SpawnGroup};
 use contracts::scenario::profiles::{
     Bot, Directions, First, Flight, Half, Movement, Pattern, Range, Start, Swing,
 };
 use contracts::scenario::{Scenario, Sourced};
+use geometry::maths::Maths;
 use geometry::space::Point;
 use physics::drag::top_speed;
 
@@ -31,6 +32,9 @@ const SWING: &str = "its path becomes a movement to and fro, as seen from where 
 
 /// Caveat for a path that is lost.
 const LOST: &str = "it does not follow its path, which does not come back to its first waypoint";
+
+/// Reason for the paths of a bot that has one of them at each of several spawn points.
+pub(crate) const SEVERAL: &str = "a bot only follows a path here if it has a single spawn point, so it does not move along any of these";
 
 /// Caveat for a bot that only follows its path with some of its movement patterns.
 const SOME: &str = "it does not follow its path, because only some of its movement patterns do";
@@ -108,13 +112,34 @@ pub(crate) fn read(object: &Value, waypoints: &Waypoints) -> Option<Path> {
     let names = property(object, "Path").as_str().unwrap_or_default();
     let looping = property(object, "LoopingPath").as_bool();
     Path::along(names, looping.unwrap_or_default(), |name| {
-        waypoints.places.get(name).map(|place| place.position)
+        waypoints.place(name).map(|place| place.position)
     })
 }
 
-/// Lets the bots of each spawn group follow its path, if they do, and moves their spawn point to where
+/// Returns how many paths are lost because the bots that follow them have several spawn points.
+pub(crate) fn lost(profiles: &Profiles, paths: &[Vec<Option<Path>>], scenario: &Scenario) -> usize {
+    let groups = scenario
+        .geometry
+        .iter()
+        .flat_map(|map| &map.value.spawn_groups);
+    let follows = |bot: &Bot| {
+        let found = following(profiles, bot);
+        matches!(found, Following::Follows(_) | Following::Partly)
+    };
+    let are_lost = |group: &SpawnGroup| {
+        let kinds = &scenario.bots.value.kinds;
+        let mut own = kinds.iter().filter(|kind| group.bots.contains(&kind.name));
+        own.any(|kind| kind.profile.as_ref().is_some_and(|bot| follows(&bot.value)))
+    };
+    let several = groups
+        .zip(paths)
+        .filter(|(group, own)| own.len() > 1 && are_lost(group));
+    several.map(|(_, own)| own.iter().flatten().count()).sum()
+}
+
+/// Lets the bots of each spawn group follow its path, if they do and it is the only one of their spawn points, and moves this point to where
 /// they start.
-pub(crate) fn follow(profiles: &Profiles, paths: &[Option<Path>], scenario: &mut Scenario) {
+pub(crate) fn follow(profiles: &Profiles, paths: &[Vec<Option<Path>>], scenario: &mut Scenario) {
     let run = (!scenario.infinite_time.value)
         .then_some(scenario.time_limit.value * scenario.time_scale.value);
     let Some(map) = scenario.geometry.as_mut().map(|map| &mut map.value) else {
@@ -124,7 +149,7 @@ pub(crate) fn follow(profiles: &Profiles, paths: &[Option<Path>], scenario: &mut
         return;
     };
     for (index, path) in paths.iter().enumerate() {
-        let (Some(path), Some(area)) = (path, map.spawn_groups[index].areas.first()) else {
+        let ([Some(path)], Some(area)) = (&path[..], map.spawn_groups[index].areas.first()) else {
             continue;
         };
         let scene = Scene {
@@ -227,7 +252,7 @@ fn steering(bot: &Bot, follows: Follows, player: Point) -> Steering {
     let aim = Aim::of(&bot.character.hitbox);
     Steering {
         speed: top_speed(movement),
-        acceleration: movement.acceleration,
+        acceleration: movement.drive(),
         friction: movement.friction,
         below: aim.below,
         reach: aim.reach,
@@ -330,7 +355,7 @@ fn swing(path: &Path, player: Point, bot: &Bot) -> Option<Found> {
         return None;
     };
     let movement = &bot.character.movement;
-    let (speed, acceleration) = (top_speed(movement), movement.acceleration);
+    let (speed, acceleration) = (top_speed(movement), movement.drive());
     let length = (other - one).length();
     if !path.looping || speed <= 0.0 || length < KOVAAKS.path_read.shortest {
         return None;
@@ -410,7 +435,8 @@ fn apply(bot: &mut Bot, found: &Found) {
 fn change_movement(movement: &mut Movement, found: &Found, up: f64) {
     let [side, ahead, _] = found.parts.map(f64::abs);
     let share = |part: f64| part / found.length;
-    let level = side.hypot(ahead);
+    let level = side.hypotenuse(ahead);
+    let flight = movement.divide().and(movement.flight).unwrap_or_default();
     let (speed, acceleration) = (top_speed(movement), movement.acceleration);
     movement.drag = None;
     movement.speed = speed * share(level);
@@ -432,7 +458,7 @@ fn change_movement(movement: &mut Movement, found: &Found, up: f64) {
             down_speed: speed,
             up_acceleration: acceleration,
             down_acceleration: acceleration,
-            ..Flight::default()
+            ..flight
         });
     }
 }

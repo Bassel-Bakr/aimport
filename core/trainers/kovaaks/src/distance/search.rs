@@ -7,9 +7,10 @@ use crate::KOVAAKS;
 use contracts::Effort;
 use contracts::scenario::profiles::{Range, Swing};
 use physics::distances::crossing::{Crossing, Sweep};
-use physics::distances::{Course, Keeper, Returning, Tape};
+use physics::distances::{Body, Course, Keeper, Returning, Rise, Tape};
 use physics::heights::memory::Memory;
 use physics::heights::search::{Genes, Size, search};
+use simulation::judge::Judge;
 use support::parallel::in_parallel;
 
 /// Number of numbers that are searched: both ends of the distance as shares of its size, the ends of the time ahead as
@@ -72,12 +73,16 @@ pub(crate) struct Times {
 pub(crate) struct Target {
     /// The bot, with the way between the ends of its distance as its own movement.
     pub keeper: Keeper,
+    /// The body that is written for it, which moves as far ahead as back for each part sideways.
+    pub written: Body,
     /// How it keeps its distance in the source.
     pub sweep: Sweep,
     /// Its movement ahead and back in the source until it has left its distance once.
     pub own: Swing,
     /// The settings by the formula.
     pub formula: Times,
+    /// Plays it in its room in the source, if it jumps.
+    pub judge: Option<Judge>,
     /// How to search.
     pub plan: Plan,
 }
@@ -96,7 +101,9 @@ impl Target {
     /// Searches for the best settings, and compares them with those of the formula in runs that the search has not seen.
     fn tune(&self) -> Option<Times> {
         let Plan { size, runs } = self.plan;
-        let course = self.course(0..runs)?;
+        let jumps = self.judge.as_ref().and_then(|judge| judge.rises(0..runs));
+        let jumps = jumps.unwrap_or_default();
+        let course = self.course(0..runs, &jumps)?;
         let found = search(
             &STARTS,
             &KOVAAKS.distance_search.limits,
@@ -106,6 +113,7 @@ impl Target {
         let last = self.course(
             KOVAAKS.distance_search.last
                 ..KOVAAKS.distance_search.last + KOVAAKS.distance_search.last_runs,
+            &jumps,
         )?;
         let best = found.iter().take(KOVAAKS.distance_search.finalists);
         let best = best.map(|genes| self.express(&course, genes));
@@ -116,10 +124,10 @@ impl Target {
         (best != self.formula).then_some(best)
     }
 
-    /// Plays some runs like in the source.
-    fn course(&self, runs: std::ops::Range<u64>) -> Option<Course> {
+    /// Plays some runs like in the source, with the jumps of some others if the bot jumps.
+    fn course(&self, runs: std::ops::Range<u64>, jumps: &[Vec<Rise>]) -> Option<Course> {
         let rule = |dice| Crossing::new(self.sweep, self.own, dice);
-        Course::with(&self.keeper, None, runs, rule)
+        Course::with(&self.keeper, None, runs, jumps, rule)
     }
 
     /// Returns the settings for some genes.
@@ -149,12 +157,12 @@ impl Target {
     fn race(&self, course: &Course, times: &Times, highest: f64) -> [f64; 2] {
         let mut tape = Tape::default();
         let rule = |dice| Returning::new(times.ends, times.swing, dice);
-        course.play(&mut tape, &self.keeper.body, 0..1, rule);
+        course.play(&mut tape, &self.written, 0..1, rule);
         let first = course.gap(&tape);
         if first > highest * KOVAAKS.distance_search.hopeless {
             return [first, f64::INFINITY];
         }
-        course.play(&mut tape, &self.keeper.body, 1..course.groups(), rule);
+        course.play(&mut tape, &self.written, 1..course.groups(), rule);
         [first, course.gap(&tape)]
     }
 }

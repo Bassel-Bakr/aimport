@@ -14,6 +14,7 @@ use crate::file::text::format_number;
 use crate::movement::pieces::{Piece, cut, recorded, stay};
 use contracts::report::Report;
 use contracts::scenario::Sourced;
+use geometry::maths::Maths;
 
 use contracts::scenario::profiles::{
     Bot, Change, Crouching, Drag, First, Flight, Half, Held, JumpKey, Jumps, Movement, Pattern,
@@ -107,7 +108,7 @@ fn fall_drag(movement: &Movement) -> Option<Drag> {
     let fall = movement.fall_speed?.max(numbers.slowest_fall);
     let [least, most] = numbers.drag;
     Some(Drag {
-        speed: fall.hypot(movement.speed).max(movement.jump_speed.max),
+        speed: fall.hypotenuse(movement.speed).max(movement.jump_speed.max),
         rate: (movement.gravity / fall).clamp(least, most),
     })
 }
@@ -146,6 +147,7 @@ pub(crate) fn character(movement: &Movement, forward_part: f64) -> Vec<Pair> {
     if let Some(air) = movement.air_jumps {
         pairs.push(("AirJumpCount", air.count.to_string()));
         pairs.push(("AirJumpVelocity", format_number(air.speed)));
+        pairs.push(("AirJumpExtraControl", format_number(air.turn)));
     }
     if let Some(drag) = movement.drag.or_else(|| fall_drag(movement)) {
         pairs.push(("TerminalVelocity", format_number(drag.speed)));
@@ -185,8 +187,9 @@ pub(crate) fn character(movement: &Movement, forward_part: f64) -> Vec<Pair> {
 }
 
 /// Returns the settings for how a character flies. Without its own friction up and down, each way begins from rest,
-/// and with it, gravity counts too (docs/porting-followup.md, C-100).
-fn flight(flight: Flight, movement: &Movement) -> [Pair; 8] {
+/// and with it, gravity counts too (docs/porting-followup.md, C-100). The crouch key leads it down, but only who can crouch may hold that key
+/// (`CanCrouchByProfile`, 0x141402c30). It does not crouch by that, because it cannot in the air.
+fn flight(flight: Flight, movement: &Movement) -> [Pair; 9] {
     let pull = if flight.restarts {
         0.0
     } else {
@@ -199,6 +202,7 @@ fn flight(flight: Flight, movement: &Movement) -> [Pair; 8] {
     let number = format_number;
     [
         ("IsFlyer", true.to_string()),
+        ("CanCrouch", true.to_string()),
         ("FlightVelocityUp", number(flight.up_speed)),
         ("FlightVelocityDown", number(flight.down_speed)),
         ("FlightAccelUp", number(flight.up_acceleration + pull)),
@@ -220,6 +224,7 @@ pub(crate) fn possess(
         name,
         recording,
         turns,
+        whims: _,
     } = &possession.value;
     let is_random = recording.places() > 1;
     let steps = if is_random {

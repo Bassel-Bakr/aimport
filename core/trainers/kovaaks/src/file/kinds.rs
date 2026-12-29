@@ -21,24 +21,6 @@ pub(crate) const UNCONVERTED: &str = "they are not converted yet";
 /// Reason for the abilities of characters that are lost.
 pub(crate) const ABILITIES: &str = "abilities are not converted yet";
 
-/// Settings that may be negative. All other numbers must not be.
-const SIGNED: [&str; 14] = [
-    "HealthRegenPerSec",
-    "MainBBHeadOffset",
-    "SpawnXOffset",
-    "SpawnYOffset",
-    "VerticalSpawnOffset",
-    "MinRecoilHoriz",
-    "KnockbackFactor",
-    "KnockbackFactorAir",
-    "FlatKnockbackHorizontal",
-    "FlatKnockbackHorizontalMin",
-    "FlatKnockbackVertical",
-    "FlatKnockbackVerticalMin",
-    "MainVelocity",
-    "UpVelocity",
-];
-
 /// A kind of profile sections.
 pub(crate) struct Kind {
     /// Name of the sections, without the brackets.
@@ -51,11 +33,11 @@ pub(crate) struct Kind {
 }
 
 impl Kind {
-    /// Builds a kind from the file of its table.
+    /// Builds a kind from the file of its table. The game takes all numbers as they are written (0x1411a03e0).
     fn new(name: &'static str, table: &str) -> Self {
         let groups: Vec<Group> = constants::read(table);
         let numbers = groups.iter().flat_map(Group::numbers);
-        let numbers = Numbers::new(numbers.map(|key| (key, lowest(key))));
+        let numbers = Numbers::any(numbers.collect::<Vec<_>>());
         Self {
             name,
             groups,
@@ -69,6 +51,21 @@ impl Kind {
         self.settings(pairs(lines))
     }
 
+    /// Reads a section whose values are already those that the game takes from them. Without one, all are at their defaults.
+    pub(crate) fn plain<'a>(&'static self, section: Option<&'a Section>) -> Settings<'a> {
+        let lines = section.map_or(&[][..], |section| &section.lines);
+        let pairs = pairs(lines).filter(|(key, _)| !is_numbered(key));
+        Settings::new(pairs.collect(), &self.groups, &Numbers::new([]))
+    }
+
+    /// Returns a profile with these settings, which are already those that the game takes.
+    pub(crate) fn with<'a>(&'static self, pairs: &'a [(String, String)]) -> Settings<'a> {
+        let pairs = pairs
+            .iter()
+            .map(|(key, value)| (key.as_str(), value.as_str()));
+        Settings::new(pairs.collect(), &self.groups, &Numbers::new([]))
+    }
+
     /// Takes the keys and values of a section.
     pub(crate) fn settings<'a>(
         &'static self,
@@ -76,15 +73,6 @@ impl Kind {
     ) -> Settings<'a> {
         let pairs = pairs.filter(|(key, _)| !is_numbered(key));
         Settings::new(pairs.collect(), &self.groups, &self.numbers)
-    }
-}
-
-/// Returns the lowest usable value of a number.
-fn lowest(key: &str) -> f64 {
-    if SIGNED.contains(&key) {
-        f64::from(f32::MIN)
-    } else {
-        0.0
     }
 }
 
@@ -131,6 +119,10 @@ pub(crate) static SPRINT: LazyLock<Kind> =
 pub(crate) static GUN: LazyLock<Kind> =
     LazyLock::new(|| Kind::new("Weapon Ability Profile", "kovaaks/settings/weapon_ability"));
 
+/// Abilities that take a character back to where it was. Only the simulation knows them.
+pub(crate) static RECALL: LazyLock<Kind> =
+    LazyLock::new(|| Kind::new("Recall Ability Profile", "kovaaks/settings/recall"));
+
 /// The ways in which bots aim. They only count for whether a bot shoots.
 pub(crate) static AIM: LazyLock<Kind> =
     LazyLock::new(|| Kind::new("Aim Profile", "kovaaks/settings/aim"));
@@ -143,12 +135,21 @@ pub(crate) static DODGE: LazyLock<Kind> =
 pub(crate) static WEAPON: LazyLock<Kind> =
     LazyLock::new(|| Kind::new("Weapon Profile", "kovaaks/settings/weapon"));
 
+/// All kinds.
+static ALL: [&LazyLock<Kind>; 11] = [
+    &BOT, &ROTATION, &CHARACTER, &MELEE, &DASH, &SPRINT, &GUN, &RECALL, &AIM, &DODGE, &WEAPON,
+];
+
 /// Reads the tables of all kinds.
 pub(crate) fn load() {
-    let kinds = [
-        &BOT, &ROTATION, &CHARACTER, &MELEE, &DASH, &SPRINT, &GUN, &AIM, &DODGE, &WEAPON,
-    ];
-    kinds.into_iter().for_each(|kind| {
+    ALL.into_iter().for_each(|kind| {
         LazyLock::force(kind);
     });
+}
+
+/// Returns the kind of a section by its name.
+pub(crate) fn named(name: &str) -> Option<&'static Kind> {
+    ALL.into_iter()
+        .map(|kind| &**kind)
+        .find(|kind| kind.name == name)
 }

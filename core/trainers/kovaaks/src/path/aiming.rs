@@ -10,6 +10,7 @@ mod tests;
 use crate::KOVAAKS;
 use crate::path::steering::{level, pitch};
 use contracts::scenario::profiles::{Hitbox, Shape};
+use geometry::maths::Maths;
 use geometry::space::Point;
 
 /// How a bot arrives at its waypoints.
@@ -96,7 +97,7 @@ fn aside(before: Point, point: Point, after: Point) -> Point {
     }
     let sides = [level(way), level(after - point), Point::new(1.0, 0.0, 0.0)];
     let side = sides.into_iter().find(|side| side.length() > 0.0);
-    let far = way.z.abs() / KOVAAKS.path_aiming.steepest.to_radians().tan();
+    let far = way.z.abs() / KOVAAKS.path_aiming.steepest.to_radians().tangent();
     let place = level(before) + side.unwrap_or_default().unit() * far;
     Point::new(place.x, place.y, point.z)
 }

@@ -10,6 +10,7 @@ mod tests;
 
 use crate::KOVAAKS;
 use crate::common::fuse::Fuse;
+use crate::common::times::times;
 use contracts::scenario::profiles::{Change, Character, Pattern, Reaction};
 use contracts::scenario::{Scenario, Sourced};
 use support::settings::Settings;
@@ -100,11 +101,15 @@ fn any_to_hits(profile: &Settings) -> Option<Reaction> {
     let number = |key| profile.number(key).unwrap_or_default();
     let reaction = Reaction {
         change: change_by_hits(profile)?,
-        chance: 1.0 - number("DamageReactionChanceToIgnore").min(1.0),
-        delay: profile.range("DamageReactionMinimumDelay", "DamageReactionMaximumDelay"),
+        chance: (1.0 - number("DamageReactionChanceToIgnore")).clamp(0.0, 1.0),
+        delay: times(
+            profile,
+            "DamageReactionMinimumDelay",
+            "DamageReactionMaximumDelay",
+        ),
         cooldown: number("DamageReactionCooldown"),
         damage: number("DamageReactionThreshold"),
-        memory: number("DamageReactionResetTimer"),
+        memory: number("DamageReactionResetTimer").max(0.0),
     };
     (reaction.chance > 0.0).then_some(reaction)
 }

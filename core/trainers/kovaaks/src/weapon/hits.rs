@@ -11,7 +11,13 @@ use crate::file::profiles::Profiles;
 
 use contracts::scenario::HitDamage;
 use contracts::scenario::profiles::{Falloff, Knockback, Slowdown};
-use support::settings::{Settings, parse_number};
+use support::settings::{Settings, parse_signed};
+
+/// Returns the time between two shots of a weapon, which the game limits as it reads the weapon (0x1411bb960).
+pub(crate) fn shot_pause(profile: &Settings) -> f64 {
+    let pause = profile.signed("TimeBetweenShots");
+    pause.max(KOVAAKS.weapon.shortest_pause)
+}
 
 /// Reads the damage of a bullet.
 pub(crate) fn damage(profile: &Settings) -> HitDamage {
@@ -49,7 +55,7 @@ pub(crate) fn knockback(profile: &Settings) -> Option<Knockback> {
     let knockback = Knockback {
         ground: damage.body * profile.signed("KnockbackFactor"),
         air: damage.body * profile.signed("KnockbackFactorAir"),
-        head_factor: if damage.body > 0.0 {
+        head_factor: if damage.body != 0.0 {
             damage.head / damage.body
         } else {
             1.0
@@ -77,10 +83,9 @@ pub(crate) fn slowdown(profile: &Settings) -> Option<Slowdown> {
 pub(crate) fn stream(profiles: &Profiles, top: &Settings) -> Option<Stream> {
     let weapon = first_weapon(profiles, top)?;
     let number = |key| weapon.number(key).unwrap_or_default();
-    let interval = number("TimeBetweenShots");
-    (is_held(&weapon) && interval > 0.0).then(|| Stream {
+    is_held(&weapon).then(|| Stream {
         damage: number("DamagePerShot") * number("ShotsPerClick").max(1.0),
-        interval,
+        interval: shot_pause(&weapon),
     })
 }
 
@@ -118,7 +123,7 @@ pub(crate) fn hit_damage(profiles: &Profiles, top: &Settings) -> Option<HitDamag
     let weapons = split_names(character.text("WeaponProfileNames"));
     let name = weapons.first()?;
     let weapon = WEAPON.read(Some(profiles.section(&WEAPON, name)?));
-    let number = |key| weapon.get(key).and_then(parse_number);
+    let number = |key| weapon.get(key).and_then(parse_signed);
     let body = number("DamagePerShot")?;
     let one_weapon = weapons.iter().all(|other| other.eq_ignore_ascii_case(name))
         && split_names(character.text("AbilityProfileNames")).is_empty()

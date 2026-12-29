@@ -10,7 +10,7 @@
 mod tests;
 
 use crate::KOVAAKS;
-use crate::common::ability::{Stream, hurts, is_tried_once, is_used, lost_tries, pause, step};
+use crate::common::ability::{Stream, hurts, is_used, is_used_once, lost_tries, pause, step};
 use crate::common::charges::Charges;
 use crate::dash::hurts::Counter;
 use contracts::scenario::Sourced;
@@ -66,7 +66,7 @@ pub(crate) fn apply(
         } else {
             "AIUseOnGround"
         };
-        is_used(ability, bot) && ability.flag(key) && !is_tried_once(ability)
+        is_used(ability, bot) && ability.flag(key) && !is_used_once(ability)
     };
     let used = abilities.iter().map(|ability| Sprint {
         ability: &ability.value,
@@ -82,7 +82,7 @@ pub(crate) fn apply(
         let settings = &ability.value;
         let reacts = hurts(settings);
         let is_tried = works(settings);
-        let is_once = is_tried_once(settings) && is_used(settings, bot);
+        let is_once = is_used_once(settings) && is_used(settings, bot);
         result = caveat_if(result, is_once, ONCE);
         if !is_tried && !(reacts && stream.is_some()) {
             result = caveat_if(result, reacts, HITS);
@@ -323,8 +323,8 @@ fn gain(ability: &Settings, Spell { time, share }: Spell, movement: &Movement) -
     if movement.speed <= 0.0 || !share.is_finite() {
         return 0.0;
     }
-    let reach = if movement.acceleration > 0.0 {
-        movement.acceleration * time / movement.speed
+    let reach = if movement.drive() > 0.0 {
+        movement.drive() * time / movement.speed
     } else {
         0.0
     };

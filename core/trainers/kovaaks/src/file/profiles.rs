@@ -62,7 +62,7 @@ impl<'a> Profiles<'a> {
 }
 
 /// Returns the name of a section.
-fn section_name<'a>(section: &'a Section) -> &'a str {
+pub(crate) fn section_name<'a>(section: &'a Section) -> &'a str {
     let mut lines = section.lines.iter().rev();
     let name = lines.find_map(|line| match line {
         Line::Pair { key, value } if key.eq_ignore_ascii_case("Name") => Some(value.as_ref()),

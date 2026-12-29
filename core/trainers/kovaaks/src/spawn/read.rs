@@ -1,14 +1,12 @@
 //! Reads which bots are in the slots of a scenario, and in which order they appear.
 
+use crate::KOVAAKS;
 use crate::common::slots::rotation;
+use crate::file::kinds::BOT;
 use crate::file::names::{split_extension, split_names};
 use crate::file::profiles::Profiles;
 use contracts::scenario::{BotKind, Bots, Order, Sourced};
 use support::settings::{MissingKey, Settings};
-
-/// Reason for the bots of several rotations.
-const ONE_ORDER: &str =
-    "the bots of all slots follow each other in one order, which differs if some live longer";
 
 /// Reason for a rotation without repeats beside other bots.
 const REPEATS: &str = "a bot of the rotation may appear twice in a row here";
@@ -19,7 +17,7 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Result<Sourced<Bots>,
     let key = "AddedBots";
     let slots = split_names(top.text(key));
     let mut bots = top.sourced(Bots::default(), &[key]);
-    let are_ordered = one_order(profiles, &slots).is_some();
+    let order = one_order(profiles, top, &slots);
     let rounds = one_round(profiles, &slots);
     for (place, slot) in slots.iter().enumerate() {
         let (name, extension) = split_extension(slot, &["bot", "rot"]);
@@ -43,7 +41,7 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Result<Sourced<Bots>,
                     bots = bots.caveat(REPEATS);
                 }
                 bots.value.order = Order::Random;
-                if rotation.value.order == Order::InTurn && !are_ordered {
+                if rotation.value.order == Order::InTurn && order.is_none() {
                     bots = bots.caveat("bots of a rotation appear at random, not in turn");
                 }
             }
@@ -54,10 +52,10 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Result<Sourced<Bots>,
     if bots.value.kinds.is_empty() {
         return Err(MissingKey(key));
     }
-    if let Some(kinds) = one_order(profiles, &slots) {
+    if let Some((kinds, turns)) = order {
         bots.value.kinds = kinds;
+        bots.value.turns = turns;
         bots.value.order = Order::InTurn;
-        bots = bots.caveat(ONE_ORDER);
     }
     if let Some(kinds) = rounds {
         bots.value.kinds = kinds;
@@ -85,8 +83,12 @@ fn one_round(profiles: &Profiles, slots: &[&str]) -> Option<Vec<BotKind>> {
 }
 
 /// Returns the bots of several slots in the order in which they appear, as long as all of them live equally
-/// long. This needs a rotation in each slot, and all of the same length without any chance.
-fn one_order(profiles: &Profiles, slots: &[&str]) -> Option<Vec<BotKind>> {
+/// long, each with its slot, and after how many turns each slot begins anew. This needs a rotation without any chance in each slot. One that ends before the others begins anew (0x14102ad60).
+fn one_order(
+    profiles: &Profiles,
+    top: &Settings,
+    slots: &[&str],
+) -> Option<(Vec<BotKind>, Vec<usize>)> {
     let turns = slots.iter().map(|slot| {
         let (name, extension) = split_extension(slot, &["bot", "rot"]);
         let is_rotation = extension.eq_ignore_ascii_case("rot");
@@ -97,8 +99,62 @@ fn one_order(profiles: &Profiles, slots: &[&str]) -> Option<Vec<BotKind>> {
         (found.order == Order::InTurn).then_some(found.kinds)
     });
     let turns: Vec<_> = turns.collect::<Option<_>>()?;
-    let count = turns.first()?.len();
-    let is_even = slots.len() > 1 && turns.iter().all(|kinds| kinds.len() == count);
-    let order = (0..count).flat_map(|turn| turns.iter().map(move |kinds| kinds[turn].clone()));
-    is_even.then(|| order.collect())
+    let first = turns.first()?.len();
+    let is_even = turns.iter().all(|kinds| kinds.len() == first);
+    let count = if is_even {
+        first
+    } else {
+        turns_together(&turns).min(turns_in_a_run(profiles, top, &turns))
+    };
+    let own = |place: usize| {
+        (0..slots.len())
+            .map(|other| f64::from(u8::from(other == place)))
+            .collect()
+    };
+    let next = |place: usize, kind: &BotKind| BotKind {
+        places: own(place),
+        ..kind.clone()
+    };
+    let next = &next;
+    let order = (0..count).flat_map(|turn| {
+        turns
+            .iter()
+            .enumerate()
+            .map(move |(place, kinds)| next(place, &kinds[turn % kinds.len()]))
+    });
+    let ends = turns.iter().map(|kinds| kinds.len().min(count));
+    (slots.len() > 1).then(|| (order.collect(), ends.collect()))
+}
+
+/// Returns after how many turns some rotations end together, up to the most that a list may have.
+fn turns_together(turns: &[Vec<BotKind>]) -> usize {
+    let most = KOVAAKS.spawn_read.most_turns;
+    let mut counts = 1..=most;
+    let together = counts.find(|count| turns.iter().all(|kinds| count.is_multiple_of(kinds.len())));
+    together.unwrap_or(most)
+}
+
+/// Returns how many bots of a slot can appear in a run at most, for the slot with the shortest waits. A time that kills make longer has no such end.
+fn turns_in_a_run(profiles: &Profiles, top: &Settings, turns: &[Vec<BotKind>]) -> usize {
+    let most = KOVAAKS.spawn_read.most_turns;
+    let time = top.signed("Timelimit") / top.number("Timescale").unwrap_or(1.0);
+    if top.signed("TimeRefilledByKill") > 0.0 || time.is_nan() || time <= 0.0 {
+        return most;
+    }
+    let wait = |kind: &BotKind| {
+        let bot = BOT.read(profiles.section(&BOT, &kind.name));
+        profiles
+            .character(bot.text("CharacterProfile"))
+            .signed("MinRespawnDelay")
+            .max(0.0)
+    };
+    let counts = turns.iter().map(|kinds| {
+        let waits: Vec<_> = kinds.iter().map(wait).collect();
+        let ends = (0..most).scan(0.0, |spent, turn| {
+            *spent += waits[turn % waits.len()];
+            Some(*spent)
+        });
+        ends.take_while(|spent| *spent <= time).count() + 1
+    });
+    counts.max().unwrap_or(most).min(most)
 }

@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::common::times::{counted, is_mixed, times};
 use crate::common::turns::turns;
 use crate::file::kinds::DODGE;
 use crate::file::profiles::Profiles;
@@ -28,8 +29,8 @@ pub(crate) fn pattern(
         let time = profile.range(keys[0], keys[1]);
         let factor = |key| profile.number(key).unwrap_or(1.0);
         profile.flag(toggle).then(|| Swing {
-            there: time.times(factor(factors[0])),
-            back: time.times(factor(factors[1])),
+            there: counted(time.times(factor(factors[0]))),
+            back: counted(time.times(factor(factors[1]))),
             ..Swing::default()
         })
     };
@@ -53,7 +54,7 @@ pub(crate) fn pattern(
         time: own_time(profile),
         draws: [None; 2],
         sideways: sideways.map(|swing| Swing {
-            pause: profile.range("StrafeSwapMinPause", "StrafeSwapMaxPause"),
+            pause: times(profile, "StrafeSwapMinPause", "StrafeSwapMaxPause"),
             ..swing
         }),
         forward: forward.map(|swing| Swing {
@@ -81,13 +82,14 @@ pub(crate) fn pattern(
         walls: at_walls(profile),
         reaction: reaction.filter(|_| movement.speed > 0.0),
         trail: None,
+        observed: None,
         recording: None,
     }
 }
 
 /// Returns the time of the first way ahead or back, which has no factor, if a later one has (docs/porting-followup.md, C-038).
 fn first_time(profile: &Settings, swing: &Swing) -> Option<Range> {
-    let time = profile.range("MinFBTimeChange", "MaxFBTimeChange");
+    let time = times(profile, "MinFBTimeChange", "MaxFBTimeChange");
     (swing.there != time || swing.back != time).then_some(time)
 }
 
@@ -96,7 +98,7 @@ fn first_time(profile: &Settings, swing: &Swing) -> Option<Range> {
 fn own_time(profile: &Settings) -> Option<Range> {
     let [min, max] = ["MinProfileChangeTime", "MaxProfileChangeTime"];
     let counts = profile.number(max).is_some_and(|max| max > 0.0);
-    counts.then(|| profile.range(min, max))
+    counts.then(|| times(profile, min, max))
 }
 
 /// Returns when a bot turns around because of a wall. It reacts either to each touch, or to its own low
@@ -106,7 +108,11 @@ fn at_walls(profile: &Settings) -> Option<WallTurn> {
     let speed = profile.number("BlockedMovementPercent");
     let speed = speed.filter(|speed| !is_touch && *speed > 0.0);
     (is_touch || speed.is_some()).then(|| WallTurn {
-        delay: profile.range("BlockedMovementReactionMin", "BlockedMovementReactionMax"),
+        delay: times(
+            profile,
+            "BlockedMovementReactionMin",
+            "BlockedMovementReactionMax",
+        ),
         speed,
         gap: 0.0,
         ahead: false,
@@ -180,7 +186,7 @@ fn in_turns(profile: &Settings) -> Option<Jumps> {
 
 /// Reads when a bot holds its key for jumping or flying up by chance, if it does.
 fn rising(profile: &Settings) -> Option<Jumps> {
-    let interval = profile.range("MinJumpTime", "MaxJumpTime");
+    let interval = times(profile, "MinJumpTime", "MaxJumpTime");
     by_chance(profile.number("JumpFrequency")?, interval)
 }
 
@@ -195,7 +201,7 @@ fn lifts(profile: &Settings) -> [Option<Jumps>; 2] {
     if let Some(in_turns) = in_turns(profile) {
         return [Some(in_turns); 2];
     }
-    let interval = profile.range("MinCrouchTime", "MaxCrouchTime");
+    let interval = times(profile, "MinCrouchTime", "MaxCrouchTime");
     let sinking = profile.number("CrouchInAirFrequency");
     [
         rising(profile),
@@ -208,11 +214,40 @@ fn upward(profile: &Settings) -> Option<Swing> {
     let inputs = ["JumpFrequency", "CrouchInAirFrequency"];
     let does_both = inputs.iter().all(|key| profile.signed(key) > 0.0);
     let by_chance = does_both.then(|| Swing {
-        there: profile.range("MinJumpTime", "MaxJumpTime"),
-        back: profile.range("MinCrouchTime", "MaxCrouchTime"),
+        there: times(profile, "MinJumpTime", "MaxJumpTime"),
+        back: times(profile, "MinCrouchTime", "MaxCrouchTime"),
         ..Swing::default()
     });
     turns(profile).or(by_chance)
+}
+
+/// Tells whether a bot stops turning, jumping or crouching at some time, because its next time to do that never comes (0x1410359f0, 0x14102c920 and
+/// 0x141030280).
+pub(crate) fn stops(profile: &Settings) -> bool {
+    let used = [
+        (
+            profile.flag("ToggleLeftRight"),
+            ["MinLRTimeChange", "MaxLRTimeChange"],
+        ),
+        (
+            profile.flag("ToggleForwardBack"),
+            ["MinFBTimeChange", "MaxFBTimeChange"],
+        ),
+        (
+            profile.signed("JumpFrequency") > 0.0,
+            ["MinJumpTime", "MaxJumpTime"],
+        ),
+        (
+            profile.signed("CrouchOnGroundFrequency") > 0.0,
+            ["MinCrouchTime", "MaxCrouchTime"],
+        ),
+        (
+            profile.flag("AlterateJumpCrouchInput"),
+            ["ToggleUpDownMinTime", "ToggleUpDownMaxTime"],
+        ),
+    ];
+    used.into_iter()
+        .any(|(is_used, keys)| is_used && is_mixed(profile, keys))
 }
 
 /// Says what is lost of how a bot flies up and down, if it flies.

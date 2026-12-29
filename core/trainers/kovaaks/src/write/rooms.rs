@@ -7,7 +7,7 @@ use crate::read::read;
 use crate::write::write;
 use contracts::report::Report;
 use contracts::scenario::Scenario;
-use contracts::scenario::profiles::{Bot, Player};
+use contracts::scenario::profiles::{Bot, Pattern, Player};
 use contracts::{Effort, Options};
 use physics::obstacles::Obstacles;
 use physics::pushing::Pushers;
@@ -28,6 +28,45 @@ pub(crate) fn walled(scenario: &Scenario, effort: Effort) -> Vec<Vec<Option<Wall
         .flatten()
         .and_then(|written| compare(scenario, &written));
     found.unwrap_or_default()
+}
+
+/// Returns for each pattern of each kind of bots a judge that plays it in its room, if it jumps while it moves from one end of its
+/// distance to the other.
+pub(crate) fn jumping(scenario: &Scenario) -> Vec<Vec<Option<Judge>>> {
+    let kinds = &scenario.bots.value.kinds;
+    let is_needed = kinds
+        .iter()
+        .filter_map(|kind| kind.profile.as_ref())
+        .any(|bot| {
+            let mut patterns = bot.value.patterns.iter();
+            patterns.any(|pattern| jumps(&bot.value, &pattern.value))
+        });
+    let map = scenario.geometry.as_ref().filter(|_| is_needed);
+    let Some(map) = map.map(|map| &map.value) else {
+        return vec![Vec::new(); kinds.len()];
+    };
+    let obstacles = Obstacles::of(map);
+    let bots = kinds.iter().map(|kind| {
+        let Some(bot) = kind.profile.as_ref().map(|bot| &bot.value) else {
+            return Vec::new();
+        };
+        let room = Room {
+            map,
+            obstacles: &obstacles,
+            pushers: Pushers::of(&kind.name, kinds, map, &obstacles),
+        };
+        let judge = |pattern| Judge::all(&kind.name, bot, &[pattern], &room).pop();
+        let patterns = bot.patterns.iter().map(|pattern| &pattern.value);
+        let judges = patterns.map(|pattern| judge(pattern).filter(|_| jumps(bot, pattern)));
+        judges.collect()
+    });
+    bots.collect()
+}
+
+/// Tells whether a bot leaves the ground again and again while it moves from one end of its distance to the other.
+fn jumps(bot: &Bot, pattern: &Pattern) -> bool {
+    let leaves = pattern.jumps.is_some() || bot.boost.is_some();
+    leaves && pattern.crossing.is_some() && !bot.character.movement.floats()
 }
 
 /// Tells whether a player stays in place.

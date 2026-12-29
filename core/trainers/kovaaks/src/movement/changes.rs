@@ -6,6 +6,7 @@ mod tests;
 
 use crate::KOVAAKS;
 use contracts::scenario::profiles::{Bot, First, Pattern, Range, Renewal, Start, Swing};
+use geometry::maths::Maths;
 use simulation::renewals::mean_ways;
 use std::mem;
 
@@ -58,8 +59,10 @@ fn is_quick(bot: &Bot) -> bool {
 }
 
 /// Tells whether the patterns of a bot only differ in their ways, and all move in the same directions. Keys for jumps and for
-/// crouching follow the changes, so none may have some.
+/// crouching follow the changes, so none may have some. The one of a bot that flies or has a jetpack goes on like its ways.
 fn is_alike(bot: &Bot) -> bool {
+    let movement = &bot.character.movement;
+    let flies = movement.jetpack.is_some() || movement.flight.is_some();
     let others = |pattern: &Pattern| {
         let moves = [pattern.sideways, pattern.forward].map(|swing| swing.is_some());
         let others = Pattern {
@@ -77,7 +80,7 @@ fn is_alike(bot: &Bot) -> bool {
         (moves, others)
     };
     let mut patterns = bot.patterns.iter().map(|it| others(&it.value));
-    let has_keys = |it: &Pattern| it.jumps.is_some() || it.crouching.is_some();
+    let has_keys = |it: &Pattern| it.jumps.is_some() && !flies || it.crouching.is_some();
     let Some(first) = patterns.next() else {
         return false;
     };
@@ -133,7 +136,8 @@ fn spread(ranges: &[(f64, Range)]) -> Range {
         values.sum::<f64>() / all
     };
     let middle = mean(|range| range.mean());
-    let squares = mean(|range| range.mean().powi(2) + (range.max - range.min).powi(2) / 12.0);
+    let squares =
+        mean(|range| range.mean().whole_power(2) + (range.max - range.min).whole_power(2) / 12.0);
     let least = ranges.iter().map(|(_, range)| range.min);
     let least = least.fold(f64::INFINITY, f64::min);
     let reach = (3.0 * (squares - middle * middle).max(0.0)).sqrt();

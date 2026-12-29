@@ -13,7 +13,7 @@ fn read(character: &str) -> Scenario {
          [Bot Profile]\nName=b\nCharacterProfile=Other\n\
          [Character Profile]\nName=Me\n[Character Profile]\nName=One\n\
          [Character Profile]\nName=Other\n[Map Data]\n\
-         {{\"objects\":[{{\"type\":\"gameObject\",\"name\":\"SpawnPoint\",\"location\":\"0.0, 0.0, 0.0\",\
+         {{\"version\":\"1.0.0\",\"objects\":[{{\"type\":\"gameObject\",\"name\":\"SpawnPoint\",\"location\":\"0.0, 0.0, 0.0\",\
          \"rotation\":\"0.0, 0.0, 0.0\",\"scale\":\"0.2, 0.2, 0.2\",\"properties\":[\
          {{\"name\":\"TeamMask\",\"value\":2}},\
          {{\"name\":\"PermittedCharacterProfiles\",\"value\":\"{character}\"}}]}}]}}"

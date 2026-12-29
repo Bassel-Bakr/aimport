@@ -8,20 +8,25 @@
 mod tests;
 
 use crate::KOVAAKS;
+use geometry::maths::Maths;
 use std::collections::BTreeMap;
+use std::ops::Range;
 
 use crate::common::step::Step;
 use crate::common::teams::{Roster, Teams};
-use crate::common::waypoints::Path;
+use crate::common::waypoints::{Path, Route};
 use crate::file::profiles::Profiles;
 use crate::map::colours::Colours;
 use crate::map::labels::Label;
+use crate::map::prepared::Name;
+use crate::map::shells::Side;
 use contracts::report::Report;
 use contracts::scenario::map::{Area, Effect, Look, Map, Passage, Patch, Spawn, SpawnGroup, Zone};
 use contracts::scenario::{Bots, Sourced};
-use geometry::solid::Solid;
+use geometry::mesh::Placement;
+use geometry::solid::{Solid, Surface};
 use geometry::space::{Point, bounds};
-use physics::obstacles::Obstacles;
+use physics::obstacles::{Filling, Obstacles};
 use support::settings::{Settings, shorten};
 
 /// The map's section, as a report shows it.
@@ -35,12 +40,49 @@ const TOO_NEAR: &str = "props that only look good are left out at the player and
 pub(crate) struct Layout {
     /// Everything that stops something.
     pub(crate) solids: Vec<Solid>,
+    /// Those of them that have another size in the game than conversions make them, as large as they are there, by the numbers of these solids: boxes
+    /// that are thinner, and others that do not take over their scale.
+    pub(crate) thin: BTreeMap<usize, Solid>,
+    /// What is behind the sides of some of the solids, if it is not known to be the same as in most.
+    pub(crate) fillings: Vec<(Range<usize>, Filling)>,
+    /// How long the meshes of the parts of props are along each of their axes, by the numbers of their solids. All others are as long as they
+    /// are wide and high.
+    pub(crate) lengths: BTreeMap<usize, Point>,
+    /// The flat sides of the brushes that have nothing behind them, each instead of some of the solids.
+    pub(crate) shells: Vec<(Range<usize>, Vec<Side>)>,
+    /// A number for each corner of the sides of a shell, by the number of its first solid, if the game does not join those at the same place.
+    pub(crate) names: BTreeMap<usize, Vec<Vec<usize>>>,
+    /// Where the mesh of a shell is in the map as the game builds it, by the number of its first solid. A unit of the mesh is 1 cm.
+    pub(crate) origins: BTreeMap<usize, Placement>,
+    /// How that is turned with the numbers of the game.
+    pub(crate) turns: BTreeMap<usize, [f32; 4]>,
+    /// The cut blocks of which no solid can be built, such as those whose corners are all at one place.
+    pub(crate) flats: Vec<Flat>,
+    /// The parts of each thing that only stops looks, such as thin props and water, with its place among everything that stops something.
+    pub(crate) veils: Vec<(usize, Vec<Solid>)>,
+    /// The places among everything that stops something of all blocks whose corners are no numbers along an axis, each with the box around it.
+    pub(crate) voids: Vec<(usize, [Point; 2])>,
+    /// How many solids come before each thing without one that stops something: a cut block or such a prop.
+    pub(crate) extras: Vec<usize>,
+    /// The meshes of the game that stand in the map, for whoever knows what the game has prepared of them.
+    pub(crate) meshes: Vec<Mesh>,
+    /// The solids of props and of cut blocks, which have the type `WorldStatic` in the game (0x1409d4820 and 0x142b54110). Whole blocks have
+    /// `WorldDynamic` (0x142ba2cc0).
+    pub(crate) statics: Vec<Range<usize>>,
     /// The parts of each prop that only looks good.
     pub(crate) props: Vec<Vec<Solid>>,
     /// Where characters can appear.
     pub(crate) places: Vec<Place>,
     /// The zones that do something to characters.
     pub(crate) zones: Vec<Zone>,
+    /// All zones in the order of the map, with those that take no health away, because bots still feel these.
+    pub(crate) objects: Vec<Zone>,
+    /// The scale of each of them, before that of the map. It is below 0 on an axis that mirrors it.
+    pub(crate) scales: Vec<Point>,
+    /// How many things that stop something come before each of them.
+    pub(crate) places_before: Vec<usize>,
+    /// The height of the lowest corner of all blocks, if there are any (0x141110030).
+    pub(crate) lowest: Option<f64>,
     /// What everybody sees instead of some of the solids.
     pub(crate) looks: Vec<Look>,
     /// The text labels.
@@ -54,6 +96,38 @@ pub(crate) struct Layout {
     pub(crate) caveats: Vec<&'static str>,
 }
 
+/// A cut block without a solid. Its triangles stop something all the same.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Flat {
+    /// Its place among everything that stops something.
+    pub(crate) place: usize,
+    /// What it stops.
+    pub(crate) surface: Surface,
+    /// Its triangles.
+    pub(crate) sides: Vec<Side>,
+    /// A number for each of their corners. The game does not join those at the same place.
+    pub(crate) names: Vec<Vec<usize>>,
+    /// Where its mesh is, in the units of the game.
+    pub(crate) at: Placement,
+    /// How that is turned with the numbers of the game.
+    pub(crate) turn: Option<[f32; 4]>,
+}
+
+/// A mesh of the game that stops something in a map.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Mesh {
+    /// Its name.
+    pub(crate) name: Name,
+    /// Where it is, in units of the map. A unit of the mesh is 1 cm.
+    pub(crate) at: Placement,
+    /// How it is turned with the numbers of the game, if these are known.
+    pub(crate) turn: Option<[f32; 4]>,
+    /// The solids that stand for it.
+    pub(crate) solids: Range<usize>,
+    /// The number of its parts among those that only stop looks, if it stops nothing else.
+    pub(crate) veil: Option<usize>,
+}
+
 /// A place where characters can appear.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Place {
@@ -65,6 +139,12 @@ pub(crate) struct Place {
     pub(crate) characters: String,
     /// The way along waypoints that bots from here follow if their movement patterns say so.
     pub(crate) path: Option<Path>,
+    /// The same way as the game follows it.
+    pub(crate) route: Route,
+    /// Whether it is a volume, even one without a size.
+    pub(crate) is_volume: bool,
+    /// The size of its box as its file has it, which is below 0 along an axis that it mirrors.
+    pub(crate) extent: Point,
 }
 
 /// What decides where a bot appears.
@@ -108,7 +188,7 @@ fn is_in_front(part: &Solid, eyes: Point, bots: &[Point], is_near: bool) -> bool
         let near = body.way(eyes, way.unit());
         near.is_some_and(|near| near < way.length())
     };
-    let (sin, cos) = KOVAAKS.map_read.prop_angle.to_radians().sin_cos();
+    let (sin, cos) = KOVAAKS.map_read.prop_angle.to_radians().sine_cosine();
     let mut turned = bots.iter().flat_map(|bot| {
         let way = *bot - eyes;
         [sin, -sin].map(|sin| {
@@ -132,7 +212,107 @@ fn bot_places(groups: &[SpawnGroup]) -> Vec<Point> {
     places.collect()
 }
 
+/// Returns the scale of a map that is read. With a scale of 0, everything in it is in one point already (docs/porting-followup.md, C-107).
+fn scale(top: &Settings) -> f64 {
+    let scale = top.number("MapScale").unwrap_or(1.0);
+    if scale == 0.0 { 1.0 } else { scale }
+}
+
 impl Layout {
+    /// Notes how low a brush reaches whose blocks were added after the first ones. The game does not look for its lowest corner, but for that of
+    /// the box around its shape, which is turned like the brush (0x141110030 and 0x1409cc7b0).
+    pub(crate) fn sink(&mut self, first: usize) {
+        let Some(block) = self.solids.get(first) else {
+            return;
+        };
+        let blocks = (first..self.solids.len()).map(|index| self.real(index));
+        let corners: Vec<_> = blocks.flat_map(Solid::bodies).flatten().collect();
+        let ends = block.rotation.axes().map(|axis| {
+            let heights = corners.iter().map(|corner| corner.dot(axis) * axis.z);
+            heights.fold(f64::INFINITY, f64::min)
+        });
+        self.lowest = Some(ends.iter().sum())
+            .into_iter()
+            .chain(self.lowest)
+            .reduce(f64::min);
+    }
+
+    /// Adds a zone that does something.
+    pub(crate) fn add_zone(&mut self, zone: Zone) {
+        self.add_object(zone.clone(), zone.size * KOVAAKS.file_json.length.recip());
+        self.zones.push(zone);
+    }
+
+    /// Adds a zone that maybe does nothing, and notes how much of the map comes before it.
+    pub(crate) fn add_object(&mut self, zone: Zone, scale: Point) {
+        self.scales.push(scale);
+        self.objects.push(zone);
+        self.places_before
+            .push(self.solids.len() + self.extras.len());
+    }
+
+    /// Returns the place of a solid among everything that stops something.
+    pub(crate) fn place(&self, solid: usize) -> usize {
+        solid
+            + self
+                .extras
+                .iter()
+                .take_while(|before| **before <= solid)
+                .count()
+    }
+
+    /// Adds the parts of something that only stops looks.
+    pub(crate) fn add_veil(&mut self, parts: Vec<Solid>) {
+        let place = self.take_place();
+        self.veils.push((place, parts));
+    }
+
+    /// Returns the next place there for something without a solid.
+    pub(crate) fn take_place(&mut self) -> usize {
+        let place = self.solids.len() + self.extras.len();
+        self.extras.push(self.solids.len());
+        place
+    }
+
+    /// Notes what is behind the sides of all solids that were added after the first ones.
+    pub(crate) fn fill(&mut self, first: usize, filling: Filling) {
+        self.fillings.push((first..self.solids.len(), filling));
+    }
+
+    /// Notes the flat sides that somebody meets instead of all solids that were added after the first ones.
+    pub(crate) fn cover(&mut self, first: usize, sides: Vec<Side>) {
+        self.shells.push((first..self.solids.len(), sides));
+    }
+
+    /// Tells whether somebody meets flat sides instead of a solid.
+    pub(crate) fn is_covered(&self, index: usize) -> bool {
+        self.shells
+            .iter()
+            .any(|(solids, _)| solids.contains(&index))
+    }
+
+    /// Returns a solid as thick as it is in the game.
+    pub(crate) fn real(&self, index: usize) -> &Solid {
+        self.thin.get(&index).unwrap_or(&self.solids[index])
+    }
+
+    /// Returns the first solid of the mesh to which a solid belongs, and what is behind the sides of that.
+    pub(crate) fn mesh(&self, index: usize) -> (usize, Filling) {
+        let mut fillings = self.fillings.iter();
+        let own = fillings.find(|(solids, _)| solids.contains(&index));
+        own.map_or((index, Filling::Full), |(solids, filling)| {
+            (solids.start, *filling)
+        })
+    }
+
+    /// Returns how long the mesh of a solid is along each of its axes, in any unit.
+    pub(crate) fn lengths(&self, index: usize) -> Point {
+        self.lengths
+            .get(&index)
+            .copied()
+            .unwrap_or(Point::new(1.0, 1.0, 1.0))
+    }
+
     /// Notes that an object is left out.
     pub(crate) fn leave_out(&mut self, name: &str, reason: &'static str) {
         *self.left_out.entry((shorten(name), reason)).or_default() += 1;
@@ -154,29 +334,29 @@ impl Layout {
         report.expect(vec![MAP_DATA.to_owned()]);
     }
 
-    /// Returns the path of each spawn group of a scenario with these bots, in the order of the groups,
-    /// if the group has a single place with a path.
+    /// Returns the paths of all places of each spawn group of a scenario with these bots, in the order of the groups.
     pub(crate) fn paths(
         &self,
         top: &Settings,
         profiles: &Profiles,
         bots: &Bots,
-    ) -> Vec<Option<Path>> {
-        let scale = top.number("MapScale").unwrap_or(1.0);
+    ) -> Vec<Vec<Option<Path>>> {
+        let scale = scale(top);
         let (rules, _) = self.rules(top, profiles, bots);
-        let paths = rules.iter().map(|(rule, _)| match rule.places[..] {
-            [index] => self.places[index].path.clone().map(|path| Path {
-                points: path.points.iter().map(|point| *point * scale).collect(),
-                ..path
-            }),
-            _ => None,
-        });
+        let scaled = |path: Path| Path {
+            points: path.points.iter().map(|point| *point * scale).collect(),
+            ..path
+        };
+        let path = |index: &usize| self.places[*index].path.clone().map(scaled);
+        let paths = rules
+            .iter()
+            .map(|(rule, _)| rule.places.iter().map(path).collect());
         paths.collect()
     }
 
     /// Builds the map of a scenario with these bots.
     pub(crate) fn convert(&self, top: &Settings, profiles: &Profiles, bots: &Bots) -> Sourced<Map> {
-        let scale = top.number("MapScale").unwrap_or(1.0);
+        let scale = scale(top);
         let (rules, is_complete) = self.rules(top, profiles, bots);
         let groups = rules.into_iter().map(|(rule, bots)| SpawnGroup {
             areas: self.areas(&rule, scale),
@@ -198,6 +378,7 @@ impl Layout {
             player_spawns,
             zones: self.zones.iter().map(|it| scaled_zone(it, scale)).collect(),
             looks: self.looks.iter().map(|it| scaled_look(it, scale)).collect(),
+            exits: Vec::new(),
         };
         let mut map = top.sourced(map, &["MapScale", "PlayerTeam", "BotTeams"]);
         map.sources.insert(0, MAP_DATA.to_owned());
@@ -312,6 +493,7 @@ impl Layout {
                 position: area.position * scale + rule.step.to_body(),
                 size: area.size * scale + step.size_along(area.turn),
                 spread: step.size,
+                step: rule.step.to_body(),
                 ..area
             }
         });
@@ -328,7 +510,7 @@ impl Place {
 }
 
 /// Returns a solid with its place and size multiplied.
-fn scaled(solid: &Solid, scale: f64) -> Solid {
+pub(crate) fn scaled(solid: &Solid, scale: f64) -> Solid {
     Solid {
         position: solid.position * scale,
         size: solid.size * scale,
@@ -353,7 +535,7 @@ fn scaled_look(look: &Look, scale: f64) -> Look {
 }
 
 /// Returns a zone with all its places and its size multiplied.
-fn scaled_zone(zone: &Zone, scale: f64) -> Zone {
+pub(crate) fn scaled_zone(zone: &Zone, scale: f64) -> Zone {
     Zone {
         position: zone.position * scale,
         size: zone.size * scale,

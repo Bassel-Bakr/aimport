@@ -39,15 +39,15 @@ impl Pieces<'_> {
             return Err(MOVES);
         }
         let meshes = old_meshes();
-        let unplaced = self.unplaced;
+        let ground = (self.unplaced, self.scale);
         let all = std::mem::take(&mut self.all).into_iter();
         self.all = all
-            .flat_map(|piece| updated(piece, &meshes, unplaced))
+            .flat_map(|piece| updated(piece, &meshes, ground))
             .collect();
         for list in [&mut self.old, &mut self.models] {
             let old = std::mem::take(list).into_iter();
-            let new = old
-                .flat_map(|(by, piece)| updated(piece, &meshes, unplaced).map(move |it| (by, it)));
+            let new =
+                old.flat_map(|(by, piece)| updated(piece, &meshes, ground).map(move |it| (by, it)));
             *list = new.collect();
         }
         let [start, end] = frame();
@@ -71,12 +71,16 @@ fn moves(text: &str) -> bool {
     }
 }
 
-/// Returns the objects that a block of an old map becomes.
-fn updated(piece: Piece, meshes: &[Mesh], unplaced: Point) -> impl Iterator<Item = Piece> {
+/// Returns the objects that a block of an old map becomes, which has this place for objects without one, and this scale.
+fn updated(
+    piece: Piece,
+    meshes: &[Mesh],
+    (unplaced, scale): (Point, f64),
+) -> impl Iterator<Item = Piece> {
     let texts = match reflex::block(&piece.text) {
         Some(Block::Brush(brush)) => {
             let solids = brush.solids().into_iter().flatten();
-            let brushes = solids.flat_map(|solid| brushes(&boxed(solid), meshes, old_side));
+            let brushes = solids.flat_map(|solid| brushes(&boxed(solid), meshes, old_side, scale));
             brushes.map(|brush| object_text(&brush)).collect()
         }
         Some(Block::Entity(entity)) => object(&entity, unplaced).into_iter().collect(),
@@ -89,13 +93,21 @@ fn updated(piece: Piece, meshes: &[Mesh], unplaced: Point) -> impl Iterator<Item
     })
 }
 
-/// Returns the solid as a box if its corners are those of one.
-fn boxed(solid: Solid) -> Solid {
-    let is_box = match &solid.shape {
+/// Tells whether the corners of a shape are those of its box.
+fn is_cube(shape: &Shape) -> bool {
+    match shape {
         Shape::Convex(corners) => corners.len() == CORNERS && ends().all(|end| is_in(end, corners)),
         _ => false,
+    }
+}
+
+/// Returns the solid as a box if its corners are those of one.
+fn boxed(solid: Solid) -> Solid {
+    let shape = if is_cube(&solid.shape) {
+        Shape::Box
+    } else {
+        solid.shape
     };
-    let shape = if is_box { Shape::Box } else { solid.shape };
     Solid { shape, ..solid }
 }
 
@@ -118,7 +130,7 @@ fn is_in(point: Point, corners: &[Point]) -> bool {
 fn object(entity: &Entity, unplaced: Point) -> Option<String> {
     let place = Spawn {
         position: entity.place(unplaced),
-        rotation: Rotation::from_degrees(0.0, 0.0, entity.yaw),
+        rotation: Rotation::from_degrees(0.0, entity.pitch, entity.yaw),
     };
     match entity.kind.as_str() {
         MARKER => {

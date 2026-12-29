@@ -32,20 +32,31 @@ use support::settings::{MissingKey, Settings};
 /// Reads a scenario into the neutral scenario, and reports the settings and sections that
 /// the neutral scenario has no place for.
 pub(crate) fn read(document: &Document, file_name: &str) -> Result<(Scenario, Report), MissingKey> {
+    let (scenario, report, missing) = look(document, file_name);
+    missing.map_or(Ok((scenario, report)), Err)
+}
+
+/// Reads a scenario even if it lacks something that every conversion needs, and tells what that is. The game plays such a scenario too
+/// (docs/porting-followup.md, C-107).
+pub(crate) fn look(document: &Document, file_name: &str) -> (Scenario, Report, Option<MissingKey>) {
     let top = header::read(document);
-    let scale = top.number("MapScale").unwrap_or(1.0);
-    let layout = map::read(&document.map, scale, top.text("GameVersion"));
+    let version = top.text("GameVersion");
+    let layout = match top.number("MapScale").unwrap_or(1.0) {
+        0.0 => map::read_collapsed(&document.map, version),
+        scale => map::read(&document.map, scale, version),
+    };
     let others = absent::leave_out(document, &layout);
     let document = others.as_ref().unwrap_or(document);
     let profiles = Profiles::new(&document.sections);
     let top = header::read(document);
-    let mut scenario = scenario(&profiles, &top, file_name)?;
+    let (mut scenario, missing) = scenario(&profiles, &top, file_name);
     if others.is_some() {
         scenario.bots = scenario.bots.caveat(absent::ABSENT);
     }
     let map = layout.convert(&top, &profiles, &scenario.bots.value);
     let paths = layout.paths(&top, &profiles, &scenario.bots.value);
     scenario.geometry = Some(map);
+    let lost = paths::lost(&profiles, &paths, &scenario);
     paths::follow(&profiles, &paths, &mut scenario);
     flights::add(&profiles, &mut scenario);
     strikes::add(&profiles, &mut scenario);
@@ -58,24 +69,45 @@ pub(crate) fn read(document: &Document, file_name: &str) -> Result<(Scenario, Re
     top.account_for_all(&mut report);
     leftovers::report(&profiles, &scenario, &mut report);
     layout.account_for_all(&mut report);
-    Ok((scenario, report))
+    if lost > 0 {
+        let source = format!("[Map Data] {lost} x SpawnPoint with a Path");
+        report.add(&[source], None, &[paths::SEVERAL]);
+    }
+    (scenario, report, missing)
 }
 
-/// Reads the settings that the neutral scenario has.
-fn scenario(profiles: &Profiles, top: &Settings, file_name: &str) -> Result<Scenario, MissingKey> {
+/// Reads the settings that the neutral scenario has, and tells what is missing for a conversion.
+fn scenario(
+    profiles: &Profiles,
+    top: &Settings,
+    file_name: &str,
+) -> (Scenario, Option<MissingKey>) {
     let found = Some(top.text("Name")).filter(|name| !name.is_empty());
     let run = sessions::read(top);
     let forgives = hits::forgives_misses(profiles, top);
-    Ok(Scenario {
+    let mut missing = None;
+    let scenario = Scenario {
         name: top.sourced(found.unwrap_or(file_name).to_owned(), &["Name"]),
         points: scores::points(top, hits::hit_damage(profiles, top)),
         losses: scores::losses(top, forgives),
         multipliers: scores::multipliers(top, forgives),
-        character: name(top, "PlayerProfile", &[])?,
+        character: or_empty(name(top, "PlayerProfile", &[]), &mut missing),
         player: Some(player::read(profiles, top)),
-        map: name(top, "MapName", &["json", "map"])?,
-        bots: bots::read(profiles, top)?,
+        map: or_empty(name(top, "MapName", &["json", "map"]), &mut missing),
+        bots: or_empty(bots::read(profiles, top), &mut missing),
         ..run
+    };
+    (scenario, missing)
+}
+
+/// Returns a value, or an empty one with a note of its setting, if no other one is missing already.
+fn or_empty<T: Default>(
+    found: Result<Sourced<T>, MissingKey>,
+    missing: &mut Option<MissingKey>,
+) -> Sourced<T> {
+    found.unwrap_or_else(|key| {
+        missing.get_or_insert(key);
+        Sourced::unsourced(T::default())
     })
 }
 

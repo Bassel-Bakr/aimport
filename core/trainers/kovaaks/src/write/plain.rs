@@ -81,6 +81,7 @@ fn plain_bot(name: &str) -> Bot {
             KOVAAKS.write_plain.plain_time,
             KOVAAKS.write_plain.plain_time,
         ),
+        hidden: 0.0,
         group: None,
         free_radius: 0.0,
         free_box: None,

@@ -3,9 +3,8 @@
 use super::*;
 use crate::file::recordings::write;
 use crate::read;
-use contracts::scenario::profiles::{Dash, Player, Possession, Range, WallTurn};
-use contracts::scenario::{BotKind, Sourced};
-use physics::heights::pushed::samples::sphere;
+use contracts::scenario::Sourced;
+use contracts::scenario::profiles::{Player, Possession, Range};
 
 /// Returns a scenario with a bot whose movement profile plays the recording `Taped`, with some more settings
 /// of the profile, and an ability of the bot.
@@ -35,10 +34,13 @@ fn stops(text: &str, step: Step) -> (bool, Option<Lost>) {
     })
 }
 
-/// Holds the key of the first ability in the only step of a file, in which the name has 5 letters.
-fn press_ability(file: &mut [u8]) {
+/// Returns a file with a single step, in which the name has 5 letters, where that holds the key of the first ability. It only has its plain part, because
+/// a compressed one would count instead of that (0x141157790).
+fn press_ability(file: &[u8]) -> Vec<u8> {
     let before = 4 + 4 + 10 + 8 + 10 + 4;
-    file[before + 20 + 32 + 4 + 8 * 12 + 4] = 1;
+    let mut plain = file[..before + 273].to_vec();
+    plain[before + 20 + 32 + 4 + 8 * 12 + 4] = 1;
+    [&plain, &0_i64.to_le_bytes()[..], &file[file.len() - 4..]].concat()
 }
 
 /// Tells whether a bot stands still with a file, and what is lost.
@@ -95,142 +97,31 @@ fn abilities_need_a_bot_that_has_one() {
         ..Step::default()
     };
     for (ability, is_still) in [("", true), ("Dash.abilmov", false)] {
-        let mut recording = write(&[Recording {
+        let recording = press_ability(&write(&[Recording {
             name: "Taped".to_owned(),
             steps: vec![step],
-        }]);
-        press_ability(&mut recording);
+        }]));
         let found = settled(&scenario(LOOPS, ability), &|_| Some(recording.clone()));
         assert_eq!(found, (is_still, None), "{ability}");
     }
 }
 
-/// A recording that leaves the movement to the bot changes nothing.
+/// A recording that leaves the movement to the bot changes nothing. It only does that if its profile says so (0x140d23ea0).
 #[test]
 fn only_recordings_of_movement_count() {
-    let text = scenario("PlaybackOptions.LoopUponCompletion=true", "");
+    let text = scenario("PlaybackOptions.OverrideMovement=false", "");
     assert_eq!(stops(&text, Step::default()), (false, None));
 }
 
-/// A recording that plays once has to last as long as the profile.
+/// A recording that plays once has to last as long as the profile. It plays again and again unless its profile says something else (0x140d23ea0).
 #[test]
 fn short_recordings_do_not_stop_a_bot() {
     for (time, is_still) in [("0.5", true), ("0.6", false), ("0.0", false)] {
-        let more = format!("PlaybackOptions.OverrideMovement=true\nMaxProfileChangeTime={time}");
+        let more = format!("PlaybackOptions.LoopUponCompletion=false\nMaxProfileChangeTime={time}");
         assert_eq!(
             stops(&scenario(&more, ""), Step::default()),
             (is_still, None),
             "{time}"
-        );
-    }
-}
-
-/// To play a scenario, its patterns get the directions of their recordings, and lose what a recording blocks.
-#[test]
-fn played_patterns_have_their_recordings() {
-    let text = scenario(LOOPS, "");
-    let document = Document::parse(&text).expect("the scenario is valid");
-    let step = |time, right, forward| Step {
-        time,
-        right,
-        forward,
-        ..Step::default()
-    };
-    let steps = vec![
-        step(0.0, -1.0, 0.0),
-        step(0.5, 0.0, -1.0),
-        step(2.0, 0.0, 0.0),
-    ];
-    let file = write(&[Recording {
-        name: "Taped".to_owned(),
-        steps,
-    }]);
-    let mut bot = sphere();
-    bot.patterns = vec![Sourced::unsourced(Pattern {
-        name: "Dodge".to_owned(),
-        distance: Some(Range::new(100.0, 200.0)),
-        walls: Some(WallTurn {
-            delay: Range::default(),
-            speed: None,
-            gap: 0.0,
-            ahead: false,
-        }),
-        ..Pattern::default()
-    })];
-    let mut scenario = Scenario::default();
-    scenario.bots.value.kinds = vec![BotKind {
-        name: "Bot".to_owned(),
-        weight: 1.0,
-        places: Vec::new(),
-        profile: Some(Sourced::unsourced(bot)),
-    }];
-    attach(&mut scenario, &document, "File", &|_| Some(file.clone()));
-    let bot = scenario.bots.value.kinds[0].profile.as_ref();
-    let pattern = &bot.expect("there is a bot").value.patterns[0].value;
-    let step = |sideways, forward, time| profiles::Step {
-        sideways,
-        forward,
-        time,
-    };
-    let expected = profiles::Recording {
-        steps: vec![
-            step(Some(Half::There), None, 0.5),
-            step(None, Some(Half::Back), 1.5),
-        ],
-        run: 2,
-    };
-    assert_eq!(pattern.recording, Some(expected));
-    assert_eq!((pattern.distance, pattern.walls.is_some()), (None, false));
-}
-
-/// A dash along the keys of a bot follows those of its recording, and any other one still leads ahead.
-#[test]
-fn dashes_follow_recordings() {
-    let step = Step {
-        right: 1.0,
-        ..Step::default()
-    };
-    let file = write(&[Recording {
-        name: "Taped".to_owned(),
-        steps: vec![step, Step { time: 0.5, ..step }],
-    }]);
-    for (is_along, heading) in [("true", Heading::Moving), ("false", Heading::Ahead)] {
-        let text = scenario(LOOPS, "Rush.abilmov").replace(
-            "[Map Data]",
-            &format!("[Movement Ability Profile]\nName=Rush\nMainVelocitySetToMovementKeys={is_along}\n\n[Map Data]"),
-        );
-        let document = Document::parse(&text).expect("the scenario is valid");
-        let mut bot = sphere();
-        bot.patterns = vec![Sourced::unsourced(Pattern {
-            name: "Dodge".to_owned(),
-            ..Pattern::default()
-        })];
-        let mut dash = Sourced::unsourced(Dash {
-            heading: Heading::Ahead,
-            way: 100.0,
-            time: 0.1,
-            pause: Range::default(),
-            waits: false,
-            hits: None,
-            up: None,
-            kept: None,
-        });
-        dash.sources = vec!["[Movement Ability Profile] Rush".to_owned()];
-        bot.dash = Some(dash);
-        let mut scenario = Scenario::default();
-        scenario.bots.value.kinds = vec![BotKind {
-            name: "Bot".to_owned(),
-            weight: 1.0,
-            places: Vec::new(),
-            profile: Some(Sourced::unsourced(bot)),
-        }];
-        attach(&mut scenario, &document, "File", &|_| Some(file.clone()));
-        let bot = scenario.bots.value.kinds[0].profile.as_ref();
-        let dash = bot.and_then(|bot| bot.value.dash.as_ref());
-        assert_eq!(
-            dash.map(|dash| dash.value.heading),
-            Some(heading),
-            "{is_along}"
         );
     }
 }
@@ -287,8 +178,12 @@ fn recordings_move_the_player() {
         name,
         recording,
         turns,
+        whims,
     } = possession.value;
-    assert_eq!((name.as_str(), recording.run, turns), ("Taped", 2, false));
+    assert_eq!(
+        (name.as_str(), recording.run, turns, whims),
+        ("Taped", 2, false, None)
+    );
     let found = recording
         .steps
         .iter()

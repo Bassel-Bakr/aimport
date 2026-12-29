@@ -4,6 +4,7 @@
 mod tests;
 
 use crate::KOVAAKS;
+use geometry::maths::Maths;
 use std::collections::BTreeMap;
 
 use crate::file::json::{placement, property};
@@ -42,7 +43,7 @@ pub(crate) fn dimmed(part: u8) -> u8 {
     let light = if part <= 0.04045 {
         part / 12.92
     } else {
-        ((part + 0.055) / 1.055).powf(2.4)
+        ((part + 0.055) / 1.055).power(2.4)
     };
     (light * 255.0).round() as u8
 }
@@ -53,7 +54,7 @@ fn lit(light: u8) -> u8 {
     let part = if light <= 0.003_130_8 {
         light * 12.92
     } else {
-        1.055 * light.powf(1.0 / 2.4) - 0.055
+        1.055 * light.power(1.0 / 2.4) - 0.055
     };
     (part * 255.0).round() as u8
 }

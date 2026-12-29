@@ -46,16 +46,16 @@ fn hit_pause(profile: &Settings) -> f64 {
     }
 }
 
-/// Reads the main hitbox. A ball ignores its height.
+/// Reads the main hitbox. A ball ignores its height. No size is below 0 (0x142b26770).
 pub(crate) fn hitbox(profile: &Settings) -> Hitbox {
     let number = |key| profile.number(key).unwrap_or_default();
-    let radius = number("MainBBRadius");
+    let radius = number("MainBBRadius").max(0.0);
     let shape = match profile.text("MainBBType") {
         "Spheroid" => Shape::Sphere,
         "Cuboid" => Shape::Box,
         _ => Shape::Cylinder,
     };
-    let given_height = number("MainBBHeight");
+    let given_height = number("MainBBHeight").max(0.0);
     let height = if shape == Shape::Sphere {
         radius * 2.0
     } else {

@@ -4,10 +4,11 @@
 mod tests;
 
 use crate::KOVAAKS;
-use std::io::Write;
+use std::io::{Read, Write};
 
 use contracts::problem::{Location, Problem};
 use flate2::Compression;
+use flate2::read::ZlibDecoder;
 use flate2::write::ZlibEncoder;
 
 /// Extension of a file with recordings.
@@ -25,6 +26,9 @@ const RECORDING: u32 = 0x54be_a945;
 /// Version of a recording.
 const VERSION: i32 = 1;
 
+/// Mark at the start of the recordings behind the text of a wrapped scenario.
+const BEHIND_TEXT: u32 = 0x4a28_160e;
+
 /// Mark at the start of a compressed part.
 const PACKED: u64 = 0x9e2a_83c1;
 
@@ -37,14 +41,17 @@ const WEAPONS: i32 = 8;
 /// Number of abilities that have keys in a step.
 const ABILITIES: i32 = 4;
 
+/// Number of keys that a step has for the weapon in the hands.
+const TOOLS: usize = 4;
+
+/// Number of keys that a step has for weapons and abilities.
+pub(crate) const GRIPS: usize = TOOLS + (WEAPONS + ABILITIES) as usize;
+
 /// Bytes of the four keys that a step has for all weapons, and for movement.
 const KEYS: usize = 4 * KEY;
 
 /// Bytes of a key: whether it is held, and how often it was pressed.
 const KEY: usize = 8;
-
-/// Bytes of a key that also has the number of its slot.
-const SLOT: usize = 12;
 
 /// Way of moving of somebody on the ground.
 const ON_GROUND: u8 = 1;
@@ -76,36 +83,79 @@ pub(crate) struct Step {
     pub(crate) crouches: bool,
     /// Whether the key for an ability is held or pressed. New files never have that.
     pub(crate) acts: bool,
+    /// Whether the keys for weapons and abilities are held, and how often they were pressed since the last step: four for the weapon in the
+    /// hands, then one for each weapon and one for each ability. New files never have any of that.
+    pub(crate) grips: [(bool, i32); GRIPS],
     /// Where the middle of the body is in the map.
     pub(crate) place: [f32; 3],
     /// How fast it moves there.
     pub(crate) speed: [f32; 3],
+    /// Where it looks: up, to the right of the x axis, and the tilt, in degrees.
+    pub(crate) view: [f32; 3],
+    /// How often the keys for crouching and for jumping were pressed since the last step. New files never have that.
+    pub(crate) presses: [i32; 2],
+    /// The way of moving by its number in the engine. New files always have the one that fits the speed.
+    pub(crate) mode: u8,
 }
 
-/// Reads all recordings of a file. The compressed part has the same ones again, so only its frame is checked.
+/// Reads all recordings of a file. If it has them compressed too, those count, and what is behind the end has no effect (0x141157790).
 pub(crate) fn read(file: &[u8]) -> Result<Vec<Recording>, Problem> {
     let mut reader = Reader { file, at: 0 };
     reader.expect(START.to_le_bytes(), "this is no file with recordings")?;
-    let count = reader.count()?;
-    let recordings = (0..count).map(|_| {
-        reader.text()?;
-        recording(&mut reader)
-    });
-    let recordings = recordings.collect::<Result<_, _>>()?;
-    if reader.long()? != 0 {
-        skip_packed(&mut reader)?;
+    let mut recordings = named(&mut reader)?;
+    if reader.long()? > 0 {
+        let plain = unpacked(&mut reader)?;
+        recordings = named(&mut Reader {
+            file: &plain,
+            at: 0,
+        })?;
     }
     reader.expect(END.to_le_bytes(), "the mark at the end is missing")?;
-    if reader.at < file.len() {
-        return Err(reader.problem("there is something after the end"));
-    }
     Ok(recordings)
 }
 
-/// Reads a recording.
+/// Reads the recordings behind the text of a wrapped scenario. The game plays the scenario without any if they are damaged (0x141156760).
+pub(crate) fn behind_text(rest: &[u8]) -> Vec<Recording> {
+    let mut reader = Reader { file: rest, at: 0 };
+    let mut read = || {
+        reader.expect(BEHIND_TEXT.to_le_bytes(), "the recordings have no mark")?;
+        if reader.long()? <= 0 {
+            return Ok(Vec::new());
+        }
+        let plain = unpacked(&mut reader)?;
+        named(&mut Reader {
+            file: &plain,
+            at: 0,
+        })
+    };
+    read().unwrap_or_else(|_: Problem| Vec::new())
+}
+
+/// Reads a list of recordings, each with the name by which profiles find it in any case. Of several with the same name, the last one counts
+/// (0x141156bf0 and 0x140964dc0).
+fn named(reader: &mut Reader) -> Result<Vec<Recording>, Problem> {
+    let mut all: Vec<Recording> = Vec::new();
+    for _ in 0..reader.count()? {
+        let name = reader.text()?;
+        let found = Recording {
+            name,
+            ..recording(reader)?
+        };
+        match all
+            .iter_mut()
+            .find(|it| it.name.eq_ignore_ascii_case(&found.name))
+        {
+            Some(known) => *known = found,
+            None => all.push(found),
+        }
+    }
+    Ok(all)
+}
+
+/// Reads a recording. The game does not look at its version (0x140d09960).
 fn recording(reader: &mut Reader) -> Result<Recording, Problem> {
     reader.expect(RECORDING.to_le_bytes(), "a recording has no mark")?;
-    reader.expect(VERSION.to_le_bytes(), "a recording has an unknown version")?;
+    reader.take(size_of_val(&VERSION))?;
     let name = reader.text()?;
     let count = reader.count()?;
     let steps = (0..count).map(|_| step(reader));
@@ -115,23 +165,23 @@ fn recording(reader: &mut Reader) -> Result<Recording, Problem> {
     })
 }
 
-/// Reads a step, without its view and the keys for weapons.
+/// Reads a step.
 fn step(reader: &mut Reader) -> Result<Step, Problem> {
     let time = reader.float()?;
     reader.take(2 * size_of::<f32>())?;
     let [forward, right] = [reader.float()?, reader.float()?];
-    reader.take(KEYS)?;
-    let weapons = reader.count()?;
-    reader.take(weapons.saturating_mul(SLOT))?;
-    let abilities = reader.count()?;
-    let (abilities, _) = reader
-        .take(abilities.saturating_mul(SLOT))?
-        .as_chunks::<SLOT>();
-    let acts = abilities.iter().any(|slot| slot[..KEY] != [0; KEY]);
-    let [jumps, crouches] = [reader.key()?, reader.key()?];
+    let mut grips = [(false, 0); GRIPS];
+    let (tools, slots) = grips.split_at_mut(TOOLS);
+    let (weapons, abilities) = slots.split_at_mut(WEAPONS as usize);
+    for tool in tools {
+        *tool = reader.key()?;
+    }
+    reader.slots(weapons)?;
+    let acts = reader.slots(abilities)?;
+    let [(crouches, crouched), (jumps, jumped)] = [reader.key()?, reader.key()?];
     reader.take(KEYS - 2 * KEY)?;
-    let [place, _, speed] = [reader.floats()?, reader.floats()?, reader.floats()?];
-    reader.take(size_of::<u8>())?;
+    let [place, view, speed] = [reader.floats()?, reader.floats()?, reader.floats()?];
+    let [mode] = reader.array()?;
     Ok(Step {
         time,
         forward,
@@ -139,19 +189,34 @@ fn step(reader: &mut Reader) -> Result<Step, Problem> {
         jumps,
         crouches,
         acts,
+        grips,
         place,
         speed,
+        view,
+        presses: [crouched, jumped],
+        mode,
     })
 }
 
-/// Skips the compressed part.
-fn skip_packed(reader: &mut Reader) -> Result<(), Problem> {
+/// Returns the plain bytes of the compressed part.
+fn unpacked(reader: &mut Reader) -> Result<Vec<u8>, Problem> {
     reader.expect(PACKED.to_le_bytes(), "the compressed part has no mark")?;
     let chunk = reader.size()?.max(1);
-    let [packed, plain] = [reader.size()?, reader.size()?];
-    let sizes = 2 * size_of::<i64>();
-    reader.take(plain.div_ceil(chunk).saturating_mul(sizes))?;
-    reader.take(packed).map(|_| ())
+    let [_, plain] = [reader.size()?, reader.size()?];
+    let mut chunks = Vec::new();
+    for _ in 0..plain.div_ceil(chunk) {
+        chunks.push([reader.size()?, reader.size()?]);
+    }
+    let mut all = Vec::new();
+    for [packed, plain] in chunks {
+        let problem = reader.problem("a compressed part is damaged");
+        let bytes = ZlibDecoder::new(reader.take(packed)?);
+        let count = bytes.take(plain as u64).read_to_end(&mut all);
+        if !count.is_ok_and(|count| count == plain) {
+            return Err(problem);
+        }
+    }
+    Ok(all)
 }
 
 /// Reads a file that has a single recording, like those of the player.
@@ -194,7 +259,7 @@ fn step_bytes(step: &Step) -> Vec<u8> {
         bytes.extend(slots.to_le_bytes());
         bytes.extend((0..slots).flat_map(|slot| [0, 0, slot].map(i32::to_le_bytes).concat()));
     }
-    let keys = [step.jumps, step.crouches, false, false];
+    let keys = [step.crouches, step.jumps, false, false];
     let keys = keys.map(|is_held| [i32::from(is_held), 0].map(i32::to_le_bytes).concat());
     bytes.extend(keys.concat());
     let places = [step.place, [0.0; 3], step.speed].concat();
@@ -316,10 +381,27 @@ impl<'a> Reader<'a> {
         usize::try_from(self.long()?).map_err(|_| problem)
     }
 
-    /// Reads whether a key is held.
-    fn key(&mut self) -> Result<bool, Problem> {
-        let [held, _] = [self.array()?, self.array()?].map(i32::from_le_bytes);
-        Ok(held != 0)
+    /// Reads whether a key is held, and how often it was pressed.
+    fn key(&mut self) -> Result<(bool, i32), Problem> {
+        let [held, presses] = [self.array()?, self.array()?].map(i32::from_le_bytes);
+        Ok((held != 0, presses))
+    }
+
+    /// Reads the keys of all slots that a step has, and tells whether one of them is held or was pressed.
+    fn slots(&mut self, all: &mut [(bool, i32)]) -> Result<bool, Problem> {
+        let mut acts = false;
+        for _ in 0..self.count()? {
+            let key = self.key()?;
+            let slot = self.array().map(i32::from_le_bytes)?;
+            acts |= key != (false, 0);
+            let known = usize::try_from(slot)
+                .ok()
+                .and_then(|slot| all.get_mut(slot));
+            if let Some(known) = known {
+                *known = key;
+            }
+        }
+        Ok(acts)
     }
 
     /// Reads a text without the 0 at its end.

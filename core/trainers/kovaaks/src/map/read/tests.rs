@@ -33,7 +33,10 @@ fn point(location: &str, yaw: i32, team: i32, characters: &str) -> String {
 
 /// Reads the test scenario with some objects in its map.
 fn read(objects: &[String]) -> Scenario {
-    let file = format!("{SCENARIO}{{\"objects\":[{}]}}", objects.join(","));
+    let file = format!(
+        "{SCENARIO}{{\"version\":\"1.0.0\",\"objects\":[{}]}}",
+        objects.join(",")
+    );
     let (scenario, _) = Kovaaks
         .read(file.as_bytes(), "Test", &find_nothing)
         .expect("the test scenario is valid");
@@ -90,7 +93,8 @@ fn props_near_the_player_are_kept_beside_the_bots() {
     let count_prop = |name: &str, location: &str, scale: &str| {
         let prop = format!(
             r#"{{"type":"prop","name":"{name}","location":"{location}",
-                "rotation":"0.0, 0.0, 0.0","scale":"{scale}"}}"#
+                "rotation":"0.0, 0.0, 0.0","scale":"{scale}",
+                "properties":[{{"name":"EnableCollision","value":false}}]}}"#
         );
         let player = point("0.0, 0.0, 0.0", 0, 1, "");
         let bot = point("1000.0, 0.0, 0.0", 0, 2, "");
@@ -141,7 +145,7 @@ fn bodies_are_above_their_points() {
         let file = format!(
             "PlayerProfile=Me\nMapName=m.json\nMapScale=2\nAddedBots=a.bot\nPlayerTeam=1\n\
              BotTeams=2\n[Bot Profile]\nName=a\nCharacterProfile=Me\n\
-             [Character Profile]\nName=Me\nMainBBHasHead=false\n{body}{camera}[Map Data]\n{{\"objects\":[{}]}}",
+             [Character Profile]\nName=Me\nMainBBHasHead=false\n{body}{camera}[Map Data]\n{{\"version\":\"1.0.0\",\"objects\":[{}]}}",
             points.join(",")
         );
         let scenario = Kovaaks.read(file.as_bytes(), "Test", &find_nothing);
@@ -204,7 +208,7 @@ fn turned_points_do_not_turn_the_distance() {
         let file = format!(
             "PlayerProfile=Me\nMapName=m.json\nAddedBots=a.bot\n[Bot Profile]\nName=a\n\
              CharacterProfile=Me\n[Character Profile]\nName=Me\nMainBBHeight={height}\n\
-             MainBBHasHead=false\n{offset}\n[Map Data]\n{{\"objects\":[{object}]}}"
+             MainBBHasHead=false\n{offset}\n[Map Data]\n{{\"version\":\"1.0.0\",\"objects\":[{object}]}}"
         );
         let scenario = Kovaaks.read(file.as_bytes(), "Test", &find_nothing);
         let (scenario, _) = scenario.expect("the test scenario is valid");
@@ -259,7 +263,7 @@ fn volumes_put_bodies_where_the_game_does() {
         });
         let layout = maps::read_json(
             &format!(
-                r#"{{"objects":[{{"type":"gameObject","name":"SpawnVolume","location":"{location}",
+                r#"{{"version":"1.0.0","objects":[{{"type":"gameObject","name":"SpawnVolume","location":"{location}",
                 "rotation":"{roll}, {pitch}, {yaw}","scale":"{scale}"}}]}}"#
             ),
             1.0,
@@ -311,7 +315,7 @@ fn offset(row: &Row) -> String {
 #[test]
 fn volumes_start_at_a_corner() {
     let layout = maps::read_json(
-        r#"{"objects":[{"type":"gameObject","name":"SpawnVolume","location":"100.0, 200.0, 300.0",
+        r#"{"version":"1.0.0","objects":[{"type":"gameObject","name":"SpawnVolume","location":"100.0, 200.0, 300.0",
         "rotation":"0.0, 0.0, 90.0","scale":"4.0, 2.0, 1.0"}]}"#,
         1.0,
     );

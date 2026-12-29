@@ -1,0 +1,60 @@
+//! Plays the bots of a scenario by the rules of the game (docs/app.md).
+
+pub(crate) mod abilities;
+mod adapting;
+pub(crate) mod alone;
+pub(crate) mod controller;
+pub mod dresses;
+pub mod models;
+pub(crate) mod plain;
+pub(crate) mod poses;
+pub(crate) mod roles;
+pub(crate) mod skins;
+#[cfg(test)]
+mod tests;
+pub(crate) mod weapons;
+mod worth;
+
+use crate::file::format::Document;
+use crate::file::header;
+use crate::file::profiles::Profiles;
+use crate::file::recordings::Recording;
+use crate::read::map;
+use contracts::scenario::Scenario;
+use contracts::scene::{Scene, Show};
+use roles::{Crew, Ground};
+use simulation::arena::show;
+use support::settings::Settings;
+
+/// Returns the scale of the map, which is 0 if the scenario does not say it (0x140d214d0 and 0x141183980).
+fn scale(top: &Settings) -> f64 {
+    let own = top.get("MapScale").and_then(|_| top.number("MapScale"));
+    own.unwrap_or_default()
+}
+
+/// Plays a scenario by the rules of the game. The document says how, and the neutral scenario how it looks.
+pub(crate) async fn play(
+    scenario: &Scenario,
+    document: &Document<'_>,
+    recordings: &[Recording],
+    show: Show<'_>,
+) -> Scene {
+    let document = &plain::plain(document);
+    let top = header::plain(&document.top);
+    let version = top.text("GameVersion");
+    let ground = match scale(&top) {
+        0.0 => Ground::new(&map::read_collapsed(&document.map, version), 1.0),
+        scale => Ground::new(&map::read(&document.map, scale, version), scale),
+    };
+    let profiles = Profiles::new(&document.sections);
+    let mut crew = Crew::read(&top, &profiles, recordings);
+    crew.number(&scenario.bots.value.kinds);
+    let slots = ground.slots(&crew, &profiles);
+    let mut scene = show::perform(scenario, show, ground.stage(&crew, &slots)).await;
+    if !scene.unplayed.is_empty() {
+        scene.unplayed.extend(crew.troubles());
+    }
+    scene.unplayed.extend(crew.plain_shapes());
+    scene.unplayed.extend(ground.troubles().iter().cloned());
+    scene
+}

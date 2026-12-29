@@ -8,11 +8,12 @@
 
 use crate::KOVAAKS;
 use crate::common::ability::{
-    hurts, is_limited, is_tried_once, is_used, lost_tries, pause, step, wait,
+    hurts, is_limited, is_used, is_used_once, lost_tries, pause, step, wait,
 };
 use crate::common::charges::Charges;
 use crate::common::explosion::{damage, own_damage};
 use crate::common::fuse::{AT_ONCE, Fuse};
+use crate::weapon::hits::shot_pause;
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::Character;
 use support::settings::Settings;
@@ -35,7 +36,7 @@ impl Gun {
     fn new(ability: &Settings, weapon: &Settings) -> Self {
         Self {
             charges: Charges::new(ability),
-            pause: weapon.number("TimeBetweenShots").unwrap_or_default(),
+            pause: shot_pause(weapon),
             loaded: 0.0,
         }
     }
@@ -97,7 +98,7 @@ pub(crate) fn drain(
     let is_steady = bot.signed("UseAbilityFrequency") >= 1.0;
     let ends = if is_steady {
         steady_uses(&ability.value, bot, count)
-    } else if count > 1 && is_tried_once(&ability.value) {
+    } else if count > 1 && is_used_once(&ability.value) {
         Vec::new()
     } else {
         mean_uses(&ability.value, bot, count)

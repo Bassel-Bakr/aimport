@@ -12,6 +12,7 @@ fn write_map(map: &Map) -> (String, usize) {
     let player = Frame {
         half: 85.0,
         gravity: 800.0,
+        moves: true,
     };
     (build(map, player, &[], &mut reasons).text, reasons.len())
 }
@@ -89,13 +90,13 @@ fn brushes_have_names() {
             surface,
             ..solid(Shape::Ball)
         };
-        let found = brushes(&ball, &known_meshes(), side);
+        let found = brushes(&ball, &known_meshes(), side, 1.0);
         assert_eq!(found.len(), 1);
         assert_eq!(found[0]["mesh"], "Sphere");
         assert_eq!(found[0]["name"], name);
         assert_eq!(found[0]["materialSets"].as_array().map(Vec::len), Some(4));
     }
-    let cut = brushes(&solid(Shape::Convex(wedge())), &known_meshes(), side);
+    let cut = brushes(&solid(Shape::Convex(wedge())), &known_meshes(), side, 1.0);
     assert_eq!(cut.len(), 1);
     assert_eq!(cut[0]["mesh"], "Cube");
     let sides = cut[0]["procedural"].as_array().map(Vec::len);

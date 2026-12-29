@@ -6,7 +6,7 @@ use physics::obstacles::Obstacles;
 
 /// Reads a map of the current version.
 fn read(text: &str) -> Layout {
-    read_at(text, Point::default())
+    read_at(text, Point::default(), 1.0)
 }
 
 /// Objects without a position are 3340 cm lower in files up to version 2.4, after the scale of the map. The
@@ -23,7 +23,7 @@ fn old_versions_have_another_height() {
         ("2.0", false),
         ("", false),
     ] {
-        let places = read_at(text, unplaced(version, 4.0)).places;
+        let places = read_at(text, unplaced(version, 4.0), 4.0).places;
         let found = [0, 1].map(|place: usize| places[place].area.position.z * 4.0);
         assert_eq!(
             found,
@@ -81,6 +81,73 @@ fn materials_are_read() {
     assert_eq!(read(&glass).solids[0].surface, Surface::Glass);
     let shots = RAMP.replace("editor_clip", "editor_weaponclip");
     assert_eq!(read(&shots).solids[0].surface, Surface::ShotClip);
+}
+
+/// A box of 200 x 300 x 100 cm around a place 10 m to the right, with a material on all sides. Its corners are in the order of the game.
+fn cube(material: &str) -> String {
+    let corners = [
+        "900 50 150",
+        "1100 50 150",
+        "1100 50 -150",
+        "900 50 -150",
+        "900 -50 150",
+        "1100 -50 150",
+        "1100 -50 -150",
+        "900 -50 -150",
+    ];
+    let faces = [
+        "0 1 2 3", "6 5 4 7", "2 1 5 6", "0 3 7 4", "3 2 6 7", "1 0 4 5",
+    ];
+    let corners: String = corners
+        .iter()
+        .map(|corner| format!("\t\t\t{corner}\n"))
+        .collect();
+    let faces = faces
+        .iter()
+        .map(|face| format!("\t\t\t0 0 1 1 0 {face} 0x00000000 {material}\n"));
+    let faces: String = faces.collect();
+    format!("\tbrush\n\t\tvertices\n{corners}\t\tfaces\n{faces}")
+}
+
+/// A box with the material that kills is a zone and stops nothing, and the box behind an object that moves characters is its zone. Another
+/// object between them, or another shape, makes it a common block. The names of markers count in any case, wherever they are.
+#[test]
+fn boxes_can_be_zones() {
+    let mover = "\tentity\n\t\ttype teleporter\n\t\tString32 target ONE\n";
+    let marker = "\tentity\n\t\ttype Target\n\t\tVector3 position 1 2 3\n\t\tString32 name one\n";
+    let map = |blocks: &[&str]| {
+        read(&format!(
+            "reflex map version 8\nglobal\n{}",
+            blocks.concat()
+        ))
+    };
+    let deadly = map(&[&cube("common/materials/misc/blackout")]);
+    assert_eq!(deadly.solids, []);
+    let [zone] = &deadly.zones[..] else {
+        panic!("there is one zone")
+    };
+    assert!((zone.position - Point::new(0.0, 1000.0, 0.0)).length() < 1e-9);
+    let size = zone.rotation.apply(zone.size).axes().map(f64::abs);
+    assert!(
+        (Point::from(size) - Point::new(300.0, 200.0, 100.0)).length() < 1e-6,
+        "{size:?}"
+    );
+    assert_eq!(zone.effect, Effect::Hurt(KILLS));
+    let plain = cube("");
+    let gate = map(&[mover, &plain, marker]);
+    assert_eq!(gate.solids[0].surface, Surface::Scenery);
+    let place = match gate.zones[0].effect {
+        Effect::Move(passage) => passage.place,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(place, Point::new(3.0, 1.0, 2.0));
+    for blocks in [&[mover, marker, &plain][..], &[marker, &plain, mover]] {
+        let layout = map(blocks);
+        assert_eq!(
+            (layout.zones.len(), layout.solids[0].surface),
+            (0, Surface::Wall)
+        );
+    }
 }
 
 /// Spawn points have a direction and teams, and missing values are zero.
@@ -174,7 +241,7 @@ fn broken_brushes_are_left_out() {
 #[test]
 fn paths_are_read() {
     let text = "reflex map version 8\nglobal\n\tentity\n\t\ttype PlayerSpawn\n\
-        \t\tString256 path one,two\n\t\tBool8 loopingPath 1\n\
+        \t\tString32 path one,two\n\t\tBool8 loopingPath 1\n\
         \tentity\n\t\ttype Target\n\t\tVector3 position 1.0 2.0 3.0\n\t\tString32 name one\n\
         \tentity\n\t\ttype Target\n\t\tVector3 position 4.0 5.0 6.0\n\t\tString32 name two\n";
     let layout = read(text);

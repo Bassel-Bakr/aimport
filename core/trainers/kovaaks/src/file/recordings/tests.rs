@@ -2,12 +2,13 @@
 
 use super::*;
 
-/// Builds two recordings, one with a name that is not in ASCII and one without a step.
+/// Builds two recordings, one with a name that is not in ASCII and one without a step. Nobody jumps or falls in them, so they are on the ground.
 fn recordings() -> Vec<Recording> {
     let step = |time, forward, right| Step {
         time,
         forward,
         right,
+        mode: ON_GROUND,
         ..Step::default()
     };
     let last = Step {
@@ -55,12 +56,62 @@ fn both_parts_are_the_same() {
     assert_eq!(found, plain);
 }
 
-/// A file that ends too early is damaged, and so is one with something after its end.
+/// A file that ends too early is damaged, but nobody looks behind its end.
 #[test]
 fn damaged_files_are_found() {
     let file = write(&recordings());
     for length in 0..file.len() {
         assert!(read(&file[..length]).is_err(), "{length}");
     }
-    assert!(read(&[file, vec![0]].concat()).is_err());
+    assert_eq!(read(&[file, vec![0]].concat()), Ok(recordings()));
+}
+
+/// Profiles find a recording by the name in front of it, and the last one with a name counts.
+#[test]
+fn names_in_front_count() {
+    let [first, ..] = &recordings()[..] else {
+        panic!("there are some")
+    };
+    let last = Recording {
+        steps: Vec::new(),
+        ..first.clone()
+    };
+    let list = |all: &[&Recording]| {
+        let named = all
+            .iter()
+            .flat_map(|it| [text("Way"), write_one(it)].concat());
+        [length(all.len()).to_vec(), named.collect()].concat()
+    };
+    let plain = list(&[first, &last]);
+    let file = [
+        &START.to_le_bytes()[..],
+        &plain,
+        &long(0),
+        &END.to_le_bytes(),
+    ]
+    .concat();
+    let found = read(&file).expect("it is whole");
+    assert_eq!(found.len(), 1);
+    assert_eq!((found[0].name.as_str(), found[0].steps.len()), ("Way", 0));
+}
+
+/// A wrapped scenario has its recordings behind its text, and plays without damaged ones.
+#[test]
+fn wrapped_scenarios_have_recordings() {
+    let plain = {
+        let file = write(&recordings());
+        let mut reader = Reader { file: &file, at: 4 };
+        named(&mut reader).expect("it is whole");
+        file[4..reader.at].to_vec()
+    };
+    let rest = [
+        &BEHIND_TEXT.to_le_bytes()[..],
+        &long(plain.len()),
+        &packed(&plain),
+        &END.to_le_bytes(),
+    ]
+    .concat();
+    assert_eq!(behind_text(&rest), recordings());
+    assert_eq!(behind_text(&rest[..rest.len() / 2]), []);
+    assert_eq!(behind_text(&[]), []);
 }

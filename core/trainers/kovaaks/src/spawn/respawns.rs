@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::common::times::times;
 use crate::file::sections::Pair;
 use contracts::scenario::profiles::Range;
 use support::settings::Settings;
@@ -12,7 +13,7 @@ const SHORTEST: &str = "UseMinimumRespawnTime";
 
 /// Reads how long a bot with this character stays away.
 pub(crate) fn read(bot: &Settings, body: &Settings) -> Range {
-    let delay = body.range("MinRespawnDelay", "MaxRespawnDelay");
+    let delay = times(body, "MinRespawnDelay", "MaxRespawnDelay");
     if bot.flag(SHORTEST) {
         Range::new(delay.min, delay.min)
     } else {

@@ -7,6 +7,7 @@ mod tests;
 use crate::KOVAAKS;
 use crate::file::recordings;
 use contracts::scenario::profiles::{Bot, Half, Pattern, Range, Recording, Step};
+use geometry::maths::Maths;
 use physics::distances::draw;
 use physics::heights::dice::Dice;
 
@@ -68,7 +69,7 @@ pub(crate) fn stay(recording: &Recording) -> Vec<Step> {
     while !left.is_empty() {
         let hand = (0..KOVAAKS.movement_pieces.hand.min(left.len())).map(|_| dice.pick(left.len()));
         let ends = hand.map(|index| (index, end(recording.from_place(left[index]), place)));
-        let far = |end: &[f64; 2]| end[0].hypot(end[1]);
+        let far = |end: &[f64; 2]| end[0].hypotenuse(end[1]);
         let nearest = ends.min_by(|(_, one), (_, other)| far(one).total_cmp(&far(other)));
         let (index, end) = nearest.unwrap_or((0, place));
         steps.extend_from_slice(recording.from_place(left.swap_remove(index)));
@@ -81,7 +82,7 @@ pub(crate) fn stay(recording: &Recording) -> Vec<Step> {
 fn end(steps: &[Step], place: [f64; 2]) -> [f64; 2] {
     steps.iter().fold(place, |[ahead, left], step| {
         let ways = [step.forward, step.sideways].map(|half| f64::from(way(half)));
-        let time = step.time / ways[0].hypot(ways[1]).max(1.0);
+        let time = step.time / ways[0].hypotenuse(ways[1]).max(1.0);
         [ahead + ways[0] * time, left + ways[1] * time]
     })
 }

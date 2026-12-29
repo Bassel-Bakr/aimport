@@ -6,15 +6,15 @@ mod tests;
 use crate::body::read::{HEALING, heals};
 use crate::common::fuse::AT_ONCE;
 use crate::common::teams::Roster;
+use crate::common::times::{STOPS, hidden, times};
 use crate::crouch::read as crouching;
 use crate::dash::{drifts, read as dashes, sprints};
 use crate::file::kinds::{ABILITIES, BOT, DASH, DODGE, SPRINT};
 use crate::file::names::weighted;
 use crate::file::profiles::Profiles;
-use crate::flight::{boosts, fuel};
-use crate::movement::patterns::{pattern, vertical_caveat};
-use crate::movement::read::{air_jump_caveat, jetpack_caveats};
-use crate::movement::{cooldowns, patterns, penalty, read as movements};
+use crate::flight::boosts;
+use crate::movement::patterns::{pattern, stops, vertical_caveat};
+use crate::movement::{cooldowns, patterns};
 use crate::reaction::{pushes, read as reactions};
 use crate::read::{abilities, characters, player};
 use crate::session::read as sessions;
@@ -90,11 +90,7 @@ fn bot(
     if finds_late && !invincible.value && hits::kills_at_once(profiles, top, character.health) {
         forget_distances(&mut patterns);
     }
-    let shared = movements::share(&body.value, &mut character.movement, &patterns);
     let run = top.number("Timelimit").unwrap_or_default();
-    let limit = invincible
-        .value
-        .then(|| fuel::limit(&mut patterns, &body.value, run));
     let side = patterns::only_side(profiles, &patterns, &found.sources, run);
     let teams = ["PlayerTeam", "BotTeams"];
     let teams = top.sourced((), if is_mate { &teams } else { &[] });
@@ -104,13 +100,18 @@ fn bot(
         character,
         patterns_in_order: !profile.flag("RandomizeDodgeProfiles"),
         patterns_once: Vec::new(),
-        pattern_time: profile.range("DodgeProfileMinChangeTime", "DodgeProfileMaxChangeTime"),
+        pattern_time: times(
+            profile,
+            "DodgeProfileMinChangeTime",
+            "DodgeProfileMaxChangeTime",
+        ),
         waits: profile.flag("StandStillUntilHurt"),
         keeps_view: profile.flag("NoAiming"),
         finds_late,
         team,
         blocks: !body.value.flag("DisableCharacterCollision"),
         respawn_delay: respawns::read(profile, &body.value),
+        hidden: hidden(&body.value),
         group: Some(profile.signed("SpawnGroup") as i32).filter(|group| *group != 0),
         free_radius: free_radius(&body.value),
         free_box: None,
@@ -141,10 +142,6 @@ fn bot(
     let drift = drifts::read(&abilities, profile, &mut bot);
     bot.dash = drift.or_else(|| dashes::read(abilities, profile, &bot, stream));
     let heals = !invincible.value && heals(&body.value) && shoots(profiles, profile, &body.value);
-    let caveats = jetpack_caveats(&bot, &body.value)
-        .chain(air_jump_caveat(&bot, &body.value))
-        .chain(penalty::caveat(&bot, &body.value))
-        .chain(shared);
     let boost = bot.boost.as_ref().map(|it| &it.sources);
     let dash = bot.dash.as_ref().map(|it| &it.sources);
     let fuse_sources = fuse.as_ref().map(|it| &it.sources);
@@ -166,10 +163,7 @@ fn bot(
         }
     }
     let bot = bot.with(&teams);
-    let caveats = caveats
-        .chain(limit.flatten())
-        .chain(heals.then_some(HEALING));
-    caveats.fold(bot, Sourced::caveat)
+    if heals { bot.caveat(HEALING) } else { bot }
 }
 
 /// Reads the settings of the movement profiles of a bot.
@@ -246,15 +240,9 @@ fn patterns(
         (found, pattern)
     });
     let patterns: Vec<_> = patterns.collect();
-    let is_constant = |(found, pattern): &(Sourced<Settings>, Pattern)| {
-        crouching::is_constant(&found.value, body, pattern.jumps.is_some())
-    };
-    if !patterns.is_empty() && patterns.iter().all(is_constant) {
-        crouching::slow_down(&mut character.movement, body);
-    }
     let patterns = patterns.into_iter().map(|(found, pattern)| {
         let jumps = pattern.jumps.is_some();
-        let (crouching, losses) = crouching::read(&found.value, body, character, jumps);
+        let crouching = crouching::read(&found.value, character, jumps);
         let pattern = Pattern {
             crouching,
             renewal: pattern.renewal.map(|renewal| Renewal {
@@ -268,7 +256,7 @@ fn patterns(
         };
         let caveats = vertical_caveat(&found.value, body)
             .into_iter()
-            .chain(losses)
+            .chain(stops(&found.value).then_some(STOPS))
             .chain(reactions::only_once(&found.value, changes));
         let found = found.map(|_| pattern);
         caveats.fold(found, Sourced::caveat)

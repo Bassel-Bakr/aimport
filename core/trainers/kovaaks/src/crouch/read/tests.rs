@@ -1,7 +1,7 @@
 //! Compares when bots crouch with the game.
 
 use super::*;
-use crate::file::kinds::{CHARACTER, DODGE};
+use crate::file::kinds::DODGE;
 use crate::recorded::{Cells, Finding, Table, compare_key};
 
 /// A bot holds its crouch key by one chance on the ground and by another one in the air.
@@ -9,14 +9,8 @@ use crate::recorded::{Cells, Finding, Table, compare_key};
 fn bots_hold_their_crouch_key_by_chance() {
     Table::read("c010_c022_keys").check(&[], 0, |row| {
         let dodge = row.settings(&DODGE, &[]);
-        let places = [("on the ground", "3"), ("in the air", "0")];
-        let found = places.map(|(place, gravity)| {
-            let can = [
-                ("CanCrouch", "true"),
-                ("CanCrouchInAir", "true"),
-                ("Gravity", gravity),
-            ];
-            let key = keys(&dodge, &row.settings(&CHARACTER, &can));
+        let found = [("on the ground", 0), ("in the air", 1)].map(|(place, index)| {
+            let key = keys(&dodge).map(|(interval, held)| (interval, held[index]));
             let times = ["MinCrouchTime", "MaxCrouchTime"];
             compare_key(row, &format!("crouch key {place}"), times, key)
         });

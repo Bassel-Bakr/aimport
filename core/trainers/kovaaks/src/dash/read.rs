@@ -8,7 +8,7 @@
 
 use crate::KOVAAKS;
 use crate::common::ability::{
-    Stream, heading, hurts, is_along, is_tried_once, is_used, lost_tries, pause,
+    Stream, heading, hurts, is_along, is_used, is_used_once, lost_tries, pause, reacts,
 };
 use crate::dash::drifts::is_drift;
 use crate::dash::hurts::chance;
@@ -43,7 +43,7 @@ fn is_dash(ability: &Settings, bot: &Settings) -> bool {
     let works = ["AIUseOnGround", "AIUseInAir"]
         .iter()
         .any(|key| ability.flag(key));
-    moves && works && is_used(ability, bot) && !is_tried_once(ability)
+    moves && works && is_used(ability, bot) && !is_used_once(ability)
 }
 
 /// Tells whether a bot only uses an ability when a hit hurts it, and whether that moves it for some
@@ -127,8 +127,7 @@ fn read_hit(
     let abilities = abilities.into_iter();
     let found = abilities.filter(|ability| is_hit_dash(&ability.value, settings));
     let dashes = found.map(|ability| {
-        let ignored = ability.value.number("AIDamageReactionIgnoreChance");
-        let each = 1.0 - ignored.unwrap_or_default();
+        let each = reacts(&ability.value);
         let dash = Dash {
             pause: Range::default(),
             waits: false,
@@ -223,7 +222,7 @@ fn try_losses(ability: &Settings, bot: &Bot) -> [(bool, &'static str); 4] {
 /// again, and the damage that it needs.
 fn reaction_losses(ability: &Settings, dash: Dash) -> [(bool, &'static str); 4] {
     let number = |key| ability.number(key).unwrap_or_default();
-    let each = 1.0 - number("AIDamageReactionIgnoreChance");
+    let each = reacts(ability);
     let is_rare = dash.hits.is_some_and(|chance| chance < each);
     let keys = ["ChargeTimer", "DelayAfterUse"];
     let ready = keys.map(number).into_iter().fold(0.0, f64::max);

@@ -2,13 +2,14 @@
 //! (docs/porting-followup.md, C-058).
 
 use crate::KOVAAKS;
+use geometry::maths::Maths;
 use std::collections::HashMap;
 
 use crate::file::format::Section;
 use crate::file::kinds::pairs;
 use contracts::scenario::aiming::{Aiming, Pattern, Sights, Turn};
 use contracts::scenario::profiles::Spread;
-use support::settings::{Settings, parse_number, parse_signed};
+use support::settings::{Settings, parse_signed};
 
 /// Reads where the shots of a weapon with these settings go, which come from this section. The
 /// spreads are those from the hip and in the sights.
@@ -38,7 +39,7 @@ pub(crate) fn read(
 
 /// Returns a number that a weapon has, if it is usable. The defaults of these settings are not known.
 fn usable(profile: &Settings, key: &str) -> Option<f64> {
-    profile.get(key).and_then(parse_number)
+    profile.get(key).and_then(parse_signed)
 }
 
 /// Returns the factor of the spread in the sights, which is that of a player who moves, unless there
@@ -121,7 +122,7 @@ fn places(profile: &Settings, section: Option<&Section>) -> Vec<Turn> {
     let entries = numbered(section, "PBS");
     let places = (0..bullets.min(KOVAAKS.weapon_aiming.most_bullets)).map(|index| {
         let [radius, angle] = entries.get(&index).copied().unwrap_or_default();
-        let (sine, cosine) = angle.to_radians().sin_cos();
+        let (sine, cosine) = angle.to_radians().sine_cosine();
         Turn {
             up: radius * sine,
             right: radius * cosine,

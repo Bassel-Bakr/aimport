@@ -59,6 +59,7 @@ pub(crate) fn character(character: &Character, role: &Role, movement: Vec<Pair>)
     if let Some(view) = role.clear_view {
         pairs.push(("BlockSpawnFOV", format_number(view.angle)));
         pairs.push(("BlockSpawnDistance", format_number(view.reach)));
+        pairs.push(("InvertBlockedSpawn", view.is_inverted.to_string()));
     }
     pairs.extend(hitbox(&character.hitbox));
     pairs.extend(movement);

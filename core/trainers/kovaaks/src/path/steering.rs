@@ -10,6 +10,7 @@
 mod tests;
 
 use crate::KOVAAKS;
+use geometry::maths::Maths;
 use std::f64::consts::PI;
 
 use geometry::space::Point;
@@ -180,7 +181,7 @@ impl Steering {
         let along = if is_tilted { facing } else { ahead };
         let angle = level(way)
             .dot(right)
-            .atan2(level(way).dot(ahead))
+            .arctangent_over(level(way).dot(ahead))
             .to_degrees();
         match angle.abs() {
             magnitude if magnitude <= KOVAAKS.path_steering.ahead => along,
@@ -277,7 +278,7 @@ fn turn_toward(from: Point, to: Point, most: f64) -> Point {
         return from;
     }
     let cosine = from.dot(to).clamp(-1.0, 1.0);
-    if cosine.acos() <= most {
+    if cosine.arccosine() <= most {
         return to;
     }
     let across = [to - from * cosine, right_of(from)]
@@ -285,7 +286,7 @@ fn turn_toward(from: Point, to: Point, most: f64) -> Point {
         .map(Point::unit)
         .find(|across| across.length() > 0.0)
         .unwrap_or(Point::new(1.0, 0.0, 0.0));
-    (from * most.cos() + across * most.sin()).unit()
+    (from * most.cosine() + across * most.sine()).unit()
 }
 
 /// Returns the level direction to the right of a direction, or nothing if it points straight up or
@@ -302,5 +303,5 @@ pub(crate) fn level(way: Point) -> Point {
 
 /// Returns the angle of a way above the level, in degrees.
 pub(crate) fn pitch(way: Point) -> f64 {
-    way.z.atan2(level(way).length()).to_degrees()
+    way.z.arctangent_over(level(way).length()).to_degrees()
 }

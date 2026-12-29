@@ -2,15 +2,16 @@
 
 use super::*;
 use crate::file::kinds::CHARACTER;
-use crate::recorded::{Cells, Finding, Row, Table, bot, compare, scenario};
+use crate::recorded::{Cells, Row, Table, bot, compare, scenario};
+use geometry::maths::Maths;
 use geometry::space::Point;
 use support::settings::parse_signed;
 
-/// A bot appears at a point with no other body near it that the player does not see, if there is
-/// one. Nothing in the neutral scenario stands for the inverted rule.
+/// A bot appears at a point with no other body near it that the player does not see, if there is one, or that the player sees with the inverted rule
+/// (0x14111a7a0).
 #[test]
 fn bots_appear_away_from_others() {
-    Table::read("spawn_choice").check(&[], 60, |row| {
+    Table::read("spawn_choice").check(&[], 0, |row| {
         let keys = [
             "MainBBRadius",
             "BlockedSpawnRadius",
@@ -22,16 +23,13 @@ fn bots_appear_away_from_others() {
         let scenario = scenario("", "", &body.join("\n"));
         let player = scenario.player.as_ref().expect("the player is there");
         let view = player.value.clear_view;
-        if view.is_none() && row.number("BlockSpawnFOV") * row.number("BlockSpawnDistance") > 0.0 {
-            return Finding::NoRule;
-        }
         let sizes = ["MainBBRadius", "BlockedSpawnRadius"].map(|key| (key, row.text(key)));
         let radius = point_radius(&row.settings(&CHARACTER, &sizes));
         let points: Vec<_> = row.text("points").split(';').map(numbers).collect();
         let others = row.text("other bodies").split(';').filter(|it| *it != "-");
         let others: Vec<_> = others.map(numbers).collect();
         let is_free = |point: &[f64]| others.iter().all(|other| distance(point, other) > radius);
-        let is_clear = |point: &[f64]| view.is_none_or(|view| !is_seen(row, view, point));
+        let is_clear = |point: &[f64]| view.is_none_or(|view| allows(row, view, point));
         let all = 0..points.len();
         let free = all.clone().filter(|it| is_free(&points[*it]));
         let free: Vec<_> = free.collect();
@@ -43,17 +41,17 @@ fn bots_appear_away_from_others() {
     });
 }
 
-/// Tells whether a point is in the part of the player's view that stays clear.
-fn is_seen(row: &Row, view: ClearView, point: &[f64]) -> bool {
-    let player = numbers(row.text("place of the player"));
-    let [x, y, z] = [0, 1, 2].map(|axis| point[axis] - player[axis]);
-    let aim = numbers(row.text("view"));
-    let turns = [z.atan2(x.hypot(y)), y.atan2(x)].map(f64::to_degrees);
-    let is_near = |axis: usize| {
-        let turn = turns[axis] - aim[axis];
-        ((turn + 180.0).rem_euclid(360.0) - 180.0).abs() <= view.angle
-    };
-    distance(point, &player) <= view.reach && is_near(0) && is_near(1)
+/// Tells whether the view of the player in a row lets somebody appear at a point.
+fn allows(row: &Row, view: ClearView, point: &[f64]) -> bool {
+    let [player, point] = [numbers(row.text("place of the player")), point.to_vec()]
+        .map(|it| Point::new(it[0], it[1], it[2]));
+    let [pitch, yaw] = [0, 1].map(|axis| numbers(row.text("view"))[axis].to_radians());
+    let front = Point::new(
+        pitch.cosine() * yaw.cosine(),
+        pitch.cosine() * yaw.sine(),
+        pitch.sine(),
+    );
+    view.allows((player, front), point)
 }
 
 /// The game measures from the point to the middle of the other body, so one that is far above its

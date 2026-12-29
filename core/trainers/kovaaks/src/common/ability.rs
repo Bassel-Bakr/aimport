@@ -8,6 +8,7 @@
 mod tests;
 
 use crate::KOVAAKS;
+use crate::common::times::share;
 use contracts::SCENARIO;
 use contracts::scenario::profiles::{Heading, Range};
 use support::settings::Settings;
@@ -37,10 +38,11 @@ pub(crate) fn is_along(ability: &Settings) -> bool {
     ability.flag("MainVelocitySetToMovementKeys")
 }
 
-/// Tells whether a bot ever wants to use an ability without being hurt.
+/// Tells whether a bot ever wants to use an ability without being hurt. The timer for its tries ignores a time of 0 or less.
 pub(crate) fn is_used(ability: &Settings, bot: &Settings) -> bool {
     let places = ["AIUseInCombat", "AIUseOutOfCombat"];
-    bot.signed("UseAbilityFrequency") > 0.0 && places.iter().any(|key| ability.flag(key))
+    let mut needed = ["UseAbilityFrequency", "AbilityUseTimer"].into_iter();
+    needed.all(|key| bot.signed(key) > 0.0) && places.iter().any(|key| ability.flag(key))
 }
 
 /// Tells whether an ability only works at some distances, at some angles or with some health.
@@ -70,6 +72,12 @@ pub(crate) fn is_tried_once(ability: &Settings) -> bool {
         .is_some_and(|time| time <= 0.0)
 }
 
+/// Tells whether a bot can use an ability only at the start of its life, because it tries it once, or because its charges go away with the time
+/// instead of coming back (docs/porting-followup.md, C-107).
+pub(crate) fn is_used_once(ability: &Settings) -> bool {
+    is_tried_once(ability) || ability.signed("ChargeTimer") < 0.0
+}
+
 /// Tells whether a bot decides only once whether it wants to use its abilities, because the timer for the next time ignores a
 /// time of 0.
 fn decides_once(bot: &Settings) -> bool {
@@ -94,6 +102,12 @@ pub(crate) fn hurts(ability: &Settings) -> bool {
     let ignored = ability.number("AIDamageReactionIgnoreChance");
     let happens = ability.flag("AIDamageReaction") && ignored.unwrap_or_default() < 1.0;
     happens && reaction_delay(ability).max > 0.0
+}
+
+/// Returns the chance that a hit makes a bot use an ability. A delay of 0 or less never ends (0x141054270).
+pub(crate) fn reacts(ability: &Settings) -> f64 {
+    let each = 1.0 - ability.signed("AIDamageReactionIgnoreChance");
+    each.clamp(0.0, 1.0) * share(reaction_delay(ability))
 }
 
 /// Returns the time from a hit to the use of an ability.
@@ -165,7 +179,7 @@ pub(crate) fn wait(bot: &Settings, step: f64) -> f64 {
 }
 
 /// Returns which try is the first one after a time that started at a try, with this time between two
-/// tries. One at the end of the time comes too early.
+/// tries. One at the end of the time comes too early. A time below 0 is over at once.
 pub(crate) fn tries_after(time: f64, step: f64) -> f64 {
-    (time / step + KOVAAKS.common_ability.rounding).floor() + 1.0
+    (time.max(0.0) / step + KOVAAKS.common_ability.rounding).floor() + 1.0
 }

@@ -66,7 +66,12 @@ impl Counter {
         if self.sum >= self.threshold {
             self.sum = 0.0;
             if dice.roll() >= self.ignored {
-                self.due = now + dice.within(self.delay);
+                let delay = dice.within(self.delay);
+                self.due = if delay > 0.0 {
+                    now + delay
+                } else {
+                    f64::INFINITY
+                };
             }
         }
     }

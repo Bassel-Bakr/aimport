@@ -6,7 +6,7 @@
 mod tests;
 
 use crate::common::ability::{
-    heading, hurts, is_along, is_tried_once, is_used, lost_tries, pause, step, tries_after, wait,
+    heading, hurts, is_along, is_used, is_used_once, lost_tries, pause, step, tries_after, wait,
 };
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{Along, Boost, Bot, Heading, Movement, Range};
@@ -32,7 +32,7 @@ fn is_boost(ability: &Settings, bot: &Settings) -> bool {
         && number("UpVelocity") > 0.0
         && ability.flag("AIUseOnGround")
         && is_used(ability, bot)
-        && !is_tried_once(ability)
+        && !is_used_once(ability)
 }
 
 /// Tells whether an ability adds to the level speed.

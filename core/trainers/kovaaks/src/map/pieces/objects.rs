@@ -12,7 +12,7 @@ use crate::map::write::{new_brush, new_spawn};
 use contracts::draft::Mesh;
 use geometry::mesh::Placement;
 use geometry::solid::Surface;
-use geometry::space::{Point, bounds};
+use geometry::space::Point;
 use serde::Deserialize;
 use serde_json::value::RawValue;
 use support::draft::Body;
@@ -134,22 +134,12 @@ fn brush(object: &Value, place: Placement, scale: f64) -> Body {
     }
 }
 
-/// Returns the corners of a mesh in the unit of the map. Those of a cut cube are as long as a cube again.
+/// Returns the corners of a mesh in the unit of its brush, after the game has multiplied them with the scale of the map (0x1409d8f60).
 fn corners(sections: &Value, scale: f64) -> Vec<Point> {
     let vertices = sections.items().iter();
     let vertices = vertices.flat_map(|section| section["vertices"].items());
-    let corners: Vec<_> = vertices
-        .filter_map(|vertex| vector(&vertex["location"]))
-        .collect();
-    let (_, high) = bounds(&corners);
-    let longest = high.axes().into_iter().fold(0.0, f64::max);
-    let is_cube = longest > 0.0 && !has_many(&corners);
-    let unit = if is_cube {
-        KOVAAKS.file_json.length / longest
-    } else {
-        scale
-    };
-    corners.into_iter().map(|corner| corner * unit).collect()
+    let corners = vertices.filter_map(|vertex| vector(&vertex["location"]));
+    corners.map(|corner| corner * scale).collect()
 }
 
 /// Tells whether a mesh has more corners than a cut cube may have.

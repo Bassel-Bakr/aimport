@@ -31,7 +31,10 @@ fn zones_are_read() {
             .replace("\"0.0, 0.0, 0.0\"", "\"0.0, 0.0, 90.0\""),
     ];
     let layout = maps::read_json(
-        &format!(r#"{{"objects":[{{{}}}]}}"#, objects.join("},{")),
+        &format!(
+            r#"{{"version":"1.0.0","objects":[{{{}}}]}}"#,
+            objects.join("},{")
+        ),
         1.0,
     );
     assert!(layout.left_out.is_empty(), "{:?}", layout.left_out);

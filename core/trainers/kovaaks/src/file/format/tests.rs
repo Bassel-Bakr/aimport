@@ -208,3 +208,45 @@ fn warnings_give_lines() {
     let lines: Vec<_> = parse(text).warnings().iter().map(|w| w.location).collect();
     assert_eq!(lines, [1, 3, 4, 6].map(Location::Line));
 }
+
+/// The game takes sections in any case, each kind of line ending, and values of several lines. A file without a map has an empty one.
+#[test]
+fn the_game_loads_more_files() {
+    let text = "Name=a\r\rTimelimit=3\n [no section\n[aim PROFILE]\nName=<json>\n[x\n]y\n\n<JSON/>\nKey=<JSON>\nOther=1\n[MAP data]\n{\"a\":\n1}";
+    let document = Document::loaded(text).expect("it loads");
+    let pair = |key: &'static str, value: &'static str| Line::Pair {
+        key: key.into(),
+        value: value.into(),
+    };
+    assert_eq!(
+        document.top[..2],
+        [pair("Name", "a"), pair("Timelimit", "3")]
+    );
+    assert_eq!(document.top[2], Line::Other(" [no section".into()));
+    let [section] = &document.sections[..] else {
+        panic!("there is one section")
+    };
+    assert_eq!(section.name, "Aim Profile");
+    assert_eq!(section.lines, [pair("Name", "[x]y"), pair("Other", "1")]);
+    assert_eq!(document.map, Map::Json("{\"a\":\n1}".into()));
+    for text in ["", "Name=a", "Name=a\n[Map Data]", "Name=a\n[Map Data]\n\n"] {
+        let document = Document::loaded(text).expect("it loads");
+        assert_eq!(document.map, Map::Reflex("".into()), "{text:?}");
+    }
+}
+
+/// The game does not load a scenario with a section that it does not know, or with a JSON map that ends too early.
+#[test]
+fn the_game_refuses_some_files() {
+    for text in [
+        "[Other Profile]",
+        "[Aim Profile",
+        "[Map Data ]",
+        "[]",
+        "[Map Data]\n{\"a\":",
+    ] {
+        assert!(Document::loaded(text).is_err(), "{text:?}");
+    }
+    let problem = Document::loaded("Name=a\n\n[Other]\n").expect_err("nobody knows it");
+    assert_eq!(problem.location, Location::Line(3));
+}

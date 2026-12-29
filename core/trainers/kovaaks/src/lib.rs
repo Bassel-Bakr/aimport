@@ -12,6 +12,7 @@ pub(crate) mod map;
 pub(crate) mod movement;
 pub mod numbers;
 pub(crate) mod path;
+pub(crate) mod play;
 pub(crate) mod reaction;
 pub(crate) mod read;
 #[cfg(test)]
@@ -24,27 +25,25 @@ pub(crate) mod write;
 pub(crate) mod zone;
 
 use std::error::Error;
-use std::sync::Arc;
 
-use crate::file::format::{Document, Line, Map, decode_text};
+use crate::file::format::{Document, Line, Map, decode_played, decode_text};
 use crate::file::recordings;
 use crate::file::recordings::Recording;
-use crate::movement::recordings::{attach, possess, settle};
+use crate::movement::recordings::{beside, possess, settle};
 use crate::movement::takes;
+use crate::play::alone::alone;
 use contracts::draft::{Draft, Order};
 use contracts::problem::Problem;
 use contracts::report::Report;
 use contracts::scenario::Scenario;
-use contracts::scenario::profiles::{Bot, Pattern};
 use contracts::scene::Show;
 use contracts::take::{Saved, Take};
-use contracts::trainer::{FileName, FindFile, Playing, Search, Trainer};
+use contracts::trainer::{Alone, FileName, FindFile, Playing, Search, Trainer};
 use contracts::{Effort, NewScenario, Options, Part};
-use physics::walls::Turning;
-use simulation::scene;
-use simulation::zones::actor::{Height, Manner};
 
+pub use map::prepared;
 pub use numbers::KOVAAKS;
+pub use play::{dresses, models};
 
 /// Name of the folder with the own scenarios of the user.
 const SCENARIOS: &str = "Scenarios";
@@ -56,7 +55,15 @@ pub fn load() {
     file::kinds::load();
     file::templates::load();
     map::meshes::load();
+    map::objects::load();
     map::props::load();
+    map::shells::load();
+    play::abilities::load();
+    play::controller::load();
+    play::dresses::load();
+    play::poses::rules::load();
+    play::skins::load();
+    play::weapons::load();
 }
 
 /// The game KovaaKs.
@@ -162,8 +169,7 @@ impl Trainer for Kovaaks {
         Ok((scenario, report))
     }
 
-    /// Plays a scenario in which walls turn a bot around after they have stopped it, unless it repeats recorded
-    /// movement.
+    /// Plays a scenario by the rules of the game, which loads more than a conversion can use.
     fn play<'a>(
         &'a self,
         file: &'a [u8],
@@ -171,28 +177,40 @@ impl Trainer for Kovaaks {
         find_file: FindFile<'a>,
         show: Show<'a>,
     ) -> Playing<'a> {
-        let manner = |bot: &Bot, pattern: Option<&Pattern>| {
-            let walls = pattern.and_then(|pattern| pattern.walls);
-            Manner {
-                turns: Turning::pair(walls, whole_speed(bot, pattern)),
-                height: Height::Stopped,
-                wings: None,
-                legs: None,
-                bursts: None,
-                sweep: None,
-                growth: None,
-                acts: Arc::default(),
-                glider: None,
-                hops: None,
-                is_raised: false,
-            }
-        };
         Box::pin(async move {
-            let (mut scenario, _) = self.read(file, name, find_file)?;
-            let (_, text) = decode_text(file)?;
-            attach(&mut scenario, &Document::parse(&text)?, name, find_file);
-            Ok(scene::perform(&scenario, show, manner).await)
+            let (text, rest) = decode_played(file)?;
+            let document = Document::loaded(&text)?;
+            let (scenario, ..) = read::look(&document, name);
+            let recordings = match rest {
+                Some(rest) => recordings::behind_text(rest),
+                None => beside(name, find_file)?,
+            };
+            Ok(play::play(&scenario, &document, &recordings, show).await)
         })
+    }
+
+    /// Plays a scenario in which all others are left out.
+    fn play_alone<'a>(
+        &'a self,
+        file: &'a [u8],
+        name: &'a str,
+        find_file: FindFile<'a>,
+        who: Alone<'a>,
+        show: Show<'a>,
+    ) -> Option<Playing<'a>> {
+        Some(Box::pin(async move {
+            let (text, rest) = decode_played(file)?;
+            let mut document = Document::loaded(&text)?;
+            let (scenario, ..) = read::look(&document, name);
+            let left = alone(&mut document, &scenario, who);
+            left.ok_or("the scenario has no such bot")?;
+            let (scenario, ..) = read::look(&document, name);
+            let recordings = match rest {
+                Some(rest) => recordings::behind_text(rest),
+                None => beside(name, find_file)?,
+            };
+            Ok(play::play(&scenario, &document, &recordings, show).await)
+        }))
     }
 
     /// Returns the tags that the file has for a search.
@@ -256,17 +274,6 @@ impl Trainer for Kovaaks {
             parts: Vec::from_iter(part),
         })
     }
-}
-
-/// Returns the speed of a bot in its own directions, which is split into two parts if they lead along a slope.
-fn whole_speed(bot: &Bot, pattern: Option<&Pattern>) -> f64 {
-    let movement = &bot.character.movement;
-    let flight = movement
-        .flight
-        .filter(|_| pattern.is_some_and(|it| it.slope.is_some()));
-    movement
-        .speed
-        .hypot(flight.map_or(0.0, |flight| flight.up_speed))
 }
 
 /// Describes a recording in one line.

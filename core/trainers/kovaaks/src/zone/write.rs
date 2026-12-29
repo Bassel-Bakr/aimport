@@ -12,6 +12,9 @@ use contracts::scenario::profiles::Character;
 use geometry::space::{Point, Rotation};
 use serde_json::{Value, json};
 
+/// Reason for zones that hurt others, but not the player.
+const SPARES: &str = "a zone in KovaaKs that hurts bots hurts the player too";
+
 /// Reason for launch pads that nobody can use.
 const NO_THROW: &str =
     "launch pads that do not throw up, or only throw characters without gravity, are left out";
@@ -32,8 +35,10 @@ const HEIGHTS: &str =
 pub(crate) struct Frame {
     /// Half its height.
     pub(crate) half: f64,
-    /// Its gravity, where 1 is normal.
+    /// Its gravity in cm/s².
     pub(crate) gravity: f64,
+    /// Whether it can get to a zone by itself.
+    pub(crate) moves: bool,
 }
 
 impl Frame {
@@ -42,6 +47,7 @@ impl Frame {
         Self {
             half: character.hitbox.height / 2.0,
             gravity: character.movement.gravity,
+            moves: character.movement.speed > 0.0,
         }
     }
 }
@@ -56,7 +62,11 @@ pub(crate) fn write(
     for (zone, number) in zones.iter().zip(1..) {
         let target = format!("Zone {number}");
         let objects_of_zone = match zone.effect {
-            Effect::Hurt(harm) => vec![object("Hurt", zone, &hurt(&harm))],
+            Effect::Hurt(harm) => {
+                reasons.extend(harm.spares_player.then_some(SPARES));
+                vec![object("Hurt", zone, &hurt(&harm))]
+            }
+            Effect::Pad(_) | Effect::Gate(_) => continue,
             Effect::Move(passage) => {
                 let place = entrance(&passage, frames, reasons);
                 let values = json!([
@@ -95,14 +105,11 @@ pub(crate) fn count(objects: &[Value]) -> usize {
 /// Returns the properties of a zone that hurts.
 fn hurt(harm: &Harm) -> Value {
     let kills = harm.damage.is_infinite();
-    let mut values = vec![
-        json!({"name": "Kill", "value": kills}),
-        json!({"name": "Damage", "value": if kills { 0.0 } else { harm.damage }}),
-        json!({"name": "Cooldown", "value": harm.pause}),
-    ];
-    let spares = harm.spares_player;
-    values.extend(spares.then(|| json!({"name": "DoNotKillPlayer", "value": true})));
-    Value::Array(values)
+    json!([
+        {"name": "Kill", "value": kills},
+        {"name": "Damage", "value": if kills { 0.0 } else { harm.damage }},
+        {"name": "Cooldown", "value": harm.pause},
+    ])
 }
 
 /// Returns where the waypoint of a teleporter must be: the game puts the middle of a character its whole
@@ -115,22 +122,24 @@ fn entrance(passage: &Passage, frames: &[Frame], reasons: &mut Vec<&'static str>
     passage.place + Point::new(0.0, 0.0, share * height)
 }
 
-/// Returns the highest point to which a zone throws a character, if it does. The first one with gravity
-/// counts.
+/// Returns the highest point to which a zone throws a character, if it does. The first one with gravity that can get there counts, because the
+/// jump pad takes the speed from the gravity of whom it throws (`SpawnableJumpPad`, offset 789). Without one, it is the first one with gravity.
 fn peak(zone: &Zone, frames: &[Frame], reasons: &mut Vec<&'static str>) -> Option<Point> {
     let Launch { way, speed } = match zone.effect {
         Effect::Throw(peak) => return Some(peak),
         Effect::Launch(launch) => launch,
-        Effect::Hurt(_) | Effect::Move(_) => return None,
+        Effect::Hurt(_) | Effect::Move(_) | Effect::Pad(_) | Effect::Gate(_) => return None,
     };
-    let frame = frames
-        .iter()
-        .find(|frame| frame.gravity > KOVAAKS.zone_write.weightless * pull())?;
+    let falls = |frame: &&Frame| frame.gravity > KOVAAKS.zone_write.weightless * pull();
+    let walks = |frame: &&Frame| frame.moves && falls(frame);
+    let first = frames.iter().find(walks);
+    let frame = first.or_else(|| frames.iter().find(falls))?;
     let velocity = way * speed.mean();
     let differs = |other: &Frame| {
         (other.gravity - frame.gravity).abs() > KOVAAKS.zone_write.same * frame.gravity
     };
-    reasons.extend(frames.iter().any(differs).then_some(OTHERS));
+    let mut users = frames.iter().filter(|frame| frame.moves);
+    reasons.extend(users.any(differs).then_some(OTHERS));
     reasons.extend((speed.max - speed.min > KOVAAKS.zone_write.same * speed.max).then_some(RANDOM));
     let time = velocity.z / frame.gravity;
     let middle = zone.position + Point::new(0.0, 0.0, frame.half - zone.height() / 2.0);

@@ -12,7 +12,7 @@ use serde::de::{Deserializer, Error, MapAccess, SeqAccess, Visitor};
 use serde_json::Number;
 
 /// Any JSON value.
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Value<'a> {
     /// Nothing, which also stands for what is missing.
     Null,
@@ -66,6 +66,24 @@ impl<'a> Value<'a> {
         match self {
             Self::List(items) => items,
             _ => &[],
+        }
+    }
+
+    /// Returns the last field with a name, if this is an object that has one.
+    pub(crate) fn field_mut(&mut self, name: &str) -> Option<&mut Value<'a>> {
+        let Self::Object(fields) = self else {
+            return None;
+        };
+        let field = fields.iter_mut().rfind(|(known, _)| known == name);
+        field.map(|(_, value)| value)
+    }
+
+    /// Replaces the last field of an object that has a name, or adds it.
+    pub(crate) fn set(&mut self, name: &'static str, value: Value<'a>) {
+        if let Some(field) = self.field_mut(name) {
+            *field = value;
+        } else if let Self::Object(fields) = self {
+            fields.push((name.into(), value));
         }
     }
 

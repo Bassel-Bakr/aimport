@@ -130,13 +130,17 @@ impl Course {
     }
 
     /// Lets an ability push the bot. One without a duration adds its speed to that of the bot, which keeps all of it
-    /// (docs/porting-followup.md, C-031).
+    /// (docs/porting-followup.md, C-031), and one with a duration below 0 ends at once (0x143051fe0).
     fn push(&mut self, ability: &Settings) {
         let speed = ability.signed("MainVelocity");
         self.thrust = ability.number("AbilityDuration").unwrap_or_default();
         if self.thrust > 0.0 {
             self.speed = speed;
             self.rest = speed * ability.number("EndVelocityFactor").unwrap_or_default();
+        } else if self.thrust < 0.0 {
+            self.thrust = 0.0;
+            self.speed = speed * ability.signed("EndVelocityFactor");
+            self.rest = self.speed;
         } else {
             self.speed += speed;
             self.rest = self.speed;

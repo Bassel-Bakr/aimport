@@ -2,6 +2,7 @@
 
 use super::*;
 use contracts::scenario::Sourced;
+use contracts::scenario::profiles::{Flight, Held, Jumps};
 use physics::heights::pushed::samples::sphere;
 
 /// Returns a bot that keeps each pattern for the same time. Each moves it to the sides for some time each way.
@@ -31,6 +32,31 @@ fn quick_changes_become_one_profile() {
     assert_eq!(bot.patterns.len(), 1);
     let way = bot.patterns[0].value.sideways.expect("it moves").there;
     assert!((way.min - 0.5).abs() < 1e-9 && (way.max - 1.5).abs() < 1e-9);
+}
+
+/// The keys of a bot that flies go on when its profile changes, like its ways, so one profile of all has them too. Those for jumps follow the
+/// changes, so the profiles stay.
+#[test]
+fn keys_of_flights_go_on() {
+    let ways = [[0.5, 1.0], [1.0, 1.5]];
+    let keys = Jumps {
+        interval: Range::new(1.0, 1.5),
+        held: Held::InTurns {
+            pause: Range::default(),
+        },
+    };
+    for (flight, reason) in [(Some(Flight::default()), MERGED), (None, SHORTER)] {
+        let mut bot = bot(&ways, 0.1);
+        (
+            bot.character.movement.flight,
+            bot.character.movement.jetpack,
+        ) = (flight, None);
+        for pattern in &mut bot.patterns {
+            pattern.value.jumps = Some(keys);
+        }
+        assert_eq!(fit(&mut bot), Some(reason));
+        assert_eq!(bot.patterns[0].value.jumps, Some(keys));
+    }
 }
 
 /// If a way can end before a change, the profiles stay, and their ways last as long on average as if they went on.

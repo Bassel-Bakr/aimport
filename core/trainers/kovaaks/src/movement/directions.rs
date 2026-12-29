@@ -1,6 +1,7 @@
 //! Says how far a character moves ahead and back while it moves sideways, and when it takes new directions.
 
 use contracts::scenario::profiles::{Bot, Directions, weighted_mean};
+use geometry::maths::Maths;
 
 /// Reason for a character that moves another way ahead than back while it moves sideways.
 const ONE_PART: &str = "KovaaKs has one number for ahead and back, so how far it moves that way \
@@ -55,7 +56,7 @@ pub(crate) fn turns_in_air(bot: &Bot) -> bool {
 pub(crate) fn forward_part(parts: &[(f64, f64)]) -> f64 {
     let mean = |speed: fn(f64) -> f64| {
         let speeds = parts.iter();
-        let speeds = speeds.map(|(part, weight)| (speed(*part) / part.hypot(1.0), *weight));
+        let speeds = speeds.map(|(part, weight)| (speed(*part) / part.hypotenuse(1.0), *weight));
         weighted_mean(&speeds.collect::<Vec<_>>()).unwrap_or(1.0)
     };
     mean(|part| part) / mean(|_| 1.0)

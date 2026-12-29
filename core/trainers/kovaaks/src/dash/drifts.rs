@@ -3,7 +3,7 @@
 //! does the next one, as soon as the ability is ready again. That one kills it.
 
 use crate::KOVAAKS;
-use crate::common::ability::{heading, hurts, is_along, is_used};
+use crate::common::ability::{heading, hurts, is_along, is_used, reacts};
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{Bot, Dash, Range};
 use support::settings::Settings;
@@ -51,7 +51,7 @@ pub(crate) fn read(
         time,
         pause: Range::default(),
         waits: false,
-        hits: Some(1.0 - ability.value.signed("AIDamageReactionIgnoreChance")),
+        hits: Some(reacts(&ability.value)),
         up: None,
         kept: None,
     };

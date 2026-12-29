@@ -38,7 +38,7 @@ impl Charges {
                 number("AIReuseTimer")
             },
             rest: number("DelayAfterUse"),
-            recharge: number("ChargeTimer").max(KOVAAKS.common_ability.shortest_try),
+            recharge: recharge(ability),
             most: number("MaxCharges"),
             charges: number("ChargesOnSpawn"),
             counted: 0.0,
@@ -59,7 +59,9 @@ impl Charges {
     /// Uses the ability at a time because of a hit, which no try blocks, and tells whether that works.
     pub(crate) fn react(&mut self, time: f64) -> bool {
         let gain = (time - self.counted - KOVAAKS.common_ability.rounding) / self.recharge;
-        self.charges = (self.charges + gain).min(self.most);
+        if self.recharge > 0.0 || self.charges < self.most {
+            self.charges = (self.charges + gain).min(self.most);
+        }
         self.counted = time;
         let is_ready = self.charges >= 1.0 && is_over(self.used, self.rest, time);
         if is_ready {
@@ -67,6 +69,16 @@ impl Charges {
             self.used = time;
         }
         is_ready
+    }
+}
+
+/// Returns the time until another charge of an ability is there. Below 0, its charges go away instead, unless it has all of them.
+fn recharge(ability: &Settings) -> f64 {
+    let time = ability.signed("ChargeTimer");
+    if time < 0.0 {
+        time
+    } else {
+        time.max(KOVAAKS.common_ability.shortest_try)
     }
 }
 

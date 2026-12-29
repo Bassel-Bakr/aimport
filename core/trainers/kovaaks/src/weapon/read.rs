@@ -9,7 +9,7 @@ use crate::file::kinds::WEAPON;
 use crate::file::profiles::Profiles;
 use crate::file::text::parse_vector;
 use crate::weapon::aiming;
-use crate::weapon::hits::{damage, falloff, knockback, slowdown};
+use crate::weapon::hits::{damage, falloff, knockback, shot_pause, slowdown};
 use crate::weapon::spread::Growth;
 use crate::weapon::together::{NO_SIGHTS, TOGETHER, add_weapon, only_in_sights, second_weapons};
 use contracts::scenario::Sourced;
@@ -19,6 +19,39 @@ use support::settings::Settings;
 /// Reason for a weapon whose projectiles take over the speed of who shoots them.
 pub(crate) const CARRIED: &str =
     "its projectiles do not take over the speed of the one who shoots them";
+
+/// Reason for a weapon that never has a shot.
+const EMPTY: &str =
+    "its magazine has room for less than no shots, so it never shoots in the source";
+
+/// Reason for a weapon whose reload never ends.
+const UNLOADED: &str =
+    "its reload never ends in the source, so it only has the shots of one magazine there";
+
+/// Reason for a weapon whose shots never come.
+const NEVER: &str =
+    "its shots wait for a time below 0, which never ends, so it never shoots in the source";
+
+/// Reason for a weapon that shoots to the back.
+const BEHIND: &str = "its shots end behind the shooter in the source, so they hit nobody in front";
+
+/// Returns the reasons for a weapon with a magazine, a delay or a reach below 0 (0x1410954d0, 0x141089360 and 0x14108cee0).
+fn failures(profile: &Settings) -> impl Iterator<Item = &'static str> {
+    let is_below = |key| profile.signed(key) < 0.0;
+    let loads = profile.signed("MagazineMax") > 0.0 && profile.signed("AmmoPerShot") > 0.0;
+    let failures = [
+        (is_below("MagazineMax"), EMPTY),
+        (loads && is_below("ReloadTimeFromEmpty"), UNLOADED),
+        (is_below("DelayBeforeShot"), NEVER),
+        (
+            !is_projectile(profile) && is_below("MaxHitscanRange"),
+            BEHIND,
+        ),
+    ];
+    failures
+        .into_iter()
+        .filter_map(|(is_so, reason)| is_so.then_some(reason))
+}
 
 /// Tells whether the projectiles of a weapon take over the speed of a character that can have one.
 pub(crate) fn is_carried(weapon: &Settings, body: &Settings) -> bool {
@@ -42,8 +75,8 @@ pub(crate) fn read(
     let is_projectile = is_projectile(profile);
     let number = |key| profile.number(key).unwrap_or_default();
     let shots = |key| number(key) / number("AmmoPerShot").max(1.0);
-    let reach = number("MaxHitscanRange");
-    let pause = number("TimeBetweenShots");
+    let reach = number("MaxHitscanRange").max(0.0);
+    let pause = shot_pause(profile);
     let recoil = recoil(profile, pause);
     let has_recoil = recoil.up != Range::default() || recoil.sideways != Range::default();
     let growths = |keys: [&str; 2]| {
@@ -74,9 +107,9 @@ pub(crate) fn read(
         is_automatic: profile.text("Category").eq_ignore_ascii_case("FullyAuto"),
         magazine: (shots("MagazineMax") > 0.0 && number("AmmoPerShot") > 0.0).then(|| Magazine {
             shots: shots("MagazineMax"),
-            reload_time: number("ReloadTimeFromEmpty"),
+            reload_time: number("ReloadTimeFromEmpty").max(0.0),
             shots_per_hit: 0.0,
-            shots_per_kill: shots("AmmoReloadedOnKill"),
+            shots_per_kill: shots("AmmoReloadedOnKill").max(0.0),
         }),
         projectile: is_projectile.then(|| projectile(profile)),
         spread: spreads[0],
@@ -99,8 +132,10 @@ pub(crate) fn read(
     let mut factors = ["AccelSpeedModifier", "MaxSpeedModifier"].into_iter();
     let slows = can_walk && factors.any(|key| !profile.is_default(key));
     let carried = is_carried(profile, player);
+    let failures: Vec<_> = failures(profile).collect();
     let mut weapon = aiming_losses
         .into_iter()
+        .chain(failures)
         .fold(found.map(|_| weapon), Sourced::caveat);
     if !seconds.is_empty() {
         weapon = weapon.caveat(TOGETHER);
@@ -153,7 +188,7 @@ pub(crate) fn projectile(profile: &Settings) -> Projectile {
         radius: number("ProjectileEnemyHitRadius"),
         explosion_radius: if profile.flag("Explosive") && profile.flag("ExplodesOnContactWithEnemy")
         {
-            number("Radius")
+            number("Radius").max(0.0)
         } else {
             0.0
         },

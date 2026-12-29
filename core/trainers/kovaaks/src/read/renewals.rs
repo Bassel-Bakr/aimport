@@ -46,7 +46,7 @@ fn scenario(row: &Row) -> Scenario {
          DodgeProfileMinChangeTime={time}\nDodgeProfileMaxChangeTime={time}\n\
          RestartDodgeProfileTimerOnRespawn={}\n\
          [Character Profile]\nName=Body\nGravity=0\nMaxSpeed=0.01\nAcceleration=100\n{}\
-         [Map Data]\n{{\"objects\":[{},{}]}}",
+         [Map Data]\n{{\"version\":\"1.0.0\",\"objects\":[{},{}]}}",
         names.join(";"),
         row.text("RestartDodgeProfileTimerOnRespawn"),
         dodges.collect::<String>(),
@@ -74,12 +74,14 @@ fn play(row: &Row) -> Keys {
         wings: None,
         legs: None,
         bursts: None,
+        beat: PHYSICS.clock.frame,
         sweep: None,
         growth: None,
         acts: Arc::default(),
         glider: None,
         hops: None,
         is_raised: false,
+        gait: None,
     };
     let life = row.text("life").parse().unwrap_or(f64::INFINITY);
     let pause = row.number("pause");

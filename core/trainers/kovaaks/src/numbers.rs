@@ -43,7 +43,7 @@ pub struct All {
     pub file_recordings: FileRecordings,
     /// Those of `file::text`.
     pub file_text: FileText,
-    /// Those of `flight::fuel`.
+    /// Those of the fuel in `movement::read`.
     pub flight_fuel: FlightFuel,
     /// Those of `flight::glides`.
     pub flight_glides: FlightGlides,
@@ -67,6 +67,8 @@ pub struct All {
     pub map_meshes: MapMeshes,
     /// Those of `map::pieces::objects`.
     pub map_pieces_objects: MapPiecesObjects,
+    /// Those of `map::shells`.
+    pub map_shells: MapShells,
     /// Those of `map::pieces::shapes`.
     pub map_pieces_shapes: MapPiecesShapes,
     /// Those of `map::pieces::update`.
@@ -99,6 +101,10 @@ pub struct All {
     pub path_steering: PathSteering,
     /// Those of `path::write`.
     pub path_write: PathWrite,
+    /// Those of `play`.
+    pub play: Play,
+    /// Those of `play::poses`.
+    pub play_poses: PlayPoses,
     /// Those of `reaction::read`.
     pub reaction_read: ReactionRead,
     /// Those of `read::flights`.
@@ -111,6 +117,8 @@ pub struct All {
     pub session: Session,
     /// Those of `spawn::room`.
     pub spawn_room: SpawnRoom,
+    /// Those of `spawn::read`.
+    pub spawn_read: SpawnRead,
     /// Those of `spawn::write`.
     pub spawn_write: SpawnWrite,
     /// Those of `weapon::aiming`.
@@ -292,6 +300,10 @@ pub struct EditingPath {
 pub struct FileJson {
     /// Length in centimetres of most meshes, which the parts are measured in.
     pub length: f64,
+    /// The first and the last version of the maps that the game loads.
+    pub versions: [[u8; 3]; 2],
+    /// The first version of the maps whose zones have their place in a corner instead of their middle.
+    pub corner_version: [u8; 3],
 }
 
 /// The numbers of `file::recordings`.
@@ -310,7 +322,7 @@ pub struct FileText {
     pub shortest_delay: f64,
 }
 
-/// The numbers of `flight::fuel`.
+/// The numbers of the fuel in `movement::read`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FlightFuel {
@@ -318,10 +330,8 @@ pub struct FlightFuel {
     pub dry: f64,
     /// Time in seconds for which such a jetpack does nothing.
     pub block: f64,
-    /// How many seconds of runs are played at least.
-    pub played: f64,
-    /// Number with which the random numbers of these runs begin.
-    pub seed: u64,
+    /// How many seconds more than a full tank can be missing.
+    pub deepest: f64,
 }
 
 /// The numbers of `flight::glides`.
@@ -439,6 +449,12 @@ pub struct MapJson {
     /// Most corners of a convex body. Finding its sides takes too long if it has
     /// more, and real ones have at most eight.
     pub most_corners: usize,
+    /// The meshes of brushes that are full. All others stop things with their triangles, and only from outside.
+    pub full_meshes: Vec<String>,
+    /// The props that stop things with their triangles, and only from outside. All others are full.
+    pub open_props: Vec<String>,
+    /// The props without a simple body, which only stop looks.
+    pub thin_props: Vec<String>,
     /// Half of the length in centimetres of the cube of water in each direction.
     pub water: f64,
     /// Degrees between two shades that are shown as one.
@@ -483,6 +499,18 @@ pub struct MapMeshes {
     pub steps: u32,
     /// Share of the width of a dome that is empty.
     pub dome_hole: f64,
+}
+
+/// The numbers of `map::shells`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MapShells {
+    /// Corners of a mesh that are closer to each other are the same one, as a share of its width.
+    pub same: f64,
+    /// A corner of an outline that turns by less does not turn at all.
+    pub flat: f64,
+    /// The meshes whose sides are in no order in the files of the game, so that AimPort only has regular ones for them.
+    pub unordered: Vec<String>,
 }
 
 /// The numbers of `map::pieces::objects`.
@@ -536,6 +564,8 @@ pub struct MapReflex {
     pub old_version: f64,
     /// By how many centimetres they are lower, after the scale of the map.
     pub old_drop: f64,
+    /// By how many centimetres the edges of a box along an axis may differ, and by how much the cosine of the angle between them.
+    pub same_edges: f64,
 }
 
 /// The numbers of `map::write`.
@@ -594,10 +624,6 @@ pub struct MovementPieces {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MovementRead {
-    /// Delay in seconds that nobody notices.
-    pub frame: f64,
-    /// Seconds of fuel that last for a whole run.
-    pub endless: f64,
     /// Seconds after which the game goes on with a character that it has put somewhere (docs/porting-followup.md, C-011).
     pub settling: f64,
     /// Seconds after that until it may jump.
@@ -610,6 +636,18 @@ pub struct MovementRead {
     pub at_once: f64,
     /// How many cm/s² a character with `FlightObeysPitch` loses for each part of friction in the air while it presses no key.
     pub air_braking: f64,
+    /// Shortest and longest own frame of a character in seconds (0x141045b80).
+    pub tick: [f64; 2],
+    /// Friction of what surrounds a character that flies, which is that of a `PhysicsVolume` of the engine.
+    pub fluid_friction: f64,
+    /// Which share of it such a character feels.
+    pub fluid_share: f64,
+    /// Share of its highest speed that a character which flies with its view gains in a second besides its acceleration.
+    pub flight_gain: f64,
+    /// Speed up in cm/s with which a character that flies leaves the ground.
+    pub leaving: f64,
+    /// Time in seconds after which a character takes the highest speed for its keys again and again.
+    pub pace: f64,
 }
 
 /// The numbers of `movement::slopes`.
@@ -723,6 +761,61 @@ pub struct PathWrite {
     pub path_acceleration: f64,
 }
 
+/// The numbers of `play::poses`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlayPoses {
+    /// Between which angles in degrees the waist of a standing character is turned before its feet follow (0x143c28a28 and 0x143dce9d4).
+    pub waist: [f64; 2],
+    /// How fast the waist turns back when the character moves, as a share of the way in a second (0x143baf354).
+    pub pace: f64,
+    /// How far from the middle of a character the line for its pose in the air ends, in centimetres (0x143dab098).
+    pub probe: f64,
+    /// From which distance on that line the pose in the air stays the same, in centimetres (0x143c289fc).
+    pub height: f64,
+    /// How much less of the pose in the air there is for each centimetre (0x143de8608).
+    pub lower: f64,
+}
+
+/// The numbers of `play`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Play {
+    /// Length of a frame of the game in seconds, with which its bots are played.
+    pub beat: f64,
+    /// Part of the whole that 1 percent is.
+    pub percent: f64,
+    /// Scale on an axis of a body whose object has none (0x142e731e0).
+    pub least_scale: f64,
+    /// Most scale on an axis that counts as none there (0x143bb29a8).
+    pub no_scale: f64,
+    /// How far the scale of an object can be from 1 on each axis so that its body does not notice it (0x142e8a520).
+    pub same_scale: f64,
+    /// What a play says before the reason for which something in the files of the game cannot be read.
+    pub helpless: String,
+    /// What it says if nobody can look for the props of the game.
+    pub approximated: String,
+    /// Least number of places in the list of the abilities of a character (0x141053330).
+    pub abilities: usize,
+    /// How often in a second an ability remembers where its character is that takes it back (0x14103f8b0).
+    pub places: f64,
+    /// The version of the game in scenarios that do not name one (0x1411cc4d0).
+    pub unnamed: String,
+    /// How `GameVersion` begins in scenarios that are so old that the game turns their spawn offsets (0x141186140).
+    pub turned: Vec<String>,
+    /// How it begins in scenarios that are so old that weapons which get ammunition for a kill have one less of it (0x141185150).
+    pub magazines: Vec<String>,
+    /// Number of places for the weapons of a character (0x1411a9180).
+    pub weapons: usize,
+    /// Least time between two shots (0x1411bb960).
+    pub interval: f64,
+    /// Highest number of bullets of a shot that have their own turn (0x1411a08d0).
+    pub turns: usize,
+    /// What a character without a profile (0x14106f7a0) has instead of the usual values of the settings: the radius of its head (0x140d08460),
+    /// and what 0x142b2c560, 0x141040e70 and the Blueprint `FPSCharacter` give its movement.
+    pub bare: Vec<(String, String)>,
+}
+
 /// The numbers of `reaction::read`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -763,10 +856,20 @@ pub struct ScoreHeadshots {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Session {
+    /// Lowest speed of the time (0x1430d6520).
+    pub slowest: f64,
     /// Time limit in game seconds from which KovaaKs authors mean "no time limit".
     pub infinite_time: f64,
     /// Time after a kill in which new files forgive misses (docs/porting-followup.md, C-028).
     pub forgiven_time: f64,
+}
+
+/// The numbers of `spawn::read`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpawnRead {
+    /// How many turns the common list of several rotations has at most if these have different lengths.
+    pub most_turns: usize,
 }
 
 /// The numbers of `spawn::room`.
@@ -832,6 +935,8 @@ pub struct Weapon {
     /// Distance at which nearly all real weapons start to lose damage, which is
     /// farther than any map is wide.
     pub out_of_reach: f64,
+    /// Shortest time in seconds between two shots of a weapon (0x1411bb960).
+    pub shortest_pause: f64,
 }
 
 /// The numbers of `weapon::read`.
@@ -873,8 +978,6 @@ pub struct WeaponTogether {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WeaponWrite {
-    /// Shortest time in seconds between two shots that is written.
-    pub shortest_interval: f64,
     /// Time in which a speed comes back evenly, for each second of one that comes back at once. Both
     /// lose about as much.
     pub evenly: f64,

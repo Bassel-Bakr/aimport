@@ -5,6 +5,7 @@
 mod tests;
 
 use crate::KOVAAKS;
+use geometry::maths::Maths;
 use std::f64::consts::{FRAC_PI_2, TAU};
 
 use geometry::mesh::{Axis, Part};
@@ -27,7 +28,7 @@ pub(crate) fn parts(mesh: &str) -> Option<Vec<Part>> {
 fn pipe(quarters: u32) -> Vec<Part> {
     let around = |piece: u32, radius: f64| {
         let (sin, cos) =
-            (FRAC_PI_2 * f64::from(piece) / f64::from(KOVAAKS.map_bends.pieces)).sin_cos();
+            (FRAC_PI_2 * f64::from(piece) / f64::from(KOVAAKS.map_bends.pieces)).sine_cosine();
         [radius * sin, KOVAAKS.map_bends.bend - radius * cos]
     };
     let pieces = (0..quarters * KOVAAKS.map_bends.pieces).flat_map(|piece| {
@@ -73,7 +74,8 @@ fn trim(upper: [f64; 2]) -> Vec<Part> {
 fn spiral() -> Vec<Part> {
     let pillar = Part::round(Shape::Cylinder, KOVAAKS.map_bends.pillar, 0.0, 1.0);
     let steps = (0..KOVAAKS.map_bends.steps).map(|step| {
-        let (sin, cos) = (-TAU * f64::from(step) / f64::from(KOVAAKS.map_bends.steps)).sin_cos();
+        let (sin, cos) =
+            (-TAU * f64::from(step) / f64::from(KOVAAKS.map_bends.steps)).sine_cosine();
         let outline = KOVAAKS
             .map_bends
             .step

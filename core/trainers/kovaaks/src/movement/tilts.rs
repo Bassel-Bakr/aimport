@@ -9,6 +9,7 @@ use crate::file::profiles::Profiles;
 use contracts::scenario::map::{Area, SpawnGroup};
 use contracts::scenario::profiles::{Bot, Directions, Flight, Half, Pattern, Start, Swing};
 use contracts::scenario::{BotKind, Order, Scenario, Sourced};
+use geometry::maths::Maths;
 use geometry::space::{Point, Rotation};
 
 /// Reason for a bot whose spawn points are tilted in different ways.
@@ -68,7 +69,7 @@ impl Axis {
     /// Returns the turn of somebody who stands upright and whose first half leads in the level part of a
     /// direction.
     fn upright(self, there: Point) -> Rotation {
-        let yaw = there.y.atan2(there.x).to_degrees();
+        let yaw = there.y.arctangent_over(there.x).to_degrees();
         let yaw = match self {
             Self::Sideways => yaw + 90.0,
             Self::Forward => yaw,
@@ -268,7 +269,7 @@ impl Slopes {
                 returns: true,
             });
         }
-        let caveats = tilt(&mut bot.value, self.axis, angle.to_radians().sin());
+        let caveats = tilt(&mut bot.value, self.axis, angle.to_radians().sine());
         bot.caveats.extend(caveats);
         bot
     }
@@ -282,7 +283,7 @@ fn sort(axis: Axis, ways: &[(Area, Point)], is_random: bool, step: f64) -> Vec<S
         let sides = if is_random { &[1.0, -1.0][..] } else { &[1.0] };
         for side in sides {
             let way = *there * *side;
-            let angle = way.z.clamp(-1.0, 1.0).asin().to_degrees();
+            let angle = way.z.clamp(-1.0, 1.0).arcsine().to_degrees();
             let angle = (angle / step).round() * step;
             let rotation = axis.upright(way);
             let area = Area { rotation, ..*area };
@@ -340,6 +341,7 @@ fn tilt(bot: &mut Bot, axis: Axis, rise: f64) -> Vec<&'static str> {
         level
     };
     let movement = &mut bot.character.movement;
+    let flight = movement.divide().and(movement.flight).unwrap_or_default();
     let acceleration = movement.acceleration * rise.abs();
     let factors = axis.factors(&movement.directions);
     let [there, back] = factors.map(|factor| movement.speed * factor * rise.abs());
@@ -353,7 +355,7 @@ fn tilt(bot: &mut Bot, axis: Axis, rise: f64) -> Vec<&'static str> {
         down_speed,
         up_acceleration: acceleration,
         down_acceleration: acceleration,
-        ..Flight::default()
+        ..flight
     });
     movement.speed *= level;
     movement.acceleration *= if level > 0.0 { level } else { 1.0 };

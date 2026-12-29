@@ -5,6 +5,7 @@ mod tests;
 
 use crate::KOVAAKS;
 use contracts::draft::Light;
+use geometry::maths::Maths;
 use geometry::space::Point;
 
 /// What was measured in pictures of the game.
@@ -51,7 +52,7 @@ pub(crate) const LIGHT: Light = Light {
 
 /// Returns the direction in which a corner has to face so that the light has this angle.
 pub(crate) fn way(angle: f64) -> Point {
-    let (up, along) = (angle + KOVAAKS.map_light.down).to_radians().sin_cos();
+    let (up, along) = (angle + KOVAAKS.map_light.down).to_radians().sine_cosine();
     Point::new(
         KOVAAKS.map_light.sun[0] * along,
         KOVAAKS.map_light.sun[1] * along,
@@ -64,7 +65,7 @@ pub(crate) fn angle(way: Point) -> Option<f64> {
     let along = way.x * KOVAAKS.map_light.sun[0] + way.y * KOVAAKS.map_light.sun[1];
     let beside = way.x * KOVAAKS.map_light.sun[1] - way.y * KOVAAKS.map_light.sun[0];
     (beside.abs() < KOVAAKS.map_light.beside && along > -KOVAAKS.map_light.beside)
-        .then(|| way.z.atan2(along).to_degrees() - KOVAAKS.map_light.down)
+        .then(|| way.z.arctangent_over(along).to_degrees() - KOVAAKS.map_light.down)
 }
 
 /// Returns what somebody sees of a tint if the light has this angle.
@@ -77,7 +78,7 @@ pub(crate) fn seen(tint: [u8; 3], angle: f64) -> [u8; 3] {
     let lit = [0, 1, 2].map(|i| linear(tint[i]) * (from[i] + (to[i] - from[i]) * share));
     LIGHT.mix.map(|row| {
         let sum: f64 = row.iter().zip(lit).map(|(part, value)| part * value).sum();
-        let strong = sum.powf(LIGHT.power);
+        let strong = sum.power(LIGHT.power);
         written(LIGHT.top * strong / (strong + 1.0))
     })
 }
@@ -88,7 +89,7 @@ fn linear(value: u8) -> f64 {
     if value <= 0.04045 {
         value / 12.92
     } else {
-        ((value + 0.055) / 1.055).powf(2.4)
+        ((value + 0.055) / 1.055).power(2.4)
     }
 }
 
@@ -97,7 +98,7 @@ fn written(light: f64) -> u8 {
     let value = if light <= 0.003_130_8 {
         light * 12.92
     } else {
-        1.055 * light.powf(1.0 / 2.4) - 0.055
+        1.055 * light.power(1.0 / 2.4) - 0.055
     };
     (value * 255.0).round().clamp(0.0, 255.0) as u8
 }

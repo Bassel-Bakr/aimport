@@ -8,6 +8,7 @@ use crate::KOVAAKS;
 use contracts::scenario::Scenario;
 use contracts::scenario::map::{Effect, Launch, Map, Spawn, Zone};
 use contracts::scenario::profiles::{Bot, Character, Movement, Range};
+use geometry::maths::Maths;
 use geometry::space::{Point, Rotation};
 use physics::PHYSICS;
 
@@ -160,12 +161,12 @@ fn lay(map: &mut Map, player: &Character, bots: &[(&str, &Bot)]) -> bool {
 
 /// Returns the distance between two places.
 fn gap(one: [f64; 2], other: [f64; 2]) -> f64 {
-    (one[0] - other[0]).hypot(one[1] - other[1])
+    (one[0] - other[0]).hypotenuse(one[1] - other[1])
 }
 
 /// Returns the mean speed in a round.
 fn mean_speed(round: &[Moment]) -> f64 {
-    let speeds = round.iter().map(|it| it.speed[0].hypot(it.speed[1]));
+    let speeds = round.iter().map(|it| it.speed[0].hypotenuse(it.speed[1]));
     speeds.sum::<f64>() / round.len() as f64
 }
 
@@ -196,13 +197,21 @@ fn gates(round: &[Moment]) -> Vec<Moment> {
     found.filter(is_alone).map(|index| round[index]).collect()
 }
 
+/// Returns how far it is from a point down to something.
+fn depth_below(obstacles: &Obstacles, from: Point) -> Option<f64> {
+    let far = PHYSICS.pushing.far;
+    obstacles
+        .line(from, Point::new(0.0, 0.0, -far))
+        .map(|(part, _)| part * far)
+}
+
 /// Returns the level way downhill on what is below a point, if it slopes.
 fn downhill(obstacles: &Obstacles, from: Point) -> Option<[f64; 2]> {
-    let depth = |step: Point| obstacles.way(from + step, Point::new(0.0, 0.0, -1.0));
+    let depth = |step: Point| depth_below(obstacles, from + step);
     let here = depth(Point::default())?;
     let ahead = depth(Point::new(KOVAAKS.flight_glides.step, 0.0, 0.0))? - here;
     let right = depth(Point::new(0.0, KOVAAKS.flight_glides.step, 0.0))? - here;
-    let length = ahead.hypot(right);
+    let length = ahead.hypotenuse(right);
     (length > KOVAAKS.flight_glides.step / 100.0).then(|| [ahead / length, right / length])
 }
 
@@ -246,12 +255,11 @@ impl Rink {
         bots: &[(&str, &Bot)],
         spawn: Point,
     ) -> Option<(Self, [f64; 2])> {
-        let down = Point::new(0.0, 0.0, -1.0);
         let solids = || map.solids.iter();
         let bodies = Obstacles::new(solids().filter(|it| it.surface.stops_characters()));
         let place = map.areas(bots.first()?.0).first()?.position;
         let inside = Point::new(spawn.x, spawn.y, place.z);
-        let floor = place.z - bodies.way(inside, down)?;
+        let floor = place.z - depth_below(&bodies, inside)?;
         let middle = floor + player.hitbox.height / 2.0;
         let places = bots.iter().flat_map(|(name, bot)| {
             let areas = map.areas(name).iter();
@@ -287,7 +295,7 @@ impl Rink {
         let least = start + (KOVAAKS.flight_glides.shortest / PHYSICS.clock.frame) as usize;
         let first = moments[start];
         let is_back = |moment: &Moment| {
-            let speeds = [first.speed, moment.speed].map(|it| it[0].hypot(it[1]));
+            let speeds = [first.speed, moment.speed].map(|it| it[0].hypotenuse(it[1]));
             let turned = dot(first.speed, moment.speed) / (speeds[0] * speeds[1]);
             gap(first.place, moment.place) < KOVAAKS.flight_glides.close
                 && turned > KOVAAKS.flight_glides.same
@@ -340,7 +348,8 @@ impl Rink {
         self.pushers.iter().filter_map(move |from| {
             let every = (from.interval / PHYSICS.clock.frame).round().max(1.0) as usize;
             let way = Point::new(player.x, player.y, from.place.z) - from.place;
-            let wall = self.screens.way(from.place, way.unit())?;
+            let far = PHYSICS.pushing.far;
+            let wall = self.screens.line(from.place, way.unit() * far)?.0 * far;
             let is_shot = frame.is_multiple_of(every) && wall > way.length();
             is_shot.then(|| Shot {
                 from,
@@ -368,8 +377,8 @@ impl Rink {
             rotation: Rotation::standing(along, up),
             size: ZONE,
             effect: Effect::Launch(Launch {
-                way: (along * KOVAAKS.flight_glides.outward.cos()
-                    + to_wall * KOVAAKS.flight_glides.outward.sin())
+                way: (along * KOVAAKS.flight_glides.outward.cosine()
+                    + to_wall * KOVAAKS.flight_glides.outward.sine())
                 .unit(),
                 speed: Range::new(speed, speed),
             }),

@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::KOVAAKS;
-use physics::distances::Body;
+use physics::distances::{Body, Falling};
 
 /// Seconds until the bot of the source turns around at an end of its distance.
 const DELAY: f64 = 0.05;
@@ -21,6 +21,19 @@ fn target(acceleration: f64, pause: f64) -> Target {
         back: way,
         ..Swing::default()
     };
+    let body = Body {
+        acceleration,
+        friction: 4.0,
+        braking: 8.0,
+        deceleration: 2048.0,
+        speeds: [600.0; 3],
+        parts: [1.0; 2],
+        falling: Falling {
+            acceleration,
+            slow: acceleration,
+            braking: 0.0,
+        },
+    };
     let strafes = Swing {
         there: Range::new(0.3, 0.9),
         back: Range::new(0.3, 0.9),
@@ -28,18 +41,13 @@ fn target(acceleration: f64, pause: f64) -> Target {
     };
     Target {
         keeper: Keeper {
-            body: Body {
-                acceleration,
-                friction: 4.0,
-                braking: 8.0,
-                deceleration: 2048.0,
-                speeds: [600.0; 3],
-                parts: [1.0; 2],
-            },
+            body,
             distance: ends,
             swing,
             sideways: Some(strafes),
         },
+        written: body,
+        judge: None,
         sweep: Sweep {
             ends,
             chance: 0.33,
@@ -64,6 +72,7 @@ fn searches_find_better_times() {
         let course = target.course(
             KOVAAKS.distance_search.last + KOVAAKS.distance_search.last_runs
                 ..KOVAAKS.distance_search.last + 2 * KOVAAKS.distance_search.last_runs,
+            &[],
         );
         let course = course.expect("the bot turns around");
         let [found, formula] = [found, target.formula].map(|times| target.gap(&course, &times));

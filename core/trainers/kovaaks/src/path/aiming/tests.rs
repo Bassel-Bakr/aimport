@@ -4,6 +4,7 @@ use super::*;
 use crate::KOVAAKS;
 use crate::path::steering::{Facing, Steering};
 use contracts::scenario::profiles::Head;
+use geometry::maths::Maths;
 use geometry::space::off_line;
 
 /// Returns how far a bot with this body goes beside a closed path at most, once it has come round.
@@ -35,8 +36,13 @@ fn beside(place: Point, path: &[Point]) -> f64 {
 /// Returns an upright circle in front of the player.
 fn circle(count: usize, radius: f64) -> Vec<Point> {
     let angles = (0..count).map(|index| index as f64 / count as f64 * std::f64::consts::TAU);
-    let points =
-        angles.map(|angle| Point::new(900.0, angle.cos() * radius, 500.0 + angle.sin() * radius));
+    let points = angles.map(|angle| {
+        Point::new(
+            900.0,
+            angle.cosine() * radius,
+            500.0 + angle.sine() * radius,
+        )
+    });
     points.collect()
 }
 

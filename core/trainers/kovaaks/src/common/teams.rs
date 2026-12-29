@@ -5,7 +5,7 @@ mod tests;
 
 use crate::common::slots;
 use crate::file::profiles::Profiles;
-use support::settings::{Settings, parse_number};
+use support::settings::{Settings, parse_signed};
 
 /// Some teams, with the bits of their numbers, which the game compares with those of a place (docs/porting-followup.md, C-082).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -14,7 +14,7 @@ pub(crate) struct Teams(pub(crate) u32);
 impl Teams {
     /// Reads the number of a team, where 0 is no team.
     pub(crate) fn of(number: &str) -> Self {
-        Self(parse_number(number).unwrap_or_default() as u32)
+        Self(parse_signed(number).unwrap_or_default() as i32 as u32)
     }
 
     /// Adds other teams.

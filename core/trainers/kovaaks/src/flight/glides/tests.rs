@@ -1,13 +1,14 @@
 //! Tests for players who only glide.
 
 use super::*;
+use geometry::maths::Maths;
 use geometry::solid::{Shape, Solid, Surface};
 
 /// Returns a rink around a bot at 0 whose wall has some equal sides at a distance of 500.
 fn rink(sides: usize) -> Rink {
     let side = |index: usize| {
         let angle = index as f64 / sides as f64 * std::f64::consts::TAU;
-        let out = [angle.cos(), angle.sin()];
+        let out = [angle.cosine(), angle.sine()];
         let right = [-out[1], out[0]];
         let back = out.map(|part| -part);
         let left = right.map(|part| -part);
@@ -63,7 +64,7 @@ fn bends_slow_the_player_down() {
     let mut rink = rink(24);
     rink.pushers.clear();
     let last = rink.play([0.0, 450.0], [1.0, 0.0]).pop().expect("it moves");
-    assert!(last.speed[0].hypot(last.speed[1]) < 200.0, "{last:?}");
+    assert!(last.speed[0].hypotenuse(last.speed[1]) < 200.0, "{last:?}");
 }
 
 /// Only a character without any friction, acceleration and jump glides.

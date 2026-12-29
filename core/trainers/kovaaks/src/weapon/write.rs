@@ -30,6 +30,9 @@ const NO_JUMPS: &str =
 /// Reason for a weapon whose hits put bullets back, also those that do not kill.
 const NO_REFILL: &str = "only a hit that kills puts bullets back in KovaaKs";
 
+/// Reason for a weapon that shoots faster than any can.
+const SLOWER: &str = "a weapon of KovaaKs shoots at most 100 times per second";
+
 /// Tells whether a weapon only does damage to heads.
 pub(crate) fn hits_only_heads(weapon: &Weapon) -> bool {
     weapon.damage.body == 0.0 && weapon.damage.head > 0.0
@@ -52,6 +55,7 @@ pub(crate) fn write(
         }
         let name = sections.add(&WEAPON, &weapon.value.name, pairs);
         let losses = [
+            rate_loss(&weapon.value),
             knockback_loss(&weapon.value),
             slowdown_loss(&weapon.value, bots, only_headshots),
             refill_loss(&weapon.value, bots, only_headshots),
@@ -72,9 +76,7 @@ fn settings(weapon: &Weapon, only_headshots: bool) -> Vec<Pair> {
     } else {
         "SemiAuto"
     };
-    let interval = weapon
-        .shot_interval
-        .max(KOVAAKS.weapon_write.shortest_interval);
+    let interval = weapon.shot_interval.max(KOVAAKS.weapon.shortest_pause);
     let reach = weapon.reach.unwrap_or(KOVAAKS.weapon.out_of_reach);
     let mut pairs = vec![
         ("Category", category.to_owned()),
@@ -221,6 +223,11 @@ fn knockback_loss(weapon: &Weapon) -> Option<&'static str> {
     }
     let is_same = hits_only_heads(weapon) || damage.head / damage.body == knockback.head_factor;
     (!is_same).then_some(BY_DAMAGE)
+}
+
+/// Says that a weapon shoots less often, if its shots follow each other faster than those of any weapon (0x1411bb960).
+fn rate_loss(weapon: &Weapon) -> Option<&'static str> {
+    (weapon.shot_interval < KOVAAKS.weapon.shortest_pause).then_some(SLOWER)
 }
 
 /// Says that the places of bullets or the recoil pattern of a weapon are lost, if it has any.

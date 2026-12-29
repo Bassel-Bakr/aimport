@@ -11,7 +11,7 @@ const JSON: &str = r#"{ "version": "1.0.0", "objects": [
         {"type":"gameObject","name":"SpawnVolume","location":"0.0, 0.0, 0.0",
          "rotation":"0.0, 0.0, 0.0","scale":"1.0, 1.0, 1.0"},
         {"type":"gameObject","name":"Hurt","location":"5.0, 5.0, 5.0",
-         "rotation":"0.0, 0.0, 0.0","scale":"1.0, 1.0, 1.0","properties":[{"name":"Damage","value":9}]}
+         "rotation":"0.0, 0.0, 0.0","scale":"1.0, 1.0, 1.0","properties":[{"name":"Damage","value":9.0}]}
         ], "other": 1.0 }"#;
 
 /// A map with a block and a spawn point.
