@@ -15,7 +15,7 @@ fn blinks_are_turned_around_an_axis_of_the_map() {
     let is_at = |found: Point, expected: [f64; 3]| {
         assert!((found - Point::from(expected)).length() < 1e-9, "{found:?}");
     };
-    is_at(aim.turned([1.0, 0.0]), [500.0, 0.0, 20.0]);
-    is_at(aim.turned([0.0, 1.0]), [0.0, 0.0, 520.0]);
-    is_at(aim.turned([0.0, -1.0]), [0.0, 0.0, -480.0]);
+    is_at(aim.turned(Point::new(1.0, 0.0, 0.0)), [500.0, 0.0, 20.0]);
+    is_at(aim.turned(Point::new(0.0, 1.0, 0.0)), [0.0, 0.0, 520.0]);
+    is_at(aim.turned(Point::new(0.0, -1.0, 0.0)), [0.0, 0.0, -480.0]);
 }

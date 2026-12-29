@@ -1,0 +1,75 @@
+{
+  "early": 1e-6,
+  "inputs": [
+    "stops", "stop.timer", "stop.chance", "stop.time.min", "stop.time.max",
+    "crouches", "crouch.timer", "crouch.chance", "crouch.time.min", "crouch.time.max",
+    "jumps", "jumps.timer", "jumps.chance", "jumps.count.min", "jumps.count.max"
+  ],
+  "values": {
+    "jumps.pause.min": 0.25,
+    "jumps.pause.max": 0.5,
+    "jumps.rest": 1.0,
+    "half": 0.5
+  },
+  "state": {
+    "is_low": 0.0,
+    "is_jumping": 0.0,
+    "jumps.count": 0.0,
+    "jumps.fewest": 0.0,
+    "jumps.most": 0.0,
+    "jumps.pause": 0.0
+  },
+  "tells": ["stops", "moves", "jumps", "bends"],
+  "rules": {
+    "begin": [
+      { "if": "stops", "then": [{ "every": "stop.timer", "then": "try_to_stop" }] },
+      { "if": "crouches", "then": [{ "every": "crouch.timer", "then": "try_to_crouch" }] },
+      { "if": "jumps", "then": [{ "every": "jumps.timer", "then": "try_to_jump" }] }
+    ],
+    "turn": ["wake move_again stand_up open_jumps try_to_stop try_to_crouch try_to_jump jump_again"],
+
+    "die": [
+      "is_low = false", "stop move_again", "stop stand_up", "stop open_jumps",
+      "stop try_to_stop", "stop try_to_crouch", "stop try_to_jump", "stop jump_again"
+    ],
+    "appear": ["is_jumping = false", "is_low = false"],
+
+    "try_to_stop": [
+      { "if": "weighted(stop.chance)", "then": ["tell stops", { "delay": "random(stop.time.min, stop.time.max)", "then": "move_again" }] }
+    ],
+    "move_again": ["tell moves"],
+
+    "try_to_crouch": [
+      { "if": "weighted(crouch.chance)", "then": [
+        { "if": "not is_low", "then": ["is_low = true", "tell bends"] },
+        { "delay": "random(crouch.time.min, crouch.time.max)", "then": "stand_up" }
+      ] }
+    ],
+    "stand_up": ["is_low = false", "tell bends"],
+
+    "try_to_jump": [
+      { "if": "weighted(jumps.chance) and not is_jumping", "then": [
+        "is_jumping = true",
+        "jumps.fewest = floor(jumps.count.min + half)",
+        "jumps.most = floor(jumps.count.max + half)",
+        "jumps.most = either(jumps.most >= jumps.fewest, min(floor(random(jumps.fewest, jumps.most + 1)), jumps.most), jumps.fewest)",
+        "go jump"
+      ] }
+    ],
+    "jump_again": ["go jump"],
+    "jump": [
+      "jumps.pause = random(jumps.pause.min, jumps.pause.max)",
+      { "wait": "jumps.pause", "then": "jump_again" },
+      "tell jumps"
+    ],
+    "jumped": [
+      "jumps.count = jumps.count + 1",
+      { "if": "jumps.count == jumps.most", "then": [
+        "stop jump_again",
+        "jumps.count = 0",
+        { "delay": "jumps.rest", "then": "open_jumps" }
+      ] }
+    ],
+    "open_jumps": ["is_jumping = false"]
+  }
+}

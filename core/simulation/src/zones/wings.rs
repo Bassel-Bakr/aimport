@@ -3,11 +3,14 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use super::glide::frame;
+use super::legs::rules;
+use super::marks::{Ends, Marks};
 use crate::SIMULATION;
 use geometry::space::Point;
 use logic::{Memory, Program, Rule};
+use physics::PHYSICS;
 use physics::heights::dice::Dice;
-use physics::obstacles::Obstacles;
+use physics::obstacles::{Capsule, Obstacles};
 use serde::Deserialize;
 
 /// The rules by which bots of a game fly, and the names in them that the simulation uses.
@@ -16,24 +19,48 @@ use serde::Deserialize;
 pub struct Flying {
     /// All rules.
     program: Program,
+    /// How it finds the chance of each direction.
+    shares: Rule,
     /// What a new bot does.
     begin: Rule,
-    /// What a bot does in each frame.
-    each_frame: Rule,
+    /// How it flies for a frame.
+    moves: Rule,
+    /// How it looks up and down.
+    looks: [Rule; 2],
+    /// What the bot does some time after something else, before the timers of a frame run.
+    delays: [Rule; 3],
+    /// What its timer does.
+    timers: [Rule; 1],
+    /// What a bot does with a new direction once the other axes have answered to that.
+    finish: Rule,
+    /// What a bot does with a new direction once its events have answered to that, and where it says what that is.
+    answer: (Rule, usize),
+    /// Where it says that the bot does not look for anything.
+    is_blind: usize,
+    /// Where it says that the bot has begun to fly in this life (`Initiate Fly Up/Down`).
+    flies: usize,
+    /// Where it says that the flight takes a part of its whole speed.
+    normalizes: usize,
     /// What a bot does that an event sends up or down.
     send: Rule,
-    /// Where the length of a frame is.
-    frame: usize,
+    /// The length of a frame for what flies in it, which can be another one (`Delta`).
+    step: usize,
     /// Where the height of the middle of the bot is.
     height: usize,
     /// Where the heights of the floor and of the ceiling are.
     surfaces: [usize; 2],
     /// Where it says how far below and above its middle the bot looks for them.
     marks: [usize; 2],
+    /// Where it says that, and how far these looks lead.
+    ends: Ends,
+    /// Where the part is by which a way along a body that leans leads up.
+    lean: usize,
     /// Where the factor for its speed is.
     lift: usize,
     /// Where the way is on which an event sends it.
     asked: usize,
+    /// Where the way is on which it was last sent, maybe the other way because of a floor or a ceiling.
+    sent: usize,
     /// Where its next height is.
     place: usize,
     /// Where its direction is: above 0 for up, below for down, and 0 for a rest.
@@ -42,6 +69,22 @@ pub struct Flying {
     drain: usize,
     /// How the rules tell that it has another direction.
     turned: usize,
+    /// What the bot does after another axis of its movement took a new direction.
+    cool: Rule,
+    /// Where the time is by which this delays it.
+    delay: usize,
+    /// Where the time is by which it delays another axis, and how the rules tell that.
+    cooled: [usize; 2],
+    /// Where it says which tries came first, which a bot knows over all its lives.
+    tries: [usize; 2],
+    /// Where its speeds up and down are, which only change with its settings or by chance.
+    speeds: [usize; 2],
+    /// What ends with a life, and what goes on while the bot is dead.
+    lives: [Rule; 2],
+    /// What of that goes on in its next life, with a value that it needs for that.
+    resumes: [(Rule, usize); 3],
+    /// Where the moment is at which its time ends.
+    end: usize,
 }
 
 impl TryFrom<Program> for Flying {
@@ -49,22 +92,52 @@ impl TryFrom<Program> for Flying {
 
     fn try_from(program: Program) -> Result<Self, String> {
         Ok(Self {
+            shares: program.rule("find_shares")?,
             begin: program.rule("begin")?,
-            each_frame: program.rule("frame")?,
+            moves: program.rule("move")?,
+            looks: rules(&program, ["look_up", "look_down"])?,
+            delays: rules(
+                &program,
+                ["first_choice", "pause_is_over", "wait_until_free"],
+            )?,
+            timers: rules(&program, ["time_is_over"])?,
+            finish: program.rule("finish")?,
+            answer: (program.rule("answer")?, program.place("then")?),
+            is_blind: program.place("is_blind")?,
+            flies: program.place("flies")?,
+            normalizes: program.place("normalizes")?,
             send: program.rule("send")?,
-            frame: program.place("frame")?,
+            step: program.place("step")?,
             height: program.place("height")?,
             surfaces: [
                 program.place("floor.height")?,
                 program.place("ceiling.height")?,
             ],
             marks: [program.place("down.mark")?, program.place("up.mark")?],
+            ends: Ends::of(&program)?,
+            lean: program.place("lean")?,
             lift: program.place("lift")?,
             asked: program.place("asked")?,
+            sent: program.place("sent.way")?,
             place: program.place("place")?,
             direction: program.place("direction")?,
             drain: program.place("drain")?,
             turned: program.tell("turned")?,
+            cool: program.rule("cool")?,
+            delay: program.place("cooldown.asked")?,
+            cooled: [program.place("cooldown")?, program.tell("cooled")?],
+            tries: [
+                program.place("first_is_down")?,
+                program.place("second_is_down")?,
+            ],
+            speeds: [program.place("up.speed")?, program.place("down.speed")?],
+            lives: [program.rule("die")?, program.rule("rest")?],
+            resumes: [
+                (program.rule("time_is_over")?, program.place("time.runs")?),
+                (program.rule("pause_is_over")?, program.place("next")?),
+                (program.rule("wait_until_free")?, program.place("next")?),
+            ],
+            end: program.place("time.end")?,
             program,
         })
     }
@@ -79,11 +152,15 @@ impl Flying {
             let place = self.program.place(name);
             memory.set(place.unwrap_or_else(|error| panic!("{error}")), *value);
         }
-        memory.set(self.frame, frame());
+        memory.set(self.step, frame());
         Wings {
             flying: self,
             memory,
             looked: None,
+            seen: [0.0; 2],
+            cooled: None,
+            has_flown: false,
+            frame: frame(),
         }
     }
 }
@@ -97,41 +174,148 @@ pub struct Wings {
     memory: Memory,
     /// Where it was when it looked for the floor and the ceiling.
     looked: Option<[f64; 2]>,
-}
-
-/// What a bot did in a frame of the game.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Flown {
-    /// The height of its middle.
-    pub height: f64,
-    /// Whether it has another direction now.
-    pub has_turned: bool,
+    /// The heights of both.
+    seen: [f64; 2],
+    /// By which time a new direction delays the other axes, once there is one.
+    pub cooled: Option<f64>,
+    /// Whether it has already flown in this frame.
+    has_flown: bool,
+    /// Seconds of one of its frames.
+    frame: f64,
 }
 
 impl Wings {
+    /// Lets it fly as if its frames had another length, as a multiple of theirs (`Delta` in `AB_M_BOT`).
+    pub fn hasten(&mut self, haste: f64) {
+        self.memory.set(self.flying.step, self.frame * haste);
+    }
+
+    /// Returns it with frames of another length, for a flight that is played without a run.
+    pub fn with_frames(mut self, frame: f64) -> Self {
+        self.frame = frame;
+        self.hasten(1.0);
+        self
+    }
+
+    /// Takes over what the bot knows from its last life, with its speeds if it still has the same settings (`Reset Bot Variables` and
+    /// `Load Bot Config` in `AB_M_BOT`).
+    pub fn keep(&mut self, last: &Self, is_same: bool) {
+        let speeds = self.flying.speeds.iter().filter(|_| is_same);
+        for place in self.flying.tries.iter().chain(speeds) {
+            self.memory.set(*place, last.memory.get(*place));
+        }
+        for (rule, place) in &self.flying.resumes {
+            self.memory.take(&last.memory, *place, *rule);
+        }
+        self.memory
+            .set(self.flying.end, last.memory.get(self.flying.end));
+    }
+
+    /// Returns a new flight for a life that begins without any settings, so that only the old timer leads it on (`Load Bot Config` 34 in `AB_M_BOT`).
+    pub fn revived(&self, last: &Self, now: f64, dice: &mut Dice) -> Self {
+        let mut wings = self.clone();
+        wings.run(self.flying.shares, now, dice);
+        wings.keep(last, true);
+        wings
+    }
+
+    /// Ends what a death ends (`Disable Bot` 636 in `AB_M_BOT`).
+    pub fn die(&mut self, now: f64, dice: &mut Dice) {
+        self.run(self.flying.lives[0], now, dice);
+    }
+
+    /// Goes on with what has begun since it died. Its timer does not begin then (51950).
+    pub fn rest(&mut self, now: f64, dice: &mut Dice) {
+        self.run(self.flying.lives[1], now, dice);
+        self.settle(now, dice);
+    }
+
+    /// Returns when it is time for something next.
+    pub fn next(&self) -> f64 {
+        self.memory.next()
+    }
+
+    /// Lets the times begin anew after a time.
+    pub fn pass(&mut self, time: f64) {
+        self.memory.pass(time);
+        let end = self.memory.get(self.flying.end);
+        self.memory.set(self.flying.end, end - time);
+    }
+
     /// Begins to fly.
     pub fn begin(&mut self, now: f64, dice: &mut Dice) {
         self.run(self.flying.begin, now, dice);
     }
 
-    /// Looks for the floor and the ceiling around the middle of the bot, if it has moved far enough. One that is around the
-    /// place from which it looks is just there, and moves with that place, so the bot looks again each time.
-    pub fn look(&mut self, obstacles: &Obstacles, middle: Point) {
+    /// Tells its rules how large the body is now.
+    pub fn measure(&mut self, marks: &Marks) {
+        self.flying.ends.measure(&mut self.memory, marks);
+    }
+
+    /// Looks for the floor and the ceiling around the middle of the bot, if it has moved. One that is around the
+    /// place from which it looks is just there, and moves with that place, so the bot looks again each time. The body of the player
+    /// can be such a floor or ceiling too.
+    pub fn look(&mut self, obstacles: &Obstacles, guest: Option<Capsule>, middle: Point) {
         let Flying {
             surfaces, marks, ..
         } = self.flying;
         let [down, up] = marks.map(|place| self.memory.get(place));
         let starts = [middle.z - down, middle.z + up];
-        let [floor, ceiling] = surfaces.map(|place| self.memory.get(place));
+        let [floor, ceiling] = self.seen;
         let is_between = floor < starts[0] && starts[1] < ceiling;
-        let is_near = self
-            .looked
-            .is_some_and(|[x, y]| (middle.x - x).hypot(middle.y - y) < SIMULATION.zones.pace);
-        if is_near && is_between {
-            return;
+        let is_near = self.looked == Some([middle.x, middle.y]);
+        if !(is_near && is_between) || obstacles.can_change() {
+            self.search(obstacles, middle, starts);
         }
+        for (((place, seen), start), way) in
+            surfaces.iter().zip(self.seen).zip(starts).zip([-1.0, 1.0])
+        {
+            let start = Point::new(middle.x, middle.y, start);
+            let guest = guest.and_then(|guest| guest.way(start, Point::new(0.0, 0.0, way)));
+            let height = guest.map_or(seen, |far| way * (way * seen).min(way * start.z + far));
+            self.memory.set(*place, height);
+        }
+    }
+
+    /// Looks for them along a body that leans in this direction. Its own ways count then, but its game only takes their height (`AB_M_BOT` 52989 and
+    /// 54119).
+    pub fn look_along(
+        &mut self,
+        obstacles: &Obstacles,
+        guest: Option<Capsule>,
+        middle: Point,
+        up: Point,
+    ) {
+        let Flying {
+            surfaces,
+            marks,
+            lean,
+            ..
+        } = self.flying;
+        self.looked = None;
+        self.memory.set(*lean, up.z);
+        for ((place, mark), way) in surfaces.iter().zip(marks).zip([-1.0, 1.0]) {
+            let (mark, way) = (self.memory.get(*mark), up * way);
+            let start = middle + way * mark;
+            let far = if obstacles.contains(start) {
+                Some(0.0)
+            } else {
+                obstacles.way(start, way)
+            };
+            let guest = guest.and_then(|guest| guest.way(start, way));
+            let far = far
+                .into_iter()
+                .chain(guest)
+                .fold(SIMULATION.zones.endless, f64::min);
+            self.memory
+                .set(*place, middle.z + mark.copysign(way.z) + way.z * far);
+        }
+    }
+
+    /// Looks for the floor and the ceiling around a place, from two heights.
+    fn search(&mut self, obstacles: &Obstacles, middle: Point, starts: [f64; 2]) {
         self.looked = Some([middle.x, middle.y]);
-        for ((place, start), way) in surfaces.iter().zip(starts).zip([-1.0, 1.0]) {
+        for ((seen, start), way) in self.seen.iter_mut().zip(starts).zip([-1.0, 1.0]) {
             let start = Point::new(middle.x, middle.y, start);
             let far = if obstacles.contains(start) {
                 self.looked = None;
@@ -140,20 +324,147 @@ impl Wings {
                 let far = obstacles.way(start, Point::new(0.0, 0.0, way));
                 far.unwrap_or(SIMULATION.zones.endless)
             };
-            self.memory.set(*place, start.z + way * far);
+            *seen = start.z + way * far;
         }
     }
 
-    /// Flies for a frame of the game that ends at a moment, with a factor for the speed.
-    pub fn step(&mut self, height: f64, lift: f64, now: f64, dice: &mut Dice) -> Flown {
+    /// Begins a frame, in which it has not flown yet.
+    pub fn begin_frame(&mut self) {
+        self.has_flown = false;
+    }
+
+    /// Flies for a frame with a factor for the speed, and returns the height of its middle then. It does so before its body moves, and in the frame in which
+    /// it begins to fly at the end of that (`FlyUp/Down_TL`, 77967 in `AB_M_BOT`).
+    pub fn fly(&mut self, height: f64, lift: f64, now: f64, dice: &mut Dice) -> Option<f64> {
         let flying = self.flying;
+        if self.has_flown || self.memory.get(flying.flies) == 0.0 {
+            return None;
+        }
+        self.has_flown = true;
         self.memory.set(flying.height, height);
         self.memory.set(flying.place, height);
         self.memory.set(flying.lift, lift);
-        self.run(flying.each_frame, now, dice);
-        Flown {
-            height: self.memory.get(flying.place),
-            has_turned: self.memory.has_told(flying.turned),
+        self.run(flying.moves, now, dice);
+        Some(self.memory.get(flying.place))
+    }
+
+    /// Returns the steps in which it looks up and down from a height, unless it is blind.
+    pub fn looks(&mut self, height: f64) -> &'static [Rule] {
+        let flying = self.flying;
+        self.memory.set(flying.height, height);
+        if self.memory.get(flying.is_blind) == 0.0 {
+            &flying.looks
+        } else {
+            &[]
+        }
+    }
+
+    /// Flies for a whole frame that ends at a moment, with the target of a bot at a place that moves in no other way, and returns its height then.
+    pub fn step(&mut self, obstacles: &Obstacles, middle: Point, now: f64, dice: &mut Dice) -> f64 {
+        self.begin_frame();
+        let flown = self.fly(middle.z, 1.0, now, dice).unwrap_or(middle.z);
+        self.settle(now, dice);
+        self.look(obstacles, None, Point { z: flown, ..middle });
+        for rule in self.looks(flown) {
+            self.run(*rule, now, dice);
+            self.settle(now, dice);
+        }
+        for (number, _) in self
+            .count_down(self.frame)
+            .into_iter()
+            .enumerate()
+            .filter(|it| it.1)
+        {
+            self.go_on(number, now, dice);
+            self.settle(now, dice);
+        }
+        if now + PHYSICS.heights.soon >= self.end() {
+            self.end_timer(now, dice);
+            self.settle(now, dice);
+        }
+        self.fly(flown, 1.0, now, dice).unwrap_or(flown)
+    }
+
+    /// Ends what it does with a new direction if there are no events and no other axes that answer to that.
+    pub fn settle(&mut self, now: f64, dice: &mut Dice) {
+        let rest = self.hold();
+        if rest != 0.0 {
+            self.answer(rest, now, dice);
+        }
+        if self.cooled.take().is_some() {
+            self.finish(now, dice);
+        }
+    }
+
+    /// Tells which of its delays wait.
+    pub(super) fn delayed(&self) -> [bool; 3] {
+        self.memory.delayed(&self.flying.delays)
+    }
+
+    /// Lets a frame pass for its delays, and tells which of them are over. Those that begin while it looks around already lose the frame in which it does so.
+    pub fn count_down(&mut self, frame: f64) -> [bool; 3] {
+        self.memory.count_down(&self.flying.delays, frame)
+    }
+
+    /// Forgets some of its delays, as if they had never begun.
+    pub(super) fn halt(&mut self, which: [bool; 3]) {
+        self.memory.halt(&self.flying.delays, which);
+    }
+
+    /// Does what it has waited for with a delay.
+    pub fn go_on(&mut self, number: usize, now: f64, dice: &mut Dice) {
+        self.run(self.flying.delays[number], now, dice);
+    }
+
+    /// Returns when its timer ends.
+    pub fn end(&self) -> f64 {
+        let [end] = self.memory.ends(&self.flying.timers);
+        end
+    }
+
+    /// Does what its timer wants, which is over.
+    pub fn end_timer(&mut self, now: f64, dice: &mut Dice) {
+        let [rule] = self.flying.timers;
+        self.memory.end(rule);
+        self.run(rule, now, dice);
+    }
+
+    /// Ends what it does with a new direction, once the other axes have answered to that.
+    pub fn finish(&mut self, now: f64, dice: &mut Dice) {
+        self.run(self.flying.finish, now, dice);
+    }
+
+    /// Returns what it still has to do with its new direction once its events have answered to that, so that they can give it another one meanwhile
+    /// (`OnDirectionChangedUD`, 1005 and 1038 in `AB_M_BOT`).
+    pub(super) fn hold(&mut self) -> f64 {
+        let (_, place) = self.flying.answer;
+        let rest = self.memory.get(place);
+        self.memory.set(place, 0.0);
+        rest
+    }
+
+    /// Does that then.
+    pub(super) fn answer(&mut self, rest: f64, now: f64, dice: &mut Dice) {
+        let (rule, place) = self.flying.answer;
+        self.memory.set(place, rest);
+        self.run(rule, now, dice);
+    }
+
+    /// Tells whether what it did last has given it another direction.
+    pub fn has_turned(&self) -> bool {
+        self.memory.has_told(self.flying.turned)
+    }
+
+    /// Tells whether its flight takes a part of its whole speed (`Fly Normalize Movement Speed`).
+    pub fn normalizes(&self) -> bool {
+        self.memory.get(self.flying.normalizes) != 0.0
+    }
+
+    /// Notes by which time a new direction delays the other axes.
+    fn note(&mut self) {
+        let [cooldown, told] = self.flying.cooled;
+        if self.memory.has_told(told) {
+            self.cooled = Some(self.memory.get(cooldown));
         }
     }
 
@@ -164,20 +475,39 @@ impl Wings {
         self.memory.has_told(self.flying.turned)
     }
 
+    /// Returns the way on which an event has last sent it, or 0 (`NextFlyDistance` in `AB_M_BOT`).
+    pub fn sent(&self) -> f64 {
+        self.memory.get(self.flying.sent)
+    }
+
+    /// Delays its next direction by a time, or takes it at once, if that is soon and its game does so (`Add Movement Dodge Cooldowns`
+    /// in `AB_M_BOT`).
+    pub fn cool(&mut self, time: f64, now: f64, dice: &mut Dice) {
+        self.memory.set(self.flying.delay, time);
+        self.run(self.flying.cool, now, dice);
+    }
+
     /// Returns the direction that the bot chose: above 0 for up, below for down, and 0 for a rest.
     pub fn direction(&self) -> f64 {
         self.memory.get(self.flying.direction)
     }
 
-    /// Returns which part of a whole speed the flight leaves for the way to the sides, ahead and back.
+    /// Returns which part of a whole speed the flight leaves for the way to the sides, ahead and back. If it takes any, that comes from the square of the whole one,
+    /// so one below 0 counts like the one above (`Update Movement Speed` 118 and 805 in `AB_M_BOT`).
     pub fn level(&self, whole: f64) -> f64 {
+        let whole = if self.normalizes() {
+            whole.abs()
+        } else {
+            whole
+        };
         level(whole, self.memory.get(self.flying.drain))
     }
 
     /// Runs a rule.
-    fn run(&mut self, rule: Rule, now: f64, dice: &mut Dice) {
+    pub fn run(&mut self, rule: Rule, now: f64, dice: &mut Dice) {
         let program = &self.flying.program;
         program.run(rule, &mut self.memory, now, &mut || dice.roll());
+        self.note();
     }
 }
 

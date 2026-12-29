@@ -1,6 +1,7 @@
 //! Tests for the timer after which a bot tries to jump.
 
 use super::*;
+use crate::zones::glide::frame;
 
 /// Returns a range with one value.
 fn always(value: f64) -> Range {
@@ -23,16 +24,21 @@ fn hops() -> Hops {
 /// Returns when a bot jumps in two seconds with some room above it. After a jump it is in the air for some time.
 fn jumps(hops: &Hops, above: f64, flight: f64) -> Vec<f64> {
     let (mut hopper, mut dice) = (Hopper::default(), Dice(7));
-    let (mut found, mut lands) = (Vec::new(), 0.0);
-    hopper.begin(Some(hops), 0.0, &mut dice);
-    for now in (1..=1920).map(|count| f64::from(count) * frame()) {
+    let (mut found, mut lands, mut spring) = (Vec::new(), 0.0, Spring::default());
+    hopper.begin(Some(hops), 0, 0.0, &mut dice);
+    for now in (1..=480).map(|count| f64::from(count) * frame()) {
+        if spring.jumps(hops.most, lands == 0.0).is_some() && lands == 0.0 {
+            lands = now + flight;
+        }
         if lands > 0.0 && now >= lands {
             lands = 0.0;
-            hopper.land(Some(hops), now, &mut dice);
+            spring.land();
+            hopper.land(Some(hops), 0, now, &mut dice);
         }
-        if hopper.step(hops, lands == 0.0, above, now, &mut dice) {
+        if hopper.wants(hops, (spring.count, lands == 0.0), above, now, &mut dice) {
+            hopper.jump(hops, spring.count, [now, frame()], &mut dice);
             found.push(now);
-            lands = if lands == 0.0 { now + flight } else { lands };
+            spring.press(hops.speed);
         }
     }
     found
@@ -83,6 +89,27 @@ fn some_tries_fail() {
     assert!(jumps(&tall, 100.0, 0.3).is_empty());
     assert_eq!(jumps(&tall, 300.0, 0.3).len(), 2);
     let mut hopper = Hopper::default();
-    hopper.begin(Some(&hops()), 0.0, &mut Dice(7));
-    assert!(!hopper.step(&hops(), false, 100.0, 1.0, &mut Dice(7)));
+    hopper.begin(Some(&hops()), 0, 0.0, &mut Dice(7));
+    assert!(!hopper.wants(&hops(), (0, false), 100.0, 1.0, &mut Dice(7)));
+}
+
+/// Two wishes for a jump before a movement are one jump, one jump in the air is lost without one from the ground, and walking brings all of them back. A jump right
+/// after another one does not count.
+#[test]
+fn movements_use_up_jumps() {
+    let mut spring = Spring::default();
+    spring.press(500.0);
+    spring.press(600.0);
+    assert_eq!((spring.jumps(2, true), spring.count), (Some(600.0), 1));
+    spring.press(500.0);
+    assert_eq!((spring.jumps(2, false), spring.count), (Some(500.0), 1));
+    assert_eq!(spring.jumps(2, false), None);
+    spring.press(500.0);
+    assert_eq!((spring.jumps(2, false), spring.count), (Some(500.0), 2));
+    assert_eq!(spring.jumps(2, false), None);
+    spring.press(500.0);
+    assert_eq!(spring.jumps(2, false), None);
+    spring.land();
+    spring.press(500.0);
+    assert_eq!((spring.jumps(1, false), spring.count), (None, 1));
 }

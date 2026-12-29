@@ -1,6 +1,7 @@
 //! Tests for what bots do by themselves.
 
 use super::*;
+use crate::zones::glide::frame;
 
 /// Returns a range with one value.
 fn always(value: f64) -> Range {
@@ -10,39 +11,73 @@ fn always(value: f64) -> Range {
 /// Returns acts of a new life with one that surely comes.
 fn acts(cue: Cue, deed: Deed) -> Acts {
     let chance = 1.0;
-    Acts::new(&[Act { cue, chance, deed }], &mut Dice(7))
+    Acts::new(
+        &[Act {
+            cue,
+            chance,
+            deed,
+            pause: Range::default(),
+        }],
+        &mut Dice(7),
+    )
 }
 
-/// Returns when a bot does something in some seconds, if it stands all the time.
-fn times(acts: &mut Acts, until: f64) -> Vec<f64> {
-    let frames = (until / frame()).round() as usize;
+/// Lets a frame that ends at a moment pass for a bot that stands, and returns what it does then: first that for which its delays are over, then that of its timers.
+fn pass(acts: &mut Acts, now: f64) -> Vec<Done> {
+    let (rests, spawns, _) = acts.count_down(frame());
+    (0..=MOST)
+        .filter(|number| rests[*number])
+        .for_each(|number| acts.go_on(number));
+    (0..MOST)
+        .filter(|number| spawns[*number])
+        .for_each(|number| acts.begin(number, now));
+    let mut found: Vec<_> = std::iter::from_fn(|| acts.next(now, true, f64::INFINITY)).collect();
+    found.extend((0..MOST).filter_map(|number| acts.ring(number, now, true, f64::INFINITY)));
+    found
+}
+
+/// Returns the numbers of the frames in which a bot does something in so many of them.
+fn frames(acts: &mut Acts, count: u32) -> Vec<u32> {
     let mut found = Vec::new();
-    for moment in (1..=frames).map(|count| count as f64 * frame()) {
-        while acts.next(moment, true, f64::INFINITY).is_some() {
-            found.push(moment);
-        }
+    for number in 1..=count {
+        let done = pass(acts, f64::from(number) * frame());
+        found.extend(done.iter().map(|_| number));
     }
     found
 }
 
-/// A timer ends for the first time after its whole time, and then again and again. One without a time never ends.
+/// Returns what a bot does once something hits it, with some room above it.
+fn answer(deed: Deed, chance: f64, stands: bool, above: f64) -> Done {
+    let (cue, pause) = (Cue::Hit, Range::default());
+    let mut bot = Acts::new(
+        &[Act {
+            cue,
+            chance,
+            deed,
+            pause,
+        }],
+        &mut Dice(7),
+    );
+    bot.hear(cue, 1.0);
+    bot.next(1.0, stands, above).expect("it is time for that")
+}
+
+/// A timer ends in the last frame of its time, because the frames of the game are a bit longer in 32 bits (0x143078f58), and then again and again, each time counted
+/// from that frame. One without a time never ends.
 #[test]
 fn timers_end_again_and_again() {
     let ends = |time| {
-        times(
+        frames(
             &mut acts(Cue::Timer(always(time)), Deed::Pace(always(2.0))),
-            2.1,
+            510,
         )
     };
-    let found = ends(0.5);
-    assert_eq!(found.len(), 4);
-    for (time, wanted) in found.into_iter().zip([0.5, 1.0, 1.5, 2.0]) {
-        assert!((0.0..2.0 * frame()).contains(&(time - wanted)), "{time}");
-    }
+    let count = |time: f64| (time / frame()).round() as u32;
+    assert_eq!(ends(0.5), [0.5, 1.0, 1.5, 2.0].map(count));
     assert!(ends(0.0).is_empty());
 }
 
-/// Something else than a timer lets the bot do something once each time that it happens.
+/// Something else than a timer lets the bot do something once each time that it happens. What answers to a spawn comes in the first frame.
 #[test]
 fn other_acts_wait_for_their_cues() {
     let mut bot = acts(Cue::Land, Deed::Pace(always(2.0)));
@@ -53,20 +88,23 @@ fn other_acts_wait_for_their_cues() {
     assert_eq!(bot.next(1.0, true, f64::INFINITY), Some(Done::Pace(2.0)));
     assert_eq!(bot.next(1.0, true, f64::INFINITY), None);
     let mut bot = acts(Cue::Spawn, Deed::Turn(Axis::Aside));
-    assert_eq!(times(&mut bot, 1.0).len(), 1);
+    assert_eq!(frames(&mut bot, 240), [1]);
 }
 
 /// A wall that a bot goes on touching only counts again after a pause.
 #[test]
 fn walls_count_again_after_a_pause() {
     let mut bot = acts(Cue::Touch, Deed::Turn(Axis::Along));
-    let pause = SIMULATION.zones_acts.touch_pause;
+    let mut pause = Delay::default();
+    pause.begin(SIMULATION.zones_acts.touch_pause);
+    let apart = (1..).find(|_| pause.pass(frame())).unwrap_or(1);
     let mut count = 0;
     for moment in (0..960).map(|count| f64::from(count) * frame()) {
         bot.hear(Cue::Touch, moment);
         count += usize::from(bot.next(moment, true, f64::INFINITY).is_some());
+        bot.count_down(frame());
     }
-    assert_eq!(count, (960.0 * frame() / pause).ceil() as usize);
+    assert_eq!(count, 960_usize.div_ceil(apart));
 }
 
 /// A push that needs room does nothing if the ceiling is closer than that.
@@ -77,10 +115,8 @@ fn pushes_need_room() {
         in_air: true,
         room: 100.0,
     };
-    for (above, done) in [(100.0, Done::Push(300.0)), (99.0, Done::Nothing)] {
-        let mut bot = acts(Cue::Spawn, push);
-        assert_eq!(bot.next(frame(), true, above), Some(done), "{above}");
-    }
+    assert_eq!(answer(push, 1.0, true, 100.0), Done::Push(300.0));
+    assert_eq!(answer(push, 1.0, true, 99.0), Done::Nothing);
 }
 
 /// Without luck nothing happens, and a jump from the ground does not either in the air.
@@ -91,43 +127,35 @@ fn chance_and_the_ground_decide() {
         in_air,
         room: 0.0,
     };
-    let done = |deed, stands| {
-        let mut bot = acts(Cue::Spawn, deed);
-        bot.next(frame(), stands, f64::INFINITY)
-            .expect("it is time for that")
-    };
-    assert_eq!(done(push(false), true), Done::Push(300.0));
-    assert_eq!(done(push(false), false), Done::Nothing);
-    assert_eq!(done(push(true), false), Done::Push(300.0));
-    let never = Act {
-        cue: Cue::Spawn,
-        chance: 0.0,
-        deed: push(true),
-    };
-    let mut bot = Acts::new(&[never], &mut Dice(7));
-    assert_eq!(bot.next(frame(), true, f64::INFINITY), Some(Done::Nothing));
+    let done = |in_air, chance, stands| answer(push(in_air), chance, stands, f64::INFINITY);
+    assert_eq!(done(false, 1.0, true), Done::Push(300.0));
+    assert_eq!(done(false, 1.0, false), Done::Nothing);
+    assert_eq!(done(true, 1.0, false), Done::Push(300.0));
+    assert_eq!(done(true, 0.0, true), Done::Nothing);
 }
 
-/// A bot that stops has its own speed again after that, whatever speed it had before.
+/// A bot that stops has its own speed again after that, whatever speed it had before. The delay of half a second takes a frame more, because rounding to 32 bits leaves a bit
+/// of it after 120 frames.
 #[test]
 fn stops_end_with_the_own_speed() {
     let act = |cue, deed| Act {
         cue,
         chance: 1.0,
         deed,
+        pause: Range::default(),
     };
     let all = [
         act(Cue::Spawn, Deed::Pace(always(3.0))),
         act(Cue::Hit, Deed::Stop(always(0.5))),
     ];
     let mut bot = Acts::new(&all, &mut Dice(7));
-    bot.next(frame(), true, f64::INFINITY);
+    pass(&mut bot, frame());
     assert_eq!(bot.pace, 3.0);
     bot.hear(Cue::Hit, 1.0);
     bot.next(1.0, true, f64::INFINITY);
-    assert_eq!(bot.pace, 0.0);
-    bot.next(1.4, true, f64::INFINITY);
-    assert_eq!(bot.pace, 0.0);
-    bot.next(1.5, true, f64::INFINITY);
-    assert_eq!(bot.pace, 1.0);
+    let paces = [(); 121].map(|()| {
+        pass(&mut bot, 1.0);
+        bot.pace
+    });
+    assert_eq!([paces[0], paces[119], paces[120]], [0.0, 0.0, 1.0]);
 }

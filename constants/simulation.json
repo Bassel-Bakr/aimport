@@ -8,11 +8,23 @@
       "start": 100,
       "end": 104
     },
+    "first_runs": 2,
+    "first_long_runs": 1,
     "time": 24.0,
     "look": 2,
     "still": 0.5,
     "leap": 20.0,
     "least": 0.05
+  },
+  "poses": {
+    "nothing": 1e-5,
+    "whole": 0.99999,
+    "flat": 1e-8,
+    "cubic": 3.0,
+    "doublings": 10.0,
+    "shortened": [1.6666666269302368, -2.0, 1.3333333730697632],
+    "near": 0.0001,
+    "opposite": 1e-6
   },
   "renewals": {
     "events": 20000,
@@ -20,6 +32,9 @@
     "same": 0.05,
     "moment": 0.001,
     "longest": 1000.0
+  },
+  "play": {
+    "beat": 0.004166666666666667
   },
   "scene": {
     "wake": 1.0,
@@ -60,12 +75,40 @@
   "session": {
     "longest": 1.0
   },
+  "session_blast": {
+    "same": 1e-7
+  },
   "session_fire": {
-    "usual": 0.35,
-    "miss": [150.0, 300.0]
+    "miss": [150.0, 300.0],
+    "near": [-10.0, 10.0],
+    "ball_miss": [50.0, 200.0],
+    "ball_near": [-5.0, 5.0],
+    "far": 500000.0,
+    "world": 1048576.0,
+    "floor": -1048575.0
+  },
+  "session_hands": {
+    "reach": 100000.0,
+    "nothing": 1e-8,
+    "highest": 89.9,
+    "circle": 360.0,
+    "yields": 10.0,
+    "settled": 0.00025,
+    "against": 1.1,
+    "crawl": 1.0,
+    "muzzle": [11.0, 22.0, -23.0],
+    "frames": 30,
+    "jump": 400.0
   },
   "stage": {
-    "tries": 30
+    "tries": 30,
+    "timer": 0.02,
+    "hurt": 0.25,
+    "look": 0.05,
+    "grain": 1e-10,
+    "clock": [1000.0, 10000000.0],
+    "late": 1e-6,
+    "fine": 10000.0
   },
   "traits": {
     "metre": 100.0,
@@ -84,16 +127,28 @@
   "zones_actor": {
     "push": 3
   },
+  "stage_strides": {
+    "count": 0.1
+  },
   "zones_acts": {
     "touch_pause": 0.2,
+    "touch_level": 0.5,
     "turn_pause": 0.05
   },
+  "zones_feet": {
+    "push": 0.85,
+    "lean": 0.5,
+    "up": 0.5
+  },
   "zones_crowd": {
-    "overlap": 1.0
+    "overlap": 1.0,
+    "slowest_turn": 0.0001
   },
   "zones_glide": {
-    "steps": 16,
-    "renewed": [0.5, 1.5]
+    "renewed": [0.5, 1.5],
+    "growth": [2.0, 10.0],
+    "stairs": 2.0,
+    "first": 0.05
   },
   "zones_habits": {
     "played": 24,
@@ -101,9 +156,189 @@
     "every": 12
   },
   "zones_hero": {
-    "deepest": 20000.0
+    "deepest": -1048575.0,
+    "widest": 1048576.0,
+    "peaks": 1,
+    "jumps": 1,
+    "fade": 0.1,
+    "close": 24.0,
+    "still": 1e-4
+  },
+  "arena": {
+    "early": -1e-6,
+    "field": 103.0,
+    "wide": 1.7777777777777777,
+    "rounds": 102
+  },
+  "arena_adapting": {
+    "least": 0.01,
+    "speeds": [0.0001, 20.0]
+  },
+  "arena_aim": {
+    "tangent": 1.1004914,
+    "beyond": 0.25,
+    "beyond_rate": 4.0,
+    "settling": 0.075,
+    "unset": 2.0,
+    "steepest": 90.0
+  },
+  "arena_bodies": {
+    "level": 1e-7,
+    "pillar": [
+      [0.501, 0.20775, -0.50089],
+      [0.501, -0.20775, -0.500735],
+      [0.501, -0.20775, 0.50125],
+      [0.501, 0.20775, 0.50125],
+      [-0.501, -0.20775, -0.50089],
+      [-0.501, 0.20775, -0.500735],
+      [-0.501, 0.20775, 0.50125],
+      [-0.501, -0.20775, 0.50125],
+      [-0.20775, 0.501, -0.50089],
+      [0.20775, 0.501, -0.500735],
+      [0.20775, 0.501, 0.50125],
+      [-0.20775, 0.501, 0.50125],
+      [0.20775, -0.501, -0.50089],
+      [-0.20775, -0.501, -0.500735],
+      [-0.20775, -0.501, 0.50125],
+      [0.20775, -0.501, 0.50125]
+    ],
+    "mesh": 100.0,
+    "shrunk": 0.01,
+    "nothing": 1e-8,
+    "cylinder": [[1.0, 0.0], [0.800000011920929, 140.0], [1.0, 50.0], [1.0, -50.0]],
+    "crown": 450.0
+  },
+  "arena_depths": {
+    "least": 0.05,
+    "near": 0.1,
+    "same": 0.000225,
+    "flat": 1.1920929e-7,
+    "thin": 1e-4,
+    "outside": -1e-6
+  },
+  "arena_health": {
+    "step": 0.1,
+    "least": 0.0001
+  },
+  "arena_cells": {
+    "near": 10.0,
+    "least": 25.0
+  },
+  "arena_lives": {
+    "husk": 2.0,
+    "start": [326.24322509765625, 3.556586980819702, 10000.0],
+    "birth": [0.0, 0.0, 10000.0],
+    "settling": 0.01,
+    "shortest": 0.001,
+    "retry": 0.02,
+    "jumping": 0.1,
+    "relics": 0.01,
+    "sky": 1.0
+  },
+  "arena_sight": {
+    "near": 8000.0,
+    "eyes": 64.0
+  },
+  "arena_recall": {
+    "straight": 0.9999,
+    "least": 0.0001
+  },
+  "arena_score": {
+    "every": 0.05000000074505806,
+    "half": 0.5,
+    "dead": 0.75,
+    "least": 9.99999993922529e-9
+  },
+  "arena_arms": {
+    "least": 1e-8
+  },
+  "arena_shots": {
+    "widest": 360.0,
+    "thin": 1e-4,
+    "rise": 1.0,
+    "sink": 100.0,
+    "sights": [10000.0, 1000000.0],
+    "camera": 12.0
+  },
+  "arena_jolts": {
+    "sway": [
+      [0.0, 0.0, 1.9667376279830933, 1.9667376279830933],
+      [0.5, 1.0, 0.0, 0.0],
+      [1.0, 0.0, -1.997467041015625, -1.9974684715270996]
+    ]
+  },
+  "arena_hands": {
+    "step": 0.07,
+    "steepest": 89.9000015258789
+  },
+  "arena_help": {
+    "farthest": 999999.0,
+    "reach": 100000.0,
+    "reckonings": 2
+  },
+  "arena_skins": {
+    "fresh": 1.0,
+    "looks": 0.5,
+    "near": 1.0,
+    "narrowest": 1.0,
+    "least": 0.1,
+    "tiny": 1e-4,
+    "even": 1e-4,
+    "unplayed": "In the game, shots hit the model of some characters of this scenario and not their simple shape. AimPort needs the files of the installed game for that, and has not found all of them."
+  },
+  "arena_place": {
+    "apart": 1.5,
+    "short": 9.99999993922529e-9,
+    "share": 0.01,
+    "depth": 1000.0,
+    "pit": [200000.0, 200000.0, 80.0]
+  },
+  "arena_darts": {
+    "radius": 1.0,
+    "after": 1.0,
+    "below": -50.0,
+    "longest": 0.05,
+    "rounds": 4,
+    "bounces": 1,
+    "slowest": 5.0,
+    "instant": 1e-6,
+    "least_part": 1e-4,
+    "least_way": 1.5999998481674993e-7,
+    "nearly_same": 0.999845027923584,
+    "flat": 0.01,
+    "back": [0.1, 0.1, 1.0, 0.001],
+    "apart": 0.125,
+    "unknown_depth": 0.125,
+    "room": 0.1
+  },
+  "growth": {
+    "least": 0.0001
+  },
+  "zones_figure": {
+    "walking": [1, 2],
+    "rising": 0.2,
+    "first_size": [1.0, 1.0],
+    "first_eyes": 64.2484130859375,
+    "first_jump": 420.0,
+    "leaving": [0.85, 0.5, 0.5],
+    "step": 0.033333,
+    "same_turn": 1e-08,
+    "no_turn": 1e-16
+  },
+  "zones_pilot": {
+    "most": 16,
+    "nearly_same": 0.9999
+  },
+  "zones_practice": {
+    "least": 0.1,
+    "blunt": 45.0,
+    "longest_rest": 5.0
   },
   "zones_reins": {
-    "near": 300.0
+    "mark": [125.0, 0.32717895507812]
+  },
+  "zones_tick": {
+    "moved": 0.01,
+    "most": 4
   }
 }

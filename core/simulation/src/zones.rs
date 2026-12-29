@@ -7,8 +7,15 @@
 
 pub mod actor;
 pub mod acts;
+pub(crate) mod agenda;
 pub mod bursts;
+pub mod carried;
 pub mod crowd;
+pub mod doors;
+mod feet;
+pub mod figure;
+pub mod gait;
+mod gaze;
 pub mod glide;
 pub mod growth;
 #[cfg(any(test, feature = "samples"))]
@@ -16,29 +23,48 @@ pub mod habits;
 pub mod hero;
 pub mod hops;
 mod keys;
+pub(crate) mod lean;
 pub mod legs;
+pub mod marks;
+mod minds;
+pub(crate) mod passing;
 mod perch;
+pub mod pilot;
+pub mod reels;
 mod reins;
+mod rides;
 pub mod role;
 mod run;
+pub mod skills;
 mod stance;
+pub mod takes;
 mod tape;
+mod tick;
+pub mod tries;
 pub mod wings;
 
 use crate::SIMULATION;
+use geometry::maths::Maths;
 use physics::PHYSICS;
 use std::collections::BTreeMap;
 
+use feet::Feet;
+use hops::Spring;
+use lean::Lean;
 use tape::Tape;
+use tick::Tick;
 
 use contracts::scenario::Sourced;
 use contracts::scenario::map::{Area, Map, Passage, Spawn};
-use contracts::scenario::profiles::{Bot, Character, Half, Movement, Pattern, Range, Start};
+use contracts::scenario::profiles::{Bot, Character, Movement, Pattern, Range};
+use geometry::mesh::Placement;
 use geometry::space::{Point, bounds};
 use physics::distances::draw;
+use physics::ground::Way;
 use physics::heights::dice::Dice;
 use physics::obstacles::{Around, Capsule, Footing, Near, Obstacles, Walkable};
 use physics::walking::{Body, Climb, Own, facing};
+pub(crate) use physics::walking::{begins_back, renew};
 
 /// What happens to a character.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -233,14 +259,20 @@ impl<'a> Traveler<'a> {
         }
     }
 
-    /// Returns for how long it keeps a pattern that it takes now.
+    /// Returns until when it keeps a pattern that it takes now. That never ends if the time for it is 0 or less, because the timers of both
+    /// games do not begin with that (0x143071620 in Aimbeast, 0x1430496d0 in KovaaKs).
     fn pattern_end(&self, now: f64, pattern: Option<&Pattern>, dice: &mut Dice) -> f64 {
         let renews = pattern.is_some_and(|pattern| pattern.renewal.is_some());
         if self.patterns.len() < 2 && !renews {
             return f64::INFINITY;
         }
         let own = pattern.and_then(|pattern| pattern.time);
-        now + draw(own.unwrap_or(self.pattern_time), dice)
+        let time = draw(own.unwrap_or(self.pattern_time), dice);
+        if time > 0.0 {
+            now + time
+        } else {
+            f64::INFINITY
+        }
     }
 
     /// Returns the slopes that it can walk up, if it can walk, while its middle is at a height.
@@ -250,9 +282,9 @@ impl<'a> Traveler<'a> {
         } = self.character;
         let steepest = movement.steepest_slope.to_radians();
         let reach =
-            (hitbox.radius + SIMULATION.zones.pace) * steepest.tan() + PHYSICS.walking.level;
+            (hitbox.radius + SIMULATION.zones.pace) * steepest.tangent() + PHYSICS.walking.level;
         (!movement.floats()).then(|| Walkable {
-            least: steepest.cos() - SIMULATION.zones.rounding,
+            least: steepest.cosine() - SIMULATION.zones.rounding,
             height: middle + (reach - self.half()).max(0.0),
         })
     }
@@ -261,7 +293,7 @@ impl<'a> Traveler<'a> {
     /// is only as high as a step does not count.
     fn is_steep(&self, middle: Point, out: Point) -> bool {
         let movement = &self.character.movement;
-        if out.z >= movement.steepest_slope.to_radians().cos() - SIMULATION.zones.rounding {
+        if out.z >= movement.steepest_slope.to_radians().cosine() - SIMULATION.zones.rounding {
             return false;
         }
         let reach = self.character.hitbox.radius.max(movement.step_height);
@@ -281,6 +313,12 @@ impl<'a> Traveler<'a> {
         self.obstacles.floor(&body, footing(self.character))
     }
 
+    /// Returns the same if it stands with a flat base.
+    fn flat_floor(&self, middle: Point) -> Option<(f64, Point)> {
+        let body = capsule(self.character, middle);
+        self.obstacles.flat_floor(&body, footing(self.character))
+    }
+
     /// Collects the outlines that are near a place, between two heights. It looks as far as it needs to from its surface.
     fn collect(&self, middle: Point, ends: [f64; 2], reach: f64, near: &mut Near) {
         let around = Around {
@@ -291,6 +329,7 @@ impl<'a> Traveler<'a> {
             walkable: self.walkable(middle.z),
         };
         self.obstacles.collect_around(&around, near);
+        self.obstacles.collect_loose(&around, near);
     }
 
     /// Returns half the height of its body.
@@ -315,6 +354,10 @@ struct Run<'a> {
     until: f64,
     /// Its directions ahead and to the right, if they never change.
     view: Option<[[f64; 2]; 2]>,
+    /// How far it looks up or down, if its game lets it do that.
+    lean: Lean,
+    /// How it leaned before a teleporter stood it upright in this frame, if one did.
+    leaned: Option<Lean>,
     /// Its movement to the sides.
     sides: Own,
     /// Its movement ahead and back.
@@ -331,6 +374,14 @@ struct Run<'a> {
     heights: [f64; 2],
     /// The direction out of the floor below it, if that is too steep to stand on.
     tilt: Option<Point>,
+    /// The direction out of the floor below it, however steep that is.
+    out: Point,
+    /// How much lower its body is now because it crouches.
+    lower: f64,
+    /// Whether it stands with a flat base instead of its round end.
+    is_flat: bool,
+    /// Its capsule, if it moves as one by the rules of its game. Its heights then only tell how much room there is.
+    feet: Option<Feet>,
     /// Where it was when it looked for that.
     looked: Option<[f64; 2]>,
     /// The outlines that are near.
@@ -347,15 +398,33 @@ struct Run<'a> {
     ready: Vec<f64>,
     /// When it gets to other places, and to which.
     passages: Vec<(f64, Passage)>,
+    /// Time of a frame of its game in seconds.
+    beat: f64,
+    /// Time of a frame in seconds in which it moves.
+    frame: f64,
+    /// Its own frames, if it does not move in those of its game.
+    tick: Option<Tick>,
+    /// Those of its last character that had some, if the one that it is now has none.
+    idle: Option<Tick>,
+    /// The ways that its body went in its last movement, also while something carried it. Nobody has noticed them yet.
+    ways: Vec<Way>,
+    /// The number of the thing that carries it since its last movement, and where that was then.
+    carrier: Option<(usize, Placement)>,
+    /// Its jump key and its jumps since it stood, if it moves as a capsule.
+    spring: Spring,
+    /// The speed that its next movement takes instead of its own, if something has launched it since the last one. A jump comes before that (`LaunchCharacter`,
+    /// 0x1429fd730, 0x1429ffac8).
+    pending: Option<Point>,
 }
 
 impl<'a> Run<'a> {
-    /// Begins the run with a number, in an area that it keeps or else draws.
-    fn new(traveler: &'a Traveler<'a>, run: u64, kept: Option<&'a Area>) -> Self {
+    /// Begins the run with a number, a step away from an area that it keeps or else in one that it draws.
+    fn new(traveler: &'a Traveler<'a>, run: u64, kept: Option<(&'a Area, Point)>) -> Self {
         let mut dice = Dice(run.wrapping_mul(PHYSICS.distances.spread));
         let drawn = traveler.area(&mut dice);
-        let area = kept.unwrap_or(drawn);
+        let (area, step) = kept.unwrap_or((drawn, Point::default()));
         let (start, view) = traveler.start(area, &mut dice);
+        let start = start + step;
         let mut came = 0;
         let pattern = traveler.pattern(&mut came, &mut dice);
         let until = traveler.pattern_end(0.0, pattern, &mut dice);
@@ -380,6 +449,10 @@ impl<'a> Run<'a> {
             base: start.z,
             heights: [0.0; 2],
             tilt: None,
+            out: Point::new(0.0, 0.0, 1.0),
+            lower: 0.0,
+            is_flat: false,
+            feet: None,
             looked: None,
             near: Near::default(),
             center: None,
@@ -388,6 +461,16 @@ impl<'a> Run<'a> {
             inside: vec![false; zones],
             ready: vec![0.0; zones],
             passages: Vec::with_capacity(zones),
+            beat: PHYSICS.clock.frame,
+            frame: PHYSICS.clock.frame,
+            tick: None,
+            idle: None,
+            ways: Vec::new(),
+            carrier: None,
+            lean: Lean::default(),
+            leaned: None,
+            spring: Spring::default(),
+            pending: None,
         }
     }
 }
@@ -431,23 +514,7 @@ fn drawn_once(chances: &[f64], came: &mut u64, roll: f64) -> usize {
     last
 }
 
-/// Lets a movement go on with a pattern that a bot takes now and that begins its times anew, and in its first direction
-/// if that comes back. A pattern that does not move there leads to one of the two halves.
-pub(crate) fn renew(
-    own: &mut Own,
-    first: Option<Start>,
-    returns: bool,
-    usual: bool,
-    now: f64,
-    dice: &mut Dice,
-) {
-    if returns {
-        own.face(now, begins_back(own, first, usual, dice));
-    }
-    own.renew(now, dice);
-}
-
-/// Does the same for a movement that is upright, which stands for one on the level.
+/// Does the same as [`renew`] for a movement that is upright, which stands for one on the level.
 pub(crate) fn renew_upright(own: &mut Own, pattern: &Pattern, now: f64, dice: &mut Dice) {
     let (Some(swing), Some(renewal)) = (pattern.upright(), pattern.renewal) else {
         return;
@@ -463,23 +530,12 @@ pub(crate) fn renew_upright(own: &mut Own, pattern: &Pattern, now: f64, dice: &m
     );
 }
 
-/// Tells whether the first direction of a movement is its second half. It is by chance if the pattern has none, and one
-/// of the two halves if it does not move there.
-fn begins_back(own: &Own, first: Option<Start>, usual: bool, dice: &mut Dice) -> bool {
-    match first {
-        _ if own.swing.is_none() => usual,
-        Some(first) => first.half == Half::Back,
-        None => dice.roll() < 0.5,
-    }
-}
-
 /// Returns the body of a character with its middle at a point.
 pub fn capsule(character: &Character, middle: Point) -> Capsule {
-    Capsule {
+    Capsule::upright(
         middle,
-        radius: character.hitbox.radius,
-        half: character.hitbox.height / 2.0,
-    }
+        [character.hitbox.radius, character.hitbox.height / 2.0],
+    )
 }
 
 /// Returns what a character can stand on. A step ends at its middle, because something higher is above it.
@@ -491,7 +547,7 @@ pub fn footing(character: &Character) -> Footing {
     } = character.movement;
     Footing {
         step: step_height.clamp(1.0, (character.hitbox.height / 2.0).max(1.0)),
-        least: steepest_slope.to_radians().cos() - SIMULATION.zones.rounding,
+        least: steepest_slope.to_radians().cosine() - SIMULATION.zones.rounding,
     }
 }
 
@@ -527,7 +583,7 @@ fn rise(character: &Character, middle: Point, obstacles: &Obstacles) -> f64 {
         .into_iter()
         .max_by(|one, other| one.dot(*one).total_cmp(&other.dot(*other)));
     longest
-        .filter(|way| way.z.abs() > way.x.hypot(way.y))
+        .filter(|way| way.z.abs() > way.x.hypotenuse(way.y))
         .map_or(0.0, |way| way.z)
 }
 

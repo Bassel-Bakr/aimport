@@ -31,10 +31,12 @@ fn scene(tracks: &[Vec<Option<[f32; 4]>>]) -> Scene {
     Scene {
         solids: Vec::new(),
         zones: Vec::new(),
+        blocks: Vec::new(),
         eyes: [0.0; 3],
         ahead: [1.0, 0.0, 0.0],
         bots: vec![cast(false), cast(true)],
         arms: None,
+        others: Vec::new(),
         score: None,
         time_limit: None,
         kill_limit: None,
@@ -42,6 +44,10 @@ fn scene(tracks: &[Vec<Option<[f32; 4]>>]) -> Scene {
         tracks: tracks.collect(),
         player: Vec::new(),
         is_fixed: true,
+        fields: None,
+        turns: Vec::new(),
+        looks_back: false,
+        unplayed: Vec::new(),
         frame: 0.1,
         keys: Vec::new(),
     }

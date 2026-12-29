@@ -1,0 +1,25 @@
+{
+  "early": -1e-6,
+  "inputs": ["is_aimless", "pause", "uses_weapons", "reloads"],
+  "values": {
+    "first.after": 0.1,
+    "change.after": 0.2
+  },
+  "state": {},
+  "tells": ["first", "draw", "plain"],
+  "rules": {
+    "load": [
+      { "if": "not is_aimless", "then": [
+        { "timer": "first.after", "then": "take" },
+        { "timer": "change.after", "then": "change" }
+      ] }
+    ],
+    "take": ["tell first"],
+    "change": [
+      { "if": "uses_weapons", "then": [
+        { "if": "not reloads", "then": ["tell draw"] },
+        { "timer": "pause", "then": "change" }
+      ], "else": ["tell plain"] }
+    ]
+  }
+}

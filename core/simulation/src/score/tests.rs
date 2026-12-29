@@ -43,6 +43,7 @@ fn scenario(bots: &[Bot]) -> Scenario {
         bots: Sourced::unsourced(Bots {
             count: 1,
             kinds: kinds.collect(),
+            turns: Vec::new(),
             order: Order::InTurn,
             together: false,
         }),

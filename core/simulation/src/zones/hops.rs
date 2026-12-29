@@ -3,8 +3,8 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use super::acts::ending;
-use super::glide::frame;
 use contracts::scenario::profiles::Range;
+use physics::PHYSICS;
 use physics::heights::dice::Dice;
 
 /// How a bot tries to jump with one of its patterns.
@@ -26,29 +26,65 @@ pub struct Hops {
     pub restarts: bool,
 }
 
+/// The jump key of a character of the engine that moves as a capsule, and its jumps (`ACharacter`, 0x142b33b90, 0x142b33da0 and 0x142b46040 in Aimbeast).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(super) struct Spring {
+    /// The speed up of a jump that something has wanted since the last movement. Two of them are one.
+    wanted: Option<f64>,
+    /// How often it has jumped since it walked.
+    pub count: u32,
+    /// Whether its last movement began with a jump. The next one does not count then.
+    has_jumped: bool,
+}
+
+impl Spring {
+    /// Wants a jump with a speed up.
+    pub fn press(&mut self, speed: f64) {
+        self.wanted = Some(speed);
+    }
+
+    /// Begins a movement, and returns the speed up if it jumps. It has so many jumps, and one of them is lost if it falls without any.
+    pub fn jumps(&mut self, most: u32, stands: bool) -> Option<f64> {
+        let Some(speed) = self.wanted.take() else {
+            self.has_jumped = false;
+            return None;
+        };
+        self.count += u32::from(self.count == 0 && !stands);
+        let jumps = self.count < most;
+        self.count += u32::from(jumps && !self.has_jumped);
+        self.has_jumped = jumps;
+        jumps.then_some(speed)
+    }
+
+    /// Notes that it walks again after it has fallen.
+    pub fn land(&mut self) {
+        *self = Self::default();
+    }
+}
+
 /// The timer of a bot for its next try.
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub struct Hopper {
     /// When it tries to jump.
     next: f64,
-    /// How often it has jumped since it stood.
-    count: u32,
+    /// Whether a delay without a time waits before the time until the next try begins, after a jump and after a landing (85963 and 105979 in `AB_M_BOT`).
+    waits: [bool; 2],
 }
 
 impl Default for Hopper {
     fn default() -> Self {
         Self {
             next: f64::INFINITY,
-            count: 0,
+            waits: [false; 2],
         }
     }
 }
 
 impl Hopper {
-    /// Begins the time until the next try anew, if the bot jumps with its pattern.
-    pub fn begin(&mut self, hops: Option<&Hops>, now: f64, dice: &mut Dice) {
+    /// Begins the time until the next try anew, if the bot jumps with its pattern. It has jumped so often since it walked.
+    pub fn begin(&mut self, hops: Option<&Hops>, count: u32, now: f64, dice: &mut Dice) {
         self.next = hops.map_or(f64::INFINITY, |hops| {
-            let pause = if self.count == 0 {
+            let pause = if count == 0 {
                 hops.pause
             } else {
                 hops.air_pause
@@ -57,46 +93,82 @@ impl Hopper {
         });
     }
 
-    /// Notes that the bot has landed.
-    pub fn land(&mut self, hops: Option<&Hops>, now: f64, dice: &mut Dice) {
-        self.count = 0;
-        if hops.is_some_and(|hops| hops.restarts) {
-            self.begin(hops, now, dice);
+    /// Returns when the time until the next try ends.
+    pub fn due(&self) -> f64 {
+        self.next
+    }
+
+    /// Tells which of its delays wait.
+    pub(super) fn delayed(&self) -> [bool; 2] {
+        self.waits
+    }
+
+    /// Ends these delays with the next step of the bot, and tells which of them those are.
+    pub(super) fn count_down(&mut self) -> [bool; 2] {
+        std::mem::take(&mut self.waits)
+    }
+
+    /// Forgets some of these delays. A timer that the bot has set by itself goes on.
+    pub(super) fn halt(&mut self, which: [bool; 2]) {
+        self.waits
+            .iter_mut()
+            .zip(which)
+            .filter(|it| it.1)
+            .for_each(|(waits, _)| *waits = false);
+    }
+
+    /// Returns it with its time counted from a moment on.
+    pub fn since(self, now: f64) -> Self {
+        Self {
+            next: self.next - now,
+            ..self
         }
     }
 
-    /// Tells whether the bot can jump before a leap, which needs no room and no timer. It has so many jumps until it lands, and
-    /// one of them is lost if it is in the air without any.
-    pub fn leap(&mut self, most: u32, stands: bool) -> bool {
-        self.count = self.count.max(u32::from(!stands));
-        let jumps = self.count < most;
-        self.count += u32::from(jumps);
-        jumps
+    /// Notes that the bot has landed (`Reset Jump Timer`, 105935 in `AB_M_BOT`).
+    pub fn land(&mut self, hops: Option<&Hops>, count: u32, now: f64, dice: &mut Dice) {
+        if hops.is_some_and(|hops| hops.restarts) {
+            self.waits[1] = true;
+            self.begin(hops, count, now, dice);
+        }
     }
 
-    /// Tells whether the bot jumps now. It may stand on a floor, and has some room above its body.
-    pub fn step(
+    /// Tells whether the bot wants to jump now (`JumpTimerEvent`, 104021 in `AB_M_BOT`). It has jumped so often since it walked, may stand on a floor, and has some
+    /// room above its body. If it does not jump, the time until the next try begins at once.
+    pub fn wants(
         &mut self,
         hops: &Hops,
-        stands: bool,
+        (count, stands): (u32, bool),
         above: f64,
         now: f64,
         dice: &mut Dice,
     ) -> bool {
-        if now < self.next {
+        if now + PHYSICS.heights.soon < self.next {
             return false;
         }
-        let is_lucky = dice.roll() < hops.chance;
-        let can_jump = if self.count == 0 {
+        let is_lucky = dice.chance(hops.chance);
+        let can_jump = if count == 0 {
             stands
         } else {
-            self.count < hops.most
+            count < hops.most
         };
         let jumps = is_lucky && above >= hops.room && can_jump;
-        self.count += u32::from(jumps);
-        let since = if jumps { now + frame() } else { now };
-        self.begin(Some(hops), since, dice);
+        if !jumps {
+            self.begin(Some(hops), count, now, dice);
+        }
         jumps
+    }
+
+    /// Begins the time until the next try after a jump, once the events have answered to that. It only begins in the next frame, which has a length (85944, 85963 and
+    /// 25084 in `AB_M_BOT`).
+    pub fn jump(&mut self, hops: &Hops, count: u32, [now, frame]: [f64; 2], dice: &mut Dice) {
+        self.waits[0] = true;
+        self.begin(
+            Some(hops),
+            count + u32::from(count < hops.most),
+            now + frame,
+            dice,
+        );
     }
 }
 

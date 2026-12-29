@@ -1,5 +1,8 @@
-//! A bot, a map and a weapon for tests.
+//! A bot, a map, a weapon and the rules of a game for tests.
 
+use crate::stage::customs::{Custom, Customs, Spawning};
+use crate::stage::gates::{Fitting, Gate, Gates};
+use crate::zones::gait::Build;
 use contracts::scenario::aiming::Aiming;
 use contracts::scenario::map::{Area, Effect, Map, Spawn, SpawnGroup, Zone};
 use contracts::scenario::profiles::{
@@ -98,5 +101,52 @@ pub fn weapon() -> Weapon {
         stun: None,
         slowdown: None,
         aiming: Aiming::default(),
+    }
+}
+
+/// Returns the rules of a game in which so many kinds of bots like [`runner`] appear at all places of a map, one place after the other. Each bot waits for this
+/// time before, except for the first one.
+pub fn customs(map: &Map, kinds: usize, delay: f64) -> Customs {
+    let areas = &map.spawn_groups[0].areas;
+    let points = areas.iter().map(|area| Gate {
+        place: area.position,
+        turn: area.rotation,
+        group: 0,
+    });
+    let one = |part: f64| Range::new(part, part);
+    let fitting = Fitting {
+        body: [50.0; 2],
+        build: Build {
+            wide: one(1.0),
+            long: one(0.0),
+            round: 1.0,
+            is_restless: true,
+            ..Build::default()
+        },
+        places: areas.iter().map(|area| area.position).collect(),
+        stays: true,
+        ..Fitting::default()
+    };
+    let custom = Custom {
+        body: fitting.body,
+        ..Custom::default()
+    };
+    Customs {
+        bots: vec![custom; kinds],
+        spawning: Spawning {
+            delay: Some(one(delay)),
+            skips_first: true,
+            ..Spawning::default()
+        },
+        gates: Gates {
+            points: points.collect(),
+            areas: vec![areas.clone(); kinds],
+            fittings: vec![fitting; kinds],
+            groups: vec![0; kinds],
+            is_in_turn: true,
+            lows: vec![true; areas.len()],
+            ..Gates::default()
+        },
+        ..Customs::default()
     }
 }

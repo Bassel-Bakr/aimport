@@ -1,0 +1,145 @@
+{
+  "early": -1e-6,
+  "inputs": [
+    "is_alive", "has_target", "is_foe", "is_held", "is_free", "far", "yaw",
+    "uses_weapons", "can_fire", "has_weapon", "spread",
+    "off", "aside", "shift", "way.left", "miss", "miss.last", "at",
+    "style", "react.min", "react.max", "correct.min", "correct.max",
+    "flick.from", "flick.speed", "track.speed", "flick.error", "track.error",
+    "pad.most", "lift.min", "lift.max", "pad.best", "pad.penalty", "error.most",
+    "shoot.within", "rise", "spread.first", "spread.last", "spread.distance", "spread.factor",
+    "scan.speed", "scan.pitch", "scan.yaw", "turn.speed", "delay.min", "delay.max"
+  ],
+  "values": {
+    "wave.least": 0.9,
+    "wave.most": 1.1,
+    "pause.part": 2.0,
+    "factor.least": 0.01,
+    "paths.end": 2.0,
+    "raise.least": 0.05,
+    "raise.most": 0.2,
+    "almost": 0.99
+  },
+  "state": {
+    "progress": 1.0,
+    "pad": 0.0,
+    "sees": 0.0,
+    "reacts": 0.0,
+    "wave.pitch": 0.0,
+    "wave.yaw": 0.0,
+    "length": 0.0,
+    "tolerable": 0.0,
+    "ratio": 0.0,
+    "lowest": 0.0,
+    "moves": 0.0,
+    "speed": 0.0,
+    "error": 0.0,
+    "time": 0.0,
+    "turn": 0.0,
+    "raise": 0.0,
+    "is_ready": 0.0,
+    "delay": 0.0
+  },
+  "tells": ["halt", "clear", "paths", "correct", "drop", "straight", "scan", "fire", "hold", "fire_once"],
+  "rules": {
+    "take": ["go stop", "go predict", "go pause"],
+    "clear": ["go stop", "pad = yaw"],
+    "stop": ["tell halt", "progress = 1"],
+    "pause": [
+      "progress = 0",
+      { "timer": "random(react.min, react.max) / pause.part", "then": "unblock" }
+    ],
+    "unblock": ["progress = 1", "go predict"],
+
+    "predict": [
+      { "if": "is_alive", "then": [
+        "tell clear",
+        { "if": "has_target", "then": [
+          "length = random(react.min, react.max)",
+          "ratio = spread.distance / far",
+          "lowest = 1 / max(spread.factor, factor.least)",
+          "tolerable = either(ratio < lowest, lowest, min(spread.factor, ratio)) * (spread.first + random(0, 1) * (spread.last - spread.first))",
+          "tell paths",
+          { "timer": "length", "then": "predict" }
+        ] }
+      ] }
+    ],
+    "correct": [
+      { "timer": "random(correct.min, correct.max)", "then": "correct_paths" }
+    ],
+    "correct_paths": ["tell correct"],
+    "forget_correction": ["stop correct_paths"],
+
+    "look": [
+      { "if": "not reacts", "then": [
+        { "if": "is_free", "then": [
+          "reacts = 1",
+          { "timer": "random(react.min, react.max)", "then": "see" }
+        ], "else": [
+          { "if": "sees and style == 1", "then": [
+            "wave.pitch = random(wave.least, wave.most)",
+            "wave.yaw = random(wave.least, wave.most)"
+          ] },
+          "sees = 0"
+        ] }
+      ] }
+    ],
+    "see": ["sees = 1", "reacts = 0"],
+
+    "choose": [
+      "moves = 0",
+      { "if": "progress >= 1 and is_alive and has_target", "then": [
+        "speed = either(off > flick.from, flick.speed, track.speed)",
+        "error = either(off > flick.from, flick.error, track.error)",
+        "time = 1 / speed",
+        "moves = time + way.left < paths.end"
+      ] }
+    ],
+    "stray": [
+      "error = abs(error * either(shift > pad.best, shift / pad.best * pad.penalty, 1))",
+      "error = min(min(error, miss), error.most)",
+      "turn = (2 * random(0, 1) - 1) * error"
+    ],
+    "handle": [
+      "progress = at",
+      { "if": "is_held or shift > pad.most", "then": ["go lift", "tell drop"] }
+    ],
+    "lift": [
+      "progress = 0",
+      "pad = yaw",
+      { "timer": "random(lift.min, lift.max)", "then": "unblock_hand" }
+    ],
+    "unblock_hand": ["go unblock"],
+    "finish": ["progress = 1"],
+    "follow": [
+      { "if": "miss < miss.last", "then": ["tell straight"] }
+    ],
+    "finish_beyond": ["progress = almost"],
+    "raise": ["raise = random(raise.least, raise.most)"],
+
+    "shoot": [
+      { "if": "uses_weapons and can_fire", "then": [
+        { "if": "progress < 1 and is_alive and has_target and has_weapon and aside < shoot.within and is_foe and spread <= tolerable and sees", "then": ["tell fire"], "else": ["tell hold"] }
+      ] }
+    ],
+    "shoot_simply": [
+      { "if": "uses_weapons and can_fire and is_alive and has_target and has_weapon and is_foe", "then": ["tell fire"], "else": ["tell hold"] }
+    ],
+    "snipe": [
+      "go look",
+      { "if": "not sees", "then": ["tell scan"], "else": [
+        { "if": "is_alive and has_weapon and miss < shoot.within and uses_weapons and is_foe and spread <= tolerable", "then": [
+          "delay = random(delay.min, delay.max)",
+          { "if": "not is_ready", "then": [
+            "is_ready = delay > 0",
+            { "timer": "delay", "then": "shoot_once" }
+          ] }
+        ] }
+      ] }
+    ],
+    "shoot_once": [
+      "is_ready = 0",
+      { "if": "sees", "then": ["tell fire_once"] }
+    ]
+  }
+}

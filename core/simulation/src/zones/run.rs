@@ -4,13 +4,15 @@
 
 use super::keys::restart;
 use super::tape::Tape;
+use super::tick::Tick;
 use super::{Fate, Run, Thrown, Traveler, above_floor, footing, renew, renew_upright, rise};
 use crate::SIMULATION;
 use contracts::scenario::map::{Effect, Harm};
+use geometry::maths::Maths;
 use geometry::space::Point;
 use physics::PHYSICS;
 
-use physics::walking::{Body, Drive, Walls, directions, dot, moved};
+use physics::walking::{Body, Drive, Walls, directions, dot, facing, moved, sight};
 use std::ptr;
 
 impl<'a> Run<'a> {
@@ -35,7 +37,191 @@ impl<'a> Run<'a> {
     /// Returns where the middle of its body is.
     pub(super) fn middle(&self) -> Point {
         let [x, y] = self.body.place;
-        Point::new(x, y, self.base + self.climb.height)
+        Point::new(x, y, self.base + self.climb.height - self.lower / 2.0)
+    }
+
+    /// Returns its speed.
+    pub(super) fn speed(&self) -> Point {
+        let [x, y] = self.body.speed;
+        Point::new(x, y, self.climb.speed)
+    }
+
+    /// Returns the speed that it had in its last frame before something solid changed it.
+    pub(super) fn wanted(&self) -> Point {
+        let [x, y] = self.body.wanted;
+        Point::new(x, y, self.climb.wanted)
+    }
+
+    /// Returns the direction out of the floor on which it landed in its last frame, or out of the ceiling that it reached.
+    pub(super) fn met(&self) -> Option<Point> {
+        let reaches = self.climb.wanted > 0.0 && self.climb.height >= self.heights[1];
+        if self.climb.landed.is_some() {
+            Some(self.out)
+        } else {
+            reaches.then(|| Point::new(0.0, 0.0, -1.0))
+        }
+    }
+
+    /// Gives it frames of the length that its game has. Its character may move in frames of its own. If one of its characters does not, those of the
+    /// last one go on later where they were (0x141045b80).
+    pub(super) fn keep_time(&mut self, beat: f64) {
+        let tick = self.traveler.character.movement.tick;
+        self.beat = beat;
+        self.frame = tick.unwrap_or(beat);
+        let last = self.tick.or(self.idle);
+        self.tick = tick.map(|_| last.unwrap_or_default());
+        self.idle = last.filter(|_| tick.is_none());
+        self.body.frame = self.frame;
+        self.climb.frame = self.frame;
+    }
+
+    /// Has frames of another length from now on. One that moves in steps of its own keeps these.
+    pub(super) fn take_beat(&mut self, beat: f64) {
+        self.beat = beat;
+        if self.tick.is_none() {
+            self.frame = beat;
+            self.body.frame = beat;
+            self.climb.frame = beat;
+        }
+    }
+
+    /// Lets its body move as if its frames had another length, as a multiple of theirs.
+    pub(super) fn hasten(&mut self, haste: f64) {
+        self.frame *= haste;
+        self.body.frame = self.frame;
+        self.climb.frame = self.frame;
+    }
+
+    /// Becomes the body of another character, in the same place.
+    pub(super) fn turn_into(&mut self, traveler: &'a Traveler<'a>) {
+        let middle = self.middle();
+        self.traveler = traveler;
+        self.keep_time(self.beat);
+        self.put(middle);
+    }
+
+    /// Puts the middle of its body somewhere, without a change of its speed.
+    pub(super) fn shift(&mut self, place: Point) {
+        self.body.place = [place.x, place.y];
+        self.climb.height = place.z - self.base + self.lower / 2.0;
+    }
+
+    /// Puts the middle of its body somewhere else, where it has to look anew for what is around it. Its own frames notice that as the next ones
+    /// begin.
+    pub(super) fn put(&mut self, place: Point) {
+        self.shift(place);
+        self.feet.iter_mut().for_each(super::feet::Feet::jump);
+        self.looked = None;
+        self.center = None;
+    }
+
+    /// Turns its body along a direction on the map at once.
+    pub(super) fn face(&mut self, front: [f64; 2]) {
+        self.feet.iter_mut().for_each(|feet| feet.face(front));
+    }
+
+    /// Turns its body at once along a direction on the map and lets it lean, as before a teleporter stood it upright.
+    pub(super) fn lean_back(&mut self, lean: super::lean::Lean, front: [f64; 2]) {
+        self.lean = lean;
+        self.feet
+            .iter_mut()
+            .for_each(|feet| feet.lean(lean.up(front)));
+        self.face(front);
+    }
+
+    /// Returns the direction ahead of its body, which is that of its spawn point if nothing has turned it yet.
+    pub(super) fn front(&self) -> [f64; 2] {
+        let front = self.feet.as_ref().and_then(super::feet::Feet::front);
+        front.unwrap_or_else(|| facing(self.area.rotation)[0])
+    }
+
+    /// Goes back to where its own frames have led it, and returns how many of these are over in a frame of its game.
+    pub(super) fn begin_ticks(&mut self) -> usize {
+        let own = (self.middle(), self.speed());
+        let (beat, frame) = (self.beat, self.frame);
+        let Some(tick) = &mut self.tick else { return 1 };
+        let count = tick.count(own, beat, frame);
+        let place = tick.now;
+        self.shift(place);
+        count
+    }
+
+    /// Shows it between the last two places to which its own frames have led it.
+    pub(super) fn end_ticks(&mut self) {
+        let own = (self.middle(), self.speed());
+        let frame = self.frame;
+        if let Some(tick) = &mut self.tick {
+            let place = tick.end(own, frame);
+            self.shift(place);
+        }
+    }
+
+    /// Gets the speed back with which its last own frame ended, as KovaaKs does it with the place too (0x141042480).
+    pub(super) fn recall_speed(&mut self) {
+        if let Some(speed) = self.tick.as_ref().map(Tick::speed) {
+            self.take_speed(speed);
+        }
+    }
+
+    /// Shows the speed between those of its last two own frames, in the same way as its place.
+    pub(super) fn show_speed(&mut self) {
+        let frame = self.frame;
+        if let Some(speed) = self.tick.as_ref().map(|tick| tick.shown_speed(frame)) {
+            self.take_speed(speed);
+        }
+    }
+
+    /// Has another speed from now on, without any other change.
+    fn take_speed(&mut self, speed: Point) {
+        self.body.speed = [speed.x, speed.y];
+        self.climb.speed = speed.z;
+    }
+
+    /// Begins one of its own frames.
+    pub(super) fn begin_tick(&mut self) {
+        let (middle, speed) = (self.middle(), self.speed());
+        if let Some(tick) = &mut self.tick {
+            tick.begin(middle, speed);
+        }
+    }
+
+    /// Returns how far the ends of its body are from the middle.
+    pub(super) fn half(&self) -> f64 {
+        self.traveler.half() - self.lower / 2.0
+    }
+
+    /// Takes a part of its height while it crouches. Its feet stay where they are (docs/porting-followup.md, C-022).
+    pub(super) fn shrink(&mut self, part: f64) {
+        self.lower_by(self.traveler.character.hitbox.height * (1.0 - part));
+    }
+
+    /// Takes some of its height while it crouches.
+    pub(super) fn lower_by(&mut self, lower: f64) {
+        if lower != self.lower {
+            self.lower = lower;
+            self.looked = None;
+            self.center = None;
+        }
+    }
+
+    /// Changes the height of its body around the middle, by how much less that is than usual (`SetCapsuleSize` in `AB_M_BOT`).
+    pub(super) fn fit(&mut self, lower: f64) {
+        let middle = self.middle();
+        self.lower_by(lower);
+        self.shift(middle);
+    }
+
+    /// Gives it a speed up instead of its own in its next frame, after all pushes. It leaves the floor if the whole speed leads away
+    /// from it at all.
+    pub(super) fn throw_next(&mut self, speed: Point) {
+        self.climb.thrown = Some([speed.z, speed.dot(self.out)]);
+    }
+
+    /// Looks for the first time at what is around it, exactly where it appears. Only its movement gets it out of something that is there (0x140b71040 in
+    /// Aimbeast).
+    pub(super) fn look_around(&mut self) {
+        self.look();
+        (self.looked, self.center) = (None, None);
     }
 
     /// Lifts it out of a floor, or lowers it out of a ceiling, if it appears in one.
@@ -56,7 +242,7 @@ impl<'a> Run<'a> {
 
     /// Puts it on the ground below it, if there is one, and returns how far down that was.
     pub(super) fn sink(&mut self) -> f64 {
-        let Some((below, _)) = self.traveler.floor(self.middle()) else {
+        let Some((below, _)) = self.floor(self.middle()) else {
             return 0.0;
         };
         let way = below - self.traveler.half();
@@ -68,12 +254,24 @@ impl<'a> Run<'a> {
         way
     }
 
+    /// Returns how far below its middle the floor is that carries it, and the direction out of it.
+    fn floor(&self, middle: Point) -> Option<(f64, Point)> {
+        if self.is_flat {
+            self.traveler.flat_floor(middle)
+        } else {
+            self.traveler.floor(middle)
+        }
+    }
+
     /// Looks for the floor, the ceiling and the walls if it has moved far enough.
     pub(super) fn look(&mut self) {
         let middle = self.middle();
+        if self.traveler.obstacles.can_change() {
+            (self.looked, self.center) = (None, None);
+        }
         let paced = self.looked.map(|place| {
             let [x, y] = moved(self.body.place, place, -1.0);
-            x.hypot(y)
+            x.hypotenuse(y)
         });
         if paced.is_none_or(|way| way >= SIMULATION.zones.pace) {
             self.looked = Some(self.body.place);
@@ -81,7 +279,7 @@ impl<'a> Run<'a> {
         }
         let way = self.center.map(|center| middle - center);
         if way.is_none_or(|way| {
-            way.x.hypot(way.y) >= PHYSICS.walking.stride / 2.0
+            way.x.hypotenuse(way.y) >= PHYSICS.walking.stride / 2.0
                 || way.z.abs() >= PHYSICS.walking.level
         }) {
             self.center = Some(middle);
@@ -93,19 +291,23 @@ impl<'a> Run<'a> {
     /// begins to fall if there is none any more.
     fn find_heights(&mut self, middle: Point) {
         let Traveler { obstacles, .. } = self.traveler;
-        let half = self.traveler.half();
+        let half = self.half();
         let above = obstacles.way(middle, Point::new(0.0, 0.0, 1.0));
-        let below = self.traveler.floor(middle);
+        let stood = middle + Point::new(0.0, 0.0, self.lower / 2.0);
+        let below = self.floor(stood);
         let height = self.climb.height;
-        let low = height + half - below.map_or(SIMULATION.zones.endless, |(way, _)| way);
+        let low =
+            height + self.traveler.half() - below.map_or(SIMULATION.zones.endless, |(way, _)| way);
         let high = height - half + above.unwrap_or(SIMULATION.zones.endless);
+        self.out = below.map_or(Point::new(0.0, 0.0, 1.0), |(_, out)| out);
+        self.climb.out = [self.out.x, self.out.y, self.out.z];
         self.tilt = below
             .map(|(_, out)| out)
-            .filter(|out| self.traveler.is_steep(middle, *out));
+            .filter(|out| self.traveler.is_steep(stood, *out));
         self.heights = [low, high.max(low)];
         self.stay();
-        if self.climb.stands {
-            self.climb.height = low;
+        if self.feet.is_none() {
+            self.climb.stand(self.heights);
         }
     }
 
@@ -114,10 +316,14 @@ impl<'a> Run<'a> {
         self.heights[1] - self.climb.height
     }
 
-    /// Lets it fall if the floor is further below it than a step.
+    /// Lets it fall if the floor is further below it than a step, unless it finds its floor as a capsule.
     pub(super) fn stay(&mut self) {
-        let step = self.traveler.character.movement.step_height.max(1.0);
-        self.climb.stands &= self.climb.height - self.heights[0] <= step;
+        if self.feet.is_some() {
+            return;
+        }
+        let step = self.traveler.character.movement.step_height;
+        let [_, above] = PHYSICS.walking.above_floor;
+        self.climb.stands &= self.climb.height - self.heights[0] <= step + above;
     }
 
     /// Lets it slide down if it stands on a floor that is too steep. It had a speed up when it met that. Its own
@@ -126,7 +332,7 @@ impl<'a> Run<'a> {
         let Some(out) = self.tilt.filter(|_| self.climb.stands) else {
             return;
         };
-        let level = out.x.hypot(out.y);
+        let level = out.x.hypotenuse(out.y);
         let down = [out.x / level, out.y / level];
         let along = dot(self.body.speed, down);
         let into = (along.max(0.0) * level + speed * out.z).min(0.0);
@@ -139,7 +345,7 @@ impl<'a> Run<'a> {
 
     /// Collects the outlines that are near.
     fn collect(&mut self, middle: Point) {
-        let half = self.traveler.half();
+        let half = self.half();
         let step = footing(self.traveler.character).step;
         let ends = [middle.z - half + step, middle.z + half - 1.0];
         self.traveler
@@ -147,15 +353,21 @@ impl<'a> Run<'a> {
         self.body.free = 0.0;
     }
 
-    /// Lets the zones do what they do, and tells whether one of them kills the character.
+    /// Lets the zones do what they do, and tells whether one of them kills the character. Launch pads and teleporters of a scenario that
+    /// is played are not among them, because all characters use these together.
     pub(super) fn suffer(&mut self, now: f64, fate: &mut Fate) -> bool {
         let Traveler { character, map, .. } = self.traveler;
-        let gain = character.regeneration * PHYSICS.clock.frame;
-        self.health = (self.health + gain).min(character.health);
+        let gain = character.regeneration * self.beat;
+        if gain != 0.0 {
+            self.health = (self.health + gain).min(character.health);
+        }
         let middle = self.middle();
         for (index, zone) in map.zones.iter().enumerate() {
+            if matches!(zone.effect, Effect::Pad(_) | Effect::Gate(_)) {
+                continue;
+            }
             let was_inside = self.inside[index];
-            let side = zone.side(middle, character.hitbox.radius, self.traveler.half());
+            let side = zone.side(middle, character.hitbox.radius, self.half());
             self.inside[index] = side.is_some();
             let Some(side) = side else {
                 continue;
@@ -211,7 +423,7 @@ impl<'a> Run<'a> {
     pub(super) fn drift(&mut self) {
         let [low, high] = self.heights;
         let climb = &mut self.climb;
-        let height = climb.height + climb.speed * PHYSICS.clock.frame;
+        let height = climb.height + climb.speed * self.frame;
         climb.height = height.clamp(low.min(climb.height), high.max(climb.height));
         if climb.height != height {
             climb.stands = climb.speed < 0.0;
@@ -226,16 +438,32 @@ impl<'a> Run<'a> {
         self.climb.stands = false;
     }
 
+    /// Lets it lose what its whole speed has too much, if it is faster than that on the level (`Update Movement Speed`, L8294 and L8296 of `AB_M_BOT`).
+    pub(super) fn limit(&mut self, most: f64) {
+        let [x, y] = self.body.speed;
+        if x.hypotenuse(y) > most {
+            let part = (most / x.hypotenuse(y).hypotenuse(self.climb.speed)).min(1.0);
+            self.body.speed = [x * part, y * part];
+            self.climb.speed *= part;
+        }
+    }
+
+    /// Puts its middle at another place, from which it goes on with a speed.
+    fn appear(&mut self, place: Point, speed: Point) {
+        self.body = Body::new([place.x, place.y]).with_frame(self.frame);
+        self.base = place.z;
+        self.climb.height = 0.0;
+        self.throw(speed);
+    }
+
     /// Moves it to another place when it is time for that.
     fn pass(&mut self, now: f64) {
         let due = self.passages.iter().position(|(time, _)| now >= *time);
         let Some((_, passage)) = due.map(|index| self.passages.remove(index)) else {
             return;
         };
-        self.body = Body::new([passage.place.x, passage.place.y]);
-        self.base = passage.place.z + passage.rise * self.traveler.character.hitbox.height;
-        self.climb.height = 0.0;
-        self.throw(Point::default());
+        let rise = passage.rise * self.traveler.character.hitbox.height;
+        self.appear(passage.place + Point::new(0.0, 0.0, rise), Point::default());
         self.looked = None;
         self.center = None;
         self.look();
@@ -280,6 +508,17 @@ impl<'a> Run<'a> {
         }
     }
 
+    /// Returns how far up its view leads for each part ahead, which is towards the player unless it keeps its view.
+    fn rise(&self, [ahead, _]: [[f64; 2]; 2]) -> f64 {
+        let player = self.traveler.map.player_spawns.first();
+        let Some(player) = player.filter(|_| self.view.is_none()) else {
+            return 0.0;
+        };
+        let way = player.position - self.middle();
+        let level = dot([way.x, way.y], ahead);
+        if level > 0.0 { way.z / level } else { 0.0 }
+    }
+
     /// Moves it for a frame.
     pub(super) fn step(&mut self, now: f64) {
         let Traveler {
@@ -287,26 +526,37 @@ impl<'a> Run<'a> {
         } = self.traveler;
         let movement = &character.movement;
         let jumps = self.pattern.and_then(|it| it.jumps);
-        self.climb
-            .step(movement, jumps, None, self.heights, now, &mut self.dice);
+        let soars = movement.flight.is_some_and(|flight| flight.whole.is_some());
+        if !soars {
+            self.climb
+                .step(movement, jumps, None, self.heights, now, &mut self.dice);
+        }
         let [x, y] = moved(self.body.place, *player, -1.0);
         let kept = self.pattern.and_then(|it| it.distance);
         let ahead = match kept {
-            Some(kept) if x.hypot(y) < kept.min => -1.0,
-            Some(kept) if x.hypot(y) > kept.max => 1.0,
+            Some(kept) if x.hypotenuse(y) < kept.min => -1.0,
+            Some(kept) if x.hypotenuse(y) > kept.max => 1.0,
             _ => self.ahead.way(now),
         };
         let keys = [ahead, -self.sides.way(now)];
         let front = self
             .view
             .unwrap_or_else(|| directions(*player, self.body.place));
+        let rise = self.rise(front);
         let walls = Walls {
             near: self.near.all(),
             others: &[],
             radius: character.hitbox.radius,
             reach: 0.0,
         };
-        self.body
-            .go(movement, keys, front, self.climb.stands, walls);
+        if soars {
+            let up = self.climb.lead(now, &mut self.dice);
+            let [ahead, _] = front;
+            let keys = ([keys[0], keys[1], up], sight([ahead[0], ahead[1], rise]));
+            self.body
+                .soar(movement, &mut self.climb, keys, (walls, self.heights));
+        } else {
+            self.body.go(movement, keys, front, &self.climb, walls);
+        }
     }
 }

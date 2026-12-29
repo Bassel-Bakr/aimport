@@ -1,27 +1,29 @@
 //! Tests for runs.
 
 use super::*;
-use crate::samples::{map, runner, weapon};
+use crate::samples::{customs, map, runner};
 use crate::scene::perform;
+use crate::stage::containers::Ease;
+use crate::stage::customs::{Armed, Customs, Pull, Rifle};
+use crate::stage::firearms::{Firearm, Kick, Mode, Recoil, Refill};
 use crate::zones::actor::{Height, Manner};
-use contracts::run::{Hit, Later, Moment, Seen, Turn};
+use contracts::run::{Glance, Hit, Key, Later, Moment, Seen, Stroke, Turn};
 use contracts::scenario::map::Map;
-use contracts::scenario::profiles::{Gun, Knockback, Player, Range};
+use contracts::scenario::profiles::Player;
 use contracts::scenario::{BotKind, Bots, Scenario, Sourced};
 use contracts::scene::Show;
+use geometry::maths::Maths;
 use geometry::space::Point;
 use physics::walls::Turning;
 use std::future::ready;
 use std::sync::Arc;
 
-/// Returns a scenario with a bot of 100 health that waits for the first hit, and half a second between
-/// two bots.
+/// Returns a scenario with a bot of 100 health that waits for the first hit.
 fn scenario() -> Scenario {
     let place: Map = map(&[]);
     let mut bot = runner();
     bot.waits = true;
     bot.character.health = 100.0;
-    bot.respawn_delay = Range::new(0.5, 0.5);
     let mut character = bot.character.clone();
     character.movement.speed = 300.0;
     Scenario {
@@ -49,66 +51,78 @@ fn scenario() -> Scenario {
 
 /// Plays some turns, and returns the last moment of each.
 fn play(turns: &[Turn]) -> Vec<Moment> {
-    play_in(&scenario(), turns)
+    let scenario = scenario();
+    play_by(&rules(&scenario), &scenario, turns)
 }
 
-/// Returns the scenario with bots that hit for 30 health every 0.2 s after they saw the player for 0.5 s, and
-/// push up. The player has 100 health.
-fn duel() -> Scenario {
+/// Returns a player with 100 health, and the rules of a game whose bots pull the trigger every 0.2 s and always hit for 30 health.
+fn duel() -> (Scenario, Customs) {
     let mut scenario = scenario();
     let player = scenario.player.as_mut().expect("there is one");
     player.value.character.health = 100.0;
     player.value.character.invincible = false;
-    player.value.character.movement.gravity = 980.0;
-    let bot = scenario.bots.value.kinds[0].profile.as_mut();
-    let mut weapon = weapon();
-    weapon.damage.body = 30.0;
-    weapon.shot_interval = 0.2;
-    weapon.knockback = Some(Knockback {
-        up: Range::new(300.0, 300.0),
-        ..Knockback::default()
+    let mut rules = rules(&scenario);
+    rules.bots[0].rifle = Some(Rifle {
+        muzzle: [0.0; 2],
+        interval: 0.2,
+        pull: Pull::Volley(1),
+        burst: (0, 0.0),
+        ammo: 10.0,
+        reload: None,
+        refill: 0.0,
+        accuracy: 1.0,
+        crit: 0.0,
+        damage: [30.0; 2],
+        knockback: [300.0; 2],
+        slowdown: None,
+        punch: [0.0; 2],
+        shakes: 0.0,
+        toss: None,
     });
-    bot.expect("the bot is known").value.gun = Some(Sourced::unsourced(Gun {
-        weapon,
-        chance: Some(1.0),
-        delay: Range::new(0.5, 0.5),
-    }));
-    scenario
+    (scenario, rules)
 }
 
-/// Bots shoot after their delay and then at each interval, and what they hit loses health, is pushed and dies.
+/// Bots shoot as soon as they appear and then at each interval, and whom they hit loses health, is pushed away from them and dies (`Reset Shooting` 103926 in
+/// `AB_M_BOT`).
 #[test]
 fn bots_shoot_at_the_player() {
-    let moments = play_in(
-        &duel(),
-        &[turn(0.4, None), turn(0.65, None), turn(1.6, None)],
+    let (scenario, rules) = duel();
+    let turns = [0.1, 0.3, 0.5, 0.7].map(|until| turn(until, None));
+    let moments = play_by(&rules, &scenario, &turns);
+    let health = moments.iter().map(|moment| (moment.health * 10.0).round());
+    assert_eq!(health.collect::<Vec<_>>(), [10.0, 7.0, 4.0, 1.0, 10.0]);
+    assert_eq!(
+        moments
+            .iter()
+            .map(|moment| moment.deaths)
+            .collect::<Vec<_>>(),
+        [0, 0, 0, 0, 1]
     );
-    assert_eq!((moments[1].health, moments[1].deaths), (1.0, 0));
-    assert!(
-        (moments[2].health - 0.7).abs() < 1e-6,
-        "{}",
-        moments[2].health
-    );
-    let eyes = |index: usize| moments[index].eyes.expect("there is a player");
-    assert!(eyes(2)[2] > eyes(1)[2] + 20.0, "{:?}", eyes(2));
-    assert_eq!(moments[3].deaths, 1);
+    let along = |index: usize| moments[index].eyes.expect("there is a player")[0];
+    assert!(along(1) > along(0), "{} {}", along(0), along(1));
 }
 
 /// A wall between both stops all shots.
 #[test]
 fn walls_protect_the_player() {
-    let mut scenario = duel();
+    let (mut scenario, rules) = duel();
     let map = &mut scenario.geometry.as_mut().expect("there is one").value;
     let mut wall = map.solids[0].clone();
     wall.position = Point::new(1500.0, 0.0, 0.0);
     wall.size = Point::new(10.0, 2000.0, 2000.0);
     map.solids.push(wall);
-    let moments = play_in(&scenario, &[turn(1.0, None), turn(2.0, None)]);
+    let moments = play_by(&rules, &scenario, &[turn(1.0, None), turn(2.0, None)]);
     assert_eq!((moments[2].health, moments[2].deaths), (1.0, 0));
 }
 
-/// Plays some turns of a scenario, and returns the last moment of each.
-fn play_in(scenario: &Scenario, turns: &[Turn]) -> Vec<Moment> {
+/// Returns the rules of a game whose next bot appears half a second after one has died.
+fn rules(scenario: &Scenario) -> Customs {
+    let map = &scenario.geometry.as_ref().expect("there is one").value;
+    customs(map, 1, 0.5)
+}
+
+/// Plays some turns of a scenario by some rules, and returns the last moment of each.
+fn play_by(rules: &Customs, scenario: &Scenario, turns: &[Turn]) -> Vec<Moment> {
     let mut turns = turns.iter();
     let mut last = Vec::new();
     let mut talk = |mut moments: Vec<Moment>| {
@@ -120,18 +134,20 @@ fn play_in(scenario: &Scenario, turns: &[Turn]) -> Vec<Moment> {
         seed: 1,
         talk: &mut talk,
     };
-    let run = perform(scenario, show, |bot, _| Manner {
+    let run = perform(scenario, rules, show, |bot, _| Manner {
         turns: Turning::pair(None, bot.character.movement.speed),
         height: Height::Stopped,
         wings: None,
         legs: None,
         bursts: None,
+        beat: SIMULATION.play.beat,
         sweep: None,
         growth: None,
         acts: Arc::default(),
         glider: None,
         hops: None,
         is_raised: false,
+        gait: None,
     });
     finish(run).expect("no turn has to wait");
     last
@@ -164,7 +180,7 @@ fn hits_wake_and_kill() {
     ]);
     let bots: Vec<_> = moments.iter().map(|it| it.bots[0].clone()).collect();
     let place = |index: usize| bots[index].as_ref().map(|bot: &Seen| bot.place[0]);
-    assert_eq!(place(0), Some(0.0));
+    assert_eq!(place(0), None);
     assert_eq!(place(1), Some(0.0));
     assert!(place(2) > Some(300.0), "{:?}", place(2));
     let health = bots[2].as_ref().map(|bot| bot.health);
@@ -174,64 +190,119 @@ fn hits_wake_and_kill() {
     assert_eq!((next.number, next.health), (2, 100.0));
 }
 
-/// A dead bot waits until all others of its group are dead, and then all of them come back after the delay of the one that
-/// died last, which `FUN_141204630` of KovaaKs draws for each of them. One without a group does not wait.
-#[test]
-fn groups_come_back_at_once() {
-    let mut scenario = scenario();
-    let bots = &mut scenario.bots.value;
-    let (count, kind) = (3, bots.kinds[0].clone());
-    bots.count = count;
-    bots.kinds = [(Some(4), 0.5), (Some(4), 1.0), (None, 0.5)]
-        .into_iter()
-        .map(|(group, delay)| {
-            let mut kind = kind.clone();
-            let bot = &mut kind.profile.as_mut().expect("the bot is known").value;
-            (bot.group, bot.respawn_delay) = (group, Range::new(delay, delay));
-            kind
-        })
-        .collect();
-    let kill = |slot: usize, number: u64, until: f64| {
-        let mut turn = turn(until, Some((number, 200.0)));
-        turn.hits[0].slot = slot;
-        turn
-    };
-    let turns = [
-        kill(0, 1, 0.5),
-        kill(2, 3, 0.6),
-        turn(1.5, None),
-        kill(1, 2, 1.6),
-        turn(2.2, None),
-        turn(2.7, None),
-    ];
-    let moments = play_in(&scenario, &turns);
-    let there = moments
-        .iter()
-        .map(|it| [0, 1, 2].map(|slot| it.bots[slot].is_some()));
-    let expected = [
-        [true; 3],
-        [false, true, true],
-        [false, true, false],
-        [false, true, true],
-        [false, false, true],
-        [false, false, true],
-        [true; 3],
-    ];
-    assert_eq!(there.collect::<Vec<_>>(), expected);
-}
-
 /// The player moves by the keys, and bots look where the player is.
 #[test]
 fn players_move() {
-    let turns = [1.0, 2.0].map(|until| Turn {
+    let turns = [0.1, 1.0, 2.0].map(|until| Turn {
         keys: [0.0, 5.0],
         ..turn(until, (until == 1.0).then_some((1, 0.0)))
     });
     let moments = play(&turns);
-    let last = moments.last().expect("there are three");
+    let last = moments.last().expect("there are four");
     let eyes = last.eyes.expect("there is a player");
     assert!((eyes[1] - 600.0).abs() < 15.0, "{eyes:?}");
     let bot = last.bots[0].as_ref().expect("the bot lives");
     assert!(bot.place[1] > 50.0, "{bot:?}");
     assert!((last.time - 2.0).abs() < 0.02);
+}
+
+/// Returns a stroke of a key at a time, with the angle to the right at which the player looks then.
+fn stroke(key: Key, is_down: bool, [time, yaw]: [f64; 2]) -> Stroke {
+    let at = Glance {
+        time,
+        yaw,
+        pitch: 0.0,
+        steps: 0.0,
+    };
+    Stroke {
+        key,
+        index: 0,
+        is_down,
+        at: Some(at),
+    }
+}
+
+/// A key that leads counts from the frame on in which it was pressed, until the one in which it was let go of. So a turn that says when that was moves the player
+/// like turns that end there.
+#[test]
+fn keys_lead_from_their_frame_on() {
+    let ahead = |until, is_held: bool| Turn {
+        keys: [f64::from(is_held), 0.0],
+        ..turn(until, None)
+    };
+    let stroke = |time, is_down| stroke(Key::Way, is_down, [time, 0.0]);
+    let within = SIMULATION.play.beat / 2.0;
+    let whole = Turn {
+        strokes: vec![stroke(0.5 + within, true), stroke(0.75 + within, false)],
+        ..ahead(1.0, false)
+    };
+    let eyes = |turns: &[Turn]| play(turns).pop().and_then(|last| last.eyes);
+    let parts = [ahead(0.5, false), ahead(0.75, true), ahead(1.0, false)];
+    assert_eq!(eyes(&[whole]), eyes(&parts));
+    assert_ne!(eyes(&parts), eyes(&[ahead(1.0, false)]));
+}
+
+/// Returns a weapon that shoots one straight ray with each click and does not turn the view.
+fn pistol() -> Armed {
+    let firearm = Firearm {
+        mode: Some(Mode::Single),
+        shoots: true,
+        bullets: 1,
+        burst: (0, 0.0),
+        interval: 0.1,
+        ammo: 1,
+        is_endless: true,
+        reload: [0.0; 2],
+        refills: [Refill::Some(0); 2],
+        spread: [0.0; 2],
+        spread_factors: [[1.0; 2]; 2],
+        speeds: [[300.0; 2]; 2],
+        recoil: Recoil {
+            is_on: false,
+            is_split: false,
+            places: Vec::new(),
+            kick: Kick::Random([[0.0; 2]; 2]),
+            scales: [[0.0; 2]; 2],
+            time: 0.0,
+            ease: Ease::Even,
+            back: None,
+        },
+        toss: None,
+    };
+    Armed {
+        firearm: Some(firearm),
+        ..Armed::default()
+    }
+}
+
+/// The game hears the keys of a frame (0x142f1873f) before it turns the view (0x142f18874), and a click shoots at once. So it goes where the mouse was at the begin of
+/// its own frame.
+#[test]
+fn clicks_shoot_where_the_mouse_was_before_their_frame() {
+    let scenario = scenario();
+    let mut rules = rules(&scenario);
+    rules.arms = vec![pistol()];
+    let count = SIMULATION.play.frames();
+    let [begin, end] = [30 * count, 31 * count].map(|frame| frame as f64 * SIMULATION.play.beat);
+    for frame in 0..count {
+        let time = begin + (frame as f64 + 0.5) * SIMULATION.play.beat;
+        let yaw = |time: f64| 0.4 * (time - begin) / (end - begin);
+        let still = Turn {
+            glides: true,
+            ..turn(begin, None)
+        };
+        let flick = Turn {
+            until: end,
+            yaw: yaw(end),
+            strokes: vec![stroke(Key::Fire, true, [time, yaw(time)])],
+            fires: true,
+            ..still.clone()
+        };
+        let moments = play_by(&rules, &scenario, &[still, flick]);
+        let shot = &moments[2].volleys[0];
+        let [x, y, _] = [0, 1, 2].map(|axis| f64::from(shot.to[axis] - shot.from[axis]));
+        let angle = y.arctangent_over(x);
+        let share = frame as f64 / count as f64;
+        assert!((angle - 0.4 * share).abs() < 1e-6, "{frame}: {angle}");
+    }
 }

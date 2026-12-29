@@ -2,7 +2,7 @@
   {
     "keys": [
       ["Name", ""],
-      ["CharacterProfile", ""],
+      ["CharacterProfile", "Default"],
       ["DodgeProfileNames", ""],
       ["DodgeProfileWeights", ""],
       ["DodgeProfileMinChangeTime", "1"],
@@ -21,19 +21,19 @@
       ["WeaponsProfileNames", ""],
       ["WeaponProfileWeights", ""],
       ["AimingProfileNames", ""],
-      ["WeaponSwitchTime", ""],
+      ["WeaponSwitchTime", "1"],
       ["SeeThroughWalls", "false"],
       ["AbilityUseTimer", "0.1"],
       ["UseAbilityFrequency", "1"],
       ["UseAbilityFreqMinTime", "0.3"],
       ["UseAbilityFreqMaxTime", "0.6"],
       ["ShowLaser", "false"],
-      ["LaserRgb", ""],
-      ["LaserAlpha", ""],
+      ["LaserRgb", "X=1.000 Y=0.300 Z=0.000"],
+      ["LaserAlpha", "1"],
       ["RepeatDodgeProfileEntries", "true"],
       ["UseMinimumRespawnTime", "true"],
       ["RestartDodgeProfileTimerOnRespawn", "false"],
-      ["LaserRGB", ""],
+      ["LaserRGB", "X=1.000 Y=0.300 Z=0.000"],
       ["ResetDodgeProfileEntries", ""],
       ["Untargetable", "false"]
     ]

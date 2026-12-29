@@ -1,0 +1,623 @@
+{
+  "early": -1e-6,
+  "inputs": [
+    "frame", "world", "is_alive", "uses_weapons", "is_stunned", "is_blocked", "is_held", "is_player", "stands", "stoops", "speed", "speed.most", "has_flying",
+    "sights.can", "sights.delay", "sights.pace", "sights.in", "sights.out", "sights.resets", "sights.is_barred", "sights.block_shots",
+    "shots.block_sights", "charge.resets",
+    "kind", "is_passive", "is_automatic", "interval", "pause", "count", "is_burst", "burst.pause", "delay",
+    "ammo.most", "ammo.shot", "ammo.kill", "kill.breaks", "ammo.gift", "spare.time",
+    "reload.empty", "reload.partial", "reload.wait", "reload.is_early", "reload.is_stepwise",
+    "step.first", "step.next", "step.count", "step.last", "step.breaks",
+    "charge.release", "charge.full", "charge.wait", "charge.pace",
+    "bursts.own", "bursts.last", "shots.more",
+    "spread.counts", "spread.still", "spread.wait",
+    "still.increase", "still.decrease", "still.least", "still.most",
+    "run.increase", "run.decrease", "run.least", "run.most",
+    "grip.time", "grip.rounds",
+    "recoil.up.least", "recoil.up.most", "recoil.right.least", "recoil.right.most", "recoil.first", "recoil.stoop", "recoil.aim",
+    "recoil.charge", "recoil.time", "recoil.back", "recoil.returns", "recoil.is_negated",
+    "kick.is_used", "kick.count", "kick.loop", "kick.next.up", "kick.next.right", "kick.most.up", "kick.most.right", "kick.most.left",
+    "kick.tracking", "kick.time", "kick.pace", "kick.stoop", "kick.aim", "kick.is_negated", "kick.returns",
+    "punch.pause", "sights.is_near"
+  ],
+  "values": {
+    "kind.full": 0.0,
+    "kind.single": 1.0,
+    "kind.fresh": 2.0,
+    "kind.charge": 4.0,
+    "delay.least": 1e-8,
+    "reload.rest": 0.01,
+    "reload.end": 1.0,
+    "sights.end": 1.0,
+    "recoil.least": 1e-8,
+    "kick.end": 1.0,
+    "kick.longest": 0.016666999086737633,
+    "kick.curve.middle": 0.5,
+    "kick.curve.start": 4.0,
+    "kick.curve.start.out": 0.032004814594984055,
+    "kick.curve.half": 3.0,
+    "kick.curve.half.slope": -2.0,
+    "kick.curve.last": 2.0,
+    "kick.scale.start": 0.25,
+    "kick.scale.end": 1.0,
+    "kick.scale.time": 0.10000000149011612,
+    "run.part": 0.95,
+    "ability.press": 0.1,
+    "ability.rest": 1000.0,
+    "steer.idle": 0.5
+  },
+  "state": {
+    "sights.wanted": 0.0,
+    "sights.active": 0.0,
+    "sights.moves": 0.0,
+    "sights.share": 0.0,
+    "ammo": 0.0,
+    "rest": 0.0,
+    "trigger": 0.0,
+    "shots": 0.0,
+    "is_paused": 0.0,
+    "reloads": 0.0,
+    "reload.runs": 0.0,
+    "reload.at": 0.0,
+    "reload.rate": 1.0,
+    "reload.time": 0.0,
+    "steps": 0.0,
+    "waits.first": 0.0,
+    "waits.next": 0.0,
+    "waits.last": 0.0,
+    "waits.whole": 0.0,
+    "charges": 0.0,
+    "since": 0.0,
+    "release.at": 0.0,
+    "idle": 0.0,
+    "charge": 0.0,
+    "part": 1.0,
+    "pace": 1.0,
+    "share": 0.0,
+    "increase": 0.0,
+    "decrease": 0.0,
+    "least": 0.0,
+    "most": 0.0,
+    "spread": 0.0,
+    "spread.shown": 0.0,
+    "spread.stays": 0.0,
+    "spread.shot": 0.0,
+    "is_first": 1.0,
+    "load.is_past": 0.0,
+    "load.sights": 0.0,
+    "load.is_own": 1.0,
+    "load.bursts": 0.0,
+    "sights.on": 0.0,
+    "sights.count": 0.0,
+    "own.up": 0.0,
+    "reloads.count": 0.0,
+    "sights.at": 0.0,
+    "sights.rate": 1.0,
+    "sights.runs": 0.0,
+    "sights.close": 0.0,
+    "sights.zoom": 0.0,
+    "sights.shift": 0.0,
+    "swap.to": 0.0,
+    "steer": 1.0,
+    "is_barred": 0.0,
+    "is_kept": 0.0,
+    "turn.up": 0.0,
+    "turn.right": 0.0,
+    "recoil.phase": 0.0,
+    "recoil.rest": 0.0,
+    "recoil.up": 0.0,
+    "recoil.right": 0.0,
+    "recoil.done.up": 0.0,
+    "recoil.done.right": 0.0,
+    "recoil.share": 1.0,
+    "kick.index": 0.0,
+    "kick.up": 0.0,
+    "kick.right": 0.0,
+    "kick.left.up": 0.0,
+    "kick.left.right": 0.0,
+    "kick.share": 1.0,
+    "kick.runs": 0.0,
+    "kick.at": 0.0,
+    "kick.part": 0.0,
+    "kick.force": 0.0,
+    "kick.step": 0.0,
+    "kick.scale": 1.0,
+    "kick.scale.runs": 0.0,
+    "kick.scale.at": 0.0,
+    "kick.is_free": 1.0,
+    "kick.start": 0.0,
+    "kick.far": 0.0,
+    "kick.length": 0.0,
+    "kick.size.up": 0.0,
+    "kick.size.right": 0.0,
+    "is_punched": 0.0,
+    "is_spared": 0.0
+  },
+  "tells": ["shoot", "again", "burst", "pace", "punch", "swap", "zoom", "shift", "steer"],
+  "rules": {
+    "fill": ["ammo = max(ammo.most, 0)"],
+    "hand_over": ["charges = 0"],
+    "put_down": ["kick.up = 0", "kick.right = 0", "go release", "go cancel", "go hand_over"],
+    "renew": ["load.is_past = 1", "go fill", "is_punched = 0", "sights.count = 0", "sights.on = 0", "rest = max(rest, 0)"],
+
+    "press": [
+      "stop let_go",
+      "trigger = 1",
+      { "if": "step.breaks", "then": ["steps = 0"] }
+    ],
+    "ability": [
+      "go press",
+      "ammo = clamp(ammo - grip.rounds, 0, ammo.most)",
+      { "if": "kind == kind.charge and not is_passive", "then": [
+        { "if": "grip.time > 0", "then": ["rest = ability.rest"] }
+      ], "else": [{ "timer": "ability.press", "then": "let_go" }] }
+    ],
+    "ability_release": [
+      "go release",
+      { "if": "kind == kind.charge and not is_passive and grip.time > 0", "then": ["rest = grip.time"] }
+    ],
+    "rest_least": ["rest = max(rest, grip.time)", "shots = count"],
+    "rest_anew": ["rest = grip.time", "shots = count"],
+    "rest_only": ["rest = grip.time"],
+    "let_go": ["go release"],
+    "release": [
+      "stop let_go",
+      { "if": "trigger", "then": [
+        "trigger = 0",
+        { "if": "kick.is_used", "then": ["kick.is_free = 1"] },
+        { "if": "kind == kind.full and not is_paused", "then": ["is_paused = 1", "rest = max(rest, pause)"] },
+        { "if": "kind == kind.charge", "then": ["go load"] }
+      ] }
+    ],
+
+    "want_sights": [
+      { "if": "(not sights.is_barred or stands) and not sights.moves", "then": ["sights.wanted = 1"] }
+    ],
+    "leave_sights": [
+      { "if": "not sights.moves", "then": ["sights.wanted = 0"] }
+    ],
+    "put_away": [
+      { "if": "is_player", "then": ["sights.moves = 1", "go lower", "sights.wanted = 0"] }
+    ],
+    "sights": [
+      "is_barred = sights.is_barred and stands",
+      "is_kept = rest > 0 and shots.block_sights",
+      { "if": "sights.wanted == sights.active", "then": [
+        { "if": "sights.active and is_barred and not is_kept", "then": ["go lower", "sights.active = 0", "go sights_turned"] }
+      ], "else": [
+        { "if": "not is_kept", "then": [
+          { "if": "sights.wanted and not is_barred", "then": ["go raise", "sights.active = 1"], "else": ["go lower", "sights.active = 0"] },
+          "go sights_turned"
+        ] }
+      ] }
+    ],
+    "sights_turned": [
+      { "if": "sights.resets", "then": ["charges = 0"] }
+    ],
+    "raise": [
+      { "if": "sights.can", "then": [
+        { "if": "sights.delay == 0", "then": ["go look"], "else": [{ "timer": "sights.delay", "then": "look" }] }
+      ], "else": [
+        { "if": "is_player", "then": ["steer = steer.idle", "tell steer"] }
+      ] }
+    ],
+    "look": [
+      { "if": "sights.wanted", "then": [
+        { "if": "sights.is_near", "then": ["sights.close = 1"] },
+        { "if": "sights.in == 0", "then": ["go look_at_once"], "else": ["sights.rate = 1 / sights.in", "sights.runs = 1"] }
+      ] }
+    ],
+    "look_at_once": [
+      { "if": "is_player", "then": ["sights.zoom = 1", "tell zoom", "sights.share = sights.pace", "tell pace", "go aim"] }
+    ],
+    "aim": [
+      { "if": "kind == kind.charge and charge.resets", "then": ["go release"] },
+      "swap.to = 1",
+      "tell swap"
+    ],
+    "aim_from_hip": [
+      "sights.count = 0",
+      { "if": "kind == kind.charge and charge.resets", "then": ["go release"] },
+      "swap.to = 0",
+      "tell swap"
+    ],
+    "swap": [
+      "rest = max(rest, 0)",
+      "sights.on = swap.to",
+      { "if": "swap.to", "then": ["sights.count = 1"], "else": ["go lowered"] }
+    ],
+    "lower": [
+      { "if": "sights.can", "then": ["go aim_from_hip"], "else": [
+        { "if": "is_player", "then": ["steer = 1", "tell steer"] },
+        "sights.moves = 0"
+      ] }
+    ],
+    "lowered": [
+      { "if": "sights.out == 0", "then": [
+        "go sights_off",
+        { "if": "is_player", "then": ["sights.runs = 0", "sights.at = 0"] }
+      ], "else": [
+        "sights.at = min(sights.at, 1)",
+        "go sights_step",
+        { "if": "is_player", "then": ["sights.rate = 1 / sights.out"] },
+        "sights.runs = -1"
+      ] }
+    ],
+    "sights_off": [
+      { "if": "is_player", "then": [
+        "sights.zoom = 0",
+        "tell zoom",
+        "sights.shift = 0",
+        "tell shift",
+        "sights.share = 1",
+        "tell pace",
+        "sights.count = 0",
+        "sights.close = 0",
+        "sights.moves = 0"
+      ] }
+    ],
+    "sights_go_on": [
+      { "if": "sights.runs", "then": [
+        "sights.at = sights.at + sights.runs * sights.rate * frame",
+        { "if": "sights.at < 0", "then": ["sights.at = 0", "sights.runs = 0", "go sights_end"], "else": [
+          { "if": "sights.at > sights.end", "then": ["sights.at = sights.end", "sights.runs = 0", "go sights_step", "go sights_end"], "else": [
+            "go sights_step"
+          ] }
+        ] }
+      ] }
+    ],
+    "sights_step": [
+      { "if": "sights.at != 0", "then": [
+        "sights.zoom = sights.at",
+        "tell zoom",
+        "sights.shift = sights.at",
+        "tell shift",
+        "sights.share = (sights.pace - 1) * sights.at + 1",
+        "tell pace"
+      ] }
+    ],
+    "sights_end": [
+      "sights.moves = 0",
+      { "if": "sights.at != sights.end", "then": ["go sights_off"], "else": ["go aim"] }
+    ],
+
+    "frame": [
+      "go reload_on",
+      { "if": "is_player", "then": ["go kick_on"] },
+      { "if": "uses_weapons", "then": [
+        { "if": "spread.counts", "then": ["go settle"] },
+        { "if": "is_player", "then": ["go recoil_on", "go kick_back"] },
+        "rest = rest - frame",
+        { "if": "not trigger or reloads", "then": ["rest = max(rest, 0)"] },
+        { "if": "ammo < 1 and ammo.most != 0 or reloads", "then": [
+          { "if": "reload.is_early or rest <= 0", "then": ["go reload"] }
+        ], "else": [
+          { "if": "(sights.at == 0 or sights.at == sights.end or not sights.block_shots) and not is_stunned", "then": ["go pull"] }
+        ] }
+      ] }
+    ],
+
+    "pull": [
+      { "if": "kind == kind.full", "then": [
+        { "if": "trigger and rest <= 0", "then": ["go use", "tell again"] },
+        { "if": "is_spared and not trigger", "then": ["is_spared = 0"] }
+      ] },
+      { "if": "kind == kind.single", "then": [
+        { "if": "trigger and rest <= 0", "then": ["go use", "trigger = 0"] }
+      ] },
+      { "if": "kind == kind.fresh", "then": [
+        { "if": "rest > 0", "then": ["trigger = 0"] },
+        { "if": "trigger and rest < 0", "then": ["go use", "trigger = 0"] }
+      ] },
+      { "if": "kind == kind.charge", "then": ["go load"] }
+    ],
+    "use": ["rest = rest + interval", "shots = count", "go fire"],
+    "fire": [
+      "is_paused = 0",
+      "is_first = 1",
+      "load.is_past = 0",
+      "load.sights = sights.on",
+      "load.is_own = 1",
+      "load.bursts = bursts.own",
+      { "if": "abs(delay) > delay.least", "then": [{ "timer": "delay", "then": "shoot_late" }], "else": ["go shoot"] }
+    ],
+    "shoot_late": ["go shoot"],
+    "shoot_again": ["go shoot"],
+    "shoot": [
+      { "if": "is_alive and not is_blocked and not is_stunned", "then": [
+        { "if": "has_flying and load.bursts", "then": ["tell burst"], "else": [
+          "go recoil",
+          { "if": "ammo.most != 0", "then": ["ammo = clamp(ammo - ammo.shot, 0, ammo.most)"] },
+          "spread.shot = spread",
+          "tell shoot",
+          "spread = clamp(spread, least, most) + increase",
+          "spread.shown = clamp(min(spread, most) - decrease * interval, least, most)",
+          { "if": "spread.wait > 0", "then": ["spread.stays = 1", { "timer": "spread.wait", "then": "decay" }] }
+        ] },
+        { "if": "shots >= 2 and is_burst", "then": [{ "timer": "burst.pause", "then": "shoot_again" }, "shots = shots - 1"] }
+      ] }
+    ],
+    "decay": ["spread.stays = 0"],
+    "load_rest": [
+      { "if": "shots.more > 0", "then": ["load.is_past = 0", "load.sights = sights.on", "load.is_own = 0", "load.bursts = bursts.last"] },
+      { "if": "is_player and kick.is_used and kick.count > 0", "then": ["go kick"] }
+    ],
+    "settle": [
+      { "if": "(still.most > 0 or run.most > 0) and speed > spread.still", "then": [
+        { "if": "speed < speed.most * run.part", "then": [
+          "share = (speed - spread.still) / (speed.most - spread.still)",
+          "increase = still.increase + (run.increase - still.increase) * share",
+          "decrease = still.decrease + (run.decrease - still.decrease) * share",
+          "least = still.least + (run.least - still.least) * share",
+          "most = still.most + (run.most - still.most) * share"
+        ], "else": ["increase = run.increase", "decrease = run.decrease", "least = run.least", "most = run.most"] }
+      ], "else": ["increase = still.increase", "decrease = still.decrease", "least = still.least", "most = still.most"] },
+      { "if": "most > 0", "then": [
+        { "if": "not spread.stays", "then": [
+          "spread = clamp(spread - frame * decrease, least, most)",
+          "spread.shown = clamp(min(spread, spread.shown), least, most)"
+        ] }
+      ], "else": ["spread = least", "spread.shown = least"] }
+    ],
+
+    "recoil": [
+      "own.up = 0",
+      "recoil.up = recoil.up.least + (recoil.up.most - recoil.up.least) * random(0, 1)",
+      "recoil.right = recoil.right.least + (recoil.right.most - recoil.right.least) * random(0, 1)",
+      { "if": "is_player", "then": [
+        "recoil.phase = 1",
+        "recoil.rest = recoil.time",
+        "recoil.done.up = 0",
+        "recoil.done.right = 0",
+        "recoil.share = either(is_first, recoil.first, 1)",
+        { "if": "kind == kind.charge", "then": [
+          "recoil.share = recoil.share * either(abs(part) <= recoil.least, recoil.charge, part)"
+        ] },
+        { "if": "stoops", "then": ["recoil.share = recoil.share * recoil.stoop"] },
+        { "if": "sights.count", "then": ["recoil.share = recoil.share * recoil.aim"] },
+        "recoil.up = recoil.up * recoil.share",
+        "recoil.right = recoil.right * recoil.share"
+      ] },
+      "is_first = 0"
+    ],
+    "recoil_on": [
+      { "if": "recoil.phase", "then": [
+        "recoil.rest = recoil.rest - frame",
+        { "if": "recoil.rest <= 0", "then": [
+          { "if": "recoil.phase == 1", "then": [
+            "turn.up = turn.up + recoil.up - recoil.done.up",
+            "turn.right = turn.right + recoil.right - recoil.done.right"
+          ] },
+          { "if": "recoil.phase == 1 and recoil.returns", "then": ["recoil.phase = 2", "recoil.rest = recoil.back"], "else": [
+            "recoil.phase = 0"
+          ] }
+        ], "else": [
+          { "if": "recoil.phase == 1", "then": [
+            "turn.up = turn.up + frame / recoil.time * recoil.up",
+            "turn.right = turn.right + frame / recoil.time * recoil.right",
+            "recoil.done.up = recoil.done.up + frame / recoil.time * recoil.up",
+            "recoil.done.right = recoil.done.right + frame / recoil.time * recoil.right"
+          ], "else": [
+            { "if": "not recoil.is_negated and not kick.is_negated or abs(own.up) <= recoil.up", "then": [
+              "turn.up = turn.up - frame / recoil.back * recoil.up"
+            ] },
+            "turn.right = turn.right - frame / recoil.back * recoil.right"
+          ] }
+        ] }
+      ] }
+    ],
+
+    "kick": [
+      "kick.share = either(stoops, kick.stoop, 1) * either(sights.count, kick.aim, 1)",
+      "kick.left.up = kick.left.up + kick.next.up * kick.share",
+      "kick.left.right = kick.left.right + kick.next.right * kick.share",
+      "kick.index = min(kick.index, kick.count - 1) + 1",
+      { "if": "kick.index >= kick.count", "then": ["kick.index = min(kick.loop, kick.count - 1)"] },
+      "kick.at = 0",
+      "kick.runs = 1",
+      "go kick_step"
+    ],
+    "kick_on": [
+      { "if": "kick.runs", "then": [
+        "kick.at = kick.at + frame / kick.time",
+        { "if": "kick.at > kick.end", "then": ["kick.at = kick.end", "kick.runs = 0", "go kick_step", "go kick_end"], "else": [
+          "go kick_step"
+        ] }
+      ] },
+      { "if": "kick.scale.runs", "then": [
+        "kick.scale.at = kick.scale.at + frame",
+        { "if": "kick.scale.at > kick.scale.time", "then": ["kick.scale.runs = 0", "kick.scale = kick.scale.end"], "else": [
+          "kick.scale = kick.scale.start + (kick.scale.end - kick.scale.start) * kick.scale.at / kick.scale.time"
+        ] }
+      ] }
+    ],
+    "kick_step": [
+      { "if": "kick.up > kick.most.up", "then": ["kick.left.up = 0", "go kick_most"] },
+      { "if": "kick.right > kick.most.right", "then": ["kick.left.right = 0", "go kick_most"] },
+      { "if": "-kick.right > kick.most.left", "then": ["kick.left.right = 0", "go kick_most"] },
+      { "if": "kick.at < kick.curve.middle", "then": ["go kick_first"], "else": ["go kick_second"] },
+      "kick.force = kick.force * min(frame, kick.longest) / kick.time",
+      "kick.step = kick.left.up * kick.force",
+      "kick.left.up = kick.left.up - kick.step",
+      "go kick_up",
+      "turn.up = turn.up + kick.step * kick.scale * kick.tracking",
+      "kick.step = kick.left.right * kick.force",
+      "kick.left.right = kick.left.right - kick.step",
+      "go kick_right",
+      "turn.right = turn.right + kick.step * kick.scale * kick.tracking"
+    ],
+    "kick_first": [
+      "kick.part = kick.at / kick.curve.middle",
+      "kick.force = kick.curve.start * (1 - kick.part) * (1 - kick.part) * (1 - kick.part) + (kick.curve.start + kick.curve.middle * kick.curve.start.out / 3) * 3 * (1 - kick.part) * (1 - kick.part) * kick.part + (kick.curve.half - kick.curve.middle * kick.curve.half.slope / 3) * 3 * (1 - kick.part) * kick.part * kick.part + kick.curve.half * kick.part * kick.part * kick.part"
+    ],
+    "kick_second": [
+      "kick.part = (kick.at - kick.curve.middle) / (kick.end - kick.curve.middle)",
+      "kick.force = kick.curve.half * (1 - kick.part) * (1 - kick.part) * (1 - kick.part) + (kick.curve.half + (kick.end - kick.curve.middle) * kick.curve.half.slope / 3) * 3 * (1 - kick.part) * (1 - kick.part) * kick.part + kick.curve.last * 3 * (1 - kick.part) * kick.part * kick.part + kick.curve.last * kick.part * kick.part * kick.part"
+    ],
+    "kick_up": ["kick.up = kick.up + kick.step * kick.scale"],
+    "kick_right": ["kick.right = kick.right + kick.step * kick.scale"],
+    "kick_most": ["kick.scale.at = 0", "kick.scale.runs = 1", "kick.scale = kick.scale.start"],
+    "kick_end": [
+      "kick.step = kick.left.up",
+      "go kick_up",
+      "turn.up = turn.up + kick.step * kick.scale * kick.tracking",
+      "kick.step = kick.left.right",
+      "go kick_right",
+      "turn.right = turn.right + kick.step * kick.scale * kick.tracking",
+      "kick.left.up = 0",
+      "kick.left.right = 0"
+    ],
+    "kick_back": [
+      { "if": "kick.is_used", "then": [
+        "kick.size.up = abs(kick.up)",
+        "kick.size.right = abs(kick.right)",
+        { "if": "kick.size.up > recoil.least or kick.size.right > recoil.least", "then": [
+          "kick.length = sqrt(kick.up * kick.up + kick.right * kick.right)",
+          { "if": "kick.is_free and not trigger", "then": [
+            "kick.start = kick.index",
+            "kick.is_free = 0",
+            "kick.far = kick.length"
+          ] },
+          { "if": "not trigger and rest <= 0", "then": ["go kick_again"] },
+          "go kick_down"
+        ], "else": ["kick.index = 0"] }
+      ] }
+    ],
+    "kick_again": [
+      { "if": "kick.far == 0", "then": ["kick.index = kick.count"], "else": [
+        "kick.index = -floor(-max(kick.length / kick.far, 1) * kick.start)"
+      ] }
+    ],
+    "kick_down": [
+      { "if": "abs(kick.left.up) <= recoil.least or kick.up > kick.most.up", "then": [
+        "kick.step = -sign(kick.up) * kick.size.up / (kick.size.up + kick.size.right) * clamp(min(frame, kick.longest) * kick.pace, 0, kick.length)",
+        "go kick_up",
+        { "if": "kick.returns", "then": ["turn.up = turn.up + kick.step * kick.scale * kick.tracking"] }
+      ] },
+      { "if": "abs(kick.left.right) <= recoil.least or kick.right > kick.most.right or -kick.right > kick.most.left", "then": [
+        "kick.step = -sign(kick.right) * kick.size.right / (kick.size.up + kick.size.right) * clamp(min(frame, kick.longest) * kick.pace, 0, kick.length)",
+        "go kick_right",
+        { "if": "kick.returns", "then": ["turn.right = turn.right + kick.step * kick.scale * kick.tracking"] }
+      ] }
+    ],
+
+    "punch": [
+      { "if": "not is_punched", "then": ["is_punched = 1", "tell punch", { "timer": "punch.pause", "then": "punch_again" }] }
+    ],
+    "punch_again": ["is_punched = 0"],
+
+    "load": [
+      { "if": "is_passive", "then": [
+        { "if": "rest <= 0", "then": ["go load_itself"] }
+      ], "else": [
+        "rest = max(rest, 0)",
+        { "if": "rest <= 0 and trigger and not charges", "then": [
+          "since = world",
+          "charges = 1",
+          "release.at = world + charge.release",
+          "pace = charge.pace",
+          "tell pace"
+        ], "else": [
+          { "if": "charges and (not trigger or world >= release.at)", "then": [
+            "go measure",
+            "go fire",
+            "charges = 0",
+            "since = world",
+            "pace = 1",
+            "tell pace",
+            "rest = rest + interval"
+          ] }
+        ] }
+      ] }
+    ],
+    "load_itself": [
+      { "if": "trigger", "then": [
+        "rest = rest + interval",
+        "go measure",
+        "go fire",
+        "trigger = is_automatic",
+        "charges = 0"
+      ], "else": [
+        { "if": "not charges and is_held", "then": [
+          { "if": "idle < charge.wait", "then": ["idle = idle + frame"], "else": ["since = world", "idle = 0", "charges = 1"] }
+        ] }
+      ] }
+    ],
+    "measure": [
+      "charge = either(charge.full == 0, world > since, clamp((world - since) / charge.full, 0, 1))",
+      "part = either(charges, charge, 0)",
+      "shots = floor(part * (count - 1) + 1.5)"
+    ],
+
+    "reload": [
+      { "if": "is_held and ammo < ammo.most and not reloads and not is_stunned", "then": [
+        "reloads = 1",
+        "is_spared = 0",
+        "reloads.count = reloads.count + 1",
+        { "if": "reload.is_stepwise", "then": ["go step_first"], "else": ["go reload_whole"] }
+      ] }
+    ],
+    "reload_whole": [
+      "reload.time = either(ammo == 0, reload.empty, reload.partial)",
+      { "if": "reload.time == 0", "then": [
+        "go fill",
+        { "if": "reload.wait > 0 and not waits.whole", "then": ["waits.whole = 1", { "timer": "reload.wait", "then": "rested_at_once" }] }
+      ] },
+      "reload.time = either(ammo == 0, reload.empty, reload.partial)",
+      { "if": "reload.time != 0", "then": ["reload.rate = 1 / reload.time"] },
+      "reload.at = 0",
+      "reload.runs = 1"
+    ],
+    "reload_on": [
+      { "if": "reload.runs", "then": [
+        "reload.at = reload.at + reload.rate * frame",
+        { "if": "reload.at > reload.end", "then": [
+          "reload.runs = 0",
+          "go fill",
+          { "timer": "reload.rest", "then": "rested" }
+        ] }
+      ] }
+    ],
+    "rested": ["reloads = 0"],
+    "rested_at_once": ["waits.whole = 0", "reloads = 0"],
+    "step_first": [
+      "steps = 1",
+      { "if": "step.first <= 0", "then": ["go step"], "else": [
+        { "if": "not waits.first", "then": ["waits.first = 1", { "timer": "step.first", "then": "step_begin" }] }
+      ] }
+    ],
+    "step_begin": ["waits.first = 0", "go step"],
+    "step": [
+      { "if": "ammo.most <= ammo", "then": ["go step_last"], "else": [
+        { "if": "step.next > 0 and not waits.next", "then": ["waits.next = 1", { "timer": "step.next", "then": "step_load" }] }
+      ] }
+    ],
+    "step_load": [
+      "waits.next = 0",
+      "ammo = max(min(ammo + max(step.count, 1), ammo.most), 0)",
+      { "if": "ammo != ammo.most and steps", "then": ["go step_again"], "else": ["steps = 0", "go step_last"] }
+    ],
+    "step_again": [
+      { "if": "step.next > 0", "then": ["waits.next = 1", { "timer": "step.next", "then": "step_load" }] }
+    ],
+    "step_last": [
+      { "if": "step.last <= 0", "then": ["reloads = 0"], "else": [
+        { "if": "not waits.last", "then": ["waits.last = 1", { "timer": "step.last", "then": "step_rested" }] }
+      ] }
+    ],
+    "step_rested": ["waits.last = 0", "reloads = 0"],
+    "loose": ["trigger = 0", "go pull"],
+    "cancel": [
+      { "if": "reloads", "then": ["steps = 0", "reloads = 0", "reload.runs = 0"] }
+    ],
+    "stun": ["go cancel", { "if": "kind == kind.charge and not is_passive", "then": ["trigger = 0", "charges = 0"] }],
+
+    "kill": [
+      "ammo = clamp(ammo + max(ammo.gift, 0) + max(ammo.kill, 0), 0, ammo.most)",
+      { "if": "reload.runs and ammo.most != 0", "then": ["reload.runs = 0", "reloads = 0"] },
+      { "if": "kill.breaks", "then": ["go cancel"] },
+      { "if": "kind == kind.full and spare.time > 0", "then": ["is_spared = 1", { "timer": "spare.time", "then": "count_again" }] }
+    ],
+    "count_again": ["is_spared = 0"]
+  }
+}

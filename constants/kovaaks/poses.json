@@ -1,0 +1,58 @@
+{
+  "classes": { "S_MesoFPSChar_ABP_C": "S_Meso_", "S_AnimeFPSChar_ABP_C": "S_Anime_" },
+  "stands": ["Idle", "Crouch_Idle"],
+  "turns": ["TurnRight", "TurnLeft"],
+  "jump": "Jump",
+  "floats": "Floating",
+  "walks": [
+    ["Run_Forward_BS", "Crouch_Walk_Forward_BS"],
+    ["Run_Backward_BS", "Crouch_Run_Backward_BS"]
+  ],
+  "guns": [
+    "PistolPose_BS",
+    "PistolPose_BS",
+    "PistolPose_BS",
+    "SniperPose_BS",
+    "SMGPose_BS",
+    "ShotgunPose_BS",
+    "RevolverPose_BS",
+    "MinigunPose_BS",
+    "DualPistolsPose_BS",
+    "AssaultRiflePose_BS"
+  ],
+  "weapons": {
+    "None": 1,
+    "Pistol": 2,
+    "Bolt Action Sniper": 3,
+    "Heavy Sniper": 3,
+    "Hunting Rifle": 3,
+    "SMG": 4,
+    "Heavy Shotgun": 5,
+    "Pump Shotgun": 5,
+    "Tactical Shotgun": 5,
+    "Six Shooter": 6,
+    "Minigun": 7,
+    "Dual Pistols": 8,
+    "AK47": 9,
+    "Famas": 9,
+    "M4": 9,
+    "SCAR": 9
+  },
+  "empty": "None",
+  "other": "Pistol",
+  "apart": 8,
+  "bounds": { "speed": 1.0, "side": 90.0, "back": 100.0 },
+  "changes": [
+    [0.30000001192092896, 0.10000000149011612, 0.30000001192092896],
+    [0.5, 0.20000000298023224, 0.30000001192092896],
+    [0.30000001192092896, 0.20000000298023224, 0.5],
+    [0.20000000298023224, 0.20000000298023224, 0.05000000074505806]
+  ],
+  "most": 3,
+  "gun_change": 0.10000000149011612,
+  "turn_change": 0.20000000298023224,
+  "paces": [1.0, 1.2999999523162842],
+  "stride": 400.0,
+  "late": 0.10000000149011612,
+  "turning": { "pace": 10.0, "ends": [0.5, 1.5], "most": 1.0, "crouched": 0.5, "stops": 60.0 }
+}

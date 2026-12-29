@@ -7,8 +7,10 @@ const EVEN: Glider = Glider {
     speed: Some(100.0),
     shortest: 50.0,
     ends: [1.0; 2],
+    curve: None,
     is_whole: false,
     ranges: [20.0; 2],
+    shares: [f64::INFINITY; 2],
 };
 
 /// Lets a target fly for some seconds between a floor and a ceiling that are so far away, and returns how far up it is then.
@@ -16,7 +18,10 @@ fn fly(glider: &Glider, glide: &mut Glide, [down, up]: [f64; 2], time: f64) -> f
     let mut dice = Dice(3);
     let mut height = 0.0;
     for _ in 0..(time / frame()).round() as usize {
-        height += glide.step(glider, [down + height, up - height], 400.0, &mut dice);
+        glide.begin_frame();
+        height += glide.fly(glider, frame());
+        glide.look(glider, [down + height, up - height], 400.0, &mut dice);
+        height += glide.fly(glider, frame());
     }
     height
 }

@@ -18,9 +18,24 @@ pub struct Role<'a> {
     pub(super) pushers: Pushers,
     /// The way that it follows, if it does.
     pub(super) path: Option<&'a Path>,
+    /// How far the eyes of the player are above the middle of the body.
+    pub(super) player_eyes: f64,
 }
 
 impl<'a> Role<'a> {
+    /// Returns the map of its room.
+    pub(crate) fn map(&self) -> &'a Map {
+        self.traveler.map
+    }
+
+    /// Tells it how far the eyes of the player are above the middle of the body.
+    pub fn facing(self, player_eyes: f64) -> Self {
+        Self {
+            player_eyes,
+            ..self
+        }
+    }
+
     /// Returns the number of the pattern that the bot takes after the one with a number.
     pub(super) fn next(&self, last: usize, came: &mut u64, dice: &mut Dice) -> usize {
         if self.bot.patterns_in_order {
@@ -73,6 +88,7 @@ impl<'a> Role<'a> {
             },
             pushers,
             path: path.map(|path| &path.value).filter(|path| path.speed > 0.0),
+            player_eyes: 0.0,
         })
     }
 }

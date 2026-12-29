@@ -3,25 +3,32 @@
 use super::*;
 use crate::SIMULATION;
 use contracts::scenario::map::Launch;
-use contracts::scenario::profiles::{Half, Range};
+use contracts::scenario::profiles::{Half, Possession, Range, Recording, Step, Whims};
 use contracts::scenario::{Bots, Order, Sourced};
 use contracts::scene::{Scene, Show, Wish};
+use geometry::maths::Maths;
+use physics::PHYSICS;
 use physics::walls::Turning;
 use std::sync::Arc;
 
 /// Count of the numbers of a track for each moment.
 const NUMBERS: usize = 6;
-use crate::samples::{map, runner};
+use crate::samples::{customs, map, runner};
+use crate::stage::gates::{Closing, Reach};
 use crate::zones::actor::Height;
 
-/// Returns a scenario with some bots of the same behaviour that wait half a second before they appear
-/// again.
+/// Returns a scenario with some bots of the same behaviour, and a place for each of them, 10 m apart.
 fn scenario(count: i32, names: &[&str], order: Order) -> Scenario {
     let mut place = map(&[]);
     place.spawn_groups[0].bots = names.iter().map(|name| (*name).to_owned()).collect();
-    place.spawn_groups[0].areas[0].size = Point::new(0.0, 4000.0, 0.0);
-    let mut bot = runner();
-    bot.respawn_delay = Range::new(0.5, 0.5);
+    let first = place.spawn_groups[0].areas[0];
+    let areas = (0..count).map(|number| {
+        let mut area = first;
+        area.position.y = f64::from(number) * 1000.0;
+        area
+    });
+    place.spawn_groups[0].areas = areas.collect();
+    let bot = runner();
     let kinds = names.iter().map(|name| BotKind {
         name: (*name).to_owned(),
         weight: 1.0,
@@ -34,6 +41,7 @@ fn scenario(count: i32, names: &[&str], order: Order) -> Scenario {
         bots: Sourced::unsourced(Bots {
             count,
             kinds: kinds.collect(),
+            turns: Vec::new(),
             order,
             together: false,
         }),
@@ -41,25 +49,38 @@ fn scenario(count: i32, names: &[&str], order: Order) -> Scenario {
     }
 }
 
-/// Plays a scenario by the rules of KovaaKs.
+/// Plays a scenario in which the next bot appears half a second after one has died.
 fn watch(scenario: &Scenario, time: f64, life: Option<f64>) -> Scene {
+    watch_by(&rules(scenario), scenario, time, life)
+}
+
+/// Returns the rules of the game for that.
+fn rules(scenario: &Scenario) -> Customs {
+    let map = &scenario.geometry.as_ref().expect("there is a map").value;
+    customs(map, scenario.bots.value.kinds.len(), 0.5)
+}
+
+/// Plays a scenario by some rules.
+fn watch_by(rules: &Customs, scenario: &Scenario, time: f64, life: Option<f64>) -> Scene {
     let wish = Wish {
         time,
         life,
         seed: 1,
     };
-    let run = perform(scenario, Show::Watch(wish), |bot, _| Manner {
+    let run = perform(scenario, rules, Show::Watch(wish), |bot, _| Manner {
         turns: Turning::pair(None, bot.character.movement.speed),
         height: Height::Stopped,
         wings: None,
         legs: None,
         bursts: None,
+        beat: SIMULATION.play.beat,
         sweep: None,
         growth: None,
         acts: Arc::default(),
         glider: None,
         hops: None,
         is_raised: false,
+        gait: None,
     });
     session::finish(run).expect("nobody plays it")
 }
@@ -71,21 +92,22 @@ fn kinds(track: &[f32]) -> Vec<f32> {
     kinds
 }
 
-/// Bots stay until they are killed, and the next one appears after the delay.
+/// Bots stay until they are killed, and the next one appears after the delay (`OnBotDisabled` 10413 and `Spawn AI` 4814 in `AI_Spawner_Manager`). The first one does so
+/// when the timer of the spawner has run once.
 #[test]
 fn bots_die_and_appear_again() {
     let scenario = scenario(1, &["Bot"], Order::Fixed);
     let calm = watch(&scenario, 3.0, None);
-    assert_eq!(kinds(&calm.tracks[0]), [0.0]);
+    assert_eq!(kinds(&calm.tracks[0]), [-1.0, 0.0]);
     assert_eq!(calm.tracks[0].len(), NUMBERS * 90);
     let shot = watch(&scenario, 3.0, Some(1.0));
-    assert_eq!(kinds(&shot.tracks[0]), [0.0, -1.0, 0.0, -1.0]);
-    let gone = shot.tracks[0]
+    assert_eq!(kinds(&shot.tracks[0]), [-1.0, 0.0, -1.0, 0.0, -1.0]);
+    let there = shot.tracks[0]
         .iter()
         .step_by(NUMBERS)
-        .position(|kind| *kind < 0.0);
-    let gone = gone.expect("the bot dies") as f64 / shot.rate;
-    assert!((gone - 1.0).abs() < 0.05, "{gone}");
+        .map(|kind| *kind >= 0.0);
+    let there = there.skip(1).take_while(|is_there| *is_there).count() as f64;
+    assert!((there / shot.rate - 1.0).abs() < 0.05, "{there}");
 }
 
 /// A bot that waits for the first hit gets one after a second, or none is needed because bots die.
@@ -123,44 +145,45 @@ fn keys_lead_where_the_bot_goes() {
     assert_eq!(shot.keys[0].last(), Some(&None));
 }
 
-/// Bots can come in turn, and each place of the list can have its own bot.
+/// Bots can come in turn, and after the last one the first one comes again (`Spawn AI` L89 to L93).
 #[test]
 fn bots_come_in_their_order() {
     let turns = watch(&scenario(1, &["A", "B"], Order::InTurn), 3.0, Some(0.5));
-    assert_eq!(kinds(&turns.tracks[0]), [0.0, -1.0, 1.0, -1.0, 0.0, -1.0]);
-    let fixed = watch(&scenario(2, &["A", "B"], Order::Fixed), 2.0, Some(0.5));
-    assert_eq!(kinds(&fixed.tracks[0]), [0.0, -1.0, 0.0, -1.0]);
-    assert_eq!(kinds(&fixed.tracks[1]), [1.0, -1.0, 1.0, -1.0]);
+    let expected = [-1.0, 0.0, -1.0, 1.0, -1.0, 0.0, -1.0];
+    assert_eq!(kinds(&turns.tracks[0]), expected);
 }
 
-/// Bots that need room around them do not appear next to each other.
+/// A bot closes the point at which it appears and those within the reach of that (`Spawn AI` L184 and L185, `DisableSpawn` of `AI_Spawn`). Without a time, no timer
+/// opens them again, so the last bot has no place.
 #[test]
-fn bots_appear_apart() {
-    let mut scenario = scenario(3, &["Bot"], Order::Fixed);
-    let bot = scenario.bots.value.kinds[0].profile.as_mut();
-    bot.expect("the bot is known").value.free_radius = 600.0;
-    let scene = watch(&scenario, 0.1, None);
-    let places: Vec<_> = scene.tracks.iter().map(|track| track[2]).collect();
-    for (index, place) in places.iter().enumerate() {
-        let mut others = places[..index].iter();
-        assert!(
-            others.all(|other| (other - place).abs() >= 600.0),
-            "{places:?}"
-        );
-    }
+fn bots_close_the_points_around_them() {
+    let scenario = scenario(3, &["Bot"], Order::Fixed);
+    let mut rules = rules(&scenario);
+    let bots = |rules: &Customs| {
+        let scene = watch_by(rules, &scenario, 0.5, None);
+        let last = scene
+            .tracks
+            .iter()
+            .map(|track| track[track.len() - NUMBERS]);
+        last.filter(|kind| *kind >= 0.0).count()
+    };
+    rules.spawning.delay = None;
+    assert_eq!(bots(&rules), 3);
+    rules.gates.closing = Closing::Bots;
+    assert_eq!(bots(&rules), 3);
+    rules.gates.is_in_turn = false;
+    rules.gates.points[1].place.y = 500.0;
+    rules.gates.reach = Reach::Ball(600.0);
+    assert_eq!(bots(&rules), 2);
 }
 
-/// No bot appears near the player, whom both games treat like another character (0x141068ac0 of KovaaKs 3.9.16 and
-/// `IsAnyBotInRange?` of Aimbeast).
+/// No bot appears at a point that the body of the player touches (`IsAnyBotInRange?` of `AI_Spawn`), unless the scenario turns the protection of the points off
+/// (`Spawn AI` L162).
 #[test]
-fn bots_appear_away_from_the_player() {
+fn bots_do_not_appear_in_the_player() {
     let mut scenario = scenario(1, &["Bot"], Order::Fixed);
     let mut character = runner().character;
     character.movement.speed = 0.0;
-    let bot = scenario.bots.value.kinds[0].profile.as_mut();
-    let bot = &mut bot.expect("the bot is known").value;
-    bot.character.movement.speed = 0.0;
-    bot.player_radius = 900.0;
     let map = &mut scenario.geometry.as_mut().expect("there is a map").value;
     map.player_spawns[0].position = map.spawn_groups[0].areas[0].position;
     scenario.player = Some(Sourced::unsourced(Player {
@@ -169,66 +192,14 @@ fn bots_appear_away_from_the_player() {
         clear_view: None,
         possession: None,
     }));
-    let scene = watch(&scenario, 20.0, Some(0.1));
-    let moments = scene.tracks[0].chunks(NUMBERS);
-    let places: Vec<_> = moments
-        .filter(|moment| moment[0] >= 0.0)
-        .map(|moment| moment[2])
-        .collect();
-    assert!(places.len() > 20);
-    assert!(places.iter().all(|side| side.abs() >= 899.0), "{places:?}");
-}
-
-/// A spawn volume that the player blocks in part comes up as often as a free one, because `FUN_14111ce50` of KovaaKs 3.9.16
-/// keeps a volume with any free place, and 0x141068ac0 draws the volume before the place in it.
-#[test]
-fn volumes_blocked_in_part_stay_as_likely() {
-    let mut scenario = scenario(1, &["Bot"], Order::Fixed);
-    let mut character = runner().character;
-    character.movement.speed = 0.0;
-    let bot = scenario.bots.value.kinds[0].profile.as_mut();
-    let bot = &mut bot.expect("the bot is known").value;
-    bot.character.movement.speed = 0.0;
-    bot.respawn_delay = Range::new(0.0, 0.0);
-    bot.player_radius = 800.0;
-    let map = &mut scenario.geometry.as_mut().expect("there is a map").value;
-    let areas = &mut map.spawn_groups[0].areas;
-    areas[0].size.y = 2000.0;
-    let mut free = areas[0];
-    free.position.y = 5000.0;
-    map.player_spawns[0].position = areas[0].position;
-    areas.push(free);
-    scenario.player = Some(Sourced::unsourced(Player {
-        character,
-        weapons: Vec::new(),
-        clear_view: None,
-        possession: None,
-    }));
-    let scene = watch(&scenario, 400.0, Some(0.1));
-    let moments = scene.tracks[0].chunks(NUMBERS);
-    let sides = moments.filter(|moment| moment[0] >= 0.0);
-    let sides: Vec<_> = sides.map(|moment| moment[2]).collect();
-    let near = sides.iter().filter(|side| **side < 2500.0).count();
-    let share = near as f64 / sides.len() as f64;
-    assert!((share - 0.5).abs() < 0.05, "{share}");
-}
-
-/// Bots with a box around them can appear near each other if they are outside in one direction.
-#[test]
-fn boxes_keep_bots_apart() {
-    for (width, is_apart) in [(600.0, true), (0.0, false)] {
-        let mut scenario = scenario(3, &["Bot"], Order::Fixed);
-        let bot = scenario.bots.value.kinds[0].profile.as_mut();
-        let bot = &mut bot.expect("the bot is known").value;
-        bot.free_radius = 5000.0;
-        bot.free_box = Some([5000.0, width, 5000.0]);
-        bot.character.hitbox.radius = 0.0;
-        let scene = watch(&scenario, 0.1, None);
-        let mut places: Vec<_> = scene.tracks.iter().map(|track| track[2]).collect();
-        places.sort_by(f32::total_cmp);
-        let gaps = places.windows(2).map(|pair| pair[1] - pair[0]);
-        let least = gaps.fold(f32::INFINITY, f32::min);
-        assert_eq!(least >= 600.0, is_apart, "{places:?}");
+    let mut rules = rules(&scenario);
+    for (closing, expected) in [
+        (Closing::Nothing, &[-1.0, 0.0][..]),
+        (Closing::Deaths, &[-1.0]),
+    ] {
+        rules.gates.closing = closing;
+        let scene = watch_by(&rules, &scenario, 1.0, None);
+        assert_eq!(kinds(&scene.tracks[0]), expected);
     }
 }
 
@@ -258,11 +229,103 @@ fn bots_block_each_other() {
         let places: Vec<_> = places.collect();
         let far = |one: usize, other: usize| {
             let way = [0, 1].map(|axis| places[one][axis] - places[other][axis]);
-            way[0].hypot(way[1])
+            way[0].hypotenuse(way[1])
         };
         let least = far(0, 1).min(far(0, 2)).min(far(1, 2));
         assert_eq!(least > 98.0, blocks, "{places:?}");
     }
+}
+
+/// Puts the player where the engine leaves somebody who stands, so that nothing lifts the player at the begin (`AdjustFloorHeight`, 0x1429f08b0).
+fn stand(scenario: &mut Scenario) {
+    let map = scenario.geometry.as_mut().expect("there is a map");
+    let [_, gap, _] = PHYSICS.ground.heights;
+    map.value.player_spawns[0].position.z += gap;
+}
+
+/// Returns a scenario whose player runs 400 cm/s by a recording that only goes to the left, in steps of a time, and looks along the x axis.
+fn led(time: f64) -> Scenario {
+    let mut scenario = scenario(1, &["Bot"], Order::Fixed);
+    let step = Step {
+        sideways: Some(Half::There),
+        forward: None,
+        time,
+    };
+    let whims = Whims {
+        steps: vec![Some(step); 6],
+        run: 5,
+        frames: 3.0,
+        pause: 0.2,
+        jumps: 0.0,
+        stops: 0.0,
+        time: Range::default(),
+        is_empty: false,
+    };
+    let possession = Possession {
+        name: String::new(),
+        recording: Recording {
+            steps: vec![step; 6],
+            run: 5,
+        },
+        turns: true,
+        whims: Some(whims),
+    };
+    let mut character = runner().character;
+    character.movement.speed = 400.0;
+    scenario.player = Some(Sourced::unsourced(Player {
+        character,
+        weapons: Vec::new(),
+        clear_view: None,
+        possession: Some(Sourced::unsourced(possession)),
+    }));
+    scenario
+}
+
+/// Returns how far the player is ahead of the start and to its right at each moment.
+fn ways(scene: &Scene) -> Vec<[f32; 2]> {
+    let places = scene.player.chunks(3);
+    places.map(|place| [place[0] - 3000.0, place[1]]).collect()
+}
+
+/// A recording takes the place of the player's keys (`StartPossession` 52355 in `AB_C_Trainer`).
+#[test]
+fn recordings_lead_players() {
+    let scene = watch(&led(0.1), 2.0, None);
+    let ways = ways(&scene);
+    let second = scene.rate as usize;
+    let [from, to] = [ways[second / 2], ways[second * 3 / 2]];
+    let way = [to[0] - from[0], to[1] - from[1]];
+    assert!(
+        way[0].abs() < 1.0 && (way[1] + 400.0).abs() < 1.0,
+        "{way:?}"
+    );
+}
+
+/// A wall to the left turns the player to the right while the step still lasts, once it is as near as the marks for that (`CheckWallDistance` 59988). The player
+/// hears of that after 2 frames at most, turns the step in the next one, takes its direction after 4 more and goes there in the one after that.
+#[test]
+fn walls_turn_players_during_a_step() {
+    let mut scenario = led(2.0);
+    let map = &mut scenario.geometry.as_mut().expect("there is a map").value;
+    let mut wall = map.solids[0].clone();
+    wall.position = map.player_spawns[0].position + Point::new(0.0, -400.0, 0.0);
+    wall.size = Point::new(500.0, 20.0, 500.0);
+    map.solids.push(wall);
+    let scene = watch(&scenario, 2.0, None);
+    let sides: Vec<_> = ways(&scene).iter().map(|way| f64::from(way[1])).collect();
+    let nearest = sides
+        .iter()
+        .fold(f64::INFINITY, |near, side| near.min(390.0 + side));
+    let ([mark, _], late) = (
+        SIMULATION.zones_reins.mark,
+        400.0 * 8.0 * SIMULATION.play.beat,
+    );
+    let between = 400.0 / scene.rate;
+    assert!(
+        (mark - late..mark + between).contains(&nearest),
+        "{nearest}"
+    );
+    assert!(sides.last() > Some(&0.0), "{sides:?}");
 }
 
 /// A launch pad moves a player who touches no key, and nobody else moves without one.
@@ -286,6 +349,7 @@ fn scenarios_move_the_player() {
             clear_view: None,
             possession: None,
         }));
+        stand(&mut scenario);
         let scene = watch(&scenario, 2.0, None);
         assert_eq!(scene.player.is_empty(), zones.is_empty());
         if let [.., x, y, _] = scene.player[..] {

@@ -1,0 +1,9 @@
+{
+  "usual": "None",
+  "others": ["Stylized Shape", "Ghost", "Mummy", "Witch"],
+  "larger": {
+    "name": "Stylized Shape",
+    "round": 0.5235999822616577,
+    "high": 0.3921999931335449
+  }
+}

@@ -4,10 +4,13 @@ use super::*;
 use crate::samples::{map, runner};
 use crate::zones::acts::{Axis, Deed};
 use crate::zones::bursts::Bursting;
+use crate::zones::gait::{Build, Gait, Leftover, Low, Markers, Profiles};
 use crate::zones::growth::End;
 use crate::zones::hops::Hops;
-use crate::zones::legs::{PROFILE, Walking};
+use crate::zones::legs::Walking;
+use crate::zones::tries::Trying;
 use crate::zones::wings::Flying;
+use constants::Numbers;
 use contracts::scenario::BotKind;
 use contracts::scenario::Sourced;
 use contracts::scenario::map::Map;
@@ -15,12 +18,13 @@ use contracts::scenario::profiles::{
     Boost, Crouching, Dash, Draws, Flight, Freeze, Half, Held, Jumps, Leg, Lowering, Renewal,
     Start, Swing, WallTurn,
 };
+use geometry::maths::Maths;
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::Rotation;
 use physics::PHYSICS;
 use physics::obstacles::Obstacles;
 use physics::walls::Turning;
-use serde_json::{from_value, json};
+use serde_json::{Value, from_value};
 use std::sync::LazyLock;
 
 /// Lets a bot live for some seconds in a map, and returns where it is after each frame, until it dies.
@@ -42,8 +46,23 @@ fn watch<T>(
 }
 
 /// Lets a bot live for some seconds in a map with a change of how it behaves, and returns what is to see of it after each
-/// frame, until it dies.
+/// picture, until it dies.
 fn observe<T>(
+    bot: Bot,
+    map: &Map,
+    change: impl Fn(&mut Manner<Turning>),
+    time: f64,
+    look: impl Fn(&Actor<Turning>) -> T,
+) -> Vec<T> {
+    let mut manner = calm(Turning::pair(None, 0.0));
+    change(&mut manner);
+    let count = (PHYSICS.clock.frame / manner.beat).round() as usize;
+    let all = each_frame(bot, map, change, time, look);
+    all.into_iter().skip(count - 1).step_by(count).collect()
+}
+
+/// Does the same, and returns what is to see after each frame of its game, of which several can be in one picture.
+fn each_frame<T>(
     bot: Bot,
     map: &Map,
     change: impl Fn(&mut Manner<Turning>),
@@ -60,34 +79,155 @@ fn observe<T>(
     let kinds = std::slice::from_ref(&kind);
     let role = Role::new(&kind, kinds, map, &obstacles).expect("there is a place for it");
     let manners = |bot: &Bot, pattern: Option<&Pattern>| {
-        let mut manner = Manner {
-            turns: Turning::pair(
-                pattern.and_then(|it| it.walls),
-                bot.character.movement.speed,
-            ),
-            height: Height::Stopped,
-            wings: None,
-            legs: None,
-            bursts: None,
-            sweep: None,
-            growth: None,
-            acts: Arc::default(),
-            glider: None,
-            hops: None,
-            is_raised: false,
-        };
+        let walls = pattern.and_then(|it| it.walls);
+        let mut manner = calm(Turning::pair(walls, bot.character.movement.speed));
         change(&mut manner);
         manner
     };
     let mut actor = Actor::new(&role, 1, &manners, true, None);
+    let beat = actor.beat();
     let mut places = Vec::new();
-    for frame in 0..(time / PHYSICS.clock.frame).round() as usize {
-        if actor.step(frame as f64 * PHYSICS.clock.frame) {
+    for frame in 0..(time / beat).round() as usize {
+        if actor.live(frame as f64 * beat) {
             break;
         }
         places.push(look(&actor));
     }
     places
+}
+
+/// Returns how high the middle of a bot is that stands on a floor at 0, if its lower end is so far below that. It goes to the middle of the heights above the floor at which
+/// the engine lets it walk (0x1443ea050 and 0x1443ea054 in KovaaKs).
+fn standing(half: f64) -> f64 {
+    let [least, most] = PHYSICS.walking.above_floor;
+    half + (least + most) / 2.0
+}
+
+/// Returns how a bot behaves in the model of the conversions that turns around at walls by these rules, and does nothing else by itself.
+fn calm(turns: [Turning; 2]) -> Manner<Turning> {
+    Manner {
+        turns,
+        height: Height::Stopped,
+        wings: None,
+        legs: None,
+        bursts: None,
+        beat: PHYSICS.clock.frame,
+        sweep: None,
+        growth: None,
+        acts: Arc::default(),
+        glider: None,
+        hops: None,
+        is_raised: false,
+        gait: None,
+    }
+}
+
+/// The numbers that Aimbeast gives to each of its bots.
+static BEAST: LazyLock<Value> = LazyLock::new(|| constants::read("aimbeast"));
+
+/// The rules by which bots of Aimbeast stop, crouch and jump by looping timers.
+static TRIES: Numbers<Trying> = Numbers::new("aimbeast/tries");
+
+/// Returns how a ball of Aimbeast moves that does nothing by itself, with a usual size.
+fn gait() -> Gait {
+    let [gaits, bodies] = ["play_gaits", "common_bodies"].map(|name| &BEAST[name]);
+    let of = |part: &Value, name: &str| part[name].as_f64().expect("it is a number");
+    let number = |name| of(gaits, name);
+    Gait {
+        markers: Markers {
+            way: number("marker"),
+            parts: [1.0; 2],
+            first: number("first"),
+            frames: number("frames"),
+            keeps_direction: false,
+            beyond: number("beyond"),
+            still: number("still").to_radians().tangent(),
+            eyes: number("eyes"),
+            near: number("near"),
+            tall: number("tall"),
+            nothing: number("nothing"),
+        },
+        brake: None,
+        tries: TRIES.tries(&[]),
+        squat: Low {
+            parts: Some([1.0; 2]),
+            own: [None; 2],
+            time: of(&BEAST["crouch_read"], "time"),
+        },
+        jump: 0.0,
+        room: f64::NEG_INFINITY,
+        jumps: 1,
+        shrinking: None,
+        build: Build {
+            wide: always(1.0),
+            round: 1.0,
+            ..Build::default()
+        },
+        haste: 1.0,
+        is_flat: false,
+        takes: None,
+        profiles: Profiles::default(),
+        is_still: false,
+        is_led: false,
+        leftover: Leftover {
+            draws_from_rest: true,
+            cools: false,
+            cooldown: Range::default(),
+            joins: false,
+        },
+        guest: ["player_radius", "half_player"].map(|name| of(bodies, name)),
+        blank: from_value(gaits["blank"].clone()).expect("it is a body"),
+    }
+}
+
+/// The rules by which bots of Aimbeast walk.
+static WALK: Numbers<Walking> = Numbers::new("aimbeast/walk");
+
+/// Returns how a bot walks with these settings.
+fn walk(settings: &[(&str, f64)]) -> Option<Arc<Legs>> {
+    Some(Arc::new(WALK.legs(settings)))
+}
+
+/// Settings of a bot that walks ahead or back for good, almost surely ahead at first.
+const AHEAD: [(&str, f64); 6] = [
+    ("ahead.weight", 1.0),
+    ("ahead.time.min", 100.0),
+    ("ahead.time.max", 100.0),
+    ("back.weight", 0.01),
+    ("back.time.min", 100.0),
+    ("back.time.max", 100.0),
+];
+
+/// Settings of a bot that goes to its left and its right by turns, one second each.
+const SIDES: [(&str, f64); 8] = [
+    ("alternates", 1.0),
+    ("sides.is_forced", 1.0),
+    ("left.weight", 1.0),
+    ("left.time.min", 1.0),
+    ("left.time.max", 1.0),
+    ("right.weight", 1.0),
+    ("right.time.min", 1.0),
+    ("right.time.max", 1.0),
+];
+
+/// Lets a bot move like one of Aimbeast, in the frames of a run.
+fn play(manner: &mut Manner<Turning>) {
+    (manner.gait, manner.beat) = (Some(Arc::new(gait())), SIMULATION.play.beat);
+}
+
+/// Lets a bot live for some seconds in a map like one of Aimbeast, with a change of how it behaves, and returns what is to see of it after each picture.
+fn beast<T>(
+    bot: Bot,
+    map: &Map,
+    change: impl Fn(&mut Manner<Turning>),
+    time: f64,
+    look: impl Fn(&Actor<Turning>) -> T,
+) -> Vec<T> {
+    let change = |manner: &mut Manner<Turning>| {
+        play(manner);
+        change(manner);
+    };
+    observe(bot, map, change, time, look)
 }
 
 /// Lets a bot live for some seconds in an empty map, and returns the ways to the sides that it takes, each with the time
@@ -179,19 +319,8 @@ fn turns_come_before_a_death() {
     let obstacles = Obstacles::of(&map);
     let kinds = std::slice::from_ref(&kind);
     let role = Role::new(&kind, kinds, &map, &obstacles).expect("there is a place for it");
-    let manners = |bot: &Bot, _: Option<&Pattern>| Manner {
-        turns: Turning::pair(None, bot.character.movement.speed),
-        height: Height::Stopped,
-        wings: None,
-        legs: None,
-        bursts: None,
-        sweep: None,
-        growth: None,
-        acts: Arc::default(),
-        glider: None,
-        hops: None,
-        is_raised: false,
-    };
+    let manners =
+        |bot: &Bot, _: Option<&Pattern>| calm(Turning::pair(None, bot.character.movement.speed));
     let mut actor = Actor::new(&role, 1, &manners, false, None);
     let mut life = |time: f64| {
         for frame in 0..=60 {
@@ -233,7 +362,7 @@ fn longest_ride(jump_speed: f64, gravity: f64) -> f64 {
     let movement = &mut bot.character.movement;
     movement.speed = 1000.0;
     movement.acceleration = 15000.0;
-    movement.jump_speed = Range::new(jump_speed, jump_speed);
+    (movement.can_jump, movement.jump_speed) = (true, always(jump_speed));
     movement.gravity = gravity;
     movement.air_control = 1.0;
     movement.keeps_jumping = true;
@@ -335,7 +464,9 @@ fn crouching_bots_change_their_speed() {
         held: Held::InTurns {
             pause: Range::default(),
         },
+        held_in_air: None,
         speed: 2.0,
+        own_speed: 0.0,
         acceleration: 1.0,
         height: 1.0,
         lowering: Lowering::default(),
@@ -349,32 +480,41 @@ fn crouching_bots_change_their_speed() {
 }
 
 /// An event and crouching both set the speed of an Aimbeast bot from its own one, so only the last of them counts
-/// (docs/porting-followup.md, C-066). This one crouches from 1 s to 2 s with twice its speed, and gets three times its speed at 1.5 s.
+/// (docs/porting-followup.md, C-066). This one crouches from 1 s to 1.75 s with twice its speed, and gets three times its speed at 1.5 s.
 #[test]
 fn the_last_change_of_the_speed_counts() {
-    let mut bot = runner();
+    let mut bot = strafer();
     bot.character.movement.speed = 200.0;
-    bot.character.movement.braking_friction = 1.0;
-    bot.character.movement.gravity = 980.0;
-    bot.patterns[0].value.crouching = Some(Crouching {
-        interval: always(1.0),
-        held: Held::InTurns {
-            pause: Range::default(),
-        },
-        speed: 2.0,
-        acceleration: 1.0,
-        height: 1.0,
-        lowering: Lowering::default(),
-    });
     let act = Act {
         cue: Cue::Timer(always(1.5)),
         chance: 1.0,
         deed: Deed::Pace(always(3.0)),
+        pause: Range::default(),
     };
-    let change = |manner: &mut Manner<Turning>| manner.acts = Arc::new([act]);
-    let places = observe(bot, &map(&[]), change, 2.9, |actor| actor.middle().x);
+    let crouches = [
+        ("crouches", 1.0),
+        ("crouch.timer", 1.0),
+        ("crouch.chance", 1.0),
+        ("crouch.time.min", 0.75),
+        ("crouch.time.max", 0.75),
+    ];
+    let change = |manner: &mut Manner<Turning>| {
+        let usual = gait();
+        let squat = Low {
+            parts: Some([1.0, 2.0]),
+            ..usual.squat
+        };
+        manner.gait = Some(Arc::new(Gait {
+            tries: TRIES.tries(&crouches),
+            squat,
+            ..usual
+        }));
+        manner.legs = walk(&AHEAD);
+        manner.acts = Arc::new([act]);
+    };
+    let places = beast(bot, &map(&[]), change, 2.0, |actor| actor.middle().x);
     let at = |time: f64| places[(time / PHYSICS.clock.frame).round() as usize];
-    let speeds = [0.5, 1.25, 1.75, 2.75].map(|time| (at(time + 0.1) - at(time)) / 0.1);
+    let speeds = [0.5, 1.25, 1.6, 1.85].map(|time| (at(time + 0.1) - at(time)) / 0.1);
     for (speed, expected) in speeds.into_iter().zip([200.0, 400.0, 600.0, 200.0]) {
         assert!((speed - expected).abs() < 10.0, "{speeds:?}");
     }
@@ -392,7 +532,9 @@ fn crouching_bots_change_their_acceleration() {
         bot.patterns[0].value.crouching = Some(Crouching {
             interval: Range::new(9.0, 9.0),
             held: Held::ByChance(1.0),
+            held_in_air: None,
             speed: 1.0,
+            own_speed: 0.0,
             acceleration,
             height: 1.0,
             lowering: Lowering::default(),
@@ -404,30 +546,32 @@ fn crouching_bots_change_their_acceleration() {
     assert!((share - 4.0).abs() < 0.05, "{share}");
 }
 
-/// A bot that crouches on the ground gets lower with its feet in place, and one that grows does so around its
-/// middle.
+/// A bot that crouches on the ground gets lower with its feet in place. One that grows does so around its middle, but its body gets out of the floor each time that it moves.
 #[test]
 fn bots_change_their_size() {
-    let mut bot = runner();
-    bot.character.movement.gravity = 980.0;
     let grown = Growth {
         sizes: [2.0, 3.0, 3.0],
         times: [1.0, 100.0, 1.0],
         end: End::Stays,
     };
-    let manner = (Height::Stopped, Some(grown));
-    let look = |bot: &Bot| watch(bot.clone(), &map(&[]), manner, 2.0, |actor| actor.seen());
-    let sizes = look(&bot);
+    let change = |manner: &mut Manner<Turning>| manner.growth = Some(grown);
+    let sizes = beast(resting(), &map(&[]), change, 2.0, |actor| actor.seen());
     let (middle, size) = sizes[(0.5 / PHYSICS.clock.frame) as usize];
     assert!(
         (size[0] - 2.5).abs() < 0.03 && size[0] == size[1],
         "{size:?}"
     );
-    assert!((middle.z - 50.0).abs() < 1.0, "{middle:?}");
+    let [least, most] = PHYSICS.walking.above_floor;
+    let gap = middle.z - 50.0 * size[1];
+    assert!((least..=most).contains(&gap), "{gap}");
+    let mut bot = runner();
+    bot.character.movement.gravity = 980.0;
     bot.patterns[0].value.crouching = Some(Crouching {
         interval: Range::new(9.0, 9.0),
         held: Held::ByChance(1.0),
+        held_in_air: None,
         speed: 1.0,
+        own_speed: 0.0,
         acceleration: 1.0,
         height: 0.5,
         lowering: Lowering::default(),
@@ -437,7 +581,7 @@ fn bots_change_their_size() {
     });
     let (middle, size) = sizes[60];
     assert_eq!(size, [1.0, 0.5]);
-    assert!((middle.z - 25.0).abs() < 1.0, "{middle:?}");
+    assert!((middle.z - standing(25.0)).abs() < 1.0, "{middle:?}");
 }
 
 /// A floor stops a flying bot.
@@ -502,7 +646,9 @@ fn fliers_crouch_while_they_fly_down() {
     pattern.crouching = Some(Crouching {
         interval,
         held,
+        held_in_air: None,
         speed: 0.5,
+        own_speed: 0.0,
         acceleration: 1.0,
         height: 1.0,
         lowering: Lowering::default(),
@@ -540,7 +686,7 @@ fn hill(angle: f64) -> (Bot, Map) {
     let mut room = map(&[]);
     let mut slope = room.solids[0].clone();
     slope.rotation = Rotation::from_degrees(0.0, angle, 0.0);
-    let (sin, cos) = angle.to_radians().sin_cos();
+    let (sin, cos) = angle.to_radians().sine_cosine();
     slope.position = Point::new(1000.0 + 50.0 * sin, 0.0, -50.0 * cos);
     room.solids.push(slope);
     room.player_spawns[0].position = Point::new(4000.0, 0.0, 50.0);
@@ -659,14 +805,16 @@ fn jetpacks_hold_bots_above_the_floor() {
         clearances: [600.0, 0.0],
         grounded: false,
         jump: None,
+        control: None,
     };
     for waits in [false, true] {
         bot.waits = waits;
         let lowest = |height| {
-            let places = live(bot.clone(), &room, height, 6.0);
-            places.iter().map(|it| it.z).fold(f64::INFINITY, f64::min)
+            let change = |manner: &mut Manner<Turning>| manner.height = height;
+            let heights = beast(bot.clone(), &room, change, 6.0, |actor| actor.middle().z);
+            heights.into_iter().fold(f64::INFINITY, f64::min)
         };
-        assert!((lowest(Height::Stopped) - 50.0).abs() < 1.0);
+        assert!((lowest(Height::Stopped) - standing(50.0)).abs() < 1.0);
         assert!(lowest(Height::Lifted(jet)) > 400.0);
     }
 }
@@ -685,7 +833,7 @@ fn bots_get_out_of_floors_and_ceilings() {
         let end = *live(bot, &room, Height::Stopped, 0.5)
             .last()
             .expect("it lives");
-        assert!(end.x.hypot(end.y) < 1.0, "{end:?}");
+        assert!(end.x.hypotenuse(end.y) < 1.0, "{end:?}");
         assert!((50.0..=55.0).contains(&end.z), "{end:?}");
     }
 }
@@ -840,10 +988,9 @@ fn bots_go_on_falling_inside_of_blinks() {
     assert!((top - left * left / 1600.0).abs() < 0.01, "{top}");
 }
 
-/// Returns how far from the player a bot is after a second, and after another one in which it was hurt.
-fn kept(finds_late: bool, distance: Range) -> [f64; 2] {
+/// Returns how far from the player a bot is that keeps a distance, after one second and after two.
+fn kept(distance: Range) -> [f64; 2] {
     let mut bot = runner();
-    bot.finds_late = finds_late;
     let pattern = &mut bot.patterns[0].value;
     (pattern.sideways, pattern.forward) = (None, None);
     pattern.distance = Some(distance);
@@ -856,105 +1003,24 @@ fn kept(finds_late: bool, distance: Range) -> [f64; 2] {
     let map = map(&[]);
     let obstacles = Obstacles::of(&map);
     let role = Role::new(&kind, &[], &map, &obstacles).expect("there is a place for it");
-    let manners = |_: &Bot, _: Option<&Pattern>| Manner {
-        growth: None,
-        acts: Arc::default(),
-        glider: None,
-        hops: None,
-        is_raised: false,
-        turns: Turning::pair(None, 1000.0),
-        height: Height::Stopped,
-        wings: None,
-        legs: None,
-        bursts: None,
-        sweep: None,
-    };
+    let manners = |_: &Bot, _: Option<&Pattern>| calm(Turning::pair(None, 1000.0));
     let mut actor = Actor::new(&role, 1, &manners, true, None);
     let mut second = |from: usize| {
         for frame in from * 60..(from + 1) * 60 {
             actor.step(frame as f64 * PHYSICS.clock.frame);
         }
-        let away = actor.away();
-        actor.hit(0.0, from as f64 + 1.0);
-        away
+        actor.away()
     };
     [0, 1].map(&mut second)
-}
-
-/// A bot that only finds the player once it is hurt keeps no distance before that.
-#[test]
-fn bots_that_find_the_player_late_keep_no_distance() {
-    let [lost, found] = kept(true, Range::new(100.0, 200.0));
-    assert!(lost > 200.0 && found < lost - 100.0, "{lost} {found}");
-}
-
-/// Returns how far ahead a bot is after a second that has not found the player, with a distance to another one of its team that is
-/// 1000 cm away from it. A shot without damage hits it before, if it has to.
-fn followed(distance: Range, has_mate: bool, is_hit: bool) -> f64 {
-    let mut bot = runner();
-    bot.finds_late = true;
-    let pattern = &mut bot.patterns[0].value;
-    (pattern.sideways, pattern.forward) = (None, None);
-    pattern.mate_distance = Some(distance);
-    let kind = BotKind {
-        name: "Bot".to_owned(),
-        weight: 1.0,
-        places: Vec::new(),
-        profile: Some(Sourced::unsourced(bot)),
-    };
-    let map = map(&[]);
-    let obstacles = Obstacles::of(&map);
-    let role = Role::new(&kind, &[], &map, &obstacles).expect("there is a place for it");
-    let manners = |_: &Bot, _: Option<&Pattern>| Manner {
-        growth: None,
-        acts: Arc::default(),
-        glider: None,
-        hops: None,
-        is_raised: false,
-        turns: Turning::pair(None, 1000.0),
-        height: Height::Stopped,
-        wings: None,
-        legs: None,
-        bursts: None,
-        sweep: None,
-    };
-    let mut actor = Actor::new(&role, 1, &manners, true, None);
-    let first = actor.away();
-    if is_hit {
-        actor.hit(0.0, 0.0);
-    }
-    for frame in 0..60 {
-        let mate = actor.middle() + Point::new(0.0, 0.0, 1000.0);
-        actor.keep_to(has_mate.then_some(mate));
-        actor.step(frame as f64 * PHYSICS.clock.frame);
-    }
-    first - actor.away()
-}
-
-/// A bot that has not found the player goes ahead if another one of its team is farther away than its longest distance, and back
-/// if that is closer than the shortest one, which comes first (`FUN_1410391e0` of KovaaKs 3.9.16). A hit that would kill it changes
-/// nothing about that.
-#[test]
-fn lost_bots_keep_their_distance_to_others_of_their_team() {
-    let [near, far] = [Range::new(0.0, 500.0), Range::new(1e5, 1e5)];
-    for is_hit in [false, true] {
-        assert!(followed(near, true, is_hit) > 100.0);
-        assert!(followed(far, true, is_hit) < -100.0);
-        assert!(followed(Range::new(500.0, 2000.0), true, is_hit).abs() < 1.0);
-        assert!(followed(near, false, is_hit).abs() < 1.0);
-    }
 }
 
 /// A bot whose shortest distance is longer than its longest one goes back while it is between them.
 #[test]
 fn shortest_distances_come_first() {
-    let [first, then] = kept(
-        false,
-        Range {
-            min: 9e4,
-            max: 10.0,
-        },
-    );
+    let [first, then] = kept(Range {
+        min: 9e4,
+        max: 10.0,
+    });
     assert!(then > first + 100.0, "{first} {then}");
 }
 
@@ -984,17 +1050,8 @@ fn sweeping(chance: f64) -> Vec<f64> {
     let obstacles = Obstacles::of(&map);
     let role = Role::new(&kind, &[], &map, &obstacles).expect("there is a place for it");
     let manners = |_: &Bot, _: Option<&Pattern>| Manner {
-        growth: None,
-        acts: Arc::default(),
-        glider: None,
-        hops: None,
-        is_raised: false,
-        turns: Turning::pair(None, 1000.0),
-        height: Height::Stopped,
-        wings: None,
-        legs: None,
-        bursts: None,
         sweep,
+        ..calm(Turning::pair(None, 1000.0))
     };
     let mut actor = Actor::new(&role, 1, &manners, false, None);
     let frames = 0..(20.0 / PHYSICS.clock.frame) as usize;
@@ -1030,7 +1087,12 @@ fn bots_sweep_through_their_distance() {
 /// Returns something that a bot does at each end of a timer, or when something else happens.
 fn act(cue: Cue, deed: Deed) -> Arc<[Act]> {
     let chance = 1.0;
-    Arc::new([Act { cue, chance, deed }])
+    Arc::new([Act {
+        cue,
+        chance,
+        deed,
+        pause: Range::default(),
+    }])
 }
 
 /// Returns a range with one value.
@@ -1058,9 +1120,12 @@ fn strafer() -> Bot {
 
 /// Returns how fast such a bot goes to the side after each frame of three seconds, if it does something by itself.
 fn sideways(cue: Cue, deed: Deed) -> Vec<f64> {
-    let change = |manner: &mut Manner<Turning>| manner.acts = act(cue, deed);
-    observe(strafer(), &map(&[]), change, 3.0, |actor| {
-        actor.run.body.speed[1]
+    let change = |manner: &mut Manner<Turning>| {
+        manner.legs = walk(&SIDES);
+        manner.acts = act(cue, deed);
+    };
+    beast(strafer(), &map(&[]), change, 3.0, |actor| {
+        actor.run.speed().y
     })
 }
 
@@ -1120,13 +1185,13 @@ fn pushed_bots_fall_or_go_on() {
             room: 0.0,
         };
         let change = |manner: &mut Manner<Turning>| manner.acts = act(Cue::Spawn, push);
-        let places = observe(bot, &map(&[]), change, 2.0, |actor| actor.middle().z);
+        let places = beast(bot, &map(&[]), change, 2.0, |actor| actor.middle().z);
         places[places.len() - 1]
     };
-    assert!((height(980.0, 300.0) - 50.0).abs() < 1.0);
+    assert!((height(980.0, 300.0) - standing(50.0)).abs() < 1.0);
     let free = height(0.0, 300.0);
     assert!((free - 650.0).abs() < 10.0, "{free}");
-    assert!((height(0.0, -300.0) - 50.0).abs() < 1.0);
+    assert!((height(0.0, -300.0) - standing(50.0)).abs() < 1.0);
 }
 
 /// Returns when a bot that tries to jump after a second leaves the ground, if something pushes it all the time.
@@ -1148,7 +1213,7 @@ fn first_jump(pause: f64, speed: f64) -> Option<f64> {
             restarts: true,
         });
     };
-    let heights = observe(strafer(), &map(&[]), change, 2.5, |actor| actor.middle().z);
+    let heights = beast(strafer(), &map(&[]), change, 2.5, |actor| actor.middle().z);
     let frame = heights.iter().position(|height| *height > 60.0)?;
     Some(frame as f64 * PHYSICS.clock.frame)
 }
@@ -1174,11 +1239,13 @@ fn only_the_targets_of_raised_bots_fly() {
             speed: Some(400.0),
             shortest: 0.0,
             ends: [1.0; 2],
+            curve: None,
             is_whole: false,
             ranges: [0.0; 2],
+            shares: [f64::INFINITY; 2],
         });
     };
-    let places = observe(strafer(), &map, change, 1.9, |actor| {
+    let places = beast(strafer(), &map, change, 1.9, |actor| {
         (
             actor.middle().z,
             actor.run.middle().z,
@@ -1186,34 +1253,34 @@ fn only_the_targets_of_raised_bots_fly() {
         )
     });
     let (last, bodies) = (places[places.len() - 1].0, &places);
-    assert!((places[30].0 - 450.0).abs() < 1.0, "{}", places[30].0);
-    assert!((last - 650.0).abs() < 1.0, "{last}");
-    assert!(bodies.iter().all(|it| (it.1 - 50.0).abs() < 1.0 && it.2));
+    let start = 400.0 + standing(50.0);
+    assert!((places[30].0 - start).abs() < 1.0, "{}", places[30].0);
+    assert!((last - start - 200.0).abs() < 1.0, "{last}");
+    assert!(
+        bodies
+            .iter()
+            .all(|it| (it.1 - standing(50.0)).abs() < 1.0 && it.2)
+    );
 }
 
-/// Rules of a target that sinks for good.
-static SINKING: LazyLock<Flying> = LazyLock::new(|| {
-    let rules = json!({
-        "inputs": ["frame", "height", "floor.height", "ceiling.height", "lift", "asked", "up.mark", "down.mark"],
-        "values": { "fast": 300.0 },
-        "state": { "direction": 0.0, "drain": 0.0, "place": 0.0 },
-        "tells": ["turned"],
-        "rules": { "begin": [], "frame": ["place = height - fast * frame"], "send": [] }
-    });
-    from_value(rules).expect("they are right")
-});
+/// The rules by which bots of Aimbeast fly.
+static FLIGHT: Numbers<Flying> = Numbers::new("aimbeast/flight");
 
-/// Rules of a target that rises for good and takes its part of the speed.
-static RISING: LazyLock<Flying> = LazyLock::new(|| {
-    let rules = json!({
-        "inputs": ["frame", "height", "floor.height", "ceiling.height", "lift", "asked", "up.mark", "down.mark"],
-        "values": { "fast": 300.0 },
-        "state": { "direction": 0.0, "place": 0.0, "drain": 0.0 },
-        "tells": ["turned"],
-        "rules": { "begin": [], "frame": ["place = height + fast * frame", "drain = fast"], "send": [] }
-    });
-    from_value(rules).expect("they are right")
-});
+/// Returns how a target flies in one direction for good with 300 cm/s, which it reaches at once, after the delay of 0.15 s before its first choice. It may have another
+/// setting too.
+fn flight(direction: &str, setting: &str) -> Option<Arc<Wings>> {
+    let parts = [
+        ("weight", 1.0),
+        ("time.min", 100.0),
+        ("time.max", 100.0),
+        ("speed.min", 300.0),
+        ("acceleration", 1e6),
+    ];
+    let own = parts.map(|(part, value)| (format!("{direction}.{part}"), value));
+    let own = own.iter().map(|(name, value)| (name.as_str(), *value));
+    let all: Vec<_> = own.chain([("is_scaled", 1.0), (setting, 1.0)]).collect();
+    Some(Arc::new(FLIGHT.wings(&all)))
+}
 
 /// A bot with a speed of 500 cm/s that flies up at 300 cm/s has `sqrt(500² - 300²)` left on the level, in each frame of a run
 /// (`Update Movement Speed` 27 to 1739 of Aimbeast).
@@ -1223,30 +1290,36 @@ fn flights_slow_the_way_on_the_level() {
     bot.character.movement.speed = 500.0;
     bot.character.movement.gravity = 0.0;
     let change = |manner: &mut Manner<Turning>| {
-        manner.wings = Some(Arc::new(RISING.wings(&[])));
+        manner.wings = flight("up", "normalizes");
     };
-    let places = observe(bot, &map(&[]), change, 3.0, |actor| actor.middle().x);
+    let places = beast(bot, &map(&[]), change, 3.0, |actor| actor.middle().x);
     let at = |time: f64| places[(time / PHYSICS.clock.frame).round() as usize];
     let speed = at(2.0) - at(1.0);
     assert!((speed - 400.0).abs() < 1.0, "{speed}");
 }
 
-/// Only the target flies by rules. The body stays where it is, so not even the floor stops the target.
+/// Only the target flies by rules. The body goes on below it by its own gravity (`AB_M_BOT` 15639 to 16080), and the target keeps its way from that. So not even the floor stops a
+/// target that does not look for it. It begins to fly in frame 36, so it has flown for 421 of 456 frames.
 #[test]
 fn bodies_stay_behind_flying_targets() {
     let mut map = map(&[]);
     map.spawn_groups[0].areas[0].position.z = 450.0;
     let change = |manner: &mut Manner<Turning>| {
-        manner.wings = Some(Arc::new(SINKING.wings(&[])));
+        manner.wings = flight("down", "is_blind");
     };
-    let places = observe(strafer(), &map, change, 1.9, |actor| {
-        (actor.middle().z, actor.run.middle().z)
-    });
-    let last = places[places.len() - 1].0;
-    assert!((last + 120.0).abs() < 10.0, "{last}");
-    let first = places[0].1;
-    assert!((first - 450.0).abs() < 1.0, "{first}");
-    assert!(places.iter().all(|it| it.1 == first));
+    for (gravity, expected) in [(0.0, 450.0), (980.0, standing(50.0))] {
+        let mut bot = strafer();
+        bot.character.movement.gravity = gravity;
+        let places = beast(bot, &map, change, 1.9, |actor| {
+            (actor.middle().z, actor.run.middle().z)
+        });
+        let (target, body) = places[places.len() - 1];
+        assert!((body - expected).abs() < 1.0, "{gravity}: {body}");
+        assert!(
+            (body - target - 421.0 * 300.0 * glide::frame()).abs() < 1e-6,
+            "{gravity}: {target}"
+        );
+    }
 }
 
 /// A bot that is pushed up against a ceiling notices that once, and what it does then takes it down again.
@@ -1264,6 +1337,7 @@ fn bots_notice_a_ceiling() {
             cue,
             chance: 1.0,
             deed: push(speed),
+            pause: Range::default(),
         };
         let acts: Arc<[Act]> = Arc::new([act(Cue::Spawn, 1000.0), act(cue, -200.0)]);
         let ceiling = Solid {
@@ -1275,8 +1349,11 @@ fn bots_notice_a_ceiling() {
         };
         let mut map = map(&[]);
         map.solids.push(ceiling);
-        let change = |manner: &mut Manner<Turning>| manner.acts = Arc::clone(&acts);
-        let heights = observe(bot, &map, change, 1.5, |actor| actor.middle().z);
+        let change = |manner: &mut Manner<Turning>| {
+            play(manner);
+            manner.acts = Arc::clone(&acts);
+        };
+        let heights = each_frame(bot, &map, change, 1.5, |actor| actor.middle().z);
         (
             heights.iter().copied().fold(0.0, f64::max),
             heights[heights.len() - 1],
@@ -1288,83 +1365,56 @@ fn bots_notice_a_ceiling() {
     assert!(same == highest && last < highest - 150.0, "{same} {last}");
 }
 
-/// A bot that is pushed down on the floor lands again in the next frame of its game, and each of its acts answers each of
-/// these landings, also those after the one that pushes it. So a stop that is shorter than such a frame never ends here.
+/// A bot that is pushed down on the floor, fast enough to get through the gap below it in one frame, lands again in the next one. Each of its acts answers each of these landings,
+/// also those after the one that pushes it. It lands before its delays go on, so a stop that is shorter than a frame is over in the same one, and a longer one never ends here because each landing begins it anew.
 #[test]
 fn acts_answer_each_landing() {
     let down = Deed::Push {
-        speed: always(-100.0),
+        speed: always(-600.0),
         in_air: true,
         room: 0.0,
     };
-    let stop = Deed::Stop(always(glide::frame() / 2.0));
-    let acts = [(Cue::Spawn, down), (Cue::Land, down), (Cue::Land, stop)];
-    let acts: Arc<[Act]> = Arc::new(acts.map(|(cue, deed)| Act {
-        cue,
-        chance: 1.0,
-        deed,
-    }));
-    let change = |manner: &mut Manner<Turning>| manner.acts = Arc::clone(&acts);
-    let paces = observe(strafer(), &map(&[]), change, 0.5, |actor| actor.acts.pace);
-    assert!(paces[1..].iter().all(|pace| *pace == 0.0), "{paces:?}");
+    for (frames, pace) in [(0.5, 1.0), (1.5, 0.0)] {
+        let stop = Deed::Stop(always(glide::frame() * frames));
+        let acts = [(Cue::Spawn, down), (Cue::Land, down), (Cue::Land, stop)];
+        let acts: Arc<[Act]> = Arc::new(acts.map(|(cue, deed)| Act {
+            cue,
+            chance: 1.0,
+            deed,
+            pause: Range::default(),
+        }));
+        let change = |manner: &mut Manner<Turning>| {
+            play(manner);
+            manner.acts = Arc::clone(&acts);
+        };
+        let paces = each_frame(strafer(), &map(&[]), change, 0.5, |actor| actor.acts.pace);
+        assert!(
+            paces[2..].iter().all(|it| *it == pace),
+            "{frames}: {paces:?}"
+        );
+    }
 }
 
-/// Rules of a bot that walks ahead until it is close to the player, and back from then on.
-static WALKING: LazyLock<Walking> = LazyLock::new(|| {
-    let names = [
-        "frame",
-        "mark",
-        "is_blind",
-        "keeps_distance",
-        "player.way",
-        "left.way",
-        "right.way",
-        "ahead.way",
-        "back.way",
-        "steer.sides",
-        "steer.ends",
-        "limit",
-    ];
-    let inputs = [&names[..], &PROFILE[..]].concat();
-    let rules = json!({
-        "early": 1e-6,
-        "inputs": inputs,
-        "values": {},
-        "state": {
-            "sides": 0.0, "ends": 0.0,
-            "left.is_close": 0.0, "right.is_close": 0.0, "ahead.is_close": 0.0, "back.is_close": 0.0
-        },
-        "rules": {
-            "begin": ["ends = 1"],
-            "frame": [{ "if": "player.way < limit", "then": ["ends = -1"] }],
-            "turn": [], "change": [], "switch_sides": [], "switch_ends": ["ends = 0 - ends"], "steer": []
-        }
-    });
-    from_value(rules).expect("they are right")
-});
-
-/// A bot answers a change of its direction at once. So if it turns around as it jumps, it still stands then, and the event of the
-/// change lets it jump with another speed.
-#[test]
-fn bots_answer_a_change_at_once() {
+/// Returns how fast up a bot is after each frame of a second in which it walks ahead, if it does one thing and pushes itself up with 900 cm/s from the ground at another moment.
+/// It jumps with 300 cm/s after half a second, if it has to.
+fn lifted(cue: Cue, deed: Deed, answer: Cue, jumps: bool) -> Vec<f64> {
     let act = |cue, deed| Act {
         cue,
         chance: 1.0,
         deed,
+        pause: Range::default(),
     };
     let push = Deed::Push {
         speed: always(900.0),
         in_air: false,
         room: 0.0,
     };
-    let acts: Arc<[Act]> = Arc::new([
-        act(Cue::Jump, Deed::Turn(Axis::Along)),
-        act(Cue::Along, push),
-    ]);
+    let acts: Arc<[Act]> = Arc::new([act(cue, deed), act(answer, push)]);
     let change = |manner: &mut Manner<Turning>| {
+        play(manner);
         manner.acts = Arc::clone(&acts);
-        manner.legs = Some(Arc::new(WALKING.legs(&[("limit", 0.0)])));
-        manner.hops = Some(Hops {
+        manner.legs = walk(&AHEAD);
+        manner.hops = jumps.then(|| Hops {
             pause: always(0.5),
             air_pause: always(0.5),
             chance: 1.0,
@@ -1374,23 +1424,57 @@ fn bots_answer_a_change_at_once() {
             restarts: true,
         });
     };
-    let speeds = observe(strafer(), &map(&[]), change, 1.0, |actor| {
-        (actor.leads(0.0)[1], actor.run.climb.speed)
-    });
-    let highest = speeds.iter().map(|(_, speed)| *speed).fold(0.0, f64::max);
-    assert!(speeds[0].0 > 0.0 && speeds.iter().any(|(ahead, _)| *ahead < 0.0));
-    assert!((850.0..=900.0).contains(&highest), "{highest}");
+    each_frame(strafer(), &map(&[]), change, 1.0, |actor| {
+        actor.run.climb.speed
+    })
 }
 
-/// A bot looks from where its body is at that moment, so it turns around in the frame in which it gets too close, and not in the
-/// one before.
+/// A bot still stands as it jumps, because only its next movement takes it off the ground. So what its jump lets it do can be a push from the ground, whose speed counts instead of
+/// that of the jump (0x1429ffac8).
+#[test]
+fn bots_still_stand_as_they_jump() {
+    for (answer, speed) in [(Cue::Jump, 900.0), (Cue::Hit, 300.0)] {
+        let speeds = lifted(Cue::Hit, Deed::Turn(Axis::Along), answer, true);
+        let highest = speeds.iter().copied().fold(0.0, f64::max);
+        assert!(
+            (highest - (speed - 980.0 * glide::frame())).abs() < 1e-6,
+            "{highest}"
+        );
+        assert_eq!(speeds.iter().position(|speed| *speed > 0.0), Some(120));
+    }
+}
+
+/// A bot that has turned around notices that when it chooses the next time where to walk, which it does in every fourth frame (`UpdateNextMovementPosition` in `AB_M_BOT`,
+/// 0x143079108). It moves by what that lets it do from the next frame on. Its first direction is none that has changed.
+#[test]
+fn bots_answer_a_new_direction() {
+    let speeds = lifted(
+        Cue::Timer(always(0.5)),
+        Deed::Turn(Axis::Along),
+        Cue::Along,
+        false,
+    );
+    let first = speeds.iter().position(|speed| *speed > 0.0);
+    let first = first.expect("it notices that it has turned around");
+    assert!((120..=124).contains(&first), "{first}");
+}
+
+/// A bot looks from where its body is at that moment, so one that turns around without a delay does that in the frame in which it gets too close to the player, and not in
+/// the one before or after that.
 #[test]
 fn bots_look_from_where_they_are() {
     let walk = |limit: f64| {
+        let ends = [
+            ("distance.min", limit),
+            ("distance.max", limit),
+            ("keeps_distance", 1.0),
+            ("threshold", 1.0),
+        ];
         let change = move |manner: &mut Manner<Turning>| {
-            manner.legs = Some(Arc::new(WALKING.legs(&[("limit", limit)])));
+            play(manner);
+            manner.legs = walk(&[&AHEAD[..], &ends].concat());
         };
-        observe(resting(), &map(&[]), change, 1.0, |actor| {
+        each_frame(resting(), &map(&[]), change, 1.0, |actor| {
             (actor.away(), actor.leads(0.0)[1])
         })
     };
@@ -1405,47 +1489,43 @@ fn bots_look_from_where_they_are() {
     }
 }
 
-/// Rules of a bot that jumps after half a second and leaps to its right 0.2 s later, or that blinks ahead then, for 0.1 s.
-static BURSTING: LazyLock<Bursting> = LazyLock::new(|| {
-    let rules = json!({
-        "early": 1e-6,
-        "inputs": [
-            "frame", "sides", "ends", "left.is_close", "right.is_close", "ahead.is_close", "back.is_close",
-            "down.mark", "up.mark", "floor.way", "ceiling.way", "aim.up", "trace.part", "trace.way", "blinks"
-        ],
-        "values": { "aim.ahead": 1.0, "aim.way": 1000.0, "speed.right": 700.0, "speed.up": 600.0 },
-        "state": {
-            "aim.right": 0.0, "aim.tilt": 0.0, "aim.lift": 0.0, "speed.ahead": 0.0, "steer.sides": 0.0, "steer.ends": 0.0,
-            "blink.up": 0.0, "blink.reach": 0.0, "blink.part": 1.0, "start": 1e9
-        },
-        "tells": ["jump", "leap", "aim", "blink", "move", "arrive", "steer"],
-        "rules": {
-            "begin": [{ "wait": "0.5", "then": "go_on" }],
-            "frame": [
-                { "if": "now > start", "then": [
-                    "blink.part = min((now - start) / 0.1, 1)",
-                    "tell move",
-                    { "if": "blink.part >= 1", "then": ["start = 1e9", "tell arrive"] }
-                ] },
-                "wake go_on leaps"
-            ],
-            "hit": [],
-            "timers": [],
-            "go_on": [{ "if": "blinks", "then": ["tell aim"], "else": ["tell jump", { "wait": "0.2", "then": "leaps" }] }],
-            "leaps": ["tell leap"],
-            "turn": ["blink.up = aim.up"],
-            "blink": ["blink.reach = trace.part * trace.way", "start = now", "tell blink"]
-        }
-    });
-    from_value(rules).expect("they are right")
-});
+/// The rules by which bots of Aimbeast leap and blink.
+static BURSTS: Numbers<Bursting> = Numbers::new("aimbeast/bursts");
 
-/// Returns where such a bot is after each frame, and whether it stands. A wall is 400 cm ahead of it.
-fn burst(blinks: bool, cue: Cue) -> Vec<(Point, bool)> {
+/// Settings of a bot that jumps after each half of a second and leaps to its right 0.2 s later.
+const LEAPS: [(&str, f64); 9] = [
+    ("leap.is_on", 1.0),
+    ("leap.chance", 1.0),
+    ("leap.pause.min", 0.5),
+    ("leap.pause.max", 0.5),
+    ("leap.right.weight", 1.0),
+    ("leap.speed.min", 700.0),
+    ("leap.speed.max", 700.0),
+    ("leap.up.min", 600.0),
+    ("leap.up.max", 600.0),
+];
+
+/// Settings of a bot that wants to blink 1000 cm ahead after each 0.8 s, for 0.1 s.
+const BLINKS: [(&str, f64); 9] = [
+    ("blink.is_on", 1.0),
+    ("blink.chance", 1.0),
+    ("blink.pause.min", 0.8),
+    ("blink.pause.max", 0.8),
+    ("blink.ahead.weight", 1.0),
+    ("blink.way.min", 1000.0),
+    ("blink.way.max", 1000.0),
+    ("blink.time.min", 0.1),
+    ("blink.time.max", 0.1),
+];
+
+/// Returns where such a bot is after each frame, and whether it stands. A wall is 400 cm ahead of it, and nothing slows it down in the air.
+fn burst(settings: &'static [(&str, f64)], cue: Cue) -> Vec<(Point, bool)> {
+    let mut bot = resting();
+    bot.character.movement.air_control = 0.0;
     let mut map = map(&[]);
     let front = LazyLock::new(|| {
         let still = |_: &mut Manner<Turning>| ();
-        observe(resting(), &map, still, 0.1, |actor| {
+        beast(resting(), &map, still, 0.1, |actor| {
             (actor.middle(), actor.front()[0])
         })[0]
     });
@@ -1460,11 +1540,10 @@ fn burst(blinks: bool, cue: Cue) -> Vec<(Point, bool)> {
     drop(front);
     map.solids.push(wall);
     let change = |manner: &mut Manner<Turning>| {
-        let settings = [("blinks", f64::from(u8::from(blinks)))];
-        manner.bursts = Some(Arc::new(BURSTING.bursts(&settings, 300.0)));
+        manner.bursts = Some(Arc::new(BURSTS.bursts(settings, 300.0)));
         manner.acts = act(cue, Deed::Pace(always(0.0)));
     };
-    observe(resting(), &map, change, 1.5, |actor| {
+    beast(bot, &map, change, 1.5, |actor| {
         (actor.middle(), actor.run.climb.stands)
     })
 }
@@ -1480,10 +1559,10 @@ fn resting() -> Bot {
 /// A bot jumps before it leaps, and then has the whole speed of its leap.
 #[test]
 fn bots_leap() {
-    let places = burst(false, Cue::Hit);
+    let places = burst(&LEAPS, Cue::Hit);
     let place = |time: f64| places[(time / PHYSICS.clock.frame).round() as usize];
     let [(before, stands), (jumped, _), (leapt, _)] = [0.45, 0.65, 0.95].map(place);
-    let level = |from: Point, to: Point| (to.x - from.x).hypot(to.y - from.y);
+    let level = |from: Point, to: Point| (to.x - from.x).hypotenuse(to.y - from.y);
     assert!(stands && jumped.z > before.z + 20.0, "{jumped:?}");
     assert!(level(before, jumped) < 1e-6, "{jumped:?}");
     assert!(leapt.z > jumped.z + 50.0, "{leapt:?}");
@@ -1494,10 +1573,10 @@ fn bots_leap() {
 /// A bot blinks until its body meets a wall, stays there, and stands on the floor all the time.
 #[test]
 fn bots_blink_to_walls() {
-    let places = burst(true, Cue::Dash);
+    let places = burst(&BLINKS, Cue::Dash);
     let place = |time: f64| places[(time / PHYSICS.clock.frame).round() as usize].0;
-    let start = place(0.4);
-    let [half, end, later] = [0.55, 0.65, 1.4].map(|time| (place(time) - start).length());
+    let start = place(0.7);
+    let [half, end, later] = [0.85, 0.95, 1.4].map(|time| (place(time) - start).length());
     let way = 400.0 - resting().character.hitbox.radius;
     assert!((half / way - 0.55).abs() < 0.2, "{half} of {way}");
     assert!((end - way).abs() < 20.0 && end == later, "{end} of {way}");
@@ -1515,19 +1594,7 @@ fn wake(bot: Bot) -> Vec<f64> {
     let map = map(&[]);
     let obstacles = Obstacles::of(&map);
     let role = Role::new(&kind, &[], &map, &obstacles).expect("there is a place for it");
-    let manners = |_: &Bot, _: Option<&Pattern>| Manner {
-        growth: None,
-        acts: Arc::default(),
-        glider: None,
-        hops: None,
-        is_raised: false,
-        turns: Turning::pair(None, 1000.0),
-        height: Height::Stopped,
-        wings: None,
-        legs: None,
-        bursts: None,
-        sweep: None,
-    };
+    let manners = |_: &Bot, _: Option<&Pattern>| calm(Turning::pair(None, 1000.0));
     let mut actor = Actor::new(&role, 1, &manners, true, None);
     let frames = (0..180).map(|frame| {
         let now = frame as f64 * PHYSICS.clock.frame;

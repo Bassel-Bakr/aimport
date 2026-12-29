@@ -1,0 +1,39 @@
+{
+  "early": -1e-6,
+  "inputs": ["block.time", "try.time", "wish.chance", "wish.min", "wish.max", "is_blocked", "is_held"],
+  "state": {
+    "must_wait": 0.0,
+    "wants": 0.0,
+    "wish.time": 0.0,
+    "try.at": 0.0
+  },
+  "tells": ["try"],
+  "rules": {
+    "begin": ["go change", "go block"],
+    "block": [
+      { "if": "block.time > 0", "then": [
+        "must_wait = true",
+        { "wait": "block.time", "then": "allow" }
+      ] }
+    ],
+    "change": ["go load", "go wish"],
+    "load": ["try.at = now", "go plan_try"],
+    "again": ["stop try", "try.at = now", "go plan_try"],
+    "allow": ["must_wait = false"],
+    "wish": [
+      "wants = chance(wish.chance)",
+      "wish.time = random(wish.min, wish.max)",
+      { "if": "wish.time > 0", "then": [{ "wait": "wish.time", "then": "wish" }] }
+    ],
+    "plan_try": [
+      { "if": "try.time > 0", "then": [
+        "try.at = try.at + try.time * max(1, floor((now - try.at) / try.time) + 1)",
+        { "wait": "try.at - now", "then": "try" }
+      ] }
+    ],
+    "try": [
+      "go plan_try",
+      { "if": "wants and not must_wait and not is_blocked and not is_held", "then": ["tell try"] }
+    ]
+  }
+}

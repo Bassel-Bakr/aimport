@@ -1,15 +1,15 @@
 //! Tests the way down and up with the curves of both games.
 
 use super::Stance;
-use contracts::scenario::profiles::{Crouching, Held, Lowering, Range};
+use contracts::scenario::profiles::{Low, Lowering};
 
 /// Returns a bot that has a quarter of its speed and half of its height while it crouches.
-fn crouching(lowering: Lowering) -> Crouching {
-    Crouching {
-        interval: Range::new(1.0, 1.0),
-        held: Held::ByChance(0.5),
+fn crouching(lowering: Lowering) -> Low {
+    Low {
         speed: 0.25,
+        own_speed: 0.0,
         acceleration: 2.0,
+        own_acceleration: 0.0,
         height: 0.5,
         lowering,
     }

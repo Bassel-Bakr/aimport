@@ -4,6 +4,7 @@ use super::*;
 use crate::samples::{map, runner};
 use contracts::scenario::map::{Effect, Harm};
 use contracts::scenario::profiles::{Head, Movement};
+use geometry::maths::Maths;
 use geometry::space::Rotation;
 
 /// Each pattern comes once before any comes again, and those with a higher chance come earlier. One without a chance never
@@ -203,7 +204,7 @@ fn players_fall_into_zones() {
     });
     let fate = play(&map);
     assert!((life(&fate) - 1.35).abs() < 0.05, "{fate:?}");
-    let falls = 0.5 * 980.0 * life(&fate).powi(2);
+    let falls = 0.5 * 980.0 * life(&fate).whole_power(2);
     assert!((fate.drop - falls).abs() < 0.1, "{fate:?}");
 }
 

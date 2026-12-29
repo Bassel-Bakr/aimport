@@ -2,6 +2,7 @@
 
 use crate::SIMULATION;
 use contracts::scene::{Scene, Traits};
+use geometry::maths::Maths;
 use geometry::space::Point;
 
 /// Count of the numbers of a track for each moment.
@@ -70,7 +71,7 @@ fn sight(scene: &Scene, at: usize, numbers: &[f32; NUMBERS]) -> Option<Sight> {
     Some(Sight {
         direction: Point::new(x / distance, y / distance, z / distance),
         distance,
-        size: 2.0 * (radius / distance).atan().to_degrees(),
+        size: 2.0 * (radius / distance).arctangent().to_degrees(),
     })
 }
 
@@ -130,7 +131,7 @@ fn area(all: &[Sight]) -> Option<f64> {
     let angle = |it: &Sight| {
         let Point { x, y, z } = it.direction;
         let along = (x * middle[0] + y * middle[1] + z * middle[2]) / whole;
-        along.clamp(-1.0, 1.0).acos().to_degrees()
+        along.clamp(-1.0, 1.0).arccosine().to_degrees()
     };
     among(all.iter().map(angle), SIMULATION.traits.most)
 }

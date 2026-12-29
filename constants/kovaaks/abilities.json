@@ -1,0 +1,90 @@
+{
+  "early": -1e-6,
+  "inputs": [
+    "frame", "damage", "is_blocked", "stands", "own.health", "has_target", "target.health", "away", "angle", "is_free",
+    "charge.most", "charge.first", "charge.time", "charge.back", "use.gap", "time", "ends_by_frames", "is_push", "is_automatic",
+    "in_combat", "out_of_combat", "on_ground", "in_air", "try.gap",
+    "own.min", "own.max", "target.min", "target.max", "away.min", "away.max", "angle.most",
+    "hit.counts", "hit.ignored", "hit.delay.min", "hit.delay.max", "hit.least", "hit.memory"
+  ],
+  "values": {
+    "rounding": 1e-6
+  },
+  "state": {
+    "charges": 0.0,
+    "is_ready": 1.0,
+    "can_try": 1.0,
+    "fits": 0.0,
+    "is_on": 0.0,
+    "part": 0.0,
+    "pain": 0.0,
+    "hit.delay": 0.0
+  },
+  "tells": ["use", "move", "end"],
+  "rules": {
+    "begin": ["charges = charge.first"],
+    "again": ["charges = charge.first"],
+    "fill": ["charges = charge.most"],
+    "kill": ["charges = min(charge.most, charges + charge.back)"],
+    "frame": [
+      { "if": "charges < charge.most", "then": ["charges = min(charge.most, charges + frame / charge.time)"] },
+      { "if": "is_on and ends_by_frames", "then": [
+        "part = part + frame / time",
+        "tell move",
+        { "if": "part < 0 or part > 1 + rounding", "then": ["part = clamp(part, 0, 1)", "is_on = false", "tell end"] }
+      ] }
+    ],
+
+    "try": [
+      { "if": "can_try", "then": [
+        "fits = own.health >= own.min and own.health <= own.max and (stands and on_ground or not stands and in_air)",
+        { "if": "has_target", "then": [
+          "fits = fits and in_combat and target.health >= target.min and target.health <= target.max",
+          "fits = fits and away >= away.min and away <= away.max and angle < angle.most and is_free"
+        ], "else": ["fits = fits and out_of_combat"] },
+        { "if": "fits", "then": [
+          "go use",
+          "can_try = false",
+          { "if": "try.gap > 0", "then": [{ "wait": "try.gap", "then": "open" }] }
+        ] }
+      ] }
+    ],
+    "open": ["can_try = true"],
+
+    "use": [
+      { "if": "charges >= 1 and is_ready and not is_blocked", "then": [
+        "charges = charges - 1",
+        { "if": "use.gap > 0", "then": ["is_ready = false", { "wait": "use.gap", "then": "ready" }] },
+        "tell use",
+        { "if": "ends_by_frames", "then": [
+          { "if": "not is_push", "then": ["is_on = true", "part = 0", "tell move"] }
+        ], "else": [
+          { "if": "time > 0", "then": ["is_on = true", { "wait": "time", "then": "end" }] }
+        ] }
+      ] }
+    ],
+    "ready": ["is_ready = true"],
+    "end": ["is_on = false", "tell end"],
+    "stop": ["is_on = false"],
+
+    "hit": [
+      { "if": "hit.counts", "then": [
+        "pain = pain + damage",
+        { "if": "pain < hit.least", "then": [
+          "stop forget",
+          { "if": "hit.memory > 0", "then": [{ "wait": "hit.memory", "then": "forget" }] }
+        ], "else": [
+          "stop forget",
+          "pain = 0",
+          { "if": "not chance(hit.ignored)", "then": [
+            "hit.delay = random(hit.delay.min, hit.delay.max)",
+            "stop react",
+            { "if": "hit.delay > 0", "then": [{ "wait": "hit.delay", "then": "react" }] }
+          ] }
+        ] }
+      ] }
+    ],
+    "forget": ["pain = 0"],
+    "react": ["go use"]
+  }
+}

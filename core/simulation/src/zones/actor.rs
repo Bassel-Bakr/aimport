@@ -6,27 +6,40 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use super::acts::{Act, Acts, Axis, Cue, Done};
+use super::agenda::{DELAYED, DELAYS, Delay, OTHERS, Queue, TIMED, TIMERS, Timer, Told};
 use super::bursts::{Aim, Bursts, Moment, Sense};
+use super::carried::Carried;
 use super::crowd::Blocker;
+use super::gait::{Gait, Goal, Leader};
+use super::gaze::{Focus, Gaze};
 use super::glide::{self, Glide, Glider};
-use super::growth::Growth;
+use super::growth::{Growth, Sizes};
 use super::hops::{Hopper, Hops};
 use super::keys::Keys;
-use super::legs::{Legs, Stand};
+use super::lean::Lean;
+use super::legs::{Legs, Part, Stand};
+use super::marks::Marks;
 use super::perch::Perch;
+use super::reels::Squat;
 use super::role::Role;
 use super::stance::Stance;
+use super::takes::{LISTS, Take};
+use super::tries::{Tried, Tries};
 use super::wings::Wings;
 use super::{Fate, Run, begins_back, capsule, renew, renew_upright};
 use crate::SIMULATION;
 use contracts::scenario::Sourced;
 use contracts::scenario::map::{Area, Path};
 use contracts::scenario::profiles::{
-    Approach, Bot, Heading, Jumps, Movement, Pattern, Range, Renewal, Swing,
+    Approach, Bot, Heading, Hitbox, Jumps, Movement, Pattern, Range, Renewal, Shape, Step, Swing,
 };
 use contracts::scene::Press;
+use geometry::maths::Maths;
+use geometry::mesh::Placement;
 use geometry::space::Point;
+use links::Links;
 use physics::PHYSICS;
+use physics::distances::Rise;
 use physics::distances::crossing::{Crossing, Sweep};
 use physics::distances::{self, Way, draw};
 use physics::drag::brake;
@@ -34,12 +47,18 @@ use physics::drag::brake;
 use physics::heights::dice::Dice;
 use physics::jet::{Burner, Jet};
 use physics::keys::{Key, Place};
-use physics::obstacles::Line;
-use physics::walking::{Climb, Own, Walls, directions, moved, time_of};
+use physics::obstacles::{Capsule, Line};
+use physics::walking::{Climb, Own, Walls, directions, facing, moved, sight, time_of};
 use physics::walls::{Rule, Side, Timers, View, end_time, leads_away, obey};
+use std::array::from_fn;
 use std::mem;
 use std::ptr;
 use std::sync::Arc;
+
+mod links;
+mod strides;
+mod visits;
+mod vital;
 
 /// What a game does with a bot in its own way.
 #[derive(Debug)]
@@ -54,6 +73,8 @@ pub struct Manner<R> {
     pub legs: Option<Arc<Legs>>,
     /// How it leaps and blinks by the rules of its game, if it does.
     pub bursts: Option<Arc<Bursts>>,
+    /// Time of a frame of its game in seconds.
+    pub beat: f64,
     /// How it keeps its distance with these times ahead and back, if it moves from one end of it to the other.
     pub sweep: Option<(Sweep, Swing)>,
     /// How it changes its size by itself, if it does.
@@ -66,6 +87,8 @@ pub struct Manner<R> {
     pub hops: Option<Hops>,
     /// Whether it begins on the ground below its target, which stays as far above it.
     pub is_raised: bool,
+    /// How it walks to places beside it, and stops, crouches and jumps by looping timers, if its game does that.
+    pub gait: Option<Arc<Gait>>,
 }
 
 /// How the height of a bot changes.
@@ -104,24 +127,44 @@ struct Chances {
     walk: Dice,
     /// For its leaps and blinks by the rules of its game.
     bursts: Dice,
+    /// For its looping timers by the rules of its game.
+    tries: Dice,
+    /// For how large it is.
+    build: Dice,
 }
 
 impl Chances {
-    /// Returns those of the bot with a number.
+    /// Returns those of the bot with a number. The one before that for its tries decides nothing, so that a seed gives the same bots as in older versions.
     fn new(seed: u64) -> Self {
         let mut all = Dice(seed.wrapping_mul(PHYSICS.distances.spread));
-        let mut next = || Dice(all.roll().to_bits());
+        let [
+            sides,
+            ahead,
+            height,
+            patterns,
+            moves,
+            stoops,
+            acts,
+            flight,
+            walk,
+            bursts,
+            _,
+            tries,
+            build,
+        ] = from_fn(|_| Dice(all.fine().to_bits()));
         Self {
-            sides: next(),
-            ahead: next(),
-            height: next(),
-            patterns: next(),
-            moves: next(),
-            stoops: next(),
-            acts: next(),
-            flight: next(),
-            walk: next(),
-            bursts: next(),
+            sides,
+            ahead,
+            height,
+            patterns,
+            moves,
+            stoops,
+            acts,
+            flight,
+            walk,
+            bursts,
+            tries,
+            build,
         }
     }
 }
@@ -173,10 +216,16 @@ pub struct Past {
 /// Gives a bot the manner of its game for one of its patterns.
 pub type Manners<'a, R> = &'a dyn Fn(&Bot, Option<&Pattern>) -> Manner<R>;
 
+/// What is known already as a life begins: the area that it keeps and a step away from that, how wide its body is and how long the middle part of that, and
+/// where the player is.
+type Known<'a> = (Option<(&'a Area, Point)>, Option<[f64; 2]>, Option<Point>);
+
 /// A bot during one of its lives.
 pub struct Actor<'a, R> {
     /// Which bot it is.
     role: &'a Role<'a>,
+    /// The kind whose body it has, if that is another one.
+    guise: Option<&'a Role<'a>>,
     /// Its run.
     run: Run<'a>,
     /// Gives it the manner of its game for a pattern.
@@ -189,10 +238,27 @@ pub struct Actor<'a, R> {
     chances: Chances,
     /// Where the middle of the player is.
     player: Point,
-    /// Whether it has not found the player yet, so that it keeps no distance.
-    is_lost: bool,
-    /// Where the middle of the bot of its team is to which it keeps its distance meanwhile, if there is one.
-    mate: Option<Point>,
+    /// The direction from the feet of the player to their head.
+    player_up: Point,
+    /// How fast the player moves.
+    pace: Point,
+    /// How fast the physics found them to move in the last frame.
+    drift: Point,
+    /// How fast the player turned in the last frame from ahead to the right, in radians per second.
+    spin: f64,
+    /// Its directions ahead and to the right in its last movement, if they stay until the next one.
+    faced: Option<[[f64; 2]; 2]>,
+    /// The places between which the thing on which it stands has carried it in this frame.
+    carrier: Option<[Placement; 2]>,
+    /// Whether the player is gone.
+    is_alone: bool,
+    /// Whether it stood on the ground after its last movement. What pushes it up after that only takes it off the ground when it moves again.
+    stood: bool,
+    /// How its new directions lead to each other.
+    links: Links,
+    /// Its timers in the order in which they end.
+    /// Its delays in the order in which they end.
+    queue: Queue,
     /// Whether it waits for the first hit.
     sleeps: bool,
     /// What zones have done to it.
@@ -203,6 +269,8 @@ pub struct Actor<'a, R> {
     frame: usize,
     /// The mean acceleration by the pushes of other bots.
     push: Point,
+    /// The speed after its last move. A jump or a leap since then only changes it in the next one.
+    settled: Option<Point>,
     /// How its target flies by the rules of its game, if it does.
     wings: Option<Wings>,
     /// How it walks by the rules of its game, if it does.
@@ -213,6 +281,10 @@ pub struct Actor<'a, R> {
     blink: Option<[Point; 2]>,
     /// Whether it was on such a way when the last frame ended, so that it has no keys.
     is_adrift: bool,
+    /// Whether it is the same bot again, so that its settings are not read anew.
+    is_again: bool,
+    /// What its controller looks at. That of a bot that has never lived does not know about the player yet (`SetTargetFocus` 1232).
+    gaze: Gaze,
     /// The whole speed that a leap is about to give it: to the sides, ahead and up.
     thrown: Option<([f64; 2], f64)>,
     /// When it lands again, because one of its acts has just pushed it down on the floor.
@@ -251,8 +323,53 @@ pub struct Actor<'a, R> {
     locked: [[f64; 2]; 2],
     /// Other bots that are in its way now.
     crowd: Vec<Line>,
+    /// The targets of other bots that its blinks cannot go through.
+    targets: Vec<Capsule>,
     /// What it takes from its last life, if it had one and does that.
     past: Option<Past>,
+    /// The place to which it walks, if its game lets it do that.
+    goal: Goal,
+    /// Its looping timers by the rules of its game, if it has any.
+    tries: Option<Tries>,
+    /// The share of the time of the run that is left.
+    left: f64,
+    /// How wide its body is and how long the middle part of it is without any change of its size, as parts of its usual size.
+    build: [f64; 2],
+    /// The same as the last change of its size or its way down to a crouch has left it.
+    trunk: [f64; 2],
+    /// How wide the round ends of its body are after the last change of its size.
+    ends: f64,
+    /// How wide it is from its left to its right side, as a multiple of its width.
+    aside: f64,
+    /// Its way down to a crouch by its looping timers.
+    squat: Option<Squat>,
+    /// Where it is on its way through its sizes.
+    sizes: Sizes,
+    /// Whether it lives without a file, as its last life has left it.
+    is_hollow: bool,
+    /// Which of its delays waited as an event ended its life, if the chain of that has not come to its end yet.
+    fallen: Option<[bool; DELAYS]>,
+    /// How often its events have ended its life in the middle of what they do, until the game has noticed each of these.
+    falls: usize,
+    /// Whether its death has ended the timer for the next swap of its profile.
+    stays: bool,
+    /// Whether it has taken its own step in this frame, whose end is still to come.
+    has_acted: bool,
+    /// Which delays of others wait.
+    others: [bool; OTHERS],
+    /// Those of all its delays that are over in this frame, until they do what they have waited for.
+    ended: [Option<Delay>; DELAYS],
+    /// The parts of the middle of its body and of its speed that its last pattern leaves it while it crouches by these timers. The class
+    /// has 0 for both.
+    low: [f64; 2],
+    /// The number of the pattern that chance last found by the rules of its game.
+    found: usize,
+    /// Where it is in a recorded movement of its game, if it repeats one.
+    take: Option<Take>,
+    /// Which keys the player holds: ahead, back, left and right.
+    led: [bool; 4],
+    /// The size that its changes have given it, as a multiple of its own one (`CurrentSizeMultiplier`).
+    scale: f64,
 }
 
 impl<'a, R: Rule> Actor<'a, R> {
@@ -264,17 +381,27 @@ impl<'a, R: Rule> Actor<'a, R> {
         can_wait: bool,
         past: Option<Past>,
     ) -> Self {
-        Self::inside(role, seed, manners, can_wait, past, None)
+        Self::inside(
+            role,
+            seed,
+            manners,
+            can_wait,
+            past,
+            (None, None, None),
+            None,
+        )
     }
 
-    /// Begins the life with a number like [`Actor::new`], in an area that it keeps or else draws.
+    /// Begins the life with a number like [`Actor::new`], a step away from an area that it keeps or else in one that it draws. It can already be decided
+    /// how wide its body is and how long the middle part of that, and known where the player is.
     pub(crate) fn inside(
         role: &'a Role<'a>,
         seed: u64,
         manners: Manners<'a, R>,
         can_wait: bool,
         past: Option<Past>,
-        area: Option<&'a Area>,
+        (area, build, player): Known<'a>,
+        carried: Option<&Carried>,
     ) -> Self {
         let mut run = Run::new(&role.traveler, seed, area);
         let sleeps = can_wait && role.bot.waits;
@@ -312,32 +439,77 @@ impl<'a, R: Rule> Actor<'a, R> {
                 .as_ref()
                 .map(|it| (it.value.pause, it.value.waits)),
         );
-        let manner = manners(bot, run.pattern);
+        let mut manner = manners(bot, run.pattern);
+        let profiles = manner.gait.as_ref().map(|gait| &gait.profiles);
+        let place = profiles.map(|profiles| profiles.first(&mut chances.patterns));
+        if let Some(pattern) = place.and_then(|place| role.traveler.patterns.get(place)) {
+            run.pattern = Some(&pattern.value);
+            manner = manners(bot, run.pattern);
+        }
+        run.is_flat = manner.gait.as_ref().is_some_and(|gait| gait.is_flat);
+        let last = carried.map(|it| it.goal).unwrap_or_default();
+        let goal = Goal::new(
+            manner.gait.as_ref().map(|gait| &gait.markers),
+            run.middle(),
+            last,
+        );
         let acts = Acts::new(&manner.acts, &mut chances.acts);
         let mut wings = manner.wings.as_deref().cloned();
         if let Some(wings) = &mut wings {
             wings.begin(0.0, &mut chances.flight);
+            if let Some(last) = carried.and_then(|it| it.wings.as_ref()) {
+                wings.keep(last, carried.is_some_and(|it| it.is_same));
+            }
         }
+        let burner = carried.and_then(|it| {
+            let (jet, burner) = it.burner.as_ref()?;
+            let next = if let Height::Lifted(next) = &manner.height {
+                next
+            } else {
+                jet
+            };
+            Some(burner.rest([jet, next], it.stood, it.pause, &mut chances.height))
+        });
+        let (burner, leapt) = burner.unzip();
         let mut actor = Self {
             role,
+            guise: None,
             manner,
-            movement: bot.character.movement.clone(),
+            movement: Movement {
+                speed: bot.character.movement.speed.max(0.0),
+                ..bot.character.movement.clone()
+            },
             run,
             manners,
             chances,
-            player: role.traveler.map.player_spawns[0].position,
-            is_lost: can_wait && role.bot.finds_late,
-            mate: None,
+            player: player.unwrap_or(role.traveler.map.player_spawns[0].position),
+            player_up: Point::new(0.0, 0.0, 1.0),
+            pace: Point::default(),
+            drift: Point::default(),
+            spin: 0.0,
+            faced: None,
+            carrier: None,
+            is_alone: false,
+            stood: true,
+            links: Links::new(),
+            queue: Queue::default(),
             sleeps,
             fate: Fate::default(),
-            turn: past.map_or(0, |past| past.turn),
+            turn: place.or(past.map(|past| past.turn)).unwrap_or_default(),
             frame: 0,
             push: Point::default(),
+            settled: None,
             wings,
             legs: None,
             bursts: None,
             blink: None,
             is_adrift: false,
+            is_again: carried.is_some_and(|it| it.is_same),
+            gaze: Gaze::after(if carried.is_some() {
+                Focus::Player
+            } else {
+                Focus::Nothing
+            }),
             thrown: None,
             lands: None,
             boosts,
@@ -347,26 +519,245 @@ impl<'a, R: Rule> Actor<'a, R> {
             stoop: Key::default(),
             stance: Stance::default(),
             size: [1.0; 2],
-            burner: None,
+            burner,
             crossing: None,
             acts,
-            glide: Glide::default(),
+            glide: carried.map_or_else(Glide::default, |it| Glide::after(it.flown)),
             hopper: Hopper::default(),
             perch: None,
             ways: [0.0; 3],
             turned: [None; 2],
             locked: [[0.0; 2]; 2],
             crowd: Vec::new(),
+            targets: Vec::new(),
             past,
+            goal,
+            tries: carried.and_then(|it| it.tries.clone()),
+            fallen: None,
+            falls: 0,
+            stays: false,
+            low: [0.0; 2],
+            found: carried.map_or(0, |it| it.found),
+            take: carried
+                .and_then(|it| it.take)
+                .filter(|take| take.delayed().contains(&true)),
+            led: [false; 4],
+            scale: 1.0,
+            left: 1.0,
+            build: [1.0; 2],
+            trunk: [1.0; 2],
+            ends: 1.0,
+            aside: 1.0,
+            squat: carried.and_then(|it| it.squat.clone()),
+            sizes: Sizes::default(),
+            is_hollow: false,
+            has_acted: false,
+            others: [false; OTHERS],
+            ended: [None; DELAYS],
         };
+        actor.run.pending = carried.and_then(|it| it.shoved);
+        if let Some((last, leapt)) = carried.zip(leapt.flatten()) {
+            let mut last = last.clone();
+            last.leap(last.died - last.pause + leapt);
+            actor.run.pending = last.shoved;
+        }
         actor.begin(0.0);
-        actor.run.settle();
+        actor.carry_on(carried);
+        if actor.manner.gait.is_some() {
+            actor.run.look_around();
+        } else {
+            actor.run.settle();
+        }
+        actor.run.keep_time(actor.manner.beat);
+        actor.run.hasten(actor.haste());
+        let haste = actor.haste();
+        if let Some(wings) = &mut actor.wings {
+            wings.hasten(haste);
+        }
+        if actor.manner.gait.is_some() {
+            actor.run.lean = Lean::of(actor.run.area.rotation);
+        }
         actor.lower();
-        actor.walk(actor.middle(), 0.0, 0.0);
+        actor.dress(build, carried.map_or(1.0, |it| it.scale));
+        actor.faced = actor.as_put();
+        actor.walk(actor.middle(), 0.0);
         actor.bursts = actor.manner.bursts.as_deref().cloned();
         actor.burst(Moment::Spawn, actor.front(), 0.0);
-        actor.resize(0.0);
+        if let Some((bursts, last)) = actor
+            .bursts
+            .as_mut()
+            .zip(carried.and_then(|it| it.bursts.as_ref()))
+        {
+            bursts.go_on_from(last);
+        }
+        actor.step_up(carried.map(|it| it.stood));
+        actor.take_size();
         actor
+    }
+
+    /// Does what it still does in the frame in which a timer has let it appear, after all timers: its behavior tree may take its first step, and the bot itself
+    /// one too, in which it looks around and its delays already lose that frame (`SetActorTickEnabled` 5489 and 5509, 0x142a4a280, 0x14306a100, 0x142d60613). Others
+    /// tell which of their delays wait and are over.
+    /// Its delays only lose that frame if the dead one had none, because the engine counts them once in a frame (0x142d577b1).
+    pub(crate) fn arise(
+        &mut self,
+        [asks, ticks]: [bool; 2],
+        others: [[bool; OTHERS]; 2],
+        counts: bool,
+    ) {
+        let Some(gait) = &self.manner.gait else {
+            return self.pass_delays(others);
+        };
+        if asks {
+            self.goal
+                .appear(&gait.markers, self.run.middle(), self.run.half());
+            self.gaze.step(None);
+        }
+        self.run.wake(&self.movement);
+        self.stood = self.run.climb.stands;
+        let front = self.front();
+        if self.manner.growth.is_some() {
+            self.grow(glide::frame() * self.haste());
+        }
+        if ticks {
+            self.look_upright(0.0);
+            self.walk(self.middle(), 0.0);
+            self.fire_up();
+            self.tick(-self.run.beat);
+            if counts {
+                self.pass_delays(others);
+            } else {
+                self.wait_on(others[0]);
+            }
+            self.burst(Moment::Frame, front, 0.0);
+        }
+    }
+
+    /// Ends that frame after its delays, if it has taken a step of its own in it.
+    pub(crate) fn end_arising(&mut self, ticks: bool) {
+        if ticks && self.manner.gait.is_some() {
+            self.finish_acts(0.0, self.stood);
+            self.warm();
+        }
+        self.fit(0.0);
+    }
+
+    /// Returns its directions ahead and to the right as its game puts it at its place, if that is a game in which it walks to places. Its controller only
+    /// turns it at the begin of the next frame.
+    fn as_put(&self) -> Option<[[f64; 2]; 2]> {
+        self.manner.gait.as_ref().map(|_| {
+            self.run
+                .view
+                .unwrap_or_else(|| facing(self.run.area.rotation))
+        })
+    }
+
+    /// Goes on with what it knows from its last life. Its death puts its own speed back (`Disable Bot` 1431, 0x143077300), but timers
+    /// that went on until its next life can have changed it again. If its settings are read again, it has its own speed until it goes down
+    /// or up again (`Load Bot Config` 15639 in `AB_M_BOT`).
+    fn carry_on(&mut self, carried: Option<&Carried>) {
+        let Some(last) = carried else { return };
+        if let (Some(legs), Some(last)) = (&mut self.legs, &last.legs) {
+            legs.keep(last);
+        }
+        self.go_on_still(last);
+        self.acts.keep(last.heard, last.lives);
+        self.acts.await_all(last.resumes);
+        self.acts.await_ticks(last.ticks);
+        self.acts.await_touches(last.touches);
+        self.low = last.low;
+        let body = self.block();
+        if let Some(from) = self.squat.as_mut().and_then(|it| it.from.as_mut()) {
+            *from = [0, 1].map(|part| from[part] / body[part]);
+        }
+        if let Some(pace) = last.pace.filter(|_| last.is_same) {
+            self.acts.go_at(pace);
+        }
+        self.hurry();
+    }
+
+    /// Goes on with the timers for its directions and its jumps that have begun since its death, if it had a movement before and has none now. Their settings stay those of that
+    /// movement (`InitLMP` 3059 and `JumpTimerEvent` 104021 in `AB_M_BOT`).
+    fn go_on_still(&mut self, last: &Carried) {
+        let Some(gait) = self.manner.gait.as_ref().filter(|gait| gait.is_still) else {
+            return;
+        };
+        let legs = last.legs.as_ref().filter(|_| !gait.is_led);
+        self.legs = legs.map(|legs| legs.left(gait.leftover, 0.0, &mut self.chances.walk));
+        if let Some((hops, hopper)) = last.hops {
+            self.manner.hops = Some(Hops {
+                speed: gait.jump,
+                room: gait.room,
+                ..hops
+            });
+            self.hopper = hopper;
+        }
+    }
+
+    /// Returns what the next life in its slot takes over if it dies at an age, if its game uses the same bot again.
+    pub fn carried(&self, kind: usize, [age, died]: [f64; 2]) -> Option<Carried> {
+        let gait = self.manner.gait.as_ref()?;
+        let (body, above) = (self.block(), self.headroom());
+        let jet = match self.manner.height {
+            Height::Lifted(jet) => Some(jet),
+            _ => None,
+        };
+        Some(Carried {
+            kind,
+            died,
+            age,
+            frame: (0, false),
+            goal: self.goal.place(),
+            pause: 0.0,
+            is_same: false,
+            legs: self.legs.clone(),
+            wings: self.wings.clone(),
+            burner: jet.zip(self.burner.as_ref().map(|it| it.since(age))),
+            stood: self.run.climb.stands,
+            hops: self.manner.hops.map(|hops| (hops, self.hopper)),
+            touches: self.acts.touches(),
+            count: self.run.spring.count,
+            flown: self
+                .wings
+                .as_ref()
+                .map(Wings::sent)
+                .filter(|way| *way != 0.0)
+                .unwrap_or(self.glide.last()),
+            above: (above, (above >= gait.room).then_some(gait.jump)),
+            found: self.found,
+            scale: self.scale,
+            pace: self.acts.paced(),
+            resumes: self.acts.resumes(),
+            ticks: self.acts.ticks().map(|tick| tick - age),
+            low: self.low,
+            lowest: gait.squat.counting(self.low)[1],
+            squat: self.squat.clone().map(|mut squat| {
+                squat.from = squat
+                    .from
+                    .map(|[wide, long]| [wide * body[0], long * body[1]]);
+                squat
+            }),
+            haste: self.haste(),
+            speed: self.run.speed(),
+            shoved: self.run.pending,
+            pushed: died,
+            tries: self.tries.clone(),
+            bursts: self.bursts.as_ref().and_then(|bursts| bursts.left(age)),
+            take: self.take.filter(|take| take.delayed().contains(&true)),
+            heard: self.acts.heard(),
+            lives: self.acts.lives(),
+        })
+    }
+
+    /// Returns the shape of its body at first, which is that of another kind if a try to become that has failed.
+    fn hitbox(&self) -> &'a Hitbox {
+        &self.guise.unwrap_or(self.role).bot.character.hitbox
+    }
+
+    /// Returns the radius and half of the height of its body at its own size.
+    fn block(&self) -> [f64; 2] {
+        let hitbox = self.hitbox();
+        [hitbox.radius, hitbox.height / 2.0]
     }
 
     /// Tells it that another bot has lived in its place before.
@@ -385,16 +776,11 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.perch = Some(Perch::new(raised));
     }
 
-    /// Returns the area in which it appeared.
-    pub(crate) fn area(&self) -> &'a Area {
-        self.run.area
-    }
-
     /// Returns where the middle of its target is, which is that of its body for most bots.
     pub fn middle(&self) -> Point {
         let body = self.run.middle();
         match &self.perch {
-            Some(perch) => perch.middle(body),
+            Some(perch) => perch.middle(body, self.axes()),
             None => body,
         }
     }
@@ -403,9 +789,15 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// multiples of what it is at first. The feet of a bot that crouches on the ground stay where they are.
     pub fn seen(&self) -> (Point, [f64; 2]) {
         let [wide, tall] = self.size;
-        let half = self.role.bot.character.hitbox.height / 2.0;
-        let stands = self.run.climb.stands;
-        let drop = if stands { half * (wide - tall) } else { 0.0 };
+        let half = self.hitbox().height / 2.0;
+        let is_lower = self.role.bot.character.movement.crouch.shrinks_body;
+        let drop = if self.manner.gait.is_some() {
+            0.0
+        } else if is_lower || self.run.climb.stands {
+            half * (wide - tall) - self.run.lower / 2.0
+        } else {
+            0.0
+        };
         (self.middle() - Point::new(0.0, 0.0, drop), self.size)
     }
 
@@ -427,41 +819,94 @@ impl<'a, R: Rule> Actor<'a, R> {
         })
     }
 
+    /// Returns where its keys have led as it chose its way for the last time: 1, 0 or -1 ahead and to the right.
+    pub fn ways(&self) -> [i8; 2] {
+        self.goal
+            .ways
+            .map(|way| way.partial_cmp(&0.0).map_or(0, |order| order as i8))
+    }
+
     /// Returns the health that it has left.
     pub fn health(&self) -> f64 {
         self.run.health
     }
 
-    /// Tells it where the middle of the player is.
-    pub fn face(&mut self, player: Point) {
-        self.player = player;
+    /// Tells it where the middle of the player is, if there is still one. The engine answers 0, 0, 0 for one that is gone (0x14151f080 in the program of
+    /// Aimbeast).
+    pub fn face(&mut self, player: Option<Point>) {
+        if player.is_none() && !self.is_alone && self.faced.is_none() {
+            self.faced = Some(self.facing());
+        }
+        self.player = player.unwrap_or_default();
+        self.is_alone = player.is_none();
     }
 
-    /// Tells whether it has not found the player yet.
-    pub fn is_lost(&self) -> bool {
-        self.is_lost
+    /// Tells it how the body of the player leans.
+    pub fn lean_player(&mut self, up: Point) {
+        self.player_up = up;
     }
 
-    /// Tells it where the bot of its team is to which it keeps its distance while it has not found the player.
-    pub fn keep_to(&mut self, mate: Option<Point>) {
-        self.mate = mate;
+    /// Tells it how fast the player moves, and how fast the physics found them to move and to turn from ahead to the right in the last frame, in radians per
+    /// second.
+    pub fn tell_speed(&mut self, speed: Point, (drift, turn): (Point, f64)) {
+        (self.pace, self.drift, self.spin) = (speed, drift, turn);
     }
 
-    /// Tells whether a hit lets it find the player, which it does not if it dies by that.
-    fn finds(&self) -> bool {
-        let pattern = self.run.pattern;
-        pattern.is_none_or(|it| it.distance.is_some() || it.mate_distance.is_none())
+    /// Returns the body of the player if it is a wall when the bot looks for walls (channel `WallDetection` of Aimbeast). One that is gone has none.
+    fn guest(&self) -> Option<Capsule> {
+        let [radius, half] = self.manner.gait.as_ref().filter(|_| !self.is_alone)?.guest;
+        Some(Capsule {
+            axis: self.player_up,
+            ..Capsule::upright(self.player, [radius, half])
+        })
+    }
+
+    /// Returns what a blink of another bot cannot go through (channel `Camera` of Aimbeast).
+    pub fn barrier(&self) -> Option<Capsule> {
+        self.manner.gait.as_ref()?;
+        let [wide, tall] = self.size;
+        let body = capsule(&self.role.bot.character, self.middle());
+        Some(Capsule {
+            radius: body.radius * wide,
+            half: body.half * tall,
+            axis: self.up(),
+            ..body
+        })
+    }
+
+    /// Tells it about the targets of the others.
+    pub fn mind(&mut self, targets: impl Iterator<Item = Capsule>) {
+        self.targets.clear();
+        self.targets.extend(targets);
+    }
+
+    /// Tells it which keys the player holds: ahead, back, left and right.
+    pub fn heed(&mut self, held: [bool; 4]) {
+        self.led = held;
     }
 
     /// Returns its body if others cannot move through it.
     pub fn blocker(&self) -> Option<Blocker> {
-        let bot = self.role.bot;
-        let body = || Blocker::new(&bot.character.hitbox, self.run.middle());
-        bot.blocks.then(body)
+        let (bot, middle) = (self.role.bot, self.run.middle());
+        let usual = || Blocker::new(&bot.character.hitbox, middle);
+        let feet = self.run.feet.as_ref();
+        let body = || feet.map_or_else(usual, |feet| feet.capsule(middle).into());
+        let (drift, turn) = feet.map_or_else(Default::default, |feet| {
+            (feet.drift(middle, self.run.beat), feet.turn())
+        });
+        bot.blocks.then(|| {
+            body()
+                .moving(self.run.speed())
+                .drifting(drift)
+                .turning(Point::new(0.0, 0.0, turn))
+        })
     }
 
     /// Tells it about the others that it cannot move through.
     pub fn meet(&mut self, others: impl Iterator<Item = Blocker>) {
+        if self.run.feet.is_some() {
+            return self.meet_all(others);
+        }
         self.crowd.clear();
         if let Some(own) = self.blocker() {
             self.crowd
@@ -472,18 +917,43 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
     }
 
-    /// Lets a shot hit it, and tells whether that kills it. The first hit wakes it. Its keys have gone on without any effect until
+    /// Gives it a push on top of its speed when it moves next, which also lifts it off the ground. The last launch of a frame counts, whether that is a push, a jump
+    /// or a leap (`LaunchCharacter`, 0x142b413a0, 0x1429fd730 and 0x1429fc800).
+    pub fn shove(&mut self, push: Point) {
+        self.run.send(self.pace_now() + push);
+    }
+
+    /// Returns the speed that it had after its last movement. A push only changes it with the next one, unless the bot does not move as a capsule.
+    fn pace_now(&self) -> Point {
+        let last = self.settled.filter(|_| self.run.feet.is_none());
+        last.unwrap_or_else(|| self.run.speed())
+    }
+
+    /// Tells whether it is on the ground.
+    pub fn stands(&self) -> bool {
+        self.run.climb.stands
+    }
+
+    /// Lets a hit of the player change its speed for a time (AB_C_Trainer `Hit` 36539).
+    pub fn slow(&mut self, slow: [f64; 2], now: f64) {
+        self.acts.slow(slow, now);
+        self.hurry();
+    }
+
+    /// Lets a shot hit it, and tells whether that kills it. Its events answer at once to each hit that does not (AB_M_BOT 59480, 47969). The first hit wakes it. Its keys have gone on without any effect until
     /// then, so it may be in the middle of a direction (docs/porting-followup.md, C-016).
     pub fn hit(&mut self, damage: f64, now: f64) -> bool {
-        self.is_lost &= !self.finds();
-        self.acts.hear(Cue::Hit, now);
         self.sleeps = false;
-        self.burst(Moment::Hit, self.front(), now);
-        if self.role.bot.character.invincible {
-            return false;
+        if !self.role.bot.character.invincible {
+            self.run.health -= damage;
+            if self.run.health <= 0.0 {
+                return true;
+            }
         }
-        self.run.health -= damage;
-        self.run.health <= 0.0
+        self.acts.hear(Cue::Hit, now);
+        self.answer(now);
+        self.burst(Moment::Hit, self.front(), now);
+        false
     }
 
     /// Takes its first directions.
@@ -497,6 +967,13 @@ impl<'a, R: Rule> Actor<'a, R> {
             .role
             .traveler
             .pattern_end(now, run.pattern, &mut chances.patterns);
+        swap_again(
+            self.manner.gait.as_deref(),
+            self.is_again,
+            run,
+            now,
+            &mut chances.patterns,
+        );
         run.sides = Own::new(swings[0], first.sideways, &mut chances.sides);
         run.ahead = Own::new(swings[1], first.forward, &mut chances.ahead);
         let draws = run.pattern.map_or([None; 2], |it| it.draws);
@@ -676,7 +1153,8 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Begins the time until its next try to jump with its pattern.
     fn prepare(&mut self, now: f64) {
         let hops = self.manner.hops.as_ref();
-        self.hopper.begin(hops, now, &mut self.chances.height);
+        self.hopper
+            .begin(hops, self.run.spring.count, now, &mut self.chances.height);
     }
 
     /// Moves like its pattern wants.
@@ -690,32 +1168,186 @@ impl<'a, R: Rule> Actor<'a, R> {
         let reach = self.manner.turns.iter().map(Rule::reach);
         self.run.reach = reach.fold(0.0, f64::max);
         self.run.center = None;
-        if matches!(self.manner.height, Height::Lifted(_)) {
-            self.movement.jetpack = None;
-            self.movement.air_jumps = None;
-        }
+        self.change_gait(now);
         self.change_legs(now);
         let sweep = self.manner.sweep.filter(|_| self.legs.is_none());
         self.crossing = sweep.map(|sweep| self.crossing(sweep, now));
-        if self
-            .run
-            .pattern
-            .is_none_or(|pattern| pattern.renewal.is_none())
-        {
+        let pattern = self.run.pattern;
+        let is_fresh = pattern.is_none_or(|pattern| pattern.renewal.is_none());
+        if is_fresh && self.tries.is_none() {
             self.stoop = Key::default();
             self.stoop.restart(now);
         }
         self.stoop(now);
     }
 
-    /// Walks by the rules of its game with its pattern from now on, if it does that.
+    /// Chooses the place to which it walks and begins its looping timers with its pattern, if its game does that. A new pattern does
+    /// so before it chooses any direction (`InitLMP` in `AB_M_BOT`).
+    fn change_gait(&mut self, now: f64) {
+        let Some(gait) = &self.manner.gait else {
+            return;
+        };
+        self.low = gait.squat.parts.unwrap_or(self.low);
+        self.take = gait.takes.as_ref().map(|_| self.take.unwrap_or_default());
+        self.squat
+            .get_or_insert_with(|| Squat::new(gait.squat.time));
+        if self.frame > 0 {
+            self.choose_goal(now);
+        }
+        let Some(gait) = &self.manner.gait else {
+            return;
+        };
+        let tries = self.tries.get_or_insert_with(|| gait.tries.clone());
+        if gait.is_still {
+            tries.begin_still(&gait.tries, now, &mut self.chances.tries);
+        } else {
+            tries.begin(&gait.tries, now, &mut self.chances.tries);
+        }
+        if self.frame > 0 {
+            self.measure();
+        }
+    }
+
+    /// Chooses the place to which it walks, and begins the time until it does so again. It only takes a new direction where its
+    /// game lets it do so, and acts that answer to that can turn it around at once (`UpdateNextMovementPosition` in `AB_M_BOT`).
+    fn choose_goal(&mut self, now: f64) {
+        let Some(markers) = self.manner.gait.as_ref().map(|gait| gait.markers) else {
+            return;
+        };
+        self.goal.renew(&markers, self.run.beat * self.haste(), now);
+        let stands = self.stood;
+        if self.blink.is_some() {
+            return self.goal.stay(self.run.middle());
+        }
+        if stands || !markers.keeps_direction {
+            let turned = self.goal.turned(self.wishes(now));
+            for (cue, _) in [Cue::Aside, Cue::Along]
+                .into_iter()
+                .zip(turned)
+                .filter(|it| it.1)
+            {
+                self.acts.hear(cue, now);
+                self.finish_acts(now, stands);
+                self.hurry();
+            }
+            self.goal.ways = self.wishes(now);
+        }
+        let [front, right] = self.front();
+        let front = front.map(|part| part * self.run.lean.level());
+        self.goal.lead(&markers, self.run.middle(), [front, right]);
+    }
+
+    /// Lets its path follower lead it for its next movement, and its behavior tree ask for a new way.
+    fn follow_goal(&mut self) {
+        if let Some(gait) = &self.manner.gait {
+            self.goal.follow(
+                &gait.markers,
+                self.run.middle(),
+                self.run.half(),
+                !self.run.climb.stands,
+            );
+        }
+    }
+
+    /// Does something of its walk step by step.
+    fn do_steps(&mut self, part: Part, now: f64) {
+        let steps = self.legs.as_ref().map_or(&[][..], |legs| legs.steps(part));
+        for rule in steps {
+            if let Some(legs) = &mut self.legs {
+                legs.run(*rule, now, &mut self.chances.walk);
+            }
+            self.cool(now);
+        }
+        self.tread();
+    }
+
+    /// Stops, moves again, goes down or up, or jumps in the air when one of its looping timers wants that, or what waits since one of them.
+    fn answer_try(&mut self, tried: Tried, now: f64) {
+        if let Some(squat) = self.squat.as_mut().filter(|_| tried.bends) {
+            squat.go(self.tries.as_ref().is_some_and(Tries::is_low));
+        }
+        if tried.stops || tried.moves {
+            self.acts.go_at(if tried.moves { 1.0 } else { 0.0 });
+            self.hurry();
+        }
+        let Some(gait) = self.manner.gait.as_ref().filter(|_| tried.jumps) else {
+            return;
+        };
+        let (speed, room) = (gait.jump, gait.room);
+        self.acts.hear(Cue::Jump, now);
+        self.finish_acts(now, self.stood);
+        if self.headroom() >= room {
+            self.perform(Done::Push(speed), now);
+        }
+        if let Some(tries) = &mut self.tries {
+            tries.count(now, &mut self.chances.tries);
+        }
+    }
+
+    /// Loses a part of its speed if it falls too fast, if its game does that.
+    fn brake_fall(&mut self) {
+        let brake = self.manner.gait.as_ref().and_then(|gait| gait.brake);
+        if let Some(brake) = brake {
+            let climb = &mut self.run.climb;
+            climb.speed = brake.slow(climb.speed, self.run.frame);
+        }
+    }
+
+    /// Walks by the rules of its game with its pattern from now on, if it does that. A recording begins anew unless the bot has to end what it does (`InitLMP`
+    /// 73548 and `InitTDS` 73685 in `AB_M_BOT`).
     fn change_legs(&mut self, now: f64) {
         let next = self.manner.legs.as_deref();
+        let is_new = self.legs.is_none();
         if let (Some(legs), Some(next)) = (&mut self.legs, next) {
-            legs.change(next, now, &mut self.chances.walk);
-            self.tread();
+            legs.change(next);
+            self.do_steps(Part::Change, now);
         } else {
             self.legs = next.cloned();
+        }
+        if self.frame > 0
+            && self
+                .legs
+                .as_ref()
+                .is_some_and(|legs| is_new || !legs.finishes())
+        {
+            self.record();
+        }
+        if !is_new {
+            self.do_steps(Part::Look, now);
+        }
+    }
+
+    /// Goes to another place in its recorded movement, if it repeats one.
+    fn record(&mut self) {
+        let takes = self
+            .manner
+            .gait
+            .as_ref()
+            .and_then(|gait| gait.takes.as_ref());
+        if let (Some(take), Some(takes)) = (&mut self.take, takes) {
+            let step = take.draw(takes, self.led, &mut self.chances.sides);
+            self.follow_step(step);
+        }
+    }
+
+    /// Takes the directions of a step of its recorded movement, if there is one.
+    fn follow_step(&mut self, step: Option<Step>) {
+        if let (Some(legs), Some(step)) = (&mut self.legs, step) {
+            legs.take(step.sideways, step.forward);
+            self.tread();
+        }
+    }
+
+    /// Goes on in a list of its recorded movement, because the time of a step is over. A wall may turn the bot around until the next one.
+    fn replay_list(&mut self, list: usize) {
+        let takes = self
+            .manner
+            .gait
+            .as_ref()
+            .and_then(|gait| gait.takes.as_ref());
+        if let (Some(take), Some(takes)) = (&mut self.take, takes) {
+            let step = take.go_on(list, takes, self.led, &mut self.chances.sides);
+            self.follow_step(step);
         }
     }
 
@@ -727,30 +1359,397 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.run.ahead.hold(ends, 0.0);
     }
 
-    /// Looks around at the end of a frame of the game, some time after a frame of the simulation began. Its body is already where
-    /// it is at the end of that, but the game moves it in each of its own frames, so this goes back by its speed. The walls are
-    /// looked for from where its target is at the end.
-    fn walk(&mut self, middle: Point, now: f64, since: f64) {
-        let left = PHYSICS.clock.frame - since;
-        let moved = self.run.body.speed.map(|part| -part * left);
-        let place = self.run.middle() + Point::new(moved[0], moved[1], 0.0);
+    /// Looks around at the end of a frame, from where its target is then.
+    fn walk(&mut self, middle: Point, now: f64) {
         let stand = Stand {
             middle,
-            moved,
             front: self.front(),
-            player: (self.player - place).length(),
+            lean: self.run.lean,
+            player: (self.player - self.run.middle()).length(),
+            guest: self.guest(),
         };
+        let reach = self.marks().reach;
         let Some(legs) = &mut self.legs else { return };
-        let obstacles = self.run.traveler.obstacles;
-        legs.step(stand, obstacles, now, &mut self.chances.walk);
-        self.tread();
+        legs.measure(reach);
+        legs.look(stand, self.run.traveler.obstacles);
+        if legs.begins() {
+            self.do_steps(Part::Begin, now);
+        }
+        self.do_steps(Part::Look, now);
     }
 
-    /// Turns away from the walls that it saw, and takes the directions that it is time for.
-    fn turn_away(&mut self, now: f64) {
+    /// Flies for a frame that ends at a moment, if it does so and has not done it in this frame yet (`FlyUp/Down_TL`, 77967, and the time lines of `V1` in
+    /// `AB_M_BOT`). It does so before it looks around, or at the end of the frame in which it begins. Nothing solid holds its target back.
+    fn flap(&mut self, now: f64) {
+        let (frame, axes) = (glide::frame() * self.haste(), self.axes());
+        let Some(perch) = &mut self.perch else { return };
+        if let Some(glider) = &self.manner.glider {
+            perch.raised += self.glide.fly(glider, frame);
+        }
+        let height = perch.middle(self.run.middle(), axes).z;
+        let Some(wings) = &mut self.wings else { return };
+        if let Some(flown) = wings.fly(height, self.acts.lift, now, &mut self.chances.flight) {
+            perch.lift(flown - height, axes);
+            self.turn_upright(now);
+            self.hurry();
+        }
+    }
+
+    /// Looks up and down from its target at the end of a frame, and turns away from a floor or a ceiling (`CheckWallDistance`, 76240 in `AB_M_BOT`).
+    fn look_upright(&mut self, now: f64) {
+        let (guest, middle, axes, marks) = (self.guest(), self.middle(), self.axes(), self.marks());
+        if let Some(wings) = &mut self.wings {
+            wings.measure(&marks);
+            let obstacles = self.run.traveler.obstacles;
+            match axes {
+                Some([_, up]) => wings.look_along(obstacles, guest, middle, up),
+                None => wings.look(obstacles, guest, middle),
+            }
+            for rule in wings.looks(middle.z) {
+                if let Some(wings) = &mut self.wings {
+                    wings.run(*rule, now, &mut self.chances.flight);
+                }
+                self.turn_upright(now);
+            }
+        }
+        let up = self.up();
+        let [down, high] = marks.ends;
+        let guests = [self.guest_way(down, up * -1.0), self.guest_way(high, up)];
+        if let (Some(glider), Some(perch)) = (&self.manner.glider, &mut self.perch) {
+            let body = self.run.middle();
+            perch.measure(self.run.traveler, (body, axes), marks.ends);
+            let mut room = perch.room(body, axes);
+            for (end, way) in room.iter_mut().enumerate() {
+                *way = way.min(guests[end]);
+                *way = if *way <= glider.shares[end] * marks.sizes[end] {
+                    *way
+                } else {
+                    f64::INFINITY
+                };
+            }
+            self.glide
+                .look(glider, room, self.movement.speed, &mut self.chances.acts);
+        }
+    }
+
+    /// Returns how far the body of the player is in a direction from a point that is some way that way from the middle of its target, if that is a wall for
+    /// it.
+    pub(super) fn guest_way(&self, far: f64, way: Point) -> f64 {
+        let start = self.middle() + way * far;
+        let guest = self.guest().and_then(|guest| guest.way(start, way));
+        guest.unwrap_or(f64::INFINITY)
+    }
+
+    /// Lets a frame pass for all its delays, and tells which of them are over. They have the time of the world, however fast the bot is (0x142a4d170).
+    fn count_down(&mut self, others: [bool; OTHERS]) -> [bool; DELAYS] {
+        let frame = glide::frame();
+        let told = Told {
+            legs: self
+                .legs
+                .as_mut()
+                .map_or([false; 12], |legs| legs.count_down(frame)),
+            wings: self
+                .wings
+                .as_mut()
+                .map_or([false; 3], |wings| wings.count_down(frame)),
+            bursts: self
+                .bursts
+                .as_mut()
+                .map_or([false; 3], |bursts| bursts.count_down(frame)),
+            tries: self
+                .tries
+                .as_mut()
+                .map_or([false; 3], |tries| tries.count_down(frame)),
+            take: self
+                .take
+                .as_mut()
+                .map_or([false; 9], |take| take.count_down(frame)),
+            jet: self
+                .burner
+                .as_mut()
+                .is_some_and(|burner| burner.count_down(frame)),
+            acts: self.acts.count_down(frame),
+            hops: self.hopper.count_down(),
+            others,
+        };
+        told.all()
+    }
+
+    /// Tells which of its delays wait.
+    fn delayed(&self) -> [bool; DELAYS] {
+        let told = Told {
+            legs: self.legs.as_ref().map_or([false; 12], Legs::delayed),
+            wings: self.wings.as_ref().map_or([false; 3], Wings::delayed),
+            bursts: self.bursts.as_ref().map_or([false; 3], Bursts::delayed),
+            tries: self.tries.as_ref().map_or([false; 3], Tries::delayed),
+            take: self.take.as_ref().map_or([false; 9], Take::delayed),
+            jet: self.burner.as_ref().is_some_and(Burner::is_delayed),
+            acts: self.acts.delayed(),
+            hops: self.hopper.delayed(),
+            others: self.others,
+        };
+        told.all()
+    }
+
+    /// Ends its own step of a frame, and lets a frame pass for its delays, of which those that are over leave their list at once. Then each of them does what it has waited for, in the order of their
+    /// places there. That comes before the timers of a frame (0x142d5faf0, 0x142d60a50). Others tell which of theirs wait and which of these are over.
+    fn pass_delays(&mut self, others: [[bool; OTHERS]; 2]) {
+        self.turn_back();
+        self.pass_dead_delays(others);
+    }
+
+    /// Does the same for its delays alone, also if it is dead and takes no step of its own.
+    fn pass_dead_delays(&mut self, [waits, over]: [[bool; OTHERS]; 2]) {
+        self.others = waits;
+        self.queue.note(self.delayed());
+        let over = self.count_down(over);
+        self.ended = self.queue.end(over);
+    }
+
+    /// Notes which delays of others wait, without letting any of all delays lose time.
+    fn wait_on(&mut self, others: [bool; OTHERS]) {
+        self.others = others;
+        self.queue.note(self.delayed());
+        self.ended = [None; DELAYS];
+    }
+
+    /// Falls if an act has just asked for the end of its life, in the middle of what has led to that, and once more with each further one.
+    fn fall_by_act(&mut self, now: f64) {
+        let most = self.role.bot.character.health;
+        let deaths = self.acts.deaths(self.is_mortal(), self.run.health, most);
+        if deaths <= self.falls {
+            return;
+        }
+        let (waits, last) = (self.delayed(), self.acts.last());
+        self.end_all(last, now);
+        let waits = from_fn(|place| {
+            waits[place] && last.is_none_or(|last| DELAYED[place] != Delay::Touch(last))
+        });
+        self.fallen = self.fallen.or(Some(waits));
+        self.falls = deaths;
+    }
+
+    /// Ends all of its delays and timers, its blink and its pushes, because it dies, maybe by the act with a number (`Disable Bot` 516 to 1431 in `AB_M_BOT`, 0x140b710a0,
+    /// 0x142d5a7e0, 0x143071250).
+    fn end_all(&mut self, last: Option<usize>, now: f64) {
+        let Chances {
+            walk,
+            flight,
+            tries: dice,
+            ..
+        } = &mut self.chances;
+        self.legs.iter_mut().for_each(|legs| legs.die(now, walk));
+        self.wings
+            .iter_mut()
+            .for_each(|wings| wings.die(now, flight));
+        self.tries.iter_mut().for_each(|tries| tries.die(now, dice));
+        self.bursts.iter_mut().for_each(Bursts::die);
+        self.take
+            .iter_mut()
+            .for_each(|take| take.halt([true; LISTS]));
+        self.squat.iter_mut().for_each(Squat::die);
+        self.hopper = Hopper::default();
+        self.burner = self.burner.take().map(Burner::cleared);
+        self.goal.stop();
+        self.stays = true;
+        (self.blink, self.run.pending, self.turned) = (None, None, [None; 2]);
+        self.acts.fall(last, now);
+    }
+
+    /// Tells which of its delays waited as it died, with those of its life and of its last hit. Its weapon knows its own.
+    pub(crate) fn waiting(&mut self, [life, hurt]: [bool; 2]) -> [bool; DELAYS] {
+        self.others = [false, false, false, life, hurt];
+        let (now, then) = (self.delayed(), self.fallen);
+        from_fn(|place| {
+            if matches!(DELAYED[place], Delay::Other(_)) {
+                now[place]
+            } else {
+                then.map_or(now[place], |then| then[place])
+            }
+        })
+    }
+
+    /// Forgets some of its delays, as if they had never begun, because those of its last life were still in the list (0x142a14d55).
+    pub(crate) fn lose_delays(&mut self, which: [bool; DELAYS]) {
+        let told = Told::apart(which);
         if let Some(legs) = &mut self.legs {
-            legs.turn(now, &mut self.chances.walk);
-            self.tread();
+            legs.halt(told.legs);
+        }
+        if let Some(wings) = &mut self.wings {
+            wings.halt(told.wings);
+        }
+        if let Some(bursts) = &mut self.bursts {
+            bursts.halt(told.bursts);
+        }
+        if let Some(tries) = &mut self.tries {
+            tries.halt(told.tries);
+        }
+        if let Some(take) = &mut self.take {
+            take.halt(told.take);
+        }
+        if let Some(burner) = self.burner.as_mut().filter(|_| told.jet) {
+            burner.halt();
+        }
+        self.hopper.halt(told.hops);
+        self.acts.halt(told.acts);
+    }
+
+    /// Notes which delays of others wait now, and returns the next one of all that are over in this frame.
+    pub(crate) fn next_delay(&mut self, others: [bool; OTHERS]) -> Option<Delay> {
+        self.others = others;
+        self.queue.note(self.delayed());
+        self.ended.iter_mut().find_map(Option::take)
+    }
+
+    /// Does everything for which it has waited with its own delays that are over.
+    fn end_delays(&mut self, now: f64) {
+        while let Some(delay) = self.next_delay([false; OTHERS]) {
+            self.go_on_after(delay, now);
+        }
+    }
+
+    /// Does what it has waited for with a delay of its own.
+    pub(crate) fn go_on_after(&mut self, delay: Delay, now: f64) {
+        match delay {
+            Delay::Other(_) | Delay::Touch(_) | Delay::Hop(_) => {}
+            Delay::Spawn(number) => {
+                self.acts.begin(number, now);
+                self.finish_acts(now, self.stood);
+            }
+            Delay::Wing(number) => {
+                if let Some(wings) = &mut self.wings {
+                    wings.go_on(number, now, &mut self.chances.flight);
+                }
+                self.turn_upright(now);
+                self.hurry();
+            }
+            Delay::Burst(number) => self.burst(Moment::Delay(number), self.front(), now),
+            Delay::Take(list) => self.replay_list(list),
+            Delay::Leg(number) => {
+                if let Some(legs) = &mut self.legs {
+                    legs.go_on(number, now, &mut self.chances.walk);
+                }
+                self.cool(now);
+                self.tread();
+            }
+            Delay::Try(number) => {
+                let tried = self
+                    .tries
+                    .as_mut()
+                    .map(|tries| tries.go_on(number, now, &mut self.chances.tries));
+                self.answer_try(tried.unwrap_or_default(), now);
+            }
+            Delay::Act(number) => {
+                self.acts.go_on(number);
+                self.hurry();
+            }
+            Delay::Jet => {
+                if let (Height::Lifted(jet), Some(burner)) = (self.manner.height, &mut self.burner)
+                {
+                    burner.follow(&jet, now, &mut self.chances.height);
+                }
+            }
+        }
+    }
+
+    /// Returns when each of its timers ends, in the order in which a new bot sets them.
+    pub(crate) fn ends(&self) -> [f64; TIMERS] {
+        let never = f64::INFINITY;
+        if self.role.path.is_some() || self.role.bot.approach.is_some() {
+            return [never; TIMERS];
+        }
+        let acts = self.acts.ends();
+        let legs = self.legs.as_ref().map_or([never; 4], Legs::ends);
+        let tries = self.tries.as_ref().map_or([never; 4], Tries::ends);
+        let bursts = self.bursts.as_ref().map_or([never; 2], Bursts::ends);
+        let [start, stop] = self.burner.as_ref().map_or([never; 2], Burner::ends);
+        TIMED.map(|timer| match timer {
+            Timer::Act(number) => acts[number],
+            Timer::Start => start,
+            Timer::Stop => stop,
+            Timer::Goal => self.manner.gait.as_ref().map_or(never, |_| self.goal.due()),
+            Timer::Leg(number) => legs[number],
+            Timer::Try(number) => tries[number],
+            Timer::Hop => self
+                .manner
+                .hops
+                .as_ref()
+                .map_or(never, |_| self.hopper.due()),
+            Timer::Wing => self.wings.as_ref().map_or(never, Wings::end),
+            Timer::Burst(number) => bursts[number],
+            Timer::Profile => self
+                .manner
+                .gait
+                .as_ref()
+                .filter(|_| !self.stays)
+                .map_or(never, |_| self.run.until),
+        })
+    }
+
+    /// Lets its timers come that are over at a moment, if it is alone. In a run, they are in the heap of all timers (`core/simulation/src/stage/alarms.rs`).
+    fn run_timers(&mut self, now: f64) {
+        let mut has_come = [false; TIMERS];
+        let first = |ends: [f64; TIMERS], has_come: &[bool; TIMERS]| {
+            let due = ends
+                .into_iter()
+                .enumerate()
+                .filter(|(number, end)| *end < now && !has_come[*number]);
+            due.min_by(|(_, one), (_, other)| one.total_cmp(other))
+                .map(|(number, _)| number)
+        };
+        while let Some(number) = first(self.ends(), &has_come) {
+            self.ring(number, now);
+            has_come[number] = !TIMED[number].repeats();
+        }
+    }
+
+    /// Lets the timer with a number come at the end of a frame (0x143078ec0), and tells whether that goes on by itself.
+    pub(crate) fn ring(&mut self, number: usize, now: f64) -> bool {
+        let timer = TIMED[number];
+        self.run_timer(timer, self.front(), now);
+        if matches!(timer, Timer::Leg(_)) && self.frame > 0 {
+            self.listen(now, self.stood);
+        }
+        timer.repeats()
+    }
+
+    /// Does what one of its timers wants.
+    fn run_timer(&mut self, timer: Timer, front: [[f64; 2]; 2], now: f64) {
+        match timer {
+            Timer::Act(number) => self.ring_act(number, now),
+            Timer::Start | Timer::Stop => self.end_blaze(timer == Timer::Start, now),
+            Timer::Goal if self.goal.is_over() => self.choose_goal(now),
+            Timer::Goal => {}
+            Timer::Leg(number) => {
+                if let Some(legs) = &mut self.legs {
+                    legs.end_timer(number, now, &mut self.chances.walk);
+                }
+                self.cool(now);
+                if let Some(legs) = &mut self.legs {
+                    legs.end_pause(number);
+                }
+                self.tread();
+            }
+            Timer::Try(number) => {
+                let tried = self
+                    .tries
+                    .as_mut()
+                    .map(|tries| tries.end_timer(number, now, &mut self.chances.tries));
+                self.answer_try(tried.unwrap_or_default(), now);
+            }
+            Timer::Hop => self.hop(now),
+            Timer::Wing => {
+                if let Some(wings) = &mut self.wings {
+                    wings.end_timer(now, &mut self.chances.flight);
+                }
+                self.turn_upright(now);
+                self.hurry();
+            }
+            Timer::Burst(number) => self.burst(Moment::Timer(number), front, now),
+            Timer::Profile => {
+                self.choose(now);
+                self.stays = false;
+            }
         }
     }
 
@@ -788,7 +1787,7 @@ impl<'a, R: Rule> Actor<'a, R> {
 
     /// Returns its way through its distance from now on, in the direction in which it moves.
     fn crossing(&mut self, (sweep, swing): (Sweep, Swing), now: f64) -> Crossing {
-        let dice = Dice(self.chances.ahead.roll().to_bits());
+        let dice = Dice(self.chances.ahead.fine().to_bits());
         let mut crossing = Crossing::new(sweep, swing, dice);
         crossing.returns = self.crossing.as_ref().and_then(|before| before.returns);
         crossing.go(now, side_of(&self.run.ahead));
@@ -827,22 +1826,235 @@ impl<'a, R: Rule> Actor<'a, R> {
         (self.player - self.run.middle()).length()
     }
 
+    /// Returns how high the middle of its body is above that of the player, and whether it stands.
+    pub fn stand(&self) -> Rise {
+        Rise {
+            above: (self.run.middle().z - self.player.z) as f32,
+            stands: self.run.climb.stands,
+        }
+    }
+
     /// Returns how far the middle of its target is from the middle of the player's body.
     pub fn target_away(&self) -> f64 {
         (self.player - self.middle()).length()
     }
 
-    /// Takes the size that it has after a time.
-    fn resize(&mut self, now: f64) {
-        let wide = self.manner.growth.map_or(1.0, |growth| growth.size(now));
-        self.size = [wide, wide * self.stance.height(now)];
+    /// Gets a body with the size that the last life left to it, before it does anything (`LoadBotModel` 5477 and 5498 in `AB_M_BOT`).
+    fn dress(&mut self, build: Option<[f64; 2]>, scale: f64) {
+        self.build();
+        if let Some(build) = build {
+            self.build = build;
+            self.square();
+        }
+        self.put_on(scale);
     }
 
-    /// Crouches or stands up if it is time for that, and changes its speed and its acceleration.
+    /// Takes the first one of its own changes of its size. Those by its health begin at its own size (`InitializeBot` 72674 and `Reset Bot Variables` 707 in
+    /// `AB_M_BOT`). A time line that begins them takes its first step in the frame in which the bot appears: before the bot itself if that has read its settings
+    /// anew, whose frames last 0.05 s until then (5489, 5800), and else after it (5509).
+    fn take_size(&mut self) {
+        self.scale = 1.0;
+        if let Some(growth) = &self.manner.growth {
+            let first = self.sizes.begin(growth);
+            self.wear(first);
+        }
+        let frame = if self.is_again {
+            glide::frame() * self.haste()
+        } else {
+            SIMULATION.zones_glide.first
+        };
+        self.shrink(frame);
+        self.measure();
+        self.fit(0.0);
+    }
+
+    /// Takes the size of its body without any change, which chance can decide.
+    fn build(&mut self) {
+        if let Some(gait) = &self.manner.gait {
+            self.build = gait.build.draw(&mut self.chances.build);
+        }
+        self.square();
+    }
+
+    /// Decides how wide it is from its left to its right side.
+    fn square(&mut self) {
+        let gait = self.manner.gait.as_ref();
+        self.aside = gait.map_or(1.0, |gait| {
+            gait.build.aside(self.build[0], &mut self.chances.build)
+        });
+    }
+
+    /// Returns half of the height of its body with its size now, as a part of its usual one.
+    fn tall(&self) -> f64 {
+        let round = self
+            .manner
+            .gait
+            .as_ref()
+            .map_or(0.0, |gait| gait.build.round);
+        self.trunk[1] + round * self.ends
+    }
+
+    /// Returns from where on its body it looks around, with its size now. Its head is the highest part, if it has one.
+    fn marks(&self) -> Marks {
+        let hitbox = self.hitbox();
+        let [radius, half] = self.block();
+        let (wide, low) = (radius * self.trunk[0], half * self.tall());
+        let size = if hitbox.shape == Shape::Cylinder {
+            wide
+        } else {
+            low
+        };
+        let (top, highest) = hitbox.head.map_or((low, size), |head| {
+            let size = 2.0 * head.radius * self.scale;
+            (
+                low + (head.offset - head.radius) * self.raised() + size,
+                size,
+            )
+        });
+        Marks {
+            reach: [wide * self.aside, wide],
+            ends: [low, top],
+            sizes: [size, highest],
+        }
+    }
+
+    /// Takes a multiple of its own size in all its parts, also while it crouches (`Update Bot Size By Multiplier` in `AB_M_BOT`).
+    fn wear(&mut self, scale: f64) {
+        if self
+            .manner
+            .gait
+            .as_ref()
+            .is_some_and(|gait| gait.build.is_restless)
+        {
+            self.build();
+        }
+        self.put_on(scale);
+    }
+
+    /// Takes a multiple of the size that it has drawn last.
+    fn put_on(&mut self, scale: f64) {
+        self.scale = scale;
+        self.trunk = self.build.map(|part| part * scale);
+        self.ends = self.trunk[0];
+    }
+
+    /// Notes the middle part of its body when it first tries to crouch in a life, which is what it goes down from (`CrouchATimer` in
+    /// `AB_M_BOT`).
+    fn measure(&mut self) {
+        let crouches = self.tries.as_ref().is_some_and(Tries::crouches);
+        if let Some(squat) = self.squat.as_mut().filter(|_| crouches) {
+            squat.measure(self.trunk);
+        }
+    }
+
+    /// Tells it which share of the time of the run is left. A new bot takes the size for that at once.
+    pub fn hurry_up(&mut self, left: f64) {
+        self.left = left;
+        if self.is_hollow {
+            return;
+        }
+        let shrinking = self.manner.gait.as_ref().and_then(|gait| gait.shrinking);
+        if let Some(shrinking) = shrinking.filter(|it| self.frame == 0 && it.leader == Leader::Time)
+        {
+            self.wear(shrinking.goal(left));
+            if let Some(squat) = &mut self.squat {
+                squat.renew(self.trunk);
+            }
+            self.fit(0.0);
+        }
+    }
+
+    /// Returns how fast its time goes.
+    fn haste(&self) -> f64 {
+        self.manner.gait.as_ref().map_or(1.0, |gait| gait.haste)
+    }
+
+    /// Lets its size follow its health or the time for a frame, if it does that.
+    fn shrink(&mut self, frame: f64) {
+        if self.is_hollow {
+            return;
+        }
+        let whole = self.role.bot.character.health;
+        let shrinking = self.manner.gait.as_ref().and_then(|gait| gait.shrinking);
+        let Some(shrinking) = shrinking else {
+            return;
+        };
+        let left = match shrinking.leader {
+            Leader::Time => self.left,
+            Leader::Health if whole > 0.0 => self.run.health / whole,
+            Leader::Health => 0.0,
+        };
+        self.wear(shrinking.size(self.scale, left, frame));
+    }
+
+    /// Lets the time lines of its size run for a frame.
+    fn grow(&mut self, frame: f64) {
+        self.shrink(frame);
+        let Some(growth) = self.manner.growth else {
+            return;
+        };
+        let mut sizes = mem::take(&mut self.sizes);
+        let asked = sizes.step(&growth, frame, |scale| self.wear(scale));
+        self.sizes = sizes;
+        if let Some((ask, power)) = asked {
+            self.acts.ask(ask, power);
+        }
+    }
+
+    /// Lets the time line of its crouch run for a frame if it has not done so yet. Whoever changes its speed or the middle part of its
+    /// body last counts, so this undoes what else has changed them on its way (`CrouchTL__UpdateFunc` 102305 in `AB_M_BOT`).
+    fn squat(&mut self, frame: f64) {
+        let (Some(squat), Some(gait)) = (&mut self.squat, &self.manner.gait) else {
+            return;
+        };
+        let Some(share) = squat.step(frame) else {
+            return;
+        };
+        let [height, speed] = gait
+            .squat
+            .counting(self.low)
+            .map(|part| 1.0 + (part - 1.0) * share);
+        self.acts.go_at(speed);
+        if let Some([wide, long]) = squat.from.filter(|_| gait.build.bends) {
+            self.trunk = [wide, long * height];
+        }
+    }
+
+    /// Lets the time line of its crouch run if its looping timers have just begun it, and ends its frame.
+    fn end_squat(&mut self, frame: f64) {
+        self.squat(frame);
+        if let Some(squat) = &mut self.squat {
+            squat.rest();
+        }
+    }
+
+    /// Takes the size that it has after a time, also with the body that moves. That keeps its middle in games with looping timers.
+    fn fit(&mut self, now: f64) {
+        let [wide, tall] = [self.trunk[0], self.tall()];
+        self.size = [
+            wide * f64::midpoint(1.0, self.aside),
+            tall * self.stance.height(now),
+        ];
+        if self.manner.gait.is_some() {
+            let hitbox = self.hitbox();
+            self.run.fit(hitbox.height * (1.0 - self.size[1]));
+            if let Some(feet) = &mut self.run.feet {
+                feet.fit([hitbox.radius * wide, hitbox.height / 2.0 * self.size[1]]);
+            }
+        }
+    }
+
+    /// Presses its crouch key or lets it go if it is time for that.
     fn stoop(&mut self, now: f64) {
         let pattern = self.run.pattern;
+        let crouching = pattern.and_then(|pattern| pattern.crouching);
         let [_, how] = pattern.map_or([None; 2], Pattern::keys);
-        if let Some(how) = how {
+        let in_air = crouching.filter(|_| !self.run.climb.stands);
+        let in_air = in_air.and_then(|it| it.held_in_air);
+        let how = how.map(|(interval, held)| (interval, in_air.unwrap_or(held)));
+        if let Some(tries) = &self.tries {
+            self.stoop.is_down = tries.is_low();
+        } else if let Some(how) = how {
             let dice = &mut self.chances.stoops;
             let was_down = self.stoop.is_down;
             self.stoop.step(Place::Second, how, now, dice);
@@ -851,17 +2063,34 @@ impl<'a, R: Rule> Actor<'a, R> {
             }
         }
         self.press_lifts(now);
-        let crouching = pattern.and_then(|pattern| pattern.crouching);
-        self.stance.step(crouching, self.stoop.is_down, now);
+        self.run.climb.stoops = self.stoop.is_down;
+    }
+
+    /// Goes down or up for a frame, after its jump key and the ground have decided whether it crouches.
+    fn bow(&mut self, now: f64) {
+        let crouching = self.run.pattern.and_then(|pattern| pattern.crouching);
+        let low = crouching.map(|crouching| crouching.low());
+        let low = low.filter(|_| self.tries.is_none());
+        self.stance.step(low, self.run.climb.is_low, now);
+        if self.role.bot.character.movement.crouch.shrinks_body {
+            self.run.shrink(self.stance.height(now));
+        }
         self.hurry();
     }
 
-    /// Takes the speed and the acceleration that it has now, which depend on whether it crouches and on what it did by itself.
+    /// Takes the speed and the acceleration that it has now, which depend on whether it crouches and on what it did by itself. If its flight takes a part of
+    /// its speed, it loses at once what it has too much (`Update Movement Speed` in `AB_M_BOT`).
     fn hurry(&mut self) {
         let own = &self.role.bot.character.movement;
-        let whole = own.speed * self.acts.speed(self.stance.speed());
+        let usual = own.speed + self.stance.own_speed();
+        let whole = usual * self.acts.speed(self.stance.speed());
         let wings = self.wings.as_ref();
-        self.movement.speed = wings.map_or(whole, |wings| wings.level(whole));
+        let speed = wings.map_or(whole, |wings| wings.level(whole));
+        let speed = speed.max(0.0);
+        let is_new = speed != mem::replace(&mut self.movement.speed, speed);
+        if is_new && wings.is_some_and(Wings::normalizes) {
+            self.run.limit(speed);
+        }
         self.movement.acceleration = own.acceleration * self.stance.acceleration();
     }
 
@@ -883,25 +2112,61 @@ impl<'a, R: Rule> Actor<'a, R> {
                 .step(Place::First, how, now, &mut self.chances.height);
         }
         let [up, down] = lifts.map(|key| key.is_some());
-        let held = [up && climb.key.is_down, down && self.stoop.is_down];
+        let both_lead_up = self.role.bot.character.movement.crouch.both_lead_up;
+        let is_up = up && climb.key.is_down;
+        let held = [
+            is_up,
+            down && self.stoop.is_down && !(is_up && both_lead_up),
+        ];
         climb.lifts = (up || down).then_some(held);
     }
 
-    /// Lives for a frame, and tells whether it is dead then.
+    /// Lives for a frame of the simulation, and tells whether it is dead then.
     pub fn step(&mut self, now: f64) -> bool {
-        if let Some(path) = self.role.path {
-            self.follow(path, now);
-            return false;
+        let beat = self.run.beat;
+        let count = (PHYSICS.clock.frame / beat).round() as usize;
+        (0..count).any(|part| self.live(now + part as f64 * beat))
+    }
+
+    /// Returns the length of a frame of its game in seconds.
+    pub fn beat(&self) -> f64 {
+        self.run.beat
+    }
+
+    /// Lives for a frame of its game, and tells whether it is dead then.
+    fn live(&mut self, now: f64) -> bool {
+        self.change_ahead(now);
+        let is_dead = self.live_until_moved(&[], now);
+        self.touch(now);
+        self.live_on(now, [[false; OTHERS]; 2]);
+        let end = now + self.run.beat;
+        self.end_delays(end);
+        self.end_delayed();
+        self.run_timers(end);
+        self.end_frame(end);
+        is_dead
+    }
+
+    /// Lives for a frame of its game until the end of its movement, and tells whether it is dead then. Things that carry it stop at the bodies of some
+    /// others.
+    pub(crate) fn live_until_moved(&mut self, others: &[Capsule], now: f64) -> bool {
+        if let Some(is_dead) = self.go_along(now) {
+            return is_dead;
         }
-        if let Some(approach) = &self.role.bot.approach {
-            return self.approach(approach, now);
+        self.run.wake(&self.movement);
+        let middle = self.run.middle();
+        if let Some(feet) = &mut self.run.feet {
+            feet.begin_frame(middle);
+        } else if let Some(speed) = self.run.pending.take() {
+            self.run.throw(speed);
         }
         self.run.look();
+        let axes = self.axes();
         if let Some(perch) = &mut self.perch {
             let Run {
                 traveler, reach, ..
             } = self.run;
-            perch.look(traveler, self.run.middle(), reach);
+            perch.look(traveler, (self.run.middle(), axes), reach);
         }
         let is_mortal = self.role.bot.character.health > 0.0;
         let is_dead = self.run.suffer(now, &mut self.fate) && is_mortal;
@@ -913,44 +2178,120 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.cross(now);
         self.turn(now);
         self.listen(now, self.run.climb.stands);
-        self.climb(now);
-        self.answer(now);
-        self.go(now);
-        self.act(now);
-        self.resize(now + PHYSICS.clock.frame);
-        self.frame += 1;
+        if self.run.feet.is_some() {
+            self.march(others, now);
+        } else {
+            self.carrier = self.run.ride(others);
+            self.go_ticks(now);
+        }
+        self.run.rest();
+        self.settled = Some(self.run.speed());
         is_dead
     }
 
-    /// Does what it is time for until the end of a frame, and lets its target fly meanwhile. The game moves the body before that,
-    /// so all this only changes how the body moves in the next frame.
-    fn act(&mut self, now: f64) {
-        let has_rules = self.wings.is_some() || self.legs.is_some() || self.bursts.is_some();
-        if self.acts.is_empty() && self.manner.hops.is_none() && !has_rules {
+    /// Moves for a frame if it follows a path or comes to the player, and tells whether it is dead then.
+    fn go_along(&mut self, now: f64) -> Option<bool> {
+        let from = self.run.middle();
+        let is_dead = if let Some(path) = self.role.path {
+            self.follow(path, now);
+            false
+        } else {
+            self.approach(self.role.bot.approach.as_ref()?, now)
+        };
+        self.run.ways.clear();
+        self.run.note(from);
+        Some(is_dead)
+    }
+
+    /// Lives on in a frame of its game after its movement, and after what the things have done that it touched on that, until the timers of the frame.
+    pub(crate) fn live_on(&mut self, now: f64, others: [[bool; OTHERS]; 2]) {
+        self.has_acted = self.role.path.is_none() && self.role.bot.approach.is_none();
+        if self.has_acted {
+            self.act(now, others);
+        } else {
+            self.pass_delays(others);
+        }
+    }
+
+    /// Moves in its own frames that are over in one of its game.
+    fn go_ticks(&mut self, now: f64) {
+        for _ in 0..self.run.begin_ticks() {
+            let from = self.run.middle();
+            self.run.begin_tick();
+            self.climb(now);
+            self.bow(now);
+            self.answer(now);
+            self.go(now);
+            self.run.note(from);
+        }
+        self.run.end_ticks();
+    }
+
+    /// Does what it does in its own step of a frame, after its movement: its target flies, it looks around, and its delays end. The game moves the body before that,
+    /// so all this only changes how the body moves in the next frame. Others tell which of their delays wait and are over.
+    fn act(&mut self, now: f64, others: [[bool; OTHERS]; 2]) {
+        let end = now + self.run.beat;
+        if !self.decides() {
+            self.tick(now);
+            return self.pass_delays(others);
+        }
+        let frame = glide::frame() * self.haste();
+        if self.run.feet.is_none() {
+            self.stood = self.run.climb.stands;
+            self.grow(frame);
+        }
+        self.goal.begin_frame(self.run.beat);
+        self.squat(frame);
+        let front = self.front();
+        self.glide.begin_frame();
+        if let Some(wings) = &mut self.wings {
+            wings.begin_frame();
+        }
+        self.flap(end);
+        self.look_upright(end);
+        self.walk(self.middle(), end);
+        self.tick(now);
+        self.pass_delays(others);
+        self.burst(Moment::Frame, front, end);
+    }
+
+    /// Lets its path follower and its behavior tree go on after its delays.
+    pub(crate) fn end_delayed(&mut self) {
+        if self.has_acted && self.decides() {
+            self.follow_goal();
+            self.look_out();
+            self.goal.end_frame();
+        }
+    }
+
+    /// Tells whether it decides anything by the rules of its game.
+    fn decides(&self) -> bool {
+        let has_rules = self.manner.gait.is_some()
+            || self.wings.is_some()
+            || self.legs.is_some()
+            || self.bursts.is_some()
+            || self.tries.is_some()
+            || self.manner.growth.is_some();
+        has_rules || !self.acts.is_empty() || self.acts.is_slowed() || self.manner.hops.is_some()
+    }
+
+    /// Does what it still does in a frame after all timers, until the end of that at a moment. What they have switched on runs in the same frame.
+    pub(crate) fn end_frame(&mut self, now: f64) {
+        if !mem::take(&mut self.has_acted) {
             return;
         }
-        let [body, middle] = [self.run.middle(), self.middle()];
-        for step in 1..=SIMULATION.zones_glide.steps {
-            let since = step as f64 * glide::frame();
-            let now = now + since;
-            if let (Some(glider), Some(perch)) = (&self.manner.glider, &mut self.perch) {
-                let dice = &mut self.chances.acts;
-                let room = perch.room(body);
-                perch.raised += self.glide.step(glider, room, self.movement.speed, dice);
-            }
-            self.fly(now);
-            let (front, stands) = (self.front(), self.run.climb.stands);
-            self.walk(middle, now, since);
-            self.burst(Moment::Frame, front, now);
-            self.turn_away(now);
-            self.burst(Moment::Timers, front, now);
-            self.hop(now);
-            self.finish_acts(now, stands);
+        if self.decides() {
+            self.flap(now);
+            self.end_squat(glide::frame() * self.haste());
+            self.finish_acts(now, self.stood);
             if self.legs.is_some() && self.frame > 0 {
-                self.listen(now, stands);
+                self.listen(now, self.stood);
             }
+            self.warm();
+            self.is_adrift = self.blink.is_some();
         }
-        self.is_adrift = self.blink.is_some();
+        self.fit(now);
+        self.frame += 1;
     }
 
     /// Jumps if it is time for that.
@@ -958,13 +2299,18 @@ impl<'a, R: Rule> Actor<'a, R> {
         let Some(hops) = &self.manner.hops else {
             return;
         };
-        let above = self.run.above();
-        let climb = &mut self.run.climb;
+        let above = self.headroom();
         let dice = &mut self.chances.height;
-        if self.hopper.step(hops, climb.stands, above, now, dice) {
-            climb.speed = hops.speed;
-            climb.stands = false;
+        let (hops, count) = (*hops, self.run.spring.count);
+        if self
+            .hopper
+            .wants(&hops, (count, self.stood), above, now, dice)
+        {
+            self.run.press(hops.speed);
             self.acts.hear(Cue::Jump, now);
+            self.finish_acts(now, self.stood);
+            self.hopper
+                .jump(&hops, count, [now, self.run.beat], &mut self.chances.height);
         }
     }
 
@@ -972,13 +2318,23 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// faces where it did before.
     fn burst(&mut self, moment: Moment, front: [[f64; 2]; 2], now: f64) {
         let [aside, along, _] = self.leads(now);
+        let [ahead, right] = self.goal.ways;
+        let ways = if self.manner.gait.is_some() {
+            [right, ahead]
+        } else {
+            [-aside, along]
+        };
         let sense = Sense {
-            ways: [-aside, along].map(|way| if way == 0.0 { 0.0 } else { way.signum() }),
+            ways: ways.map(|way| if way == 0.0 { 0.0 } else { way.signum() }),
             close: self.legs.as_ref().map_or([false; 4], Legs::close),
         };
         let Some(bursts) = &mut self.bursts else {
             return;
         };
+        let front = self
+            .faced
+            .filter(|_| matches!(moment, Moment::Frame))
+            .unwrap_or(front);
         let speed = bursts.jump;
         let burst = bursts.step(moment, sense, now, &mut self.chances.bursts);
         if let Some(part) = burst.part {
@@ -987,18 +2343,18 @@ impl<'a, R: Rule> Actor<'a, R> {
         if burst.arrives {
             self.blink = None;
             self.acts.hear(Cue::Dash, now);
-            self.finish_acts(now, self.run.climb.stands);
+            self.finish_acts(now, self.stood);
         }
         if let (Some(ways), Some(legs)) = (burst.steer, &mut self.legs) {
-            legs.steer(ways, now, &mut self.chances.walk);
+            legs.aim(ways);
+            self.do_steps(Part::Steer, now);
+            self.choose_goal(now);
         }
         if let Some(aim) = burst.aim {
             self.aim(aim, front, now);
         }
-        let most = self.manner.hops.map_or(1, |hops| hops.most);
-        if burst.jumps && self.hopper.leap(most, self.run.climb.stands) {
-            self.run.climb.speed = speed;
-            self.run.climb.stands = false;
+        if burst.jumps {
+            self.run.press(speed);
         }
         if let Some(leap) = burst.leap {
             self.leap(leap, front, now);
@@ -1007,16 +2363,34 @@ impl<'a, R: Rule> Actor<'a, R> {
 
     /// Begins a blink, which ends before anything that its body meets.
     fn aim(&mut self, aim: Aim, [front, right]: [[f64; 2]; 2], now: f64) {
-        let [start, target] = [self.run.middle(), self.middle()];
+        let ([start, target], guest, up) =
+            ([self.run.middle(), self.middle()], self.guest(), self.up());
+        let marks = self.marks();
         let Some(bursts) = &mut self.bursts else {
             return;
         };
+        bursts.measure(&marks);
         let [aside, along] = aim.level;
-        let mut way = aim.turned(moved(front.map(|part| part * along), right, aside));
+        let way = self.run.lean.ahead(front) * along + Point::new(right[0], right[1], 0.0) * aside;
+        let mut way = aim.turned(way);
         let obstacles = self.run.traveler.obstacles;
         let dice = &mut self.chances.bursts;
-        way.z = bursts.turn(way.z, target, obstacles, dice);
-        let part = obstacles.free_part(&capsule(&self.role.bot.character, start), way);
+        way.z = bursts.turn(way.z, (target, up), (obstacles, guest), dice);
+        let usual = || capsule(&self.role.bot.character, start);
+        let body = self
+            .run
+            .feet
+            .as_ref()
+            .map_or_else(usual, |feet| feet.capsule(start).stood_up());
+        let far = way.length();
+        let ways = self.targets.iter().map(|target| target.stops(&body, way));
+        let nearest = ways.flatten().fold(f64::INFINITY, f64::min);
+        let part = obstacles.free_part(&body, way);
+        let part = if nearest < far {
+            part.min(nearest / far)
+        } else {
+            part
+        };
         if let Some(reach) = bursts.blink(part, way.length(), now, dice) {
             self.blink = Some([start, start + way.unit() * reach]);
         }
@@ -1036,12 +2410,18 @@ impl<'a, R: Rule> Actor<'a, R> {
     }
 
     /// Gets the speed of a leap instead of its own: to the right, ahead and up. A push by one of its acts at the same moment takes
-    /// the place of the leap.
+    /// the place of the leap. A leap waits for a delay (`AB_M_BOT` 62624), and these end before all timers of a frame (0x142d604c9).
     fn leap(&mut self, [aside, along, up]: [f64; 3], [front, right]: [[f64; 2]; 2], now: f64) {
+        let along = along * self.run.lean.level();
         let level = moved(front.map(|part| part * along), right, aside);
+        if self.run.feet.is_some() {
+            self.run.send(Point::new(level[0], level[1], up));
+            self.acts.hear(Cue::Leap, now);
+            return self.finish_acts(now, self.stood);
+        }
         self.thrown = Some((level, up));
         self.acts.hear(Cue::Leap, now);
-        self.finish_acts(now, self.run.climb.stands);
+        self.finish_acts(now, self.stood);
         if let Some((level, up)) = self.thrown.take() {
             self.perform(Done::Push(up), now);
             self.run.body.speed = level;
@@ -1049,10 +2429,47 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
     }
 
+    /// Returns how much room there is above it. Its game can measure that from the top of its head or of its target instead of its body
+    /// (`Check Ceiling Clearance` in `AB_M_BOT`).
+    fn headroom(&self) -> f64 {
+        if let Some([_, up]) = self.axes() {
+            return self.room_along(up);
+        }
+        let above = self.run.above();
+        if self.manner.gait.is_none() {
+            return above;
+        }
+        let raised = self.middle().z - self.run.middle().z;
+        let top = self.marks().ends[1];
+        (above - raised - (top - self.run.half()))
+            .min(self.guest_way(top, Point::new(0.0, 0.0, 1.0)))
+            .max(0.0)
+    }
+
+    /// Returns the same for one that leans in a direction, along which its game looks (`Check Ceiling Clearance` 341).
+    fn room_along(&self, up: Point) -> f64 {
+        let traveler = self.run.traveler;
+        let top = self.middle() + up * self.marks().ends[1];
+        traveler
+            .obstacles
+            .way(top, up)
+            .unwrap_or(SIMULATION.zones.endless)
+    }
+
+    /// Does what the timer of one of its acts wants, and then what that has led to.
+    fn ring_act(&mut self, number: usize, now: f64) {
+        if let Some(done) = self.acts.ring(number, now, self.stood, self.headroom()) {
+            self.fall_by_act(now);
+            self.perform(done, now);
+        }
+        self.finish_acts(now, self.stood);
+    }
+
     /// Does what it is time for at a moment at which it stands or not. It only notices then that it lands again, so each of its
     /// acts answers each time that it lands.
     fn finish_acts(&mut self, now: f64, stands: bool) {
-        while let Some(done) = self.acts.next(now, stands, self.run.above()) {
+        while let Some(done) = self.acts.next(now, stands, self.headroom()) {
+            self.fall_by_act(now);
             self.perform(done, now);
         }
         self.land_again();
@@ -1083,7 +2500,8 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
         let cues = [Cue::Aside, Cue::Along, Cue::Upright];
         for ((cue, way), last) in cues.into_iter().zip(self.leads(now)).zip(self.ways) {
-            if way != last && self.frame > 0 {
+            let is_told = cue != Cue::Upright && self.manner.gait.is_some();
+            if way != last && self.frame > 0 && !is_told {
                 self.acts.hear(cue, now);
             }
         }
@@ -1109,11 +2527,16 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Does something that one of its acts wants.
     fn perform(&mut self, done: Done, now: f64) {
         if matches!(done, Done::Push(_)) {
-            (self.thrown, self.lands) = (None, None);
+            (self.thrown, self.lands, self.run.pending) = (None, None, None);
         }
+        let walks = self.run.climb.stands;
         let climb = &mut self.run.climb;
         match done {
-            Done::Push(speed) if speed > 0.0 || !climb.stands => {
+            Done::Push(speed) if self.run.feet.is_some() => {
+                let Point { x, y, .. } = self.run.speed();
+                self.run.send(Point::new(x, y, speed));
+            }
+            Done::Push(speed) if speed > 0.0 || !walks => {
                 climb.speed = speed;
                 climb.stands = false;
             }
@@ -1122,7 +2545,10 @@ impl<'a, R: Rule> Actor<'a, R> {
                 if let Some(wings) = &mut self.wings {
                     if wings.send(way, now, &mut self.chances.flight) {
                         self.acts.hear(Cue::Upright, now);
+                        let rest = wings.hold();
+                        wings.answer(rest, now, &mut self.chances.flight);
                     }
+                    self.cool(now);
                 } else if let Some(glider) = &self.manner.glider {
                     let speed = self.movement.speed;
                     self.glide.begin(glider, way, speed);
@@ -1131,7 +2557,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             Done::Turn(axis) => {
                 if let Some(legs) = &mut self.legs {
                     legs.switch(axis, now, &mut self.chances.walk);
-                    self.tread();
+                    self.cool_and_tread(now);
                 } else {
                     self.turned[axis as usize] = Some(now);
                 }
@@ -1198,7 +2624,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         if let Some(leg) = leg {
             let middle = self.middle();
             let way = self.player - middle;
-            self.put(middle + way.unit() * (leg.speed * PHYSICS.clock.frame));
+            self.put(middle + way.unit() * (leg.speed * self.run.beat));
         }
         leg.is_none()
     }
@@ -1222,20 +2648,41 @@ impl<'a, R: Rule> Actor<'a, R> {
         end_time(&mut run.ahead, at_ends, before, &mut chances.ahead);
     }
 
-    /// Takes another pattern when it is time for that.
+    /// Takes another pattern when it is time for that. In Aimbeast, the time for the next one counts from the end of the frame (0x143079612).
     fn choose(&mut self, now: f64) {
-        if now < self.run.until {
+        let is_walking = self.manner.gait.is_some();
+        let soon = if is_walking {
+            PHYSICS.heights.soon
+        } else {
+            0.0
+        };
+        if now + soon < self.run.until {
             return;
         }
-        let since = self.run.until.max(now - PHYSICS.clock.frame);
+        let since = if is_walking {
+            now
+        } else {
+            self.run.until.max(now - self.run.beat)
+        };
         self.finish(since);
         let Self { run, chances, .. } = self;
         let traveler = &self.role.traveler;
         let last = self.turn;
-        self.turn = self.role.next(last, &mut run.came, &mut chances.patterns);
+        let gait = self.manner.gait.as_ref();
+        self.turn = match gait.map(|gait| &gait.profiles) {
+            Some(profiles) => profiles.next(last, &mut self.found, &mut chances.patterns),
+            None => self.role.next(last, &mut run.came, &mut chances.patterns),
+        };
         run.pattern = traveler.patterns.get(self.turn).map(|it| &it.value);
         let pattern = run.pattern;
         run.until = traveler.pattern_end(since, pattern, &mut chances.patterns);
+        swap_again(
+            self.manner.gait.as_deref(),
+            self.is_again,
+            run,
+            since,
+            &mut chances.patterns,
+        );
         let draws = pattern.map_or([None; 2], |it| it.draws);
         run.sides
             .change(pattern.and_then(|it| it.sideways), draws[0]);
@@ -1285,17 +2732,34 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.prepare(since);
     }
 
-    /// Takes the directions of its recorded movement, if it repeats some.
+    /// Takes the directions of its recorded movement, if it repeats some of another game, or the first ones of a recording of Aimbeast. It only knows now which
+    /// keys the player holds.
     fn replay(&mut self, now: f64) {
+        if self.frame == 0 {
+            self.record();
+        }
         let run = &mut self.run;
-        if let Some(tape) = &mut run.tape {
+        if let Some(tape) = run.tape.as_mut().filter(|_| self.take.is_none()) {
             let both = [&mut run.sides, &mut run.ahead];
             tape.steer(now, both, &mut self.chances.sides);
         }
     }
 
-    /// Returns its directions ahead and to the right.
+    /// Returns its directions ahead and to the right. A bot of Aimbeast has only turned before its last movement (its controller turns
+    /// it at the begin of a frame, and AB_M_BOT `ReceiveTick` comes after the movement).
     fn front(&self) -> [[f64; 2]; 2] {
+        self.faced.unwrap_or_else(|| self.facing())
+    }
+
+    /// Returns its directions ahead and to the right if it turned now. If the player is gone, its controller has no goal and leaves it as it is
+    /// (0x14337df40), which is at first as it appeared.
+    fn facing(&self) -> [[f64; 2]; 2] {
+        if let Some(gait) = &self.manner.gait {
+            return self.gazing(&gait.markers);
+        }
+        if self.is_alone {
+            return self.faced.unwrap_or_else(|| facing(self.run.area.rotation));
+        }
         let player = [self.player.x, self.player.y];
         let place = self.run.body.place;
         self.run.view.unwrap_or_else(|| directions(player, place))
@@ -1315,7 +2779,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         } = &self.run;
         let is_stopped =
             pattern.is_some_and(|it| it.slope.is_some()) && climb.is_stopped(*heights, now);
-        let before = now - PHYSICS.clock.frame;
+        let before = now - self.run.beat;
         let away = leads_away(body, [sides, ahead], front, before);
         let away = if is_stopped { Some(-1.0) } else { away };
         self.manner.turns[0].feel(away, now - body.ago, &mut self.chances.sides);
@@ -1327,6 +2791,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             return;
         }
         let front = self.front();
+        let radius = self.hitbox().radius;
         let Run {
             sides,
             ahead,
@@ -1342,7 +2807,9 @@ impl<'a, R: Rule> Actor<'a, R> {
         let is_upright = slope.is_some() && sides.swing.is_none() && ahead.swing.is_none();
         end_time(sides, at_sides, now, &mut chances.sides);
         end_time(ahead, at_ends, now, &mut chances.ahead);
-        let speed = body.speed[0].hypot(body.speed[1]).hypot(climb.speed);
+        let speed = body.speed[0]
+            .hypotenuse(body.speed[1])
+            .hypotenuse(climb.speed);
         let seen = self.perch.as_ref().map_or(&*near, |perch| &perch.near);
         let seen = seen.all();
         let view = |own: &Own, right| View {
@@ -1353,7 +2820,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             pace: self.stance.speed(),
             body,
             right,
-            radius: self.role.bot.character.hitbox.radius,
+            radius,
             near: seen,
         };
         if sides.swing.is_some() {
@@ -1392,15 +2859,16 @@ impl<'a, R: Rule> Actor<'a, R> {
             self.acts.hear(Cue::Jump, now);
         }
         if climb.stands && !stands && self.frame > 0 {
-            self.land(now, now + PHYSICS.clock.frame);
+            self.land(now, now + self.run.frame);
         }
     }
 
     /// Notices at a moment that it has landed, from when on it waits for its next jump.
     fn land(&mut self, now: f64, since: f64) {
-        self.acts.hear(Cue::Land, now);
         let hops = self.manner.hops.as_ref();
-        self.hopper.land(hops, since, &mut self.chances.height);
+        self.hopper
+            .land(hops, self.run.spring.count, since, &mut self.chances.height);
+        self.acts.hear(Cue::Land, now);
     }
 
     /// Moves up or down. A dash that only sets its place keeps its height, but its speed goes on changing
@@ -1408,12 +2876,9 @@ impl<'a, R: Rule> Actor<'a, R> {
     fn rise(&mut self, now: f64) {
         self.boost(now);
         if !self.role.pushers.is_empty() && self.frame.is_multiple_of(SIMULATION.zones_actor.push) {
-            let radius = self.role.bot.character.hitbox.radius;
+            let radius = self.hitbox().radius;
             let place = self.middle();
             self.push = self.role.pushers.push(place, radius, R::IS_PUSHED);
-        }
-        if self.wings.is_some() {
-            return self.run.drift();
         }
         match self.rush {
             Some(Rush {
@@ -1436,6 +2901,14 @@ impl<'a, R: Rule> Actor<'a, R> {
 
     /// Moves up or down by its own speed and its gravity.
     fn fall(&mut self, now: f64) {
+        if self.soars() {
+            let stood = self.run.climb.stands;
+            self.run.climb.bow(&self.movement, stood);
+            if self.rush.is_some() {
+                self.run.drift();
+            }
+            return;
+        }
         match (self.manner.height, self.movement.flight) {
             (Height::Kept, flight) if flight.is_some() || self.is_pushed() => {
                 return self.run.drift();
@@ -1444,17 +2917,12 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
         let keys = self.run.pattern.and_then(|it| it.jumps);
         let mut jumps = keys.filter(|_| self.manner.hops.is_none());
-        if let Height::Lifted(jet) = self.manner.height
-            && self.run.pattern.is_some()
-        {
-            self.burn(&jet, now);
-            jumps = jumps.filter(|_| jet.jump.is_none());
-        } else if self.sleeps {
+        if self.sleeps {
             self.doze(jumps.take(), now);
         }
         let run = &mut self.run;
         let lift = (!self.role.pushers.is_empty()).then_some(self.push.z);
-        let fall = run.climb.speed - self.movement.gravity * PHYSICS.clock.frame;
+        let fall = run.climb.speed - self.movement.gravity * run.frame;
         run.climb.step(
             &self.movement,
             jumps,
@@ -1464,6 +2932,25 @@ impl<'a, R: Rule> Actor<'a, R> {
             &mut self.chances.height,
         );
         run.slip(fall);
+    }
+
+    /// Tells whether it flies with one speed for all directions together.
+    fn soars(&self) -> bool {
+        self.movement
+            .flight
+            .is_some_and(|flight| flight.whole.is_some())
+    }
+
+    /// Returns the directions ahead, to the right and up of its view, which leads from its eyes to those of the player. Without a player, it is level
+    /// (0x14337e1e4 to 0x14337e221).
+    fn sight(&self) -> [[f64; 3]; 3] {
+        let alone = self.is_alone.then(|| self.front());
+        if let Some([ahead, _]) = self.run.view.or(alone) {
+            return sight([ahead[0], ahead[1], 0.0]);
+        }
+        let eyes = self.role.player_eyes - self.role.bot.character.eye_height;
+        let way = self.player - self.run.middle();
+        sight([way.x, way.y, way.z + eyes])
     }
 
     /// Tells whether nothing but its own acts moves it up or down.
@@ -1480,18 +2967,6 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
         key.is_down = false;
         self.run.climb.lifts = Some([false; 2]);
-    }
-
-    /// Lets its jetpack change its speed.
-    fn burn(&mut self, jet: &Jet, now: f64) {
-        let Run { climb, heights, .. } = &mut self.run;
-        let dice = &mut self.chances.height;
-        let burner = self
-            .burner
-            .get_or_insert_with(|| Burner::new(jet, now, dice));
-        let room = [climb.height - heights[0], heights[1] - climb.height];
-        let speed = burner.step(jet, room, climb.speed, now, dice);
-        climb.lift(&self.movement, speed);
     }
 
     /// Pushes itself up when it is time for that.
@@ -1516,8 +2991,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         let is_lucky = boost
             .beat
             .is_none_or(|chance| self.chances.moves.roll() < chance);
-        self.boosts.next =
-            now + draw(boost.pause, &mut self.chances.moves).max(PHYSICS.clock.frame);
+        self.boosts.next = now + draw(boost.pause, &mut self.chances.moves).max(run.beat);
         if is_ready && is_lucky {
             let own = if run.climb.stands {
                 0.0
@@ -1532,33 +3006,6 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
     }
 
-    /// Lets its target fly for a frame of the game by the rules of that. Nothing solid holds it back.
-    fn fly(&mut self, now: f64) {
-        let (Some(wings), Some(perch)) = (&mut self.wings, &mut self.perch) else {
-            return;
-        };
-        let middle = perch.middle(self.run.middle());
-        wings.look(self.run.traveler.obstacles, middle);
-        let flown = wings.step(middle.z, self.acts.lift, now, &mut self.chances.flight);
-        perch.raised += flown.height - middle.z;
-        self.level();
-        if flown.has_turned {
-            self.acts.hear(Cue::Upright, now);
-        }
-    }
-
-    /// Takes the speed that its flight leaves it, and loses at once what it has too much.
-    fn level(&mut self) {
-        let last = self.movement.speed;
-        self.hurry();
-        let most = self.movement.speed;
-        let speed = &mut self.run.body.speed;
-        let length = speed[0].hypot(speed[1]);
-        if most != last && length > most {
-            *speed = speed.map(|part| part * most / length);
-        }
-    }
-
     /// Returns the direction of a dash or a push.
     fn heading(&self, heading: Heading, [front, right]: [[f64; 2]; 2], now: f64) -> [f64; 2] {
         let opposite = |way: [f64; 2]| way.map(|part| -part);
@@ -1566,7 +3013,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             Heading::Moving => {
                 let [ahead, aside] = self.keys(now);
                 let way = moved(front.map(|part| part * ahead), right, aside);
-                let length = way[0].hypot(way[1]);
+                let length = way[0].hypotenuse(way[1]);
                 if length > 0.0 {
                     way.map(|part| part / length)
                 } else {
@@ -1580,14 +3027,9 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
     }
 
-    /// Returns how far it is from the one to whom it keeps its distance, and that distance, if it keeps any now.
+    /// Returns how far it is from the player, and the distance that it keeps, if it keeps any now.
     fn kept(&self) -> Option<(f64, Range)> {
-        let pattern = self.run.pattern?;
-        if !self.is_lost {
-            return Some((self.away(), pattern.distance?));
-        }
-        let far = (self.mate? - self.run.middle()).length();
-        Some((far, pattern.mate_distance?))
+        Some((self.away(), self.run.pattern?.distance?))
     }
 
     /// Returns where its keys lead: ahead and to the right.
@@ -1595,6 +3037,11 @@ impl<'a, R: Rule> Actor<'a, R> {
         if now < self.stops.until || self.is_adrift || self.sleeps {
             return [0.0; 2];
         }
+        self.wishes(now)
+    }
+
+    /// Returns where it wants to go by its pattern and its distance: ahead and to the right.
+    fn wishes(&self, now: f64) -> [f64; 2] {
         let run = &self.run;
         let keeps = self.crossing.is_none() && self.legs.is_none();
         let ahead = match self.kept().filter(|_| keeps) {
@@ -1605,25 +3052,52 @@ impl<'a, R: Rule> Actor<'a, R> {
         [ahead, -run.sides.way(now)]
     }
 
+    /// Returns its keys with the directions ahead and to the right in which they lead. One that walks to a place goes straight there,
+    /// and has no keys where that is (`MoveToWithTime` of the game).
+    fn steer(&self, now: f64) -> ([f64; 2], [[f64; 2]; 2]) {
+        let front = self.facing();
+        if self.manner.gait.is_none() {
+            return (self.keys(now), front);
+        }
+        let rests = now < self.stops.until || self.sleeps;
+        let way = self.goal.input().filter(|_| !rests);
+        way.map_or(([0.0; 2], front), |[x, y]| ([1.0, 0.0], [[x, y], [-y, x]]))
+    }
+
     /// Moves level.
     fn go(&mut self, now: f64) {
         self.stop(now);
         self.dash(now);
-        let (keys, front) = (self.keys(now), self.front());
+        let (keys, front) = self.steer(now);
+        let turns = self.legs.is_some() || self.is_alone;
+        self.faced = turns
+            .then(|| self.facing())
+            .map(|front| self.facing_along(front));
+        let view = self.soars().then(|| self.sight());
+        let radius = self.hitbox().radius;
         let run = &mut self.run;
         let walls = Walls {
             near: run.near.all(),
             others: &self.crowd,
-            radius: self.role.bot.character.hitbox.radius,
+            radius,
             reach: run.reach,
         };
         let body = &mut run.body;
-        if self.rush.is_some() || (self.movement.keeps_direction && !run.climb.stands) {
+        let slides = self.movement.keeps_direction;
+        if self.rush.is_some() || (slides && !run.climb.stands) {
             body.slide(walls);
             return;
         }
         body.push([self.push.x, self.push.y]);
-        body.go(&self.movement, keys, front, run.climb.stands, walls);
+        if let Some(view) = view {
+            let climb = &mut run.climb;
+            climb.speed += self.push.z * run.frame;
+            let up = climb.lead(now, &mut self.chances.height);
+            let keys = ([keys[0], keys[1], up], view);
+            body.soar(&self.movement, climb, keys, (walls, run.heights));
+        } else {
+            body.go(&self.movement, keys, front, &run.climb, walls);
+        }
         if body.touches[0].is_some() {
             self.acts.hear(Cue::Touch, now);
         }
@@ -1636,7 +3110,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         if let Some(freeze) = freeze.filter(|_| now >= self.stops.next) {
             let dice = &mut self.chances.moves;
             self.stops.until = now + draw(freeze.time, dice);
-            self.stops.next = now + draw(freeze.pause, dice).max(PHYSICS.clock.frame);
+            self.stops.next = now + draw(freeze.pause, dice).max(self.run.beat);
         }
     }
 
@@ -1676,6 +3150,17 @@ impl<'a, R: Rule> Actor<'a, R> {
         run.body.speed = run.body.speed.map(|part| part * kept);
         run.climb.speed *= kept;
     }
+}
+
+/// Begins the time after which a bot takes its only pattern anew, if it is the same one again and its game does that.
+fn swap_again(gait: Option<&Gait>, is_again: bool, run: &mut Run, now: f64, dice: &mut Dice) {
+    let again = gait
+        .and_then(|gait| gait.profiles.again)
+        .filter(|_| is_again);
+    let time = again
+        .map(|range| draw(range, dice))
+        .filter(|time| *time > 0.0);
+    run.until = time.map_or(run.until, |time| now + time);
 }
 
 /// Returns where a movement ahead and back leads.

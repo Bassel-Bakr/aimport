@@ -2,10 +2,77 @@
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
+use super::reels::Reel;
 use crate::SIMULATION;
-use physics::PHYSICS;
+use geometry::maths::Maths;
 use physics::heights::dice::Dice;
+use std::f64::consts::FRAC_PI_2;
 use std::mem;
+
+/// How fast a target goes on its way, if it follows one of the curves of the program of its game.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Curve {
+    /// It stays, and is at the end at once after half of the time.
+    Step,
+    /// It follows a curve with a form.
+    Eased(Form, Side),
+}
+
+/// The form of a curve that begins slowly.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Form {
+    /// A part of a wave.
+    Wave,
+    /// A power of the time.
+    Power(f64),
+    /// A power that has the time as its exponent.
+    Growth,
+    /// A part of a circle.
+    Circle,
+}
+
+/// Where a curve is slow.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Side {
+    /// At its start.
+    Start,
+    /// At its end.
+    End,
+    /// At both.
+    Both,
+}
+
+impl Form {
+    /// Returns which part of a way is behind the target after a part of the time, if it begins slowly.
+    fn part(self, time: f64) -> f64 {
+        let [base, power] = SIMULATION.zones_glide.growth;
+        match self {
+            Self::Wave => 1.0 - (time * FRAC_PI_2).cosine(),
+            Self::Power(power) => time.power(power),
+            Self::Growth if time == 0.0 => 0.0,
+            Self::Growth => base.power(power * (time - 1.0)),
+            Self::Circle => 1.0 - (1.0 - time * time).sqrt(),
+        }
+    }
+}
+
+impl Curve {
+    /// Returns which part of a way is behind the target after a part of the time (0x142d32660 in the program of Aimbeast, called by
+    /// `VEase`).
+    pub(crate) fn part(self, time: f64) -> f64 {
+        let Self::Eased(form, side) = self else {
+            let steps = SIMULATION.zones_glide.stairs;
+            return ((steps * time).floor() / (steps - 1.0)).min(1.0);
+        };
+        let end = |time: f64| 1.0 - form.part(1.0 - time);
+        match side {
+            Side::Start => form.part(time),
+            Side::End => end(time),
+            Side::Both if 2.0 * time < 1.0 => form.part(2.0 * time) / 2.0,
+            Side::Both => f64::midpoint(end(2.0 * time - 1.0), 1.0),
+        }
+    }
+}
 
 /// How the target of a bot flies a way up or down.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -16,15 +83,19 @@ pub struct Glider {
     pub shortest: f64,
     /// How fast it is at the start and at the end of a way, as parts of its mean speed.
     pub ends: [f64; 2],
+    /// The curve that it follows instead of that, if it does.
+    pub curve: Option<Curve>,
     /// Whether it ends each way before it begins another one.
     pub is_whole: bool,
     /// How close a floor and a ceiling have to be to turn it around.
     pub ranges: [f64; 2],
+    /// How far it looks for them, as multiples of the sizes of the parts of its body from which it does.
+    pub shares: [f64; 2],
 }
 
-/// Returns the length of a frame of the game, of which there are several in one of the simulation.
+/// Returns the length of a frame of a run.
 pub fn frame() -> f64 {
-    PHYSICS.clock.frame / SIMULATION.zones_glide.steps as f64
+    SIMULATION.play.beat
 }
 
 impl Glider {
@@ -32,6 +103,9 @@ impl Glider {
     fn part(&self, time: f64) -> f64 {
         let [first, last] = self.ends;
         let time = time.min(1.0);
+        if let Some(curve) = self.curve {
+            return curve.part(time);
+        }
         let rest = 1.0 - time;
         time * time * (3.0 - 2.0 * time) + time * rest * (first * rest - last * time)
     }
@@ -42,10 +116,8 @@ impl Glider {
 struct Leg {
     /// How far it goes up, or down if that is negative.
     way: f64,
-    /// How long it takes. It never ends if nothing moves the target.
-    time: f64,
-    /// How long ago it began.
-    past: f64,
+    /// The time line for that, which never ends if nothing moves the target.
+    reel: Reel,
     /// How far the target is on it.
     flown: f64,
 }
@@ -57,11 +129,31 @@ pub struct Glide {
     last: f64,
     /// Its way now.
     leg: Option<Leg>,
+    /// Whether a floor and a ceiling were too close when it last looked for them.
+    is_close: [bool; 2],
+    /// Whether it has already flown in this frame.
+    has_flown: bool,
+    /// Whether an event has let it fly in this life (`EnableFly?`, 1802 and 5785 in `AB_M_BOT`). Its ways go on without that, but move nothing.
+    can_fly: bool,
 }
 
 impl Glide {
+    /// Returns that of a bot whose last way went so far up, maybe in an earlier life (`NextFlyDistance`).
+    pub fn after(last: f64) -> Self {
+        Self {
+            last,
+            ..Self::default()
+        }
+    }
+
+    /// Returns how far its last way went up, or down if that is negative.
+    pub fn last(&self) -> f64 {
+        self.last
+    }
+
     /// Begins a way, unless the target has to end another one first. The bot has a speed.
     pub fn begin(&mut self, glider: &Glider, way: f64, speed: f64) {
+        self.can_fly = true;
         if glider.is_whole && self.leg.is_some() {
             return;
         }
@@ -77,39 +169,54 @@ impl Glide {
 
     /// Begins a way.
     fn start(&mut self, glider: &Glider, way: f64, speed: f64) {
-        let time = way.abs() / glider.speed.unwrap_or(speed);
+        let mut reel = Reel::new(1.0);
+        reel.last(way.abs() / glider.speed.unwrap_or(speed));
+        reel.play_from_start();
         self.last = way;
         self.leg = Some(Leg {
             way,
-            time: if time > 0.0 { time } else { f64::INFINITY },
-            past: 0.0,
+            reel,
             flown: 0.0,
         });
     }
 
-    /// Moves the target for a frame of the game, and returns how far up that is. It knows how far it is from the floor and
-    /// from the ceiling. If one of them is too close, it turns around, and begins a way of another length.
-    pub fn step(
-        &mut self,
-        glider: &Glider,
-        [down, up]: [f64; 2],
-        speed: f64,
-        dice: &mut Dice,
-    ) -> f64 {
-        let is_close = [down < glider.ranges[0], up < glider.ranges[1]];
-        if is_close != [false; 2] {
-            let turns = is_close[usize::from(self.last > 0.0)];
-            let factor = dice.span(SIMULATION.zones_glide.renewed);
-            let way = if turns { -self.last } else { self.last };
-            self.start(glider, way * factor, speed);
+    /// Looks up and then down from the target, which is some way from the floor and from the ceiling. With each of them that is too close, it begins a way of
+    /// another length, and turns around if it flies towards one of them. When it looks up, it only knows from the last frame whether the floor is close
+    /// (`CheckWallDistance` 76240 and `ForceNextFlyMovement` 74334 in `AB_M_BOT`).
+    pub fn look(&mut self, glider: &Glider, room: [f64; 2], speed: f64, dice: &mut Dice) {
+        for side in [1, 0] {
+            self.is_close[side] = room[side] < glider.ranges[side];
+            if self.is_close[side] {
+                let turns = self.is_close[usize::from(self.last > 0.0)];
+                let factor = dice.span(SIMULATION.zones_glide.renewed);
+                let way = if turns { -self.last } else { self.last };
+                self.start(glider, way * factor, speed);
+            }
         }
-        let Some(leg) = &mut self.leg else {
+    }
+
+    /// Begins a frame, in which it has not flown yet.
+    pub fn begin_frame(&mut self) {
+        self.has_flown = false;
+    }
+
+    /// Moves the target for a frame of the game with a length, and returns how far up that is. It does so before its body moves, and in the frame in which a
+    /// way begins at the end of that.
+    pub fn fly(&mut self, glider: &Glider, frame: f64) -> f64 {
+        let Some(leg) = self.leg.as_mut().filter(|_| !self.has_flown) else {
             return 0.0;
         };
-        leg.past += frame();
-        let flown = leg.way * glider.part(leg.past / leg.time);
+        let Some(shown) = leg.reel.step(frame) else {
+            return 0.0;
+        };
+        self.has_flown = true;
+        let flown = if self.can_fly {
+            leg.way * glider.part(shown.share)
+        } else {
+            leg.flown
+        };
         let gain = flown - mem::replace(&mut leg.flown, flown);
-        if leg.past >= leg.time {
+        if shown.ended.is_some() {
             self.leg = None;
         }
         gain

@@ -3,14 +3,17 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use super::acts::Axis;
-use super::glide::frame;
+use super::gait::Leftover;
+use super::lean::Lean;
+use super::marks::see;
 use crate::SIMULATION;
 use contracts::scenario::profiles::Half;
 use geometry::space::Point;
 use logic::{Memory, Program, Rule};
 use physics::heights::dice::Dice;
-use physics::obstacles::Obstacles;
+use physics::obstacles::{Capsule, Obstacles};
 use serde::Deserialize;
+use std::mem;
 
 /// The rules by which bots of a game walk, and the names in them that the simulation uses.
 #[derive(Debug, Deserialize)]
@@ -18,30 +21,53 @@ use serde::Deserialize;
 pub struct Walking {
     /// All rules.
     program: Program,
-    /// What a new bot does.
-    begin: Rule,
-    /// What a bot does that takes another movement profile.
-    change: Rule,
-    /// What a bot does first in each frame, which is to look around.
-    each_frame: Rule,
-    /// What a bot does then, once a blink has moved it.
-    turn: Rule,
+    /// What a new bot does, one after the other. The last one is that it lives: nothing delays its first directions (`Add Movement Dodge Cooldowns` 7963, and
+    /// 5495 and 5544 in `AB_M_BOT`).
+    begin: [Rule; 4],
+    /// What is left of the walk of a bot that becomes one without a movement of its own.
+    stays: Rule,
+    /// What a bot forgets in a new life for which it reads no settings (`Reset Bot Variables` 352 to 1260 in `AB_M_BOT`).
+    reset: Rule,
+    /// What a bot does that takes another movement profile, one after the other.
+    change: [Rule; 3],
+    /// How it looks around, one after the other: to the left, to the right, back and ahead, and what it does with a recorded direction then.
+    looks: [Rule; 5],
+    /// What the bot does some time after something else, before the timers of a frame run.
+    delays: [Rule; DELAYS.len()],
+    /// What the timers of the bot do.
+    timers: [Rule; TIMERS.len()],
     /// What a bot does that an event turns around between the two sides, and between ahead and back.
     switches: [Rule; 2],
-    /// Where the length of a frame is.
-    frame: usize,
     /// Where it says that the bot does not look for anything.
     is_blind: usize,
+    /// Where that is which a bot without a movement of its own takes from its file, in the order of [`Leftover`].
+    leftover: [usize; 5],
+    /// Where the times are at which the ways on both axes end.
+    way_ends: [usize; 2],
+    /// Where it says that the bot ends its way before it takes another direction with another movement profile.
+    finishes: usize,
     /// Where it says that the bot keeps its distance from the player, and does not look for walls ahead and back.
     keeps_distance: usize,
-    /// Where it says how far from its middle the bot begins to look.
-    mark: usize,
+    /// Where it says how far from its middle the bot begins to look: to the sides, and ahead and back.
+    marks: [usize; 2],
+    /// Where it says how far it looks: to the left, to the right, ahead and back.
+    sights: [usize; 4],
+    /// Where it says which multiple of these ways from its middle that is, or 0 if it does not depend on them.
+    share: usize,
     /// Where the way to the player is.
     player: usize,
     /// Where the ways to walls are: to the left, to the right, ahead and back.
     ways: [usize; 4],
-    /// How it takes the direction of a blink.
-    steer: Rule,
+    /// What the bot does with each axis after another one took a new direction.
+    cools: [Rule; 2],
+    /// Where the time is by which this delays it.
+    asked: usize,
+    /// Where the time is by which it delays the others.
+    cooldown: usize,
+    /// How the rules tell that an axis does so.
+    cooled: [usize; 2],
+    /// How it takes the direction of a blink on each axis.
+    steer: [Rule; 2],
     /// Where that direction is: to the right and ahead.
     steered: [usize; 2],
     /// Where it says whether walls are close: to the left, to the right, ahead and back.
@@ -51,6 +77,15 @@ pub struct Walking {
     directions: [usize; 2],
     /// Where the settings of a movement profile are.
     profile: [usize; PROFILE.len()],
+    /// Where that is which a bot knows over all its lives.
+    kept: [usize; KEPT.len()],
+    /// What ends with a life, and what goes on while the bot is dead.
+    lives: [Rule; 2],
+    /// Where that is on which the next direction of each axis depends besides chance, time and walls: its direction, whether that has to change, which tries came first the last
+    /// time, and whether it pauses.
+    chains: [[usize; 5]; 2],
+    /// What the bot does after each pause between two directions, with where it says that there is one and what comes next.
+    pauses: [(Rule, [usize; 2]); 2],
 }
 
 impl TryFrom<Program> for Walking {
@@ -62,16 +97,47 @@ impl TryFrom<Program> for Walking {
         for (setting, name) in profile.iter_mut().zip(PROFILE) {
             *setting = place(name)?;
         }
+        let mut kept = [0; KEPT.len()];
+        for (value, name) in kept.iter_mut().zip(KEPT) {
+            *value = place(name)?;
+        }
         Ok(Self {
-            begin: program.rule("begin")?,
-            change: program.rule("change")?,
-            each_frame: program.rule("frame")?,
-            turn: program.rule("turn")?,
-            switches: [program.rule("switch_sides")?, program.rule("switch_ends")?],
-            frame: place("frame")?,
+            begin: rules(&program, ["begin", "choose_ends", "choose_sides", "live"])?,
+            stays: program.rule("stay")?,
+            reset: program.rule("reset")?,
+            change: rules(&program, ["change", "change_ends", "change_sides"])?,
+            looks: rules(
+                &program,
+                [
+                    "look_left",
+                    "look_right",
+                    "look_behind",
+                    "look_before",
+                    "adjust",
+                ],
+            )?,
+            delays: rules(&program, DELAYS)?,
+            timers: rules(&program, TIMERS)?,
+            switches: rules(&program, ["switch_sides", "switch_ends"])?,
             is_blind: place("is_blind")?,
+            leftover: [
+                place("draws_from_rest")?,
+                place("cools")?,
+                place("cooldown.min")?,
+                place("cooldown.max")?,
+                place("joins")?,
+            ],
+            way_ends: [place("sides.end")?, place("ends.end")?],
+            finishes: place("finishes")?,
             keeps_distance: place("keeps_distance")?,
-            mark: place("mark")?,
+            marks: [place("sides.mark")?, place("ends.mark")?],
+            sights: [
+                place("left.sight")?,
+                place("right.sight")?,
+                place("ahead.sight")?,
+                place("back.sight")?,
+            ],
+            share: place("sight.share")?,
             player: place("player.way")?,
             ways: [
                 place("left.way")?,
@@ -79,7 +145,11 @@ impl TryFrom<Program> for Walking {
                 place("ahead.way")?,
                 place("back.way")?,
             ],
-            steer: program.rule("steer")?,
+            cools: rules(&program, ["cool_sides", "cool_ends"])?,
+            asked: place("cooldown.asked")?,
+            cooldown: place("cooldown")?,
+            cooled: [program.tell("sides_cool")?, program.tell("ends_cool")?],
+            steer: rules(&program, ["steer_sides", "steer_ends"])?,
             steered: [place("steer.sides")?, place("steer.ends")?],
             close: [
                 place("left.is_close")?,
@@ -89,10 +159,100 @@ impl TryFrom<Program> for Walking {
             ],
             directions: [place("sides")?, place("ends")?],
             profile,
+            kept,
+            lives: [program.rule("die")?, program.rule("rest")?],
+            chains: [
+                [
+                    place("sides")?,
+                    place("sides.must_change")?,
+                    place("sides.first_try")?,
+                    place("sides.second_try")?,
+                    place("sides.is_pausing")?,
+                ],
+                [
+                    place("ends")?,
+                    place("ends.must_change")?,
+                    place("ends.first_try")?,
+                    place("ends.first_try")?,
+                    place("ends.is_pausing")?,
+                ],
+            ],
+            pauses: [
+                (
+                    program.rule("sides_pause_is_over")?,
+                    [place("sides.is_pausing")?, place("sides.next")?],
+                ),
+                (
+                    program.rule("ends_pause_is_over")?,
+                    [place("ends.is_pausing")?, place("ends.next")?],
+                ),
+            ],
             program,
         })
     }
 }
+
+/// How many states an axis can be in: three directions, each with four things that are so or not.
+const STATES: usize = 48;
+
+/// Returns the number of the state of an axis, for which a memory says at these places what that depends on.
+fn state(memory: &Memory, [way, others @ ..]: [usize; 5]) -> usize {
+    let way = memory.get(way);
+    let way = usize::from(way >= 0.0) + usize::from(way > 0.0);
+    others.iter().fold(way, |state, place| {
+        2 * state + usize::from(memory.get(*place) != 0.0)
+    })
+}
+
+/// Finds rules by their names.
+pub(super) fn rules<const COUNT: usize>(
+    program: &Program,
+    names: [&str; COUNT],
+) -> Result<[Rule; COUNT], String> {
+    let first = program.rule(names[0])?;
+    let mut all = [first; COUNT];
+    for (rule, name) in all.iter_mut().zip(names) {
+        *rule = program.rule(name)?;
+    }
+    Ok(all)
+}
+
+/// Something that a bot does in several steps, after each of which other axes of its movement may answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Part {
+    /// It takes its first directions.
+    Begin,
+    /// It takes another movement profile.
+    Change,
+    /// It looks around.
+    Look,
+    /// It goes on in the direction of a blink.
+    Steer,
+}
+
+/// The names of what a bot does some time after something else, before the timers of a frame run (`Delay` in `AB_M_BOT`).
+const DELAYS: [&str; 12] = [
+    "turn_from_left",
+    "free_left",
+    "turn_from_right",
+    "free_right",
+    "turn_from_back",
+    "free_back",
+    "turn_from_ahead",
+    "free_ahead",
+    "free_switch_left",
+    "free_switch_right",
+    "free_switch_ahead",
+    "free_switch_back",
+];
+
+/// The names of what its timers do.
+const TIMERS: [&str; 4] = [
+    "sides_time_is_over",
+    "ends_time_is_over",
+    "sides_pause_is_over",
+    "ends_pause_is_over",
+];
 
 /// The names of the settings that a movement profile has.
 pub const PROFILE: [&str; 21] = [
@@ -119,6 +279,18 @@ pub const PROFILE: [&str; 21] = [
     "back.time.max",
 ];
 
+/// The names of what a bot knows over all its lives: how likely its next directions are because of walls, and which try came first
+/// (`Reset Bot Variables` in `AB_M_BOT`).
+const KEPT: [&str; 7] = [
+    "left.factor",
+    "right.factor",
+    "ahead.factor",
+    "back.factor",
+    "sides.first_try",
+    "sides.second_try",
+    "ends.first_try",
+];
+
 impl Walking {
     /// Returns the value that a name in the rules has at first. A name that they do not have is a mistake in their file.
     pub fn value(&self, name: &str) -> f64 {
@@ -135,13 +307,13 @@ impl Walking {
             let place = self.program.place(name);
             memory.set(place.unwrap_or_else(|error| panic!("{error}")), *value);
         }
-        memory.set(self.frame, frame());
         Legs {
             walking: self,
             memory,
             looked: None,
             seen: [SIMULATION.zones.endless; 4],
             has_begun: false,
+            cooled: None,
         }
     }
 }
@@ -149,14 +321,29 @@ impl Walking {
 /// From where a bot looks, and which way is ahead of it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Stand {
-    /// The middle of the part of its body that looks, when its body was last moved.
+    /// The middle of the part of its body that looks.
     pub middle: Point,
-    /// How far away from there it is now.
-    pub moved: [f64; 2],
     /// The directions ahead and to the right.
     pub front: [[f64; 2]; 2],
+    /// How far it looks up or down.
+    pub(crate) lean: Lean,
     /// How far its body is from the player now.
     pub player: f64,
+    /// The body of the player, if that is a wall for it.
+    pub guest: Option<Capsule>,
+}
+
+impl Stand {
+    /// Returns that of a bot that stands upright, looks along the x axis and does not collide with the player, who is so far away.
+    pub fn upright(middle: Point, player: f64) -> Self {
+        Self {
+            middle,
+            front: [[1.0, 0.0], [0.0, 1.0]],
+            lean: Lean::default(),
+            player,
+            guest: None,
+        }
+    }
 }
 
 /// How a bot walks.
@@ -172,31 +359,185 @@ pub struct Legs {
     seen: [f64; 4],
     /// Whether it has taken its first directions.
     has_begun: bool,
+    /// The axis that has just taken a new direction, with the time by which that delays the others.
+    pub cooled: Option<(Axis, f64)>,
 }
 
 impl Legs {
+    /// Takes over what the bot knows from its last life. A pause between two directions goes on, and until it is over the bot takes no
+    /// other direction (`Swap Pause LR Timer Finished` in `AB_M_BOT`, 54738).
+    pub fn keep(&mut self, last: &Self) {
+        for place in &self.walking.kept {
+            self.memory.set(*place, last.memory.get(*place));
+        }
+        for (rule, places) in &self.walking.pauses {
+            for place in places {
+                self.memory.take(&last.memory, *place, *rule);
+            }
+        }
+    }
+
+    /// Returns what is left of its walk if the bot comes back as one without a movement of its own. The timers that have begun since its death each decide once more by the old
+    /// settings, and nothing begins a new time or looks around (`UpdateNextMovementTimeLR` 2655 and `UpdateNextMovementTimeFB` 2999 in `AB_M_BOT`). Only how it
+    /// chooses after a rest, and how one axis delays the other, depends on its new file.
+    pub fn left(&self, leftover: Leftover, now: f64, dice: &mut Dice) -> Self {
+        let mut left = Self {
+            looked: None,
+            has_begun: true,
+            cooled: None,
+            ..self.clone()
+        };
+        left.memory.set(self.walking.is_blind, 1.0);
+        let Leftover {
+            draws_from_rest,
+            cools,
+            cooldown,
+            joins,
+        } = leftover;
+        let is = |value: bool| f64::from(u8::from(value));
+        let values = [
+            is(draws_from_rest),
+            is(cools),
+            cooldown.min,
+            cooldown.max,
+            is(joins),
+        ];
+        for (place, value) in self.walking.leftover.into_iter().zip(values) {
+            left.memory.set(place, value);
+        }
+        left.run(self.walking.stays, now, dice);
+        left
+    }
+
+    /// Returns it for a life that begins without any settings, so that only timers lead it on that have begun since its death (`Load Bot Config` 34 in `AB_M_BOT`).
+    pub fn revived(&self, now: f64, dice: &mut Dice) -> Self {
+        let mut legs = Self {
+            looked: None,
+            has_begun: true,
+            cooled: None,
+            ..self.clone()
+        };
+        legs.run(self.walking.reset, now, dice);
+        legs
+    }
+
+    /// Ends what a death ends (`Disable Bot` 636 in `AB_M_BOT`).
+    pub fn die(&mut self, now: f64, dice: &mut Dice) {
+        self.run(self.walking.lives[0], now, dice);
+    }
+
+    /// Goes on with the timers that have begun since it died.
+    pub fn rest(&mut self, now: f64, dice: &mut Dice) {
+        self.run(self.walking.lives[1], now, dice);
+    }
+
+    /// Returns when it is time for something next.
+    pub fn next(&self) -> f64 {
+        self.memory.next()
+    }
+
+    /// Lets the times begin anew after a time.
+    pub fn pass(&mut self, time: f64) {
+        self.memory.pass(time);
+        for place in self.walking.way_ends {
+            self.memory.set(place, self.memory.get(place) - time);
+        }
+    }
+
     /// Takes the settings of another movement profile.
-    pub fn change(&mut self, other: &Self, now: f64, dice: &mut Dice) {
+    pub fn change(&mut self, other: &Self) {
         for place in &self.walking.profile {
             self.memory.set(*place, other.memory.get(*place));
         }
-        self.run(self.walking.change, now, dice);
     }
 
-    /// Looks around at the end of a frame of the game. A new bot takes its first directions instead.
-    pub fn step(&mut self, stand: Stand, obstacles: &Obstacles, now: f64, dice: &mut Dice) {
-        self.look(stand, obstacles);
-        if self.has_begun {
-            self.run(self.walking.each_frame, now, dice);
-        } else {
-            self.has_begun = true;
-            self.run(self.walking.begin, now, dice);
+    /// Tells whether it ends its way before it takes another direction with another movement profile (`Finish Dodge Before Swap?`).
+    pub fn finishes(&self) -> bool {
+        self.memory.get(self.walking.finishes) != 0.0
+    }
+
+    /// Tells whether it has not taken its first directions yet, and that only once.
+    pub fn begins(&mut self) -> bool {
+        !mem::replace(&mut self.has_begun, true)
+    }
+
+    /// Returns the steps of something that it does. It does not look for anything if its settings say so (`CheckWallDistance`, 76240 in `AB_M_BOT`).
+    pub fn steps(&self, part: Part) -> &'static [Rule] {
+        let is_blind = self.memory.get(self.walking.is_blind) != 0.0;
+        match part {
+            Part::Begin => &self.walking.begin,
+            Part::Change => &self.walking.change,
+            Part::Look if is_blind => &[],
+            Part::Look => &self.walking.looks,
+            Part::Steer => &self.walking.steer,
         }
     }
 
-    /// Turns away from what it saw, and takes the directions that it is time for.
-    pub fn turn(&mut self, now: f64, dice: &mut Dice) {
-        self.run(self.walking.turn, now, dice);
+    /// Tells which of its delays wait.
+    pub(super) fn delayed(&self) -> [bool; DELAYS.len()] {
+        self.memory.delayed(&self.walking.delays)
+    }
+
+    /// Lets a frame pass for its delays, and tells which of them are over. Those that begin while it looks around already lose the frame in which it does so.
+    pub fn count_down(&mut self, frame: f64) -> [bool; DELAYS.len()] {
+        self.memory.count_down(&self.walking.delays, frame)
+    }
+
+    /// Forgets some of its delays, as if they had never begun.
+    pub(super) fn halt(&mut self, which: [bool; DELAYS.len()]) {
+        self.memory.halt(&self.walking.delays, which);
+    }
+
+    /// Does what it has waited for with a delay.
+    pub fn go_on(&mut self, number: usize, now: f64, dice: &mut Dice) {
+        self.run(self.walking.delays[number], now, dice);
+    }
+
+    /// Returns when its timers end.
+    pub fn ends(&self) -> [f64; TIMERS.len()] {
+        self.memory.ends(&self.walking.timers)
+    }
+
+    /// Does what a timer wants that is over.
+    pub fn end_timer(&mut self, number: usize, now: f64, dice: &mut Dice) {
+        self.memory.end(self.walking.timers[number]);
+        self.run(self.walking.timers[number], now, dice);
+    }
+
+    /// Ends the pause after which a timer has let it go on. That counts as one until everything is done that came of its end, unless another one has begun
+    /// (0x142a180e0 and 0x14306d5e0).
+    pub fn end_pause(&mut self, number: usize) {
+        let is_over = self.ends()[number] == f64::INFINITY;
+        for (rule, [is_pausing, _]) in self.walking.pauses {
+            if is_over && rule == self.walking.timers[number] {
+                self.memory.set(is_pausing, 0.0);
+            }
+        }
+    }
+
+    /// Notes which axis has just taken a new direction.
+    fn note(&mut self) {
+        let axes = [Axis::Aside, Axis::Along]
+            .into_iter()
+            .zip(self.walking.cooled);
+        if let Some((axis, _)) = axes
+            .into_iter()
+            .find(|(_, tell)| self.memory.has_told(*tell))
+        {
+            self.cooled = Some((axis, self.memory.get(self.walking.cooldown)));
+        }
+    }
+
+    /// Takes the directions of a recording: to the sides, and ahead or back.
+    pub fn take(&mut self, sides: Option<Half>, ends: Option<Half>) {
+        let way = |half: Option<Half>| match half {
+            Some(Half::There) => 1.0,
+            Some(Half::Back) => -1.0,
+            None => 0.0,
+        };
+        let [aside, along] = self.walking.directions;
+        self.memory.set(aside, -way(sides));
+        self.memory.set(along, way(ends));
     }
 
     /// Turns around because an event wants that.
@@ -204,12 +545,73 @@ impl Legs {
         self.run(self.walking.switches[axis as usize], now, dice);
     }
 
-    /// Takes the direction of a blink: to the right and ahead.
-    pub fn steer(&mut self, ways: [f64; 2], now: f64, dice: &mut Dice) {
+    /// Notes the direction of a blink in which it goes on: to the right and ahead.
+    pub fn aim(&mut self, ways: [f64; 2]) {
         for (place, way) in self.walking.steered.iter().zip(ways) {
             self.memory.set(*place, way);
         }
-        self.run(self.walking.steer, now, dice);
+    }
+
+    /// Delays its next direction on an axis by a time, or takes it at once, if that is soon and its game does so (`Add Movement Dodge Cooldowns`
+    /// in `AB_M_BOT`).
+    pub fn cool(&mut self, axis: Axis, time: f64, now: f64, dice: &mut Dice) {
+        self.memory.set(self.walking.asked, time);
+        self.run(self.walking.cools[axis as usize], now, dice);
+    }
+
+    /// Tells whether a chain of new directions that delay each other at once can end at an axis, now or after more of them, because a delay leads to no new direction there. That
+    /// plays what a delay does with a copy, for the shortest one, and for each draw with the lowest and the highest number. What does not depend on that stays the same in such a
+    /// chain, so each state has to be looked at only once.
+    pub fn can_end(&self, axis: Axis, now: f64) -> bool {
+        let Walking {
+            program,
+            cools,
+            cooled,
+            chains,
+            leftover,
+            asked,
+            ..
+        } = self.walking;
+        let (rule, tell, places) = (
+            cools[axis as usize],
+            cooled[axis as usize],
+            chains[axis as usize],
+        );
+        let mut first = self.memory.clone();
+        let [_, _, one, other, _] = leftover.map(|place| first.get(place));
+        first.set(*asked, one.min(other));
+        let mut seen = [false; STATES];
+        let mut found = [const { None }; STATES];
+        let own = state(&first, places);
+        found[own] = Some(first);
+        while let Some(from) = found.iter_mut().find_map(Option::take) {
+            seen[state(&from, places)] = true;
+            let mut path = 0_u32;
+            loop {
+                let (mut memory, mut count) = (from.clone(), 0);
+                program.run(rule, &mut memory, now, &mut || {
+                    count += 1;
+                    f64::from(path >> (count - 1) & 1)
+                });
+                if !memory.has_told(tell) {
+                    return true;
+                }
+                let mut later = memory.clone();
+                program.run(rule, &mut later, now, &mut || 0.0);
+                if !later.has_told(tell) {
+                    return true;
+                }
+                let next = state(&memory, places);
+                if !seen[next] {
+                    found[next].get_or_insert(memory);
+                }
+                let Some(place) = (0..count).rev().find(|place| path >> place & 1 == 0) else {
+                    break;
+                };
+                path = path & ((1 << place) - 1) | 1 << place;
+            }
+        }
+        false
     }
 
     /// Returns where it goes: to the left or back to the right, and ahead or back.
@@ -229,8 +631,28 @@ impl Legs {
             .map(|place| self.memory.get(place) != 0.0)
     }
 
+    /// Tells its rules how far its sides, and its front and back, are from its middle now.
+    pub fn measure(&mut self, reach: [f64; 2]) {
+        let Walking {
+            marks,
+            sights,
+            share,
+            ..
+        } = self.walking;
+        if marks.map(|place| self.memory.get(place)) == reach {
+            return;
+        }
+        self.looked = None;
+        for (place, size) in marks.iter().zip(reach) {
+            self.memory.set(*place, size);
+        }
+        for (number, place) in sights.iter().enumerate() {
+            see(&mut self.memory, *place, *share, reach[number / 2]);
+        }
+    }
+
     /// Tells its rules how far the player and the walls are.
-    fn look(&mut self, stand: Stand, obstacles: &Obstacles) {
+    pub fn look(&mut self, stand: Stand, obstacles: &Obstacles) {
         let is = |place: usize| self.memory.get(place) != 0.0;
         if is(self.walking.is_blind) {
             return;
@@ -242,26 +664,35 @@ impl Legs {
         };
         self.memory.set(self.walking.player, stand.player);
         let [front, right] = stand.front;
-        let opposite = |way: [f64; 2]| way.map(|part| -part);
-        let directions = [opposite(right), right, front, opposite(front)];
+        let (ahead, right) = (stand.lean.ahead(front), Point::new(right[0], right[1], 0.0));
+        let directions = [right * -1.0, right, ahead, ahead * -1.0];
         let place = (stand.middle, stand.front);
-        if self.looked != Some(place) {
+        if self.looked != Some(place) || obstacles.can_change() {
             self.looked = Some(place);
             self.search(stand.middle, &directions[..count], obstacles);
         }
+        let marks = self.walking.marks.map(|place| self.memory.get(place));
         let ways = self.walking.ways.into_iter().zip(self.seen);
-        for ((place, seen), [x, y]) in ways.zip(directions).take(count) {
-            let nearer = x * stand.moved[0] + y * stand.moved[1];
-            self.memory.set(place, (seen - nearer).max(0.0));
+        for (number, ((place, seen), way)) in ways.zip(directions).take(count).enumerate() {
+            let mark = marks[number / 2];
+            let guest = stand
+                .guest
+                .and_then(|guest| guest.way(stand.middle + way * mark, way));
+            let seen = seen.min(guest.unwrap_or(f64::INFINITY));
+            self.memory.set(place, seen.max(0.0));
         }
     }
 
     /// Looks for walls in some directions.
-    fn search(&mut self, middle: Point, directions: &[[f64; 2]], obstacles: &Obstacles) {
-        let mark = self.memory.get(self.walking.mark);
-        for (seen, [x, y]) in self.seen.iter_mut().zip(directions) {
-            let way = Point::new(*x, *y, 0.0);
-            let start = middle + way * mark;
+    fn search(&mut self, middle: Point, directions: &[Point], obstacles: &Obstacles) {
+        let marks = self.walking.marks.map(|place| self.memory.get(place));
+        for (number, (seen, way)) in self
+            .seen
+            .iter_mut()
+            .zip(directions.iter().copied())
+            .enumerate()
+        {
+            let start = middle + way * marks[number / 2];
             *seen = if obstacles.contains(start) {
                 0.0
             } else {
@@ -272,8 +703,12 @@ impl Legs {
     }
 
     /// Runs a rule.
-    fn run(&mut self, rule: Rule, now: f64, dice: &mut Dice) {
+    pub fn run(&mut self, rule: Rule, now: f64, dice: &mut Dice) {
         let program = &self.walking.program;
         program.run(rule, &mut self.memory, now, &mut || dice.roll());
+        self.note();
     }
 }
+
+#[cfg(test)]
+mod tests;

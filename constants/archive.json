@@ -1,0 +1,38 @@
+{
+  "file": "common/FPSAimTrainer/FPSAimTrainer/Content/Paks/FPSAimTrainer-WindowsNoEditor.pak",
+  "window": 65536,
+  "content": ["FPSAimTrainer/Content/", "Engine/Content/"],
+  "packs": [
+    "/Game/FirstPersonBP/Blueprints/Bodies/Characters/CharacterModelPacks/Default_CharacterModelPack",
+    "/Game/FirstPersonBP/Blueprints/Bodies/Characters/CharacterModelPacks/Anime_CharacterModelPack"
+  ],
+  "brushes": ["/Game/MapCreator/KovaaKMapCreatorBrushMeshTable"],
+  "props": ["/Game/MapCreator/KovaakMapCreatorPropTable", "/Game/MapCreator/DLC/Anime/AnimeMapCreatorPropTable"],
+  "missing": -1.0,
+  "axis": {
+    "ends": [0.0, 100.0],
+    "parts": 4
+  },
+  "tables": {
+    "DefaultSkeletalCharacterModelBP_C": "/Game/Tables/DT_WP_Meso",
+    "AnimeSkeletalCharacterModelBP_C": "/Game/Tables/DT_WP_Anime"
+  },
+  "meshes": {
+    "AK47": "/Game/SourceArt/Weapons/FN_AK47/FN_AK47",
+    "DualPistols": "/Game/SourceArt/Weapons/FN_DualPistols/FN_DualPistols",
+    "Famas": "/Game/SourceArt/Weapons/FN_Famas/FN_Famas",
+    "HeavyShotgun": "/Game/SourceArt/Weapons/FN_HeavyShotgun/FN_HeavyShotgun",
+    "M4": "/Game/SourceArt/Weapons/FN_M4/FN_M4",
+    "Minigun": "/Game/SourceArt/Weapons/FN_Minigun/FN_Minigun",
+    "Pistol": "/Game/SourceArt/Weapons/FN_Pistol/FN_Pistol",
+    "PumpShotgun": "/Game/SourceArt/Weapons/FN_PumpShotgun/FN_PumpShotgun",
+    "SCAR": "/Game/SourceArt/Weapons/FN_SCAR/FN_SCAR",
+    "SixShooter": "/Game/SourceArt/Weapons/FN_SixShooter/FN_SixShooter",
+    "SMG": "/Game/SourceArt/Weapons/FN_SMG/FN_SMG",
+    "BoltActionSniper": "/Game/SourceArt/Weapons/FN_Sniper_BoltAction/FN_Sniper_BoltAction",
+    "HeavySniper": "/Game/SourceArt/Weapons/FN_Sniper_HeavySniper/FN_Sniper_HeavySniper",
+    "HuntingRifle": "/Game/SourceArt/Weapons/FN_Sniper_HuntingRifle/FN_Sniper_HuntingRifle",
+    "TacticalShotgun": "/Game/SourceArt/Weapons/FN_TacticalShotgun/FN_TacticalShotgun"
+  },
+  "bare": "/Game/SourceArt/Weapons/Pistol/Pistol"
+}

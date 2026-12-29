@@ -1,18 +1,22 @@
 {
   "early": 1e-6,
   "inputs": [
-    "frame", "height", "floor.height", "ceiling.height", "lift", "asked",
+    "cools", "cooldown.min", "cooldown.max", "joins", "cooldown.asked",
+    "step", "height", "floor.height", "ceiling.height", "lift", "asked",
     "is_blind", "ignores_surfaces", "alternates", "is_forced", "is_scaled", "normalizes", "flies_fully", "shortest",
     "pauses", "pause.min", "pause.max",
-    "up.weight", "up.time.min", "up.time.max", "up.speed.min", "up.speed.max", "up.speed.varies", "up.speed.by_timer",
+    "up.weight", "up.time.min", "up.time.max", "up.speed.min", "up.speed.max", "up.speed.varies", "up.speed.by_turn", "up.speed.by_timer",
     "up.acceleration", "up.deceleration", "up.mark",
-    "down.weight", "down.time.min", "down.time.max", "down.speed.min", "down.speed.max", "down.speed.varies", "down.speed.by_timer",
+    "down.weight", "down.time.min", "down.time.max", "down.speed.min", "down.speed.max", "down.speed.varies", "down.speed.by_turn", "down.speed.by_timer",
     "down.acceleration", "down.deceleration", "down.mark",
-    "floor.range", "floor.sight", "ceiling.range", "ceiling.sight"
+    "floor.range", "floor.sight", "floor.share", "ceiling.range", "ceiling.sight", "ceiling.share"
   ],
   "values": {
+    "after.turn": 1.0,
+    "after.pause": 2.0,
+    "after.sending": 3.0,
     "endless": 1e30,
-    "frames.before_first_choice": 3.0,
+    "delay.before_first_choice": 0.15,
     "frames.before_looking_again": 3.0,
     "gap.ceiling": 2.0,
     "gap.floor": 2.0,
@@ -21,14 +25,21 @@
     "share.whole": 1000.0
   },
   "state": {
+    "cooldown": 0.0,
+    "time.runs": 0.0,
+    "time.end": 0.0,
     "acceleration": 0.0,
     "aim": 0.0,
+    "asks": 0.0,
     "ceiling.is_close": 0.0,
     "ceiling.limit": 1e30,
     "ceiling.way": 0.0,
     "direction": 0.0,
-    "delay.start": 0.0,
     "drain": 0.0,
+    "finishes": 0.0,
+    "flies": 0.0,
+    "is_dead": 0.0,
+    "renews": 0.0,
     "down.share": 0.0,
     "down.speed": 0.0,
     "first_is_down": 0.0,
@@ -41,47 +52,63 @@
     "is_locked": 0.0,
     "is_sent": 0.0,
     "is_turning": 0.0,
+    "lean": 1.0,
     "next": 0.0,
     "place": 0.0,
     "pull": 0.0,
     "second_is_down": 0.0,
     "sent": 0.0,
     "sent.way": 0.0,
+    "then": 0.0,
     "speed": 0.0,
     "time": 0.0,
     "up.share": 0.0,
     "up.speed": 0.0,
     "way": 0.0
   },
-  "tells": ["turned"],
+  "tells": ["turned", "cooled"],
   "rules": {
-    "begin": [
+    "find_shares": [
       { "if": "up.weight + down.weight > 0", "then": [
         "up.share = up.weight / (up.weight + down.weight)",
         "down.share = down.weight / (up.weight + down.weight)"
-      ] },
+      ] }
+    ],
+    "begin": [
+      "go find_shares",
       "up.speed = up.speed.min",
       "down.speed = down.speed.min",
-      { "wait": "delay.start - now + frames.before_first_choice * frame", "then": "first_choice" }
+      { "delay": "delay.before_first_choice", "then": "first_choice" }
     ],
-    "frame": [
-      "delay.start = now - frame",
-      { "if": "not is_blind", "then": ["go look_up", "go look_down"] },
-      "go move",
-      "delay.start = now",
-      "wake first_choice pause_is_over wait_until_free time_is_over"
+    "die": ["is_dead = true", "time.runs = false", "stop time_is_over", "stop first_choice", "stop pause_is_over", "stop wait_until_free"],
+    "rest": ["wake first_choice pause_is_over wait_until_free time_is_over"],
+    "cool": [
+      { "if": "time.runs and time.end - now <= cooldown.asked", "then": [
+        { "if": "joins", "then": ["go choose"], "else": ["time = time.end - now + cooldown.asked", "go start_timer"] }
+      ] }
+    ],
+    "cool_others": [
+      { "if": "cools and not is_dead", "then": ["cooldown = random(cooldown.min, cooldown.max)", "tell cooled"] }
+    ],
+    "cool_and_finish": ["finishes = true", "go cool_others", { "if": "not cools or is_dead", "then": ["go finish"] }],
+    "finish": [
+      { "if": "finishes", "then": [
+        "finishes = false",
+        { "if": "renews", "then": ["go renew_speed_by_turn"] },
+        "go end_turn"
+      ] }
     ],
 
     "look_up": [
       "ceiling.way = max(ceiling.height - height - up.mark, 0)",
-      "ceiling.limit = either(ceiling.way <= ceiling.sight, ceiling.height - up.mark - gap.ceiling, endless)",
-      "ceiling.is_close = ceiling.way <= ceiling.sight and ceiling.way < ceiling.range",
+      "ceiling.limit = either(ceiling.way <= ceiling.sight * lean, ceiling.height - up.mark - gap.ceiling, endless)",
+      "ceiling.is_close = ceiling.way <= ceiling.sight * lean and ceiling.way < ceiling.range * lean",
       { "if": "ceiling.is_close", "then": ["go surface_is_close"] }
     ],
     "look_down": [
       "floor.way = max(height - down.mark - floor.height, 0)",
-      "floor.limit = either(floor.way <= floor.sight, floor.height + down.mark + gap.floor, -endless)",
-      "floor.is_close = floor.way <= floor.sight and floor.way < floor.range",
+      "floor.limit = either(floor.way <= floor.sight * lean, floor.height + down.mark + gap.floor, -endless)",
+      "floor.is_close = floor.way <= floor.sight * lean and floor.way < floor.range * lean",
       { "if": "floor.is_close", "then": ["go surface_is_close"] }
     ],
     "surface_is_close": [
@@ -92,35 +119,35 @@
     ],
 
     "first_choice": ["go choose"],
-    "time_is_over": ["go choose"],
+    "time_is_over": ["time.runs = false", "go choose"],
     "choose": [
       { "if": "alternates and direction > 0", "then": [
-        { "if": "is_forced or chance(down.share)", "then": ["go want_down"], "else": ["go want_none"] }
+        { "if": "is_forced or weighted(down.share)", "then": ["go want_down"], "else": ["go want_none"] }
       ], "else": [
         { "if": "alternates and direction < 0", "then": [
-          { "if": "is_forced or chance(up.share)", "then": ["go want_up"], "else": ["go want_none"] }
+          { "if": "is_forced or weighted(up.share)", "then": ["go want_up"], "else": ["go want_none"] }
         ], "else": ["go first_try"] }
       ] }
     ],
     "first_try": [
       "first_is_down = not first_is_down",
-      { "if": "first_is_down and chance(down.share)", "then": ["go want_down"], "else": [
-        { "if": "chance(up.share)", "then": ["go want_up"], "else": [
-          { "if": "not first_is_down and chance(down.share)", "then": ["go want_down"], "else": ["go second_try"] }
+      { "if": "first_is_down and weighted(down.share)", "then": ["go want_down"], "else": [
+        { "if": "weighted(up.share)", "then": ["go want_up"], "else": [
+          { "if": "not first_is_down and weighted(down.share)", "then": ["go want_down"], "else": ["go second_try"] }
         ] }
       ] }
     ],
     "second_try": [
       "second_is_down = not second_is_down",
-      { "if": "second_is_down and chance(down.share)", "then": ["go want_down"], "else": [
-        { "if": "chance(up.share)", "then": ["go want_up"], "else": [
-          { "if": "not second_is_down and chance(down.share)", "then": ["go want_down"], "else": ["go last_try"] }
+      { "if": "second_is_down and weighted(down.share)", "then": ["go want_down"], "else": [
+        { "if": "weighted(up.share)", "then": ["go want_up"], "else": [
+          { "if": "not second_is_down and weighted(down.share)", "then": ["go want_down"], "else": ["go last_try"] }
         ] }
       ] }
     ],
     "last_try": [
       { "if": "is_forced or ceiling.is_close or floor.is_close", "then": [
-        { "if": "chance(last_try.down)", "then": ["go want_down"], "else": ["go want_up"] }
+        { "if": "weighted(last_try.down)", "then": ["go want_down"], "else": ["go want_up"] }
       ], "else": ["go want_none"] }
     ],
     "want_down": [
@@ -143,37 +170,52 @@
         { "if": "next == direction", "then": ["go start_timer", "go renew_speed_by_timer", "go end_turn"], "else": [
           { "if": "pauses and direction != 0", "then": [
             "direction = 0",
-            { "wait": "delay.start - now + random(pause.min, pause.max)", "then": "pause_is_over" }
+            { "delay": "random(pause.min, pause.max)", "then": "pause_is_over" }
           ], "else": ["go turn_at_once"] }
         ] }
       ] }
     ],
-    "turn_at_once": ["direction = next", "go start_timer", "go tell_turn", "go renew_speed", "go end_turn"],
+    "turn_at_once": ["direction = next", "go start_timer", "renews = true", "then = after.turn", "go tell_turn"],
     "pause_is_over": [
       { "if": "ignores_surfaces", "then": ["go turn_at_once"], "else": [
         "direction = next",
-        "go tell_turn",
-        "go renew_speed",
-        "go wait_until_free"
+        "then = after.pause",
+        "go tell_turn"
       ] }
     ],
     "wait_until_free": [
       { "if": "ceiling.is_close or floor.is_close", "then": [
-        { "wait": "delay.start - now + frames.before_looking_again * frame", "then": "wait_until_free" }
-      ], "else": ["go start_timer", "go end_turn"] }
+        { "delay": "frames.before_looking_again * step", "then": "wait_until_free" }
+      ], "else": ["go start_timer", "renews = false", "go cool_and_finish"] }
     ],
     "end_turn": ["is_locked = false", "is_turning = false"],
     "start_timer": [
-      "stop time_is_over",
-      { "if": "time > 0", "then": [{ "wait": "time", "then": "time_is_over" }] }
+      { "if": "not is_dead", "then": [
+        "stop time_is_over",
+        "time.runs = time > 0",
+        "time.end = now + time",
+        { "if": "time > 0", "then": [{ "wait": "time", "then": "time_is_over" }] },
+        "flies = true"
+      ] }
     ],
-    "tell_turn": [{ "if": "has_turned", "then": ["tell turned"], "else": ["has_turned = true"] }],
+    "tell_turn": [{ "if": "has_turned", "then": ["tell turned"], "else": ["has_turned = true", "go answer"] }],
+    "answer": [
+      "asks = then",
+      "then = 0",
+      { "if": "asks == after.turn", "then": ["go cool_and_finish"] },
+      { "if": "asks == after.pause", "then": ["go renew_speed_by_turn", "go wait_until_free"] },
+      { "if": "asks == after.sending", "then": ["go cool_others"] }
+    ],
 
     "find_aim": ["aim = either(is_sent, sent, direction)"],
     "renew_speed": [
       "go find_aim",
       { "if": "aim > 0 and up.speed.varies", "then": ["up.speed = random(up.speed.min, up.speed.max)"] },
       { "if": "aim < 0 and down.speed.varies", "then": ["down.speed = random(down.speed.min, down.speed.max)"] }
+    ],
+    "renew_speed_by_turn": [
+      "go find_aim",
+      { "if": "aim > 0 and up.speed.by_turn or aim < 0 and down.speed.by_turn", "then": ["go renew_speed"] }
     ],
     "renew_speed_by_timer": [
       "go find_aim",
@@ -182,7 +224,7 @@
 
     "move": [
       "go find_aim",
-      { "if": "aim != 0 or acceleration != 0", "then": [
+      { "if": "flies and (aim != 0 or acceleration != 0)", "then": [
         { "if": "is_scaled", "then": ["go change_speed"], "else": ["go change_share"] },
         "go fly",
         { "if": "normalizes", "then": ["go find_drain"] }
@@ -203,17 +245,17 @@
         "acceleration = either(speed > 0, up.deceleration, either(speed <= goal, down.deceleration, down.acceleration))"
       ] },
       { "if": "aim == 0", "then": ["acceleration = either(speed >= 0, up.deceleration, down.deceleration)"] },
-      "speed = toward(speed, goal, acceleration * frame)"
+      "speed = toward(speed, goal, acceleration * step)"
     ],
     "change_share": [
       { "if": "aim > 0", "then": ["pull = either(acceleration >= 0, up.acceleration, down.deceleration)"] },
       { "if": "aim < 0", "then": ["pull = either(acceleration <= 0, down.acceleration, up.deceleration)"] },
       { "if": "aim == 0", "then": ["pull = either(acceleration <= 0, down.deceleration, up.deceleration)"] },
-      "acceleration = toward(acceleration, aim, pull / share.whole * share.gain * frame)",
+      "acceleration = toward(acceleration, aim, pull / share.whole * share.gain * step)",
       "speed = lift * acceleration * either(acceleration > 0, up.speed, down.speed)"
     ],
     "fly": [
-      "place = clamp(height + speed * frame, floor.limit, ceiling.limit)",
+      "place = clamp(height + speed * step, floor.limit, ceiling.limit)",
       "way = abs(place - height)",
       { "if": "place == height", "then": ["acceleration = 0"] },
       { "if": "is_sent", "then": [
@@ -233,7 +275,7 @@
         "is_sent = true",
         "is_locked = false",
         "go renew_speed",
-        { "if": "sent != direction", "then": ["go tell_turn"] }
+        { "if": "sent != direction", "then": ["then = after.sending", "go tell_turn"] }
       ] }
     ],
     "recall": [{ "if": "is_sent", "then": ["is_sent = false", "is_locked = false"] }]

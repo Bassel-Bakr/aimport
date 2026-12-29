@@ -1,6 +1,7 @@
 //! What a run comes to, by the formula of the scores (docs/kovaaks-decompiled.md, section 8.3).
 
 use contracts::scenario::Scenario;
+use geometry::maths::Maths;
 
 /// What somebody did in a run, as far as it counts for the score.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -58,7 +59,7 @@ fn factor(scenario: &Scenario, run: &Run) -> f64 {
     ];
     let powers = powers.iter().filter(|(power, _)| power.value != 0.0);
     powers
-        .map(|(power, value)| value.powf(power.value))
+        .map(|(power, value)| value.power(power.value))
         .product()
 }
 

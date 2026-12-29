@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::SIMULATION;
+use geometry::maths::Maths;
 use physics::PHYSICS;
 
 /// Numbers from the lowest to the highest.
@@ -71,7 +72,7 @@ pub fn play(name: &str, bot: &Bot, map: &Map, obstacles: &Obstacles, set: u64) -
                 let values = [middle.x, middle.y, middle.z - start];
                 let places = places.iter_mut().zip(values);
                 places.for_each(|(all, it)| all.push(it));
-                speed += run.body.speed[0].hypot(run.body.speed[1]);
+                speed += run.body.speed[0].hypotenuse(run.body.speed[1]);
                 count += 1.0;
             }
         }

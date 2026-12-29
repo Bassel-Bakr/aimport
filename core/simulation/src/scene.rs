@@ -3,39 +3,62 @@
 //! The map, the eyes of the player and the places of all bots are written down as plain numbers. Lengths are
 //! in centimetres, x leads ahead, y to the right and z up. All chance comes from a seed.
 
+mod moments;
+
 use crate::SIMULATION;
 use crate::score::score;
-use crate::session::{self, Fire};
-use crate::stage::{Stage, numbers};
+use crate::session::{self, Fire, Guard};
+use crate::stage::alarms::Crew;
+use crate::stage::containers::{Container, join, state};
+use crate::stage::customs::Customs;
+use crate::stage::fields::Came;
+use crate::stage::{Stage, numbers, posture};
 use crate::zones::actor::Manner;
 use crate::zones::hero::{Hero, Keys, Stand};
 use crate::zones::role::Role;
 use crate::zones::{above_floor, capsule, footing};
 use contracts::scenario::map::{Effect, Map, Patch, Spawn};
-use contracts::scenario::profiles::{Bot, Pattern, Player, Shape};
-use contracts::scenario::{BotKind, Scenario};
-use contracts::scene::{Arms, Bullet, Cast, Press, Scene, Show, Thing, Wish};
-use geometry::solid::Surface;
-use geometry::space::{Point, hull};
+use contracts::scenario::profiles::{Bot, Pattern, Player, Shape, Weapon};
+use contracts::scenario::{BotKind, Bots, Scenario};
+use contracts::scene::{
+    Arms, Block, BlockChange, BlockNews, Bullet, Cast, Press, Scene, Show, Thing, Wish,
+};
+use geometry::maths::Maths;
+use geometry::solid::{Solid, Surface};
+use geometry::space::{Point, Rotation, hull};
 use physics::PHYSICS;
 
 use physics::obstacles::Obstacles;
 use physics::walls::Rule;
+use std::iter;
 
-/// Shows a scenario whose game treats bots in its own way with each pattern.
+/// Shows a scenario by the rules of its game, which treats bots in its own way with each pattern.
 pub async fn perform<R: Rule>(
     scenario: &Scenario,
+    customs: &Customs,
     show: Show<'_>,
     manner: impl Fn(&Bot, Option<&Pattern>) -> Manner<R>,
 ) -> Scene {
     let empty = Map::default();
     let map = scenario.geometry.as_ref().map_or(&empty, |map| &map.value);
-    let obstacles = Obstacles::of(map);
-    let bots = &scenario.bots.value;
+    let changing = &customs.containers[..];
+    let build = |solids, stops: fn(Surface) -> bool| {
+        let all = join(changing, solids, stops);
+        let meshes = [&customs.meshes[..], &customs.contained];
+        if customs.is_hollow {
+            all.emptied(map, stops, meshes)
+        } else {
+            all
+        }
+    };
+    let obstacles = build(Obstacles::of(map), Surface::stops_characters);
+    let bots = &without_healing(&scenario.bots.value);
     let player = scenario.player.as_ref().map(|player| &player.value);
     let speed = scenario.time_scale.value.max(SIMULATION.scene.slowest);
     let roles = bots.kinds.iter();
+    let eyes = player.map_or(0.0, |player| player.character.eye_height);
     let roles = roles.map(|kind| Role::new(kind, &bots.kinds, map, &obstacles));
+    let roles = roles.map(|role| role.map(|role| role.facing(eyes)));
     let roles: Vec<_> = roles.collect();
     let spawn = first_spawn(scenario, map, &obstacles);
     let stand = player.zip(spawn.as_ref());
@@ -45,55 +68,144 @@ pub async fn perform<R: Rule>(
     };
     let stand = stand.map(|(player, spawn)| {
         let possession = player.possession.as_ref().map(|it| &it.value);
-        Stand::new(&player.character, spawn, map, &obstacles).led_by(possession, seed)
+        let stand = Stand::new(&player.character, spawn, map, &obstacles).led_by(possession, seed);
+        let places = map.player_spawns.iter();
+        let places = places.map(|spawn| (spawn.position, spawn.rotation));
+        let views = map.player_spawns.iter().map(|spawn| spawn.rotation);
+        stand.among(places, customs.is_first_drawn).seeing(views)
     });
-    let screens = Obstacles::screens(map);
-    let Film {
-        tracks,
-        player: player_track,
-        keys,
-    } = match show {
+    let screens = build(Obstacles::screens(map), Surface::stops_shots);
+    let walls = &[screens.clone(), screens.with_zones(map)];
+    let rooms = [&obstacles, &walls[0], &walls[1]];
+    let (film, changes) = match show {
         Show::Watch(wish) => {
             let stage = Stage::new(bots, &roles, &manner, wish.seed, wish.life.is_none());
+            let stage = stage.ruled_by(customs).within(rooms);
             let guest = stand.as_ref().map(|stand| Guest::new(stand, spawn));
-            watch(stage, guest, &screens, &wish, speed)
+            watch(stage, guest, walls.each_ref(), &wish, speed)
         }
         Show::Play { seed, talk } => {
             let stage = Stage::new(bots, &roles, &manner, seed, true);
-            session::host(stage, stand.as_ref(), &screens, speed, talk).await;
+            let stage = stage.ruled_by(customs).within(rooms);
+            session::host(stage, stand.as_ref(), walls.each_ref(), speed, talk).await;
             Default::default()
         }
     };
-    let [eyes, ahead] = view(scenario, map, &obstacles);
+    let mut scene = describe(scenario, film);
+    scene.looks_back = true;
+    if let Some((_, spawn)) = player.zip(spawn.as_ref()) {
+        let low = Point::from(scene.eyes.map(f64::from)) - Point::new(0.0, 0.0, eyes);
+        scene.eyes = numbers(low + spawn.rotation.axes()[2] * eyes);
+    }
+    let fields = customs.fields.iter().map(|field| field.trigger);
+    let fields = fields.map(|it| boxed("hurt", (it.middle, it.turn), Point::from(it.sides) * 2.0));
+    scene.zones.extend(fields);
+    let others = customs
+        .arms
+        .iter()
+        .skip(1)
+        .map(|armed| armed.weapon.as_ref());
+    scene.others = others
+        .map(|weapon| weapon.map(|weapon| held(weapon, speed)))
+        .collect();
+    let changes = changes.into_iter().chain(iter::repeat_with(Vec::new));
+    scene.blocks = changing.iter().zip(changes).map(block).collect();
+    scene
+}
+
+/// Describes a block of the map that changes during a run, with how it has changed.
+fn block((container, changes): (&Container, Vec<BlockChange>)) -> Block {
+    let hurt = container.touch.map(|touch| {
+        let [low, high] = touch.ends;
+        boxed(
+            "hurt",
+            ((low + high) * 0.5, Rotation::default()),
+            high - low,
+        )
+    });
+    Block {
+        things: container.shape.iter().map(thing).chain(hurt).collect(),
+        state: state(&container.place, [true; 2]),
+        changes,
+    }
+}
+
+/// Returns the bots without steady changes of their health, which come in steps instead.
+fn without_healing(bots: &Bots) -> Bots {
+    let mut bots = bots.clone();
+    let profiles = bots
+        .kinds
+        .iter_mut()
+        .filter_map(|kind| kind.profile.as_mut());
+    profiles.for_each(|bot| bot.value.character.regeneration = 0.0);
+    bots
+}
+
+/// Returns how long a run of a scenario takes in real seconds, if it has an end.
+fn limit(scenario: &Scenario) -> Option<f64> {
     let is_endless = scenario.infinite_time.value || scenario.time_limit.value <= 0.0;
+    (!is_endless).then_some(scenario.time_limit.value)
+}
+
+/// Describes a scenario with what somebody saw of it.
+pub(crate) fn describe(scenario: &Scenario, film: Film) -> Scene {
+    let Film {
+        tracks,
+        turns,
+        player: player_track,
+        keys,
+    } = film;
+    let empty = Map::default();
+    let map = scenario.geometry.as_ref().map_or(&empty, |map| &map.value);
+    let obstacles = Obstacles::of(map);
+    let bots = &scenario.bots.value;
+    let player = scenario.player.as_ref().map(|player| &player.value);
+    let speed = scenario.time_scale.value.max(SIMULATION.scene.slowest);
+    let [eyes, ahead] = view(scenario, map, &obstacles);
     Scene {
         solids: solids(map),
         zones: zones(map),
+        blocks: Vec::new(),
         eyes: numbers(eyes),
         ahead: [ahead.x, ahead.y, ahead.z].map(|part| part as f32),
         bots: bots.kinds.iter().map(cast).collect(),
-        arms: player.and_then(|player| arms(player, speed)),
+        arms: player.and_then(|player| Some(held(&player.weapons.first()?.value, speed))),
+        others: Vec::new(),
         score: score(scenario),
-        time_limit: (!is_endless).then_some(scenario.time_limit.value),
+        time_limit: limit(scenario),
         kill_limit: scenario.kill_limit.value,
         rate: speed / (SIMULATION.scene.every as f64 * PHYSICS.clock.frame),
         tracks,
+        turns: turns.into_iter().map(turned).collect(),
         is_fixed: player_track.is_empty() && player.is_some_and(is_fixed),
         player: player_track,
+        fields: None,
+        looks_back: false,
+        unplayed: Vec::new(),
         frame: PHYSICS.clock.frame,
         keys,
     }
 }
 
-/// Tells whether no key moves the player to the side.
-fn is_fixed(player: &Player) -> bool {
-    player.character.movement.speed <= 0.0
+/// Returns how a bot is turned, or nothing if it always stands as it would without any turn.
+fn turned(turns: Vec<f32>) -> Vec<f32> {
+    let usual = posture(Rotation::default(), 1.0);
+    if turns.chunks(usual.len()).all(|turn| turn == usual) {
+        Vec::new()
+    } else {
+        turns
+    }
 }
 
-/// Describes the weapon in the hand of the player.
-fn arms(player: &Player, speed: f64) -> Option<Arms> {
-    let weapon = &player.weapons.first()?.value;
-    Some(Arms {
+/// Tells whether no key moves the player to the side.
+fn is_fixed(player: &Player) -> bool {
+    let movement = &player.character.movement;
+    movement.rules.ignores_keys || movement.speed <= 0.0
+}
+
+/// Describes a weapon in the hand of the player.
+fn held(weapon: &Weapon, speed: f64) -> Arms {
+    Arms {
         name: weapon.name.clone(),
         damage: [weapon.damage.body, weapon.damage.head],
         bullets: weapon.bullets,
@@ -107,7 +219,7 @@ fn arms(player: &Player, speed: f64) -> Option<Arms> {
             radius: projectile.radius,
             blast: projectile.explosion_radius,
         }),
-    })
+    }
 }
 
 /// Returns where the player appears first.
@@ -153,7 +265,18 @@ fn solids(map: &Map) -> Vec<Thing> {
     let is_seen = |index: &usize| !map.looks.iter().any(|look| look.solids.contains(index));
     let solids = map.solids.iter().enumerate();
     let solids = solids.filter(|(index, _)| is_seen(index));
-    let things = solids.map(|(_, solid)| Thing {
+    let things = solids.map(|(_, solid)| thing(solid));
+    let parts = map.looks.iter().flat_map(|look| &look.parts);
+    parts
+        .map(mesh)
+        .chain(things)
+        .take(SIMULATION.scene.most_bodies)
+        .collect()
+}
+
+/// Describes a solid.
+fn thing(solid: &Solid) -> Thing {
+    Thing {
         colour: None,
         kind: match solid.surface {
             Surface::Wall => "wall",
@@ -167,13 +290,7 @@ fn solids(map: &Map) -> Vec<Thing> {
             .iter()
             .flat_map(|corners| sides(corners))
             .collect(),
-    });
-    let parts = map.looks.iter().flat_map(|look| &look.parts);
-    parts
-        .map(mesh)
-        .chain(things)
-        .take(SIMULATION.scene.most_bodies)
-        .collect()
+    }
 }
 
 /// Returns a part of a mesh that stops nothing.
@@ -189,23 +306,29 @@ fn mesh(part: &Patch) -> Thing {
 /// Returns the zones of a map.
 fn zones(map: &Map) -> Vec<Thing> {
     let zones = map.zones.iter().map(|zone| {
-        let ends = [-0.5, 0.5];
-        let corners = ends.into_iter().flat_map(|x| {
-            ends.into_iter()
-                .flat_map(move |y| ends.map(|z| Point::new(x, y, z)))
-        });
-        let corners = corners.map(|it| zone.position + zone.rotation.apply(it.scaled(zone.size)));
-        Thing {
-            colour: None,
-            kind: match zone.effect {
-                Effect::Hurt(_) => "hurt",
-                Effect::Move(_) => "move",
-                Effect::Throw(_) | Effect::Launch(_) => "throw",
-            },
-            sides: sides(&corners.collect::<Vec<_>>()),
-        }
+        let kind = match zone.effect {
+            Effect::Hurt(_) => "hurt",
+            Effect::Move(_) | Effect::Gate(_) => "move",
+            Effect::Throw(_) | Effect::Launch(_) | Effect::Pad(_) => "throw",
+        };
+        boxed(kind, (zone.position, zone.rotation), zone.size)
     });
     zones.collect()
+}
+
+/// Returns a box of a kind with its middle, its rotation and its size.
+fn boxed(kind: &'static str, (middle, turn): (Point, Rotation), size: Point) -> Thing {
+    let ends = [-0.5, 0.5];
+    let corners = ends.into_iter().flat_map(|x| {
+        ends.into_iter()
+            .flat_map(move |y| ends.map(|z| Point::new(x, y, z)))
+    });
+    let corners = corners.map(|it| middle + turn.apply(it.scaled(size)));
+    Thing {
+        colour: None,
+        kind,
+        sides: sides(&corners.collect::<Vec<_>>()),
+    }
 }
 
 /// Describes a kind of bot.
@@ -254,7 +377,7 @@ impl<'a> Guest<'a> {
         let ahead = ahead.apply(Point::new(1.0, 0.0, 0.0));
         Self {
             hero: Hero::new(stand),
-            yaw: ahead.y.atan2(ahead.x),
+            yaw: ahead.y.arctangent_over(ahead.x),
             track: Vec::new(),
             is_moved: false,
         }
@@ -272,13 +395,36 @@ impl<'a> Guest<'a> {
             yaw: self.yaw,
             ..Keys::default()
         };
+        self.hero.hold();
+        session::suffer(stage, fire, &mut self.hero);
+        fire.go_on(&mut self.hero);
+        stage.warn(&mut self.hero);
+        let known = self.hero.known();
         self.hero.step(keys, now);
-        fire.step(stage, &mut self.hero, now).for_each(drop);
+        fire.meet(&mut self.hero);
+        stage.meet(&mut self.hero, Came::Moved, now + SIMULATION.play.beat);
+        stage.nudge(&self.hero, now);
         let place = self.hero.middle();
         let way = place - before;
         self.is_moved |=
-            way.x.hypot(way.y).max(way.z) > SIMULATION.scene.moved * PHYSICS.clock.frame;
-        stage.face(place);
+            way.x.hypotenuse(way.y).max(way.z) > SIMULATION.scene.moved * SIMULATION.play.beat;
+        stage.face(&self.hero);
+        stage.tell_speed(self.hero.speed(), known);
+        stage.heed(keys.held());
+        stage.admit(&self.hero);
+    }
+
+    /// Ends the delays of the bots that shoot, after everybody has moved.
+    fn end_moves<R: Rule>(&mut self, stage: &mut Stage<R>, fire: &mut Fire) {
+        session::suffer(stage, fire, &mut self.hero);
+        fire.pass(&mut self.hero);
+        fire.ends().for_each(|way| stage.end_ball(&way));
+    }
+
+    /// Lets the bots shoot at the end of a frame.
+    fn end_frame<R: Rule>(&mut self, stage: &mut Stage<R>, fire: &mut Fire) {
+        fire.shots(&mut self.hero);
+        fire.ends().for_each(|way| stage.end_ball(&way));
     }
 
     /// Returns where the eyes were, if the player has moved.
@@ -294,69 +440,145 @@ impl<'a> Guest<'a> {
 /// Numbers that are written down of a bot at each look: its kind, its place and its size.
 const SEEN: usize = 6;
 
+/// Numbers that are written down of its turn at each look.
+const TURNS: usize = 5;
+
 /// Numbers that are written down of the eyes at each look.
 const EYES: usize = 3;
 
 /// What happened while somebody watched, like the parts of a [`Scene`] with the same names.
 #[derive(Default)]
-struct Film {
+pub(crate) struct Film {
     /// Where the bots are.
-    tracks: Vec<Vec<f32>>,
+    pub(crate) tracks: Vec<Vec<f32>>,
+    /// How they are turned.
+    pub(crate) turns: Vec<Vec<f32>>,
     /// Where the eyes of a player are who moves.
-    player: Vec<f32>,
+    pub(crate) player: Vec<f32>,
     /// What the bots press.
-    keys: Vec<Vec<Option<Press>>>,
+    pub(crate) keys: Vec<Vec<Option<Press>>>,
 }
 
-/// Plays all bots for some real seconds. Bots that wait for the first hit get one.
+impl Film {
+    /// Begins a film of some bots, in which each of them presses something for about so many frames.
+    pub(crate) fn new(bots: usize, frames: usize) -> Self {
+        Self {
+            tracks: vec![Vec::new(); bots],
+            turns: vec![Vec::new(); bots],
+            player: Vec::new(),
+            keys: (0..bots).map(|_| Vec::with_capacity(frames)).collect(),
+        }
+    }
+}
+
+/// Writes down how a bot is turned, if somebody can see that.
+pub(crate) fn note_turn(turn: Option<[f32; TURNS]>, turns: &mut Vec<f32>) {
+    turns.extend(turn.unwrap_or_else(|| posture(Rotation::default(), 1.0)));
+}
+
+/// Plays all bots for some real seconds, and tells how each block of the map has changed. Bots that wait for the first hit get one.
 fn watch<R: Rule>(
     mut stage: Stage<R>,
     mut guest: Option<Guest>,
-    screens: &Obstacles,
+    walls: [&Obstacles; 2],
     wish: &Wish,
     speed: f64,
-) -> Film {
-    let frames = (wish.time * speed / PHYSICS.clock.frame).round() as usize;
-    let looks = frames.div_ceil(SIMULATION.scene.every);
+) -> (Film, Vec<Vec<BlockChange>>) {
+    let pictures = (wish.time * speed / PHYSICS.clock.frame).round() as usize;
+    let looks = pictures.div_ceil(SIMULATION.scene.every);
+    let apart = SIMULATION.play.frames();
+    let every = SIMULATION.scene.every * apart;
     let slots = || stage.slots.iter();
     let mut tracks: Vec<_> = slots().map(|_| Vec::with_capacity(looks * SEEN)).collect();
-    let mut keys: Vec<_> = slots().map(|_| Vec::with_capacity(frames)).collect();
+    let mut turns: Vec<_> = slots().map(|_| Vec::with_capacity(looks * TURNS)).collect();
+    let mut keys: Vec<_> = slots().map(|_| Vec::with_capacity(pictures)).collect();
     if let Some(guest) = &mut guest {
         guest.track.reserve(looks * EYES);
     }
-    let mut fire = Fire::new(screens, stage.slots.len());
+    let mut changes: Vec<Vec<BlockChange>> = Vec::new();
+    let mut fire = Fire::new(walls, stage.slots.len());
     let life = wish.life.map(|life| life * speed);
-    if let Some(guest) = &guest {
-        stage.face(guest.hero.middle());
+    if let Some(guest) = &mut guest {
+        stage.meet(&mut guest.hero, Came::Appears, 0.0);
+        stage.face(&guest.hero);
+        stage.admit(&guest.hero);
     }
-    for frame in 0..frames {
-        let now = frame as f64 * PHYSICS.clock.frame;
-        stage.fill(now);
-        if frame.is_multiple_of(SIMULATION.scene.every) {
-            for (slot, track) in stage.slots.iter().zip(&mut tracks) {
-                let bot = slot.bot.as_ref();
-                let place = bot.map(|bot| (bot.kind as f32, bot.actor.seen()));
+    for frame in 0..pictures * apart {
+        let now = frame as f64 * SIMULATION.play.beat;
+        stage.fill(
+            now,
+            &mut Guard {
+                hero: guest.as_mut().map(|guest| &mut guest.hero),
+                fire: &mut fire,
+            },
+        );
+        if let Some(guest) = guest.as_mut().filter(|_| frame > 0) {
+            guest.end_frame(&mut stage, &mut fire);
+        }
+        stage.glide_on(guest.as_mut().map(|guest| &mut guest.hero), now);
+        if frame.is_multiple_of(every) {
+            for ((slot, track), turns) in stage.slots.iter().zip(&mut tracks).zip(&mut turns) {
+                let bot = slot.bot.as_ref().filter(|bot| !bot.shell.is_hidden);
+                note_turn(bot.and_then(|bot| bot.actor.posture()), turns);
+                let place = bot.map(|bot| (bot.dress() as f32, bot.actor.seen()));
                 let (kind, (middle, size)) = place.unwrap_or((-1.0, Default::default()));
                 track.push(kind);
                 track.extend(numbers(middle));
                 track.extend(size.map(|part| part as f32));
             }
             guest.iter_mut().for_each(Guest::note);
+            let moment = frame / every;
+            for BlockNews { number, state } in stage.blocks() {
+                changes.resize_with(changes.len().max(number + 1), Vec::new);
+                changes[number].push(BlockChange { moment, state });
+            }
+        }
+        if let Some(guest) = guest.as_mut().filter(|_| frame == 0) {
+            let before = -SIMULATION.play.beat;
+            guest.step(&mut stage, &mut fire, before);
+            Guard {
+                hero: Some(&mut guest.hero),
+                fire: &mut fire,
+            }
+            .act(&mut stage, before);
         }
         stage.wake(now, SIMULATION.scene.wake * speed);
+        stage.open(now + SIMULATION.play.beat);
+        let hero = guest.as_mut().map(|guest| &mut guest.hero);
+        stage.glide(hero, now + SIMULATION.play.beat);
+        stage.grow(now);
         if let Some(guest) = &mut guest {
             guest.step(&mut stage, &mut fire, now);
         }
-        stage.step(now, life);
-        for (slot, keys) in stage.slots.iter().zip(&mut keys) {
-            keys.push(slot.bot.as_ref().and_then(|bot| bot.actor.press(now)));
+        stage.step(
+            now,
+            life,
+            &mut Guard {
+                hero: guest.as_mut().map(|guest| &mut guest.hero),
+                fire: &mut fire,
+            },
+        );
+        stage.end_moves(
+            guest.as_mut().map(|guest| &mut guest.hero),
+            now + SIMULATION.play.beat,
+        );
+        if let Some(guest) = &mut guest {
+            guest.end_moves(&mut stage, &mut fire);
+        }
+        stage.blows.clear();
+        if frame.is_multiple_of(apart) {
+            for (slot, keys) in stage.slots.iter().zip(&mut keys) {
+                keys.push(slot.bot.as_ref().and_then(|bot| bot.actor.press(now)));
+            }
         }
     }
-    Film {
+    let film = Film {
         tracks,
+        turns,
         player: guest.map(Guest::finish).unwrap_or_default(),
         keys,
-    }
+    };
+    (film, changes)
 }
 
 #[cfg(test)]

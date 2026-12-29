@@ -1,0 +1,23 @@
+{
+  "brushes": ["Default", "DefaultNoCollision", "Clip", "FullClip", "WeaponClip"],
+  "objects": {
+    "Waypoint": [["Name", ""], ["BotPauseTimeMin", 0.0], ["BotPauseTimeMax", 0.0]],
+    "Teleporter": [["Target", ""], ["TeleportDelay", 0.0]],
+    "JumpPad": [["Target", ""]],
+    "Hurt": [["Kill", false], ["Damage", 0.0], ["Cooldown", 0.0]],
+    "SpawnPoint": [
+      ["Name", ""], ["TeamMask", 0], ["Path", ""], ["LoopingPath", false], ["PermittedCharacterProfiles", ""], ["Weight", 1.0]
+    ],
+    "SpawnVolume": [
+      ["Name", ""], ["TeamMask", 0], ["Path", ""], ["LoopingPath", false], ["PermittedCharacterProfiles", ""], ["Weight", 1.0]
+    ],
+    "Water": [
+      ["BaseColor", "008398"], ["DepthFadeColor", "40dfbe"], ["HighlightColor1", "3d71df"], ["HighlightColor2", "004ec2"],
+      ["RippleShadowColor", "5ad8fc"], ["RippleHighlightColor", "6ecdfa"], ["MurkColor", "008398"], ["WaveSpeed", 0.0],
+      ["WaveHeight", 0.0]
+    ],
+    "TextLabel": [["Text", "Text"], ["TextColor", "ffffff"], ["FontSize", 48.0]]
+  },
+  "props": [["EnableCollision", true]],
+  "bare_props": ["Banner", "BannerB", "TimmyBanner", "N0tedBanner", "Sandstorm", "OutlawsBanner"]
+}

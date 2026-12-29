@@ -14,6 +14,8 @@ doctest = false
 [features]
 # What only tests need.
 samples = ["aimport-physics/samples"]
+# Makes the rules of the simulation into code (docs/logic.md, "Compiled rules").
+compiled-rules = ["aimport-logic/compiled-rules"]
 
 [dependencies]
 aimport-constants.workspace = true

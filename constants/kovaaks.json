@@ -67,7 +67,9 @@
     "fewest": 3
   },
   "file_json": {
-    "length": 100.0
+    "length": 100.0,
+    "versions": [[0, 0, 7], [1, 0, 0]],
+    "corner_version": [1, 0, 0]
   },
   "file_recordings": {
     "rising": 1.0
@@ -78,8 +80,7 @@
   "flight_fuel": {
     "dry": -0.25,
     "block": 0.25,
-    "played": 100000.0,
-    "seed": 96
+    "deepest": 1.0
   },
   "flight_glides": {
     "first": 900.0,
@@ -158,6 +159,16 @@
   },
   "map_json": {
     "most_corners": 32,
+    "full_meshes": ["Cube", "CornerA", "CornerB"],
+    "open_props": [
+      "Column", "Fence", "LandscapeA", "LandscapeB", "LandscapeC", "RockA", "RockB", "RockC", "RockD", "RockE", "RockF", "RockG",
+      "PixelStoneColumnA", "PixelCrocodileStatue", "PixelFence", "PixelDoorFrame", "PixelGate", "PixelGateDoor", "PixelWoodenStrut",
+      "PixelWoodColumnA"
+    ],
+    "thin_props": [
+      "Banner", "BannerB", "TimmyBanner", "N0tedBanner", "OutlawsBanner", "IronBanner", "Sandstorm", "CookieStocking", "PixelCobwebA",
+      "PixelCobwebB", "PixelCobwebC", "PixelGrassA", "PixelGrassB", "PixelGrassC", "AnimeBambooA", "AnimeBambooB", "AnimeBambooC"
+    ],
     "water": 100.0,
     "shade": 1.5,
     "same_corner": 0.01,
@@ -178,6 +189,11 @@
     "steps": 6,
     "dome_hole": 0.9
   },
+  "map_shells": {
+    "same": 1e-6,
+    "flat": 1e-12,
+    "unordered": ["Dome", "Hemisphere", "QuarterDome", "QuarterHemisphere"]
+  },
   "map_pieces_objects": {
     "same": 0.01
   },
@@ -197,7 +213,8 @@
   "map_reflex": {
     "most_words": 64,
     "old_version": 2.4,
-    "old_drop": 3340.0
+    "old_drop": 3340.0,
+    "same_edges": 0.001
   },
   "map_write": {
     "most_brushes": 50000,
@@ -218,14 +235,18 @@
     "hand": 8
   },
   "movement_read": {
-    "frame": 0.02,
-    "endless": 100.0,
     "settling": 0.01,
     "unblocking": 0.1,
     "shortest_animation": 0.001,
     "jump_counts": 0.2,
     "at_once": 100000.0,
-    "air_braking": 1000.0
+    "air_braking": 1000.0,
+    "tick": [0.002777776913717389, 0.03125009685754776],
+    "fluid_friction": 0.3,
+    "fluid_share": 0.5,
+    "flight_gain": 1.0,
+    "leaving": 1.0,
+    "pace": 0.02
   },
   "movement_slopes": {
     "steepest_slope": 44.765
@@ -276,6 +297,42 @@
     "tolerance": 2.0,
     "path_acceleration": 1000000.0
   },
+  "play": {
+    "beat": 0.004166666666666667,
+    "percent": 0.01,
+    "least_scale": 0.0001,
+    "no_scale": 1e-8,
+    "same_scale": 0.0001,
+    "helpless": "The files of the game are of no help:",
+    "approximated": "What props and domes stop is only close to the game, because their shapes are in its files. The program for computers finds these where KovaaK's is installed, and in the browser you can choose them in the tab \"Playing\".",
+    "abilities": 4,
+    "places": 4.0,
+    "unnamed": "0.0.0",
+    "turned": ["0.", "1.", "2.0.0", "2.0.1", "2.0.2", "2.0.3", "2.0.4"],
+    "magazines": ["0.", "1."],
+    "weapons": 8,
+    "interval": 0.01,
+    "turns": 1001,
+    "bare": [
+      ["MainBBHeadRadius", "44"],
+      ["ProjBBHeadRadius", "44"],
+      ["Acceleration", "2048"],
+      ["CrouchingAcceleration", "8000"],
+      ["Friction", "8"],
+      ["BrakingFrictionFactor", "0"],
+      ["BrakingDeceleration", "2048"],
+      ["StepUpHeight", "45"],
+      ["JumpVelocityMin", "0"],
+      ["JumpVelocityMax", "0"]
+    ]
+  },
+  "play_poses": {
+    "waist": [-30.0, -10.0],
+    "pace": 10.0,
+    "probe": 500.0,
+    "height": 150.0,
+    "lower": 0.0033333334140479565
+  },
   "reaction_read": {
     "frame": 0.016666666666666666
   },
@@ -291,8 +348,12 @@
     "close": 1e-9
   },
   "session": {
+    "slowest": 0.0001,
     "infinite_time": 100000.0,
     "forgiven_time": 0.0
+  },
+  "spawn_read": {
+    "most_turns": 1000
   },
   "spawn_room": {
     "own_room": 1.5
@@ -317,7 +378,8 @@
     "speed": 1000000.0
   },
   "weapon": {
-    "out_of_reach": 100000.0
+    "out_of_reach": 100000.0,
+    "shortest_pause": 0.01
   },
   "weapon_read": {
     "no_reach": 1.0
@@ -333,7 +395,6 @@
     "same_pause": 0.2
   },
   "weapon_write": {
-    "shortest_interval": 0.001,
     "evenly": 2.0
   },
   "write_abilities": {

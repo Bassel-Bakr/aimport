@@ -1,0 +1,10 @@
+{
+  "head": "Rig_Neck",
+  "bare": ["Pumpkin"],
+  "shapes": ["None", "Ghost", "Mummy", "Witch", "Stylized Shape"],
+  "loose": ["Endo", "Meso", "Ecto", "Stylized Ecto", "Pigeon", "Pill", "JackOLantern", "Medusa", "Diver"],
+  "tidy": ["Anime Girl"],
+  "none": "None",
+  "first": "Endo",
+  "front": 270.0
+}

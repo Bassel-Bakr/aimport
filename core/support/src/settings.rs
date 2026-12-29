@@ -139,6 +139,11 @@ impl Numbers {
         Self(lowest)
     }
 
+    /// Collects settings of which any number is usable.
+    pub fn any(keys: impl IntoIterator<Item = &'static str>) -> Self {
+        Self::new(keys.into_iter().map(|key| (key, f64::NEG_INFINITY)))
+    }
+
     /// Tells whether the value of a setting must be a number, and is none or too low.
     fn rejects(&self, key: &str, value: &str) -> bool {
         let lowest = self.0.get(&Key(key));
@@ -200,12 +205,12 @@ impl<'a> Settings<'a> {
         self.get(key).or(self.default_of(key)).unwrap_or_default()
     }
 
-    /// Returns a number, if it is usable.
+    /// Returns a number as it is written, if it is one.
     pub fn number(&self, key: &str) -> Option<f64> {
-        parse_number(self.text(key))
+        parse_signed(self.text(key))
     }
 
-    /// Returns a number that may be negative, or 0 if it is not usable.
+    /// Returns a number as it is written, or 0 if it is none.
     pub fn signed(&self, key: &str) -> f64 {
         parse_signed(self.text(key)).unwrap_or_default()
     }

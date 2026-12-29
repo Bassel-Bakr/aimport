@@ -29,7 +29,8 @@
     "eye_height": 75.0,
     "human_radius": 23.0,
     "human_height": 162.0,
-    "human_mover": [45.0, 90.0]
+    "human_mover": [45.0, 90.0],
+    "steepest": 90.0
   },
   "common_engine": {
     "world": 1350.0,
@@ -41,7 +42,8 @@
     "rounding": 0.0001
   },
   "common_meshes": {
-    "sides": 8
+    "sides": 8,
+    "cone_sides": 25
   },
   "common_room": {
     "gap": 2.0,
@@ -66,6 +68,11 @@
   "crouch_read": {
     "time": 0.05,
     "is_smooth": false
+  },
+  "crouch_player": {
+    "way": 30.0,
+    "time": 0.08,
+    "blink": 0.05
   },
   "crouch_tries": {
     "shortest": 0.05,
@@ -138,6 +145,23 @@
     "is_even": 1.7,
     "drawn_time": 2.0
   },
+  "play_events": {
+    "timers": 10
+  },
+  "play_gaits": {
+    "marker": 125.0,
+    "beyond": 500.0,
+    "still": 0.001,
+    "eyes": 64.0,
+    "near": 4.0,
+    "tall": 1.05,
+    "nothing": 1e-8,
+    "first": 0.15,
+    "frames": 3.0,
+    "recorded_timer": 0.2,
+    "close": 1e-8,
+    "blank": { "radius": 40.0, "half": 90.0, "step": 45.0, "least": 0.71 }
+  },
   "play_legs": {
     "draws_from_rest": 1.8
   },
@@ -147,6 +171,7 @@
     "speed_of_whole": 500.0
   },
   "flight_times": {
+    "frame": 0.0010416666666666667,
     "places": 3,
     "runs": 3,
     "tries": 12,
@@ -176,6 +201,13 @@
     "two_timers": 2.2,
     "drawn_timer": 2.1
   },
+  "jump_fuel": {
+    "played": 100000.0,
+    "flown": 12000.0,
+    "halvings": 12,
+    "seed": 96,
+    "endless": 100.0
+  },
   "jump_jetpack": {
     "always": 1000,
     "no_limit": 1000000.0
@@ -196,6 +228,9 @@
   },
   "map_build": {
     "tip": [0.32, 0.16, 0.08, 0.04, 0.02, 0.01, 0.005]
+  },
+  "map_read": {
+    "picture": [[-50.0, -50.0, 0.0], [50.0, 50.0, 0.0]]
   },
   "map_scenery": {
     "directions": 150,
@@ -283,6 +318,13 @@
   },
   "play": {
     "usual_height": 50.0,
+    "gate_room": 10.0,
+    "gates_around": 1.4,
+    "blocks_reach": 1.9,
+    "tosses": 1.9,
+    "weightless": 1e-6,
+    "punch": 0.025,
+    "shakes": 0.1,
     "curves": {
       "": [0.0, -0.034956],
       "SMOOTH 1": [0.426435, 0.454197],
@@ -354,6 +396,7 @@
   },
   "score_systems": {
     "per_second": 20.0,
+    "look": 0.01,
     "check": 0.05,
     "whole": 1e-06
   },
@@ -388,6 +431,11 @@
   "spawn_read": {
     "frame": 0.02
   },
+  "spawn_sides": {
+    "most_points": 48,
+    "apart": 1000.0,
+    "opens": 0.12
+  },
   "spawn_waves": {
     "noticed": 0.1
   },
@@ -408,9 +456,7 @@
   "wall_search": {
     "fastest": 2,
     "finalists": 10,
-    "judged": 4,
-    "clearly_seen": 0.1,
-    "overruled": 0.2,
+    "judged": 6,
     "longer": 5,
     "clearly": 0.02
   },
@@ -464,6 +510,11 @@
     "apart": 0.7
   },
   "zone_read": {
+    "stopping_player": 1.9,
+    "led_frames": 3.0,
+    "gate_speed": 25.0,
+    "gate_pause": 0.1,
+    "least_weight": 0.1,
     "turned_angles": 1.9,
     "angle_speed": 15.0
   },

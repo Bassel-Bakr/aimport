@@ -12,7 +12,7 @@
     "blink.ahead.part", "blink.back.part", "blink.is_even", "blink.tilts_first", "blink.is_shortened",
     "blink.ahead.weight", "blink.back.weight", "blink.right.weight", "blink.left.weight",
     "blink.left_ahead.weight", "blink.left_back.weight", "blink.right_back.weight", "blink.right_ahead.weight",
-    "ceiling.range", "ceiling.sight", "up.mark", "floor.range", "floor.sight", "down.mark",
+    "ceiling.range", "ceiling.sight", "ceiling.share", "up.mark", "floor.range", "floor.sight", "floor.share", "down.mark",
     "aim.up", "ceiling.way", "floor.way", "trace.part", "trace.way"
   ],
   "values": {
@@ -22,7 +22,6 @@
     "rounding": 1e-6
   },
   "state": {
-    "delay.start": 0.0,
     "leap.is_locked": 0.0,
     "leap.pause": 0.0,
     "follows": 0.0,
@@ -53,6 +52,8 @@
     "blink.start": 0.0,
     "blink.time": 0.0,
     "blink.asked": 0.0,
+    "blink.drawn_speed": 0.0,
+    "blink.drawn_time": 0.0,
     "blink.share": 0.0,
     "blink.part": 0.0,
     "blink.reach": 0.0,
@@ -60,6 +61,7 @@
     "steer.sides": 0.0,
     "steer.ends": 0.0,
     "speed": 0.0,
+    "start": 0.0,
     "speed.right": 0.0,
     "speed.ahead": 0.0,
     "speed.up": 0.0
@@ -67,16 +69,15 @@
   "tells": ["jump", "leap", "aim", "blink", "move", "arrive", "steer"],
   "rules": {
     "begin": [
-      "delay.start = now",
       "blink.pause = random(blink.pause.min, blink.pause.max)",
-      { "wait": "blink.pause", "then": "blink_timer" },
+      { "delay": "blink.pause", "then": "blink_begins" },
       "leap.pause = random(leap.pause.min, leap.pause.max)",
-      { "wait": "leap.pause", "then": "leap_timer" }
+      { "delay": "leap.pause", "then": "leap_begins" }
     ],
-    "frame": ["delay.start = now", "go blink_moves", "wake leap_goes"],
-    "timers": ["delay.start = now", "wake blink_timer leap_timer"],
+    "blink_begins": ["go blink_timer"],
+    "leap_begins": ["go leap_timer"],
+    "frame": ["go blink_moves"],
     "hit": [
-      "delay.start = now",
       { "if": "blink.is_on and blink.is_by_hit", "then": ["go try_blink"] },
       { "if": "leap.is_on and leap.is_by_hit", "then": ["go try_leap"] }
     ],
@@ -89,11 +90,11 @@
       ] }
     ],
     "try_leap": [
-      { "if": "chance(leap.chance)", "then": [
+      { "if": "weighted(leap.chance)", "then": [
         { "if": "not leap.is_locked", "then": [
           "leap.is_locked = true",
           "tell jump",
-          { "wait": "leap.delay", "then": "leap_goes" }
+          { "delay": "leap.delay", "then": "leap_goes" }
         ] }
       ] }
     ],
@@ -127,7 +128,7 @@
       ] }
     ],
     "try_blink": [
-      { "if": "chance(blink.chance) and not blink.is_locked", "then": [
+      { "if": "weighted(blink.chance) and not blink.is_locked", "then": [
         "blink.is_locked = true",
         "follows = blink.follows",
         "avoids_walls = blink.avoids_walls",
@@ -174,8 +175,10 @@
     ],
     "blink": [
       "blink.reach = trace.part * trace.way - blink.gap",
-      { "if": "blink.has_speed", "then": ["blink.asked = abs(blink.reach) / random(blink.speed.min, blink.speed.max)"], "else": [
-        "blink.asked = random(blink.time.min, blink.time.max) * either(blink.is_shortened, trace.part, 1)"
+      "blink.drawn_time = random(blink.time.min, blink.time.max)",
+      "blink.drawn_speed = random(blink.speed.min, blink.speed.max)",
+      { "if": "blink.has_speed", "then": ["blink.asked = abs(blink.reach) / blink.drawn_speed"], "else": [
+        "blink.asked = blink.drawn_time * either(blink.is_shortened, trace.part, 1)"
       ] },
       { "if": "not blink.is_moving", "then": [
         "blink.is_moving = true",
@@ -215,22 +218,22 @@
       { "if": "sum <= 0", "then": ["is_known = false"], "else": ["go find_way"] }
     ],
     "find_way": [
-      { "if": "ahead.weight > 0 and draw <= ahead.weight", "then": ["way.ahead = 1"], "else": [
-      "draw = draw - ahead.weight",
-      { "if": "back.weight > 0 and draw <= back.weight", "then": ["way.ahead = -1"], "else": [
-      "draw = draw - back.weight",
-      { "if": "right.weight > 0 and draw <= right.weight", "then": ["way.right = 1"], "else": [
-      "draw = draw - right.weight",
-      { "if": "left.weight > 0 and draw <= left.weight", "then": ["way.right = -1"], "else": [
-      "draw = draw - left.weight",
-      { "if": "left_ahead.weight > 0 and draw <= left_ahead.weight", "then": ["way.right = -1", "way.ahead = 1"], "else": [
-      "draw = draw - left_ahead.weight",
-      { "if": "left_back.weight > 0 and draw <= left_back.weight", "then": ["way.right = -1", "way.ahead = -1"], "else": [
-      "draw = draw - left_back.weight",
-      { "if": "right_back.weight > 0 and draw <= right_back.weight", "then": ["way.right = 1", "way.ahead = -1"], "else": [
-      "way.right = 1",
-      "way.ahead = 1"
-      ] } ] } ] } ] } ] } ] } ] }
+      "start = 0",
+      { "if": "ahead.weight > 0 and draw >= start", "then": ["way.right = 0", "way.ahead = 1"] },
+      "start = start + ahead.weight",
+      { "if": "back.weight > 0 and draw >= start", "then": ["way.right = 0", "way.ahead = -1"] },
+      "start = start + back.weight",
+      { "if": "right.weight > 0 and draw >= start", "then": ["way.right = 1", "way.ahead = 0"] },
+      "start = start + right.weight",
+      { "if": "left.weight > 0 and draw >= start", "then": ["way.right = -1", "way.ahead = 0"] },
+      "start = start + left.weight",
+      { "if": "left_ahead.weight > 0 and draw >= start", "then": ["way.right = -1", "way.ahead = 1"] },
+      "start = start + left_ahead.weight",
+      { "if": "left_back.weight > 0 and draw >= start", "then": ["way.right = -1", "way.ahead = -1"] },
+      "start = start + left_back.weight",
+      { "if": "right_back.weight > 0 and draw >= start", "then": ["way.right = 1", "way.ahead = -1"] },
+      "start = start + right_back.weight",
+      { "if": "right_ahead.weight > 0 and draw >= start", "then": ["way.right = 1", "way.ahead = 1"] }
     ],
     "leave_walls": [
       { "if": "left.is_close or right.is_close", "then": [

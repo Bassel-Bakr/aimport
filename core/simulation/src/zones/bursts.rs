@@ -3,11 +3,14 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use super::glide::frame;
+use super::legs::rules;
+use super::marks::{Ends, Marks};
 use crate::SIMULATION;
+use geometry::maths::Maths;
 use geometry::space::Point;
 use logic::{Memory, Program, Rule};
 use physics::heights::dice::Dice;
-use physics::obstacles::Obstacles;
+use physics::obstacles::{Capsule, Obstacles};
 use serde::Deserialize;
 
 /// The rules by which bots of a game leap and blink, and the names in them that the simulation uses.
@@ -17,11 +20,17 @@ pub struct Bursting {
     /// All rules.
     program: Program,
     /// What a bot does at each moment that matters here.
-    moments: [Rule; 4],
+    moments: [Rule; 3],
+    /// What its timers do.
+    timers: [Rule; 2],
+    /// What it does some time after something else, before the timers of a frame run.
+    delays: [Rule; 3],
     /// Whether a blink leads up or down.
     turn: Rule,
     /// How a blink begins whose end is known.
     blink: Rule,
+    /// Where it says from where the bot looks down and up, and how far.
+    looks: Ends,
     /// Where the length of a frame is.
     frame: usize,
     /// Where the directions are in which it goes: to the right or left, and ahead or back.
@@ -44,6 +53,8 @@ pub struct Bursting {
     reach: usize,
     /// Where it says which part of its way is behind it.
     part: usize,
+    /// Where it says whether a blink moves the bot.
+    moves: usize,
     /// Where the direction of the last blink is: to the right and ahead.
     steer: [usize; 2],
     /// How the rules tell what the bot does: that it jumps, leaps, looks for the end of a blink, begins it, moves by it,
@@ -61,10 +72,12 @@ impl TryFrom<Program> for Bursting {
                 program.rule("begin")?,
                 program.rule("frame")?,
                 program.rule("hit")?,
-                program.rule("timers")?,
             ],
+            timers: rules(&program, ["blink_timer", "leap_timer"])?,
+            delays: rules(&program, ["blink_begins", "leap_begins", "leap_goes"])?,
             turn: program.rule("turn")?,
             blink: program.rule("blink")?,
+            looks: Ends::of(&program)?,
             frame: place("frame")?,
             ways: [place("sides")?, place("ends")?],
             close: [
@@ -91,6 +104,7 @@ impl TryFrom<Program> for Bursting {
             trace: [place("trace.part")?, place("trace.way")?],
             reach: place("blink.reach")?,
             part: place("blink.part")?,
+            moves: place("blink.is_moving")?,
             steer: [place("steer.sides")?, place("steer.ends")?],
             tells: [
                 program.tell("jump")?,
@@ -133,8 +147,10 @@ pub enum Moment {
     Frame,
     /// Something hits it.
     Hit,
-    /// The timers of a frame run, after it turned away from walls.
-    Timers,
+    /// The delay with a number is over.
+    Delay(usize),
+    /// The timer with a number is over.
+    Timer(usize),
 }
 
 /// What a bot knows about its way and about walls.
@@ -189,9 +205,10 @@ pub struct Aim {
 
 impl Aim {
     /// Returns the way of the blink, with its direction on the map.
-    pub fn turned(&self, [x, y]: [f64; 2]) -> Point {
-        let (sine, cosine) = self.tilt.to_radians().sin_cos();
-        Point::new(x, y * cosine, y * sine) * self.way + Point::new(0.0, 0.0, self.lift)
+    pub fn turned(&self, Point { x, y, z }: Point) -> Point {
+        let (sine, cosine) = self.tilt.to_radians().sine_cosine();
+        Point::new(x, y * cosine - z * sine, y * sine + z * cosine) * self.way
+            + Point::new(0.0, 0.0, self.lift)
     }
 }
 
@@ -205,7 +222,18 @@ impl Bursts {
         for (place, is_close) in bursting.close.iter().zip(sense.close) {
             self.memory.set(*place, f64::from(u8::from(is_close)));
         }
-        self.run(bursting.moments[moment as usize], now, dice);
+        let [spawn, frame, hit] = bursting.moments;
+        let rule = match moment {
+            Moment::Spawn => spawn,
+            Moment::Frame => frame,
+            Moment::Hit => hit,
+            Moment::Delay(number) => bursting.delays[number],
+            Moment::Timer(number) => bursting.timers[number],
+        };
+        if matches!(moment, Moment::Timer(_)) {
+            self.memory.end(rule);
+        }
+        self.run(rule, now, dice);
         let [jump, leap, aim, _, moves, arrive, steer] = bursting.tells;
         let has = |tell: usize| self.memory.has_told(tell);
         Burst {
@@ -226,22 +254,89 @@ impl Bursts {
         }
     }
 
-    /// Returns how far up a blink leads that wants to lead so far up from a place, where its target is.
-    pub fn turn(&mut self, up: f64, middle: Point, obstacles: &Obstacles, dice: &mut Dice) -> f64 {
+    /// Tells which of its delays wait.
+    pub(super) fn delayed(&self) -> [bool; 3] {
+        self.memory.delayed(&self.bursting.delays)
+    }
+
+    /// Lets a frame pass for its delays, and tells which of them are over. Those that begin while it looks around already lose the frame in which it does so.
+    pub fn count_down(&mut self, frame: f64) -> [bool; 3] {
+        self.memory.count_down(&self.bursting.delays, frame)
+    }
+
+    /// Forgets some of its delays, as if they had never begun.
+    pub(super) fn halt(&mut self, which: [bool; 3]) {
+        self.memory.halt(&self.bursting.delays, which);
+    }
+
+    /// Ends what a death ends: all of its delays and timers, and the way of a blink (`Disable Bot` 636 in `AB_M_BOT`).
+    pub(super) fn die(&mut self) {
+        self.memory.halt(&self.bursting.delays, [true; 3]);
+        for rule in self.bursting.timers {
+            self.memory.give_up(rule);
+        }
+        self.memory.set(self.bursting.moves, 0.0);
+    }
+
+    /// Returns what the next life takes over from a dead bot at an age, if that goes on blinking or leaping.
+    pub(super) fn left(&self, age: f64) -> Option<Self> {
+        let runs = self.ends().iter().any(|end| end.is_finite()) || self.delayed().contains(&true);
+        runs.then(|| {
+            let mut left = self.clone();
+            left.memory.pass(age);
+            left
+        })
+    }
+
+    /// Goes on with the timers and the delay of a leap that have begun since the last death. Its own first blink and leap begin these anew.
+    pub(super) fn go_on_from(&mut self, last: &Self) {
+        let [blink, leap] = self.bursting.timers;
+        let [_, _, goes] = self.bursting.delays;
+        for rule in [blink, leap, goes] {
+            let [end] = last.memory.ends(&[rule]);
+            if end.is_finite() {
+                self.memory.take(&last.memory, self.bursting.frame, rule);
+            }
+        }
+    }
+
+    /// Returns when its timers end.
+    pub fn ends(&self) -> [f64; 2] {
+        self.memory.ends(&self.bursting.timers)
+    }
+
+    /// Tells its rules how large the body is now.
+    pub fn measure(&mut self, marks: &Marks) {
+        self.bursting.looks.measure(&mut self.memory, marks);
+    }
+
+    /// Returns how far up a blink leads that wants to lead so far up from a place, where its target is, with the direction up of its body. The body of the player can be a floor or a ceiling too
+    /// (`CheckWallDistance`, 76240 in `AB_M_BOT`).
+    pub fn turn(
+        &mut self,
+        height: f64,
+        (middle, up): (Point, Point),
+        (obstacles, guest): (&Obstacles, Option<Capsule>),
+        dice: &mut Dice,
+    ) -> f64 {
         let bursting = self.bursting;
         let marks = self.values(bursting.marks);
         for ((place, mark), way) in bursting.surfaces.iter().zip(marks).zip([-1.0, 1.0]) {
-            let start = middle + Point::new(0.0, 0.0, way * mark);
+            let start = middle + up * (way * mark);
             let far = if obstacles.contains(start) {
                 0.0
             } else {
-                let far = obstacles.way(start, Point::new(0.0, 0.0, way));
-                far.unwrap_or(SIMULATION.zones.endless)
+                let far = obstacles
+                    .way(start, up * way)
+                    .unwrap_or(SIMULATION.zones.endless);
+                guest
+                    .and_then(|guest| guest.way(start, up * way))
+                    .map_or(far, |guest| guest.min(far))
             };
             self.memory.set(*place, far);
         }
         let [before, after] = bursting.up;
-        self.memory.set(before, up);
+        self.memory.set(before, height);
         self.run(bursting.turn, 0.0, dice);
         self.memory.get(after)
     }

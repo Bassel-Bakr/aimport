@@ -1,0 +1,55 @@
+{
+  "early": -1e-6,
+  "inputs": [
+    "no_aiming", "sees_through",
+    "is_alive", "is_hidden", "has_team", "leads",
+    "has_target", "target.lives", "target.is_free", "target.is_mate",
+    "other.is_self", "other.is_mate", "other.lives", "other.is_hidden", "other.is_targetable", "other.away", "other.is_seen"
+  ],
+  "values": {
+    "reach": 50000.0,
+    "reach.sure": 0.4,
+    "sense.time": 0.5,
+    "sense.least": 0.0001,
+    "search.time": 0.5
+  },
+  "tells": ["look", "search", "rally", "count", "take", "lose"],
+  "rules": {
+    "load": [
+      { "if": "not no_aiming and sees_through", "then": [{ "every": "search.time", "then": "search" }] },
+      { "if": "not no_aiming and not sees_through", "then": ["stop search"] },
+      { "if": "no_aiming", "then": ["stop sense"] }
+    ],
+    "begin": [
+      { "if": "not no_aiming", "then": [
+        "tell look",
+        { "timer": "random(0, sense.time) + sense.least", "then": "sense" }
+      ] }
+    ],
+    "sense": [
+      "tell look",
+      { "timer": "sense.time", "then": "sense" }
+    ],
+    "notice": [
+      { "if": "not is_hidden and not other.is_hidden and other.is_seen and other.away <= reach and random(0, 1) * other.away <= reach * reach.sure", "then": ["go meet"] }
+    ],
+    "meet": [
+      { "if": "is_alive and not (has_target and target.is_free and not target.is_mate) and not other.is_self and not other.is_mate and other.is_targetable", "then": ["tell take"] }
+    ],
+
+    "search": [
+      { "if": "not is_hidden and (not has_target or target.is_mate)", "then": ["tell search"] }
+    ],
+    "find": [
+      { "if": "other.is_targetable and not other.is_hidden and not other.is_mate", "then": ["tell count"] }
+    ],
+
+    "frame": [
+      { "if": "has_target and not target.lives", "then": ["tell lose"] },
+      { "if": "not has_target and has_team and not leads", "then": ["tell rally"] }
+    ],
+    "follow": [
+      { "if": "not other.is_self and other.is_mate and other.lives and not other.is_hidden and other.is_targetable", "then": ["tell count"] }
+    ]
+  }
+}

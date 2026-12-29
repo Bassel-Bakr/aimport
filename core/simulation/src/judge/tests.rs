@@ -4,7 +4,7 @@ use super::*;
 use crate::SIMULATION;
 use crate::samples::{map, runner};
 use contracts::scenario::map::{Area, SpawnGroup};
-use contracts::scenario::profiles::{Push, Range};
+use contracts::scenario::profiles::{Observed, Push, Range};
 use geometry::space::Point;
 use physics::PHYSICS;
 
@@ -53,20 +53,53 @@ fn angles_become_a_habit() {
     assert_eq!(Habit::new(&[vec![1.0]]), None);
 }
 
+/// Returns the habit that some runs show.
+fn habit(runs: Option<Vec<Vec<f64>>>) -> Habit {
+    Habit::new(&runs.expect("it lives")).expect("it moves")
+}
+
+/// What was observed of a bot in its own game takes the place of the neutral rules.
+#[test]
+fn observed_bots_are_not_played() {
+    let mut own = bot(1.0);
+    let (angles, distances) = (vec![vec![0.0, 1.0, 2.0]], vec![vec![500.0]]);
+    own.patterns[0].value.observed = Some(Observed {
+        angles: angles.clone().into(),
+        distances: distances.clone().into(),
+    });
+    let judge = judge(&own);
+    assert_eq!(judge.own(), Some(angles));
+    assert_eq!(judge.distances(), Some(distances));
+}
+
 /// A bot without changes looks like itself. With longer times, it does not.
 #[test]
 fn changes_are_seen() {
     let (own, slow) = (bot(1.0), bot(2.0));
     let judge = judge(&own);
-    let habit = judge.own().expect("it moves");
+    let habit = habit(judge.own());
     let rules = || Turning::pair(None, 1000.0);
-    let same = judge.changed(|_| (), rules, None).expect("it moves");
-    let other = judge
-        .changed(|bot| *bot = slow, rules, None)
-        .expect("it moves");
+    let runs = SIMULATION.judge.runs.clone();
+    let same = self::habit(judge.changed(|_| (), rules, None, runs.clone()));
+    let other = self::habit(judge.changed(|bot| *bot = slow, rules, None, runs));
     assert_eq!(same.gap(&habit), 0.0);
     assert!(other.gap(&habit) > 0.5, "{habit:?} {other:?}");
     assert_eq!(other.gap(&habit), habit.gap(&other));
+}
+
+/// A bot whose patterns each come once before any comes again only has the judged one here, so it moves like a bot that has no others.
+#[test]
+fn bots_with_rounds_of_patterns_move() {
+    let own = bot(1.0);
+    let mut rounds = own.clone();
+    rounds.patterns = vec![own.patterns[0].clone(); 4];
+    rounds.patterns_once = vec![1.0; 4];
+    let [own, rounds] = [own, rounds].map(|bot| judge(&bot));
+    assert_eq!(
+        rounds.own().expect("it moves"),
+        own.own().expect("it moves")
+    );
+    assert_eq!(rounds.distances(), own.distances());
 }
 
 /// A bot that keeps another distance looks faster if it is closer.
@@ -86,8 +119,8 @@ fn distances_are_judged() {
             rests: None,
             delay: 0.0,
         };
-        let habit = judge.changed(|_| (), rules, Some(sweep));
-        habit.expect("it moves").0[2]
+        let runs = SIMULATION.judge.runs.clone();
+        habit(judge.changed(|_| (), rules, Some(sweep), runs)).0[2]
     };
     let [far, near] = [2500.0, 1000.0].map(|min| speed(Range::new(min, min + 100.0)));
     assert!(near > 1.5 * far, "{near} {far}");
@@ -101,7 +134,7 @@ fn distances_of_long_runs_are_seen() {
     pattern.forward = pattern.sideways;
     pattern.distance = Some(Range::new(2500.0, 3500.0));
     let judge = judge(&own);
-    let found = judge.distances().expect("it lives");
+    let found = judge.distances().expect("it lives").concat();
     assert_eq!(
         found.len(),
         SIMULATION.judge.long_runs.clone().count() * PHYSICS.clock.frames / PHYSICS.clock.sample
@@ -159,7 +192,7 @@ fn helpers_push_the_judged_bot() {
             pushers,
         };
         let judge = Judge::all("Bot", &own, &[&own.patterns[0].value], &room).remove(0);
-        (judge.own().expect("it moves"), format!("{judge:?}"))
+        (habit(judge.own()), format!("{judge:?}"))
     };
     let (free, name) = look(Pushers::default());
     let (pushed, other) = look(Pushers::of("Bot", &kinds, &map, &obstacles));

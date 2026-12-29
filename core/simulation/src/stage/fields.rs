@@ -1,0 +1,330 @@
+//! What the things of a map do to who touches them: boxes that take somebody away or end the run (AB_M_BOT 51128, AB_C_Trainer 65270),
+//! launch pads and teleporters.
+
+#![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
+
+use super::Stage;
+use super::containers::Container;
+use super::customs::Customs;
+use crate::SIMULATION;
+use crate::zones::doors::Trigger;
+use crate::zones::hero::{Hero, is_outside};
+use crate::zones::passing::{Round, Things};
+use crate::zones::role::Role;
+use contracts::scenario::map::Effect;
+use contracts::scene::BlockNews;
+use geometry::space::Point;
+use physics::ground::Way;
+use physics::walls::Rule;
+
+/// A box that takes away whoever touches it, or that ends the run.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Field {
+    /// Where it is.
+    pub trigger: Trigger,
+    /// Whether it ends the run instead.
+    pub ends: bool,
+    /// Whether it does nothing to the player.
+    pub spares_player: bool,
+}
+
+impl<'a, R: Rule> Stage<'a, R> {
+    /// Returns the boxes of the map.
+    fn fields(&self) -> &'a [Field] {
+        self.customs.map_or(&[], |customs| &customs.fields)
+    }
+
+    /// Returns the blocks of the map that change during a run.
+    pub(super) fn changing(&self) -> &'a [Container] {
+        self.customs.map_or(&[], |customs| &customs.containers)
+    }
+
+    /// Returns the blocks of the map that have changed since somebody asked that last.
+    pub(crate) fn blocks(&self) -> impl Iterator<Item = BlockNews> {
+        self.containers.told()
+    }
+
+    /// Moves the blocks of the map that change until a time. They do that before anybody else moves in a frame, and at once notice whom they touch.
+    /// Whoever stands on one goes along at the begin of their own movement.
+    pub(crate) fn glide(&mut self, hero: Option<&mut Hero>, now: f64) {
+        if self.changing().is_empty() {
+            return;
+        }
+        self.containers.glide(self.changing());
+        self.spread(hero, now);
+    }
+
+    /// Moves the blocks that have begun to since the others moved in this frame.
+    pub(crate) fn glide_on(&mut self, hero: Option<&mut Hero>, now: f64) {
+        if self.containers.glide_on(self.changing()) {
+            self.spread(hero, now);
+        }
+    }
+
+    /// Ends the first movements of a frame: blocks that have begun to move meanwhile do so too, and then the physics knows how fast all of them were.
+    pub(crate) fn end_moves(&mut self, hero: Option<&mut Hero>, now: f64) {
+        self.glide_on(hero, now);
+        self.containers.measure();
+    }
+
+    /// Lets the obstacles and all others know where the blocks are now.
+    fn spread(&mut self, hero: Option<&mut Hero>, now: f64) {
+        self.containers.settle();
+        self.note_blockers();
+        for index in 0..self.slots.len() {
+            self.cross(index, Came::Stays, now);
+        }
+        if let Some(hero) = hero {
+            self.meet(hero, Came::Stays, now);
+        }
+    }
+
+    /// Notes which boxes of the map do something now: first the still ones and then those that change. Some of them spare the player.
+    fn note_boxes(&mut self, is_player: bool) {
+        let still = self.fields().iter().copied().map(Some);
+        let boxes = still.chain(self.containers.fields(self.changing()));
+        let counts = |field: &Field| !(is_player && field.spares_player);
+        self.boxes.clear();
+        self.boxes
+            .extend(boxes.map(|field| Some(field.filter(counts)?.trigger)));
+    }
+
+    /// Lets the things of the map do what they do to a bot that has come somewhere. One that a box takes away is no kill, and only a
+    /// `Kill_Block` lets it do what it does when it disappears (AB_M_BOT 51222), but a container does not. A bot that has just appeared does not hear
+    /// about boxes, because it is still disabled then (AB_M_BOT 2117, 5480 and 5495), and neither does it later before it has left them.
+    pub(super) fn cross(&mut self, index: usize, came: Came, now: f64) {
+        self.note_boxes(false);
+        let is_solid = self.slots[index].blocker().is_some();
+        self.gather_bodies(Some(index), is_solid);
+        let mut round = std::mem::take(&mut self.round);
+        self.tell(index, &mut round, came, now);
+        self.round = round;
+    }
+
+    /// Lets a bot that is about to appear notice what it touches where it lay before with its new size. The game lets others touch it again there and only then puts
+    /// it at its place, so a launch pad there throws it into its new life (AB_M_BOT 5478, 5499 and then 5480, 5501, 0x142a495c6). A dead one does not move,
+    /// because nobody leads it (0x142a0f4e7 to 0x142a0f512, 0x1429ef853).
+    pub(super) fn rise(&mut self, index: usize, now: f64) {
+        let slot = &mut self.slots[index];
+        let lying = slot.lying;
+        let Some(living) = &mut slot.bot else {
+            return;
+        };
+        let place = living.actor.standing();
+        living.actor.set_down(lying);
+        self.cross(index, Came::Appears, now);
+        if let Some(living) = &mut self.slots[index].bot {
+            living.actor.set_down(place);
+        }
+    }
+
+    /// Lets a bot notice what it came to, until nothing is left or it is gone.
+    fn tell(&mut self, index: usize, round: &mut Round, came: Came, now: f64) {
+        let still = self.fields();
+        let Some(living) = &mut self.slots[index].bot else {
+            return;
+        };
+        let Some(custom) = self
+            .customs
+            .and_then(|customs| customs.bots.get(living.dress()))
+        else {
+            return;
+        };
+        let outline = living.actor.outline(custom.body);
+        let (above, size, axis) = outline;
+        let things = Things {
+            doors: &mut self.doors,
+            boxes: &self.boxes,
+            others: &self.bodies,
+            above,
+            size,
+            axis,
+        };
+        if came == Came::Moved {
+            living.actor.pass_by(round, &things);
+        } else {
+            round.begin();
+        }
+        while let Some(number) = self.next_touch(index, round, outline) {
+            if came == Came::Appears {
+                continue;
+            }
+            if ends_run(self.customs, number) {
+                if !self.is_deserted {
+                    self.end_run();
+                }
+                continue;
+            }
+            if number < still.len() {
+                self.despawn(index, now);
+            } else {
+                self.remove(index, now);
+            }
+            return;
+        }
+    }
+
+    /// Lets a bot with an outline go on with its round, and returns the number of the next box that it hears about, if it is still there.
+    fn next_touch(
+        &mut self,
+        index: usize,
+        round: &mut Round,
+        (above, size, axis): (Point, [f64; 2], Point),
+    ) -> Option<usize> {
+        let mut things = Things {
+            doors: &mut self.doors,
+            boxes: &self.boxes,
+            others: &self.bodies,
+            above,
+            size,
+            axis,
+        };
+        self.slots[index]
+            .bot
+            .as_mut()?
+            .actor
+            .notice(round, &mut things)
+    }
+
+    /// Lets a ball that is gone at the end of a way leave the teleporters that it has touched there. They open some time later, because they do not ask who it
+    /// is that leaves them (0x142a337d0, 0x142d509f0, 0x142a32e60 and 0x142b8140f, `Teleporter` 3858).
+    pub(crate) fn end_ball(&mut self, way: &Way) {
+        let Some(map) = self.roles.iter().flatten().next().map(Role::map) else {
+            return;
+        };
+        let far = way.step.length();
+        let further = if far > 0.0 {
+            1.0 + SIMULATION.zones.rounding / far
+        } else {
+            0.0
+        };
+        let way = Way {
+            step: way.step * further,
+            ..*way
+        };
+        self.doors.fit(map);
+        for (number, zone) in map.zones.iter().enumerate() {
+            let trigger = Trigger::of(zone).filter(|_| matches!(zone.effect, Effect::Gate(_)));
+            if trigger.is_some_and(|trigger| trigger.first(&way).is_some()) {
+                self.doors.leave(map, number);
+            }
+        }
+    }
+
+    /// Takes a bot away before its step if it has left the world. The game destroys it then (0x142a37df0, 0x142e9b680) without a word to anybody, so
+    /// nobody counts a death, no other bot takes its place, and what it keeps closed stays closed.
+    pub(super) fn lose(&mut self, index: usize) {
+        let Some(living) = &mut self.slots[index].bot else {
+            return;
+        };
+        let custom = self
+            .customs
+            .and_then(|customs| customs.bots.get(living.dress()));
+        if custom.is_some_and(|custom| is_outside(&living.actor.trunk(custom.body))) {
+            living.actor.leave_all(&mut self.doors);
+            let slot = &mut self.slots[index];
+            (slot.bot, slot.is_lost) = (None, true);
+            self.vanish(index);
+            self.unmark(index);
+        }
+    }
+
+    /// Notes the bodies that the one of a bot, or else of the player, cannot get into. There are none for a bot that others pass.
+    pub(super) fn gather_bodies(&mut self, own: Option<usize>, is_solid: bool) {
+        self.bodies.clear();
+        if !is_solid {
+            return;
+        }
+        let others = self.blockers.iter().enumerate();
+        let others = others.filter(|(other, _)| Some(*other) != own);
+        let others = others.filter_map(|(_, blocker)| blocker.as_ref());
+        self.bodies.extend(others.map(|blocker| blocker.capsule()));
+        let guest = self.guest.filter(|_| own.is_some());
+        self.bodies.extend(guest);
+    }
+
+    /// Lets the things of the map do what they do to the player who has come somewhere. A box that takes somebody away puts the player at the begin
+    /// of a new life, where launch pads throw them again (AB_C_Trainer 2348, 2390). The same happens at the begin of a run (4125).
+    pub(crate) fn meet(&mut self, hero: &mut Hero, came: Came, now: f64) {
+        if hero.is_gone() {
+            return hero.leave_all(&mut self.doors);
+        }
+        self.note_boxes(true);
+        self.gather_bodies(None, true);
+        let mut round = std::mem::take(&mut self.round);
+        let (hitbox, axis) = (hero.body(), hero.up());
+        let size = [hitbox.radius, hitbox.height / 2.0];
+        let things = Things {
+            doors: &mut self.doors,
+            boxes: &self.boxes,
+            others: &self.bodies,
+            above: Point::default(),
+            size,
+            axis,
+        };
+        match came {
+            Came::Moved => hero.pass_by(&mut round, &things),
+            Came::Stays => round.begin(),
+            Came::Appears => {
+                round.begin();
+                round.look_and_throw();
+            }
+        }
+        while let Some(number) = self.next_touch_of(hero, &mut round, (size, axis)) {
+            if ends_run(self.customs, number) {
+                self.end_run();
+            } else {
+                hero.fall(now);
+                round.look_and_throw();
+            }
+        }
+        let bots = self.slots.iter_mut().filter_map(|slot| slot.bot.as_mut());
+        bots.for_each(|living| {
+            round
+                .again
+                .iter()
+                .for_each(|number| living.actor.throw_again(*number))
+        });
+        self.round = round;
+    }
+
+    /// Lets the player go on with a round, and returns the number of the next box that they hear about.
+    fn next_touch_of(
+        &mut self,
+        hero: &mut Hero,
+        round: &mut Round,
+        (size, axis): ([f64; 2], Point),
+    ) -> Option<usize> {
+        let mut things = Things {
+            doors: &mut self.doors,
+            boxes: &self.boxes,
+            others: &self.bodies,
+            above: Point::default(),
+            size,
+            axis,
+        };
+        hero.notice(round, &mut things)
+    }
+}
+
+/// How somebody came to where the things of a map notice them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Came {
+    /// By their own movement.
+    Moved,
+    /// Not at all, but the things around them have moved.
+    Stays,
+    /// They have just appeared there.
+    Appears,
+}
+
+/// Tells whether the box with a number ends the run instead of taking somebody away. The still boxes come before those that change.
+fn ends_run(customs: Option<&Customs>, number: usize) -> bool {
+    customs.is_some_and(|customs| match customs.fields.get(number) {
+        Some(field) => field.ends,
+        None => {
+            let container = &customs.containers[number - customs.fields.len()];
+            container.touch.is_some_and(|touch| touch.ends_run)
+        }
+    })
+}

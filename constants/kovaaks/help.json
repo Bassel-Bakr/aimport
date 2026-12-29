@@ -1,0 +1,79 @@
+{
+  "early": -1e-6,
+  "inputs": [
+    "mode", "off.after", "back.after", "is_sticky", "trigger.on", "trigger.after", "trigger.fov", "ends.on.kill",
+    "has_target", "kind", "is_passive", "rest", "is_pulled", "way", "off", "is_free", "meets"
+  ],
+  "values": {
+    "mode.trigger": 1.0,
+    "mode.key": 2.0,
+    "kind.full": 0.0,
+    "kind.charge": 4.0,
+    "way.ray": 0.0,
+    "way.dart": 1.0,
+    "trigger.least": 0.20000000298023224
+  },
+  "state": {
+    "on": 0.0,
+    "rests": 0.0,
+    "waits": 0.0
+  },
+  "tells": ["find", "turn", "lose", "pull", "release", "loose", "late"],
+  "rules": {
+    "begin": [
+      "on = 1",
+      { "if": "off.after > 0", "then": [{ "timer": "off.after", "then": "break_off" }] }
+    ],
+    "break_off": [
+      { "if": "back.after > 0", "then": ["rests = 1", { "timer": "back.after", "then": "go_on" }] }
+    ],
+    "go_on": [
+      "rests = 0",
+      { "if": "off.after > 0", "then": [{ "timer": "off.after", "then": "break_off" }] }
+    ],
+    "end": ["on = 0", "tell lose"],
+    "kill": [
+      { "if": "on and ends.on.kill", "then": ["go end"] }
+    ],
+
+    "press": [
+      { "if": "mode == mode.trigger", "then": [
+        { "if": "back.after <= 0", "then": ["go begin"], "else": ["tell late"] }
+      ] },
+      { "if": "mode == mode.key", "then": ["go end"] }
+    ],
+    "release": [
+      { "if": "mode == mode.trigger", "then": ["go end"] },
+      { "if": "mode == mode.key and kind == kind.full and not is_passive", "then": ["go end"] }
+    ],
+
+    "frame": [
+      { "if": "on and not rests", "then": [
+        { "if": "not is_sticky or not has_target", "then": ["tell find"] },
+        { "if": "not is_sticky or has_target", "then": ["tell turn"] }
+      ] }
+    ],
+    "watch": [
+      { "if": "has_target and trigger.on and not waits and rest <= 0 and (is_pulled or kind != kind.charge)", "then": [
+        { "if": "way == way.ray and meets", "then": ["go take"] },
+        { "if": "way == way.dart and off <= trigger.fov and is_free", "then": ["go take"] }
+      ] }
+    ],
+    "take": [
+      { "if": "trigger.after <= 0", "then": ["go shoot"], "else": ["waits = 1", { "timer": "trigger.after", "then": "shoot" }] }
+    ],
+    "shoot": [
+      { "if": "kind == kind.charge and not is_passive", "then": [
+        { "if": "is_pulled", "then": [
+          "tell loose",
+          "waits = 0",
+          { "if": "mode == mode.key", "then": ["go end"] }
+        ] }
+      ], "else": [
+        "tell pull",
+        { "timer": "either(trigger.after > 0, trigger.after, trigger.least)", "then": "let_go" }
+      ] }
+    ],
+    "let_go": ["waits = 0", "tell release"]
+  }
+}
