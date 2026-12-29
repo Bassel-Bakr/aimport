@@ -145,6 +145,17 @@ impl Body {
         })
     }
 
+    /// Tells whether a capsule stays outside of one of its sides on all of a way, by so much that no rounding decides whether both touch. It never touches
+    /// the body then.
+    fn is_past(&self, capsule: &Capsule, way: Point) -> bool {
+        let far = capsule.radius * PHYSICS.obstacles_trunks.wider + PHYSICS.obstacles_solids.level;
+        let [low, high] = capsule.ends(Point::default());
+        self.sides.iter().any(|(normal, distance)| {
+            let nearest = normal.dot(low).min(normal.dot(high));
+            nearest + normal.dot(way).min(0.0) - distance > far
+        })
+    }
+
     /// Returns where a capsule meets it on a way, or how far it is in it before that.
     pub(super) fn hit(&self, capsule: &Capsule, way: Point) -> Option<Hit> {
         if !self.is_on_way(capsule, way) {
@@ -154,6 +165,9 @@ impl Body {
             return self
                 .graze(capsule, way)
                 .map(|contact| self.on_side(capsule, way, &contact));
+        }
+        if self.is_past(capsule, way) {
+            return None;
         }
         let first = gap_to(&capsule.ends(Point::default()), &self.corners);
         if first.0.length() < capsule.radius {
