@@ -99,6 +99,8 @@ pub(crate) struct Influences {
     pub penalty: f64,
     /// Free height between the floor and the ceiling where the bot appears, if there are both.
     pub height: Option<f64>,
+    /// How many times as strong it brakes, if it waits at that floor and that ceiling.
+    pub stays: Option<f64>,
     /// How it makes up for walls that do not throw it back, if it does.
     pub rebound: Option<Rebound>,
     /// Whether a hit on it ends the run.
@@ -120,6 +122,7 @@ pub(crate) fn write(
         life,
         penalty,
         height,
+        stays,
         rebound,
         ends,
         touch,
@@ -144,7 +147,7 @@ pub(crate) fn write(
     };
     let resting = movement.flight.and_then(|flight| flight.resting);
     let speed = only_speed(&patterns, bot, life, reasons) * turns.speed() * resting.unwrap_or(1.0);
-    let mut records = flight::write::records(main, movement, height, reasons);
+    let mut records = flight::write::records(main, movement, (height, stays), reasons);
     if patterns.iter().any(|it| it.value.jumps.is_some()) {
         let jumps = bot_records(main.jumps, bot, turns.strength(), &mut events, reasons);
         records.extend(jumps);
@@ -279,7 +282,7 @@ pub(crate) fn write(
     }
     let several = patterns.len() > 1;
     let turns_itself = main.slope.is_some() && main.walls.is_some();
-    reasons.extend((is_flying && !turns_itself).then_some(BEFORE_FLOORS));
+    reasons.extend((is_flying && !turns_itself && stays.is_none()).then_some(BEFORE_FLOORS));
     records.extend(turns.records(keeping.is_some() || is_flying));
     reasons.extend(turns.losses_of_speed());
     let in_order = several && bot.patterns_in_order;

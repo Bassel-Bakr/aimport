@@ -47,7 +47,7 @@ for every life, so AimPort leaves the first one to chance too.
 *Proposal:* a first direction, for the first life or for each one.
 
 **7. Body and movement of the player (413).** KovaaKs players can have any size and eye height, fly, be slower to the side or back, and
-choose a second weapon. Every Aimbeast player is 170 cm high, cannot fly, is equally fast in each direction and has one weapon.
+choose a second weapon. Every Aimbeast player is 170 cm high, cannot fly, is equally fast in each direction and has one weapon. Even the leap and the blink never go up or down with the view (`AB_C_Trainer` 18416 to 18714 and 26056 to 26409), so a diver as in "Cave Diving" has no counterpart.
 *Proposal:* height, width and eye height in the character, factors for the speed to the side and back, and flight.
 *Examples:* the Anti-Centering scenarios (a body of 64 cm), Sliding Sphere apex (a room of 150 cm).
 
@@ -110,7 +110,7 @@ These workarounds are in the converted files. Somebody who opens one in the edit
 | A bot throws the player into a teleporter after a boss | An invisible container below the player that is gone at a number of kills (`KILL COUNT`, `DESTROY`), above a teleporter | The player falls at once instead of after 0.1 to 0.3 seconds. Each container only counts one number of kills |
 | A recorded player jumps | `JumpChance` from how long the player stands before each jump, and the mean height of all jumps. A player who only jumps in place gets a launch pad below the feet with a random speed instead | The jumps come at other moments and are all equally high, but for those in place |
 | Walls throw a recorded player back (`BounceOffWalls`) | Invisible launch pads before each wall, one every 180 cm, with random angles | The direction after a wall is by chance, and the pads throw bots too |
-| Bots push the player around | Invisible launch pads at the walls of the room, or random angles for a jump pad | Only if the player cannot move by keys |
+| Bots push the player around | A launch pad where the player begins, and a pair of invisible teleporters at each bounce of a recorded run, or random angles for a jump pad | Only if the player cannot move by keys, and every run is the same |
 | The camera hangs above the player, who hits moving bots ("Worm The Eater") | The player floats up there between invisible copies of the walls, and has to look down | Nobody has to look down or to shoot. A setting for the camera in the scenario would solve this |
 | The player gets around by the push of their own explosions | A leap backwards (`EnableLeap?` with a negative `LeapDistanceMin`) and a jump | The leap is always as strong and as steep, and comes from the jump key. Explosions that also push the player would solve this |
 | The player is smaller than 170 cm, in rooms made for that | Everything in the scenario is larger by the same factor | None that a player notices |
@@ -166,5 +166,6 @@ Some of this may be on purpose. "Not tried" means that it follows from the rules
 | With `OnPlayerDeath` `END SESSION`, a `Kill_Block` does not end the run. The player begins the next life | The run ends | Read in the code |
 | A `Kill_Block`, an `End_Game_Block` and a teleporter only notice who touches one of their sides. Whoever is teleported into the middle of one is only noticed on the way out | They notice everybody who is inside | Read in the code |
 | For the first 0.15 seconds, a bot walks to where it appeared, even if a teleporter has moved it since | It stands still, or begins with its first direction | Simulated |
+| With `FlyIgnoreWallDetection`, a flying bot waits at a floor or a ceiling, but keeps its speed there and has to brake it when its time is over. So it leaves later, and the slower its brakes are, the later | The surface takes its speed away | Simulated |
 | In a pause between up and down (`FlyPauseSwap`), nothing keeps a flying bot below a sloped ceiling or above a sloped floor, so it can get through | The look for walls also counts in a pause | Simulated |
 | A step without a direction in a recording of the player does not stop them. They walk away from the middle of the map, because the game takes their place for a direction | The player stands still | Read in the code |

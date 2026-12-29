@@ -2,7 +2,7 @@
 
 use super::*;
 use contracts::scenario::Sourced;
-use contracts::scenario::profiles::{Pattern, Range};
+use contracts::scenario::profiles::{Flight, Pattern, Range, Swing};
 use physics::heights::pushed::samples::sphere;
 
 /// Returns what a run tells about a bot that swings ahead and back around a distance with this speed, and goes to its sides with another one.
@@ -81,4 +81,21 @@ fn only_bots_that_leave_their_distance_are_pushed_back() {
         })];
         assert_eq!(leaves(&bot, &trace), expected, "{min} to {max}");
     }
+}
+
+/// Only for a bot that flies up and down by its own times, all strengths of its brakes are tried with which it could wait at a floor and a ceiling.
+#[test]
+fn flying_bots_may_wait_at_floors_and_ceilings() {
+    CONVERT.load();
+    let mut bot = sphere();
+    bot.character.movement.flight = Some(Flight::default());
+    let mut pattern = Pattern::default();
+    let tries = |bot: &Bot| Step::Waits.tries(bot, Tuning::default()).len();
+    bot.patterns = vec![Sourced::unsourced(pattern.clone())];
+    assert_eq!(tries(&bot), 0);
+    pattern.upward = Some(Swing::default());
+    bot.patterns = vec![Sourced::unsourced(pattern)];
+    assert_eq!(tries(&bot), CONVERT.tuning.waits.len());
+    bot.character.movement.flight = None;
+    assert_eq!(tries(&bot), 0);
 }

@@ -618,6 +618,9 @@ pub struct FlightFloors {
     /// of the map and never comes back, which cannot happen to that of the source. So this is no copy of a stutter, but room
     /// for one (docs/porting-followup.md, C-076).
     pub frame: f64,
+    /// How many centimetres more a bot looks up and down that waits at a ceiling and a floor. It stops 2 cm before them. Things that are not higher than that
+    /// above a floor belong to it.
+    pub margin: f64,
 }
 
 /// The numbers of `flight::read`.

@@ -10,6 +10,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::AIMBEAST;
 use crate::common::bodies::half_body;
 use crate::common::lifts::{Rhythm, used_lift};
 use crate::common::room::Room;
@@ -269,6 +270,22 @@ impl<'a> Pushes<'a> {
         heights
             .filter(|height| *height > 0.0)
             .min_by(f64::total_cmp)
+    }
+
+    /// Tells whether a bot always has a flat floor below it and a flat ceiling above it, with nothing but walls between them.
+    pub fn is_flat(&self, target: &BotKind) -> bool {
+        let Some((bot, map)) = target.profile.as_ref().zip(self.map) else {
+            return false;
+        };
+        let half = half_body(&bot.value.character.hitbox);
+        let areas = map.areas(&target.name);
+        let margin = AIMBEAST.flight_floors.margin;
+        let is_level = |place: Point| {
+            let room = Room::around(&self.obstacles, place, half);
+            let ends = room.and_then(|room| Some([room.ground? + margin, room.ceiling? - margin]));
+            ends.is_some_and(|ends| self.obstacles.is_level(ends))
+        };
+        !areas.is_empty() && areas.iter().all(|area| is_level(area.position))
     }
 
     /// Returns the room of a bot with those that push it, if the map is known.

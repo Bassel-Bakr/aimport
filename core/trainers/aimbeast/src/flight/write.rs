@@ -219,11 +219,11 @@ fn joined(swing: &Swing) -> Swing {
 /// Returns the records of a bot for its flight, which count for all its movement profiles. It takes up
 /// and down in turns (docs/porting-followup.md, C-075). Before it turns around, a flying bot of the
 /// game first slows down. One that makes no pause does so with the acceleration of its next
-/// direction, as in the source. It turns around in time before the floor and the ceiling of its room.
+/// direction, as in the source. At a floor and a ceiling, it turns around in time, or waits until its time is over and brakes so many times as strong.
 pub(crate) fn records(
     pattern: &Pattern,
     movement: &Movement,
-    height: Option<f64>,
+    (height, waits): (Option<f64>, Option<f64>),
     reasons: &mut Vec<&'static str>,
 ) -> Vec<NamedValue> {
     let (Some(flight), Some(swing)) = (movement.flight, pattern.upward) else {
@@ -243,6 +243,11 @@ pub(crate) fn records(
     } else {
         brakes(flight)
     };
+    let speeds = [flight.up_speed, flight.down_speed];
+    let slows = waits.map_or(slows, |times| {
+        let stronger = |way: usize| slowed(slows[way] * times, speeds[way], slows[way]);
+        [stronger(0), stronger(1)]
+    });
     let swing = if turns(flight) {
         rested(swing, flight, slows)
     } else {
@@ -260,7 +265,11 @@ pub(crate) fn records(
             deceleration: slows[1],
         },
     ];
-    let own = fit(ways, height);
+    let own = if waits.is_some() {
+        ways
+    } else {
+        fit(ways, height)
+    };
     reasons.extend((own != ways).then_some(SLOWER));
     let [up, down] = weights(pattern.upward, pattern.first.upward);
     let mut records = vec![
@@ -284,7 +293,11 @@ pub(crate) fn records(
             Value::Bool(flight.resting.is_some()),
         ),
     ];
-    records.extend(floors::records(own, height));
+    records.extend(if waits.is_some() {
+        floors::waits(own)
+    } else {
+        floors::records(own, height)
+    });
     if swing.pause.max > 0.0 {
         records.extend([
             ("FlyPauseSwap", Value::Bool(true)),

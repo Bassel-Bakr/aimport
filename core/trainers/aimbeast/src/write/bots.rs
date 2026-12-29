@@ -139,6 +139,8 @@ pub(crate) struct Fixtures {
     penalty: f64,
     /// Free height between the floor and the ceiling where it appears, if there are both.
     height: Option<f64>,
+    /// How many times as strong it brakes, if it waits at that floor and that ceiling.
+    stays: Option<f64>,
     /// How it makes up for walls that do not throw it back, if it does.
     rebound: Option<Rebound>,
     /// Whether a hit on it ends the run.
@@ -167,6 +169,7 @@ impl Fixtures {
             life: self.life,
             penalty: self.penalty,
             height: self.height,
+            stays: self.stays,
             rebound: self.rebound,
             ends: self.ends,
             touch: self.touch,
@@ -247,6 +250,12 @@ impl Cast<'_> {
             },
             penalty: penalty(scenario, ends_by_kills(scenario), bot),
             height: pushes.free_height(kind),
+            stays: bot
+                .character
+                .movement
+                .tuning
+                .wait
+                .filter(|_| pushes.is_flat(kind)),
             rebound: self.rebounds.get(&kind.name).copied(),
             ends: bot.touch.is_none() && overhead::ends_run(self.source, bot),
             touch: touch(scenario, ends_by_kills(scenario), bot),

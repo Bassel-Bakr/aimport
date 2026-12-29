@@ -134,7 +134,8 @@
   "flight_floors": {
     "exact_looks": 1.9,
     "used": 0.9,
-    "frame": 0.1
+    "frame": 0.1,
+    "margin": 3.0
   },
   "flight_wings": {
     "capsule": 9.0,

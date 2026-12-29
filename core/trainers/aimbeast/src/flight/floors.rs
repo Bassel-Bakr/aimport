@@ -9,6 +9,7 @@ mod tests;
 
 use crate::AIMBEAST;
 use crate::common::looks::HEIGHTS;
+use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number};
 
 /// Reason for a bot whose full speed does not fit in its room.
@@ -88,6 +89,16 @@ pub(crate) fn fit(ways: [Way; 2], height: Option<f64>) -> [Way; 2] {
             _ => way.with_range(longest(own, height), AIMBEAST.flight_floors.frame),
         })
     })
+}
+
+/// Returns the records for a bot that a floor and a ceiling stop until its time up or down is over. It sees them in time if it gets there within a frame.
+pub(crate) fn waits(ways: [Way; 2]) -> Vec<NamedValue> {
+    let numbers = &AIMBEAST.flight_floors;
+    let ranges = ways.map(|way| number(way.speed * numbers.frame + numbers.margin));
+    let mut records: Vec<_> = HEIGHTS.into_iter().zip(ranges).collect();
+    records.push(("FlyIgnoreWallDetection", Value::Bool(true)));
+    records.push(("GameVersion", number(numbers.exact_looks)));
+    records
 }
 
 /// Returns the records for how far a bot looks up and down. One that cannot stop keeps the usual ranges.

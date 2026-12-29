@@ -4675,6 +4675,11 @@ times that it flies up, flies down and rests, without its accelerations, and say
 **Conversion.** A bot that flies up and down always looks for walls. If walls at its sides should not count, their
 ranges are 0. Until 2026-12-22, 21 bots in 15 scenarios did not look at all.
 
+**Waiting at a flat floor and a flat ceiling [read, since 2026-12-29].** With `FlyIgnoreWallDetection`, a bot keeps its direction and its time close to a surface (`AB_M_BOT` 23650, 48684, 49033, 102038 and 102979), and the limit of 2 cm still holds, because that only asks for the height of the surface (52989 and 54119). So the bot stays there until its time
+is over, as in KovaaKs. One thing is different: KovaaKs takes its speed away at the surface, and the bot of Aimbeast keeps it and has to brake it when its time is over, so it leaves later. Stronger brakes make up for that, but also make its other turns shorter. Which of it is closer depends on the bot, its room and on helpers that push it (C-010). So the converter plays the source and the new
+scenario by all of their rules, with a bot that turns around and with one that waits and brakes 1, 2, 4 or 8 times as strong, and takes what is closer in its heights and its speeds up and down together by more than chance, at no frame rate farther, and with heights that are not farther off by more than chance (`core/convert/src/tuning.rs`). Waiting for all bots made 27 of 47 worse **[simulated]**.
+It only tries that if each place where the bot appears has a floor and a ceiling with nothing but upright walls between both heights. Then the ranges only need the way of a frame of 0.1 s, and the bot keeps its whole speed. Under slopes, the limit is too weak (see above), and at steps the bot would get into them, so there it always turns around before them.
+
 **How close the bot gets** (`aimbeast/src/flight/floors.rs`). A bot that turns around still needs a way to slow down, and nothing solid
 stops it. With 50 cm, most bots pass through a floor that they reach. Below it there is no floor to look for, so many
 never come back. A look is only as long as its range in bots of version 1.9 or later, and older ones look to a fixed
@@ -4736,7 +4741,7 @@ purrTrack Intermediate", whose bots appear inside of a solid. In 3 more, "Hewchy
 the floor or the ceiling for a moment. A limit by the time of one way up or down was tried too. It made bots that turn around every
 0.02 s far too slow ("VT EddieTS"), so it is not used.
 
-**Limits, and in the report.** The bot turns around before a floor or a ceiling instead of waiting there. One that appears closer to a
+**Limits, and in the report.** Elsewhere, the bot turns around before a floor or a ceiling instead of waiting there. One that appears closer to a
 floor than its range flies up first. A bot with a lower speed is in the report as well. The playback only knows the column
 in which the bot appears, not steps in the floor beside it. A bot that cannot slow down by itself keeps the 50 cm.
 

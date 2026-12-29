@@ -22,7 +22,7 @@ fn written(flight: Flight, swing: Swing) -> Vec<NamedValue> {
         upward: Some(swing),
         ..Pattern::default()
     };
-    records(&pattern, &movement, None, &mut Vec::new())
+    records(&pattern, &movement, (None, None), &mut Vec::new())
 }
 
 /// A bot whose way down has no speed of its own falls there as fast as gravity makes it, and one without gravity stays up.
@@ -218,11 +218,45 @@ fn pauses_go_by_the_speed_that_a_bot_reaches() {
             upward: Some(swing(way, pause)),
             ..Pattern::default()
         };
-        let records = records(&pattern, &movement, None, &mut Vec::new());
+        let records = records(&pattern, &movement, (None, None), &mut Vec::new());
         found(&records, "FlyPauseTimeMin")
     };
     assert_eq!(rest(0.4, 2.5), 2.5);
     assert_eq!(rest(2.0, 0.1), 0.0);
+}
+
+/// A bot that waits at a floor and a ceiling keeps its speed, does not turn around before them and sees both from as far as it gets in a long frame. One that turns around may have to be slower.
+#[test]
+fn bots_wait_at_flat_floors_and_ceilings() {
+    let time = Range { min: 1.0, max: 1.0 };
+    let pattern = Pattern {
+        upward: Some(Swing {
+            there: time,
+            back: time,
+            ..Swing::default()
+        }),
+        ..Pattern::default()
+    };
+    let movement = Movement {
+        flight: Some(even(800.0, 2000.0, 0.0)),
+        ..Movement::default()
+    };
+    let written = |waits_there| {
+        let mut reasons = Vec::new();
+        let records = records(
+            &pattern,
+            &movement,
+            (Some(200.0), waits_there),
+            &mut reasons,
+        );
+        let waits = records.contains(&("FlyIgnoreWallDetection", Value::Bool(true)));
+        let numbers = ["FlyUpSpeed", "Up Wall Detection Range"].map(|name| found(&records, name));
+        (waits, numbers, reasons.contains(&SLOWER))
+    };
+    let margin = AIMBEAST.flight_floors.margin;
+    assert_eq!(written(Some(1.0)), (true, [800.0, 80.0 + margin], false));
+    let (waits, [speed, _], is_slower) = written(None);
+    assert!(!waits && speed < 800.0 && is_slower);
 }
 
 /// The pause in which a bot stops never takes all the time of its way, because a timer without a time never ends.

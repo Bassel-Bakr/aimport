@@ -1,5 +1,5 @@
-//! Finds settings with which bots move most like in their source where no rule of the other game does the same: where they turn while they keep a distance, and how strong they jump and
-//! fall if their own game brakes them in all directions together (docs/porting-followup.md, C-038 and C-103).
+//! Finds settings with which bots move most like in their source where no rule of the other game does the same: where they turn while they keep a distance, how strong they jump and
+//! fall if their own game brakes them in all directions together, and what they do at a floor and a ceiling if they fly (docs/porting-followup.md, C-038, C-076 and C-103).
 //!
 //! No setting of the source tells them. So both games play the scenario by all of their rules, the new one with several settings. All runs have fixed seeds, and nothing depends on the clock.
 
@@ -34,6 +34,20 @@ struct Trace {
     sides: Vec<f32>,
     /// How fast they go up or down.
     climbs: Vec<f32>,
+    /// What of it counts.
+    view: View,
+}
+
+/// What of some runs is compared.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum View {
+    /// Everything.
+    #[default]
+    Whole,
+    /// The heights and the speeds up and down, for settings that change nothing else.
+    Upright,
+    /// Only the heights.
+    Heights,
 }
 
 impl Trace {
@@ -45,6 +59,7 @@ impl Trace {
             swings,
             sides,
             climbs,
+            ..
         } = self;
         [distances, heights, swings, sides, climbs]
     }
@@ -68,6 +83,7 @@ impl Trace {
     fn join<'a>(all: impl Iterator<Item = &'a Self>) -> Self {
         let mut joined = Self::default();
         for one in all {
+            joined.view = one.view;
             joined.distances.extend(&one.distances);
             joined.heights.extend(&one.heights);
             joined.swings.extend(&one.swings);
@@ -87,10 +103,21 @@ impl Trace {
     }
 
     /// Returns how different other runs are from these ones of the source: the sum of how far their distances and heights are off as a share of the mean distance, which tells how much larger or
-    /// smaller the bots look and how far they are from their place in the view, and of how far their speeds are off as a share of the mean speed.
+    /// smaller the bots look and how far they are from their place in the view, and of how far their speeds are off as a share of the mean speed. If only the ways up and down count, the heights are a share of how far apart the lowest and
+    /// the highest one are.
     fn gap(&self, other: &Self) -> f64 {
         if self.swings.is_empty() || other.swings.is_empty() {
             return f64::INFINITY;
+        }
+        if self.view != View::Whole {
+            let ends = [self.heights.first(), self.heights.last()];
+            let [low, high] = ends.map(|end| end.copied().map_or(0.0, f64::from));
+            let heights = apart(&self.heights, &other.heights) / (high - low).max(1.0);
+            let climbs = apart(&self.climbs, &other.climbs) / mean(&self.climbs).max(1.0);
+            return match self.view {
+                View::Heights => heights,
+                _ => heights + climbs,
+            };
         }
         let far = mean(&self.distances);
         let speed = mean(&self.swings) + mean(&self.sides) + mean(&self.climbs);
@@ -126,6 +153,12 @@ fn is_braked(bot: &Bot) -> bool {
     movement.drag.is_some() && !movement.floats() && patterns.any(|pattern| pattern.jumps.is_some())
 }
 
+/// Tells whether a bot flies up and down by its own times.
+fn is_flying(bot: &Bot) -> bool {
+    let mut patterns = bot.patterns.iter().map(|pattern| &pattern.value);
+    bot.character.movement.flight.is_some() && patterns.any(|pattern| pattern.upward.is_some())
+}
+
 /// Something that is searched for one after the other.
 #[derive(Debug, Clone, Copy)]
 enum Step {
@@ -135,6 +168,8 @@ enum Step {
     Jumps,
     /// How much its falls are braked.
     Brakes,
+    /// Whether it waits at floors and ceilings.
+    Waits,
 }
 
 impl Step {
@@ -178,6 +213,15 @@ impl Step {
                 brakes
                     .map(|brake| Tuning {
                         brake: Some(*brake),
+                        ..best
+                    })
+                    .collect()
+            }
+            Self::Waits if is_flying(bot) => {
+                let waits = numbers.waits.iter();
+                waits
+                    .map(|wait| Tuning {
+                        wait: Some(*wait),
                         ..best
                     })
                     .collect()
@@ -310,6 +354,32 @@ fn asked(source: &Played) -> Option<(Scene, Files)> {
     Some((first, files.into_inner()))
 }
 
+/// Decides what counts in all of some runs.
+fn view(all: &mut [Runs], view: View) {
+    let traces = all.iter_mut().flatten().flatten();
+    traces.for_each(|trace| trace.view = view);
+}
+
+/// Tells whether new runs of a kind of bot have no other heights than those of the source by more than chance makes, or not more so than the present ones. That is always so if everything counts, because the heights are a part of that.
+fn keeps_heights(kind: usize, all: [&[Runs]; 3]) -> bool {
+    let is_whole = |runs: &[Runs]| {
+        runs.iter()
+            .flatten()
+            .flatten()
+            .all(|it| it.view == View::Whole)
+    };
+    if is_whole(all[0]) {
+        return true;
+    }
+    let [source, plain, new] = all.map(|runs| {
+        let mut runs = runs.to_vec();
+        view(&mut runs, View::Heights);
+        runs
+    });
+    let gain = distance(kind, &source, &plain) - distance(kind, &source, &new);
+    gain >= -chance(kind, &[&source, &plain, &new])
+}
+
 /// Returns what all runs tell together about a kind of bot.
 fn joined(runs: &[Vec<Trace>], kind: usize) -> Trace {
     Trace::join(runs.iter().map(|run| &run[kind]))
@@ -391,7 +461,8 @@ pub(crate) fn settled(
         .iter()
         .filter_map(|kind| kind.profile.as_ref());
     let is_short = cfg!(target_family = "wasm") || options.effort == Effort::Quick;
-    if is_short || !kinds.any(|bot| is_kept(&bot.value) || is_braked(&bot.value)) {
+    let is_open = |bot: &Bot| is_kept(bot) || is_braked(bot) || is_flying(bot);
+    if is_short || !kinds.any(|bot| is_open(&bot.value)) {
         return None;
     }
     let key = format!("{} {} {options:?}", source.key(options.effort), game.name());
@@ -410,7 +481,10 @@ fn candidates(number: usize, [own, now]: [&[Runs]; 2], all: Vec<Candidate>) -> V
     let runs: Vec<_> = all.iter().map(|(_, runs)| runs.clone()).collect();
     let order = ranked(own, &runs, number).into_iter();
     order
-        .filter(|rank| is_closer(number, [&own[..1], &now[..1], &runs[*rank]]))
+        .filter(|rank| {
+            let all = [&own[..1], &now[..1], &runs[*rank]];
+            is_closer(number, all) && keeps_heights(number, all)
+        })
         .map(|rank| all[rank].clone())
         .collect()
 }
@@ -461,7 +535,7 @@ fn search(
         };
         (0..count).map(nth).collect()
     };
-    let steps = [Step::Ends, Step::Jumps, Step::Brakes];
+    let steps = [Step::Waits, Step::Ends, Step::Jumps, Step::Brakes];
     let usual = quick(&best)?;
     let changes = |step: &Step| {
         lists(*step, &best, &|_| true)
@@ -513,6 +587,17 @@ fn search(
             .collect::<Vec<_>>()
     };
     for step in steps {
+        let seen = match step {
+            Step::Waits => View::Upright,
+            _ => View::Whole,
+        };
+        view(&mut own, seen);
+        now.iter_mut().for_each(|runs| view(runs, seen));
+        let replay = |all: &[Vec<Tuning>], rounds: &[Round]| {
+            let mut runs = replay(all, rounds)?;
+            view(&mut runs, seen);
+            Some(runs)
+        };
         let left: Vec<_> = (0..places.len())
             .map(|number| is_left(step, number, &own, &now[number]))
             .collect();
@@ -550,7 +635,9 @@ fn search(
             })
             .collect();
         if hopeful.iter().any(|all| !all.is_empty()) && own.len() == 1 {
-            let mut runs = known(&pair, &others)?.into_iter();
+            let mut runs = known(&pair, &others)?;
+            view(&mut runs, seen);
+            let mut runs = runs.into_iter();
             own.extend(split(runs.next()?));
             let rests = split(runs.next()?);
             now.iter_mut().for_each(|now| now.extend(rests.clone()));
@@ -571,7 +658,8 @@ fn search(
                 .filter_map(|(number, next)| Some((number, next?)))
             {
                 let new: Vec<_> = usual.into_iter().chain(runs.clone()).collect();
-                if is_closer(number, [&own, &now[number], &new]) {
+                let runs = [&own[..], &now[number], &new];
+                if is_closer(number, runs) && keeps_heights(number, runs) {
                     hopeful[number].clear();
                     (best[places[number]], now[number]) = (all[places[number]], new);
                 }

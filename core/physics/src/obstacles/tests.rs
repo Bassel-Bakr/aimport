@@ -242,3 +242,29 @@ fn domes_are_closed_at_the_top() {
         assert!((ranges[0].max - ranges[0].min - 0.1 * height).abs() < 1e-6);
     }
 }
+
+/// Only upright walls from the floor to the ceiling leave both flat everywhere. A block that ends between them or leans does not.
+#[test]
+fn rooms_with_steps_or_slopes_are_not_level() {
+    let solid = |[x, z]: [f64; 2], [width, height]: [f64; 2], pitch: f64| Solid {
+        shape: Shape::Box,
+        position: Point::new(x, 0.0, z),
+        rotation: Rotation::from_degrees(0.0, pitch, 0.0),
+        size: Point::new(width, 1000.0, height),
+        surface: Surface::Wall,
+    };
+    let slabs = [
+        solid([0.0, -50.0], [1000.0, 100.0], 0.0),
+        solid([0.0, 650.0], [1000.0, 100.0], 0.0),
+    ];
+    let wall = solid([500.0, 300.0], [20.0, 800.0], 0.0);
+    let step = solid([300.0, 50.0], [100.0, 100.0], 0.0);
+    let slope = solid([300.0, 300.0], [20.0, 900.0], 20.0);
+    for (more, expected) in [(wall, true), (step, false), (slope, false)] {
+        let map = Map {
+            solids: slabs.iter().cloned().chain([more]).collect(),
+            ..Map::default()
+        };
+        assert_eq!(Obstacles::of(&map).is_level([1.0, 599.0]), expected);
+    }
+}

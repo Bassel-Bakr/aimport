@@ -398,6 +398,8 @@ pub struct Tuning {
     pub pull: f64,
     /// Which share of its speed a fall loses in a second then, if anything brakes it.
     pub brake: Option<f64>,
+    /// How many times as strong a bot that flies up and down brakes, if it stays at a flat floor and a flat ceiling until its time is over. Otherwise, it turns around before them.
+    pub wait: Option<f64>,
 }
 
 impl Default for Tuning {
@@ -408,6 +410,7 @@ impl Default for Tuning {
             jump: 1.0,
             pull: 1.0,
             brake: None,
+            wait: None,
         }
     }
 }

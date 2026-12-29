@@ -96,6 +96,8 @@ pub struct Tuned {
     pub pulls: Vec<f64>,
     /// Which shares of its speed its falls may lose in a second.
     pub brakes: Vec<f64>,
+    /// How many times as strong a flying bot may brake that waits at floors and ceilings.
+    pub waits: Vec<f64>,
 }
 
 /// The numbers of `rebounds`.
