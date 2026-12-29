@@ -26,6 +26,7 @@ use crate::spawn::sides::Sides;
 use crate::spawn::write::point_records;
 use crate::wall::slopes::with_ends;
 use crate::write::bots::NewBots;
+use crate::zone::arrivals::arrivals;
 use crate::zone::users::Visitor;
 use crate::{map, zone};
 use contracts::report::Report;
@@ -105,13 +106,24 @@ pub(crate) fn write(
             Some((character, fate.as_ref()?))
         });
     let visitor = player.zip(start.fate.as_ref());
-    let visitor = visitor.map(|(player, fate)| Visitor {
+    let mut visitor = visitor.map(|(player, fate)| Visitor {
         character: &player.character,
         fate,
         walks: !is_still(player),
         rise: start.rise,
+        exits: Vec::new(),
     });
     let fates: Vec<_> = fates.collect();
+    if let Some(visitor) = &mut visitor {
+        let is_shared = |index: &usize| fates.iter().any(|(_, it)| it.touched.contains_key(index));
+        for arrival in arrivals([&geometry.value, &map], visitor, &obstacles, &mut reasons) {
+            if !is_shared(&arrival.zone) {
+                invisible = arrival.hole.cut(&invisible);
+                invisible.extend(arrival.walls.iter().flat_map(build));
+                visitor.exits.push((arrival.zone, arrival.place));
+            }
+        }
+    }
     let mut things = zone::write::build(&map, &fates, visitor.as_ref(), &mut reasons);
     things.add_tracks(gates);
     things.add_rooms(sides.map_or(&[], |sides| &sides.portals));

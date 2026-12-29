@@ -525,6 +525,9 @@
   "zone_users": {
     "same": 0.1
   },
+  "zone_arrivals": {
+    "wall": 20.0
+  },
   "zone_write": {
     "out_scale": 0.01,
     "short": 0.1,

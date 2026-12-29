@@ -18,6 +18,8 @@ pub(crate) struct Visitor<'a> {
     pub walks: bool,
     /// How far the middle of the new body is above that of the old one.
     pub rise: f64,
+    /// Where the middle of the new body gets through zones with these numbers, if that is another place.
+    pub exits: Vec<(usize, Point)>,
 }
 
 impl Visitor<'_> {
@@ -125,6 +127,11 @@ impl Users<'_> {
 
     /// Returns where the middle of the body gets that somebody moves through a passage.
     pub(crate) fn exit(&self, passage: &Passage) -> Point {
+        let own = self.player.filter(|_| self.bots.is_empty());
+        let mut own = own.iter().flat_map(|player| &player.exits);
+        if let Some((_, place)) = own.find(|(index, _)| *index == self.index) {
+            return *place;
+        }
         let heights = self.bots.iter().map(|(bot, _)| bot.hitbox.height);
         let height = heights.reduce(f64::max);
         let up = height.map_or_else(

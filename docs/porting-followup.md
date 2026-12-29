@@ -2805,6 +2805,14 @@ in them, where a wall pushes the body of the source to at once. In three of the 
   higher than in the source in all five scenarios. Two or more boxes for each corner make the player 2 to 6% too fast, and
   their size hardly matters. The report says that walls do not throw the player back.
 
+**No room where a teleporter leads [2026-12-29].** A teleporter of Aimbeast does nothing if something is in the way of the body where it leads (0x142a4cd20 and 0x142d53320), and the player there is 52 cm wide and 170 cm high. In "TRACKING RITE OF AIMER", the one of
+KovaaKs is 4 cm wide and comes out of each door in an invisible tube that holds him in the middle of a room. So nothing happened at the first door. For each teleporter that only the player gets into (`core/trainers/aimbeast/src/zone/arrivals.rs`):
+
+- If the new body has room where the old one gets, nothing changes. The engine moves it a bit if that is enough, as in the game.
+- Otherwise the new feet are where the old ones were, or on top of what everybody sees there, and the invisible blocks leave that place free. It is as much wider than the way of the old body to each side as the new body is, and as high as the invisible
+  blocks go. On each side on which something held the old body, a new invisible wall takes its place.
+- If something visible is in the way, the teleporter stays as it is, and the report says that it does nothing.
+
 **Back to KovaaKs,** a launch pad becomes a jump pad whose waypoint is the highest point of the way of somebody
 who stands in it. One that does not throw up, or only characters without gravity, is left out. Both installed maps
 with launch pads have such a player. The jump pad takes the speed from the gravity of whom it throws (`SpawnableJumpPad`, offset 789), so that is the gravity of the first character

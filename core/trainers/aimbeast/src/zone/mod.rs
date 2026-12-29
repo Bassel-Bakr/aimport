@@ -7,6 +7,7 @@
 //! The player is as big as every other one in Aimbeast. So a zone that only the player gets into moves
 //! until the new body touches it at the same moment as the old one.
 
+pub(crate) mod arrivals;
 pub(crate) mod parts;
 pub(crate) mod read;
 #[cfg(test)]

@@ -202,6 +202,8 @@ pub struct All {
     pub zone_things: ZoneThings,
     /// Those of `zone::users`.
     pub zone_users: ZoneUsers,
+    /// Those of `zone::arrivals`.
+    pub zone_arrivals: ZoneArrivals,
     /// Those of `zone::write`.
     pub zone_write: ZoneWrite,
     /// Those of `common::places`.
@@ -1437,6 +1439,14 @@ pub struct ZoneThings {
 pub struct ZoneUsers {
     /// Share of a speed by which those of different characters may differ from it.
     pub same: f64,
+}
+
+/// The numbers of `zone::arrivals`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZoneArrivals {
+    /// Thickness of the invisible walls that hold the player.
+    pub wall: f64,
 }
 
 /// The numbers of `zone::write`.
