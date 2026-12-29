@@ -9,6 +9,9 @@ export const NAMES = {
   credits: 'credits',
 } as const;
 
+/** The website, whose links work for everybody. */
+export const SITE = 'https://bassel-bakr.github.io/aimport/';
+
 /** A page about AimPort. */
 export type Page = keyof typeof NAMES;
 

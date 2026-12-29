@@ -12,16 +12,20 @@ import {
   viewChild,
 } from '@angular/core';
 
-import type { Page } from '../core/address';
+import { NAMES, type Page, SITE } from '../core/address';
 import { type Result, count, find } from '../core/features';
 import { LOOKS } from '../core/looks';
 import { ABOUT, CREDITS, ENDS, GROUPS, INTRO, NOTE, RELEASES, SECTIONS } from '../core/pages.gen';
 import { KINDS } from '../core/releases';
-import { seek } from '../core/settings';
+import { addressOf, seek } from '../core/settings';
+import { isWeb } from '../state/link';
 import { News } from '../state/news';
 import { Panes } from '../state/panes';
 import { Licenses } from './licenses';
 import { Names } from './names';
+
+/** For how long a copied link has a check mark, in milliseconds. */
+const COPIED = 1500;
 
 const RESULTS: Result[] = ['same', 'close', 'searched', 'left'];
 
@@ -76,6 +80,8 @@ export class Help {
   protected readonly from = signal<0 | 1>(0);
   /** The only result that is shown, or nothing for all. */
   protected readonly only = signal<Result | null>(null);
+  /** The setting whose link somebody has just copied, or nothing. */
+  protected readonly copied = signal<string | null>(null);
   /** What somebody typed to find a feature. */
   protected readonly words = signal('');
   /** What somebody typed to find a setting. */
@@ -112,6 +118,21 @@ export class Help {
     this.panes.show(page);
     if (page === 'news') this.news.see();
     this.go(part ?? 0);
+  }
+
+  /** Tells whether the address names a setting. It leaves out the question mark of a name, so it can name two. */
+  protected isFound(place: string): boolean {
+    const setting = this.panes.setting();
+    return !!setting && addressOf(setting) === addressOf(place);
+  }
+
+  /** Copies the link to a setting. In the program it is that of the website, because nobody else gets to this computer. */
+  protected async copy(place: string): Promise<void> {
+    const base = isWeb ? location.origin : SITE;
+    const path = isWeb ? this.panes.linkOf(place) : NAMES.settings + addressOf(place);
+    await navigator.clipboard.writeText(new URL(path, base).href);
+    this.copied.set(place);
+    setTimeout(() => this.copied.update((it) => (it === place ? null : it)), COPIED);
   }
 
   /** Goes to the setting that the address names now, or back to where a link was. */

@@ -209,14 +209,28 @@
           <tr>
             <td class="md:w-[34%]">
               @for (key of setting.keys; track key) { @let place = group.game + '/' + key;
-              <a
-                class="setting block w-fit"
-                [class.found]="place === panes.setting()"
-                [attr.data-part]="place"
-                [href]="panes.linkOf(place)"
-                (click)="panes.mark($event, place)"
-                >{{ key }}</a
-              >
+              <span class="group/key relative block w-fit pointer-coarse:ps-6">
+                <button
+                  class="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 absolute inset-y-0 -start-5 grid w-5 place-items-center rounded-xs opacity-0 outline-none group-hover/key:opacity-100 focus-visible:opacity-100 focus-visible:ring-3 pointer-coarse:start-0 pointer-coarse:opacity-100"
+                  type="button"
+                  [class.opacity-100]="copied() === place"
+                  [attr.aria-label]="copied() === place ? 'Link copied' : 'Copy the link to ' + key"
+                  (click)="copy(place)"
+                >
+                  <span
+                    class="icon size-3.5"
+                    [class]="copied() === place ? 'icon-[lucide--check]' : 'icon-[lucide--link]'"
+                  ></span>
+                </button>
+                <a
+                  class="setting"
+                  [class.found]="isFound(place)"
+                  [attr.data-part]="place"
+                  [href]="panes.linkOf(place)"
+                  (click)="panes.mark($event, place)"
+                  >{{ key }}</a
+                >
+              </span>
               }
             </td>
             <td class="font-medium md:w-[26%]">{{ setting.name }}</td>

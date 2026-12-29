@@ -53,17 +53,16 @@ export const byPlace = (groups: Group[]): Known =>
 /** What stood before the place of a setting in older links. */
 const OLD = '#setting/';
 
-/** Returns the end of the address that opens the page of the settings at one of them. A question mark can stay as it is there. */
+/** Returns the end of the address that opens the page of the settings at one of them. It leaves out the question mark at the end of a name. */
 export const addressOf = (place: string): string =>
-  `#${place.split('/').map(encodeURIComponent).join('/').replaceAll('%3F', '?')}`;
+  `#${place.replace(/\?$/, '').split('/').map(encodeURIComponent).join('/')}`;
 
-/** Returns the place of the setting that an address opens, or nothing. Programs for messages leave out a question mark at the end of a link, so it is also
- * found without that. */
+/** Returns the place of the setting that an address opens, or nothing. Of two names that only differ by a question mark, it is the one
+ * without. */
 export function placeOf(hash: string, known: Known): string | null {
-  const wanted = hash.replace(OLD, '#').replaceAll('%3F', '?');
-  const places = [...known.keys()];
-  const at = (address: string) => places.find((place) => addressOf(place) === address);
-  return at(wanted) ?? at(`${wanted}?`) ?? null;
+  const wanted = hash.replace(OLD, '#').replace(/(\?|%3F)$/i, '');
+  const places = [...known.keys()].filter((place) => addressOf(place) === wanted);
+  return places.find((place) => !place.endsWith('?')) ?? places[0] ?? null;
 }
 
 /** Returns the name of a setting in its game and what it does, below each other. */

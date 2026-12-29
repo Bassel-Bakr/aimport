@@ -44,13 +44,12 @@ test('a name that both games have belongs to the right one', () => {
 
 test('an address leads to its setting', () => {
   for (const place of KNOWN.keys()) {
-    expect(placeOf(addressOf(place), KNOWN)).toBe(place);
-    expect(addressOf(place)).not.toContain('%3F');
+    const address = addressOf(place);
+    expect(addressOf(placeOf(address, KNOWN)!)).toBe(address);
+    expect(address).not.toMatch(/\?|%3F/);
   }
   for (const end of ['', '?', '%3F'])
     expect(placeOf(`#Aimbeast/OnlyHeadshot${end}`, KNOWN)).toBe('Aimbeast/OnlyHeadshot?');
-  expect(placeOf('#Aimbeast/KillLimit', KNOWN)).toBe('Aimbeast/KillLimit');
-  expect(placeOf('#Aimbeast/KillLimit?', KNOWN)).toBe('Aimbeast/KillLimit?');
   expect(placeOf('#setting/KovaaKs/ScorePerKill', KNOWN)).toBe('KovaaKs/ScorePerKill');
   expect(placeOf('#setting/KovaaKs/%', KNOWN)).toBeNull();
   expect(placeOf('', KNOWN)).toBeNull();
