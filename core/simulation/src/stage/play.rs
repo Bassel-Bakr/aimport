@@ -27,7 +27,7 @@ impl<'a, R: Rule> Stage<'a, R> {
     pub(crate) fn fill(&mut self, now: f64, crew: &mut impl Crew<'a, R>) {
         self.until = now;
         self.turn.1 = true;
-        self.doors.pass(SIMULATION.play.beat);
+        self.doors.pass(self.beat);
         self.spawn(now);
         self.run_timers(crew, now);
         self.end_frame(now);
@@ -92,7 +92,7 @@ impl<'a, R: Rule> Stage<'a, R> {
             kind,
             born: now,
             is_awake: !self.can_wait,
-            vitals: Vitals::new(self.custom(kind)),
+            vitals: Vitals::new(self.custom(kind), self.beat),
             shell: Shell::default(),
             steps: None,
             actor: last,
@@ -150,7 +150,7 @@ impl<'a, R: Rule> Stage<'a, R> {
             let index = self.touched[place];
             if let Some(living) = &mut self.slots[index].bot {
                 living.actor.nudge(now - living.born);
-                self.settle(index, now + SIMULATION.play.beat);
+                self.settle(index, now + self.beat);
             }
         }
     }
@@ -194,7 +194,7 @@ impl<'a, R: Rule> Stage<'a, R> {
     /// Lets all bots live for a frame until its timers. First all of them move, then the player takes the step after that, and then each bot, one after the other, with its
     /// own delays (0x142bf2720, 0x142b93610, 0x1411e1ac0, 0x142a4d170). They may die after a time.
     pub(crate) fn step(&mut self, now: f64, life: Option<f64>, crew: &mut impl Crew<'a, R>) {
-        self.open(now + SIMULATION.play.beat);
+        self.open(now + self.beat);
         self.begin_frame();
         for index in 0..self.slots.len() {
             self.move_one(index, now);
@@ -225,7 +225,7 @@ impl<'a, R: Rule> Stage<'a, R> {
             if let Some(living) = &mut self.slots[index].bot {
                 living.actor.hurry_up(self.left);
                 living.actor.change_ahead(now - living.born);
-                self.settle(index, now + SIMULATION.play.beat);
+                self.settle(index, now + self.beat);
             }
         }
     }
@@ -241,7 +241,7 @@ impl<'a, R: Rule> Stage<'a, R> {
     /// Lets the bot at a place of the list move for a frame. How fast a body moves and turns in it, the physics only tells others in the next one
     /// (0x142e8c9d0, and 0x18011a8a0 of `PhysX3_x64.dll`).
     fn move_one(&mut self, index: usize, now: f64) {
-        let beat = SIMULATION.play.beat;
+        let beat = self.beat;
         self.slots[index].has_fallen = false;
         self.lose(index);
         let Some(living) = &mut self.slots[index].bot else {
@@ -281,7 +281,7 @@ impl<'a, R: Rule> Stage<'a, R> {
 
     /// Lets the bot at a place of the list, or the dead one there, take its own step in a frame, after all have moved.
     fn act_one(&mut self, index: usize, now: f64, life: Option<f64>, crew: &mut impl Crew<'a, R>) {
-        let end = now + SIMULATION.play.beat;
+        let end = now + self.beat;
         self.tell_targets(index);
         if let Some(living) = &self.slots[index].bot {
             let is_over = life.is_some_and(|life| now - living.born >= life);
@@ -339,7 +339,7 @@ impl<'a, R: Rule> Stage<'a, R> {
     /// Lets a bot take its own step in a frame that begins at a moment, after its movement. All of its delays that are over leave their list first, and then each does what
     /// it is for, in the order of their places there (0x142d60a50).
     fn live_on(&mut self, index: usize, now: f64, crew: &mut impl Crew<'a, R>) {
-        let end = now + SIMULATION.play.beat;
+        let end = now + self.beat;
         let delays = self.count_down(index, crew);
         if let Some(living) = &mut self.slots[index].bot {
             living.actor.live_on(now - living.born, delays);
@@ -357,9 +357,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         let waits = self.others(index, crew);
         let [pause, refill, slow] = crew.count_down(self, index);
         let living = self.slots[index].bot.as_mut();
-        let [life, hurt] = living.map_or([false; 2], |living| {
-            living.vitals.count_down(SIMULATION.play.beat)
-        });
+        let [life, hurt] = living.map_or([false; 2], |living| living.vitals.count_down(self.beat));
         [waits, [pause, refill, slow, life, hurt]]
     }
 
@@ -599,6 +597,7 @@ impl<'a, R: Rule> Stage<'a, R> {
     /// Returns how the player and the last bot that was hit move now.
     fn stepped(&self) -> Step {
         Step {
+            beat: self.beat,
             speed: self.walk,
             mate: self.mark(),
             deaths: self.deaths,

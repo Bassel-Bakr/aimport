@@ -1316,7 +1316,7 @@ fn bodies_stay_behind_flying_targets() {
         let (target, body) = places[places.len() - 1];
         assert!((body - expected).abs() < 1.0, "{gravity}: {body}");
         assert!(
-            (body - target - 421.0 * 300.0 * glide::frame()).abs() < 1e-6,
+            (body - target - 421.0 * 300.0 * SIMULATION.play.beat).abs() < 1e-6,
             "{gravity}: {target}"
         );
     }
@@ -1375,7 +1375,7 @@ fn acts_answer_each_landing() {
         room: 0.0,
     };
     for (frames, pace) in [(0.5, 1.0), (1.5, 0.0)] {
-        let stop = Deed::Stop(always(glide::frame() * frames));
+        let stop = Deed::Stop(always(SIMULATION.play.beat * frames));
         let acts = [(Cue::Spawn, down), (Cue::Land, down), (Cue::Land, stop)];
         let acts: Arc<[Act]> = Arc::new(acts.map(|(cue, deed)| Act {
             cue,
@@ -1437,7 +1437,7 @@ fn bots_still_stand_as_they_jump() {
         let speeds = lifted(Cue::Hit, Deed::Turn(Axis::Along), answer, true);
         let highest = speeds.iter().copied().fold(0.0, f64::max);
         assert!(
-            (highest - (speed - 980.0 * glide::frame())).abs() < 1e-6,
+            (highest - (speed - 980.0 * SIMULATION.play.beat)).abs() < 1e-6,
             "{highest}"
         );
         assert_eq!(speeds.iter().position(|speed| *speed > 0.0), Some(120));

@@ -330,6 +330,7 @@ impl Played<'_> {
             time,
             life: None,
             seed,
+            frames: None,
         };
         finish(
             self.game

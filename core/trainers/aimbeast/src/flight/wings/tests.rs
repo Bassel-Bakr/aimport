@@ -12,7 +12,7 @@ use geometry::space::{Point, Rotation};
 use physics::PHYSICS;
 use physics::heights::dice::Dice;
 use physics::obstacles::Obstacles;
-use simulation::zones::glide::frame;
+use simulation::SIMULATION;
 use support::recorded::{Known, Row, Table, compare_within};
 
 /// The settings of a bot in the table.
@@ -211,16 +211,16 @@ fn flights_take_their_part_of_the_speed() {
         let mut dice = Dice(1);
         wings.begin(0.0, &mut dice);
         let (mut height, mut fastest) = (0.0, 0.0);
-        let count = (2.0 / frame()).round() as usize;
+        let count = (2.0 / SIMULATION.play.beat).round() as usize;
         for number in 1..=count {
             let place = Point::new(0.0, 0.0, height);
             let next = wings.step(
                 &Obstacles::default(),
                 place,
-                number as f64 * frame(),
+                number as f64 * SIMULATION.play.beat,
                 &mut dice,
             );
-            let flown = (next - height) / frame();
+            let flown = (next - height) / SIMULATION.play.beat;
             height = next;
             fastest = f64::max(fastest, flown);
             let expected = if normalizes {
@@ -267,11 +267,11 @@ fn old_bots_only_turn_at_what_they_see() {
         let mut dice = Dice(1);
         wings.begin(0.0, &mut dice);
         let (mut height, mut highest) = (0.0, 0.0);
-        for number in 1..=(4.0 / frame()).round() as usize {
+        for number in 1..=(4.0 / SIMULATION.play.beat).round() as usize {
             height = wings.step(
                 &room,
                 Point::new(0.0, 0.0, height),
-                number as f64 * frame(),
+                number as f64 * SIMULATION.play.beat,
                 &mut dice,
             );
             highest = f64::max(highest, height);

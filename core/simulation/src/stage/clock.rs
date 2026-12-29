@@ -17,6 +17,8 @@ pub(super) struct Clock {
     rules: End,
     /// How fast the time of the game goes.
     speed: f64,
+    /// Seconds of a frame of the game.
+    beat: f64,
     /// When the time is over. A run without a limit has such a moment too, but nobody looks at it there (`ResetTimer` 14212).
     ends: f64,
     /// When something has ended the run.
@@ -41,18 +43,18 @@ pub(super) struct Clock {
 }
 
 impl Clock {
-    /// Begins a run of a game with its own speed.
-    fn new(rules: End, speed: f64) -> Self {
-        let frame = SIMULATION.play.beat;
-        let every = (lasting(SIMULATION.stage.look) / frame).floor() as u32 + 1;
+    /// Begins a run of a game with its own speed and with frames of some seconds.
+    fn new(rules: End, speed: f64, beat: f64) -> Self {
+        let every = (lasting(SIMULATION.stage.look, beat) / beat).floor() as u32 + 1;
         Self {
             rules,
             speed,
+            beat,
             ends: rules.whole,
             over: None,
             is_ending: false,
-            rings: lasting(SIMULATION.stage.look),
-            look: f64::from(every) * frame / speed,
+            rings: lasting(SIMULATION.stage.look, beat),
+            look: f64::from(every) * beat / speed,
             seen: 0.0,
             left: rules.length.trunc(),
             misses: 0,
@@ -89,7 +91,8 @@ impl Clock {
 
     /// Looks at the time, and returns the whole seconds that are left if there is a limit and they have changed since the last look (12681 to 13464).
     fn check(&mut self, now: f64) -> Option<f64> {
-        (self.rings, self.seen) = (now * self.speed + lasting(SIMULATION.stage.look), now);
+        let pause = lasting(SIMULATION.stage.look, self.beat);
+        (self.rings, self.seen) = (now * self.speed + pause, now);
         self.rules.limit?;
         let left = self.rest(now).trunc();
         let last = std::mem::replace(&mut self.left, left);
@@ -167,9 +170,9 @@ impl<R: Rule> Stage<'_, R> {
     /// the clock comes after these (6822).
     pub(crate) fn begin_clock(&mut self, speed: f64) {
         let rules = self.customs.map(|customs| customs.end).unwrap_or_default();
-        self.clock = Some(Clock::new(rules, speed));
+        self.clock = Some(Clock::new(rules, speed, self.beat));
         if let Some(pace) = self.pace() {
-            self.tally.begin(pace);
+            self.tally.begin(pace, self.beat);
         }
     }
 

@@ -13,6 +13,8 @@ use rifle::Trigger;
 
 /// How all bots shoot.
 pub struct Fire<'a> {
+    /// Seconds of a frame of the game.
+    beat: f64,
     /// What stops their shots.
     screens: &'a Obstacles,
     /// What ends the way of their balls.
@@ -38,9 +40,10 @@ pub struct Fire<'a> {
 }
 
 impl<'a> Fire<'a> {
-    /// Begins without any bots, in a room with things that stop shots and balls.
-    pub fn new([screens, hurdles]: [&'a Obstacles; 2], count: usize) -> Self {
+    /// Begins without any bots, in a room with things that stop shots and balls and in a game with frames of some seconds.
+    pub fn new([screens, hurdles]: [&'a Obstacles; 2], count: usize, beat: f64) -> Self {
         Self {
+            beat,
             screens,
             hurdles,
             triggers: vec![Trigger::of_nobody(); count],

@@ -2,7 +2,6 @@
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
-use super::glide::frame;
 use super::legs::rules;
 use super::marks::{Ends, Marks};
 use crate::SIMULATION;
@@ -129,7 +128,7 @@ impl Bursting {
             let place = self.program.place(name);
             memory.set(place.unwrap_or_else(|error| panic!("{error}")), *value);
         }
-        memory.set(self.frame, frame());
+        memory.set(self.frame, SIMULATION.play.beat);
         Bursts {
             bursting: self,
             memory,
@@ -257,6 +256,11 @@ impl Bursts {
     /// Tells which of its delays wait.
     pub(super) fn delayed(&self) -> [bool; 3] {
         self.memory.delayed(&self.bursting.delays)
+    }
+
+    /// Lets it play in a game with frames of some seconds.
+    pub fn keep_time(&mut self, beat: f64) {
+        self.memory.set(self.bursting.frame, beat);
     }
 
     /// Lets a frame pass for its delays, and tells which of them are over. Those that begin while it looks around already lose the frame in which it does so.

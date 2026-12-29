@@ -245,6 +245,8 @@ impl Lineup<'_> {
 
 /// What a scenario says about everybody in it.
 pub(crate) struct Crew<'a> {
+    /// Seconds of a frame of the game.
+    pub(crate) beat: f64,
     /// The player and the bots.
     entries: Vec<Entry<'a>>,
     /// Whether the scenario is a challenge.
@@ -495,6 +497,7 @@ impl<'a> Crew<'a> {
             .filter(|_| !is_challenge);
         let mut turned = KOVAAKS.play.turned.iter();
         Self {
+            beat: KOVAAKS.play.beat,
             entries: [player].into_iter().chain(bots.filter_map(entry)).collect(),
             is_challenge,
             lone: lone.and_then(|name| entry((name, (0.0, 0.0)))),
@@ -644,7 +647,7 @@ impl<'a> Crew<'a> {
         let number = |key| body.signed(key);
         let flag = |key| body.flag(key);
         let frame = Frame::read(body, self.is_turned);
-        let skills = abilities::skills_of(profiles, draft.bot.as_ref(), body);
+        let skills = abilities::skills_of(profiles, draft.bot.as_ref(), body, self.beat);
         let [is_player_safe, are_bots_safe] = self.are_safe;
         let is_safe = match &draft.bot {
             Some(_) => are_bots_safe || flag("InvincibleBots"),
@@ -1084,7 +1087,7 @@ impl Ground {
             blocks: crew.blocks,
             sights: crew.sights,
             pull: pull(),
-            beat: KOVAAKS.play.beat,
+            beat: crew.beat,
         }
     }
 }

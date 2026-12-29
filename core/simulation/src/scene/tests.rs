@@ -66,6 +66,7 @@ fn watch_by(rules: &Customs, scenario: &Scenario, time: f64, life: Option<f64>) 
         time,
         life,
         seed: 1,
+        frames: None,
     };
     let run = perform(scenario, rules, Show::Watch(wish), |bot, _| Manner {
         turns: Turning::pair(None, bot.character.movement.speed),

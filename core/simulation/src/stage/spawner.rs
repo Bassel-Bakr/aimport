@@ -48,11 +48,11 @@ pub(super) struct Spawner<'a> {
 }
 
 impl<'a> Spawner<'a> {
-    /// Begins a run (`Start Spawning AI`).
-    pub(super) fn new(rules: &'a Spawning, is_led: bool) -> Self {
+    /// Begins a run with frames of some seconds (`Start Spawning AI`).
+    pub(super) fn new(rules: &'a Spawning, is_led: bool, beat: f64) -> Self {
         Self {
             rules,
-            next: lasting(SIMULATION.stage.timer),
+            next: lasting(SIMULATION.stage.timer, beat),
             again: false,
             is_chosen: false,
             current: -1,
@@ -265,7 +265,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         }
         if let Some(Range { min, max }) = spawner.waits() {
             let time = self.delays.span([min, max.max(min)]);
-            spawner.ready = Some(now + ending(time));
+            spawner.ready = Some(now + ending(time, self.beat));
             return;
         }
         self.place(now);
@@ -347,7 +347,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         let last = slot.ghost.as_ref().filter(|_| !slot.shell.is_blank);
         if let Some((last, carried)) = last.zip(slot.carried.as_ref()) {
             living.actor.hollow(&last.actor, carried);
-            living.vitals = Vitals::new(None);
+            living.vitals = Vitals::new(None, self.beat);
         }
     }
 

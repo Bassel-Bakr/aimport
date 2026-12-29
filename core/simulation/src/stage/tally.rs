@@ -174,13 +174,13 @@ impl Tally {
     }
 
     /// Begins to count how the player moves.
-    pub(super) fn begin(&mut self, pace: &Pace) {
-        self.strides.begin(pace);
+    pub(super) fn begin(&mut self, pace: &Pace, beat: f64) {
+        self.strides.begin(pace, beat);
     }
 
     /// Lets the clock of the timers for the moves go on for a frame that begins.
-    pub(super) fn pass(&mut self) {
-        self.strides.pass();
+    pub(super) fn pass(&mut self, beat: f64) {
+        self.strides.pass(beat);
     }
 
     /// Hears the keys of the player in a frame.
@@ -197,8 +197,8 @@ impl Tally {
     }
 
     /// Returns when the timer with a number ends that counts how the player moves.
-    pub(super) fn stride_ends(&self, number: usize) -> f64 {
-        self.strides.end(number)
+    pub(super) fn stride_ends(&self, number: usize, beat: f64) -> f64 {
+        self.strides.end(number, beat)
     }
 
     /// Lets that timer come, which can also take points away (`T_HUD` 49998), and tells whether it goes on by itself.

@@ -277,7 +277,7 @@ impl<'a> Hands<'a> {
             return self.camera.look.map(f64::to_radians);
         }
         self.switch(ground);
-        let frame = SIMULATION.play.beat;
+        let frame = ground.stage.beat;
         self.watch.pass(frame);
         let tilt = self.camera.look[1];
         let old = self.balls.len();
@@ -341,7 +341,7 @@ impl<'a> Hands<'a> {
 
     /// Lets the time lines run that have not run in this frame. A key that is still held shoots at the end of the reloading (68466).
     fn play<R: Rule>(&mut self, ground: &mut Ground<'_, 'a, R>) {
-        let frame = SIMULATION.play.beat;
+        let frame = ground.stage.beat;
         if !self.have_run[0] {
             self.have_run[0] = self.flinch.step(frame);
         }
@@ -472,7 +472,7 @@ impl<'a> Hands<'a> {
 
     /// Ends all delays that are over.
     fn wait<R: Rule>(&mut self, ground: &mut Ground<'_, 'a, R>) {
-        let frame = SIMULATION.play.beat;
+        let frame = ground.stage.beat;
         let is_over = self.rests.each_mut().map(|rest| rest.pass(frame));
         let goes_on = self.burst.1.pass(frame);
         self.shake.wait(&self.gun.recoil, frame);
@@ -504,11 +504,11 @@ impl<'a> Hands<'a> {
     }
 
     /// Returns when this timer ends. The end of the run stops it, and one that begins after that ends in no frame that is still played.
-    pub(super) fn ends(&self, is_over: bool) -> f64 {
+    pub(super) fn ends(&self, is_over: bool, beat: f64) -> f64 {
         if self.is_gone || is_over {
             f64::INFINITY
         } else {
-            end(&self.timer)
+            end(&self.timer, beat)
         }
     }
 

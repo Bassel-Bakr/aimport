@@ -5,7 +5,6 @@
 
 use super::super::crowd::Blocker;
 use super::super::feet::Feet;
-use super::super::glide;
 use super::super::reels::Squat;
 use super::{Actor, Cue, Done, Height};
 use crate::SIMULATION;
@@ -108,7 +107,7 @@ impl<R: Rule> Actor<'_, R> {
             self.hopper.land(
                 hops,
                 self.run.spring.count,
-                now + self.run.beat,
+                (now + self.run.beat, self.run.beat),
                 &mut self.chances.height,
             );
         }
@@ -148,7 +147,7 @@ impl<R: Rule> Actor<'_, R> {
         if self.run.feet.is_none() || self.role.path.is_some() || self.role.bot.approach.is_some() {
             return;
         }
-        let frame = glide::frame() * self.haste();
+        let frame = self.run.beat * self.haste();
         let goes = self.squat.as_ref().is_some_and(Squat::runs);
         if let Some(squat) = &mut self.squat {
             squat.lead(false);

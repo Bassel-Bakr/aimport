@@ -34,15 +34,15 @@ pub(super) struct Vitals {
 }
 
 impl Vitals {
-    /// Begins a life (AB_M_BOT `InitializeBot` 72674).
-    pub(super) fn new(custom: Option<&Custom>) -> Self {
+    /// Begins a life in a game with frames of some seconds (AB_M_BOT `InitializeBot` 72674).
+    pub(super) fn new(custom: Option<&Custom>, beat: f64) -> Self {
         let heals = custom.and_then(|custom| custom.heals);
         let mut ends = Delay::default();
         if let Some(life) = custom.and_then(|custom| custom.life) {
             ends.begin(life);
         }
         Self {
-            heals: heals.map_or(f64::INFINITY, |heals| ending(heals.interval)),
+            heals: heals.map_or(f64::INFINITY, |heals| ending(heals.interval, beat)),
             hurts: Delay::default(),
             ends,
             is_low: true,
@@ -76,15 +76,15 @@ impl Vitals {
 
     /// Returns the health that it gets at a moment, at which the timer for that has ended, and whether that goes on by itself. A step while it is hurt is left out, and only one that is not sets the timer
     /// anew (AB_M_BOT `HealthRegen` 62466).
-    fn gain(&mut self, custom: &Custom, now: f64) -> (f64, bool) {
+    fn gain(&mut self, custom: &Custom, (now, beat): (f64, f64)) -> (f64, bool) {
         let Some(heals) = custom.heals else {
             return (0.0, false);
         };
         if self.hurts.waits() {
-            self.heals += ending(heals.interval);
+            self.heals += ending(heals.interval, beat);
             return (0.0, true);
         }
-        self.heals = now + ending(heals.interval);
+        self.heals = now + ending(heals.interval, beat);
         (heals.amount, false)
     }
 }
@@ -104,7 +104,7 @@ impl<'a, R: Rule> Stage<'a, R> {
             .customs
             .and_then(|customs| customs.bots.get(living.kind));
         let (gain, goes_on) = customs.map_or((0.0, false), |custom| {
-            living.vitals.gain(custom, now - living.born)
+            living.vitals.gain(custom, (now - living.born, self.beat))
         });
         if living.actor.is_hurt() {
             living.actor.mend(gain);

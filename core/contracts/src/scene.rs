@@ -14,6 +14,8 @@ pub struct Wish {
     pub life: Option<f64>,
     /// The number from which all chance comes.
     pub seed: u64,
+    /// How many frames the game has in each picture of 1/60 s, if not as many as usual.
+    pub frames: Option<u32>,
 }
 
 /// What somebody does with a scenario.

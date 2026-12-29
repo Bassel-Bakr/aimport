@@ -30,9 +30,14 @@ pub(crate) fn load() {
 /// The settings of an ability or of a bot with their names in the rules.
 type Named = Vec<(&'static str, f64)>;
 
-/// Returns how a character uses its abilities, which a bot with this profile leads or a player. The game fills the list of a character with
+/// Returns how a character uses its abilities in a game with frames of some seconds, which a bot with this profile leads or a player. The game fills the list of a character with
 /// those that do nothing (0x141053330), and leaves out what the scenario does not have.
-pub(crate) fn skills_of(profiles: &Profiles, bot: Option<&Settings>, body: &Settings) -> Skills {
+pub(crate) fn skills_of(
+    profiles: &Profiles,
+    bot: Option<&Settings>,
+    body: &Settings,
+    beat: f64,
+) -> Skills {
     let names = body.text(NAMES).split(';');
     let abilities = names.filter_map(|name| {
         if name.is_empty() {
@@ -51,7 +56,6 @@ pub(crate) fn skills_of(profiles: &Profiles, bot: Option<&Settings>, body: &Sett
     let count = abilities.len().max(KOVAAKS.play.abilities);
     abilities.resize_with(count, || (Deed::Nothing, empty()));
     let rules = (&*WISHES, &*ABILITIES);
-    let beat = KOVAAKS.play.beat;
     let tries = bot.map_or_else(Vec::new, |bot| tries(bot, body));
     Skills::new(rules, &tries, abilities.into_iter(), beat)
 }

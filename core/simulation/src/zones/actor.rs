@@ -12,7 +12,7 @@ use super::carried::Carried;
 use super::crowd::Blocker;
 use super::gait::{Gait, Goal, Leader};
 use super::gaze::{Focus, Gaze};
-use super::glide::{self, Glide, Glider};
+use super::glide::{Glide, Glider};
 use super::growth::{Growth, Sizes};
 use super::hops::{Hopper, Hops};
 use super::keys::Keys;
@@ -453,7 +453,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             run.middle(),
             last,
         );
-        let acts = Acts::new(&manner.acts, &mut chances.acts);
+        let acts = Acts::new(&manner.acts, &mut chances.acts, manner.beat);
         let mut wings = manner.wings.as_deref().cloned();
         if let Some(wings) = &mut wings {
             wings.begin(0.0, &mut chances.flight);
@@ -617,7 +617,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.stood = self.run.climb.stands;
         let front = self.front();
         if self.manner.growth.is_some() {
-            self.grow(glide::frame() * self.haste());
+            self.grow(self.run.beat * self.haste());
         }
         if ticks {
             self.look_upright(0.0);
@@ -703,6 +703,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             _ => None,
         };
         Some(Carried {
+            beat: self.run.beat,
             kind,
             died,
             age,
@@ -1153,8 +1154,12 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Begins the time until its next try to jump with its pattern.
     fn prepare(&mut self, now: f64) {
         let hops = self.manner.hops.as_ref();
-        self.hopper
-            .begin(hops, self.run.spring.count, now, &mut self.chances.height);
+        self.hopper.begin(
+            hops,
+            self.run.spring.count,
+            (now, self.run.beat),
+            &mut self.chances.height,
+        );
     }
 
     /// Moves like its pattern wants.
@@ -1381,7 +1386,7 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Flies for a frame that ends at a moment, if it does so and has not done it in this frame yet (`FlyUp/Down_TL`, 77967, and the time lines of `V1` in
     /// `AB_M_BOT`). It does so before it looks around, or at the end of the frame in which it begins. Nothing solid holds its target back.
     fn flap(&mut self, now: f64) {
-        let (frame, axes) = (glide::frame() * self.haste(), self.axes());
+        let (frame, axes) = (self.run.beat * self.haste(), self.axes());
         let Some(perch) = &mut self.perch else { return };
         if let Some(glider) = &self.manner.glider {
             perch.raised += self.glide.fly(glider, frame);
@@ -1442,7 +1447,7 @@ impl<'a, R: Rule> Actor<'a, R> {
 
     /// Lets a frame pass for all its delays, and tells which of them are over. They have the time of the world, however fast the bot is (0x142a4d170).
     fn count_down(&mut self, others: [bool; OTHERS]) -> [bool; DELAYS] {
-        let frame = glide::frame();
+        let frame = self.run.beat;
         let told = Told {
             legs: self
                 .legs
@@ -1859,7 +1864,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             self.wear(first);
         }
         let frame = if self.is_again {
-            glide::frame() * self.haste()
+            self.run.beat * self.haste()
         } else {
             SIMULATION.zones_glide.first
         };
@@ -2235,7 +2240,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             self.tick(now);
             return self.pass_delays(others);
         }
-        let frame = glide::frame() * self.haste();
+        let frame = self.run.beat * self.haste();
         if self.run.feet.is_none() {
             self.stood = self.run.climb.stands;
             self.grow(frame);
@@ -2282,7 +2287,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
         if self.decides() {
             self.flap(now);
-            self.end_squat(glide::frame() * self.haste());
+            self.end_squat(self.run.beat * self.haste());
             self.finish_acts(now, self.stood);
             if self.legs.is_some() && self.frame > 0 {
                 self.listen(now, self.stood);
@@ -2302,10 +2307,13 @@ impl<'a, R: Rule> Actor<'a, R> {
         let above = self.headroom();
         let dice = &mut self.chances.height;
         let (hops, count) = (*hops, self.run.spring.count);
-        if self
-            .hopper
-            .wants(&hops, (count, self.stood), above, now, dice)
-        {
+        if self.hopper.wants(
+            &hops,
+            (count, self.stood),
+            above,
+            (now, self.run.beat),
+            dice,
+        ) {
             self.run.press(hops.speed);
             self.acts.hear(Cue::Jump, now);
             self.finish_acts(now, self.stood);
@@ -2540,7 +2548,7 @@ impl<'a, R: Rule> Actor<'a, R> {
                 climb.speed = speed;
                 climb.stands = false;
             }
-            Done::Push(_) => self.lands = Some(now + glide::frame()),
+            Done::Push(_) => self.lands = Some(now + self.run.beat),
             Done::Glide(way) => {
                 if let Some(wings) = &mut self.wings {
                     if wings.send(way, now, &mut self.chances.flight) {
@@ -2866,8 +2874,12 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Notices at a moment that it has landed, from when on it waits for its next jump.
     fn land(&mut self, now: f64, since: f64) {
         let hops = self.manner.hops.as_ref();
-        self.hopper
-            .land(hops, self.run.spring.count, since, &mut self.chances.height);
+        self.hopper.land(
+            hops,
+            self.run.spring.count,
+            (since, self.run.beat),
+            &mut self.chances.height,
+        );
         self.acts.hear(Cue::Land, now);
     }
 

@@ -259,7 +259,8 @@ each game where they differ. Times are real seconds, so a scenario with a slower
 **How long a frame is.** Both games reckon everything once in each of their frames, so some of what they do depends on the frame rate of the computer. Ours has one length of a frame for the player, the
 bots, the balls and all timers and delays, as a game has: 1/240 s (`play.beat` in `constants/simulation.json` for Aimbeast, and in `constants/kovaaks.json` for KovaaKs). A picture comes 60 times a second,
 after 4 of these frames, and shows everything that has happened in them. A turn of somebody who plays holds for all frames until its end. Where the game does something else at other rates, this page says so. The
-search of the converter still has its own models, most of them with frames of 1/60 s, and the one for the times of flights (`flight_times.frame` in `constants/aimbeast.json`) with 1/960 s.
+search of the converter still has its own models, most of them with frames of 1/60 s, and the one for the times of flights (`flight_times.frame` in `constants/aimbeast.json`) with 1/960 s. Somebody who only watches can ask for another number of frames in each picture (`Wish::frames`), such as 1 for 60 frames per second or 16 for 960, and
+both games then reckon everything with that length. The converter uses that to compare them at several frame rates.
 
 What is different:
 

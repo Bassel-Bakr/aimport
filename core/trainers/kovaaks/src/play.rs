@@ -15,6 +15,7 @@ mod tests;
 pub(crate) mod weapons;
 mod worth;
 
+use crate::KOVAAKS;
 use crate::file::format::Document;
 use crate::file::header;
 use crate::file::profiles::Profiles;
@@ -24,6 +25,7 @@ use contracts::scenario::Scenario;
 use contracts::scene::{Scene, Show};
 use roles::{Crew, Ground};
 use simulation::arena::show;
+use simulation::scene;
 use support::settings::Settings;
 
 /// Returns the scale of the map, which is 0 if the scenario does not say it (0x140d214d0 and 0x141183980).
@@ -49,6 +51,7 @@ pub(crate) async fn play(
     let profiles = Profiles::new(&document.sections);
     let mut crew = Crew::read(&top, &profiles, recordings);
     crew.number(&scenario.bots.value.kinds);
+    crew.beat = scene::beat(&show, KOVAAKS.play.beat);
     let slots = ground.slots(&crew, &profiles);
     let mut scene = show::perform(scenario, show, ground.stage(&crew, &slots)).await;
     if !scene.unplayed.is_empty() {

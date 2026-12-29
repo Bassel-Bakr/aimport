@@ -5,7 +5,6 @@
 use super::events::News;
 use super::fields::Field;
 use super::numbers;
-use crate::SIMULATION;
 use crate::zones::acts::{ending, lasting};
 use crate::zones::doors::Trigger;
 use crate::zones::glide::Curve;
@@ -202,12 +201,12 @@ struct State {
 impl State {
     /// Begins it with a run (`InitiateContainer` 3424). The engine sets no timer for a time of 0 (0x1430716bf), and the first end is the
     /// delay after that time (0x142a18936), unless that is below 0 (0x143071867).
-    fn new(container: &Container, now: f64) -> Self {
+    fn new(container: &Container, now: f64, beat: f64) -> Self {
         let next = match container.cue {
             Some(Cue::Timer { time, delay, .. }) if time > 0.0 && time + delay >= 0.0 => {
-                now + lasting(time + delay)
+                now + lasting(time + delay, beat)
             }
-            Some(Cue::Timer { time, .. }) => now + ending(time),
+            Some(Cue::Timer { time, .. }) => now + ending(time, beat),
             _ => f64::INFINITY,
         };
         Self {
@@ -231,16 +230,12 @@ impl State {
         }
     }
 
-    /// Moves it for a frame if its time line runs (`TransformTranslation_TL` 308, 6 and 7).
-    fn glide(&mut self, container: &Container) {
+    /// Moves it for a frame of some seconds if its time line runs (`TransformTranslation_TL` 308, 6 and 7).
+    fn glide(&mut self, container: &Container, beat: f64) {
         let (Some(Change::Cycle(cycle)), Some(goal)) = (&container.change, self.goal) else {
             return;
         };
-        let Some(shown) = self
-            .reel
-            .step(SIMULATION.play.beat)
-            .filter(|_| cycle.time != 0.0)
-        else {
+        let Some(shown) = self.reel.step(beat).filter(|_| cycle.time != 0.0) else {
             return;
         };
         self.has_run = true;
@@ -252,15 +247,15 @@ impl State {
         }
     }
 
-    /// Lets its timer end as often as it has to (0x143079198 to 0x1430793a8, `TimerEvent` 3355).
-    fn tick(&mut self, container: &Container, now: f64, dice: &mut Dice) {
+    /// Lets its timer end as often as it has to (0x143079198 to 0x1430793a8, `TimerEvent` 3355). The game has frames of some seconds.
+    fn tick(&mut self, container: &Container, (now, beat): (f64, f64), dice: &mut Dice) {
         let Some(Cue::Timer { time, chance, .. }) = container.cue else {
             return;
         };
         if now <= self.next {
             return;
         }
-        let time = lasting(time);
+        let time = lasting(time, beat);
         let ends = ((now - self.next) / time).floor() + 1.0;
         for _ in 0..ends as u32 {
             if dice.chance(chance) && !self.is_busy {
@@ -360,8 +355,10 @@ pub(crate) fn join(
 }
 
 /// How all containers of a map are in a run.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub(crate) struct Containers<'a> {
+    /// Seconds of a frame of the game.
+    beat: f64,
     /// How each of them is.
     states: Vec<State>,
     /// What stops characters and what stops shots, in which they are.
@@ -369,19 +366,27 @@ pub(crate) struct Containers<'a> {
 }
 
 impl<'a> Containers<'a> {
-    /// Tells them what stops characters, what stops shots and what ends the way of a ball, so that they change there.
-    pub fn within(rooms: [&'a Obstacles; 3]) -> Self {
+    /// Returns none yet, for a game with frames of some seconds.
+    pub fn new(beat: f64) -> Self {
         Self {
+            beat,
             states: Vec::new(),
-            rooms: Some(rooms),
+            rooms: None,
         }
+    }
+
+    /// Tells them what stops characters, what stops shots and what ends the way of a ball, so that they change there.
+    pub fn stand_in(&mut self, rooms: [&'a Obstacles; 3]) {
+        self.rooms = Some(rooms);
     }
 
     /// Begins them with a run (`ToggleContainerBlocks` 1178 in `T_HUD`).
     pub fn begin(&mut self, all: &[Container], now: f64) {
+        let states = all
+            .iter()
+            .map(|container| State::new(container, now, self.beat));
         self.states.clear();
-        self.states
-            .extend(all.iter().map(|container| State::new(container, now)));
+        self.states.extend(states);
         self.settle();
     }
 
@@ -415,7 +420,7 @@ impl<'a> Containers<'a> {
         for (state, container) in self.states.iter_mut().zip(all) {
             state.has_run = false;
             if !state.has_begun {
-                state.glide(container);
+                state.glide(container, self.beat);
             }
         }
     }
@@ -426,7 +431,7 @@ impl<'a> Containers<'a> {
         let mut has_moved = false;
         for (state, container) in self.states.iter_mut().zip(all) {
             if std::mem::take(&mut state.has_begun) && !state.has_run {
-                state.glide(container);
+                state.glide(container, self.beat);
                 has_moved = true;
             }
         }
@@ -439,7 +444,7 @@ impl<'a> Containers<'a> {
         self.rooms
             .iter()
             .flatten()
-            .for_each(|room| room.begin_frame(SIMULATION.play.beat));
+            .for_each(|room| room.begin_frame(self.beat));
     }
 
     /// Returns how many of them there are.
@@ -454,7 +459,7 @@ impl<'a> Containers<'a> {
 
     /// Lets the timer of one of them end.
     pub fn tick(&mut self, all: &[Container], number: usize, now: f64, dice: &mut Dice) {
-        self.states[number].tick(&all[number], now, dice);
+        self.states[number].tick(&all[number], (now, self.beat), dice);
         self.settle();
     }
 

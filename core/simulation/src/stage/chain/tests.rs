@@ -1,5 +1,6 @@
 //! Deaths that lead to each other by chance.
 
+use crate::SIMULATION;
 use crate::zones::acts::{Act, Acts, Ask, Cue, Deed};
 use contracts::scenario::profiles::Range;
 use physics::heights::dice::Dice;
@@ -13,7 +14,7 @@ fn deaths(chances: [f64; 2], seed: u64) -> usize {
         deed: Deed::Ask(Ask::Vanish, one),
         pause: one,
     };
-    let mut acts = Acts::new(&chances.map(act), &mut Dice(seed));
+    let mut acts = Acts::new(&chances.map(act), &mut Dice(seed), SIMULATION.play.beat);
     let (mut waiting, mut count) = (1, 0);
     while waiting > 0 {
         (waiting, count) = (waiting - 1, count + 1);

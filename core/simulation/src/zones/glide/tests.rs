@@ -17,11 +17,11 @@ const EVEN: Glider = Glider {
 fn fly(glider: &Glider, glide: &mut Glide, [down, up]: [f64; 2], time: f64) -> f64 {
     let mut dice = Dice(3);
     let mut height = 0.0;
-    for _ in 0..(time / frame()).round() as usize {
+    for _ in 0..(time / SIMULATION.play.beat).round() as usize {
         glide.begin_frame();
-        height += glide.fly(glider, frame());
+        height += glide.fly(glider, SIMULATION.play.beat);
         glide.look(glider, [down + height, up - height], 400.0, &mut dice);
-        height += glide.fly(glider, frame());
+        height += glide.fly(glider, SIMULATION.play.beat);
     }
     height
 }

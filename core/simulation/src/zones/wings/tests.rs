@@ -43,7 +43,12 @@ fn fly(wings: &mut Wings, obstacles: &Obstacles, start: f64, frames: usize) -> V
     let (mut height, mut dice) = (start, Dice(1));
     let mut step = |number: usize| {
         let middle = Point::new(0.0, 0.0, height);
-        height = wings.step(obstacles, middle, number as f64 * frame(), &mut dice);
+        height = wings.step(
+            obstacles,
+            middle,
+            number as f64 * SIMULATION.play.beat,
+            &mut dice,
+        );
         height
     };
     (1..=frames).map(&mut step).collect()
@@ -56,7 +61,7 @@ fn bots_fly_by_rules() {
     let (mut wings, sky) = (flier("down"), Obstacles::default());
     let heights = fly(&mut wings, &sky, 0.0, 276);
     assert_eq!([heights[0], heights[34]], [0.0; 2]);
-    let way = 300.0 * frame();
+    let way = 300.0 * SIMULATION.play.beat;
     assert!((heights[35] + way).abs() < 1e-6, "{}", heights[35]);
     assert!(
         (heights[275] + 300.0 + way).abs() < 1e-6,
@@ -85,7 +90,7 @@ fn flights_have_a_factor() {
         let height = wings.fly(0.0, lift, 1.0, &mut Dice(1));
         let height = height.expect("it flies");
         assert!(
-            (height + 300.0 * lift * frame()).abs() < 1e-6,
+            (height + 300.0 * lift * SIMULATION.play.beat).abs() < 1e-6,
             "{lift}: {height}"
         );
         assert_eq!(wings.fly(0.0, lift, 1.0, &mut Dice(1)), None);

@@ -111,6 +111,7 @@ impl Run {
             time: self.time / speed,
             life: None,
             seed: self.seed,
+            frames: None,
         };
         let who = Alone {
             bot: &own.name,

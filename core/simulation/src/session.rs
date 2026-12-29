@@ -30,6 +30,7 @@ use crew::Band;
 pub(crate) use crew::Guard;
 use hands::Hands;
 use hands::ground::{Ground, Past};
+use physics::PHYSICS;
 use physics::obstacles::Obstacles;
 use physics::walls::Rule;
 
@@ -53,7 +54,8 @@ pub async fn host<R: Rule>(
     talk: &mut Talk<'_>,
 ) {
     let mut hero = stand.map(Hero::new);
-    let mut fire = Fire::new(walls, stage.slots.len());
+    let beat = stage.beat;
+    let mut fire = Fire::new(walls, stage.slots.len(), beat);
     let mut frame = 0;
     if let Some(hero) = &mut hero {
         stage.meet(hero, Came::Appears, 0.0);
@@ -84,7 +86,7 @@ pub async fn host<R: Rule>(
     )];
     let mut course = Course::default();
     while let Some(turn) = talk(std::mem::take(&mut moments)).await {
-        let mut now = f64::from(frame) * SIMULATION.play.beat;
+        let mut now = f64::from(frame) * beat;
         for hit in turn.hits.iter().filter(|hit| hit.damage >= 0.0) {
             let time = (hit.time * speed).clamp((now - SIMULATION.session.longest).max(0.0), now);
             stage.hit(hit.slot, hit.number, hit.damage, time);
@@ -100,14 +102,14 @@ pub async fn host<R: Rule>(
         let end = (turn.until * speed).min(now + SIMULATION.session.longest * speed);
         while now < end && !stage.is_over() {
             let mut shots = Vec::new();
-            let left = frames_until(frame, end);
-            for index in 0..SIMULATION.play.frames() {
+            let left = frames_until(frame, end, beat);
+            for index in 0..stage.frames() {
                 if stage.is_over() {
                     break;
                 }
                 let late = lag(&course, now, speed);
                 if let Some(hero) = hero.as_mut().filter(|_| frame == 0) {
-                    let before = now - SIMULATION.play.beat;
+                    let before = now - beat;
                     let (keys, held) = hold(&course, &turn, has_sights);
                     let keys = hero.hear(keys, [false; 2]);
                     hero.hold();
@@ -127,7 +129,7 @@ pub async fn host<R: Rule>(
                         [Key::Crouch, Key::Sights].map(|key| presses(&course, key)),
                     );
                 }
-                stage.open(now + SIMULATION.play.beat);
+                stage.open(now + beat);
                 if let Some((hands, hero)) = hands.as_mut().zip(hero.as_mut()) {
                     hands.follow(hero);
                     hands.touch(course.strokes(), [hero.can_crouch(), has_sights]);
@@ -136,7 +138,7 @@ pub async fn host<R: Rule>(
                         stage: &mut stage,
                         walls,
                         past: &past,
-                        times: [now, now + SIMULATION.play.beat],
+                        times: [now, now + beat],
                         at: now,
                         seen: now - late,
                     };
@@ -153,11 +155,11 @@ pub async fn host<R: Rule>(
                     walls,
                     times: [now, late],
                 });
-                stage.glide(hero.as_mut(), now + SIMULATION.play.beat);
+                stage.glide(hero.as_mut(), now + beat);
                 stage.hurry(now);
                 stage.grow(now);
                 let begin = now;
-                let late = lag(&course, now + SIMULATION.play.beat, speed);
+                let late = lag(&course, now + beat, speed);
                 if let Some(hero) = &mut hero {
                     hero.hold();
                     suffer(&mut stage, &mut fire, hero);
@@ -180,7 +182,7 @@ pub async fn host<R: Rule>(
                     },
                 );
                 frame += 1;
-                now = f64::from(frame) * SIMULATION.play.beat;
+                now = f64::from(frame) * beat;
                 stage.end_moves(hero.as_mut(), now);
                 if let Some(hero) = &mut hero {
                     suffer(&mut stage, &mut fire, hero);
@@ -260,12 +262,12 @@ pub async fn host<R: Rule>(
     }
 }
 
-/// Returns how many frames there are from this one until the end of the last picture that begins before a time.
-fn frames_until(frame: u32, end: f64) -> usize {
-    let every = SIMULATION.play.frames();
+/// Returns how many frames of some seconds there are from this one until the end of the last picture that begins before a time.
+fn frames_until(frame: u32, end: f64, beat: f64) -> usize {
+    let every = (PHYSICS.clock.frame / beat).round() as usize;
     let begins = (frame..)
         .step_by(every)
-        .map(|begin| f64::from(begin) * SIMULATION.play.beat);
+        .map(|begin| f64::from(begin) * beat);
     begins.take_while(|begin| *begin < end).count() * every
 }
 
@@ -336,7 +338,7 @@ fn move_hero<'a, R: Rule>(
     hero.step(keys, now);
     stage.tally.heed((Ask::Points, hero.earn()));
     fire.meet(hero);
-    stage.meet(hero, Came::Moved, now + SIMULATION.play.beat);
+    stage.meet(hero, Came::Moved, now + stage.beat);
     stage.nudge(hero, now);
     stage.face(hero);
     stage.tell_speed(hero.speed(), known);

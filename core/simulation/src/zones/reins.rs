@@ -67,6 +67,8 @@ impl Around<'_> {
 pub(super) struct Reins<'a> {
     /// What it says.
     whims: &'a Whims,
+    /// Seconds of a frame of the game.
+    beat: f64,
     /// Its steps.
     takes: Takes,
     /// Where it is.
@@ -94,10 +96,11 @@ pub(super) struct Reins<'a> {
 }
 
 impl<'a> Reins<'a> {
-    /// Returns a recording that has not begun yet.
-    pub(super) fn new(whims: &'a Whims, seed: u64) -> Self {
+    /// Returns a recording that has not begun yet, in a game with frames of some seconds.
+    pub(super) fn new(whims: &'a Whims, seed: u64, beat: f64) -> Self {
         Self {
             whims,
+            beat,
             takes: Takes {
                 usual: whims.steps.clone().into_boxed_slice(),
                 led: None,
@@ -120,7 +123,7 @@ impl<'a> Reins<'a> {
     /// Begins with the run. From then on it goes on over all deaths (`StartPossession` 52355 to 52461).
     pub(super) fn start(&mut self, around: &Around) {
         self.answer(Bell::Look, around);
-        self.set(Bell::Turn, SIMULATION.play.beat);
+        self.set(Bell::Turn, self.beat);
         self.answer(Bell::Feel, around);
         if !self.whims.is_empty {
             let step = self.take.draw(&self.takes, [false; 4], &mut self.dice);
@@ -145,7 +148,7 @@ impl<'a> Reins<'a> {
 
     /// Ends the movement of a frame: its way counts for the next one, and its delays go on (`ReceiveTick` 52947, 16184 and 14619).
     pub(super) fn tick(&mut self) {
-        let frame = SIMULATION.play.beat;
+        let frame = self.beat;
         self.input = self.way;
         let [is_over, ..] = self.take.count_down(frame);
         if is_over {
@@ -157,12 +160,12 @@ impl<'a> Reins<'a> {
 
     /// Lets the clock of its timers go on for a frame.
     pub(super) fn pass(&mut self) {
-        self.watch.pass(SIMULATION.play.beat);
+        self.watch.pass(self.beat);
     }
 
     /// Returns when the timer with a number ends.
     pub(super) fn end(&self, number: usize) -> f64 {
-        end(&self.timers[number])
+        end(&self.timers[number], self.beat)
     }
 
     /// Lets the timer with a number ring, and tells whether that goes on by itself.
@@ -178,7 +181,7 @@ impl<'a> Reins<'a> {
 
     /// Does what a timer is for. All but one of them set themselves anew each time, so they lose the rest of a frame (53067, 59998, 62925 and 63160).
     fn answer(&mut self, bell: Bell, around: &Around) {
-        let frame = SIMULATION.play.beat;
+        let frame = self.beat;
         match bell {
             Bell::Look => {
                 self.set(bell, f64::from(frame as f32 * self.whims.frames as f32));

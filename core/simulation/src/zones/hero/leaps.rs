@@ -119,9 +119,9 @@ impl Leaps {
         self.begin(leap, (run, targets), (way, part), front)
     }
 
-    /// Lets the time line for the next one run, which only ends beyond its length (75085 and 63801).
-    pub fn cool(&mut self) {
-        let shown = self.cooldown.step(SIMULATION.play.beat);
+    /// Lets the time line for the next one run for a frame of some seconds, which only ends beyond its length (75085 and 63801).
+    pub fn cool(&mut self, beat: f64) {
+        let shown = self.cooldown.step(beat);
         self.is_closed &= shown.is_none_or(|shown| shown.ended.is_none());
     }
 
@@ -196,7 +196,7 @@ impl Leaps {
             return;
         };
         let time = leap.time as f32;
-        *gone += SIMULATION.play.beat as f32;
+        *gone += run.beat as f32;
         let is_over = *gone >= time;
         let part = if is_over {
             1.0

@@ -85,6 +85,18 @@ pub(crate) struct Own {
     entering: Option<Entering>,
 }
 
+impl Own {
+    /// Lets all that it does play in a game with frames of some seconds.
+    fn keep_time(&mut self, beat: f64) {
+        if let Some(wings) = &mut self.wings {
+            Arc::make_mut(wings).keep_time(beat);
+        }
+        if let Some(bursts) = &mut self.bursts {
+            Arc::make_mut(bursts).keep_time(beat);
+        }
+    }
+}
+
 /// What a scene says that has a bot whose shots begin at a place that nobody knows.
 const SILENT: &str = "Bots with the model HUMAN do not shoot, because the place of the weapon in their hands is not known.";
 
@@ -98,7 +110,9 @@ pub(crate) async fn play(
 ) -> Scene {
     let mut unused = Report::default();
     let mut files = Files::new(find_file, &mut unused);
-    let owns = owns(scenario, rule, &mut files);
+    let beat = scene::beat(&show, SIMULATION.play.beat);
+    let mut owns = owns(scenario, rule, &mut files);
+    owns.values_mut().for_each(|own| own.keep_time(beat));
     let kinds = scenario.bots.value.kinds.iter();
     let kinds: Vec<_> = kinds.map(|kind| owns.get(name(kind)?)?.entering).collect();
     gates::place(&mut customs.gates, scenario, &kinds, &mut files);
@@ -115,7 +129,10 @@ pub(crate) async fn play(
     customs.bots = bots(scenario, &owns);
     customs::arm(&mut customs.arms, &player, &mut files);
     customs.end.limit = (!is_endless).then(|| clock(scenario.time_limit.value));
-    let manner = |bot: &Bot, pattern: Option<&Pattern>| manner(&owns, bot, pattern);
+    let manner = |bot: &Bot, pattern: Option<&Pattern>| Manner {
+        beat,
+        ..manner(&owns, bot, pattern)
+    };
     let mut scene = scene::perform(scenario, &customs, show, manner).await;
     scene.time_limit = customs.end.limit;
     scene.unplayed.extend(grounds::unplayed(&map));

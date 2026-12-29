@@ -180,13 +180,15 @@ struct Due {
     tick: f64,
     /// Its chance.
     dice: Dice,
+    /// Seconds of a frame of the game.
+    beat: f64,
 }
 
 impl Due {
-    /// Begins with an act.
-    fn new(act: Act, mut dice: Dice) -> Self {
+    /// Begins with an act in a game with frames of some seconds.
+    fn new(act: Act, mut dice: Dice, beat: f64) -> Self {
         let next = match act.cue {
-            Cue::Timer(pause) => ending(dice.within(pause)),
+            Cue::Timer(pause) => ending(dice.within(pause), beat),
             _ => f64::INFINITY,
         };
         let mut spawn = Delay::default();
@@ -206,6 +208,7 @@ impl Due {
             again: f64::INFINITY,
             tick: f64::INFINITY,
             dice,
+            beat,
         }
     }
 
@@ -293,7 +296,7 @@ impl Due {
 
     /// Lets the timer of an earlier life begin anew.
     fn wind(&mut self, now: f64) {
-        self.tick = now + ending(self.dice.within(self.act.pause));
+        self.tick = now + ending(self.dice.within(self.act.pause), self.beat);
     }
 
     /// Decides when it comes again. Its timer begins anew at the moment that notices its end.
@@ -303,16 +306,16 @@ impl Due {
             self.touch.begin(SIMULATION.zones_acts.touch_pause);
         }
         self.next = match self.act.cue {
-            Cue::Timer(pause) => now + ending(self.dice.within(pause)),
+            Cue::Timer(pause) => now + ending(self.dice.within(pause), self.beat),
             _ => f64::INFINITY,
         };
     }
 }
 
-/// Returns after which time a timer ends, which it only does once that is over. One without a time never does.
-pub(crate) fn ending(time: f64) -> f64 {
+/// Returns after which time a timer ends in a game with frames of some seconds, which it only does once that is over. One without a time never does.
+pub(crate) fn ending(time: f64, frame: f64) -> f64 {
     if time > 0.0 {
-        lasting(time)
+        lasting(time, frame)
     } else {
         f64::INFINITY
     }
@@ -320,8 +323,7 @@ pub(crate) fn ending(time: f64) -> f64 {
 
 /// Returns how long a time of the game is in ours. The game keeps it and the length of each frame with 32 bits and adds the frames up (0x143078f43 to
 /// 0x143078f58). So its frames are a bit longer than 1/60 s, and a time of some whole frames is over with the last of these and not only a frame later.
-pub(crate) fn lasting(time: f64) -> f64 {
-    let frame = SIMULATION.play.beat;
+pub(crate) fn lasting(time: f64, frame: f64) -> f64 {
     f64::from(time as f32) * frame / f64::from(frame as f32)
 }
 
@@ -351,10 +353,10 @@ pub struct Acts {
 }
 
 impl Acts {
-    /// Begins a life with some acts.
-    pub fn new(acts: &[Act], dice: &mut Dice) -> Self {
+    /// Begins a life with some acts in a game with frames of some seconds.
+    pub fn new(acts: &[Act], dice: &mut Dice, beat: f64) -> Self {
         assert!(acts.len() <= MOST, "a bot has too many acts");
-        let mut begin = |act: &Act| Due::new(*act, Dice(dice.fine().to_bits()));
+        let mut begin = |act: &Act| Due::new(*act, Dice(dice.fine().to_bits()), beat);
         Self {
             all: from_fn(|number| acts.get(number).map(&mut begin)),
             pace: 1.0,

@@ -32,6 +32,17 @@ use physics::obstacles::Obstacles;
 use physics::walls::Rule;
 use std::iter;
 
+/// Returns the seconds of a frame of a game for somebody who watches or plays, if they are usually this long.
+pub fn beat(show: &Show<'_>, usual: f64) -> f64 {
+    match show {
+        Show::Watch(Wish {
+            frames: Some(frames),
+            ..
+        }) => PHYSICS.clock.frame / f64::from(*frames),
+        _ => usual,
+    }
+}
+
 /// Shows a scenario by the rules of its game, which treats bots in its own way with each pattern.
 pub async fn perform<R: Rule>(
     scenario: &Scenario,
@@ -40,6 +51,7 @@ pub async fn perform<R: Rule>(
     manner: impl Fn(&Bot, Option<&Pattern>) -> Manner<R>,
 ) -> Scene {
     let empty = Map::default();
+    let beat = beat(&show, SIMULATION.play.beat);
     let map = scenario.geometry.as_ref().map_or(&empty, |map| &map.value);
     let changing = &customs.containers[..];
     let build = |solids, stops: fn(Surface) -> bool| {
@@ -68,7 +80,8 @@ pub async fn perform<R: Rule>(
     };
     let stand = stand.map(|(player, spawn)| {
         let possession = player.possession.as_ref().map(|it| &it.value);
-        let stand = Stand::new(&player.character, spawn, map, &obstacles).led_by(possession, seed);
+        let stand =
+            Stand::new(&player.character, spawn, (map, &obstacles), beat).led_by(possession, seed);
         let places = map.player_spawns.iter();
         let places = places.map(|spawn| (spawn.position, spawn.rotation));
         let views = map.player_spawns.iter().map(|spawn| spawn.rotation);
@@ -79,13 +92,19 @@ pub async fn perform<R: Rule>(
     let rooms = [&obstacles, &walls[0], &walls[1]];
     let (film, changes) = match show {
         Show::Watch(wish) => {
-            let stage = Stage::new(bots, &roles, &manner, wish.seed, wish.life.is_none());
+            let stage = Stage::new(
+                bots,
+                &roles,
+                &manner,
+                (wish.seed, beat),
+                wish.life.is_none(),
+            );
             let stage = stage.ruled_by(customs).within(rooms);
             let guest = stand.as_ref().map(|stand| Guest::new(stand, spawn));
             watch(stage, guest, walls.each_ref(), &wish, speed)
         }
         Show::Play { seed, talk } => {
-            let stage = Stage::new(bots, &roles, &manner, seed, true);
+            let stage = Stage::new(bots, &roles, &manner, (seed, beat), true);
             let stage = stage.ruled_by(customs).within(rooms);
             session::host(stage, stand.as_ref(), walls.each_ref(), speed, talk).await;
             Default::default()
@@ -402,12 +421,11 @@ impl<'a> Guest<'a> {
         let known = self.hero.known();
         self.hero.step(keys, now);
         fire.meet(&mut self.hero);
-        stage.meet(&mut self.hero, Came::Moved, now + SIMULATION.play.beat);
+        stage.meet(&mut self.hero, Came::Moved, now + stage.beat);
         stage.nudge(&self.hero, now);
         let place = self.hero.middle();
         let way = place - before;
-        self.is_moved |=
-            way.x.hypotenuse(way.y).max(way.z) > SIMULATION.scene.moved * SIMULATION.play.beat;
+        self.is_moved |= way.x.hypotenuse(way.y).max(way.z) > SIMULATION.scene.moved * stage.beat;
         stage.face(&self.hero);
         stage.tell_speed(self.hero.speed(), known);
         stage.heed(keys.held());
@@ -486,7 +504,7 @@ fn watch<R: Rule>(
 ) -> (Film, Vec<Vec<BlockChange>>) {
     let pictures = (wish.time * speed / PHYSICS.clock.frame).round() as usize;
     let looks = pictures.div_ceil(SIMULATION.scene.every);
-    let apart = SIMULATION.play.frames();
+    let (beat, apart) = (stage.beat, stage.frames());
     let every = SIMULATION.scene.every * apart;
     let slots = || stage.slots.iter();
     let mut tracks: Vec<_> = slots().map(|_| Vec::with_capacity(looks * SEEN)).collect();
@@ -496,7 +514,7 @@ fn watch<R: Rule>(
         guest.track.reserve(looks * EYES);
     }
     let mut changes: Vec<Vec<BlockChange>> = Vec::new();
-    let mut fire = Fire::new(walls, stage.slots.len());
+    let mut fire = Fire::new(walls, stage.slots.len(), beat);
     let life = wish.life.map(|life| life * speed);
     if let Some(guest) = &mut guest {
         stage.meet(&mut guest.hero, Came::Appears, 0.0);
@@ -504,7 +522,7 @@ fn watch<R: Rule>(
         stage.admit(&guest.hero);
     }
     for frame in 0..pictures * apart {
-        let now = frame as f64 * SIMULATION.play.beat;
+        let now = frame as f64 * beat;
         stage.fill(
             now,
             &mut Guard {
@@ -534,7 +552,7 @@ fn watch<R: Rule>(
             }
         }
         if let Some(guest) = guest.as_mut().filter(|_| frame == 0) {
-            let before = -SIMULATION.play.beat;
+            let before = -beat;
             guest.step(&mut stage, &mut fire, before);
             Guard {
                 hero: Some(&mut guest.hero),
@@ -543,9 +561,9 @@ fn watch<R: Rule>(
             .act(&mut stage, before);
         }
         stage.wake(now, SIMULATION.scene.wake * speed);
-        stage.open(now + SIMULATION.play.beat);
+        stage.open(now + beat);
         let hero = guest.as_mut().map(|guest| &mut guest.hero);
-        stage.glide(hero, now + SIMULATION.play.beat);
+        stage.glide(hero, now + beat);
         stage.grow(now);
         if let Some(guest) = &mut guest {
             guest.step(&mut stage, &mut fire, now);
@@ -558,10 +576,7 @@ fn watch<R: Rule>(
                 fire: &mut fire,
             },
         );
-        stage.end_moves(
-            guest.as_mut().map(|guest| &mut guest.hero),
-            now + SIMULATION.play.beat,
-        );
+        stage.end_moves(guest.as_mut().map(|guest| &mut guest.hero), now + beat);
         if let Some(guest) = &mut guest {
             guest.end_moves(&mut stage, &mut fire);
         }

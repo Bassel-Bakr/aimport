@@ -166,9 +166,8 @@ fn before(time: f64) -> f64 {
     whole(time) - SIMULATION.stage.grain / 2.0
 }
 
-/// Returns when a timer ends that counts frames of 32 bits, in the time of the simulation.
-pub(crate) fn end(timer: &Timer) -> f64 {
-    let frame = SIMULATION.play.beat;
+/// Returns when a timer ends that counts frames of 32 bits, in the time of the simulation with frames of some seconds.
+pub(crate) fn end(timer: &Timer, frame: f64) -> f64 {
     timer
         .end()
         .map_or(f64::INFINITY, |end| end * frame / f64::from(frame as f32))
@@ -239,7 +238,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         let never = f64::INFINITY;
         let spawner = self.spawner.as_ref();
         match alarm {
-            Alarm::Stride(number) => self.tally.stride_ends(number),
+            Alarm::Stride(number) => self.tally.stride_ends(number, self.beat),
             Alarm::Container(number) => self.containers.rings(number),
             Alarm::Event(number) => self.timers[number],
             Alarm::Delay => spawner.and_then(|spawner| spawner.ready).unwrap_or(never),
@@ -360,7 +359,7 @@ impl<'a, R: Rule> Stage<'a, R> {
             Alarm::Heal(slot) => return self.heal(slot, now),
             Alarm::Spawner => {
                 if let Some(spawner) = &mut self.spawner {
-                    spawner.next += lasting(SIMULATION.stage.timer);
+                    spawner.next += lasting(SIMULATION.stage.timer, self.beat);
                 }
                 self.beat_once(now);
                 return true;

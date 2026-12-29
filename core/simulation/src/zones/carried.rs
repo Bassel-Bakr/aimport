@@ -4,7 +4,6 @@
 
 use super::acts::{Heard, MOST};
 use super::bursts::Bursts;
-use super::glide::frame;
 use super::hops::{Hopper, Hops};
 use super::legs::Legs;
 use super::reels::Squat;
@@ -19,6 +18,8 @@ use physics::jet::{Burner, Jet};
 /// What a new life takes over from the last one in the same slot (`Reset Bot Variables` and `Disable Bot` in `AB_M_BOT`).
 #[derive(Debug, Clone)]
 pub struct Carried {
+    /// Seconds of a frame of the game.
+    pub beat: f64,
     /// The number of the kind that the bot was.
     pub kind: usize,
     /// When it died, in the time of the game.
@@ -108,7 +109,7 @@ impl Carried {
         while moment <= over {
             self.bow(moment - last);
             self.go_on(moment, birth + moment, dice);
-            self.bow(frame());
+            self.bow(self.beat);
             if let Some(squat) = &mut self.squat {
                 squat.rest();
             }
@@ -148,7 +149,7 @@ impl Carried {
             .min(tries)
             .min(resumes)
             .min(hops)
-            .max(moment + frame())
+            .max(moment + self.beat)
     }
 
     /// Lets the time line of a crouch run for a time that has begun since its death, if it has not done so yet. The next life is built
@@ -179,9 +180,15 @@ impl Carried {
             self.pace = Some(1.0);
         }
         if let Some((hops, hopper)) = &mut self.hops
-            && hopper.wants(hops, (self.count, self.stood), self.above.0, moment, dice)
+            && hopper.wants(
+                hops,
+                (self.count, self.stood),
+                self.above.0,
+                (moment, self.beat),
+                dice,
+            )
         {
-            hopper.jump(hops, self.count, [moment, frame()], dice);
+            hopper.jump(hops, self.count, [moment, self.beat], dice);
         }
         let tried = self.tries.as_mut().map(|tries| tries.step(moment, dice));
         self.answer(tried.unwrap_or_default(), now);

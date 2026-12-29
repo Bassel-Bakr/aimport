@@ -9,7 +9,6 @@ use crate::zones::agenda::OTHERS;
 use crate::zones::bursts::Moment;
 use crate::zones::carried::Carried;
 use crate::zones::gait::Gait;
-use crate::zones::glide::frame;
 use crate::zones::reels::Squat;
 use crate::zones::role::Role;
 use contracts::scenario::profiles::{Head, Hitbox, Shape};
@@ -179,7 +178,7 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Lets a frame pass for what has begun since its death: the time of its place, a blink, a crouch and all delays. Others tell which of theirs wait and are over.
     pub(crate) fn pass_dead(&mut self, now: f64, others: [[bool; OTHERS]; 2]) {
         self.goal.begin_frame(self.run.beat);
-        self.squat(frame() * self.haste());
+        self.squat(self.run.beat * self.haste());
         self.squat.iter_mut().for_each(Squat::rest);
         self.pass_dead_delays(others);
         if self.blink.is_some() {

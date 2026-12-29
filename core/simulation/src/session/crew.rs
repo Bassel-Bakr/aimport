@@ -5,7 +5,6 @@
 use super::Fire;
 use super::hands::Hands;
 use super::hands::ground::{Ground, Past};
-use crate::SIMULATION;
 use crate::stage::Stage;
 use crate::stage::alarms::{Alarm, Crew};
 use crate::stage::fields::Came;
@@ -86,7 +85,7 @@ impl<'a, R: Rule> Crew<'a, R> for Guard<'_, '_, '_> {
         if let Some(hero) = &mut self.hero {
             if hero.act() {
                 self.fire.meet(hero);
-                stage.meet(hero, Came::Moved, now + SIMULATION.play.beat);
+                stage.meet(hero, Came::Moved, now + stage.beat);
             }
             stage.face(hero);
             stage.admit(hero);
@@ -141,10 +140,9 @@ impl<'a> Band<'_, 'a, '_> {
 impl<'a, R: Rule> Crew<'a, R> for Band<'_, 'a, '_> {
     fn end(&self, stage: &Stage<'a, R>, alarm: Alarm) -> f64 {
         match alarm {
-            Alarm::Weapon => self
-                .hands
-                .as_ref()
-                .map_or(f64::INFINITY, |hands| hands.ends(stage.is_over())),
+            Alarm::Weapon => self.hands.as_ref().map_or(f64::INFINITY, |hands| {
+                hands.ends(stage.is_over(), stage.beat)
+            }),
             _ => self.guard.end(stage, alarm),
         }
     }
@@ -189,7 +187,7 @@ impl<'a, R: Rule> Crew<'a, R> for Band<'_, 'a, '_> {
 
     fn act(&mut self, stage: &mut Stage<'a, R>, now: f64) {
         self.guard.act(stage, now);
-        let end = now + SIMULATION.play.beat;
+        let end = now + stage.beat;
         self.past.write(stage, self.guard.hero.as_deref(), end);
         let Some((hands, hero)) = self.hands.as_mut().zip(self.guard.hero.as_mut()) else {
             return;

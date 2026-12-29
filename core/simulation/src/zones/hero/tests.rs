@@ -16,7 +16,12 @@ fn walk(map: &Map, keys: Keys, time: f64, check: impl FnOnce(&Hero)) {
     character.movement.speed = 400.0;
     character.eye_height = 30.0;
     let obstacles = Obstacles::of(map);
-    let stand = Stand::new(&character, &map.player_spawns[0], map, &obstacles);
+    let stand = Stand::new(
+        &character,
+        &map.player_spawns[0],
+        (map, &obstacles),
+        SIMULATION.play.beat,
+    );
     let mut hero = Hero::new(&stand);
     for frame in 0..(time / SIMULATION.play.beat).round() as usize {
         hero.step(keys, frame as f64 * SIMULATION.play.beat);

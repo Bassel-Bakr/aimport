@@ -131,7 +131,7 @@ impl Fire<'_> {
     /// Lets the balls from a place of the list on fly for a frame. One that meets the player hurts them, and one that meets a wall is gone
     /// (`AB_Projectile` 5928). It flies through bots. A new one flies in the frame of its shot already (0x142d5faf0, 0x143076260).
     pub(super) fn fly(&mut self, first: usize, hero: &mut Hero) {
-        let frame = SIMULATION.play.beat;
+        let frame = self.beat;
         for index in (first..self.balls.len()).rev() {
             let ball = self.balls[index];
             if !hero.is_lost() && ball.touches(hero) {

@@ -280,6 +280,7 @@ impl Old<'_> {
                 time: DESK.general.look,
                 life,
                 seed: DESK.general.same,
+                frames: None,
             })
         };
         let scene = look(None)?;
@@ -373,6 +374,7 @@ pub fn wish(number: impl Fn(&str) -> Option<f64>) -> Wish {
         time: time.clamp(DESK.general.times[0], DESK.general.times[1]),
         life: life.map(|life| life.max(DESK.general.shortest_life)),
         seed: seed(number),
+        frames: None,
     }
 }
 

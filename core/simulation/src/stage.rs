@@ -250,6 +250,8 @@ pub struct Slot<'a, R> {
 
 /// Lets bots appear, live and die. All times are those of the game.
 pub struct Stage<'a, R> {
+    /// Seconds of a frame.
+    pub(crate) beat: f64,
     /// The bots.
     bots: &'a Bots,
     /// Each kind in its room, if there is a place for it.
@@ -430,12 +432,12 @@ impl<R: Rule> Slot<'_, R> {
 }
 
 impl<'a, R: Rule> Stage<'a, R> {
-    /// Returns an empty stage. The seed decides about all chance.
+    /// Returns an empty stage in a game with frames of some seconds. The seed decides about all chance.
     pub fn new(
         bots: &'a Bots,
         roles: &'a [Option<Role<'a>>],
         manners: Manners<'a, R>,
-        seed: u64,
+        (seed, beat): (u64, f64),
         can_wait: bool,
     ) -> Self {
         let mut all = Dice(seed.wrapping_mul(PHYSICS.distances.spread));
@@ -447,6 +449,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         };
         let slots = (0..count).map(|_| Slot::default());
         Self {
+            beat,
             bots,
             roles,
             manners,
@@ -492,13 +495,13 @@ impl<'a, R: Rule> Stage<'a, R> {
             boxes: Vec::new(),
             round: Round::default(),
             doors: Doors::default(),
-            containers: Containers::default(),
+            containers: Containers::new(beat),
         }
     }
 
     /// Tells it what stops characters, what stops shots and what ends the way of a ball, if these can change during a run.
     pub(crate) fn within(mut self, rooms: [&'a Obstacles; 3]) -> Self {
-        self.containers = Containers::within(rooms);
+        self.containers.stand_in(rooms);
         self
     }
 
@@ -530,9 +533,18 @@ impl<'a, R: Rule> Stage<'a, R> {
             timers: vec![f64::INFINITY; events.len()],
             pool: (0..self.most).collect(),
             locks: vec![Lock::default(); points],
-            spawner: Some(Spawner::new(&customs.spawning, customs.events.is_ruling)),
+            spawner: Some(Spawner::new(
+                &customs.spawning,
+                customs.events.is_ruling,
+                self.beat,
+            )),
             ..self
         }
+    }
+
+    /// Returns how many frames there are from one picture to the next.
+    pub(crate) fn frames(&self) -> usize {
+        (PHYSICS.clock.frame / self.beat).round() as usize
     }
 
     /// Begins a frame that ends at a time, if it has not begun yet.
@@ -540,7 +552,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         if until > self.until {
             self.until = until;
             self.turn = (self.turn.0 + 1, false);
-            self.tally.pass();
+            self.tally.pass(self.beat);
             self.begin_timers();
         }
     }

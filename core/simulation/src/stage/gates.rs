@@ -182,15 +182,10 @@ pub(super) struct Lock {
 }
 
 impl Lock {
-    /// Closes it for some seconds. Without a time, it stays closed (`AI_Spawn` 986).
-    fn close(&mut self, now: f64, time: f64) {
+    /// Closes it until a moment. Without one, it stays closed (`AI_Spawn` 986).
+    fn close(&mut self, until: f64) {
         self.is_closed = true;
-        self.cool(now, time);
-    }
-
-    /// Lets it open after some seconds.
-    fn cool(&mut self, now: f64, time: f64) {
-        self.opens = now + ending(time);
+        self.opens = until;
     }
 
     /// Closes it for the life of a bot (`AI_Spawn` 1098).
@@ -200,11 +195,11 @@ impl Lock {
         self.bots += 1;
     }
 
-    /// Lets one of the bots go, and lets it open after some seconds if that was the last one (AB_M_BOT `Disable Spawn` 339).
-    fn release(&mut self, now: f64, time: f64) {
+    /// Lets one of the bots go, and lets it open at a moment if that was the last one (AB_M_BOT `Disable Spawn` 339).
+    fn release(&mut self, until: f64) {
         self.bots -= 1;
         if self.bots == 0 {
-            self.cool(now, time);
+            self.opens = until;
         }
     }
 
@@ -445,7 +440,7 @@ impl<'a, R: Rule> Stage<'a, R> {
     /// Closes a point, and all others within its reach (`AI_Spawn` `DisableSpawn`).
     fn close(&mut self, gates: &Gates, point: usize, now: f64) {
         let Gate { place, turn, .. } = gates.points[point];
-        self.locks[point].close(now, gates.time);
+        self.locks[point].close(now + ending(gates.time, self.beat));
         if !gates.reach.is_none() {
             self.close_around(gates, place, turn, now);
         }
@@ -453,9 +448,10 @@ impl<'a, R: Rule> Stage<'a, R> {
 
     /// Closes all points within the reach of a place.
     fn close_around(&mut self, gates: &Gates, place: Point, turn: Rotation, now: f64) {
+        let until = now + ending(gates.time, self.beat);
         for (lock, gate) in self.locks.iter_mut().zip(&gates.points) {
             if gates.reach.touches(place, turn, gate.place, gates.mark) {
-                lock.close(now, gates.time);
+                lock.close(until);
             }
         }
     }
@@ -487,7 +483,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         let slot = &self.slots[index];
         if gates.closing == Closing::Lives && !slot.held.is_empty() {
             for held in &slot.held {
-                self.locks[*held].release(now, gates.time);
+                self.locks[*held].release(now + ending(gates.time, self.beat));
             }
             return;
         }

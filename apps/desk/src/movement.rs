@@ -364,7 +364,12 @@ fn strays(copy: &Old, change: &Change, seed: u64) -> Result<f64, String> {
     corners.extend_from_within(..1);
     let time = (way(&corners) / speed).clamp(DESK.general.times[0], DESK.general.times[1]);
     let life = Some(time);
-    let scene = copy.watch(Wish { time, life, seed })?;
+    let scene = copy.watch(Wish {
+        time,
+        life,
+        seed,
+        frames: None,
+    })?;
     let is_own = |kind: f32| {
         scene
             .bots

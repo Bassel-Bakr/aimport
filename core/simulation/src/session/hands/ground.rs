@@ -103,7 +103,7 @@ pub(in crate::session) struct Past {
 impl Past {
     /// Begins with the first moment.
     pub fn new<R: Rule>(stage: &Stage<R>, hero: Option<&Hero>) -> Self {
-        let frames = (0..SIMULATION.session_hands.frames * SIMULATION.play.frames()).map(|_| {
+        let frames = (0..SIMULATION.session_hands.frames * stage.frames()).map(|_| {
             let mut bots = Vec::new();
             bots.reserve_exact(stage.slots.len());
             Still {

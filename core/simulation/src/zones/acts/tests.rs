@@ -1,7 +1,7 @@
 //! Tests for what bots do by themselves.
 
 use super::*;
-use crate::zones::glide::frame;
+use crate::SIMULATION;
 
 /// Returns a range with one value.
 fn always(value: f64) -> Range {
@@ -19,12 +19,13 @@ fn acts(cue: Cue, deed: Deed) -> Acts {
             pause: Range::default(),
         }],
         &mut Dice(7),
+        SIMULATION.play.beat,
     )
 }
 
 /// Lets a frame that ends at a moment pass for a bot that stands, and returns what it does then: first that for which its delays are over, then that of its timers.
 fn pass(acts: &mut Acts, now: f64) -> Vec<Done> {
-    let (rests, spawns, _) = acts.count_down(frame());
+    let (rests, spawns, _) = acts.count_down(SIMULATION.play.beat);
     (0..=MOST)
         .filter(|number| rests[*number])
         .for_each(|number| acts.go_on(number));
@@ -40,7 +41,7 @@ fn pass(acts: &mut Acts, now: f64) -> Vec<Done> {
 fn frames(acts: &mut Acts, count: u32) -> Vec<u32> {
     let mut found = Vec::new();
     for number in 1..=count {
-        let done = pass(acts, f64::from(number) * frame());
+        let done = pass(acts, f64::from(number) * SIMULATION.play.beat);
         found.extend(done.iter().map(|_| number));
     }
     found
@@ -57,6 +58,7 @@ fn answer(deed: Deed, chance: f64, stands: bool, above: f64) -> Done {
             pause,
         }],
         &mut Dice(7),
+        SIMULATION.play.beat,
     );
     bot.hear(cue, 1.0);
     bot.next(1.0, stands, above).expect("it is time for that")
@@ -72,7 +74,7 @@ fn timers_end_again_and_again() {
             510,
         )
     };
-    let count = |time: f64| (time / frame()).round() as u32;
+    let count = |time: f64| (time / SIMULATION.play.beat).round() as u32;
     assert_eq!(ends(0.5), [0.5, 1.0, 1.5, 2.0].map(count));
     assert!(ends(0.0).is_empty());
 }
@@ -97,12 +99,14 @@ fn walls_count_again_after_a_pause() {
     let mut bot = acts(Cue::Touch, Deed::Turn(Axis::Along));
     let mut pause = Delay::default();
     pause.begin(SIMULATION.zones_acts.touch_pause);
-    let apart = (1..).find(|_| pause.pass(frame())).unwrap_or(1);
+    let apart = (1..)
+        .find(|_| pause.pass(SIMULATION.play.beat))
+        .unwrap_or(1);
     let mut count = 0;
-    for moment in (0..960).map(|count| f64::from(count) * frame()) {
+    for moment in (0..960).map(|count| f64::from(count) * SIMULATION.play.beat) {
         bot.hear(Cue::Touch, moment);
         count += usize::from(bot.next(moment, true, f64::INFINITY).is_some());
-        bot.count_down(frame());
+        bot.count_down(SIMULATION.play.beat);
     }
     assert_eq!(count, 960_usize.div_ceil(apart));
 }
@@ -148,8 +152,8 @@ fn stops_end_with_the_own_speed() {
         act(Cue::Spawn, Deed::Pace(always(3.0))),
         act(Cue::Hit, Deed::Stop(always(0.5))),
     ];
-    let mut bot = Acts::new(&all, &mut Dice(7));
-    pass(&mut bot, frame());
+    let mut bot = Acts::new(&all, &mut Dice(7), SIMULATION.play.beat);
+    pass(&mut bot, SIMULATION.play.beat);
     assert_eq!(bot.pace, 3.0);
     bot.hear(Cue::Hit, 1.0);
     bot.next(1.0, true, f64::INFINITY);

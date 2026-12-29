@@ -2,7 +2,6 @@
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
-use super::glide::frame;
 use super::legs::rules;
 use super::marks::{Ends, Marks};
 use crate::SIMULATION;
@@ -152,7 +151,7 @@ impl Flying {
             let place = self.program.place(name);
             memory.set(place.unwrap_or_else(|error| panic!("{error}")), *value);
         }
-        memory.set(self.step, frame());
+        memory.set(self.step, SIMULATION.play.beat);
         Wings {
             flying: self,
             memory,
@@ -160,7 +159,7 @@ impl Flying {
             seen: [0.0; 2],
             cooled: None,
             has_flown: false,
-            frame: frame(),
+            frame: SIMULATION.play.beat,
         }
     }
 }
@@ -188,6 +187,12 @@ impl Wings {
     /// Lets it fly as if its frames had another length, as a multiple of theirs (`Delta` in `AB_M_BOT`).
     pub fn hasten(&mut self, haste: f64) {
         self.memory.set(self.flying.step, self.frame * haste);
+    }
+
+    /// Lets it play in a game with frames of some seconds.
+    pub fn keep_time(&mut self, beat: f64) {
+        self.frame = beat;
+        self.hasten(1.0);
     }
 
     /// Returns it with frames of another length, for a flight that is played without a run.

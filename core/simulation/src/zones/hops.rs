@@ -81,15 +81,21 @@ impl Default for Hopper {
 }
 
 impl Hopper {
-    /// Begins the time until the next try anew, if the bot jumps with its pattern. It has jumped so often since it walked.
-    pub fn begin(&mut self, hops: Option<&Hops>, count: u32, now: f64, dice: &mut Dice) {
+    /// Begins the time until the next try anew in a game with frames of some seconds, if the bot jumps with its pattern. It has jumped so often since it walked.
+    pub fn begin(
+        &mut self,
+        hops: Option<&Hops>,
+        count: u32,
+        (now, beat): (f64, f64),
+        dice: &mut Dice,
+    ) {
         self.next = hops.map_or(f64::INFINITY, |hops| {
             let pause = if count == 0 {
                 hops.pause
             } else {
                 hops.air_pause
             };
-            now + ending(dice.within(pause))
+            now + ending(dice.within(pause), beat)
         });
     }
 
@@ -125,11 +131,11 @@ impl Hopper {
         }
     }
 
-    /// Notes that the bot has landed (`Reset Jump Timer`, 105935 in `AB_M_BOT`).
-    pub fn land(&mut self, hops: Option<&Hops>, count: u32, now: f64, dice: &mut Dice) {
+    /// Notes that the bot has landed at a moment of a game with frames of some seconds (`Reset Jump Timer`, 105935 in `AB_M_BOT`).
+    pub fn land(&mut self, hops: Option<&Hops>, count: u32, times: (f64, f64), dice: &mut Dice) {
         if hops.is_some_and(|hops| hops.restarts) {
             self.waits[1] = true;
-            self.begin(hops, count, now, dice);
+            self.begin(hops, count, times, dice);
         }
     }
 
@@ -140,7 +146,7 @@ impl Hopper {
         hops: &Hops,
         (count, stands): (u32, bool),
         above: f64,
-        now: f64,
+        (now, beat): (f64, f64),
         dice: &mut Dice,
     ) -> bool {
         if now + PHYSICS.heights.soon < self.next {
@@ -154,7 +160,7 @@ impl Hopper {
         };
         let jumps = is_lucky && above >= hops.room && can_jump;
         if !jumps {
-            self.begin(Some(hops), count, now, dice);
+            self.begin(Some(hops), count, (now, beat), dice);
         }
         jumps
     }
@@ -166,7 +172,7 @@ impl Hopper {
         self.begin(
             Some(hops),
             count + u32::from(count < hops.most),
-            now + frame,
+            (now + frame, frame),
             dice,
         );
     }

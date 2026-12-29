@@ -80,7 +80,7 @@ impl Ball {
         if self.is_met(ground) {
             return Some(End::Met);
         }
-        let frame = SIMULATION.play.beat;
+        let frame = ground.stage.beat;
         let speed = self.pulled(frame);
         let way = self.speed * frame + (speed - self.speed) * (frame / 2.0);
         self.speed = speed;

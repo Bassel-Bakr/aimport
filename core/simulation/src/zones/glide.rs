@@ -93,11 +93,6 @@ pub struct Glider {
     pub shares: [f64; 2],
 }
 
-/// Returns the length of a frame of a run.
-pub fn frame() -> f64 {
-    SIMULATION.play.beat
-}
-
 impl Glider {
     /// Returns which part of a way is behind it after a part of the time for that.
     fn part(&self, time: f64) -> f64 {

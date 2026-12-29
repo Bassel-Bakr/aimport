@@ -77,6 +77,8 @@ pub enum Wanted {
 /// How the player and the last bot that was hit move now.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Step {
+    /// Seconds of the frame.
+    pub beat: f64,
     /// The speed of the player over the ground, and the full one.
     pub speed: [f64; 2],
     /// Where the last bot that was hit goes: ahead and to the right. Before the first hit and once the game has destroyed that bot, it is as if it stood still
@@ -155,13 +157,10 @@ impl Strides {
         }
     }
 
-    /// Begins with the run.
-    pub(super) fn begin(&mut self, pace: &Pace) {
-        self.set(Bell::News, SIMULATION.play.beat);
-        self.set(
-            Bell::Count,
-            SIMULATION.play.beat * SIMULATION.stage_strides.count,
-        );
+    /// Begins with the run, whose frames have some seconds.
+    pub(super) fn begin(&mut self, pace: &Pace, beat: f64) {
+        self.set(Bell::News, beat);
+        self.set(Bell::Count, beat * SIMULATION.stage_strides.count);
         self.set(Bell::Look, pace.gains.every());
     }
 
@@ -177,14 +176,14 @@ impl Strides {
         self.timers[bell as usize].set(&self.watch, time);
     }
 
-    /// Returns when the timer with a number ends.
-    pub(super) fn end(&self, number: usize) -> f64 {
-        end(&self.timers[number])
+    /// Returns when the timer with a number ends in a run whose frames have some seconds.
+    pub(super) fn end(&self, number: usize, beat: f64) -> f64 {
+        end(&self.timers[number], beat)
     }
 
-    /// Lets the clock of its timers go on for a frame that begins. One that is set in it only begins at its end.
-    pub(super) fn pass(&mut self) {
-        self.watch.pass(SIMULATION.play.beat);
+    /// Lets the clock of its timers go on for a frame of some seconds that begins. One that is set in it only begins at its end.
+    pub(super) fn pass(&mut self, beat: f64) {
+        self.watch.pass(beat);
     }
 
     /// Hears the keys that are held in a frame, which come before the player moves. The first frame comes before all timers begin, so the clock does not go on for that.
@@ -245,11 +244,8 @@ impl Strides {
 
     /// Counts the time of a frame, in numbers of 32 bits, and begins the time until it does so again (AB_C_Trainer 43549 to 44351).
     fn count(&mut self, pace: &Pace, step: &Step) {
-        self.set(
-            Bell::Count,
-            SIMULATION.play.beat * SIMULATION.stage_strides.count,
-        );
-        let beat = SIMULATION.play.beat as f32;
+        self.set(Bell::Count, step.beat * SIMULATION.stage_strides.count);
+        let beat = step.beat as f32;
         let [speed, top] = step.speed;
         self.now.time += beat;
         if (speed as f32) < top as f32 * pace.least as f32 {

@@ -1,7 +1,7 @@
 //! Tests for the timer after which a bot tries to jump.
 
 use super::*;
-use crate::zones::glide::frame;
+use crate::SIMULATION;
 
 /// Returns a range with one value.
 fn always(value: f64) -> Range {
@@ -25,18 +25,24 @@ fn hops() -> Hops {
 fn jumps(hops: &Hops, above: f64, flight: f64) -> Vec<f64> {
     let (mut hopper, mut dice) = (Hopper::default(), Dice(7));
     let (mut found, mut lands, mut spring) = (Vec::new(), 0.0, Spring::default());
-    hopper.begin(Some(hops), 0, 0.0, &mut dice);
-    for now in (1..=480).map(|count| f64::from(count) * frame()) {
+    hopper.begin(Some(hops), 0, (0.0, SIMULATION.play.beat), &mut dice);
+    for now in (1..=480).map(|count| f64::from(count) * SIMULATION.play.beat) {
         if spring.jumps(hops.most, lands == 0.0).is_some() && lands == 0.0 {
             lands = now + flight;
         }
         if lands > 0.0 && now >= lands {
             lands = 0.0;
             spring.land();
-            hopper.land(Some(hops), 0, now, &mut dice);
+            hopper.land(Some(hops), 0, (now, SIMULATION.play.beat), &mut dice);
         }
-        if hopper.wants(hops, (spring.count, lands == 0.0), above, now, &mut dice) {
-            hopper.jump(hops, spring.count, [now, frame()], &mut dice);
+        if hopper.wants(
+            hops,
+            (spring.count, lands == 0.0),
+            above,
+            (now, SIMULATION.play.beat),
+            &mut dice,
+        ) {
+            hopper.jump(hops, spring.count, [now, SIMULATION.play.beat], &mut dice);
             found.push(now);
             spring.press(hops.speed);
         }
@@ -49,7 +55,7 @@ fn assert_times(found: &[f64], wanted: &[f64]) {
     assert_eq!(found.len(), wanted.len(), "{found:?}");
     for (time, wanted) in found.iter().zip(wanted) {
         assert!(
-            (-1e-9..8.0 * frame()).contains(&(time - wanted)),
+            (-1e-9..8.0 * SIMULATION.play.beat).contains(&(time - wanted)),
             "{found:?}"
         );
     }
@@ -89,8 +95,14 @@ fn some_tries_fail() {
     assert!(jumps(&tall, 100.0, 0.3).is_empty());
     assert_eq!(jumps(&tall, 300.0, 0.3).len(), 2);
     let mut hopper = Hopper::default();
-    hopper.begin(Some(&hops()), 0, 0.0, &mut Dice(7));
-    assert!(!hopper.wants(&hops(), (0, false), 100.0, 1.0, &mut Dice(7)));
+    hopper.begin(Some(&hops()), 0, (0.0, SIMULATION.play.beat), &mut Dice(7));
+    assert!(!hopper.wants(
+        &hops(),
+        (0, false),
+        100.0,
+        (1.0, SIMULATION.play.beat),
+        &mut Dice(7)
+    ));
 }
 
 /// Two wishes for a jump before a movement are one jump, one jump in the air is lost without one from the ground, and walking brings all of them back. A jump right

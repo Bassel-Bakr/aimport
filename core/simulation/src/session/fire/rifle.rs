@@ -75,8 +75,8 @@ impl Trigger {
     }
 
     /// Returns how many shots come from a pull. It does nothing if something is between the bot and the player.
-    fn pull(&mut self, rifle: &Rifle, now: f64, is_open: impl Fn() -> bool) -> u32 {
-        self.next = now + ending(rifle.interval);
+    fn pull(&mut self, rifle: &Rifle, (now, beat): (f64, f64), is_open: impl Fn() -> bool) -> u32 {
+        self.next = now + ending(rifle.interval, beat);
         if !is_open() {
             return 0;
         }
@@ -165,7 +165,7 @@ impl Fire<'_> {
     /// Lets a frame pass for these delays, and tells which of them are over. What begins after a death goes on although the bot is dead (0x142d572c0).
     pub(crate) fn count_down<R: Rule>(&mut self, stage: &Stage<R>, index: usize) -> [bool; ARMED] {
         self.mourn(stage);
-        let frame = SIMULATION.play.beat;
+        let frame = self.beat;
         let Trigger { pause, fills, .. } = &mut self.triggers[index];
         [
             pause.pass(frame),
@@ -256,7 +256,7 @@ impl Fire<'_> {
             let wall = self.stop(stage, index, from, way.unit());
             wall.is_none_or(|wall| wall >= way.length())
         };
-        let count = trigger.pull(rifle, now, is_open);
+        let count = trigger.pull(rifle, (now, self.beat), is_open);
         self.triggers[index] = trigger;
         for _ in 0..count {
             self.fire(rifle, (stage, index, from), hero);

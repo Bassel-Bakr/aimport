@@ -137,7 +137,7 @@ impl<'a, R: Rule> Stage<'a, R> {
 
     /// Draws the time until a timer ends (`Get Event Timer Duration`).
     fn pause(&mut self, range: Range) -> f64 {
-        ending(self.delays.span([range.min, range.max]))
+        ending(self.delays.span([range.min, range.max]), self.beat)
     }
 
     /// Lets the timer of the event with a number end (`Event_Timer_1` 8110).

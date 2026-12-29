@@ -120,6 +120,7 @@ fn nearest(draft: &Draft) -> [f64; 4] {
         time: 5.0,
         life: Some(60.0),
         seed: 1,
+        frames: None,
     };
     let scene = finish(Aimbeast.play(&draft.files.content, "New", &find, Show::Watch(wish)));
     let scene = scene.expect("it ends").expect("it plays");

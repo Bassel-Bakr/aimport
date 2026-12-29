@@ -56,6 +56,8 @@ impl Keys {
 
 /// Where a player begins each life.
 pub struct Stand<'a> {
+    /// Seconds of a frame of the game.
+    beat: f64,
     /// The player there.
     traveler: Traveler<'a>,
     /// The recording that moves the player, if one does.
@@ -69,14 +71,15 @@ pub struct Stand<'a> {
 }
 
 impl<'a> Stand<'a> {
-    /// Returns the start of a player at a spawn point.
+    /// Returns the start of a player at a spawn point of a map with its obstacles, in a game with frames of some seconds.
     pub fn new(
         character: &'a Character,
         spawn: &Spawn,
-        map: &'a Map,
-        obstacles: &'a Obstacles,
+        (map, obstacles): (&'a Map, &'a Obstacles),
+        beat: f64,
     ) -> Self {
         Self {
+            beat,
             traveler: Traveler::of_player(character, spawn, map, obstacles),
             possession: None,
             seed: 0,
@@ -128,7 +131,7 @@ impl<'a> Stand<'a> {
         let kept = self.traveler.starts.first().filter(|_| is_first);
         let kept = kept.map(|area| (area, Point::default()));
         let mut run = Run::new(&self.traveler, number, kept);
-        run.keep_time(SIMULATION.play.beat);
+        run.keep_time(self.beat);
         let character = self.traveler.character;
         let jump = character.movement.jump_speed.max;
         let mut feet = Feet::new(&character.hitbox, SIMULATION.zones_hero.peaks, jump);
@@ -146,7 +149,7 @@ impl<'a> Stand<'a> {
     /// Returns the recording, which goes on over all lives.
     fn reins(&self) -> Option<Reins<'a>> {
         let whims = self.possession?.whims.as_ref()?;
-        Some(Reins::new(whims, self.seed))
+        Some(Reins::new(whims, self.seed, self.beat))
     }
 }
 
@@ -324,7 +327,7 @@ impl<'a> Hero<'a> {
     pub fn known(&self) -> (Point, f64) {
         let feet = self.run.feet.as_ref();
         feet.map_or_else(Default::default, |feet| {
-            (feet.drift(self.middle(), SIMULATION.play.beat), feet.turn())
+            (feet.drift(self.middle(), self.stand.beat), feet.turn())
         })
     }
 
@@ -517,7 +520,7 @@ impl<'a> Hero<'a> {
     /// 0x1429fc800). A leap takes the place of that push, and a ball of this frame pushes after the leap. If something carries the body, the player looks where they did before, because the one of the game has
     /// `bIgnoreBaseRotation`. A jump leaves that at once (0x1429ff066).
     pub fn step(&mut self, keys: Keys, now: f64) {
-        self.next = now + SIMULATION.play.beat;
+        self.next = now + self.stand.beat;
         self.run.feet.iter_mut().for_each(Feet::forget);
         if self.leaves(now) {
             return;
@@ -540,7 +543,7 @@ impl<'a> Hero<'a> {
         let character = stand.traveler.character;
         let is_dead = run.suffer(age, &mut Fate::default()) && character.health > 0.0;
         if is_dead {
-            self.renew(now + SIMULATION.play.beat);
+            self.renew(now + self.stand.beat);
             return;
         }
         let (y, x) = keys.yaw.sine_cosine();
@@ -583,7 +586,7 @@ impl<'a> Hero<'a> {
             front,
             acceleration: movement.acceleration,
         };
-        leaps.cool();
+        leaps.cool(stand.beat);
         let led = reins.as_mut().map(Reins::lead);
         let [is_new, _] = own.pressed;
         let was_held = std::mem::replace(jump_held, own.jumps);
@@ -607,7 +610,7 @@ impl<'a> Hero<'a> {
         let up = run.lean.up([x, y]);
         if let Some(feet) = &mut run.feet {
             feet.lean(up);
-            feet.look([x, y], SIMULATION.play.beat);
+            feet.look([x, y], self.stand.beat);
         }
         let mut landing = run.tread(movement, (ways, front));
         while let Some(rest) = landing {
@@ -738,7 +741,7 @@ impl<'a> Hero<'a> {
     fn nod(&mut self) {
         if let Some(nod) = self.stand.traveler.character.movement.crouch.nod {
             let end = if self.run.climb.is_low { 1.0 } else { -1.0 };
-            self.nod = (self.nod + end * SIMULATION.play.beat / nod.time).clamp(0.0, 1.0);
+            self.nod = (self.nod + end * self.stand.beat / nod.time).clamp(0.0, 1.0);
         }
     }
 }
