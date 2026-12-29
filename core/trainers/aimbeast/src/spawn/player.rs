@@ -8,9 +8,9 @@ mod tests;
 
 use crate::AIMBEAST;
 use crate::common::bodies::is_still;
+use crate::common::hole::{Hole, body, box_solid};
 use crate::common::room::Room;
 use crate::spawn::corners::cut_corners;
-use crate::spawn::hole::{Hole, body, box_solid};
 use contracts::scenario::map::{Effect, Map, Spawn};
 use contracts::scenario::profiles::{Player, Range};
 use geometry::maths::Maths;

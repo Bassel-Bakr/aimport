@@ -44,6 +44,8 @@ pub(crate) struct NewMap {
     pub groups: Vec<i32>,
     /// Which spawn points are blocked.
     pub blocked: Blocked,
+    /// Whether something in it ends the run.
+    pub ends: bool,
 }
 
 /// Reason for bots that may appear out of the view of a player who only wants them in it.
@@ -75,6 +77,7 @@ pub(crate) fn write(
                 outlasts: false,
                 nothing: bots.meet && bots.free_radius == 0.0,
             },
+            ends: false,
         });
     };
     let mut reasons = Vec::new();
@@ -124,7 +127,12 @@ pub(crate) fn write(
             }
         }
     }
-    let mut things = zone::write::build(&map, &fates, visitor.as_ref(), &mut reasons);
+    let mut things = zone::write::build(
+        (&map, scenario.damage_limit.value),
+        &fates,
+        visitor.as_ref(),
+        &mut reasons,
+    );
     things.add_tracks(gates);
     things.add_rooms(sides.map_or(&[], |sides| &sides.portals));
     let mut player = start.spawn;
@@ -158,7 +166,7 @@ pub(crate) fn write(
     let counts = [walls.len(), invisible.len(), points.all.len()];
     let lift = lift(&mut walls, &mut invisible, &mut points, &mut player);
     things.raise(lift);
-    walls.extend(&things.deadly);
+    walls.extend(things.deadly.iter().chain(&things.last));
     let spawns = point_records(&points, player);
     let records = map::write::records(&walls, &invisible, spawns, things.records());
     let name = parts.add_records(&MAP, name, records)?;
@@ -180,6 +188,7 @@ pub(crate) fn write(
         name,
         groups,
         blocked,
+        ends: !things.last.is_empty(),
     })
 }
 

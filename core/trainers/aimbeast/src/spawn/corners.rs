@@ -5,7 +5,7 @@
 mod tests;
 
 use crate::AIMBEAST;
-use crate::spawn::hole::Hole;
+use crate::common::hole::Hole;
 use contracts::scenario::map::Map;
 use geometry::maths::Maths;
 use geometry::solid::{Shape, Solid, Surface};

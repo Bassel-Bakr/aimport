@@ -4,7 +4,7 @@ use super::*;
 use crate::AIMBEAST;
 use geometry::maths::Maths;
 
-use crate::spawn::hole::box_solid;
+use crate::common::hole::box_solid;
 use contracts::scenario::profiles::Range;
 use physics::obstacles::Obstacles;
 use physics::walking::{Body, Walls};

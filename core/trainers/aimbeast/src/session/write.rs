@@ -137,10 +137,10 @@ pub(crate) fn player_records(scenario: &Scenario, report: &mut Report) -> Vec<Na
 }
 
 /// Builds the records that can end a run, except for the limits of the time and
-/// kills, the spawn group of each bot, and the limit of the points for the distance.
+/// kills, the spawn group of each bot, and the limit of the points for the distance. A block of the map may end it.
 pub(crate) fn end_records(
     scenario: &Scenario,
-    groups: &[i32],
+    (groups, ends): (&[i32], bool),
     distance_limit: f64,
     report: &mut Report,
 ) -> Vec<NamedValue> {
@@ -149,8 +149,13 @@ pub(crate) fn end_records(
         .value
         .map(|count| format!("EndGameOnMissCount = {count}"));
     report.add_value(misses, target, &[]);
-    let reason = "Aimbeast cannot end a run after an amount of damage";
-    report.add_value(&scenario.damage_limit, None, &[reason]);
+    let target = ends.then(|| "a block of the map ends the run".to_owned());
+    let reason = if ends {
+        "only what takes away so much at once ends the run, not many smaller hits"
+    } else {
+        "Aimbeast cannot end a run after an amount of damage"
+    };
+    report.add_value(&scenario.damage_limit, target, &[reason]);
     let reason = "an Aimbeast scenario cannot add time for a kill";
     report.add_value(&scenario.time_per_kill, None, &[reason]);
     let on_death = convert_player_lives(&scenario.player_lives, report);

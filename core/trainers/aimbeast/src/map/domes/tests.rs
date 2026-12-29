@@ -1,8 +1,8 @@
 //! Tests for domes that become balls or plates.
 
 use super::*;
+use crate::common::hole::box_solid;
 use crate::map::write::blocks;
-use crate::spawn::hole::box_solid;
 use geometry::maths::Maths;
 use geometry::space::Rotation;
 

@@ -8,6 +8,7 @@ pub(crate) mod blocks;
 pub(crate) mod bodies;
 pub(crate) mod engine;
 pub(crate) mod events;
+pub(crate) mod hole;
 pub(crate) mod kinds;
 pub(crate) mod lifts;
 pub(crate) mod listed;

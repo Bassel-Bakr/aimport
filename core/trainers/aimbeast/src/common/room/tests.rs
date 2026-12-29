@@ -1,7 +1,7 @@
 //! Tests for the room of a body.
 
 use super::*;
-use crate::spawn::hole::box_solid;
+use crate::common::hole::box_solid;
 use crate::spawn::samples::map;
 use geometry::solid::Surface;
 

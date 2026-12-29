@@ -2769,6 +2769,7 @@ they die. Zones that nobody gets into are left out, unless the player can walk.
 | `Hurt` that kills bots | `LifeTime` of the bot, the mean time until the zone kills it |
 | `Hurt` that seldom kills a bot | left out |
 | `Hurt` that kills the player | `Kill_Block` |
+| `Hurt` that takes away more at once than `EndChallengeAfterDamage` | `End_Game_Block` |
 
 **One pad or many.** A jump pad aims at its waypoint from wherever the body is, and a launch pad gives everybody the
 same speed. If all throws of a zone differ by less than 10%, one launch pad gives their mean. Otherwise the zone is
@@ -2804,6 +2805,12 @@ in them, where a wall pushes the body of the source to at once. In three of the 
   wall on the way of the player, 50 cm from the corner on both sides, so 4% are lost. Over 60 s, the mean speed is 0 to 1.2%
   higher than in the source in all five scenarios. Two or more boxes for each corner make the player 2 to 6% too fast, and
   their size hardly matters. The report says that walls do not throw the player back.
+
+**A zone that ends the run [read, 2026-12-29].** With `EndChallengeAfterDamage`, KovaaKs ends the run as soon as anybody has taken more damage than that, bots too, over all of their lives (0x14106bbf0 and 0x1411f1fb0). All 13 installed scenarios that use it have a zone that takes away twice as much at once: a bot runs at the player, and whoever
+does not shoot it in time loses, as in "1w1ts flick pressure". Such a zone becomes an `End_Game_Block`, which ends the run for a bot and for the player (`AB_M_BOT` 51258 to 51438, `AB_C_Trainer` 65460), and the bot gets no life time for it. Until 0.2.0-beta.1, the bot just went away after the time that it takes to get there.
+
+- The block can be seen in Aimbeast, unlike the zone.
+- Damage by the player counts for the limit too in KovaaKs. That is lost, and the report says so.
 
 **No room where a teleporter leads [2026-12-29].** A teleporter of Aimbeast does nothing if something is in the way of the body where it leads (0x142a4cd20 and 0x142d53320), and the player there is 52 cm wide and 170 cm high. In "TRACKING RITE OF AIMER", the one of
 KovaaKs is 4 cm wide and comes out of each door in an invisible tube that holds him in the middle of a room. So nothing happened at the first door. For each teleporter that only the player gets into (`core/trainers/aimbeast/src/zone/arrivals.rs`):

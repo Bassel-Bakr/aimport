@@ -1,6 +1,6 @@
 //! Characters, maps and bots for tests.
 
-use crate::spawn::hole::box_solid;
+use crate::common::hole::box_solid;
 use contracts::scenario::map::{Area, Map, Spawn};
 use contracts::scenario::profiles::{Bot, Character, Hitbox, Movement, Range, Shape};
 use contracts::scenario::{BotKind, Sourced};

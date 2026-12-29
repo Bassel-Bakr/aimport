@@ -108,7 +108,7 @@ pub(crate) fn files(
         player_records(scenario, report),
         end_records(
             scenario,
-            &map.groups,
+            (&map.groups, map.ends),
             score.system.distance_limit(scenario),
             report,
         ),

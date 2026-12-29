@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::AIMBEAST;
-use crate::spawn::hole::box_solid;
+use crate::common::hole::box_solid;
 use crate::spawn::samples::{area, kind, map};
 use contracts::scenario::Sourced;
 use contracts::scenario::map::SpawnGroup;

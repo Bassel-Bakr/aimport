@@ -50,6 +50,7 @@ use crate::write::movement;
 use crate::write::movement::Influences;
 use crate::write::settled;
 use crate::write::trials::{Candidate, Trials};
+use crate::zone::write::ends_run;
 use contracts::Effort;
 use contracts::report::Report;
 use contracts::scenario::profiles::{Bot, Range, Rebound};
@@ -188,6 +189,16 @@ struct Cast<'a> {
 }
 
 impl Cast<'_> {
+    /// Tells whether a bot with a fate gets into a zone that ends the run, so that it never dies there.
+    fn ends_run(&self, fate: &Fate) -> bool {
+        let map = self.scenario.geometry.as_ref().map(|map| &map.value);
+        let zones = map.into_iter().flat_map(|map| map.zones.iter().enumerate());
+        let limit = self.scenario.damage_limit.value;
+        zones
+            .filter(|(index, _)| fate.touched.contains_key(index))
+            .any(|(_, zone)| ends_run(zone, limit))
+    }
+
     /// Returns what a bot gets with every way to turn around at walls and to keep its distance.
     fn fixtures(&self, kind: &BotKind, bot: &Bot, fate: Option<&Fate>) -> Fixtures {
         let Self {
@@ -199,6 +210,7 @@ impl Cast<'_> {
         let life = life(scenario, bot);
         let hits = first_weapon(scenario).map(|weapon| Hits::new(weapon, scenario));
         let mut effect = pushes.effect(kind, kinds);
+        let fate = fate.filter(|fate| !self.ends_run(fate));
         if let Some(fate) = fate {
             lives::add(fate, &mut effect.records, &mut effect.reasons);
         }

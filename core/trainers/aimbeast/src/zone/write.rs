@@ -16,6 +16,12 @@ use simulation::zones::{Fate, Thrown};
 /// A box that kills the player.
 const DEADLY: Kind = Kind::corner("Kill_Block", 100.0);
 
+/// A box that ends the run.
+const LAST: Kind = Kind::corner("End_Game_Block", 100.0);
+
+/// Reason for blocks that end the run.
+const SHOWN: &str = "what ends the run is visible in Aimbeast";
+
 /// Reason for blocks that kill the player.
 const VISIBLE: &str = "what kills the player is visible in Aimbeast";
 
@@ -41,6 +47,8 @@ const FOR_BOTS: &str = "bots and the player share zones, which fit the bodies of
 pub(crate) struct Things {
     /// Blocks that kill the player.
     pub deadly: Vec<Block>,
+    /// Blocks that end the run.
+    pub last: Vec<Block>,
     /// The launch pads.
     pads: Vec<Pad>,
     /// The ways into teleporters with their ways out.
@@ -49,9 +57,14 @@ pub(crate) struct Things {
     rooms: Vec<Portal>,
 }
 
-/// Builds everything for the bots and the player that get into the zones of a map.
+/// Tells whether a zone ends the run, because it takes away more health at once than anybody may lose in it.
+pub(crate) fn ends_run(zone: &Zone, limit: Option<f64>) -> bool {
+    limit.is_some_and(|limit| matches!(zone.effect, Effect::Hurt(harm) if harm.damage > limit))
+}
+
+/// Builds everything for the bots and the player that get into the zones of a map, if nobody may lose more health than a limit in a run.
 pub(crate) fn build(
-    map: &Map,
+    (map, limit): (&Map, Option<f64>),
     bots: &[(&Character, &Fate)],
     player: Option<&Visitor>,
     reasons: &mut Vec<&'static str>,
@@ -69,7 +82,16 @@ pub(crate) fn build(
                 .collect(),
             player: player.filter(|it| it.walks || it.fate.touched.contains_key(&index)),
         };
-        if !users.bots.is_empty() || users.player.is_some() {
+        if users.bots.is_empty() && users.player.is_none() {
+            continue;
+        }
+        if ends_run(zone, limit) {
+            let zone = users.fitted(zone);
+            things
+                .last
+                .push(LAST.fill(zone.position, zone.rotation, zone.size));
+            reasons.push(SHOWN);
+        } else {
             reasons.extend(things.add(zone, &users, most));
         }
     }
@@ -171,7 +193,8 @@ impl Things {
         let pads = self.pads.iter_mut().map(|pad| &mut pad.block);
         let rooms = self.rooms.iter_mut().map(|room| &mut room.block);
         let portals = self.portals.iter_mut().flatten().chain(rooms);
-        for block in self.deadly.iter_mut().chain(pads).chain(portals) {
+        let blocks = self.deadly.iter_mut().chain(&mut self.last);
+        for block in blocks.chain(pads).chain(portals) {
             block.position.z += step;
         }
     }
@@ -183,6 +206,7 @@ impl Things {
             (self.portals.len(), "teleporters"),
             (self.rooms.len(), "hidden teleporters in which bots appear"),
             (self.deadly.len(), "blocks that kill the player"),
+            (self.last.len(), "blocks that end the run"),
         ];
         let counts = counts.iter().filter(|(count, _)| *count > 0);
         counts

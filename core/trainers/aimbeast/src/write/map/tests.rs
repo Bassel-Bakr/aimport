@@ -1,7 +1,7 @@
 //! Tests for the heights in a map.
 
 use super::*;
-use crate::spawn::hole::box_solid;
+use crate::common::hole::box_solid;
 use geometry::solid::Surface;
 use geometry::space::Rotation;
 

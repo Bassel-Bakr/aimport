@@ -4,8 +4,8 @@
 mod tests;
 
 use crate::AIMBEAST;
+use crate::common::hole::{Hole, box_solid};
 use crate::common::room::Room;
-use crate::spawn::hole::{Hole, box_solid};
 use crate::zone::users::Visitor;
 use contracts::scenario::map::{Effect, Map, Passage};
 use geometry::solid::{Solid, Surface};

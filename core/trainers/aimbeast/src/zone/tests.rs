@@ -1,7 +1,7 @@
 //! Compares launch pads and teleporters of maps with recordings of the game.
 
 use crate::AIMBEAST;
-use crate::common::places::structs;
+use crate::common::places::{blocks, structs};
 use crate::file::files::Profile;
 use crate::file::format::{TagValue, Value};
 use crate::file::parts::NamedValue;
@@ -406,5 +406,42 @@ fn killed_bots_have_a_life_time() {
         let (new, bot) = converted(&scenario);
         assert_eq!(new.zones, []);
         assert_eq!(bot.flag("LifeTime?"), !lives, "{distance}");
+    }
+}
+
+/// A bot that a zone hurts more than anybody may be hurt in a run ends it there, and dies nowhere before (0x14106bbf0 and 0x1411f1fb0 of KovaaKs, `AB_M_BOT` 51258). A
+/// weaker zone does what it did.
+#[test]
+fn zones_above_the_limit_end_the_run() {
+    let place = Point::new(0.0, 0.0, 400.0);
+    let harm = |damage| {
+        Effect::Hurt(Harm {
+            damage,
+            pause: 0.0,
+            spares_player: false,
+        })
+    };
+    let player = Point::new(-3000.0, 0.0, 200.0);
+    let size = Point::new(500.0, 500.0, 500.0);
+    let start = Area {
+        position: place,
+        ..Area::default()
+    };
+    for (damage, ends) in [(100_000.0, true), (50_000.0, false)] {
+        let mut scenario = room(zone(place, size, harm(damage)), player, start);
+        scenario.damage_limit = Sourced::unsourced(Some(50_000.0));
+        let new = write::write(&scenario, Effort::Quick, &mut Report::default());
+        let files = new.expect("the scenario can be written").parts;
+        let name = |class: &Class| {
+            let file = files.iter().find(|file| file.extension == class.extension);
+            file.expect("there is such a file").name.clone()
+        };
+        let map = with_files(&files, |files| files.load(&MAP, &[], &name(&MAP)));
+        let bot = with_files(&files, |files| files.load(&BOT, &[], &name(&BOT)));
+        let found: Vec<_> = blocks(&map, "Objects")
+            .filter(|(name, _)| name == "End_Game_Block")
+            .collect();
+        assert_eq!(found.len(), usize::from(ends), "{damage}");
+        assert_eq!(bot.flag("LifeTime?"), !ends, "{damage}");
     }
 }
