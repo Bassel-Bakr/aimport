@@ -3,6 +3,7 @@
 use crate::file::format::Value;
 use crate::file::schema::BOT;
 use crate::recorded::{Records, changes, read_pattern};
+use geometry::maths::Maths;
 use support::recorded::{Finding, Table, compare_equal};
 
 /// A bot comes back to the distance that it keeps. What it does within that changes as soon as it
@@ -17,7 +18,7 @@ fn bots_keep_the_same_distance() {
         let distance = read_pattern(records, Vec::new()).value.distance;
         let distance = distance.expect("the bot keeps a distance");
         let [x, y, z] = row.point("place of the player").axes();
-        let now = x.hypot(y).hypot(z);
+        let now = x.hypotenuse(y).hypotenuse(z);
         let found = if now < distance.min {
             "Back"
         } else if now > distance.max {

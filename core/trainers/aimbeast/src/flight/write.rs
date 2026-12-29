@@ -10,6 +10,7 @@ use crate::file::parts::{NamedValue, number, text};
 use crate::flight::floors;
 use crate::flight::floors::{SLOWER, Way, fit};
 use contracts::scenario::profiles::{Flight, Movement, Pattern, Range, Swing};
+use geometry::maths::Maths;
 
 /// Reason for a bot that flies up and down (docs/porting-followup.md, C-076).
 pub(crate) const BEFORE_FLOORS: &str =
@@ -31,7 +32,11 @@ fn turns(flight: Flight) -> bool {
 fn braking(speed: f64, acceleration: f64, friction: f64) -> f64 {
     let share = friction * speed / acceleration;
     if share.is_finite() && share > 0.0 {
-        slowed(acceleration * share / share.ln_1p(), speed, acceleration)
+        slowed(
+            acceleration * share / share.logarithm_with_one(),
+            speed,
+            acceleration,
+        )
     } else {
         acceleration
     }
@@ -186,6 +191,18 @@ fn reached(flight: Flight, swing: &Swing) -> Flight {
     ])
 }
 
+/// Returns a flight whose ways down are its falls, if nothing but gravity leads it down.
+fn with_fall(flight: Flight) -> Flight {
+    if flight.down_speed > 0.0 || flight.pull <= 0.0 {
+        return flight;
+    }
+    Flight {
+        down_speed: f64::INFINITY,
+        down_acceleration: flight.pull,
+        ..flight
+    }
+}
+
 /// Returns a movement up and down whose pauses are a part of the times before them.
 fn joined(swing: &Swing) -> Swing {
     let with_pause = |time: Range| Range {
@@ -215,7 +232,7 @@ pub(crate) fn records(
     let drifts = drifts(&swing, movement, flight);
     reasons.extend(drifts.then_some(DRIFTS));
     let swing = if drifts { joined(&swing) } else { swing };
-    let flight = reached(flight, &swing);
+    let flight = reached(with_fall(flight), &swing);
     let stops = swing.pause.max > 0.0;
     let sinks = stops && flight.pull > 0.0;
     reasons.extend(sinks.then_some(SINKS));

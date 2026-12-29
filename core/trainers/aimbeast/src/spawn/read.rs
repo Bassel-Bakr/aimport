@@ -2,7 +2,7 @@
 
 use crate::AIMBEAST;
 use crate::common::places;
-use crate::file::files::Profile;
+use crate::file::files::{Profile, Purpose};
 use crate::file::format::Value;
 use crate::spawn::write::mark;
 use contracts::scenario::map::Spawn;
@@ -124,7 +124,7 @@ impl Room {
 }
 
 /// Tells whether the blocked area around a bot is a box.
-fn blocks_a_box(settings: &Settings) -> bool {
+pub(crate) fn blocks_a_box(settings: &Settings) -> bool {
     settings.number("SpawnOverlapProtectionShape") == Some(1.0)
 }
 
@@ -134,7 +134,7 @@ fn narrowest_side(size: Option<&Value>) -> f64 {
 }
 
 /// Returns the distances from the middle of a blocked box of this size to its sides.
-fn sides(size: Option<&Value>) -> [f64; 3] {
+pub(crate) fn sides(size: Option<&Value>) -> [f64; 3] {
     let Some(Value::Vector(sides)) = size else {
         return [0.0; 3];
     };
@@ -174,6 +174,15 @@ pub(crate) fn spawns_at_once(settings: &Settings) -> bool {
     system.eq_ignore_ascii_case("INSTANT")
 }
 
+/// Tells whether the game knows how bots appear. For any other text it leaves out all that the scenario says about its bots, so there are none
+/// (`LoadScenarioVariables` 591 to 738 of `AI_Spawner_Manager`).
+pub(crate) fn knows_system(settings: &Settings) -> bool {
+    let system = settings.text("SpawningSystem");
+    ["NORMAL", "INSTANT"]
+        .iter()
+        .any(|it| system.eq_ignore_ascii_case(it))
+}
+
 /// Returns how many bots are left at most when new ones appear, if they wait for that. Then all that are missing appear
 /// (docs/porting-followup.md, C-062).
 pub(crate) fn threshold(settings: &Settings) -> Option<f64> {
@@ -182,21 +191,35 @@ pub(crate) fn threshold(settings: &Settings) -> Option<f64> {
     waits.then(|| settings.number(most).unwrap_or_default())
 }
 
-/// Reads where bots can appear in a map, with the number of those that do.
+/// Reads where bots can appear in a map, with the number of those that do. Points after the end of the list of numbers have the
+/// number 0 (`Main_GI` 49802), and so have all without a list, because the class `Map` has none by default.
 pub(crate) fn points(profile: &Profile) -> Vec<(Spawn, i32)> {
     let groups = match profile.value("AISpawnPointsGroups") {
         Some(Value::Ints(groups)) => groups.as_slice(),
         _ => &[],
     };
     let points = places::blocks(profile, "AISpawnPoints").map(|(_, place)| spawn(&place));
-    let groups = groups.iter().copied().chain(std::iter::repeat(1));
+    let groups = groups.iter().copied().chain(std::iter::repeat(0));
     points.zip(groups).collect()
 }
 
-/// Reads where the player can appear in a map.
-pub(crate) fn player_spawns(profile: &Profile) -> Vec<Spawn> {
-    let places = places::blocks(profile, "PSpawnPoints");
-    places.map(|(_, place)| spawn(&place)).collect()
+/// Reads where the player can appear in a map. In a scenario that is played, a spawn point can also lean the player to a side, as in the game (`AB_C_Trainer` 66194 to
+/// 66240).
+pub(crate) fn player_spawns(profile: &Profile, purpose: Purpose) -> Vec<Spawn> {
+    let places = places::blocks(profile, "PSpawnPoints").map(|(_, place)| place);
+    let leans = |place: &Placement| Spawn {
+        position: place.position,
+        rotation: place.rotation,
+    };
+    places
+        .map(|place| {
+            if purpose == Purpose::Play {
+                leans(&place)
+            } else {
+                spawn(&place)
+            }
+        })
+        .collect()
 }
 
 /// Returns where a spawn point is, and where it looks.

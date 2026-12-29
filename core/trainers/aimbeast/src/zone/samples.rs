@@ -2,8 +2,9 @@
 
 use crate::common::blocks::Block;
 use crate::common::places::structs;
+use crate::common::portals::PORTAL;
 use crate::file::parts::NamedValue;
-use crate::zone::things::{PAD, PADS, PORTAL, PORTALS, pad, portal};
+use crate::zone::things::{Leading, PAD, PADS, PORTALS, pad, portal};
 use geometry::space::{Point, Rotation};
 
 /// Returns a list with one launch pad that has this speed and direction.
@@ -17,6 +18,10 @@ pub(crate) fn pads(rotation: Rotation, speed: f64, directions: [f64; 3]) -> Name
 /// turn and scale.
 pub(crate) fn portals(position: Point, rotation: Rotation, scale: f64) -> NamedValue {
     let size = Point::new(1.0, 1.0, 1.0);
+    let leading = Leading {
+        stops: true,
+        is_random: false,
+    };
     let into = PORTAL.fill(Point::new(5000.0, 0.0, 0.0), Rotation::default(), size);
     let out = Block {
         position,
@@ -26,6 +31,9 @@ pub(crate) fn portals(position: Point, rotation: Rotation, scale: f64) -> NamedV
     };
     structs(
         &PORTALS,
-        vec![portal(&into, 1, Some(2)), portal(&out, 2, None)],
+        vec![
+            portal(&into, 1, &[2], leading),
+            portal(&out, 2, &[], leading),
+        ],
     )
 }

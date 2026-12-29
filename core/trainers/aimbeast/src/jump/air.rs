@@ -7,6 +7,17 @@ use crate::jump::tries::tries;
 use contracts::scenario::profiles::{Bot, Movement, Pattern, weighted_mean};
 use physics::falls::Fall;
 
+/// Reason for a bot whose jumps in the air also turn it.
+const NO_TURN: &str = "its jumps in the air do not turn it to its new direction at once";
+
+/// Lets the jumps in the air of a bot leave its speed to the sides as it is, and says so if they turn it.
+pub(crate) fn settle(bot: &mut Bot) -> Option<&'static str> {
+    let has_jumps = bot.patterns.iter().any(|it| it.value.jumps.is_some());
+    let jumps = bot.character.movement.air_jumps.as_mut()?;
+    let turns = std::mem::take(&mut jumps.turn) != 0.0;
+    (turns && has_jumps && bot.moves_level()).then_some(NO_TURN)
+}
+
 /// Returns how much of its time a bot is in the air, with all its movement profiles.
 pub(crate) fn time_in_air(bot: &Bot) -> f64 {
     let movement = &bot.character.movement;

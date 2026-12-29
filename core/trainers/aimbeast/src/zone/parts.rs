@@ -2,6 +2,7 @@
 
 use crate::AIMBEAST;
 use contracts::scenario::map::Zone;
+use geometry::maths::Maths;
 use geometry::space::Point;
 
 /// Returns the point of a zone that is nearest to a place.
@@ -20,7 +21,7 @@ pub(crate) fn divided(zone: &Zone, radius: f64, most: f64) -> Vec<Zone> {
     let sizes = zone.size.axes();
     let counts = |side: f64| {
         let axes = axes.iter().zip(sizes);
-        let counts = axes.map(|(axis, size)| axis.x.hypot(axis.y) * size / side);
+        let counts = axes.map(|(axis, size)| axis.x.hypotenuse(axis.y) * size / side);
         counts
             .map(|count| count.floor().max(1.0))
             .collect::<Vec<_>>()

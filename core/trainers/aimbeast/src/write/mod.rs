@@ -9,17 +9,24 @@ pub(crate) mod bots;
 pub(crate) mod map;
 pub(crate) mod movement;
 pub(crate) mod player;
+pub(crate) mod settled;
+pub(crate) mod trials;
 
 use std::error::Error;
 
 use crate::file::format::{FString, Value};
 use crate::file::parts::{NamedValue, Parts, encode};
 use crate::file::schema::SCENARIO;
-use crate::movement::{limits, renewals};
+use crate::jump::air::time_in_air;
+use crate::movement::renewals;
 use crate::path::{hops, write as tracks};
+use crate::reaction::knockback::is_moved;
 use crate::score::write::Score;
 use crate::session::write::{end_records, ends_by_kills, player_records};
-use crate::write::bots::NewBots;
+use crate::spawn::{once, sides};
+use crate::wall::rebounds;
+use crate::write::bots::{Choosing, NewBots};
+use crate::write::trials::Trials;
 use crate::{session, spawn};
 use contracts::report::Report;
 use contracts::scenario::Scenario;
@@ -32,10 +39,35 @@ pub(crate) fn write(
     effort: Effort,
     report: &mut Report,
 ) -> Result<NewScenario, Box<dyn Error>> {
-    let limited = limits::settle(scenario);
+    let written = files(scenario, (effort, false), &scenario.name.value, report)?;
+    Ok(written.new)
+}
+
+/// A scenario that has been written.
+pub(crate) struct Written {
+    /// Its files.
+    pub new: NewScenario,
+    /// The names of its bots in the source, each with that of its file.
+    pub names: Vec<[String; 2]>,
+}
+
+/// Writes a scenario with files whose names begin with a name. For a stage on which one of its bots is tried, nothing is searched for the
+/// movement of any of them.
+pub(crate) fn files(
+    scenario: &Scenario,
+    (effort, is_stage): (Effort, bool),
+    name: &str,
+    report: &mut Report,
+) -> Result<Written, Box<dyn Error>> {
+    let (plain, rebounds) = rebounds::apart(scenario);
+    let scenario = plain.as_ref().unwrap_or(scenario);
+    let source = scenario;
+    let trials = Trials::new(scenario, effort).filter(|_| !is_stage);
+    let movement = if is_stage { Effort::Quick } else { effort };
+    let limited = settled::settle(scenario);
     let scenario = limited.as_ref().unwrap_or(scenario);
-    let settled = renewals::settle(scenario);
-    let scenario = settled.as_ref().unwrap_or(scenario);
+    let renewed = renewals::settle(scenario);
+    let scenario = renewed.as_ref().unwrap_or(scenario);
     let (tracked, gates) = tracks::lay(scenario, report).unzip();
     let hopped = tracked
         .is_none()
@@ -43,11 +75,30 @@ pub(crate) fn write(
         .flatten();
     let scenario = tracked.as_ref().or(hopped.as_ref()).unwrap_or(scenario);
     let gates = gates.unwrap_or_default();
-    let mut parts = Parts::new(&scenario.name.value);
+    let is_plain = tracked.is_none() && hopped.is_none();
+    let sides = is_plain
+        .then(|| sides::part(scenario, |bot| is_moved(bot, scenario, time_in_air), report))
+        .flatten();
+    let scenario = sides.as_ref().map_or(scenario, |sides| &sides.scenario);
+    let lined = sides.is_none().then(|| once::line_up(scenario)).flatten();
+    let scenario = lined.as_ref().unwrap_or(scenario);
+    let mut parts = Parts::new(name);
     let score = Score::new(scenario, ends_by_kills(scenario), report);
     let character = convert_character(scenario, &mut parts, report)?;
-    let bots = bots::write(scenario, effort, &mut parts, report)?;
-    let map = map::write(scenario, &bots, &gates, &mut parts, report)?;
+    let choosing = Choosing {
+        effort,
+        movement,
+        rebounds: &rebounds,
+        trials: trials.as_ref(),
+    };
+    let bots = bots::write([scenario, source], choosing, &mut parts, report)?;
+    let map = map::write(
+        scenario,
+        &bots,
+        (&gates, sides.as_ref()),
+        &mut parts,
+        report,
+    )?;
     let records = [
         session::write::records(scenario, &character, bots.only_headshots, &map.name, report),
         bot_records(&bots),
@@ -67,9 +118,18 @@ pub(crate) fn write(
     if hopped.is_some() {
         replace(&mut records, hops::records());
     }
-    Ok(NewScenario {
-        content: encode(&SCENARIO, records)?,
-        parts: parts.into_files(),
+    if let Some(sides) = &sides {
+        replace(&mut records, sides::records(sides));
+    }
+    let kinds = bots.kinds.iter().zip(&bots.names);
+    Ok(Written {
+        names: kinds
+            .map(|(kind, name)| [kind.name.clone(), name.clone()])
+            .collect(),
+        new: NewScenario {
+            content: encode(&SCENARIO, records)?,
+            parts: parts.into_files(),
+        },
     })
 }
 

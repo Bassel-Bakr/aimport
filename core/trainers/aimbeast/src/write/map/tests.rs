@@ -29,6 +29,7 @@ fn lift_all(roll: f64, [wall, clip, small, tall, player]: [f64; 5]) -> (f64, [f6
         all: [small, tall].map(spawn).to_vec(),
         groups: vec![1, 2],
         halves: vec![50.0, 150.0],
+        ..Points::default()
     };
     let mut player = spawn(player);
     let places = |walls: &[Block], invisible: &[Block], points: &Points, player: Spawn| {

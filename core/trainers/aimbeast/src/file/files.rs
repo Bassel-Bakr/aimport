@@ -115,7 +115,7 @@ impl Profile {
     /// Returns the value of a record. The last one of repeated records counts.
     pub fn value(&self, key: &str) -> Option<&Value> {
         let mut records = self.records.iter().rev();
-        let record = records.find(|record| record.name.to_string().eq_ignore_ascii_case(key));
+        let record = records.find(|record| record.name.is(key));
         record.map(|record| &record.value)
     }
 
@@ -153,6 +153,13 @@ impl Profile {
     /// Returns a number that cannot be negative.
     pub fn number(&self, key: &str) -> f64 {
         self.signed(key).max(0.0)
+    }
+
+    /// Returns the range between two numbers as they are, which a game that is played takes without a look at them (`RamaSave_LoadStaticDataFromFile` and the
+    /// assignments in `UpdateCharacter` of `AB_C_Trainer`).
+    pub fn signed_range(&self, min: &str, max: &str) -> Range {
+        let [min, max] = [min, max].map(|key| self.signed(key));
+        Range { min, max }
     }
 
     /// Returns the range between two numbers that cannot be negative.

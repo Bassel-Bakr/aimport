@@ -5,6 +5,7 @@ use crate::file::format::{StructArray, Tag, Value};
 use crate::file::parts::{NamedValue, number, text};
 use contracts::scenario::aiming::{Aiming, Pattern, Turn};
 use contracts::scenario::profiles::{Spread, Weapon};
+use geometry::maths::Maths;
 
 /// Kind of recoil with a point for each bullet of one shot.
 pub(crate) const MULTISHOT: &str = "PREDICTIVE (MULTISHOT)";
@@ -173,7 +174,7 @@ fn place_records(places: &[Turn], reasons: &mut Vec<&'static str>) -> Vec<NamedV
                     AIMBEAST.weapon_aiming_write.widest,
                 )
                 .to_radians()
-                .tan()
+                .tangent()
     };
     let places = places
         .iter()

@@ -144,6 +144,25 @@ fn moved(event: &Event, bot: &Profile, movement: &Movement) -> Option<Vertical> 
     }
 }
 
+/// Returns how far an event lets a bot fly in the direction of its positive powers. A power below the shortest way leads as far as that
+/// (`FlyUp/Down` in `AB_M_BOT`, 74059 to 74329), so that way comes more often than all others. The range has the mean of all ways.
+fn flown_way(power: Range, shortest: f64) -> Range {
+    let Range {
+        min: least,
+        max: most,
+    } = Range::new(power.min.max(0.0), power.max.max(0.0));
+    if most == 0.0 || least >= shortest {
+        return Range::new(least, most);
+    }
+    if most <= shortest {
+        return Range::new(shortest, shortest);
+    }
+    let short = shortest * (shortest - least);
+    let long = (most * most - shortest * shortest) / 2.0;
+    let mean = (short + long) / (most - least);
+    Range::new(shortest, 2.0 * mean - shortest)
+}
+
 /// Returns the movement of a bot that flies a way up or down at each event.
 /// The next event waits until it is done. The speed may be that at which the bot walks.
 fn way(event: &Event, bot: &Profile, movement: &Movement) -> Option<Vertical> {
@@ -153,10 +172,9 @@ fn way(event: &Event, bot: &Profile, movement: &Movement) -> Option<Vertical> {
         bot.number("FlyMovementSpeed")
     };
     let shortest = bot.number("MinimumDistanceThreshold");
-    let [there, back] = event.reach().map(|reach| {
-        let way = Range::new(shortest.min(reach), reach);
-        way.times(1.0 / speed.max(1.0))
-    });
+    let Range { min, max } = event.power;
+    let powers = [Range::new(min, max), Range::new(-max, -min)];
+    let [there, back] = powers.map(|power| flown_way(power, shortest).times(1.0 / speed.max(1.0)));
     (speed > 0.0).then_some(Vertical {
         first: None,
         flight: Flight {

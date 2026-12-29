@@ -1,12 +1,14 @@
 //! Reads the list of the bots of a scenario, without the bots themselves.
 
 use crate::AIMBEAST;
+use crate::file::files::Purpose;
 use crate::file::format;
 use crate::file::format::Value;
 use crate::read::Source;
 use crate::read::bots::Entry;
 use crate::spawn::read::{BLOCKING, THRESHOLD, spawns_at_once, threshold};
 use contracts::scenario::{Bots, Order, Sourced};
+use physics::heights::lots::Lots;
 use support::settings::{MissingKey, Settings};
 
 /// Records that decide when a bot appears if there is a delay.
@@ -59,6 +61,7 @@ impl Source<'_> {
             kinds: Vec::new(),
             order,
             together: left.is_some_and(|left| left < 1.0),
+            ..Bots::default()
         };
         let is_delayed = self.settings.flag("CustomSpawnDelay?");
         let mut keys = vec![
@@ -122,12 +125,19 @@ impl Source<'_> {
 
     /// Returns the bots in the list that appear, with their weights and the
     /// numbers of their spawn points. Without usable weights it is always the
-    /// first one. The game ignores the weights in turns and in rounds.
-    pub(crate) fn entries(&self) -> Vec<Entry> {
+    /// first one. The game ignores the weights in turns and in rounds. To play them, all bots of the list stay in
+    /// their places, because events choose them by their numbers. A list of groups that is too short or missing gives
+    /// the group 0 (`AI_Spawner_Manager` 3296, and the class `Scenario` has no list by default).
+    pub(crate) fn entries(&self, purpose: Purpose) -> Vec<Entry> {
         let is_listed = order(&self.settings) != Order::Random;
         let weights: &[f32] = match self.value("BotsWeight") {
             Some(Value::Floats(weights)) if weights.len() > 1 => weights,
             _ => &[],
+        };
+        let shares = (purpose == Purpose::Play).then(|| Lots::new(weights).shares(weights.len()));
+        let weight = |index: usize| match &shares {
+            Some(shares) => shares.get(index).copied(),
+            None => weights.get(index).copied().map(f64::from),
         };
         let groups = match self.value("BotsGroups") {
             Some(Value::Ints(groups)) => groups.as_slice(),
@@ -143,12 +153,15 @@ impl Source<'_> {
             weight: if is_listed {
                 1.0
             } else {
-                f64::from(weights.get(index).copied().unwrap_or_default())
+                weight(index).unwrap_or_default()
             },
-            group: groups.get(index).copied().unwrap_or(1),
+            group: groups.get(index).copied().unwrap_or_default(),
         });
-        let mut entries: Vec<_> = entries.filter(|entry| !entry.name.is_empty()).collect();
         let is_usable = |entry: &Entry| entry.weight > 0.0 && entry.weight.is_finite();
+        if purpose == Purpose::Play {
+            return with_chance(entries.collect(), is_usable);
+        }
+        let mut entries: Vec<_> = entries.filter(|entry| !entry.name.is_empty()).collect();
         if entries.iter().any(is_usable) {
             entries.retain(is_usable);
         } else {
@@ -161,6 +174,20 @@ impl Source<'_> {
             without_repeats(entries)
         }
     }
+}
+
+/// Returns all bots of a list. Those without a usable weight never appear by chance, unless that is all of them. Then it is
+/// always the first one.
+fn with_chance(mut entries: Vec<Entry>, is_usable: impl Fn(&Entry) -> bool) -> Vec<Entry> {
+    let has_none = !entries.iter().any(&is_usable);
+    for (index, entry) in entries.iter_mut().enumerate() {
+        if has_none {
+            entry.weight = f64::from(u8::from(index == 0));
+        } else if !is_usable(entry) {
+            entry.weight = 0.0;
+        }
+    }
+    entries
 }
 
 /// Returns what decides which bot appears next. Rounds come before turns, as in the game

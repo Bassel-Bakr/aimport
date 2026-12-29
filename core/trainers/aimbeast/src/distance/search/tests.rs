@@ -4,7 +4,7 @@ use super::*;
 use crate::AIMBEAST;
 use crate::distance::write::pauses;
 use contracts::scenario::profiles::{Half, Held, Jumps, Movement, Pattern, Rests};
-use physics::distances::{Rule, Way};
+use physics::distances::{Falling, Rule, Way};
 use physics::heights::dice::Dice;
 use physics::obstacles::Obstacles;
 use physics::pushing::Pushers;
@@ -12,6 +12,7 @@ use physics::walking::Own;
 use physics::walls::Room;
 use serde::Deserialize;
 use simulation::samples::{map, runner};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use support::recorded::{Finding, Table, cases};
 
 /// Seconds between two looks at the distance in the recorded table.
@@ -327,6 +328,11 @@ fn target(time: f64, effort: Effort) -> Target {
         deceleration: 2048.0,
         speeds: [900.0; 3],
         parts: [1.0; 2],
+        falling: Falling {
+            acceleration: 8000.0,
+            slow: 8000.0,
+            braking: 0.0,
+        },
     };
     Target {
         keeper: Keeper {
@@ -336,6 +342,7 @@ fn target(time: f64, effort: Effort) -> Target {
             sideways: Some(swing),
         },
         judge: None,
+        trial: None,
         start: Some(always(2100.0)),
         speed: 900.0,
         formula: Sweep {
@@ -370,6 +377,21 @@ fn searches_find_better_distances() {
     }
 }
 
+/// A search plays all of its generations, also after one that is no better than those before it.
+#[test]
+fn searches_play_all_generations() {
+    for effort in [Effort::Usual, Effort::Thorough] {
+        let Plan { size, .. } = Plan::new(effort).expect("the effort allows a search");
+        let tries = AtomicUsize::new(0);
+        let limits = &AIMBEAST.distance_search.limits;
+        search(TYPICAL.as_slice(), limits, size, |_: &Genes<GENES>, _| {
+            tries.fetch_add(1, Ordering::Relaxed);
+            [1.0; 2]
+        });
+        assert_eq!(tries.into_inner(), size.people * (1 + size.generations));
+    }
+}
+
 /// The result of a search is always the same, and a longer one is at least about as good.
 #[test]
 #[ignore = "takes long without optimizations"]
@@ -396,6 +418,7 @@ fn jumping_bots_are_judged_in_their_room() {
         air_control: 0.05,
         gravity: 1960.0,
         jump_speed: Range::new(2000.0, 2000.0),
+        can_jump: true,
         keeps_jumping: true,
         ..bot.character.movement
     };
@@ -427,6 +450,7 @@ fn jumping_bots_are_judged_in_their_room() {
     let mut target = Target {
         keeper: Keeper::new(&pattern, &bot.character.movement).expect("it keeps a distance"),
         judge: None,
+        trial: None,
         start: Some(always(3000.0)),
         formula: Sweep {
             ends: Range::new(2000.0, 2200.0),
@@ -438,14 +462,15 @@ fn jumping_bots_are_judged_in_their_room() {
         ..target(1.0, Effort::Usual)
     };
     let alone = target.tune().unwrap_or(target.formula);
-    target.judge = Judge::all("Bot", &bot, &[&pattern], &room).pop();
+    let judge = Judge::all("Bot", &bot, &[&pattern], &room).pop();
+    let judge = judge.expect("there is a pattern");
+    let own = judge.distances().expect("the bot lives").concat();
+    target.judge = Some(judge);
     let judged = target.tune().unwrap_or(target.formula);
-    let judge = target.judge.as_ref().expect("it is known");
-    let own = judge.distances().expect("the bot lives");
     let yardstick = Yardstick::new(target.keeper.distance, &own).expect("it moves");
     let [alone, judged] = [alone, judged].map(|sweep| {
-        let found = judge.changed_distances(|bot| target.apply(bot), Some(sweep));
-        yardstick.gap(&found.expect("the bot lives"))
+        let found = target.play(sweep, SIMULATION.judge.long_runs.clone());
+        yardstick.gap(&found.expect("the bot lives").concat())
     });
     assert!(
         judged < AIMBEAST.distance_search.clearly * alone,

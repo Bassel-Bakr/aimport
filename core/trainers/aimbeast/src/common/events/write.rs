@@ -36,7 +36,8 @@ macro_rules! slot {
 }
 
 /// Records of all events that a bot can have.
-const SLOTS: [[&str; 9]; 5] = [slot!("1"), slot!("2"), slot!("3"), slot!("4"), slot!("5")];
+pub(crate) const SLOTS: [[&str; 9]; 5] =
+    [slot!("1"), slot!("2"), slot!("3"), slot!("4"), slot!("5")];
 
 /// Reason for a bot that needs one more event than it can have.
 const TOO_MANY: &str = "hits do not turn it around between ahead and back, because an Aimbeast \

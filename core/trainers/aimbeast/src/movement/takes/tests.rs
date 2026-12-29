@@ -122,6 +122,7 @@ fn possession(count: usize, run: usize, turns: bool) -> Possession {
             run,
         },
         turns,
+        whims: None,
     }
 }
 

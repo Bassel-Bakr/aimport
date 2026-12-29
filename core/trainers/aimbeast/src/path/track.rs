@@ -8,6 +8,7 @@ use crate::common::pads::TrackPad;
 use crate::path::gates::{UNTUNED, direction, gates, reach, spacing};
 use crate::path::ways::{closed, length};
 use contracts::scenario::map::Path;
+use geometry::maths::Maths;
 use geometry::space::{Point, bounds, off_line};
 use physics::heights::search::{Genes, Size, search};
 use physics::obstacles::Obstacles;
@@ -254,7 +255,7 @@ impl Track {
             let length = frame
                 * (1.0
                     + AIMBEAST.path_gates.jitter
-                        * (f64::from(step) * AIMBEAST.path_gates.wave).sin());
+                        * (f64::from(step) * AIMBEAST.path_gates.wave).sine());
             before = place;
             place = place + speed * length;
             clock += length;

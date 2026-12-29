@@ -11,17 +11,32 @@ use crate::AIMBEAST;
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, text};
 use contracts::scenario::profiles::Approach;
+use geometry::maths::Maths;
 use simulation::zones::growth::{End, Growth};
 
 /// Reason for a bot that does not move.
 pub(crate) const IN_PLACE: &str =
     "it grows in its place instead of flying at the player, which looks nearly the same";
 
+/// Returns the size of a bot after a time, if it goes through its three sizes once without losing any time between them.
+fn size(growth: &Growth, time: f64) -> f64 {
+    let [first, middle, last] = growth.sizes;
+    let ways = [[first, middle], [middle, last], [last, first]];
+    let mut left = time;
+    for ([from, to], time) in ways.into_iter().zip(growth.times) {
+        if left < time {
+            return from + (to - from) * left / time;
+        }
+        left -= time;
+    }
+    first
+}
+
 /// Returns the mean share by which the sizes differ from what the player must see.
 fn gap(growth: &Growth, wanted: &[(f64, f64)]) -> f64 {
     let gaps = wanted
         .iter()
-        .map(|(time, size)| (growth.size(*time) / size).ln().abs());
+        .map(|(time, seen)| (size(growth, *time) / seen).logarithm().abs());
     gaps.sum::<f64>() / wanted.len() as f64
 }
 

@@ -2,6 +2,7 @@
 
 use constants::Numbers;
 use serde::Deserialize;
+use simulation::zones::gait::Blank;
 use std::collections::BTreeMap;
 
 /// All numbers of this crate.
@@ -35,6 +36,8 @@ pub struct All {
     pub common_weapons: CommonWeapons,
     /// Those of `crouch::read`.
     pub crouch_read: CrouchRead,
+    /// Those of `crouch::player`.
+    pub crouch_player: CrouchPlayer,
     /// Those of `crouch::tries`.
     pub crouch_tries: CrouchTries,
     /// Those of `crouch::write`.
@@ -61,6 +64,10 @@ pub struct All {
     pub flight_wings: FlightWings,
     /// Those of `play::legs`.
     pub play_legs: PlayLegs,
+    /// Those of `play::gaits`.
+    pub play_gaits: PlayGaits,
+    /// Those of `play::events`.
+    pub play_events: PlayEvents,
     /// Those of `play::bursts`.
     pub play_bursts: PlayBursts,
     /// Those of `flight::read`.
@@ -75,6 +82,8 @@ pub struct All {
     pub jump_boosts: JumpBoosts,
     /// Those of `jump::bounces`.
     pub jump_bounces: JumpBounces,
+    /// Those of `jump::fuel`.
+    pub jump_fuel: JumpFuel,
     /// Those of `jump::jetpack`.
     pub jump_jetpack: JumpJetpack,
     /// Those of `jump::leaps`.
@@ -87,6 +96,8 @@ pub struct All {
     pub jump_tries: JumpTries,
     /// Those of `map::build`.
     pub map_build: MapBuild,
+    /// Those of `map::read`.
+    pub map_read: MapRead,
     /// Those of `map::scenery`.
     pub map_scenery: MapScenery,
     /// Those of `map::shells`.
@@ -153,6 +164,8 @@ pub struct All {
     pub spawn_points: SpawnPoints,
     /// Those of `spawn::read`.
     pub spawn_read: SpawnRead,
+    /// Those of `spawn::sides`.
+    pub spawn_sides: SpawnSides,
     /// Those of `spawn::waves`.
     pub spawn_waves: SpawnWaves,
     /// Those of `spawn::write`.
@@ -272,6 +285,8 @@ pub struct CommonBodies {
     pub human_height: f64,
     /// Radius and half of the height of the capsule with which a human body moves.
     pub human_mover: [f64; 2],
+    /// The steepest floor in degrees on which the game lets anybody walk, whatever a file says (0x142a0a530).
+    pub steepest: f64,
 }
 
 /// The numbers of `common::engine`.
@@ -303,6 +318,8 @@ pub struct CommonLifts {
 pub struct CommonMeshes {
     /// Number of flat sides that stand for a quarter of a circle.
     pub sides: u32,
+    /// How many of them the quarter of a cone has in the game.
+    pub cone_sides: u32,
 }
 
 /// The numbers of `common::room`.
@@ -348,6 +365,18 @@ pub struct CrouchRead {
     pub time: f64,
     /// Whether that way begins and ends slowly.
     pub is_smooth: bool,
+}
+
+/// The numbers of `crouch::player`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CrouchPlayer {
+    /// How far the camera of a player goes down in cm.
+    pub way: f64,
+    /// How long that takes in seconds, by the timeline `Crouch_TL`.
+    pub time: f64,
+    /// How long a blink of a player takes in seconds.
+    pub blink: f64,
 }
 
 /// The numbers of `crouch::tries`.
@@ -490,6 +519,44 @@ pub struct PlayLegs {
     pub draws_from_rest: f64,
 }
 
+/// The numbers of `play::events`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlayEvents {
+    /// How many events of a scenario can have a timer, because the spawner only has functions for so many (`Event_Timer_1` to `Event_Timer_10`).
+    pub timers: usize,
+}
+
+/// The numbers of `play::gaits`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlayGaits {
+    /// How far from its middle the places are to which a bot walks.
+    pub marker: f64,
+    /// How far behind such a place a bot looks that has no player to look at (0x144d75068 in the program).
+    pub beyond: f64,
+    /// Up to how many degrees of each of its angles a controller does not turn its bot (0x14431eed0 in the program).
+    pub still: f64,
+    /// How far the eyes of a bot are above its middle for its controller (0x142e96710 and 0x142e89480 in the program).
+    pub eyes: f64,
+    /// How near on the level such a place has to be so that a bot is there: the radius of the capsule in the template of `AB_M_BOT` (40) times 0.1 (0x1433d064f).
+    pub near: f64,
+    /// How far above or below the feet of a bot it can be then, as a part of half of its height (0x1433ada27).
+    pub tall: f64,
+    /// The square of a way, or of the level part of a direction, below which that counts as none (0x143bbe774).
+    pub nothing: f64,
+    /// How long a new bot stands before it takes its first direction.
+    pub first: f64,
+    /// After how many frames a bot chooses its place again.
+    pub frames: f64,
+    /// After which time a bot with a recorded movement tries to stop, to crouch and to jump.
+    pub recorded_timer: f64,
+    /// The square of the last bit that a size goes at once.
+    pub close: f64,
+    /// The body that a bot has before its first life.
+    pub blank: Blank,
+}
+
 /// The numbers of `play::bursts`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -535,10 +602,28 @@ pub struct FlightRead {
     pub speed_of_whole: f64,
 }
 
+/// The numbers of `jump::fuel`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct JumpFuel {
+    /// How many seconds of runs are played at least.
+    pub played: f64,
+    /// How many seconds are flown at least to know a mean height.
+    pub flown: f64,
+    /// How often the room for the chance of the jump key is halved.
+    pub halvings: usize,
+    /// Number with which the random numbers of these runs begin.
+    pub seed: u64,
+    /// For how many seconds a jetpack has to last to count as one that never ends.
+    pub endless: f64,
+}
+
 /// The numbers of `flight::times`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FlightTimes {
+    /// Seconds of a frame in which it is played by the rules of the game, as with many frames in a second.
+    pub frame: f64,
     /// In how many of its first places a flying bot is played.
     pub places: usize,
     /// How often it is played in each by the rules of the game.
@@ -663,6 +748,14 @@ pub struct MapBuild {
     /// Widths of the boxes that fill the tip of an invisible cone, as shares of its own. The sides leave
     /// a hole there that is smaller than the first one.
     pub tip: [f64; 7],
+}
+
+/// The numbers of `map::read`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MapRead {
+    /// The lowest and the highest corner of the mesh of a picture, which stops everything (`Image_Block_SM`).
+    pub picture: [[f64; 3]; 2],
 }
 
 /// The numbers of `map::scenery`.
@@ -876,6 +969,21 @@ pub struct PathWrite {
 pub struct Play {
     /// How far a bot looks up and down that says nothing about it.
     pub usual_height: f64,
+    /// How close a body may not be to a spawn point when a bot appears there (`AI_Spawn` `IsAnyBotInRange?`).
+    pub gate_room: f64,
+    /// From which version of its file on a bot closes the spawn points around itself when it goes away, and not those around its own
+    /// one (AB_M_BOT `Disable Spawn` 687).
+    pub gates_around: f64,
+    /// From which version of the character on blocks that kill or end the run do that to the player (AB_C_Trainer 6640).
+    pub blocks_reach: f64,
+    /// From which version of its weapon on what a bot shoots flies with its own gravity (`AB_Projectile` 180).
+    pub tosses: f64,
+    /// The acceleration upwards with which a bot aims if what it shoots has no gravity (`AB_Projectile` 7839).
+    pub weightless: f64,
+    /// How many degrees a strength of 1 turns the view up when the player is hit (AB_C_Trainer 28690, and `InputPitchScale` in `BaseGame.ini`).
+    pub punch: f64,
+    /// For how many seconds a hit turns it (AB_C_Trainer `Aimpunch_TL`).
+    pub shakes: f64,
     /// How fast targets are at the start and at the end of a way, as parts of their mean speed, by the names of the
     /// ways that the game has for that.
     pub curves: BTreeMap<String, [f64; 2]>,
@@ -1005,6 +1113,8 @@ pub struct ScoreHealth {
 pub struct ScoreSystems {
     /// Points for each second in which the player moves at full speed, in the distance system.
     pub per_second: f64,
+    /// Seconds between two looks of the system that takes points away for movements (`T_HUD` 310).
+    pub look: f64,
     /// Time in seconds between two checks of a movement system, as all known files have it.
     pub check: f64,
     /// How far points are from a whole number at most to count as one.
@@ -1093,6 +1203,18 @@ pub struct SpawnRead {
     pub frame: f64,
 }
 
+/// The numbers of `spawn::sides`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpawnSides {
+    /// Most points to which the turns of a place lead that have the same ones. The game goes through all teleporters of a map each time that somebody gets into one.
+    pub most_points: usize,
+    /// Distance in centimetres between two hidden teleporters, and between them and everything else in the map.
+    pub apart: f64,
+    /// The shortest time in seconds after which a bot comes back. A teleporter opens again 0.1 s after somebody has left it, and the spawner looks for bots that are missing every 0.02 s.
+    pub opens: f64,
+}
+
 /// The numbers of `spawn::waves`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1147,11 +1269,6 @@ pub struct WallSearch {
     pub finalists: usize,
     /// How many of the best choices are judged at the end as the player sees them.
     pub judged: usize,
-    /// How much smaller the gap to the original has to be for the judge with other times or with a stronger control
-    /// in the air, each.
-    pub clearly_seen: f64,
-    /// How much closer to the original another choice has to look than the first one, so that it is taken instead.
-    pub overruled: f64,
     /// How many times more runs there are up to the end of the second comparison.
     pub longer: u64,
     /// How much smaller the gap has to be with other times, a stronger control in the air or a higher speed than
@@ -1288,6 +1405,16 @@ pub struct ZoneParts {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ZoneRead {
+    /// First version of character files with which a recording can stop the player.
+    pub stopping_player: f64,
+    /// After how many times the length of a frame a recording takes the direction and the turn of the player anew.
+    pub led_frames: f64,
+    /// Speed in cm/s of everybody who gets out of a teleporter that takes away the own speed.
+    pub gate_speed: f64,
+    /// Seconds for which a teleporter stays closed after somebody left it.
+    pub gate_pause: f64,
+    /// Lowest weight of a way out.
+    pub least_weight: f64,
     /// First version of maps in which the random angles of launch pads turn the throw.
     pub turned_angles: f64,
     /// Speed in cm/s to the side for each degree of these angles in older maps.

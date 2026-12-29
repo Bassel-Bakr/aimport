@@ -4,6 +4,7 @@ use crate::AIMBEAST;
 use crate::file::files::Profile;
 use crate::jump::hops::{pauses, restarts};
 use contracts::scenario::profiles::{Bot, Held, Jumps, Movement, Pattern, Range, Stay, stay};
+use geometry::maths::Maths;
 
 /// Tells whether a bot must let go of its jump key before it can jump again.
 fn must_release(movement: &Movement) -> bool {
@@ -88,7 +89,7 @@ fn endless_tries(Jumps { interval, held }: Jumps, must_release: bool) -> [f64; 2
     if time >= AIMBEAST.common_lifts.shortest_jump || chance == 1.0 {
         return [time.max(AIMBEAST.common_lifts.shortest_jump), chance];
     }
-    let all = 1.0 - (1.0 - chance).powf(AIMBEAST.common_lifts.shortest_jump / time);
+    let all = 1.0 - (1.0 - chance).power(AIMBEAST.common_lifts.shortest_jump / time);
     [
         AIMBEAST.common_lifts.shortest_jump,
         all.min(1.0 - AIMBEAST.common_lifts.rounding),
@@ -187,7 +188,8 @@ impl Tries {
                 0.5 * (1.0 - root),
             ]
         } else if self.is_shortest() {
-            let tries = (1.0 - self.chance).ln() / (1.0 - AIMBEAST.jump_tries.most).ln();
+            let tries =
+                (1.0 - self.chance).logarithm() / (1.0 - AIMBEAST.jump_tries.most).logarithm();
             [self.timer / tries / AIMBEAST.jump_tries.intervals, 0.5]
         } else {
             [self.timer / (4.0 * self.chance), 0.5]

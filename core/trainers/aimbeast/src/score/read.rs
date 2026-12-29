@@ -109,14 +109,14 @@ pub(crate) fn read_events(
 }
 
 /// Finds a struct field by its name without the generated suffix.
-fn field<'a>(tags: &'a [Tag], name: &str) -> Option<&'a TagValue> {
+pub(crate) fn field<'a>(tags: &'a [Tag], name: &str) -> Option<&'a TagValue> {
     let mut tags = tags.iter();
     tags.find(|tag| tag.name.to_string().split('_').next() == Some(name))
         .map(|tag| &tag.value)
 }
 
 /// Returns a text field, which is empty if it is missing.
-fn text_field(tags: &[Tag], name: &str) -> String {
+pub(crate) fn text_field(tags: &[Tag], name: &str) -> String {
     match field(tags, name) {
         Some(TagValue::Str(text)) => text.to_string(),
         _ => String::new(),
@@ -124,7 +124,7 @@ fn text_field(tags: &[Tag], name: &str) -> String {
 }
 
 /// Returns a number field, which is 0 if it is missing.
-fn number_field(tags: &[Tag], name: &str) -> f64 {
+pub(crate) fn number_field(tags: &[Tag], name: &str) -> f64 {
     match field(tags, name) {
         Some(TagValue::Int(number)) => f64::from(*number),
         Some(TagValue::Float(number)) => f64::from(*number),

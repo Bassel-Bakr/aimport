@@ -25,6 +25,11 @@ pub(crate) fn time_limit(settings: &Settings) -> Sourced<f64> {
     limit
 }
 
+/// Returns the seconds of a time limit that count in a run. The game leaves out whole hours (`T_HUD` 4753).
+pub(crate) fn clock(limit: f64) -> f64 {
+    limit.trunc() % HOUR
+}
+
 /// Reads the kill limit, which only works if it is a whole number.
 pub(crate) fn kill_limit(settings: &Settings) -> Sourced<Option<f64>> {
     if !settings.flag("KillLimit?") {

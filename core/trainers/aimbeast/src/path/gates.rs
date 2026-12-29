@@ -2,6 +2,7 @@
 
 use crate::AIMBEAST;
 use crate::common::pads::TrackPad;
+use geometry::maths::Maths;
 use geometry::space::{Point, Rotation};
 use physics::heights::search::Genes;
 
@@ -56,8 +57,8 @@ pub(crate) fn gates(
 
 /// Returns the turn whose first axis leads in a direction of length 1.
 fn facing(along: Point) -> Rotation {
-    let pitch = along.z.clamp(-1.0, 1.0).asin().to_degrees();
-    let yaw = along.y.atan2(along.x).to_degrees();
+    let pitch = along.z.clamp(-1.0, 1.0).arcsine().to_degrees();
+    let yaw = along.y.arctangent_over(along.x).to_degrees();
     Rotation::from_degrees(0.0, pitch, yaw)
 }
 

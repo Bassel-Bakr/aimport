@@ -50,12 +50,14 @@ fn bots_turn_around_at_their_range() {
             wings: None,
             legs: None,
             bursts: None,
+            beat: PHYSICS.clock.frame,
             sweep: None,
             growth: None,
             acts: Arc::default(),
             glider: None,
             hops: None,
             is_raised: false,
+            gait: None,
         };
         let mut actor = Actor::new(&role, 1, &manners, false, None);
         let places = (0..240).map(|frame| {

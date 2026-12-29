@@ -3,6 +3,7 @@
 use crate::common::blocks::{Block, Kind};
 use crate::common::places::{List, field, transform};
 use crate::file::format::{Tag, TagValue};
+use geometry::maths::Maths;
 use geometry::space::Point;
 
 /// The launch pads.
@@ -24,9 +25,6 @@ pub(crate) const PAD: Kind = Kind::new("LaunchPad", [-48.0, -48.0, 3.4], [48.0, 
 
 /// Size of the box of a launch pad at scale 1.
 pub(crate) const PAD_SIZE: Point = Point::new(96.0, 96.0, 13.2);
-
-/// The box of a teleporter that characters touch.
-pub(crate) const PORTAL: Kind = Kind::new("Teleporter", [-7.5, -50.0, 0.0], [7.5, 50.0, 200.0]);
 
 /// Fields of a launch pad: its place, whether everybody sees it, its lowest and highest speed, the ends of
 /// two random angles, and the roll, pitch and yaw that turn its direction.
@@ -58,12 +56,6 @@ pub(crate) const PORTAL_FIELDS: [&str; 8] = [
     "OutWeights_38_0E51E19D4488CABBDEEC5D9D4E254B56",
 ];
 
-/// Where the arrow of a teleporter is, seen from its place. It moves with the size of the teleporter.
-pub(crate) const SOCKET: Point = Point::new(10.0, 0.0, 100.0);
-
-/// Where the middle of a character gets out of a teleporter, seen from its arrow.
-pub(crate) const EXIT: Point = Point::new(40.0, 0.0, -30.0);
-
 /// Returns the fields of a launch pad, with its speed and the roll, pitch and yaw of its direction.
 pub(crate) fn pad(block: &Block, speed: f64, [roll, pitch, yaw]: [f64; 3]) -> Vec<Tag> {
     let number = |value: f64| TagValue::Float(value as f32);
@@ -83,11 +75,24 @@ pub(crate) fn pad(block: &Block, speed: f64, [roll, pitch, yaw]: [f64; 3]) -> Ve
     tags(PAD_FIELDS, values)
 }
 
-/// Returns the fields of a teleporter with a number, which leads to the one with another number.
-/// Whoever gets out looks ahead and stands nearly still.
-pub(crate) fn portal(block: &Block, id: i32, to: Option<i32>) -> Vec<Tag> {
-    let count = to.iter().len() as u32;
-    let list = |kind: &str, value: Option<[u8; 4]>| {
+/// How a teleporter treats whoever gets into it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Leading {
+    /// Whether whoever gets out stands nearly still, and does not keep the own speed.
+    pub stops: bool,
+    /// Whether chance chooses the way out, and they do not come in turn.
+    pub is_random: bool,
+}
+
+/// Returns the fields of a teleporter with a number, which leads to those with other numbers. Whoever gets out looks ahead.
+pub(crate) fn portal(
+    block: &Block,
+    id: i32,
+    to: &[i32],
+    Leading { stops, is_random }: Leading,
+) -> Vec<Tag> {
+    let count = to.len() as u32;
+    let list = |kind: &str, value: Vec<[u8; 4]>| {
         let mut header = (kind.len() as u32 + 1).to_le_bytes().to_vec();
         header.extend(kind.bytes().chain([0]));
         let mut body = count.to_le_bytes().to_vec();
@@ -101,12 +106,18 @@ pub(crate) fn portal(block: &Block, id: i32, to: Option<i32>) -> Vec<Tag> {
     let values = [
         TagValue::Transform(transform(block)),
         TagValue::Bool(false),
-        TagValue::Bool(true),
-        TagValue::Bool(false),
+        TagValue::Bool(stops),
+        TagValue::Bool(is_random),
         TagValue::Bool(true),
         TagValue::Int(id),
-        list("IntProperty", to.map(i32::to_le_bytes)),
-        list("FloatProperty", to.map(|_| 1.0_f32.to_le_bytes())),
+        list(
+            "IntProperty",
+            to.iter().map(|to| to.to_le_bytes()).collect(),
+        ),
+        list(
+            "FloatProperty",
+            to.iter().map(|_| 1.0_f32.to_le_bytes()).collect(),
+        ),
     ];
     tags(PORTAL_FIELDS, values)
 }
@@ -130,9 +141,9 @@ impl Pad {
     /// Returns its fields. The game turns the direction up by a pitch and a yaw, and then like the pad.
     pub(crate) fn fields(&self) -> Vec<Tag> {
         let way = self.block.rotation.inverse().apply(self.speed);
-        let level = way.x.hypot(way.y);
-        let yaw = way.y.atan2(way.x).to_degrees();
-        let pitch = -level.atan2(way.z).to_degrees();
+        let level = way.x.hypotenuse(way.y);
+        let yaw = way.y.arctangent_over(way.x).to_degrees();
+        let pitch = -level.arctangent_over(way.z).to_degrees();
         pad(&self.block, self.speed.length(), [0.0, pitch, yaw])
     }
 }

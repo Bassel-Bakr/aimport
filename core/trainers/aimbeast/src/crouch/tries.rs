@@ -2,6 +2,7 @@
 
 use crate::AIMBEAST;
 use contracts::scenario::profiles::Range;
+use geometry::maths::Maths;
 
 /// When a bot crouches with a movement profile in the game.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -23,9 +24,11 @@ impl Tries {
         let interval = interval.max(AIMBEAST.crouch_tries.shortest);
         let between = interval / chance + AIMBEAST.crouch_tries.rest;
         let missed = (1.0 - chance) * (1.0 + chance * AIMBEAST.crouch_tries.rest / interval);
-        let count = (missed.ln() / (1.0 - AIMBEAST.crouch_tries.shortest / between).ln()).floor();
+        let count = (missed.logarithm()
+            / (1.0 - AIMBEAST.crouch_tries.shortest / between).logarithm())
+        .floor();
         let count = count.max(1.0);
-        let chance = 1.0 - missed.powf(count.recip());
+        let chance = 1.0 - missed.power(count.recip());
         Self::lasting(chance * between, chance, count)
     }
 
@@ -53,7 +56,7 @@ impl Tries {
         let mut rest = 0.0;
         for time in parts {
             let count = (time / timer + AIMBEAST.crouch_tries.rounding).floor();
-            let none = (1.0 - chance).powf(count) / f64::from(AIMBEAST.crouch_tries.parts);
+            let none = (1.0 - chance).power(count) / f64::from(AIMBEAST.crouch_tries.parts);
             missed += none;
             rest += none * (time - count * timer);
         }

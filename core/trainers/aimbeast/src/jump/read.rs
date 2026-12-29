@@ -3,7 +3,7 @@
 use crate::AIMBEAST;
 use crate::common::events::read::{Event, take};
 
-use crate::jump::counts::{Stays, fit};
+use crate::jump::counts::{Stays, fit, only_at_start};
 use crate::jump::tries::Tries;
 use crate::jump::write::ON_JUMP;
 use contracts::scenario::Sourced;
@@ -18,6 +18,10 @@ const MOST_JUMPS: &str = "it has as many jumps in the air with each movement pro
 /// Reason for a bot that has a jetpack and also jumps by itself.
 const WITH_JETPACK: &str =
     "it jumps off the ground whenever its jetpack starts there, and not at its own times";
+
+/// Reason for a bot that soon no longer jumps by itself.
+const AT_START: &str =
+    "its own jumps at the start are left out, because its pushes up soon come first each time";
 
 /// Returns when a bot holds its jump key with each of its movement profiles, of which those without
 /// an own time have the usual one. It takes them in their order or at random.
@@ -77,11 +81,19 @@ pub(crate) fn read(
         caveats.push(MOST_JUMPS);
     }
     let speed = movement.jump_speed.max;
-    movement.air_jumps = (most > 0).then_some(AirJumps { count: most, speed });
+    movement.air_jumps = (most > 0).then_some(AirJumps {
+        count: most,
+        speed,
+        turn: 0.0,
+    });
     movement.keeps_jumping = most == 0 && used().any(|tries| tries.keeps_jumping());
     let off_ground = |event: &Event| event.powers_of(ON_JUMP).filter(|_| event.chance == 1.0);
     if let Some(powers) = take(events, off_ground) {
         movement.jump_speed = powers;
+    }
+    if only_at_start(tries, in_game, (movement, push)) {
+        caveats.push(AT_START);
+        return vec![None; tries.len()];
     }
     let keeps_jumping = movement.keeps_jumping;
     let mut jumps = held_keys(tries, patterns, keeps_jumping);

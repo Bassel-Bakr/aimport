@@ -17,9 +17,12 @@ use crate::map::domes::{Domes, round};
 use crate::map::scenery::{Changes, Starts, settle};
 use crate::map::write::{obstacles, report_surfaces, with_ground, with_tips};
 use crate::spawn::crowds::{place_bots, places};
+use crate::spawn::notes;
+use crate::spawn::once::appear_once;
 use crate::spawn::player::{is_free, place_player};
 use crate::spawn::points;
 use crate::spawn::points::{Blocked, Points};
+use crate::spawn::sides::Sides;
 use crate::spawn::write::point_records;
 use crate::wall::slopes::with_ends;
 use crate::write::bots::NewBots;
@@ -42,18 +45,27 @@ pub(crate) struct NewMap {
     pub blocked: Blocked,
 }
 
-/// Writes the map for some bots, if there is more than a name.
+/// Reason for bots that may appear out of the view of a player who only wants them in it.
+const ANYWHERE: &str = "new bots appear anywhere, not only where the player looks if possible";
+
+/// Writes the map for some bots, which may appear in teleporters, if there is more than a name.
 pub(crate) fn write(
     scenario: &Scenario,
     bots: &NewBots,
-    gates: &[TrackPad],
+    (gates, sides): (&[TrackPad], Option<&Sides>),
     parts: &mut Parts,
     report: &mut Report,
 ) -> Result<NewMap, Box<dyn Error>> {
     let name = &scenario.map.value;
     let Some(geometry) = &scenario.geometry else {
         let reason = "maps are not converted yet, so Aimbeast needs one with this name";
-        report.add_value(&scenario.map, Some(format!("Map = {name}")), &[reason]);
+        let view = scenario
+            .player
+            .as_ref()
+            .and_then(|player| player.value.clear_view);
+        let anywhere = view.filter(|view| view.is_inverted).map(|_| ANYWHERE);
+        let reasons: Vec<_> = [reason].into_iter().chain(anywhere).collect();
+        report.add_value(&scenario.map, Some(format!("Map = {name}")), &reasons);
         return Ok(NewMap {
             name: name.clone(),
             groups: vec![1; bots.kinds.len()],
@@ -67,7 +79,12 @@ pub(crate) fn write(
     let mut reasons = Vec::new();
     let player = scenario.player.as_ref().map(|player| &player.value);
     let view = player.and_then(|player| player.clear_view);
-    let (map, changes, domes) = settled(&geometry.value, player, &bots.kinds);
+    let (map, changes, domes) = settled(
+        &geometry.value,
+        player,
+        &bots.kinds,
+        sides.map_or(&[], |sides| &sides.ends),
+    );
     let map = with_ground(map, &bots.kinds, &mut reasons);
     let map = with_ends(map, &bots.kinds, &mut reasons);
     let (mut walls, invisible) = map::write::blocks(&map);
@@ -97,10 +114,13 @@ pub(crate) fn write(
     let fates: Vec<_> = fates.collect();
     let mut things = zone::write::build(&map, &fates, visitor.as_ref(), &mut reasons);
     things.add_tracks(gates);
+    things.add_rooms(sides.map_or(&[], |sides| &sides.portals));
     let mut player = start.spawn;
-    let (mut points, groups) = place_bots(&map, &bots.kinds, &obstacles, player, &mut reasons);
+    let maps = [&map, &geometry.value];
+    let (mut points, groups) = place_bots(maps, &bots.kinds, &obstacles, player, &mut reasons);
     let eyes = player.position + Point::new(0.0, 0.0, AIMBEAST.common_bodies.eye_height);
-    let seen = view.map_or(0.0, |view| points.seen_radius(view, eyes));
+    let hidden = view.filter(|view| !view.is_inverted);
+    let seen = hidden.map_or(0.0, |view| points.seen_radius(view, eyes));
     let NewBots {
         count,
         delay,
@@ -109,6 +129,19 @@ pub(crate) fn write(
         ..
     } = *bots;
     let room = (free_radius, meet);
+    let shown = view.filter(|view| view.is_inverted).is_some_and(|view| {
+        let middle = player.position - Point::new(0.0, 0.0, start.rise);
+        let [front, ..] = player.rotation.axes();
+        let all = points.all.len();
+        let is_shown = appear_once(bots.kinds.iter().copied())
+            && points.show(&view, (middle, front), count, free_radius);
+        let left = points.all.len();
+        if left < all {
+            report.note(notes::in_view(&view, &geometry.value, [left, all]));
+        }
+        reasons.extend((!is_shown).then_some(ANYWHERE));
+        is_shown
+    });
     let blocked = points::blocked(&points, count, delay, room, seen, &mut reasons);
     let counts = [walls.len(), invisible.len(), points.all.len()];
     let lift = lift(&mut walls, &mut invisible, &mut points, &mut player);
@@ -121,7 +154,11 @@ pub(crate) fn write(
     let mut target = format!(
         "{name}.{} with {} blocks, {} invisible ones, {} spawn points for bots",
         MAP.extension, counts[0], counts[1], counts[2]
-    ) + &things.summary();
+    );
+    if shown {
+        target += " where the player looks at first";
+    }
+    target += &things.summary();
     if lift > 0.0 {
         target += &format!(", lifted by {lift} cm");
     }
@@ -134,15 +171,17 @@ pub(crate) fn write(
     })
 }
 
-/// Returns the map without solids that stop nothing and with balls for its domes, and what became of both.
+/// Returns the map without solids that stop nothing and with balls for its domes, and what became of both. Bots can also come out of teleporters at some points.
 pub(crate) fn settled(
     map: &Map,
     player: Option<&Player>,
     kinds: &[&BotKind],
+    ends: &[Point],
 ) -> (Map, Changes, Domes) {
     let starts = |obstacles: &Obstacles| {
         let start = place_player(player, map, obstacles, &mut Vec::new()).spawn;
-        let [movers, others] = places(map, kinds, obstacles, start);
+        let [movers, mut others] = places(map, kinds, obstacles, start);
+        others.extend(ends);
         Starts {
             player: start.position,
             walks: !player.is_some_and(is_still),

@@ -18,7 +18,7 @@ const NONE: [f64; 2] = [0.0, 0.0];
 
 /// Some points of blocks, which would differ if they were mirrored, turned
 /// or moved.
-const BLOCKS: [(&str, [Heights; 2]); 18] = [
+const BLOCKS: [(&str, [Heights; 2]); 20] = [
     (
         "SM_Wall_4x4",
         [([90.0, -390.0], [0.0, 400.0]), ([110.0, -10.0], NONE)],
@@ -63,6 +63,14 @@ const BLOCKS: [(&str, [Heights; 2]); 18] = [
         [([20.0, -20.0], [0.0, 100.0]), ([150.0, -150.0], NONE)],
     ),
     (
+        "SM_Platform_8x8_R_Out",
+        [([80.0, -80.0], [0.0, 100.0]), ([400.0, -400.0], NONE)],
+    ),
+    (
+        "SM_Platform_8x8_R_In",
+        [([400.0, -400.0], [0.0, 100.0]), ([760.0, -760.0], NONE)],
+    ),
+    (
         "SM_Platform_2x2_H",
         [([100.0, -100.0], NONE), ([100.0, -190.0], [0.0, 100.0])],
     ),
@@ -79,7 +87,7 @@ const BLOCKS: [(&str, [Heights; 2]); 18] = [
     ),
     (
         "SM_Cylinder_4x4_C",
-        [([0.0, 0.0], [0.0, 25.0]), ([0.0, -185.0], [0.0, 125.0])],
+        [([100.0, 0.0], [0.0, 67.9]), ([0.0, -185.0], [0.0, 125.0])],
     ),
     (
         "SM_Cylinder_4x4_D",

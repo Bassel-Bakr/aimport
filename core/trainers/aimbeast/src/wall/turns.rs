@@ -7,7 +7,8 @@ mod tests;
 use crate::AIMBEAST;
 use crate::common::profiles::PROFILES;
 
-use crate::wall::search::{Gait, Keeping, Settings, Target};
+use crate::common::trials::Trial;
+use crate::wall::search::{Gait, Keeping, Settings, Target, Way};
 use crate::wall::write::Turns;
 use contracts::Effort;
 use contracts::scenario::profiles::{Bot, Half, Pattern, Start, WallTurn};
@@ -105,8 +106,10 @@ impl NewTurns {
         let target = has_target.then(|| Target {
             walkers,
             judges: judged.map_or(Vec::new(), |room| Judge::all(name, bot, patterns, room)),
+            trial: None,
             main,
             gaits: gaits.collect(),
+            touch: range,
             sides,
             ends: ends.to_vec(),
             keeping: None,
@@ -121,6 +124,18 @@ impl NewTurns {
             begins_opposite,
             target,
         }
+    }
+
+    /// Lets the bot be played by the rules of the game while its settings are chosen, if they are.
+    pub fn try_with(&mut self, trial: impl FnOnce() -> Option<Trial<Way, Vec<Vec<f64>>>>) {
+        if let Some(target) = &mut self.target {
+            target.trial = trial();
+        }
+    }
+
+    /// Tells whether something better than the formula is searched for.
+    pub fn is_searched(&self) -> bool {
+        self.target.is_some()
     }
 
     /// Lets the bot keep a distance to the player while it is judged.
@@ -141,19 +156,28 @@ impl NewTurns {
 
     /// Returns how the bot turns around.
     pub fn settle(&self) -> Turns {
-        let usual = Settings {
-            strength: 1.0,
-            speed: 1.0,
-            ranges: [self.range, 0.0],
-            sideways: [None; PROFILES.len()],
-        };
-        let settings = self.target.as_ref().map_or(usual, Target::find);
+        let usual = self.usual();
+        let settings = self.target.as_ref().map(Target::find);
+        Turns {
+            settings: settings.unwrap_or(usual.settings),
+            ..usual
+        }
+    }
+
+    /// Returns how it turns around if nothing better is searched for.
+    pub fn usual(&self) -> Turns {
         Turns {
             walls: self.walls,
             is_thrown: self.is_thrown,
             is_pushed: self.is_pushed,
+            touches: false,
             begins_opposite: self.begins_opposite.clone(),
-            settings,
+            settings: Settings {
+                strength: 1.0,
+                speed: 1.0,
+                ranges: [self.range, 0.0],
+                sideways: [None; PROFILES.len()],
+            },
         }
     }
 }

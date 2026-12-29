@@ -12,6 +12,7 @@ use crate::common::events::write::NewEvent;
 use crate::reaction::hits::Shots;
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{Bot, Change, Pattern, Range, Reaction, Swing, weighted_mean};
+use geometry::maths::Maths;
 
 /// Name of what starts an event at each hit.
 pub(crate) const ON_HIT: &str = "ON HIT";
@@ -115,7 +116,7 @@ fn hit_chance(reaction: Reaction, swing: Swing, shots: Shots) -> f64 {
     };
     let happens = part_that_happens(reaction, swing, time);
     let shot = reaction.chance * happens * shots.interval / time;
-    1.0 - (1.0 - shot).powf(shots.hits.recip())
+    1.0 - (1.0 - shot).power(shots.hits.recip())
 }
 
 /// Returns the part of the reactions of a bot that still happen after their delay, if this is
@@ -127,7 +128,7 @@ fn part_that_happens(reaction: Reaction, swing: Swing, time: f64) -> f64 {
         let delay =
             min + (max - min) * (f64::from(step) + 0.5) / f64::from(AIMBEAST.reaction_write.delays);
         let others = (delay / time + AIMBEAST.reaction_write.rounding).floor();
-        (1.0 - delay / usual).max(0.0) * (1.0 - reaction.chance).powf(others)
+        (1.0 - delay / usual).max(0.0) * (1.0 - reaction.chance).power(others)
     });
     parts.sum::<f64>() / f64::from(AIMBEAST.reaction_write.delays)
 }

@@ -13,6 +13,7 @@ use crate::spawn::corners::cut_corners;
 use crate::spawn::hole::{Hole, body, box_solid};
 use contracts::scenario::map::{Effect, Map, Spawn};
 use contracts::scenario::profiles::{Player, Range};
+use geometry::maths::Maths;
 use geometry::solid::{Solid, Surface};
 use geometry::space::Point;
 use physics::obstacles::Obstacles;
@@ -164,7 +165,7 @@ impl Place {
     fn is_aside(&self, spawns: &[Spawn]) -> bool {
         spawns.iter().all(|spawn| {
             let step = self.spawn.position - spawn.position;
-            step.x.hypot(step.y) > 2.0 * AIMBEAST.common_room.gap
+            step.x.hypotenuse(step.y) > 2.0 * AIMBEAST.common_room.gap
         })
     }
 
@@ -230,7 +231,7 @@ fn beside(point: Point, heights: Range, obstacles: &Obstacles) -> Point {
 fn is_caught(fate: &Fate, map: &Map) -> bool {
     let mut effects = fate.touched.keys().map(|index| map.zones[*index].effect);
     effects.any(|effect| match effect {
-        Effect::Throw(_) | Effect::Launch(_) => true,
+        Effect::Throw(_) | Effect::Launch(_) | Effect::Pad(_) | Effect::Gate(_) => true,
         Effect::Move(passage) => passage.delay == 0.0,
         Effect::Hurt(harm) => harm.damage.is_infinite() && !harm.spares_player,
     })

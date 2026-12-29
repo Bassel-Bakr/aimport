@@ -180,15 +180,18 @@ fn magazine(profile: &Profile, rounds: f64) -> Magazine {
     }
 }
 
-/// Reads how long it takes to reload. Older weapons always take the shortest time.
-fn reload_time(profile: &Profile) -> Range {
-    let is_range = profile.number("GameVersion") >= AIMBEAST.weapon_read.reload_range;
-    let max = if is_range {
+/// Reads how long it takes to reload.
+pub(crate) fn reload_time(profile: &Profile) -> Range {
+    profile.range("ReloadTime", longest_reload(profile))
+}
+
+/// Returns the setting with the longest time to reload. Older weapons always take the shortest one.
+pub(crate) fn longest_reload(profile: &Profile) -> &'static str {
+    if profile.number("GameVersion") >= AIMBEAST.weapon_read.reload_range {
         "ReloadTimeMax"
     } else {
         "ReloadTime"
-    };
-    profile.range("ReloadTime", max)
+    }
 }
 
 /// Reads the recoil.

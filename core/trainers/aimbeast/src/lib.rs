@@ -54,8 +54,10 @@ pub fn load() {
     distance::search::load();
     file::presets::load();
     flight::wings::load();
+    map::grounds::load();
     play::legs::load();
     play::bursts::load();
+    play::gaits::load();
     reaction::tuning::load();
     read::load();
 }
@@ -185,7 +187,13 @@ impl Trainer for Aimbeast {
         Box::pin(async move {
             let file = parse(file, &SCENARIO)?;
             let (scenario, _) = read::read(&file, name, find_file, Purpose::Play)?;
-            Ok(play::play(&scenario, find_file, show).await)
+            let customs = read::settled(&file, |settings| {
+                (
+                    play::customs::customs(&file, settings),
+                    play::gates::rule(settings),
+                )
+            });
+            Ok(play::play(&scenario, customs, find_file, show).await)
         })
     }
 

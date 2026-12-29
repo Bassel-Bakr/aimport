@@ -22,7 +22,7 @@ const OTHER_JUMPS: &str =
     "the speed and the times of its jumps are chosen so that it moves like with those pushes";
 
 /// What the pushes of all bots mean for one that is kept.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct Effect {
     /// Records for what its jetpack does instead.
     pub records: Vec<NamedValue>,

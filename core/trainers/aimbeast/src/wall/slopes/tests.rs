@@ -4,6 +4,7 @@ use super::*;
 use contracts::scenario::Sourced;
 use contracts::scenario::map::SpawnGroup;
 use contracts::scenario::profiles::{First, Flight, Pattern};
+use geometry::maths::Maths;
 use geometry::space::Rotation;
 use physics::heights::pushed::samples::sphere;
 
@@ -12,7 +13,7 @@ const FRAME: f64 = 1.0 / 144.0;
 
 /// Returns a bot that flies to its right and up with 1800 cm/s, so many degrees above the level.
 fn climber(angle: f64, acceleration: f64) -> Bot {
-    let [rise, level] = [angle.to_radians().sin(), angle.to_radians().cos()];
+    let [rise, level] = [angle.to_radians().sine(), angle.to_radians().cosine()];
     let start = |half| {
         Some(Start {
             half,
@@ -43,7 +44,7 @@ fn climber(angle: f64, acceleration: f64) -> Bot {
 
 /// Returns a map with a small invisible wall across the slope at each end, 18 m from the bot.
 fn small_walls(angle: f64) -> Map {
-    let [rise, level] = [angle.to_radians().sin(), angle.to_radians().cos()];
+    let [rise, level] = [angle.to_radians().sine(), angle.to_radians().cosine()];
     let wall = |side: f64| Solid {
         shape: Shape::Box,
         position: Point::new(0.0, level, rise) * (1800.0 * side),

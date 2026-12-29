@@ -7,6 +7,7 @@ use crate::AIMBEAST;
 use crate::common::profiles::avoids_repeating;
 use crate::file::files::Profile;
 use contracts::scenario::profiles::{Draws, Range, Swing};
+use geometry::maths::Maths;
 
 /// One way of a bot: to the sides, or ahead and back.
 #[derive(Debug, Clone, Copy)]
@@ -109,7 +110,7 @@ pub(crate) fn changed(way: Range, stay: Range) -> f64 {
         } else {
             let left = (stay.max - time).max(0.0);
             let later = if spread > 0.0 {
-                (spread.powi(3) - left.powi(3)) / (6.0 * mean * spread)
+                (spread.whole_power(3) - left.whole_power(3)) / (6.0 * mean * spread)
             } else {
                 0.0
             };
@@ -130,7 +131,7 @@ fn still_there(time: f64, stay: Range) -> f64 {
     if time <= stay.min {
         1.0 - time / stay.mean()
     } else if time < stay.max {
-        (stay.max - time).powi(2) / ((stay.max - stay.min) * (stay.max + stay.min))
+        (stay.max - time).whole_power(2) / ((stay.max - stay.min) * (stay.max + stay.min))
     } else {
         0.0
     }
@@ -140,7 +141,7 @@ fn still_there(time: f64, stay: Range) -> f64 {
 /// times, in either order, and then takes any of them if the bot must not rest.
 fn chances([there, back]: [f64; 2], tries: i32, is_forced: bool) -> [f64; 2] {
     let missed = (1.0 - there) * (1.0 - back);
-    let all_missed = missed.powi(tries);
+    let all_missed = missed.whole_power(tries);
     let rounds = if missed < 1.0 {
         (1.0 - all_missed) / (1.0 - missed)
     } else {

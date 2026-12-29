@@ -23,7 +23,7 @@ use contracts::scenario::profiles::{Bot, Movement, Push, Range};
 use contracts::scenario::{BotKind, Scenario};
 use contracts::trainer::Search;
 use geometry::space::Point;
-use physics::heights::pushed::{Lift, Pushed, Zone};
+use physics::heights::pushed::{Braked, Lift, Pushed, Zone};
 use physics::obstacles::Obstacles;
 use physics::pushing::Pushers;
 use physics::walls::Room as Surroundings;
@@ -44,6 +44,8 @@ const NO_FLIGHT_PUSHES: &str =
 pub(crate) struct Pushes<'a> {
     /// The scenario.
     scenario: &'a Scenario,
+    /// The scenario before the rules of its game were replaced that this one does not have.
+    source: &'a Scenario,
     /// How long a search for better settings of a jetpack may take.
     effort: Effort,
     /// Returns how much of its time a bot is in the air.
@@ -52,20 +54,25 @@ pub(crate) struct Pushes<'a> {
     kinds: &'a [BotKind],
     /// The map, if it is known.
     map: Option<&'a Map>,
-    /// What stops characters in the map. It is left empty if no bot pushes others, turns around at walls or
+    /// What stops characters in the map. It is left empty if no bot pushes others, keeps a distance, turns around at walls or
     /// is thrown back by them.
     obstacles: Obstacles,
 }
 
 impl<'a> Pushes<'a> {
-    /// Takes the bots and the map of a scenario, and how much of its time each bot is in the air.
-    pub fn new(scenario: &'a Scenario, effort: Effort, time_in_air: fn(&Bot) -> f64) -> Self {
+    /// Takes the bots and the map of a scenario, the same scenario with all rules of its own game, and how much of its time each bot is in the air.
+    pub fn new(
+        [scenario, source]: [&'a Scenario; 2],
+        effort: Effort,
+        time_in_air: fn(&Bot) -> f64,
+    ) -> Self {
         let kinds = &scenario.bots.value.kinds;
         let map = scenario.geometry.as_ref().map(|map| &map.value);
-        let turns = |kind: &BotKind| {
+        let is_judged = |kind: &BotKind| {
             let bot = kind.profile.as_ref();
             let mut patterns = bot.iter().flat_map(|bot| &bot.value.patterns);
-            patterns.any(|pattern| pattern.value.walls.is_some())
+            patterns
+                .any(|pattern| pattern.value.walls.is_some() || pattern.value.distance.is_some())
         };
         let flies = |kind: &BotKind| {
             let bot = kind.profile.as_ref();
@@ -73,7 +80,7 @@ impl<'a> Pushes<'a> {
         };
         let bounces = |kind: &BotKind| movement(kind).is_some_and(|movement| movement.bounces);
         let is_needed = |kind: &BotKind| {
-            turns(kind) || flies(kind) || bounces(kind) || !pushes(kind).is_empty()
+            is_judged(kind) || flies(kind) || bounces(kind) || !pushes(kind).is_empty()
         };
         let is_needed = kinds.iter().any(is_needed);
         let has_zones = |map: &Map| !map.zones.is_empty();
@@ -81,6 +88,7 @@ impl<'a> Pushes<'a> {
         let obstacles = obstacles.map(Obstacles::of);
         Self {
             scenario,
+            source,
             effort,
             time_in_air,
             kinds,
@@ -202,6 +210,7 @@ impl<'a> Pushes<'a> {
             room: fall.room,
             start: self.place(target)?.z - room.ground?,
             zones,
+            braked: self.braked(target),
         };
         let keeps_fall =
             leaves_floor(bot, lift) || knockback::is_moved(bot, self.scenario, self.time_in_air);
@@ -276,6 +285,22 @@ impl<'a> Pushes<'a> {
     pub fn fate(&self, kind: &BotKind) -> Option<Fate> {
         let bot = &kind.profile.as_ref()?.value;
         Fate::of_bot(&kind.name, bot, self.map?, &self.obstacles)
+    }
+
+    /// Returns how a bot moves in its own game, if something brakes it there once its whole speed is too high (docs/porting-followup.md, C-103).
+    fn braked(&self, bot: &BotKind) -> Option<Braked<'_>> {
+        let mut kinds = self.source.bots.value.kinds.iter();
+        let bot = &kinds
+            .find(|kind| kind.name == bot.name)?
+            .profile
+            .as_ref()?
+            .value;
+        let movement = &bot.character.movement;
+        Some(Braked {
+            drag: movement.drag?,
+            movement,
+            lift: used_lift(bot)?.0,
+        })
     }
 
     /// Returns the middle of the first area in which a bot appears.

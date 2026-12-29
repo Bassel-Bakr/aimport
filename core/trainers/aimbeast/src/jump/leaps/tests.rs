@@ -10,6 +10,7 @@ fn jumps_in_the_air_do_nothing() {
     let jumps = AirJumps {
         count: 1,
         speed: 500.0,
+        turn: 0.0,
     };
     for (in_air, pause, air_jumps, expected) in [
         (true, 1.0, None, 1000.0),

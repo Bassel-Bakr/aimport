@@ -5,7 +5,10 @@ use crate::body::write::capsule_height;
 use crate::common::bodies::HUMAN_HEAD;
 use crate::common::engine::pull;
 use crate::file::files::Profile;
-use contracts::scenario::profiles::{Character, Directions, Head, Hitbox, Movement, Shape};
+use contracts::scenario::profiles::{
+    Character, CrouchKey, Directions, Head, Hitbox, Movement, Range, Rules, Shape,
+};
+use simulation::zones::gait::Build;
 
 /// Reads the player's body. All players have the same size.
 pub(crate) fn character(name: &str, profile: &Profile) -> Character {
@@ -36,6 +39,8 @@ pub(crate) fn character(name: &str, profile: &Profile) -> Character {
             air_friction: 0.0,
             keeps_direction: false,
             gravity: profile.number("GravityScale") * pull(),
+            can_jump: true,
+            tick: None,
             jump_speed: profile.range("JumpVelocity", "JumpVelocity"),
             air_jumps: None,
             keeps_jumping: false,
@@ -43,10 +48,17 @@ pub(crate) fn character(name: &str, profile: &Profile) -> Character {
             fall_speed: None,
             drag: None,
             step_height: profile.number("MaxStepHeight"),
-            steepest_slope: profile.number("MaxWalkableAngle"),
+            steepest_slope: profile
+                .number("MaxWalkableAngle")
+                .min(AIMBEAST.common_bodies.steepest),
             bounces: false,
+            rebound: None,
             flight: None,
             jetpack: None,
+            rules: Rules::default(),
+            stumble: None,
+            pace: 0.0,
+            crouch: CrouchKey::default(),
         },
     }
 }
@@ -110,6 +122,80 @@ pub(crate) fn hitbox(profile: &Profile, caveats: &mut Vec<&'static str>) -> Hitb
     }
 }
 
+/// Reads how large the body of a bot is, as parts of its hitbox.
+pub(crate) fn build(profile: &Profile, hitbox: &Hitbox) -> Build {
+    let numbers = &AIMBEAST.body_write;
+    let kind = profile.text("BotType").to_ascii_uppercase();
+    let read = |name: &str, step: f64| {
+        let [min, max] = ["Min", "Max"].map(|end| step * profile.number(&format!("{name}{end}")));
+        Range::new(min, max)
+    };
+    let none = Range::new(0.0, 0.0);
+    let is_restless = matches!(kind.as_str(), "SPHERE" | "BOX" | "HUMAN");
+    let (switch, wide, long, round) = match kind.as_str() {
+        "SPHERE" => (
+            "SphereRandomRadius?",
+            read("SphereRadius", numbers.body_radius),
+            none,
+            2.0,
+        ),
+        "BOX" => {
+            let long = read("BoxHeight", 2.0 * numbers.body_radius);
+            (
+                "BoxRandomDimensions?",
+                read("BoxWidth", numbers.body_radius),
+                long,
+                0.0,
+            )
+        }
+        "HUMAN" => {
+            let bodies = &AIMBEAST.common_bodies;
+            let wide = read("HumanBodyScale", bodies.human_radius);
+            (
+                "HumanRandomDimensions?",
+                wide,
+                none,
+                bodies.human_height / bodies.human_radius,
+            )
+        }
+        _ => {
+            let long = match hitbox.shape {
+                Shape::Sphere => none,
+                _ => read("CapsuleHeight", numbers.capsule_length),
+            };
+            (
+                "CapsuleRandomDimensions?",
+                read("CapsuleRadius", numbers.capsule_radius),
+                long,
+                2.0,
+            )
+        }
+    };
+    let part = |range: Range, whole: f64| Range::new(range.min / whole, range.max / whole);
+    let has_size = hitbox.radius > 0.0 && hitbox.height > 0.0;
+    let round = if has_size {
+        round * hitbox.radius / hitbox.height
+    } else {
+        0.0
+    };
+    let is_random = profile.flag(switch) && has_size;
+    let is_box = kind == "BOX" && has_size;
+    let [wide, long] = if is_random || is_box {
+        [part(wide, hitbox.radius), part(long, hitbox.height)]
+    } else {
+        [1.0, 1.0 - round].map(|part| Range::new(part, part))
+    };
+    Build {
+        wide,
+        across: is_box.then(|| part(read("BoxLength", numbers.body_radius), hitbox.radius)),
+        long,
+        round,
+        is_random,
+        is_restless,
+        bends: !is_restless && round < 1.0,
+    }
+}
+
 /// Reads a capsule, which is a ball if it has no straight part.
 fn capsule(
     profile: &Profile,
@@ -130,16 +216,39 @@ fn capsule(
     } else {
         (Shape::Cylinder, full)
     };
-    let gap = profile.signed("CapsuleHeadVerticalOffset") * AIMBEAST.body_write.head_step * width;
+    let [top, gap] = head_foot(profile, size);
     Hitbox {
         shape,
         radius,
         height,
         head: (!profile.flag("CapsuleHideHead?")).then_some(Head {
             radius: head_radius,
-            offset: gap + (full - height) / 2.0 + head_radius,
+            offset: gap + (top - height / 2.0) + head_radius,
         }),
         only_headshots: false,
+    }
+}
+
+/// Returns how far the top of a capsule is above its middle, and the lowest point of its head above that, even if nobody sees the head.
+fn head_foot(profile: &Profile, size: impl Fn(&str) -> f64) -> [f64; 2] {
+    let width = size("CapsuleRadius");
+    let radius = AIMBEAST.body_write.capsule_radius * width;
+    let gap = profile.signed("CapsuleHeadVerticalOffset") * AIMBEAST.body_write.head_step * width;
+    [capsule_height(radius, size("CapsuleHeight")) / 2.0, gap]
+}
+
+/// Returns how far above its middle the shots of a bot begin (AB_M_BOT `Get Shooting Start Point` 197 to 443): the top of a capsule, and
+/// how far the lowest point of its head is above that, because the head is placed by this point. The place of the weapon in the hands of a
+/// human is only in the model, so it is not known.
+pub(crate) fn muzzle(profile: &Profile) -> Option<[f64; 2]> {
+    match profile.text("BotType").to_ascii_uppercase().as_str() {
+        "SPHERE" | "BOX" => Some([0.0; 2]),
+        "HUMAN" => None,
+        _ => Some(head_foot(profile, |name| {
+            let [min, max] = ["Min", "Max"].map(|end| format!("{name}{end}"));
+            let range = profile.switched_range("CapsuleRandomDimensions?", &min, &max);
+            range.mean()
+        })),
     }
 }
 
@@ -178,13 +287,15 @@ fn fall_speed(profile: &Profile, gravity: f64) -> Option<f64> {
 /// Reads what moves or stops a bot. Some bots walk like the player. Those whose target stays
 /// above the ground float, but their body below it moves as well as on the ground. Any other one
 /// only takes new directions in the air if its file says so (docs/porting-followup.md, C-012). The
-/// gravity of the scenario is a factor.
+/// gravity of the scenario is only a factor for one that walks like the player (`Load Bot Config` in `AB_M_BOT`).
 pub(crate) fn physics(
     profile: &Profile,
     player: &Movement,
     gravity: f64,
     stays_up: bool,
 ) -> Movement {
+    let copies_player = profile.flag("UseCharMovSettings?");
+    let gravity = if copies_player { gravity } else { 1.0 };
     let own = Movement {
         speed: profile.number("MovementSpeed"),
         directions: Directions::default(),
@@ -205,6 +316,8 @@ pub(crate) fn physics(
         } else {
             profile.number("GravityScale") * pull() * gravity
         },
+        can_jump: true,
+        tick: None,
         jump_speed: profile.range("JumpVelocity", "JumpVelocity"),
         air_jumps: None,
         keeps_jumping: false,
@@ -212,12 +325,19 @@ pub(crate) fn physics(
         fall_speed: fall_speed(profile, gravity),
         drag: None,
         step_height: profile.number("MaxStepHeight"),
-        steepest_slope: profile.number("MaxWalkableFloorAngle"),
+        steepest_slope: profile
+            .number("MaxWalkableFloorAngle")
+            .min(AIMBEAST.common_bodies.steepest),
         bounces: false,
+        rebound: None,
         flight: None,
         jetpack: None,
+        rules: Rules::default(),
+        stumble: None,
+        pace: 0.0,
+        crouch: CrouchKey::default(),
     };
-    if !profile.flag("UseCharMovSettings?") {
+    if !copies_player {
         return own;
     }
     Movement {

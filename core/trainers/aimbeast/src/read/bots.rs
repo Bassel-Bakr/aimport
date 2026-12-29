@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use crate::body::read::{decay_caveat, hitbox, physics, regeneration};
 
 use crate::dash;
-use crate::file::files::{Files, Losses, Purpose};
+use crate::file::files::{Files, Losses, Profile, Purpose};
 use crate::file::presets::BOT_RECORDS;
 use crate::file::schema::BOT;
 use crate::flight::level;
@@ -151,6 +151,24 @@ pub(crate) fn read_all(entries: &[Entry], rules: &Rules, files: &mut Files) -> R
     all
 }
 
+/// Reads how the body of a bot moves in a scenario that is played, which is the same if only its target flies (`AB_M_BOT` 15639 to 16080). The game takes its speed and its control
+/// in the air as they are, also below 0.
+fn played(profile: &Profile, rules: &Rules) -> Movement {
+    let movement = physics(profile, &rules.player, rules.gravity, false);
+    let own = |key: &str| (!profile.flag("UseCharMovSettings?")).then(|| profile.signed(key));
+    let [speed, crouch_speed] =
+        [movement.speed, movement.crouch_speed].map(|speed| own("MovementSpeed").unwrap_or(speed));
+    let acceleration = own("MovementAcceleration").unwrap_or(movement.acceleration);
+    Movement {
+        speed,
+        crouch_speed,
+        acceleration,
+        air_control: profile.signed("AirControl"),
+        fall_speed: None,
+        ..movement
+    }
+}
+
 /// Reads a bot.
 fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
     let profile = files.load(&BOT, &BOT_RECORDS, name);
@@ -167,6 +185,9 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
     }
     if files.purpose != Purpose::Play {
         caveats.extend(level::share(&profile, &moves.patterns, &mut movement));
+    }
+    if files.purpose == Purpose::Play {
+        movement = played(&profile, rules);
     }
     let factors = SCORE_MULTIPLIERS.map(|key| profile.number(key));
     let health = profile.number("Health");
@@ -204,6 +225,7 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
         team: None,
         blocks: profile.flag("EnableBotCollisions?"),
         respawn_delay: rules.delay,
+        hidden: 0.0,
         group: None,
         free_radius: rules.room.radius(radius),
         free_box: rules.room.sides(radius),

@@ -3,10 +3,11 @@
 use crate::common::meshes::parts;
 use crate::common::pads::TrackPad;
 use crate::common::places::{find_tag, kind, placement};
+use crate::common::portals::PORTAL;
 use crate::editing::marks::{Copied, Host, Marks};
 use crate::file::format::{FString, Record, Tag, TagValue, Value};
 use crate::spawn::write::marker;
-use crate::zone::things::{PAD, PAD_FIELDS, PADS, PORTAL, PORTAL_FIELDS, PORTALS};
+use crate::zone::things::{PAD, PAD_FIELDS, PADS, PORTAL_FIELDS, PORTALS};
 use crate::zone::write::Things;
 use contracts::draft::{Item, Kind, Model};
 use contracts::scenario::map::Spawn;

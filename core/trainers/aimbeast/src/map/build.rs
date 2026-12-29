@@ -34,7 +34,7 @@ pub(crate) fn build(solid: &Solid) -> Vec<Block> {
         Shape::Cone => (0..4).map(|turn| quarter_cone(solid, turn)).collect(),
         Shape::Quarter => vec![turned(solid, QUARTER)],
         Shape::Cove => vec![turned(solid, COVE)],
-        Shape::Convex(_) => {
+        Shape::Convex(_) | Shape::Bowl(_) => {
             let bodies = solid.bodies().into_iter();
             bodies.flat_map(|corners| tiled(&hull(&corners))).collect()
         }

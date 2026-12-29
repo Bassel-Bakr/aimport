@@ -14,10 +14,25 @@ pub(crate) fn hops(profile: &Profile, bot: &Profile) -> Option<Hops> {
         air_pause,
         chance: profile.number("JumpChance"),
         speed: bot.number("JumpVelocity"),
-        most: (profile.number("JumpMaxCount") as u32).max(1),
+        most: profile.number("JumpMaxCount") as u32,
         room: room(bot),
         restarts: restarts(profile),
     })
+}
+
+/// Returns the same for a recorded movement, which always has these times and one jump (`LoadMovementProfile` in `AB_M_BOT`).
+pub(crate) fn recorded(profile: &Profile, bot: &Profile) -> Hops {
+    let time = AIMBEAST.play_gaits.recorded_timer;
+    let pause = Range::new(time, time);
+    Hops {
+        pause,
+        air_pause: pause,
+        chance: profile.number("JumpChance"),
+        speed: bot.number("JumpVelocity"),
+        most: 1,
+        room: room(bot),
+        restarts: restarts(profile),
+    }
 }
 
 /// Returns the times between two tries to jump from the ground and in the air. A time of 0 never ends.

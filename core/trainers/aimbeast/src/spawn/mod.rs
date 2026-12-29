@@ -6,10 +6,13 @@ pub(crate) mod crowds;
 pub(crate) mod heights;
 pub(crate) mod hole;
 pub(crate) mod lives;
+pub(crate) mod notes;
+pub(crate) mod once;
 pub(crate) mod player;
 pub(crate) mod points;
 pub(crate) mod read;
 #[cfg(test)]
 pub(crate) mod samples;
+pub(crate) mod sides;
 pub(crate) mod waves;
 pub(crate) mod write;

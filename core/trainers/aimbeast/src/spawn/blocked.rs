@@ -51,32 +51,23 @@ pub(crate) struct Body {
 }
 
 impl Body {
+    /// Returns where the middle of the capsule is at a spawn point.
+    pub fn middle(&self, point: Point, obstacles: &Obstacles) -> Point {
+        let height = self
+            .rise
+            .map_or(point.z, |rise| ground(point, obstacles) + rise);
+        Point::new(point.x, point.y, height)
+    }
+
     /// Returns how far the bot moves from a spawn point to appear there, or nothing if it does not. The
     /// engine first tries to move it up or down, then sideways, and then both.
     pub fn step(&self, point: Point, obstacles: &Obstacles) -> Option<Point> {
-        let mut middle = point;
-        if let Some(rise) = self.rise {
-            middle.z = ground(point, obstacles) + rise;
-        }
-        let ways_out = |step: Point| {
-            obstacles.ways_out(&Capsule {
-                middle: middle + step,
-                radius: self.radius,
-                half: self.half,
-            })
-        };
+        let capsule = Capsule::upright(self.middle(point, obstacles), [self.radius, self.half]);
         let none = Point::default();
-        let ways = ways_out(none);
-        if ways.is_empty() {
-            return Some(none);
-        }
+        let free = obstacles.free_step(&capsule, (&[], &[]), false);
         if self.rule == Rule::Drop {
-            return None;
+            return free.filter(|step| *step == none);
         }
-        let all = ways.into_iter().fold(none, |sum, way| sum + way);
-        let upright = Point::new(0.0, 0.0, all.z);
-        let mut tries = [upright, all - upright, all].into_iter();
-        let free = tries.find(|step| ways_out(*step).is_empty());
         free.or((self.rule == Rule::Adjust).then_some(none))
     }
 }

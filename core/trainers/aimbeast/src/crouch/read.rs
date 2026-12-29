@@ -6,6 +6,7 @@ use crate::crouch::tries::Tries;
 use crate::crouch::write::{CHANGE, TIMES, straight};
 use crate::file::files::Profile;
 use contracts::scenario::profiles::{Crouching, Held, Hitbox, Lowering, Range};
+use simulation::zones::gait::Low;
 
 /// Takes such a pair of events out of a list, and returns how the bot changes its speed.
 pub(crate) fn read_turns(events: &mut Vec<Event>) -> Option<Crouching> {
@@ -30,11 +31,39 @@ pub(crate) fn read_turns(events: &mut Vec<Event>) -> Option<Crouching> {
         held: Held::InTurns {
             pause: Range::default(),
         },
+        held_in_air: None,
         speed,
+        own_speed: 0.0,
         acceleration: 1.0,
         height: 1.0,
         lowering: Lowering::default(),
     })
+}
+
+/// Returns the parts of its height and of its speed that a bot keeps while it crouches with a movement profile. The bot can have its own
+/// numbers instead of those of the profile.
+fn parts(profile: &Profile, bot: &Profile) -> [f64; 2] {
+    ["Height", "Speed"].map(|name| {
+        if bot.flag(&format!("OverrideCrouch{name}M?")) {
+            bot.number(&format!("OverrideCrouch{name}"))
+        } else {
+            profile.number(&format!("Crouch{name}Multiplier"))
+        }
+    })
+}
+
+/// Returns how a bot crouches in a scenario that is played, with its movement profile if that is no recording (`CrouchTL__UpdateFunc` in
+/// `AB_M_BOT`).
+pub(crate) fn low(profile: Option<&Profile>, bot: &Profile) -> Low {
+    let names = ["Height", "Speed"];
+    Low {
+        parts: profile.map(|it| names.map(|name| it.number(&format!("Crouch{name}Multiplier")))),
+        own: names.map(|name| {
+            let is_own = bot.flag(&format!("OverrideCrouch{name}M?"));
+            is_own.then(|| bot.number(&format!("OverrideCrouch{name}")))
+        }),
+        time: AIMBEAST.crouch_read.time,
+    }
 }
 
 /// Reads how a bot with this body crouches with a movement profile, if that changes it. The bot
@@ -50,19 +79,7 @@ pub(crate) fn read(profile: &Profile, bot: &Profile, hitbox: &Hitbox) -> Option<
     if !can_crouch || tries.timer <= 0.0 || tries.chance <= 0.0 {
         return None;
     }
-    let part = |switch, own, shared| {
-        let is_own = bot.flag(switch);
-        if is_own {
-            bot.number(own)
-        } else {
-            profile.number(shared)
-        }
-    };
-    let left = part(
-        "OverrideCrouchHeightM?",
-        "OverrideCrouchHeight",
-        "CrouchHeightMultiplier",
-    );
+    let [left, speed] = parts(profile, bot);
     let whole = if kind == "HUMAN" {
         hitbox.height
     } else {
@@ -72,11 +89,9 @@ pub(crate) fn read(profile: &Profile, bot: &Profile, hitbox: &Hitbox) -> Option<
     let crouching = Crouching {
         interval: Range::new(interval, interval),
         held: Held::ByChance(chance),
-        speed: part(
-            "OverrideCrouchSpeedM?",
-            "OverrideCrouchSpeed",
-            "CrouchSpeedMultiplier",
-        ),
+        held_in_air: None,
+        own_speed: 0.0,
+        speed,
         acceleration: 1.0,
         height: 1.0 - whole * (1.0 - left) / hitbox.height,
         lowering: Lowering {

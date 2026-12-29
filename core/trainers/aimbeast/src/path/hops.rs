@@ -54,7 +54,7 @@ pub(crate) fn hop(scenario: &Scenario, report: &mut Report) -> Option<Scenario> 
     let character = &mut bot.value.character;
     character.health = character.health.max(1.0);
     character.regeneration = -character.health / (hop - AIMBEAST.path_hops.early);
-    bot.value.respawn_delay = Default::default();
+    (bot.value.respawn_delay, bot.value.hidden) = Default::default();
     bot.value.patterns.clear();
     let target = format!("{} spawn points used in order", points.len());
     let kills = !character.invincible;

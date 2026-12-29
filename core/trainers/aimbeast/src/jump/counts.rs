@@ -10,13 +10,25 @@ use crate::jump::boosts;
 use crate::jump::tries::{Tries, tries};
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{Boost, Bot, Held, Jumps, Movement, Pattern, Range};
+use geometry::maths::Maths;
 use physics::falls::Fall;
 use physics::heights::dice::Dice;
+use physics::heights::memory::Memory;
+use simulation::SIMULATION;
+
+/// The jump keys that have been found so far.
+static KEYS: Memory<Vec<Option<Jumps>>> = Memory::new();
+
+/// The timers that have been found so far, and with which movement profiles their bots still jump less often.
+static TIMERS: Memory<(Vec<Option<Tries>>, Vec<bool>)> = Memory::new();
 
 /// How long a bot keeps each of its movement profiles, and which one comes next.
+#[derive(Debug)]
 pub(crate) struct Stays {
     /// How often it draws each one, and for how long it keeps it.
     list: Vec<(f64, Range)>,
+    /// How often it draws all of them together.
+    total: f64,
     /// Whether it takes them in their order.
     in_order: bool,
 }
@@ -28,8 +40,10 @@ impl Stays {
             let pattern = &pattern.value;
             (pattern.weight, pattern.time.unwrap_or(usual))
         });
+        let list = Vec::from_iter(list);
         Self {
-            list: list.collect(),
+            total: list.iter().map(|(weight, _)| weight).sum(),
+            list,
             in_order,
         }
     }
@@ -38,6 +52,7 @@ impl Stays {
     pub(crate) fn endless() -> Self {
         Self {
             list: vec![(1.0, Range::default())],
+            total: 1.0,
             in_order: true,
         }
     }
@@ -64,8 +79,7 @@ impl Stays {
 
     /// Draws a profile by how often each is used.
     fn draw(&self, dice: &mut Dice) -> usize {
-        let total: f64 = self.list.iter().map(|(weight, _)| weight).sum();
-        let mut left = dice.roll() * total;
+        let mut left = dice.roll() * self.total;
         let mut places = self.list.iter().map(|(weight, _)| {
             left -= weight;
             left
@@ -84,9 +98,14 @@ impl Stays {
     }
 }
 
-/// Returns how long a timer lasts. The engine sets none for a time of 0.
+/// Returns how long a timer lasts. The engine of both games sets none for a time of 0, and any other one ends in the next frame at the earliest, also if
+/// it is set at the end of the last one (docs/game-logic.md).
 fn endless(time: f64) -> f64 {
-    if time > 0.0 { time } else { f64::INFINITY }
+    if time > 0.0 {
+        time.max(SIMULATION.play.beat)
+    } else {
+        f64::INFINITY
+    }
 }
 
 /// A bot that jumps and falls.
@@ -236,6 +255,23 @@ fn play_timers(
     now
 }
 
+/// Tells whether a bot that a timer pushes up only jumps by itself at first. From some moment on, it always lands after its last
+/// try and before the next push then, so it jumps in the first half of a long time and never in the second one.
+pub(crate) fn only_at_start(
+    tries: &[Option<Tries>],
+    stays: &Stays,
+    (movement, push): (&Movement, Option<&Boost>),
+) -> bool {
+    let body = Body::new(movement, push).filter(|body| body.push.is_some());
+    let events = AIMBEAST.jump_counts.events.into_iter().max();
+    let Some((body, events)) = body.zip(events) else {
+        return false;
+    };
+    let mut last = None;
+    let time = play_timers(tries, stays, body, events, |_, now| last = Some(now));
+    last.is_some_and(|last| last < time / 2.0)
+}
+
 /// How a bot of the neutral scenario holds its jump key.
 struct Hand {
     /// Whether it holds the key.
@@ -280,7 +316,7 @@ impl Hand {
     }
 
     /// Passes over the decisions that do nothing, because the bot is in the air without a jump left until some time. The last ones
-    /// before that still come. With a fixed interval, this leaves the key like all decisions would.
+    /// before that still come. With a fixed interval, also one that is always shorter than a frame, this leaves the key like all decisions would.
     fn pass(&mut self, jumps: Option<Jumps>, until: f64, dice: &mut Dice) {
         let Some(Jumps {
             interval,
@@ -289,11 +325,12 @@ impl Hand {
         else {
             return;
         };
-        let passed = ((until - self.due) / interval.min).floor() - 1.0;
-        let is_fixed = interval.min > 0.0 && interval.min == interval.max;
+        let time = endless(interval.max);
+        let passed = ((until - self.due) / time).floor() - 1.0;
+        let is_fixed = interval.min > 0.0 && endless(interval.min) == time;
         if self.left == 0 && is_fixed && passed.is_finite() && passed >= 1.0 {
-            self.due += passed * interval.min;
-            self.is_locked &= dice.roll() < chance.powf(passed);
+            self.due += passed * time;
+            self.is_locked &= dice.roll() < chance.power(passed);
         }
     }
 
@@ -372,7 +409,7 @@ fn by_keys(keys: &[Option<Jumps>], stays: &Stays, mut body: Body, time: f64) -> 
 
 /// Tells whether two numbers of random jumps differ by no more than their standard deviation.
 fn is_by_chance(one: f64, other: f64) -> bool {
-    (one - other).powi(2) <= one + other
+    (one - other).whole_power(2) <= one + other
 }
 
 /// Changes the intervals after which a bot decides about its jump key until it jumps as often as in the game with each of its
@@ -380,6 +417,22 @@ fn is_by_chance(one: f64, other: f64) -> bool {
 /// goes on. The bot may keep its profiles for another time in the game than in the neutral scenario, so both come with their own ones, the
 /// game first. A profile with which it never jumps in the game leaves the key up.
 pub(crate) fn fit(
+    tries: &[Option<Tries>],
+    stays: [&Stays; 2],
+    (movement, push): (&Movement, Option<&Boost>),
+    keys: &mut [Option<Jumps>],
+) {
+    let key = format!("{tries:?} {stays:?} {movement:?} {push:?} {keys:?}");
+    let found = KEYS.get(key, || {
+        let mut keys = keys.to_vec();
+        find_keys(tries, stays, (movement, push), &mut keys);
+        keys
+    });
+    keys.clone_from_slice(&found);
+}
+
+/// Does the work of [`fit`] for a bot that has not come before.
+fn find_keys(
     tries: &[Option<Tries>],
     stays: [&Stays; 2],
     (movement, push): (&Movement, Option<&Boost>),
@@ -475,9 +528,9 @@ impl<'a> Timers<'a> {
         }));
         let is_plain = Way::new(bot) == Way::Tries && movement.jetpack.is_none();
         let rarer = if is_plain && boosts::jumped(bot).is_none() {
-            let events = AIMBEAST.jump_counts.events.into_iter();
-            let rarer = events.map(|events| fit_timers(&mut own, bot, events));
-            rarer.last().unwrap_or_default()
+            let rarer;
+            (own, rarer) = found_timers(own, bot);
+            rarer
         } else {
             vec![false; own.len()]
         };
@@ -501,6 +554,26 @@ impl<'a> Timers<'a> {
         let mut list = self.list.iter();
         list.find(|(name, _)| *name == pattern.name)?.1
     }
+}
+
+/// Returns the tries of a bot after [`fit_timers`] for all numbers of events, and with which movement profiles it still jumps less often. Lists of targets
+/// have the same bot again and again, so each one is only worked out once.
+fn found_timers(own: Vec<Option<Tries>>, bot: &Bot) -> (Vec<Option<Tries>>, Vec<bool>) {
+    let stays = Stays::new(&bot.patterns, bot.pattern_time, bot.patterns_in_order);
+    let keys = Vec::from_iter(bot.patterns.iter().map(|pattern| pattern.value.jumps));
+    let movement = &bot.character.movement;
+    if own.iter().all(Option::is_none) && keys.iter().all(Option::is_none) {
+        let rarer = vec![false; own.len()];
+        return (own, rarer);
+    }
+    TIMERS.get(format!("{own:?} {stays:?} {keys:?} {movement:?}"), || {
+        let mut own = own;
+        let events = AIMBEAST.jump_counts.events.into_iter();
+        let rarer = events
+            .map(|events| fit_timers(&mut own, bot, events))
+            .last();
+        (own, rarer.unwrap_or_default())
+    })
 }
 
 /// Changes the chances and the times of the tries of a bot until it jumps as often in so many events as in the neutral scenario with

@@ -9,6 +9,8 @@
 //! for a/(1 - p) at once and stands for a/p. The timer starts anew with each movement profile, and
 //! some bots change that quickly. So the new one is as short as it can be.
 
+pub(crate) mod always;
+pub(crate) mod player;
 pub(crate) mod read;
 #[cfg(test)]
 mod tests;

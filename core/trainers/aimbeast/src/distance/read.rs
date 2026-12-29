@@ -4,6 +4,7 @@ use crate::AIMBEAST;
 use crate::common::profiles::{PAUSES, avoids_repeating};
 use crate::file::files::Profile;
 use contracts::scenario::profiles::{Passage, Pattern, Range, Rests, Swing};
+use geometry::maths::Maths;
 
 /// Returns the distance that a bot keeps, which it only looks at together with
 /// the walls around it.
@@ -107,5 +108,5 @@ pub(crate) fn cross(
 /// Returns how fast a bot moves ahead or back. If it moves sideways at the same
 /// time, the factor is how far it moves ahead for each part of that.
 pub(crate) fn speed_ahead(speed: f64, factor: Option<f64>) -> f64 {
-    factor.map_or(speed, |factor| speed * factor / factor.hypot(1.0))
+    factor.map_or(speed, |factor| speed * factor / factor.hypotenuse(1.0))
 }

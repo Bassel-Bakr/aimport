@@ -25,6 +25,7 @@ use crate::wall::looking::{ENDS, SHARE, SIDES};
 use contracts::scenario::BotKind;
 use contracts::scenario::map::{Area, Map};
 use contracts::scenario::profiles::{Bot, Half, Start};
+use geometry::maths::Maths;
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::Point;
 
@@ -54,8 +55,8 @@ impl Slope {
         let flight = movement.flight?;
         let first = bot.patterns.first()?.value.first;
         let level = first.sideways.or(first.forward)?;
-        let speed = movement.speed.hypot(flight.up_speed);
-        let force = movement.acceleration.hypot(flight.up_acceleration);
+        let speed = movement.speed.hypotenuse(flight.up_speed);
+        let force = movement.acceleration.hypotenuse(flight.up_acceleration);
         let is_slope = bot.keeps_view
             && movement.speed > 0.0
             && flight.up_speed > 0.0

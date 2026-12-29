@@ -61,6 +61,7 @@ pub(crate) fn kind(name: &str, gravity: f64) -> BotKind {
         team: None,
         blocks: false,
         respawn_delay: Range::default(),
+        hidden: 0.0,
         group: None,
         free_radius: 0.0,
         free_box: None,

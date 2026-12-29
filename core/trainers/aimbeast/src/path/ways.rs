@@ -7,6 +7,7 @@ use crate::AIMBEAST;
 use crate::path::gates::direction;
 use crate::path::track::Track;
 use contracts::scenario::map::Path;
+use geometry::maths::Maths;
 use geometry::space::{Point, bends, off_line};
 
 /// Returns points along a closed path, all equally far apart and at most so far, from its first point on
@@ -45,8 +46,8 @@ pub(crate) fn blunt(mut points: Vec<Point>, spacing: f64) -> Vec<Point> {
         let way = |index: usize| direction(points[(index + 1) % count] - points[index % count]);
         let is_sharp = |index: usize| {
             let turn = way(index + count - 1).dot(way(index));
-            turn < AIMBEAST.path_ways.sharpest.to_radians().cos()
-                && turn > AIMBEAST.path_ways.reversal.to_radians().cos()
+            turn < AIMBEAST.path_ways.sharpest.to_radians().cosine()
+                && turn > AIMBEAST.path_ways.reversal.to_radians().cosine()
         };
         let kept = Vec::from_iter(
             (0..count)

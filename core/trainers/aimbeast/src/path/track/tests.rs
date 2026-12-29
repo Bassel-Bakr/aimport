@@ -3,6 +3,7 @@
 use super::*;
 use crate::path::samples::along;
 use crate::path::ways::{bent, even_points};
+use geometry::maths::Maths;
 
 /// Returns a track around a square with sides of this length.
 fn square(side: f64, speed: f64) -> Track {
@@ -58,7 +59,7 @@ fn two_gates_send_bots_back() {
 fn tuned_gates_keep_bots_on_curves() {
     let corners = Vec::from_iter((0..24).map(|index| {
         let angle = (f64::from(index) * 15.0).to_radians();
-        Point::new(0.0, 400.0 * angle.cos(), 400.0 * angle.sin())
+        Point::new(0.0, 400.0 * angle.cosine(), 400.0 * angle.sine())
     }));
     let mut track = along(corners, 55.0, 700.0);
     assert!(!track.holds(None));

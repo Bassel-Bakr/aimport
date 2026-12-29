@@ -50,6 +50,23 @@ pub(crate) fn placement(transform: &[Tag]) -> Placement {
     }
 }
 
+/// Returns the turn of a transform as the file has it, which is none if it is missing.
+pub(crate) fn turn(transform: &[Tag]) -> [f32; 4] {
+    match find_tag(transform, "Rotation") {
+        Some(TagValue::Quat(parts)) => *parts,
+        _ => [0.0, 0.0, 0.0, 1.0],
+    }
+}
+
+/// Returns the turns of the blocks in a list as the file has them, in the order of `blocks`.
+pub(crate) fn turns(profile: &Profile, name: &str) -> impl Iterator<Item = [f32; 4]> {
+    let transforms = match profile.value(&format!("{name}Transform")) {
+        Some(Value::Structs(transforms)) => transforms.elements.as_slice(),
+        _ => &[],
+    };
+    transforms.iter().map(|transform| turn(transform))
+}
+
 /// Builds a turn from a quaternion of any length.
 fn rotation(parts: [f64; 4]) -> Rotation {
     let length = parts.iter().map(|part| part * part).sum::<f64>().sqrt();

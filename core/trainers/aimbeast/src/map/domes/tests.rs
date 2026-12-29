@@ -3,6 +3,7 @@
 use super::*;
 use crate::map::write::blocks;
 use crate::spawn::hole::box_solid;
+use geometry::maths::Maths;
 use geometry::space::Rotation;
 
 /// Returns a dome on a place, with half of its width and its height.
@@ -138,7 +139,7 @@ fn plates_follow_the_dome() {
             let [old, new] = [Obstacles::new([&dome]), Obstacles::new(&plates)];
             let mut worst = [0.0_f64; 2];
             for step in 0..40 {
-                let (sin, cos) = (f64::from(step) * 0.7).sin_cos();
+                let (sin, cos) = (f64::from(step) * 0.7).sine_cosine();
                 let far = radius * f64::from(step) / 50.0;
                 let [old, new] = [&old, &new].map(|it| it.column(far * cos, far * sin));
                 let ends = |ranges: &[contracts::scenario::profiles::Range]| {

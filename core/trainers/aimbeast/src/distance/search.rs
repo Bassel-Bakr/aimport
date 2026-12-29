@@ -4,6 +4,7 @@
 mod tests;
 
 use crate::AIMBEAST;
+use crate::common::trials::Trial;
 use constants::Numbers;
 use contracts::Effort;
 use contracts::scenario::profiles::{Bot, Directions, Range, Swing};
@@ -11,7 +12,10 @@ use physics::distances::crossing::{Crossing, Sweep};
 use physics::distances::{Body, Course, Keeper, Tape, Yardstick};
 use physics::heights::memory::Memory;
 use physics::heights::search::{Genes, Size, search};
+use simulation::SIMULATION;
 use simulation::judge::Judge;
+use std::ops;
+use std::sync::{Mutex, PoisonError};
 use support::parallel::in_parallel;
 
 /// Number of numbers that are searched: both ends of the distance as shares of its size, the chance of a
@@ -50,7 +54,7 @@ impl Plan {
         let size = Size {
             people,
             generations,
-            patience: 0.0,
+            patience: f64::INFINITY,
             reachable: 0.0,
         };
         Some(Self {
@@ -58,6 +62,15 @@ impl Plan {
             runs: runs as u64,
         })
     }
+}
+
+/// Some long runs of a new bot.
+#[derive(Debug, Clone)]
+pub(crate) struct Far {
+    /// How it keeps its distance.
+    pub sweep: Sweep,
+    /// The numbers of the runs.
+    pub runs: ops::Range<u64>,
 }
 
 /// A bot that needs other settings to keep its distance. This is all that a search depends on.
@@ -73,6 +86,8 @@ pub(crate) struct Target {
     pub(crate) formula: Sweep,
     /// Plays it in its room, if that is known.
     pub(crate) judge: Option<Judge>,
+    /// Plays the new bot by the rules of the game, if that is possible. Returns how far from the player it is at fixed times.
+    pub(crate) trial: Option<Trial<Far, Vec<Vec<f32>>>>,
     /// How to search.
     pub plan: Plan,
 }
@@ -131,15 +146,19 @@ impl Target {
     /// Returns the best settings in the room of the bot, if those of the first search do not fit there: because walls
     /// keep it from an end of its distance, or because it drifts on in its jumps.
     fn in_room(&self, open: &[Sweep]) -> Option<Sweep> {
-        let judge = self.judge.as_ref()?;
-        let own = judge.distances()?;
+        let runs = self.judge.as_ref()?.distances()?;
+        let own = runs.concat();
         let reached = self.reached(&own);
         let yardstick = Yardstick::new(reached.unwrap_or(self.keeper.distance), &own)?;
-        let gap = |settings: &Sweep| {
-            let distances = judge.changed_distances(|bot| self.apply(bot), Some(*settings));
-            distances.map_or(f64::INFINITY, |distances| yardstick.gap(&distances))
+        let few = runs.chunks(SIMULATION.judge.first_long_runs as usize);
+        let spread = few.map(|few| yardstick.gap(&few.concat()));
+        let stage = Stage {
+            target: self,
+            yardstick: &yardstick,
+            spread: spread.fold(0.0, f64::max),
+            known: Mutex::default(),
         };
-        let now = gap(open.first()?);
+        let now = stage.gap(open.first()?);
         if now <= AIMBEAST.distance_search.fits {
             return None;
         }
@@ -152,8 +171,31 @@ impl Target {
         if let Some(reached) = reached {
             choices.extend(self.before_walls(open, reached)?);
         }
-        let best = sorted(choices, gap).first().copied()?;
-        (reached.is_some() || gap(&best) < AIMBEAST.distance_search.clearly * now).then_some(best)
+        let (best, gap) = stage.best(&distinct(choices))?;
+        (reached.is_some() || gap < AIMBEAST.distance_search.clearly * now).then_some(best)
+    }
+
+    /// Returns how far from the player the new bot is at fixed times of some long runs with some settings. Without a trial by the rules of the game, it moves
+    /// by simpler ones.
+    fn play(&self, sweep: Sweep, runs: ops::Range<u64>) -> Option<Vec<Vec<f32>>> {
+        match &self.trial {
+            Some(trial) => (trial.play)(Far { sweep, runs }),
+            None => {
+                let judge = self.judge.as_ref()?;
+                judge.changed_far(|bot| self.apply(bot), Some(sweep), runs)
+            }
+        }
+    }
+
+    /// Lets a bot move as fast as in Aimbeast, which has one speed for all directions.
+    fn apply(&self, bot: &mut Bot) {
+        let movement = &mut bot.character.movement;
+        movement.speed = self.speed;
+        movement.directions = Directions {
+            ahead_part: movement.directions.ahead_part,
+            back_part: movement.directions.back_part,
+            ..Directions::default()
+        };
     }
 
     /// Returns settings for a bot that only reaches a part of its distance: those of the first search and of one for that
@@ -183,17 +225,6 @@ impl Target {
         let farthest = places.fold(0.0, f64::max);
         let reached = Range::new(own.min.max(nearest), own.max.min(farthest));
         (reached != own && reached.min < reached.max).then_some(reached)
-    }
-
-    /// Lets a bot move as fast as in Aimbeast, which has one speed for all directions.
-    fn apply(&self, bot: &mut Bot) {
-        let movement = &mut bot.character.movement;
-        movement.speed = self.speed;
-        movement.directions = Directions {
-            ahead_part: movement.directions.ahead_part,
-            back_part: movement.directions.back_part,
-            ..Directions::default()
-        };
     }
 
     /// Returns the settings for some genes.
@@ -232,6 +263,86 @@ impl Target {
         course.play(&mut tape, &body, 1..course.groups(), rule);
         [first, course.gap(&tape)]
     }
+}
+
+/// What some settings have shown.
+struct Shown {
+    /// The settings.
+    sweep: Sweep,
+    /// Whether these are the first runs, and not the others.
+    is_first: bool,
+    /// How far from the player the bot is at fixed times, if it can be played.
+    distances: Option<Vec<f32>>,
+}
+
+/// Compares settings of a new bot in its room.
+struct Stage<'a> {
+    /// The bot.
+    target: &'a Target,
+    /// Compares the distances of a bot with those in the source.
+    yardstick: &'a Yardstick,
+    /// How far a few runs in the source are from all of them at most, as many as all settings get first.
+    spread: f64,
+    /// What the first runs and the others have shown so far.
+    known: Mutex<Vec<Shown>>,
+}
+
+impl Stage<'_> {
+    /// Returns the distances in the first runs with some settings, or in the others. Nothing is played twice.
+    fn play(&self, sweep: &Sweep, is_first: bool) -> Option<Vec<f32>> {
+        let known = || self.known.lock().unwrap_or_else(PoisonError::into_inner);
+        let is_it = |shown: &&Shown| shown.sweep == *sweep && shown.is_first == is_first;
+        let same = known().iter().find(is_it).map(|it| it.distances.clone());
+        same.unwrap_or_else(|| {
+            let ops::Range { start, end } = SIMULATION.judge.long_runs;
+            let middle = start + SIMULATION.judge.first_long_runs;
+            let runs = if is_first { start..middle } else { middle..end };
+            let found = self.target.play(*sweep, runs);
+            let found = found.map(|runs| runs.concat());
+            known().push(Shown {
+                sweep: *sweep,
+                is_first,
+                distances: found.clone(),
+            });
+            found
+        })
+    }
+
+    /// Returns how far some settings are from the source in all runs.
+    fn gap(&self, sweep: &Sweep) -> f64 {
+        let parts = in_parallel(&[true, false], |is_first| self.play(sweep, *is_first));
+        let runs: Option<Vec<_>> = parts.into_iter().collect();
+        runs.map_or(f64::INFINITY, |runs| self.yardstick.gap(&runs.concat()))
+    }
+
+    /// Returns the best settings with their gap. After a few runs, only the best two go on, and only one if the second is worse by more than chance.
+    fn best(&self, choices: &[Sweep]) -> Option<(Sweep, f64)> {
+        let first = |sweep: &Sweep| {
+            let found = self.play(sweep, true);
+            found.map_or(f64::INFINITY, |found| self.yardstick.gap(&found))
+        };
+        let gaps = in_parallel(choices, first);
+        let mut pairs: Vec<_> = choices.iter().zip(gaps).collect();
+        pairs.sort_by(|(_, one), (_, other)| one.total_cmp(other));
+        let least = pairs.first()?.1;
+        let left = pairs.iter().take(2);
+        let left = left.filter(|(_, gap)| *gap <= least + self.spread);
+        let left: Vec<_> = left.map(|(sweep, _)| **sweep).collect();
+        let gaps = in_parallel(&left, |sweep| self.gap(sweep));
+        let pairs = left.into_iter().zip(gaps);
+        pairs.min_by(|(_, one), (_, other)| one.total_cmp(other))
+    }
+}
+
+/// Leaves out settings that are the same as others before them.
+fn distinct(settings: Vec<Sweep>) -> Vec<Sweep> {
+    let mut all = Vec::with_capacity(settings.len());
+    for sweep in settings {
+        if !all.contains(&sweep) {
+            all.push(sweep);
+        }
+    }
+    all
 }
 
 /// Returns some settings in the order of their gaps, with the smallest first.

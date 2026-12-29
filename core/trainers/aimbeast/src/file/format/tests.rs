@@ -486,3 +486,21 @@ fn inflate_checks_the_whole_stream() {
         assert!(inflate(&stream[..end], 10).is_err(), "cut at {end}");
     }
 }
+
+/// A string is some text in any case, with and without its closing zero, and whatever its units are.
+#[test]
+fn strings_are_compared_in_any_case() {
+    let strings = [
+        FString::Known("Speed"),
+        FString::new("Speed"),
+        FString::Narrow(b"SPEED".to_vec()),
+        FString::Wide("speed\0".encode_utf16().collect()),
+    ];
+    for string in strings {
+        assert!(string.is("sPeed"), "{string:?}");
+        assert!(!string.is("Speeds") && !string.is(""), "{string:?}");
+    }
+    let odd = FString::Narrow(vec![0xe9, 0]);
+    assert!(odd.is("\u{e9}") && !odd.is("e"));
+    assert!(FString::new("").is(""));
+}

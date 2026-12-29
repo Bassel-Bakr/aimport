@@ -76,7 +76,11 @@ pub(crate) struct Started {
 
 /// Reads the events of a bot with a speed.
 pub(crate) fn started(bot: &Profile, speed: f64) -> Started {
-    let mut events = events::read::events(bot);
+    begun(events::read::events(bot), speed)
+}
+
+/// Tells how a bot with a speed starts by these events of it.
+fn begun(mut events: Vec<Event>, speed: f64) -> Started {
     let waits = waiting::read(&mut events);
     let can_hover = waits || speed == 0.0;
     let hovers = can_hover && waiting::read_flight(&mut events);
@@ -86,6 +90,14 @@ pub(crate) fn started(bot: &Profile, speed: f64) -> Started {
         turns: read_turns(&mut events),
         events,
     }
+}
+
+/// Returns the events of a bot that are not played one by one. A bot that is played does not wait for a hit: its events only set
+/// its speed to 0 and back, and it still jumps, flies and blinks meanwhile (AB_M_BOT 26898).
+fn unplayed(bot: &Profile) -> Vec<Event> {
+    let mut events = events::read::events(bot);
+    events.retain(|event| events::acts::act(event).is_none());
+    events
 }
 
 /// Reads the movement of a bot with this body, and adds its directions, its flight, its jumps and
@@ -108,10 +120,10 @@ pub(crate) fn read(
         waits,
         hovers,
         turns,
-    } = started(bot, movement.speed);
-    if files.purpose == Purpose::Play {
-        events.retain(|event| events::acts::act(event).is_none());
-    }
+    } = match files.purpose {
+        Purpose::Play => begun(unplayed(bot), movement.speed),
+        _ => started(bot, movement.speed),
+    };
     speeds::read(&mut events, movement, caveats);
     let (mut found, tries, in_game) = profiles(bot, hitbox, movement, files, caveats);
     for pattern in &mut found.patterns {
@@ -128,7 +140,7 @@ pub(crate) fn read(
     let jumps_itself = own_jumps.iter().any(Option::is_some);
     let bounces = jets
         .is_none()
-        .then(|| bounces::read(&mut events, movement, jumps_itself))
+        .then(|| bounces::read(&mut events, movement, push, jumps_itself))
         .flatten();
     found.waits = waits;
     found.hovers = hovers;
@@ -207,14 +219,14 @@ fn profiles(
         let name = bot.text(PROFILES[index][0]);
         pattern(&name, None, is_recorded, bot, hitbox, movement, files).0
     };
-    let beginning = if is_played && !is_recorded {
+    let beginning = if is_played {
         None
     } else {
         restarts::beginning(bot, &mut read)
     };
     let is_fresh = beginning.is_some();
     let is_random = bot.flag("SwapMovementProfiles?") && !bot.flag("CycleMovementProfiles?");
-    let (mut places, caveat) = if is_random && !is_fresh {
+    let (mut places, caveat) = if is_random && !is_fresh && !is_played {
         reachable(bot, count)
     } else {
         ((0..count.min(PROFILES.len())).collect(), None)

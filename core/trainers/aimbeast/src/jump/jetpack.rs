@@ -214,7 +214,11 @@ pub(crate) fn read_key(
     let jumps = uses(bot, caveats)?;
     caveats.extend(bot.losses(KEY_LOSSES));
     let count = AIMBEAST.jump_jetpack.always;
-    movement.air_jumps = Some(AirJumps { count, speed });
+    movement.air_jumps = Some(AirJumps {
+        count,
+        speed,
+        turn: 0.0,
+    });
     let chance = first_chance(jumps.held);
     take(events, |event| {
         let is_start = event.power_of(ON_SPAWN) == Some(speed) && event.chance == chance;

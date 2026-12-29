@@ -16,6 +16,7 @@ use contracts::report::Report;
 use contracts::scenario::map::{Area, Effect, Harm, Map, Passage, Spawn, SpawnGroup, Zone};
 use contracts::scenario::profiles::{Character, Movement};
 use contracts::scenario::{Scenario, Sourced};
+use geometry::maths::Maths;
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::{Point, Rotation};
 use physics::heights::pushed::samples::sphere;
@@ -340,7 +341,7 @@ fn wide_pads_throw_to_their_point() {
     for thrown in &fates[1].throws {
         let way = thrown.speed * (thrown.speed.z / 980.0);
         let miss = thrown.place + way - peak;
-        assert!(miss.x.hypot(miss.y) < 300.0, "{thrown:?} {miss:?}");
+        assert!(miss.x.hypotenuse(miss.y) < 300.0, "{thrown:?} {miss:?}");
     }
     let [before, after] = fates.each_ref().map(bounces);
     assert!((after / before - 1.0).abs() < 0.1, "{after} {before}");

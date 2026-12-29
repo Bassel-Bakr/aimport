@@ -3,6 +3,7 @@
 
 use std::error::Error;
 use std::ptr;
+use std::sync::Arc;
 
 use crate::common::events;
 use crate::common::events::write::must_wait;
@@ -24,6 +25,7 @@ use crate::movement::write::{Life, speeds_in_use, start_losses};
 use crate::movement::{freezes, restarts, takes, waiting};
 use crate::reaction::hits::Shots;
 use crate::score::penalties;
+use crate::wall::rebounds;
 use crate::wall::search::Keeping;
 use crate::wall::turns::NewTurns;
 use crate::wall::write::Turns;
@@ -31,7 +33,7 @@ use crate::{crouch, distance, flight, jump, movement, reaction};
 use contracts::Effort;
 use contracts::report::Report;
 use contracts::scenario::Sourced;
-use contracts::scenario::profiles::{Bot, First, Pattern, Range, Swing, weighted_mean};
+use contracts::scenario::profiles::{Bot, First, Pattern, Range, Rebound, Swing, weighted_mean};
 use physics::distances::crossing::Sweep;
 use physics::walls::Room;
 use simulation::judge::Judge;
@@ -58,7 +60,7 @@ pub(crate) struct Influences {
     /// How the bot turns around at walls.
     pub turns: Turns,
     /// The distance from the player that the bot keeps, if it does.
-    pub distance: Option<NewDistance>,
+    pub distance: Option<Arc<NewDistance>>,
     /// The shots that hit the bot, if it survives one.
     pub shots: Option<Shots>,
     /// Whether a single hit can leave the bot alive.
@@ -71,14 +73,16 @@ pub(crate) struct Influences {
     pub penalty: f64,
     /// Free height between the floor and the ceiling where the bot appears, if there are both.
     pub height: Option<f64>,
+    /// How it makes up for walls that do not throw it back, if it does.
+    pub rebound: Option<Rebound>,
 }
 
 /// Writes the movement profiles of a bot, and returns the records of the bot for
-/// its movement and its speed. One without profiles stays where it is, or only pushes itself up.
+/// its movement and its speed. One without profiles stays where it is, or only pushes itself up. The records of its body may change.
 pub(crate) fn write(
     bot: &Bot,
     Influences {
-        turns,
+        mut turns,
         distance,
         shots,
         can_hurt,
@@ -86,7 +90,9 @@ pub(crate) fn write(
         life,
         penalty,
         height,
+        rebound,
     }: Influences,
+    body: &mut [NamedValue],
     parts: &mut Parts,
     report: &mut Report,
     reasons: &mut Vec<&'static str>,
@@ -118,11 +124,18 @@ pub(crate) fn write(
     let has_mate = patterns.iter().any(|it| it.value.mate_distance.is_some());
     reasons.extend(has_mate.then_some(NO_MATE));
     events.extend(reaction::write::events(&patterns, bot, shots, reasons));
+    let touches = rebound.and_then(|rebound| rebounds::add(rebound, bot, &mut events));
+    if let Some(rebound) = rebound.filter(|_| touches == Some(rebounds::TOUCHES)) {
+        turns.touch();
+        rebounds::change(rebound, body);
+        rebounds::change(rebound, &mut records);
+    }
+    reasons.extend(touches);
     records.extend(events::write::records(events, reasons));
     let is_forced = |pattern: &&Sourced<Pattern>| movement::write::is_forced(&pattern.value);
     let can_stop = !patterns.iter().any(is_forced);
     let stop = distance.as_ref().filter(|_| can_stop);
-    let stop = stop.and_then(NewDistance::stop);
+    let stop = stop.and_then(|distance| distance.stop());
     let keeping = distance.map(|distance| distance.settle(reasons));
     if let Some(keeping) = &keeping {
         records.extend(distance::write::records(keeping));
@@ -332,26 +345,24 @@ fn shared_distance(bot: &Bot, patterns: &[&Sourced<Pattern>], main: Range) -> Op
     Some(Range::new(mean(|it| it.min)?, mean(|it| it.max)?))
 }
 
-/// Returns how a bot in its room turns around at walls that keeps this distance, if it keeps one.
-pub(crate) fn new_turns(
-    name: &str,
-    bot: &Bot,
-    room: Option<&Room>,
-    distance: Option<NewDistance>,
-    effort: Effort,
-) -> NewTurns {
+/// Returns how a bot in its room turns around at walls.
+pub(crate) fn new_turns(name: &str, bot: &Bot, room: Option<&Room>, effort: Effort) -> NewTurns {
+    let patterns = most_common(bot, &mut Report::default());
+    let patterns: Vec<_> = patterns.iter().map(|pattern| &pattern.value).collect();
+    NewTurns::new(name, bot, &patterns, main(bot), room, effort)
+}
+
+/// Returns the number of the movement profile that a bot uses most.
+pub(crate) fn main(bot: &Bot) -> usize {
     let patterns = most_common(bot, &mut Report::default());
     let main = longest_used(bot, patterns.iter().copied());
     let mut places = patterns.iter();
     let main = places.position(|pattern| main.is_some_and(|main| ptr::eq(*pattern, main)));
-    let patterns: Vec<_> = patterns.iter().map(|pattern| &pattern.value).collect();
-    let mut turns = NewTurns::new(name, bot, &patterns, main.unwrap_or(0), room, effort);
-    turns.keep(distance.map(keeping));
-    turns
+    main.unwrap_or(0)
 }
 
 /// Returns how a bot keeps this distance while it is judged.
-fn keeping(distance: NewDistance) -> Keeping {
+pub(crate) fn keeping(distance: Arc<NewDistance>) -> Keeping {
     Keeping {
         key: format!("{distance:?}"),
         sweep: Box::new(move || distance.settle(&mut Vec::new())),

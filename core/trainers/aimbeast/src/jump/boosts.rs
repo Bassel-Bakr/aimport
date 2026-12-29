@@ -186,8 +186,9 @@ pub(crate) fn losses(boost: &Boost, bot: &Bot) -> impl Iterator<Item = &'static 
     found.map(|(_, reason)| reason)
 }
 
-/// Takes the first event out of a list by which a timer pushes a bot that falls up, always as fast,
-/// and returns that push.
+/// Takes the event out of a list by which a timer pushes a bot that falls up, always as fast,
+/// and returns that push. One in the air comes before one from the ground, for which the jumps of the bot can stand
+/// (see [`bounces`](super::bounces)).
 pub(crate) fn read(
     events: &mut Vec<Event>,
     bot: &Profile,
@@ -196,11 +197,8 @@ pub(crate) fn read(
     if movement.gravity == 0.0 {
         return None;
     }
-    take(events, |event| {
-        let kinds = [(AIR_JUMP, true), (JUMP, false)];
-        let (speed, in_air) = kinds
-            .into_iter()
-            .find_map(|(names, in_air)| event.power_of(names).map(|speed| (speed, in_air)))?;
+    let pushed = |event: &Event, names, in_air| {
+        let speed = event.power_of(names)?;
         let comes = event.chance > 0.0 && event.interval.max > 0.0;
         let boost = Boost {
             speed,
@@ -214,5 +212,8 @@ pub(crate) fn read(
             beat: Some(event.chance.min(1.0)),
         };
         comes.then(|| event.sourced(bot, boost))
-    })
+    };
+    let kinds = [(AIR_JUMP, true), (JUMP, false)];
+    let mut kinds = kinds.into_iter();
+    kinds.find_map(|(names, in_air)| take(events, |event| pushed(event, names, in_air)))
 }

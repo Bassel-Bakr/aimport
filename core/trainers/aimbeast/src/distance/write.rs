@@ -3,8 +3,9 @@
 use crate::AIMBEAST;
 use crate::common::profiles::PAUSES;
 use crate::common::steering::back_factor;
+use crate::common::trials::Trial;
 use crate::distance::read::speed_ahead;
-use crate::distance::search::{Plan, Target};
+use crate::distance::search::{Far, Plan, Target};
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number};
 use contracts::Effort;
@@ -13,6 +14,7 @@ use contracts::trainer::Search;
 use physics::distances::Keeper;
 use physics::distances::crossing::Sweep;
 use simulation::judge::Judge;
+use std::sync::Arc;
 
 /// Reason for a bot that only leaves its distance for a moment.
 const PUSHED: &str = "Aimbeast moves it back to its distance in short pushes, which takes longer";
@@ -70,6 +72,7 @@ impl NewDistance {
             speed: new_speed,
             formula,
             judge: judge(),
+            trial: None,
             plan,
         });
         Some(Self {
@@ -79,6 +82,32 @@ impl NewDistance {
             is_too_close: start.is_some_and(|start| start.max < distance.min),
             can_brake: movement.friction >= AIMBEAST.distance_write.least_friction,
         })
+    }
+
+    /// Lets the bot be played by the rules of the game while its settings are chosen, if they are.
+    pub fn try_with(&mut self, trial: impl FnOnce() -> Option<Trial<Far, Vec<Vec<f32>>>>) {
+        if let Some(target) = &mut self.target {
+            target.trial = trial();
+        }
+    }
+
+    /// Tells whether something better than the formula is searched for.
+    pub fn is_searched(&self) -> bool {
+        self.target.is_some()
+    }
+
+    /// Returns the same distance if nothing better is searched for.
+    pub fn usual(&self) -> Self {
+        self.fixed(self.formula)
+    }
+
+    /// Returns the same distance with settings that are chosen already.
+    pub fn fixed(&self, formula: Sweep) -> Self {
+        Self {
+            formula,
+            target: None,
+            ..*self
+        }
     }
 
     /// Returns the records of a movement profile without a movement of its own ahead and back, with which the bot stops as
@@ -94,11 +123,10 @@ impl NewDistance {
     }
 
     /// Returns the search for something better, if there is one.
-    pub fn search(self) -> Option<Search> {
-        let target = self.target?;
+    pub fn search(self: Arc<Self>) -> Option<Search> {
         Some(Search {
-            key: target.key(),
-            run: Box::new(move || _ = target.find()),
+            key: self.target.as_ref()?.key(),
+            run: Box::new(move || _ = self.target.as_ref().map(Target::find)),
         })
     }
 

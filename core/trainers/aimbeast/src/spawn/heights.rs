@@ -96,6 +96,17 @@ pub(crate) fn is_off_ground(profile: &Profile) -> bool {
         || used.any(|key| profile.signed(key).abs() > AIMBEAST.spawn_heights.on_ground)
 }
 
+/// Returns from which to which height above the middle of the place where a bot can appear its target begins at the ground on which its
+/// body stands. Without a value, the height of the spawn point decides (AB_M_BOT 366 to 3214, `ApplyKnockback` in `AB_C_Trainer`).
+pub(crate) fn begins_low(profile: &Profile) -> Option<Range> {
+    if profile.flag("KeepSpawnHeightFromGround?") {
+        return None;
+    }
+    let near = AIMBEAST.spawn_heights.on_ground;
+    let mean = added_height(profile).mean();
+    Some(Range::new(-near - mean, near - mean))
+}
+
 /// Tells whether the target of a bot stays above or below the place that it has on the ground on which the bot
 /// itself stands.
 pub(crate) fn stays_up(profile: &Profile) -> bool {
@@ -179,7 +190,7 @@ fn areas(
 }
 
 /// Returns where the target of a bot appears at a spawn point.
-fn area(
+pub(crate) fn area(
     spawn: &Spawn,
     Height {
         is_from_ground,

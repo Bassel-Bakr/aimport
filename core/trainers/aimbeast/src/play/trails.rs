@@ -6,6 +6,8 @@
 use std::collections::BTreeMap;
 
 use super::{Own, manner, owns};
+use crate::file::files::Files;
+use contracts::report::Report;
 use contracts::scenario::map::Map;
 use contracts::scenario::profiles::{Bot, Pattern, Trail};
 use contracts::scenario::{BotKind, Scenario};
@@ -44,7 +46,11 @@ pub(crate) fn settle(scenario: &mut Scenario, played: &Scenario, find_file: Find
         map,
         obstacles: Obstacles::of(map),
         kinds: &played.bots.value.kinds,
-        owns: owns(played, find_file),
+        owns: owns(
+            played,
+            None,
+            &mut Files::new(find_file, &mut Report::default()),
+        ),
     };
     let trails = in_parallel(stage.kinds, |kind| stage.trails(kind));
     for (kind, mut trails) in scenario.bots.value.kinds.iter_mut().zip(trails) {

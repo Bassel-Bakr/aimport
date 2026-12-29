@@ -35,7 +35,7 @@ const STRONGER: &str = "its control in the air is stronger, so that it leaves wa
 const FASTER: &str = "it is faster, because those pushes often give it a higher speed than its own one in the source";
 
 /// How a bot turns around.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Turns {
     /// When the one of the source does that at walls.
     pub walls: Option<WallTurn>,
@@ -43,6 +43,8 @@ pub(crate) struct Turns {
     pub is_thrown: bool,
     /// Whether other bots push that one to the side.
     pub is_pushed: bool,
+    /// Whether an event turns the new bot around when it touches a wall.
+    pub touches: bool,
     /// Whether that one soon is on the other side than it begins, for each movement profile.
     pub begins_opposite: Vec<bool>,
     /// The settings for one that does it at the wall.
@@ -105,6 +107,13 @@ impl Turns {
         found.filter_map(|(is_lost, reason)| is_lost.then_some(reason))
     }
 
+    /// Lets the bot turn around only when it touches a wall, and else by its own times. An event does that.
+    pub fn touch(&mut self) {
+        (self.is_thrown, self.touches) = (false, true);
+        self.settings.ranges[0] = 0.0;
+        self.settings.sideways = Default::default();
+    }
+
     /// Returns how many times stronger the control of the bot in the air is.
     pub fn strength(&self) -> f64 {
         self.settings.strength
@@ -145,10 +154,10 @@ impl Turns {
     /// Returns what is different for a movement profile.
     pub fn losses(&self, index: usize, pattern: &Pattern) -> Vec<&'static str> {
         let is_early = self.walls.is_some_and(|walls| walls.gap > 0.0);
-        let looks = is_early || self.settings.ranges[0] > 0.0;
+        let looks = is_early || self.touches || self.settings.ranges[0] > 0.0;
         let at_walls = match pattern.walls {
             None => looks.then_some(ALSO),
-            Some(walls) if walls.gap > 0.0 => None,
+            Some(walls) if walls.gap > 0.0 || self.touches => None,
             Some(_) => Some(if looks { CLOSE } else { BLIND }),
         };
         let times = self.settings.sideways[index].map(|_| REAL_TIMES);

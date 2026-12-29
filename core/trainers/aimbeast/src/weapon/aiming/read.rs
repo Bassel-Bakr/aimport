@@ -5,6 +5,7 @@ use crate::file::files::Profile;
 use crate::file::format::{TagValue, Value};
 use crate::weapon::aiming::write::MULTISHOT;
 use contracts::scenario::aiming::{Aiming, Pattern, Sights, Turn};
+use geometry::maths::Maths;
 
 /// Reads where the shots of a weapon go. Each point has this number of bullets if every one has its
 /// own place.
@@ -31,7 +32,7 @@ pub(crate) fn read(profile: &Profile, bullets: f64) -> Aiming {
 }
 
 /// Returns the points of the recoil pattern.
-fn points(profile: &Profile) -> Vec<[f64; 2]> {
+pub(crate) fn points(profile: &Profile) -> Vec<[f64; 2]> {
     let Some(Value::Structs(array)) = profile.value("RecoilPattern") else {
         return Vec::new();
     };
@@ -48,7 +49,7 @@ fn places(points: &[[f64; 2]], scale: f64, bullets: usize) -> Vec<Turn> {
     let [x, y] = points.first().copied().unwrap_or_default();
     let angle = |length: f64| {
         (length * scale / AIMBEAST.weapon_aiming_write.place)
-            .atan()
+            .arctangent()
             .to_degrees()
     };
     let places = points.iter().map(|point| Turn {

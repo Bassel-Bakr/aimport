@@ -17,6 +17,8 @@ pub(crate) struct Event {
     pub(crate) trigger: String,
     /// What it does.
     pub(crate) effect: String,
+    /// Whether the file has both of these in capitals, as the game does.
+    pub(crate) is_exact: [bool; 2],
     /// Time between two decisions of a timer.
     pub(crate) interval: Range,
     /// Chance of each decision.
@@ -32,9 +34,12 @@ impl Event {
         let key = |name: &str| format!("Event{name}_{number}");
         let power = bot.signed(&key("PowerMin"));
         let is_random = bot.flag(&format!("{}?", key("IsRandomized")));
+        let written = ["Trigger", "Triggered"].map(|name| bot.text(&key(name)));
+        let [trigger, effect] = [0, 1].map(|place| written[place].to_ascii_uppercase());
         Self {
-            trigger: bot.text(&key("Trigger")).to_ascii_uppercase(),
-            effect: bot.text(&key("Triggered")).to_ascii_uppercase(),
+            is_exact: [*written[0] == *trigger, *written[1] == *effect],
+            trigger,
+            effect,
             interval: bot.switched_range(
                 &format!("{}?", key("RandomizeInterval")),
                 &key("Interval"),
@@ -113,8 +118,12 @@ impl Event {
 pub(crate) fn events(bot: &Profile) -> Vec<Event> {
     let count = bot.number("EventsCount").round() as usize;
     let count = if bot.flag("EnableEvents?") { count } else { 0 };
-    let numbers = 1..=count.min(MOST);
-    numbers.map(|number| Event::read(bot, number)).collect()
+    all(bot).take(count).collect()
+}
+
+/// Reads all events of a bot, also those that do not count.
+pub(crate) fn all(bot: &Profile) -> impl Iterator<Item = Event> {
+    (1..=MOST).map(|number| Event::read(bot, number))
 }
 
 /// Takes the first event out of a list that has some value, and returns that.

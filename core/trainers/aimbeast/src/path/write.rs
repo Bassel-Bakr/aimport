@@ -6,6 +6,7 @@
 //! with one spawn. A step by step check makes sure that it stays on the track.
 
 use crate::AIMBEAST;
+use crate::common::bodies::player_eyes;
 use crate::common::pads::TrackPad;
 use crate::common::steering::Steering;
 use crate::path::gates::{reach, spacing};
@@ -199,15 +200,6 @@ fn clear_way(scenario: &mut Scenario, tracks: &[Track]) -> bool {
         solid.surface != Surface::Scenery || !tracks.iter().any(is_met)
     });
     map.solids.len() < count
-}
-
-/// Returns where the eyes of the player are, if the player cannot move, so that it never gets into a
-/// track.
-pub(crate) fn player_eyes(scenario: &Scenario) -> Option<Point> {
-    let player = &scenario.player.as_ref()?.value.character;
-    let spawn = scenario.geometry.as_ref()?.value.player_spawns.first()?;
-    let eyes = spawn.position + Point::new(0.0, 0.0, player.eye_height);
-    (player.movement.speed <= 0.0).then_some(eyes)
 }
 
 /// Returns the places where other bots appear, each with how far from it a track has to stay: their

@@ -6,6 +6,7 @@ mod tests;
 
 use contracts::scenario::Scenario;
 use contracts::scenario::profiles::{Bot, Drag, Flight, Movement};
+use geometry::maths::Maths;
 use physics::drag::{jump_speed, reached, top_speed};
 
 /// What the report says about a bot that is too fast in several directions together.
@@ -60,7 +61,7 @@ fn exceeds(bot: &Bot) -> bool {
     let movement = &bot.character.movement;
     let mut patterns = bot.patterns.iter().map(|pattern| &pattern.value);
     let jumps = moves(bot) && !movement.floats() && patterns.any(|it| it.jumps.is_some());
-    let speed = top_speed(movement).hypot(movement.jump_speed.max);
+    let speed = top_speed(movement).hypotenuse(movement.jump_speed.max);
     movement
         .drag
         .is_some_and(|drag| jumps && speed > drag.speed)

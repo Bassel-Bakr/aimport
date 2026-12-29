@@ -4,8 +4,9 @@ use crate::AIMBEAST;
 use crate::common::blocks::{Block, Kind};
 use crate::common::pads::TrackPad;
 use crate::common::places::structs;
+use crate::common::portals::{PORTAL, Portal, way_out};
 use crate::file::parts::NamedValue;
-use crate::zone::things::{EXIT, PAD, PAD_SIZE, PADS, PORTAL, PORTALS, Pad, SOCKET, portal};
+use crate::zone::things::{Leading, PAD, PAD_SIZE, PADS, PORTALS, Pad, portal};
 use crate::zone::users::{Users, Visitor};
 use contracts::scenario::map::{Effect, Map, Zone};
 use contracts::scenario::profiles::Character;
@@ -44,6 +45,8 @@ pub(crate) struct Things {
     pads: Vec<Pad>,
     /// The ways into teleporters with their ways out.
     portals: Vec<[Block; 2]>,
+    /// The teleporters in which bots appear.
+    rooms: Vec<Portal>,
 }
 
 /// Builds everything for the bots and the player that get into the zones of a map.
@@ -98,23 +101,13 @@ impl Things {
                 }
                 return reasons;
             }
+            Effect::Pad(_) | Effect::Gate(_) => return reasons,
             Effect::Move(passage) if passage.delay > AIMBEAST.zone_write.short => {
                 return vec![DELAYED];
             }
             Effect::Move(passage) => {
                 let into = PORTAL.fill(position, rotation, size);
-                let turn = passage.rotation.upright();
-                let out = Block {
-                    kind: into.kind,
-                    position: users.exit(&passage)
-                        - turn.apply(SOCKET * AIMBEAST.zone_write.out_scale + EXIT),
-                    rotation: turn,
-                    scale: Point::new(
-                        AIMBEAST.zone_write.out_scale,
-                        AIMBEAST.zone_write.out_scale,
-                        AIMBEAST.zone_write.out_scale,
-                    ),
-                };
+                let out = way_out(users.exit(&passage), passage.rotation.upright());
                 if !self.portals.contains(&[into, out]) {
                     self.portals.push([into, out]);
                 }
@@ -168,10 +161,16 @@ impl Things {
         self.pads.extend(pads);
     }
 
+    /// Adds the teleporters in which bots appear.
+    pub fn add_rooms(&mut self, rooms: &[Portal]) {
+        self.rooms.extend_from_slice(rooms);
+    }
+
     /// Moves everything up.
     pub fn raise(&mut self, step: f64) {
         let pads = self.pads.iter_mut().map(|pad| &mut pad.block);
-        let portals = self.portals.iter_mut().flatten();
+        let rooms = self.rooms.iter_mut().map(|room| &mut room.block);
+        let portals = self.portals.iter_mut().flatten().chain(rooms);
         for block in self.deadly.iter_mut().chain(pads).chain(portals) {
             block.position.z += step;
         }
@@ -182,6 +181,7 @@ impl Things {
         let counts = [
             (self.pads.len(), "launch pads"),
             (self.portals.len(), "teleporters"),
+            (self.rooms.len(), "hidden teleporters in which bots appear"),
             (self.deadly.len(), "blocks that kill the player"),
         ];
         let counts = counts.iter().filter(|(count, _)| *count > 0);
@@ -196,8 +196,32 @@ impl Things {
         let portals = self.portals.iter().zip(0..);
         let portals = portals.flat_map(|([into, out], index)| {
             let id = 2 * index + 1;
-            [portal(into, id, Some(id + 1)), portal(out, id + 1, None)]
+            let leading = Leading {
+                stops: true,
+                is_random: false,
+            };
+            [
+                portal(into, id, &[id + 1], leading),
+                portal(out, id + 1, &[], leading),
+            ]
         });
-        [structs(&PADS, pads), structs(&PORTALS, portals.collect())]
+        let first = 2 * self.portals.len() + 1;
+        let number = |index: usize| (first + index) as i32;
+        let rooms = self.rooms.iter().enumerate().map(|(index, room)| {
+            let outs: Vec<_> = room.outs.iter().map(|out| number(*out)).collect();
+            portal(
+                &room.block,
+                number(index),
+                &outs,
+                Leading {
+                    stops: false,
+                    is_random: room.is_random,
+                },
+            )
+        });
+        [
+            structs(&PADS, pads),
+            structs(&PORTALS, portals.chain(rooms).collect()),
+        ]
     }
 }

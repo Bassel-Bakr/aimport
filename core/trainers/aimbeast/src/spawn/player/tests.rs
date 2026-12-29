@@ -221,7 +221,7 @@ fn heads_decide_the_room() {
     }];
     let (obstacles, mut reasons) = (Obstacles::of(&map), Vec::new());
     let spawn = place_player(Some(&player), &map, &obstacles, &mut reasons).spawn;
-    let (points, _) = place_bots(&map, &[&kind], &obstacles, spawn, &mut reasons);
+    let (points, _) = place_bots([&map; 2], &[&kind], &obstacles, spawn, &mut reasons);
     let found = [spawn, points.all[0]].map(|spawn| spawn.position.z);
     assert_eq!(found, [87.0, 12.0]);
     assert!(reasons.is_empty(), "{reasons:?}");

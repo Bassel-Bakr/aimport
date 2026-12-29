@@ -362,6 +362,18 @@ impl FString {
         }
     }
 
+    /// Tells whether it is some text, in any case of its ASCII letters.
+    pub fn is(&self, text: &str) -> bool {
+        match self {
+            Self::Known(own) => own.eq_ignore_ascii_case(text),
+            Self::Narrow(bytes) if text.is_ascii() => {
+                let own = bytes.strip_suffix(b"\0").unwrap_or(bytes);
+                own.eq_ignore_ascii_case(text.as_bytes())
+            }
+            Self::Narrow(_) | Self::Wide(_) => self.to_string().eq_ignore_ascii_case(text),
+        }
+    }
+
     /// Returns the text of a narrow ASCII string, which all known names are,
     /// and an empty text for any other string.
     fn known_name(&self) -> &str {

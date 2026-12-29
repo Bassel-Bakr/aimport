@@ -101,3 +101,45 @@ fn others_do_not_bounce() {
         assert!(bot.patterns[0].value.jumps.is_none(), "{names:?}");
     }
 }
+
+/// Returns a bot that falls slowly, with two timers that each throw it up always as fast: the names of their effects and their times.
+fn thrown_twice(timers: [(&'static str, f64); 2]) -> Bot {
+    let [(first, first_time), (second, second_time)] = timers;
+    let records = vec![
+        ("GravityScale", number(0.05)),
+        ("EnableEvents?", Value::Bool(true)),
+        ("EventsCount", number(2.0)),
+        ("EventTrigger_1", text("TIMER")),
+        ("EventTriggered_1", text(first)),
+        ("EventInterval_1", number(first_time)),
+        ("EventChance_1", number(1.0)),
+        ("EventPowerMin_1", number(200.0)),
+        ("EventRandomizeInterval_1?", Value::Bool(false)),
+        ("EventIsRandomized_1?", Value::Bool(false)),
+        ("EventTrigger_2", text("TIMER")),
+        ("EventTriggered_2", text(second)),
+        ("EventInterval_2", number(second_time)),
+        ("EventChance_2", number(1.0)),
+        ("EventPowerMin_2", number(200.0)),
+        ("EventRandomizeInterval_2?", Value::Bool(false)),
+        ("EventIsRandomized_2?", Value::Bool(false)),
+    ];
+    read_bot([moving(), records].concat(), Vec::new()).value
+}
+
+/// A bot with a timer for the ground and another one for the air jumps for the first one and pushes itself up for the second one,
+/// whichever comes first in the file.
+#[test]
+fn bots_keep_both_timers() {
+    let timers = [("JUMP", 0.01), ("JUMP (IN AIR)", 0.5)];
+    for timers in [timers, [timers[1], timers[0]]] {
+        let bot = thrown_twice(timers);
+        let boost = bot.boost.as_ref().expect("it pushes itself up").value;
+        assert!(boost.in_air && boost.speed == 200.0, "{timers:?}");
+        assert_eq!(boost.pause, Range::new(0.5, 0.5), "{timers:?}");
+        let movement = &bot.character.movement;
+        assert_eq!(movement.jump_speed, Range::new(200.0, 200.0), "{timers:?}");
+        let jumps = bot.patterns[0].value.jumps.expect("it jumps");
+        assert_eq!(jumps.held, Held::ByChance(1.0), "{timers:?}");
+    }
+}

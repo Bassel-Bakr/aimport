@@ -1,12 +1,11 @@
 //! Reads the launch pads and teleporters of a map.
 
 use crate::AIMBEAST;
-use crate::common::blocks::Kind;
-use crate::common::places::{find_tag, placement};
+use crate::common::listed::Thing;
+use crate::common::portals::{EXIT, PORTAL, SOCKET};
 use crate::file::files::Profile;
-use crate::file::format::{Tag, TagValue, Value};
-use crate::zone::things::{EXIT, PAD, PAD_FIELDS, PADS, PORTAL, PORTAL_FIELDS, PORTALS, SOCKET};
-use contracts::scenario::map::{Effect, Launch, Passage, Zone};
+use crate::zone::things::{PAD, PAD_FIELDS, PADS, PORTAL_FIELDS, PORTALS};
+use contracts::scenario::map::{Effect, Exit, Gate, Launch, Pad, Passage, Zone};
 use contracts::scenario::profiles::Range;
 use geometry::mesh::Placement;
 use geometry::space::{Point, Rotation};
@@ -22,65 +21,6 @@ const SEVERAL: &str = "a teleporter with several ways out always uses the first 
 
 /// Reason for teleporters that do not stop characters.
 const FAST: &str = "whoever leaves a teleporter stands still and looks along the way out";
-
-/// A thing in a list of a map.
-struct Thing<'a> {
-    /// Its fields.
-    fields: &'a [Tag],
-    /// Where it is.
-    place: Placement,
-}
-
-impl<'a> Thing<'a> {
-    /// Reads a list of a map. The first field of each thing says where it is.
-    fn all(profile: &'a Profile, list: &str, place: &str) -> Vec<Self> {
-        let Some(Value::Structs(found)) = profile.value(list) else {
-            return Vec::new();
-        };
-        let things = found.elements.iter().map(|fields| Thing {
-            fields,
-            place: match find_tag(fields, place) {
-                Some(TagValue::Transform(transform)) => placement(transform),
-                _ => placement(&[]),
-            },
-        });
-        things.collect()
-    }
-
-    /// Reads a number, which is 0 if it is missing.
-    fn number(&self, name: &str) -> f64 {
-        match find_tag(self.fields, name) {
-            Some(TagValue::Float(number)) if number.is_finite() => f64::from(*number),
-            _ => 0.0,
-        }
-    }
-
-    /// Tells whether something is on.
-    fn is_on(&self, name: &str) -> bool {
-        matches!(find_tag(self.fields, name), Some(TagValue::Bool(true)))
-    }
-
-    /// Returns the first number of a list, and how many there are.
-    fn first(&self, name: &str) -> Option<(i32, u32)> {
-        let Some(TagValue::Opaque { body, .. }) = find_tag(self.fields, name) else {
-            return None;
-        };
-        let (count, rest) = body.split_first_chunk()?;
-        let first = rest.first_chunk()?;
-        Some((i32::from_le_bytes(*first), u32::from_le_bytes(*count)))
-    }
-
-    /// Builds a zone in which the box of a block does something.
-    fn zone(&self, kind: Kind, effect: Effect) -> Zone {
-        let (position, size) = kind.filled(&self.place);
-        Zone {
-            position,
-            rotation: self.place.rotation,
-            size,
-            effect,
-        }
-    }
-}
 
 /// Reads all zones of a map, and what differs about them. A teleporter without a way out does nothing.
 pub(crate) fn read(profile: &Profile) -> (Vec<Zone>, Vec<&'static str>) {
@@ -98,6 +38,93 @@ pub(crate) fn read(profile: &Profile) -> (Vec<Zone>, Vec<&'static str>) {
         || portals.iter().any(|it| is_visible(it, PORTAL_FIELDS[1]));
     caveats.extend(are_visible.then_some(VISIBLE));
     (zones, caveats)
+}
+
+/// Reads the launch pads and teleporters of a map for a scenario that is played, with all ways out of the teleporters. The number of a
+/// teleporter is its place in the list.
+pub(crate) fn played(profile: &Profile) -> (Vec<Zone>, Vec<Exit>) {
+    let pads = Thing::all(profile, PADS.name, PAD_FIELDS[0]);
+    let portals = Thing::all(profile, PORTALS.name, PORTAL_FIELDS[0]);
+    let version = AIMBEAST.zone_read.turned_angles as f32;
+    let is_turned = profile.number("GameVersion") as f32 >= version;
+    let mut zones: Vec<_> = pads.iter().map(|pad| thrower(pad, is_turned)).collect();
+    let mut exits = Vec::new();
+    for (place, portal) in portals.iter().enumerate() {
+        let first = exits.len();
+        exits.extend(ways_out((place, portal), &portals, pads.len()));
+        let numbers = &AIMBEAST.zone_read;
+        let effect = Effect::Gate(Gate {
+            exits: [first, exits.len() - first],
+            is_random: portal.is_on(PORTAL_FIELDS[3]),
+            speed: portal.is_on(PORTAL_FIELDS[2]).then_some(numbers.gate_speed),
+            pause: numbers.gate_pause,
+        });
+        zones.push(portal.zone(PORTAL, effect));
+    }
+    (zones, exits)
+}
+
+/// Reads a launch pad that draws each of its throws (`LaunchPad` 1079–2248).
+fn thrower(pad: &Thing, is_turned: bool) -> Zone {
+    let numbers: [f64; 9] = std::array::from_fn(|index| pad.number(PAD_FIELDS[index + 2]));
+    let [low, high, x, most_x, y, most_y, roll, pitch, yaw] = numbers;
+    let range = |min: f64, max: f64| Range::new(min, max.max(min));
+    let effect = Effect::Pad(Pad {
+        rotation: pad.place.rotation,
+        direction: Rotation::from_degrees(roll, pitch, yaw),
+        speed: range(low, high),
+        angles: [range(x, most_x), range(y, most_y)],
+        push: (!is_turned).then_some(AIMBEAST.zone_read.angle_speed),
+    });
+    pad.zone(PAD, effect)
+}
+
+/// Reads the ways out of a teleporter (`Refresh Teleporter` and `GetRandomPortalID` in `Teleporter`). Chance only ever chooses the first one if there are
+/// fewer than two weights, and it can choose a weight without a way, which leads nowhere. A way to the number that the file gives the teleporter leads to
+/// the one after that, because the game only numbers them by their places after it has read the ways (4306 to 4812, then 52 to 296). None leads to itself (3012).
+fn ways_out((place, portal): (usize, &Thing), all: &[Thing], before: usize) -> Vec<Exit> {
+    let own = portal.whole(PORTAL_FIELDS[5]);
+    let weights = portal.list(PORTAL_FIELDS[7]).into_iter();
+    let least = AIMBEAST.zone_read.least_weight;
+    let weights: Vec<_> = weights
+        .map(|bytes| f64::from(f32::from_le_bytes(bytes)).max(least))
+        .collect();
+    let weigh = |index: usize| match weights.as_slice() {
+        [] | [_] => f64::from(u8::from(index == 0)),
+        several => several.get(index).copied().unwrap_or_default(),
+    };
+    let ways = portal.list(PORTAL_FIELDS[6]);
+    let count = if portal.is_on(PORTAL_FIELDS[3]) {
+        weights.len()
+    } else {
+        0
+    };
+    let strays = ways.len()..count;
+    let stray = |index| Exit {
+        gate: None,
+        place: portal.place.position,
+        rotation: portal.place.rotation,
+        weight: weigh(index),
+    };
+    let strays: Vec<_> = strays.map(stray).collect();
+    let ways = ways.into_iter().enumerate();
+    let ways = ways.map(|(index, bytes)| {
+        let to = i32::from_le_bytes(bytes);
+        let to = if to == own { own + 1 } else { to };
+        let number = usize::try_from(to)
+            .ok()
+            .and_then(|to| to.checked_sub(1))
+            .filter(|number| *number != place);
+        let out = number.and_then(|number| Some((number, all.get(number)?.place)));
+        let place = out.map(|(_, place)| place).unwrap_or(portal.place);
+        Exit {
+            gate: out.map(|(number, _)| before + number),
+            place: place.position + place.rotation.apply(SOCKET.scaled(place.scale) + EXIT),
+            rotation: place.rotation,
+            weight: weigh(index),
+        }
+    });
+    ways.chain(strays).collect()
 }
 
 /// Returns the speed of a throw before the pad and its direction turn it. Its angles turn that in newer maps

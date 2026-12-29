@@ -10,6 +10,7 @@ use contracts::Effort;
 use contracts::report::Report;
 use contracts::scenario::{Multipliers, Scenario};
 use contracts::trainer::{FileName, Trainer};
+use geometry::maths::Maths;
 use support::recorded::{Finding, Table, compare};
 
 /// Points of a run in the table about scores.
@@ -53,7 +54,7 @@ fn factor(multipliers: &Multipliers) -> f64 {
         (4.0, kills_per_death),
         (16.0, time_left),
     ];
-    let factors = powers.map(|(base, power)| f64::powf(base, power.value));
+    let factors = powers.map(|(base, power)| f64::power(base, power.value));
     factors.into_iter().product()
 }
 

@@ -11,6 +11,7 @@ mod tests;
 
 use crate::AIMBEAST;
 use contracts::scenario::map::Map;
+use geometry::maths::Maths;
 use geometry::solid::Surface;
 use geometry::space::Point;
 use physics::obstacles::Obstacles;
@@ -132,7 +133,7 @@ fn directions() -> impl Iterator<Item = Point> {
     let turn = std::f64::consts::PI * (3.0 - 5.0_f64.sqrt());
     (0..AIMBEAST.map_scenery.directions).map(move |index| {
         let up = 1.0 - (2.0 * index as f64 + 1.0) / AIMBEAST.map_scenery.directions as f64;
-        let (sin, cos) = (turn * index as f64).sin_cos();
+        let (sin, cos) = (turn * index as f64).sine_cosine();
         let width = (1.0 - up * up).sqrt();
         Point::new(width * cos, width * sin, up)
     })

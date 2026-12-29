@@ -25,6 +25,29 @@ fn written(flight: Flight, swing: Swing) -> Vec<NamedValue> {
     records(&pattern, &movement, None, &mut Vec::new())
 }
 
+/// A bot whose way down has no speed of its own falls there as fast as gravity makes it, and one without gravity stays up.
+#[test]
+fn ways_down_without_a_speed_are_falls() {
+    let time = Range::new(1.0, 2.0);
+    let swing = Swing {
+        there: time,
+        back: time,
+        pause: Range::new(0.1, 0.2),
+        ..Swing::default()
+    };
+    for (pull, speed) in [(900.0, 1800.0), (0.0, 0.0)] {
+        let flight = Flight {
+            down_speed: 0.0,
+            down_acceleration: 0.0,
+            pull,
+            ..even(1000.0, 2000.0, 0.0)
+        };
+        let records = written(flight, swing);
+        let down = ["FlyDownSpeed", "FlyDownAcceleration"].map(|name| found(&records, name));
+        assert_eq!(down, [speed, pull]);
+    }
+}
+
 /// Returns a number of some records, or 0 if they don't have it.
 fn found(records: &[NamedValue], name: &str) -> f64 {
     let record = records.iter().find(|(key, _)| *key == name);

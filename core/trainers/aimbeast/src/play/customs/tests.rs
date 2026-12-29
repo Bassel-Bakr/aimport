@@ -1,0 +1,375 @@
+//! Tests of bots that shoot, from the files of the game to a run.
+
+use crate::Aimbeast;
+use crate::file::format::{StructArray, Tag, TagValue, Value};
+use crate::file::parts::{NamedValue, encode, number, text};
+use crate::file::schema::{BOT, CHARACTER, Class, MAP, MOVEMENT, SCENARIO, WEAPON};
+use contracts::run::{Later, Moment, Shot, Turn};
+use contracts::scene::{Scene, Show};
+use contracts::trainer::{FileName, Trainer};
+use geometry::maths::Maths;
+use geometry::space::Point;
+use simulation::SIMULATION;
+use simulation::session::finish;
+use std::future::ready;
+
+/// Where the player is.
+const PLAYER: [f32; 3] = [0.0, 0.0, 1000.0];
+
+/// The block on which a bot walks.
+const FLOOR: &str = "/Game/Aimbeast/Editor/Blocks/SM_Cylinder_2x2.SM_Cylinder_2x2_C";
+
+/// Where the bot is.
+const SHOOTER: [f32; 3] = [1000.0, 0.0, 1000.0];
+
+/// What the files of a duel say besides.
+#[derive(Default)]
+struct Duel {
+    /// The bot.
+    bot: Vec<NamedValue>,
+    /// Its weapon.
+    weapon: Vec<NamedValue>,
+    /// Whether a wall is between both.
+    is_walled: bool,
+    /// How the round block is turned that is 100 cm below the bot, if one is there.
+    floor: Option<[f32; 4]>,
+}
+
+/// Builds a list of things of a map, each with its place and its size.
+fn things(list: &'static str, places: &[([f32; 3], [f32; 3])]) -> NamedValue {
+    let tag = |name: &'static str, value| Tag {
+        name: name.into(),
+        array_index: 0,
+        value,
+    };
+    let things = StructArray {
+        name: list.into(),
+        array_index: 0,
+        struct_name: "Transform".into(),
+        guid: [0; 16],
+        elements: places
+            .iter()
+            .map(|(place, size)| {
+                vec![
+                    tag("Translation", TagValue::Vector(*place)),
+                    tag("Scale3D", TagValue::Vector(*size)),
+                ]
+            })
+            .collect(),
+    };
+    (list, Value::Structs(things))
+}
+
+impl Duel {
+    /// Returns the content of a file that the scenario names.
+    fn part(&self, name: &FileName) -> Option<Vec<u8>> {
+        let (class, records): (&Class, Vec<NamedValue>) = match name.to_string().as_str() {
+            "Me.char" => {
+                let own = vec![
+                    ("Health", number(100.0)),
+                    ("Invincible?", Value::Bool(false)),
+                    ("GravityScale", number(0.0)),
+                ];
+                (&CHARACTER, own)
+            }
+            "Foe.bot" => {
+                let own = vec![
+                    ("BotType", text("SPHERE")),
+                    ("CanShoot?", Value::Bool(true)),
+                    ("Weapon", text("gun")),
+                    ("AverageAccuracy", number(100.0)),
+                    ("AverageCritRate", number(0.0)),
+                    ("EnableBotMovement?", Value::Bool(false)),
+                    ("GravityScale", number(0.0)),
+                    ("SpawnInAir?", Value::Bool(true)),
+                    ("Health", number(100.0)),
+                ];
+                (&BOT, changed(own, &self.bot))
+            }
+            "gun.weap" => {
+                let own = vec![
+                    ("WeaponType", text("HITSCAN")),
+                    ("WeaponCategory", text("SEMI AUTO")),
+                    ("FireRate", number(70.0)),
+                    ("BulletsPerShot", number(2.0)),
+                    ("InfiniteAmmo?", Value::Bool(true)),
+                    ("BodyDamage", number(5.0)),
+                    ("HeadDamage", number(10.0)),
+                    ("GroundKnockback", number(0.0)),
+                    ("AirKnockback", number(0.0)),
+                ];
+                (&WEAPON, changed(own, &self.weapon))
+            }
+            "Go.lmp" => {
+                let own = vec![
+                    ("LeftWeight", number(1.0)),
+                    ("RightWeight", number(0.0)),
+                    ("ForcedLR?", Value::Bool(true)),
+                    ("LeftMinTime", number(9.0)),
+                    ("LeftMaxTime", number(9.0)),
+                ];
+                (&MOVEMENT, own)
+            }
+            "Room.map" => {
+                let wall: &[_] = if self.is_walled {
+                    &[([500.0, 500.0, 500.0], [0.5, 10.0, 10.0])]
+                } else {
+                    &[]
+                };
+                let walls = wall
+                    .iter()
+                    .map(|_| "/Game/Aimbeast/Editor/Blocks/SM_Cube_1x1.SM_Cube_1x1_C".into());
+                let one = [1.0; 3];
+                let [x, y, z] = SHOOTER;
+                let floor = self.floor.map(|turn| {
+                    let mut all = things(
+                        "ObjectsTransform",
+                        &[([x, y, z - 200.0], [15.0, 15.0, 1.0])],
+                    );
+                    if let Value::Structs(list) = &mut all.1 {
+                        list.elements[0].push(Tag {
+                            name: "Rotation".into(),
+                            array_index: 0,
+                            value: TagValue::Quat(turn),
+                        });
+                    }
+                    (FLOOR.into(), all)
+                });
+                let (kinds, places) = floor.map_or_else(
+                    || (walls.collect(), things("ObjectsTransform", wall)),
+                    |(kind, place)| (vec![kind], place),
+                );
+                let records = vec![
+                    ("Objects", Value::Strs(kinds)),
+                    places,
+                    ("AISpawnPoints", Value::Strs(vec!["a".into()])),
+                    things("AISpawnPointsTransform", &[(SHOOTER, one)]),
+                    ("AISpawnPointsGroups", Value::Ints(vec![1])),
+                    ("PSpawnPoints", Value::Strs(vec!["p".into()])),
+                    things("PSpawnPointsTransform", &[(PLAYER, one)]),
+                ];
+                (&MAP, records)
+            }
+            _ => return None,
+        };
+        Some(encode(class, records).expect("the records are small"))
+    }
+
+    /// Plays it for some pictures, and returns what each of them tells, and the scene.
+    fn play(&self, pictures: usize) -> (Vec<Moment>, Scene) {
+        let records = vec![
+            ("CharacterProfile", text("Me")),
+            ("Map", text("Room")),
+            ("Bots", Value::Strs(vec!["Foe".into()])),
+            ("BotsGroups", Value::Ints(vec![1])),
+            ("BotNumber", Value::Int(1)),
+            ("TimeLimit", number(60.0)),
+            ("TimeScale", number(1.0)),
+            ("BotsWeight", Value::Floats(vec![1.0])),
+        ];
+        let file = encode(&SCENARIO, records).expect("the records are small");
+        let frames = SIMULATION.play.frames();
+        let mut turns = (1..=pictures).map(|picture| Turn {
+            until: (picture * frames) as f64 * SIMULATION.play.beat,
+            ..Turn::default()
+        });
+        let mut all = Vec::new();
+        let mut talk = |moments: Vec<Moment>| {
+            all.extend(moments);
+            let next: Later<_> = Box::pin(ready(turns.next()));
+            next
+        };
+        let show = Show::Play {
+            seed: 1,
+            talk: &mut talk,
+        };
+        let find = |name: &FileName| self.part(name);
+        let scene = finish(Aimbeast.play(&file, "Duel", &find, show));
+        let scene = scene
+            .expect("no turn has to wait")
+            .expect("the files are valid");
+        (all, scene)
+    }
+}
+
+/// Returns the records of a file with some of them replaced.
+fn changed(own: Vec<NamedValue>, others: &[NamedValue]) -> Vec<NamedValue> {
+    let is_kept = |(name, _): &NamedValue| !others.iter().any(|(other, _)| other == name);
+    own.into_iter()
+        .filter(is_kept)
+        .chain(others.iter().cloned())
+        .collect()
+}
+
+/// Returns the shots of a run with the number of the picture after which each of them came.
+fn shots(moments: &[Moment]) -> Vec<(usize, Shot)> {
+    let shots = moments.iter().enumerate();
+    shots
+        .flat_map(|(picture, moment)| moment.shots.iter().map(move |shot| (picture, *shot)))
+        .collect()
+}
+
+/// A bot shoots in the frame in which it appears (`InitializeBot` 72750 in `AB_M_BOT`), which it does as the timer of the spawner has run once. After that, each pull
+/// sets its timer anew (95932), so 60 / 70 s become 206 frames. `SEMI AUTO` shoots `BulletsPerShot` times at each pull (35894).
+#[test]
+fn bots_shoot_at_the_times_of_the_game() {
+    let (moments, _) = Duel::default().play(200);
+    let beat = SIMULATION.play.beat;
+    let after = |time: f64| (time / beat).floor() as usize + 1;
+    let [first, apart] = [after(SIMULATION.stage.timer), after(60.0 / 70.0)];
+    assert_eq!(apart, 206);
+    let pulls = (0..4).map(|pull| (first + pull * apart).div_ceil(SIMULATION.play.frames()));
+    let expected: Vec<_> = pulls.flat_map(|picture| [picture; 2]).collect();
+    let pictures: Vec<_> = shots(&moments)
+        .iter()
+        .map(|(picture, _)| *picture)
+        .collect();
+    assert_eq!(pictures, expected);
+    let health = moments.last().map(|moment| moment.health);
+    assert_eq!(health, Some(0.6));
+}
+
+/// A hit counts as one of the head by chance, wherever it is (1365 to 1799 in `AB_M_BOT`).
+#[test]
+fn hits_of_the_head_are_chance() {
+    let duel = Duel {
+        bot: vec![("AverageCritRate", number(100.0))],
+        ..Duel::default()
+    };
+    let (moments, _) = duel.play(10);
+    assert_eq!(moments.last().map(|moment| moment.health), Some(0.8));
+}
+
+/// Tells whether a shot aims at a point that is so far off the middle of the player along each axis. The game ends its line at the direction times 500,000 without
+/// the place of the bot (859 to 938 in `AB_M_BOT`), so the point is on the line from the bot in the direction of that end.
+fn is_off([from, to]: [Point; 2], player: Point, [least, most]: [f64; 2]) -> bool {
+    let way = (to - from).unit();
+    let half = from.dot(way);
+    let end =
+        from + way * ((half * half - from.dot(from) + 500_000.0_f64.whole_power(2)).sqrt() - half);
+    let aim = end.unit();
+    let step = 0.1;
+    let mut points = (0..20_000).map(|part| from + aim * (f64::from(part) * step) - player);
+    points.any(|off| {
+        off.axes()
+            .iter()
+            .all(|far| (least - step..=most + step).contains(&far.abs()))
+    })
+}
+
+/// With the chance `AverageAccuracy`, a shot goes at most 10 cm beside the middle of the player along each axis, and else 150 to 300 cm (`Accuracy Offset`). The
+/// second kind never hits, because it passes the player on two sides at least.
+#[test]
+fn shots_are_as_far_off_as_in_the_game() {
+    for (accuracy, range, damage) in [(100.0, [0.0, 10.0], true), (0.0, [150.0, 300.0], false)] {
+        let duel = Duel {
+            bot: vec![("AverageAccuracy", number(accuracy))],
+            weapon: vec![("FireRate", number(6000.0)), ("BodyDamage", number(0.01))],
+            ..Duel::default()
+        };
+        let (moments, _) = duel.play(120);
+        let player = moments[0].eyes.expect("there is a player").map(f64::from);
+        let shots = shots(&moments);
+        assert!(shots.len() > 100, "{}", shots.len());
+        let player = Point::from(player) - Point::new(0.0, 0.0, 75.0);
+        let mut ends = shots
+            .iter()
+            .map(|(_, shot)| [shot.from, shot.to].map(|place| Point::from(place.map(f64::from))));
+        assert!(ends.all(|ends| is_off(ends, player, range)), "{accuracy}");
+        assert_eq!(
+            moments.last().is_some_and(|moment| moment.health < 1.0),
+            damage
+        );
+    }
+}
+
+/// A bot whose view of the player is blocked does not shoot (`IsBotInCover?`).
+#[test]
+fn walls_stop_bots_from_shooting() {
+    let duel = Duel {
+        is_walled: true,
+        ..Duel::default()
+    };
+    let (moments, _) = duel.play(200);
+    assert!(shots(&moments).is_empty());
+    assert_eq!(moments.last().map(|moment| moment.health), Some(1.0));
+}
+
+/// A projectile takes its time to the player.
+#[test]
+fn projectiles_fly_to_the_player() {
+    let duel = Duel {
+        weapon: vec![
+            ("WeaponType", text("PROJECTILE")),
+            ("ProjectileVelocity", number(2000.0)),
+            ("ProjectileGravityScale", number(0.0)),
+            ("BulletsPerShot", number(1.0)),
+        ],
+        ..Duel::default()
+    };
+    let (moments, _) = duel.play(40);
+    let hit = moments.iter().position(|moment| moment.health < 1.0);
+    let time = hit
+        .map(|picture| moments[picture].time)
+        .expect("it arrives");
+    assert!((0.45..0.55).contains(&time), "{time}");
+    assert_eq!(moments[40].health, 0.95);
+}
+
+/// Nobody knows where the shots of a human begin, so it does not shoot, and the scene says that.
+#[test]
+fn scenes_say_that_humans_do_not_shoot() {
+    let duel = Duel {
+        bot: vec![("BotType", text("HUMAN"))],
+        ..Duel::default()
+    };
+    let (moments, scene) = duel.play(200);
+    assert!(shots(&moments).is_empty());
+    assert!(scene.unplayed.iter().any(|it| it.contains("HUMAN")));
+    let (_, scene) = Duel::default().play(1);
+    assert!(scene.unplayed.is_empty(), "{:?}", scene.unplayed);
+}
+
+/// A bot with an angle of 0 and without any control in the air only walks on a block if the direction out of that leads up by exactly 1 with the numbers of the game
+/// (0x1429fd320 and 0x142b5e400). It does on a block that is turned by half a turn with a tiny error, as in "FMSS RENOVATED". On one that is turned by 35 degrees, it soon only slides on
+/// with its first speed, although both are level.
+#[test]
+fn bots_without_slopes_walk_where_the_game_lets_them() {
+    let half = 17.5_f64.to_radians();
+    let around = [0.0, 0.0, half.sine() as f32, half.cosine() as f32];
+    let askew = [
+        4.768_370_2e-7,
+        -2.384_179_5e-7,
+        0.999_999_94,
+        3.576_279_8e-7,
+    ];
+    for (turn, walks) in [(askew, true), (around, false)] {
+        let duel = Duel {
+            bot: vec![
+                ("CanShoot?", Value::Bool(false)),
+                ("EnableBotMovement?", Value::Bool(true)),
+                ("SpawnInAir?", Value::Bool(false)),
+                ("GravityScale", number(2.2)),
+                ("MovementSpeed", number(500.0)),
+                ("MovementAcceleration", number(8000.0)),
+                ("MaxWalkableFloorAngle", number(0.0)),
+                ("AirControl", number(0.0)),
+                ("MovementProfilesType", text("LEGACY")),
+                ("MovementProfilesCount", number(1.0)),
+                ("MovementProfile01", text("Go")),
+            ],
+            floor: Some(turn),
+            ..Duel::default()
+        };
+        let (moments, _) = duel.play(120);
+        let bots = moments
+            .iter()
+            .filter_map(|it| it.bots.iter().flatten().next());
+        let places: Vec<_> = bots.map(|bot| bot.place).collect();
+        let steps = places.windows(2).skip(60);
+        let steps = steps.map(|it| (it[1][0] - it[0][0]).hypot(it[1][1] - it[0][1]));
+        let picture = SIMULATION.play.frames() as f64 * SIMULATION.play.beat;
+        let slowest = f64::from(steps.fold(f32::INFINITY, f32::min)) / picture;
+        assert_eq!(slowest > 450.0, walks, "{turn:?}: {slowest}");
+    }
+}

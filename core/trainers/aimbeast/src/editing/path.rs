@@ -7,6 +7,7 @@ use crate::AIMBEAST;
 use std::sync::{Mutex, PoisonError};
 
 use crate::body::write::health_records;
+use crate::common::bodies::player_eyes;
 use crate::common::pads::TrackPad;
 use crate::editing::items::Items;
 use crate::editing::lists::BOTS;
@@ -304,7 +305,7 @@ fn track(scenario: &Scenario, index: usize) -> Option<(Scenario, Vec<TrackPad>)>
 
 /// Tells whether a track gets to each corner of the path of a spawn group, as the player sees it.
 fn is_traced(scenario: &Scenario, index: usize, pads: &[TrackPad]) -> Option<bool> {
-    let eyes = tracks::player_eyes(scenario)?;
+    let eyes = player_eyes(scenario)?;
     let group = &scenario.geometry.as_ref()?.value.spawn_groups[index];
     let path = &group.path.as_ref()?.value;
     let radius = tracks::body(scenario, index, path)?;

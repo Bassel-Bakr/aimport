@@ -88,6 +88,10 @@ const RADIUS: f64 = 50.0;
 /// How much a speed or a way may differ from the file, which has whole numbers for speeds.
 const ROUNDED: f64 = 0.51;
 
+/// How much earlier a time is over here. A step of the file ends a delay and a timer whose time is up, but in 32 bits, 192 steps can leave a rest of a delay of 0.2 s, and
+/// a timer can be a bit longer.
+const EARLY: f64 = 1e-7;
+
 impl Known {
     /// Tells whether something is close to the bot.
     fn has(&self, name: &str) -> bool {
@@ -119,9 +123,23 @@ impl Known {
 }
 
 impl Case {
+    /// Returns the ends of the range that its blinks don't need, because they last a time or have a speed. The game draws a number for both (`AB_M_BOT` 84776 and
+    /// 85014), but the file only for the one that they need. With equal ends, the other one uses up no number here.
+    fn unused(&self) -> [&'static str; 2] {
+        match self.bot.get("BlinkDurationType") {
+            Some(Cell::Text(kind)) if kind == "SPEED" => ["BlinkDuration", "BlinkDurationMax"],
+            _ => ["BlinkSpeedMin", "BlinkSpeedMax"],
+        }
+    }
+
     /// Returns how it leaps and blinks.
     fn bursts(&self) -> Bursts {
-        let records = self.bot.iter().map(|(name, cell)| match cell {
+        let [least, most] = self.unused();
+        let cells = self
+            .bot
+            .iter()
+            .map(|(name, cell)| (name, if name == most { &self.bot[least] } else { cell }));
+        let records = cells.map(|(name, cell)| match cell {
             Cell::Text(text) => record(&BOT, name.clone().leak(), text),
             Cell::Number(number) => record(&BOT, name.clone().leak(), &number.to_string()),
         });
@@ -143,7 +161,7 @@ impl Case {
     fn play(&self, steps: usize, seconds: usize) -> Vec<Thing> {
         let (mut bursts, mut dice) = (self.bursts(), Dice(self.seed));
         let mut found = Vec::new();
-        let mut act = |moment: Moment, known: &Known, now: f64| {
+        let mut act = |bursts: &mut Bursts, moment: Moment, known: &Known, now: f64| {
             let burst = bursts.step(moment, known.sense(), now, &mut dice);
             if burst.arrives {
                 found.push(Thing::Ends(now, "ends".into()));
@@ -155,24 +173,38 @@ impl Case {
                 return;
             };
             let [right, ahead] = aim.level;
-            let mut way = aim.turned([ahead, right]);
-            way.z = bursts.turn(way.z, Point::default(), &known.obstacles(), &mut dice);
+            let mut way = aim.turned(Point::new(ahead, right, 0.0));
+            let stand = (Point::default(), Point::new(0.0, 0.0, 1.0));
+            way.z = bursts.turn(way.z, stand, (&known.obstacles(), None), &mut dice);
             if let Some(reach) = bursts.blink(1.0, way.length(), now, &mut dice) {
                 let way = way.unit() * reach;
                 found.push(Thing::Goes(now, "blinks".into(), way.y, way.x, way.z));
             }
         };
-        act(Moment::Spawn, &self.senses[0], 0.0);
+        act(&mut bursts, Moment::Spawn, &self.senses[0], 0.0);
         for step in 1..=steps * seconds {
             let [before, now] = [step - 1, step].map(|step| step as f64 / steps as f64);
             let mut known = self.senses.iter().rev();
             let known = known.find(|it| it.time < now).unwrap_or(&self.senses[0]);
             let is_now = |time: &&f64| (*time * steps as f64).round() as usize == step - 1;
             for _ in self.hits.iter().filter(is_now) {
-                act(Moment::Hit, known, before);
+                act(&mut bursts, Moment::Hit, known, before);
             }
-            act(Moment::Frame, known, now);
-            act(Moment::Timers, known, now);
+            act(&mut bursts, Moment::Frame, known, now);
+            let delays = bursts
+                .count_down(1.0 / steps as f64 + EARLY)
+                .into_iter()
+                .enumerate();
+            for (number, _) in delays.filter(|it| it.1) {
+                act(&mut bursts, Moment::Delay(number), known, now);
+            }
+            for _ in bursts.ends() {
+                let ends = bursts.ends().into_iter().enumerate();
+                let first = ends.min_by(|one, other| one.1.total_cmp(&other.1));
+                if let Some((number, _)) = first.filter(|it| now + EARLY >= it.1) {
+                    act(&mut bursts, Moment::Timer(number), known, now);
+                }
+            }
         }
         found
     }

@@ -1,7 +1,9 @@
 //! The size of the player and of the bodies that move, as several features need it.
 
 use crate::AIMBEAST;
+use contracts::scenario::Scenario;
 use contracts::scenario::profiles::{Head, Hitbox, Player, Shape};
+use geometry::space::Point;
 
 /// Ball that looks as large as the head of a human body.
 pub(crate) const HUMAN_HEAD: Head = Head {
@@ -12,6 +14,14 @@ pub(crate) const HUMAN_HEAD: Head = Head {
 /// Tells whether the player cannot walk.
 pub(crate) fn is_still(player: &Player) -> bool {
     player.character.movement.speed == 0.0
+}
+
+/// Returns where the eyes of the player are, if the player cannot move, so that nothing gets between them and a target.
+pub(crate) fn player_eyes(scenario: &Scenario) -> Option<Point> {
+    let player = &scenario.player.as_ref()?.value.character;
+    let spawn = scenario.geometry.as_ref()?.value.player_spawns.first()?;
+    let eyes = spawn.position + Point::new(0.0, 0.0, player.eye_height);
+    (player.movement.speed <= 0.0).then_some(eyes)
 }
 
 /// Returns half the height of the body that moves for a bot with this target. Such

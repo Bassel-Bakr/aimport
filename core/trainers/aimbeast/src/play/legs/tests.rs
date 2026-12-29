@@ -6,14 +6,15 @@ use crate::file::parts::NamedValue;
 use crate::file::presets::{BOT_RECORDS, MOVEMENT_RECORDS};
 use crate::file::schema::{BOT, Class, MOVEMENT};
 use crate::recorded::{NAME, file, record, with_files};
-use contracts::scenario::profiles::Half;
+use contracts::scenario::profiles::{Half, Shape};
+use geometry::maths::Maths;
 use geometry::solid::{Shape as Form, Solid, Surface};
 use geometry::space::{Point, Rotation};
 use physics::heights::dice::Dice;
 use physics::obstacles::Obstacles;
 use serde::Deserialize;
 use simulation::zones::acts::Axis;
-use simulation::zones::legs::Stand;
+use simulation::zones::legs::{Part, Stand};
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 use support::recorded::cases;
@@ -192,17 +193,15 @@ impl Walk {
             place = self
                 .room
                 .within([x + ahead * way, y + aside * way], self.radius);
-            let stand = Stand {
-                middle: Point::new(place[0], place[1], 0.0),
-                moved: [0.0; 2],
-                front: [[1.0, 0.0], [0.0, 1.0]],
-                player: (self.player - place[0]).hypot(place[1]),
-            };
-            legs.step(stand, &obstacles, now, &mut dice);
-            legs.turn(now, &mut dice);
+            let player = (self.player - place[0]).hypotenuse(place[1]);
+            let stand = Stand::upright(Point::new(place[0], place[1], 0.0), player);
+            let frame = if step == 0 { 0.0 } else { 1.0 / steps as f64 };
+            step_once(&mut legs, &obstacles, stand, [now, frame], &mut dice);
             for _ in self.changes.iter().filter(|time| is_time(step, **time)) {
                 number = (number + 1) % all.len();
-                legs.change(&all[number], now, &mut dice);
+                legs.change(&all[number]);
+                run(&mut legs, Part::Change, now, &mut dice);
+                run(&mut legs, Part::Look, now, &mut dice);
             }
             for (_, pair) in self.turns.iter().filter(|(time, _)| is_time(step, *time)) {
                 let axis = match pair {
@@ -217,6 +216,45 @@ impl Walk {
             }
         }
         found
+    }
+}
+
+/// Lets a bot do something step by step, whose directions do not delay each other.
+fn run(legs: &mut Legs, part: Part, now: f64, dice: &mut Dice) {
+    legs.steps(part)
+        .iter()
+        .for_each(|rule| legs.run(*rule, now, dice));
+}
+
+/// How much earlier a time is over here. A step of the file ends a delay and a timer whose time is up, but in 32 bits, 48 steps can leave a rest of a delay of 0.05 s,
+/// and 0.15 s are a bit longer.
+const ROUNDED: f64 = 1e-7;
+
+/// Lets a bot look around in a step that ends at a moment and has a length, and then does what its delays and its timers are for that are over, the
+/// earliest timer first.
+fn step_once(
+    legs: &mut Legs,
+    obstacles: &Obstacles,
+    stand: Stand,
+    [now, frame]: [f64; 2],
+    dice: &mut Dice,
+) {
+    legs.look(stand, obstacles);
+    if legs.begins() {
+        run(legs, Part::Begin, now, dice);
+    }
+    run(legs, Part::Look, now, dice);
+    let delays = legs.count_down(frame + ROUNDED).into_iter().enumerate();
+    delays
+        .filter(|it| it.1)
+        .for_each(|(number, _)| legs.go_on(number, now, dice));
+    for _ in legs.ends() {
+        let ends = legs.ends().into_iter().enumerate();
+        let first = ends.min_by(|one, other| one.1.total_cmp(&other.1));
+        if let Some((number, _)) = first.filter(|it| now + ROUNDED >= it.1) {
+            legs.end_timer(number, now, dice);
+            legs.end_pause(number);
+        }
     }
 }
 

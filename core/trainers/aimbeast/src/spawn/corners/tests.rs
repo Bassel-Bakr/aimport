@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::AIMBEAST;
+use geometry::maths::Maths;
 
 use crate::spawn::hole::box_solid;
 use contracts::scenario::profiles::Range;
@@ -43,7 +44,7 @@ fn kept(solids: &[Solid]) -> f64 {
             reach: 0.0,
         });
     }
-    body.speed[0].hypot(body.speed[1]) / 1000.0
+    body.speed[0].hypotenuse(body.speed[1]) / 1000.0
 }
 
 /// Only corners on the way of the player get a box, and only of walls that guide the player.

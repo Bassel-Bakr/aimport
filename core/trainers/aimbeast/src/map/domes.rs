@@ -7,6 +7,7 @@ mod tests;
 use crate::AIMBEAST;
 use crate::map::scenery::{Starts, leave, reach, thinned};
 use contracts::scenario::map::Map;
+use geometry::maths::Maths;
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::Point;
 use physics::obstacles::Obstacles;
@@ -123,7 +124,7 @@ fn is_below_the_top(dome: &Solid, point: Point) -> bool {
     let [x, y, z] = own.axes();
     let [width, depth, height] = dome.size.axes();
     let up = z / height + 0.5;
-    up > 0.0 && up.hypot((2.0 * x / width).hypot(2.0 * y / depth)) < 1.0
+    up > 0.0 && up.hypotenuse((2.0 * x / width).hypotenuse(2.0 * y / depth)) < 1.0
 }
 
 /// Returns the ball of which a dome is the upper half.

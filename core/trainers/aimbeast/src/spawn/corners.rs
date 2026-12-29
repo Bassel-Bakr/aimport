@@ -7,6 +7,7 @@ mod tests;
 use crate::AIMBEAST;
 use crate::spawn::hole::Hole;
 use contracts::scenario::map::Map;
+use geometry::maths::Maths;
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::{Point, Rotation, bounds};
 
@@ -45,7 +46,7 @@ fn side([before, corner, after]: [Edge; 3]) -> Option<Solid> {
     let inward = (ends[0] + ends[1]).unit();
     let width = ends[1] - ends[0];
     let is_upright = level(high - low) == Point::default();
-    let yaw = inward.y.atan2(inward.x).to_degrees();
+    let yaw = inward.y.arctangent_over(inward.x).to_degrees();
     is_upright.then(|| Solid {
         shape: Shape::Box,
         position: (low + high) * 0.5 + (ends[0] + ends[1]) * 0.5

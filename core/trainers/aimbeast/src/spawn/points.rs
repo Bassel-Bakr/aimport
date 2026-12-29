@@ -4,6 +4,7 @@
 mod tests;
 
 use crate::AIMBEAST;
+use geometry::maths::Maths;
 use std::collections::BTreeSet;
 
 use crate::spawn::write::mark;
@@ -120,6 +121,8 @@ impl Row {
 pub(crate) struct Points {
     /// The points.
     pub all: Vec<Spawn>,
+    /// The place of the map from which the player's view counts for each point.
+    pub places: Vec<Point>,
     /// Number of the bots that use each point.
     pub groups: Vec<i32>,
     /// Half the height of the tallest body that appears at each point.
@@ -143,6 +146,37 @@ impl Points {
         others == 0 || numbers.into_iter().all(lasts)
     }
 
+    /// Only keeps the points at which a view lets bots appear, seen from the middle of a player who looks along a way, if these are enough for a number of
+    /// bots that keep a radius around them free. Tells whether it did.
+    pub fn show(
+        &mut self,
+        view: &ClearView,
+        player: (Point, Point),
+        bots: i32,
+        radius: f64,
+    ) -> bool {
+        let kept = self.only(|index| view.allows(player, self.places[index]));
+        let numbers = |points: &Self| points.groups.iter().copied().collect::<BTreeSet<_>>();
+        let is_enough = numbers(&kept) == numbers(self) && kept.last(bots, radius.max(mark()));
+        if is_enough {
+            *self = kept;
+        }
+        is_enough
+    }
+
+    /// Returns some of the points.
+    fn only(&self, is_kept: impl Fn(usize) -> bool) -> Self {
+        let kept: Vec<_> = (0..self.all.len())
+            .filter(|index| is_kept(*index))
+            .collect();
+        Self {
+            all: kept.iter().map(|index| self.all[*index]).collect(),
+            places: kept.iter().map(|index| self.places[*index]).collect(),
+            groups: kept.iter().map(|index| self.groups[*index]).collect(),
+            halves: kept.iter().map(|index| self.halves[*index]).collect(),
+        }
+    }
+
     /// Returns how far what the player sees in a part of the view reaches to each side of a point,
     /// on average for the points within its reach. It is 0 if there are none.
     pub fn seen_radius(&self, view: ClearView, eyes: Point) -> f64 {
@@ -160,7 +194,7 @@ impl Points {
             * if is_whole {
                 f64::INFINITY
             } else {
-                view.angle.to_radians().tan()
+                view.angle.to_radians().tangent()
             }
     }
 }

@@ -8,6 +8,7 @@ use crate::file::files::Profile;
 use crate::file::format::{FString, Value};
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{Half, Pattern, Recording, Step, recorded_swing};
+use simulation::zones::takes::{List, Takes};
 
 /// Reason for a bot that repeats the movement of a player.
 pub(crate) const RECORDED: &str = "the game plays short parts of the recorded movement in a random order, so it becomes a random one with similar times";
@@ -48,6 +49,74 @@ pub(crate) fn read(profile: &Profile) -> Sourced<Pattern> {
         caveats.push("it does not jump, crouch or stop by chance yet");
     }
     profile.sourced(pattern, caveats)
+}
+
+/// The names of the lists for the directions of the player, in the order of [`Takes::led`].
+const LED: [&str; 8] = [
+    "Right",
+    "Left",
+    "Forward",
+    "Backwards",
+    "Right_Forward",
+    "Left_Forward",
+    "Right_Backwards",
+    "Left_Backwards",
+];
+
+/// Tells whether the lists for the directions of the player count.
+pub(crate) fn is_led(profile: &Profile) -> bool {
+    matches!(profile.value("A_Left_Times"), Some(Value::Floats(times)) if times.len() > 1)
+}
+
+/// Reads everything that a person recorded, for a scenario that is played (`UpdateMovementTDS` in `AB_M_BOT`). The lists for the
+/// directions of the player count if that for the left has more than one step.
+pub(crate) fn takes(profile: &Profile) -> Takes {
+    Takes {
+        usual: list(profile, "Idle"),
+        led: is_led(profile).then(|| LED.map(|name| list(profile, name))),
+        run: AIMBEAST.movement_recordings.run,
+    }
+}
+
+/// Reads a list of steps. What is missing in it counts as 0, so the last step has no time.
+fn list(profile: &Profile, name: &str) -> List {
+    let Some(Value::Floats(times)) = profile.value(&format!("A_{name}_Times")) else {
+        return List::default();
+    };
+    let actions = match profile.value(&format!("A_{name}_Actions")) {
+        Some(Value::Strs(actions)) => actions.as_slice(),
+        _ => &[],
+    };
+    let ends = times.iter().skip(1).copied().chain([0.0]);
+    let steps = times.iter().zip(ends).enumerate();
+    let steps = steps.map(|(number, (start, end))| {
+        let [sideways, forward] = ways(&actions.get(number)?.to_string())?;
+        Some(Step {
+            sideways,
+            forward,
+            time: f64::from(end - start),
+        })
+    });
+    steps.collect()
+}
+
+/// Returns where an action leads to the sides and ahead or back, if the game knows it.
+fn ways(action: &str) -> Option<[Option<Half>; 2]> {
+    let [left, right] = [Some(Half::There), Some(Half::Back)];
+    let [ahead, back] = [left, right];
+    let ways = match action.to_ascii_lowercase().as_str() {
+        "idle" => [None, None],
+        "forward" => [None, ahead],
+        "back" => [None, back],
+        "right" => [right, None],
+        "left" => [left, None],
+        "forward right" => [right, ahead],
+        "forward left" => [left, ahead],
+        "back right" => [right, back],
+        "back left" => [left, back],
+        _ => return None,
+    };
+    Some(ways)
 }
 
 /// Returns the steps that the game can play, if each takes some time. It never plays the last one of all

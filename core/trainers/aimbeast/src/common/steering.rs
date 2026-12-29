@@ -6,6 +6,7 @@ mod tests;
 
 use crate::AIMBEAST;
 use contracts::scenario::profiles::{Bot, Movement, Pattern};
+use geometry::maths::Maths;
 
 /// Reason for a bot that turns around in the air without the help of friction.
 const STRONGER: &str =
@@ -74,6 +75,7 @@ impl Steering {
             air_control: self.air_control,
             air_friction: 0.0,
             bounces: false,
+            rebound: None,
             ..movement.clone()
         }
     }
@@ -87,11 +89,10 @@ impl Steering {
 /// Returns what a bot loses of its friction in the air.
 pub(crate) fn losses(bot: &Bot) -> impl Iterator<Item = &'static str> {
     let movement = &bot.character.movement;
-    let is_braked = movement.flight.is_some_and(|it| it.level_braking > 0.0);
     let has_friction = movement.floats() && movement.air_friction > 0.0;
-    let is_slowed = (has_friction || is_braked) && movement.speed > 0.0;
+    let is_slowed = has_friction && movement.speed > 0.0;
     let turns = wanted_control(movement).is_some();
-    let drifts = pauses(bot) || !turns && !is_braked;
+    let drifts = pauses(bot) || !turns;
     let found = [(turns, STRONGER), (drifts, DRIFTS)];
     let found = found
         .into_iter()
@@ -100,7 +101,7 @@ pub(crate) fn losses(bot: &Bot) -> impl Iterator<Item = &'static str> {
 }
 
 /// Tells whether a bot uses no key for a while with any of its patterns.
-fn pauses(bot: &Bot) -> bool {
+pub(crate) fn pauses(bot: &Bot) -> bool {
     let stops = |pattern: &Pattern| match pattern.sideways {
         Some(swing) => swing.pause.max > 0.0,
         None => pattern.distance.is_some(),
@@ -128,7 +129,7 @@ fn gain(friction: f64) -> f64 {
         return 1.0;
     }
     let double = 2.0 * friction;
-    let time = double.ln_1p() / double;
+    let time = double.logarithm_with_one() / double;
     let way = (1.0 - time) / double;
     2.0 / ((time + 1.0) * (time + way + 0.5)).sqrt()
 }

@@ -13,6 +13,7 @@
 
 pub(crate) mod looking;
 pub(crate) mod read;
+pub(crate) mod rebounds;
 pub(crate) mod search;
 pub(crate) mod slopes;
 #[cfg(test)]

@@ -9,10 +9,11 @@ use crate::recorded::{NAME, Records, both, file, with_files};
 use contracts::scenario::profiles::Head;
 use geometry::solid::{Shape as Form, Solid, Surface};
 use geometry::space::{Point, Rotation};
+use physics::PHYSICS;
 use physics::heights::dice::Dice;
 use physics::obstacles::Obstacles;
 use simulation::zones::glide::frame;
-use support::recorded::{Row, Table, compare_within};
+use support::recorded::{Known, Row, Table, compare_within};
 
 /// The settings of a bot in the table.
 const SETTINGS: [&str; 32] = [
@@ -95,29 +96,74 @@ fn room([floor, ceiling]: [f64; 2]) -> Obstacles {
     Obstacles::new(&solids)
 }
 
+/// How long a step of the table is.
+const STEP: f64 = 1.0 / 960.0;
+
+/// How many steps before the first direction of a bot the table begins.
+const EARLY: usize = 3;
+
+/// Lets a bot take a step in the order of the table: it looks up and down, flies, and then does what its delays and its timer are for that are over. A run has the
+/// order of the engine instead ([`Wings::step`]). Returns its height then.
+fn step(wings: &mut Wings, room: &Obstacles, height: f64, now: f64, dice: &mut Dice) -> f64 {
+    wings.look(room, None, Point::new(0.0, 0.0, height));
+    for rule in wings.looks(height) {
+        wings.run(*rule, now, dice);
+        wings.settle(now, dice);
+    }
+    wings.begin_frame();
+    let flown = wings.fly(height, 1.0, now, dice).unwrap_or(height);
+    let delays = wings.count_down(STEP).into_iter().enumerate();
+    for (number, _) in delays.filter(|it| it.1) {
+        wings.go_on(number, now, dice);
+        wings.settle(now, dice);
+    }
+    if now + PHYSICS.heights.soon >= wings.end() {
+        wings.end_timer(now, dice);
+        wings.settle(now, dice);
+    }
+    flown
+}
+
 /// Returns how high a bot is after each 0.1 s, as often as the table says.
-fn heights(mut wings: Wings, room: &Obstacles, seed: u64, count: usize) -> Vec<f64> {
-    let mut dice = Dice(seed);
-    let mut height = 0.0;
-    wings.begin(0.0, &mut dice);
-    let each = (0.1 / frame()).round() as usize;
+fn heights(wings: Wings, room: &Obstacles, seed: u64, count: usize) -> Vec<f64> {
+    let (mut wings, mut dice) = (wings.with_frames(STEP), Dice(seed));
+    let (mut now, mut height) = (0.0, 0.0);
+    wings.begin(now, &mut dice);
+    while wings.end() == f64::INFINITY {
+        now += STEP;
+        height = step(&mut wings, room, height, now, &mut dice);
+    }
+    let each = (0.1 / STEP).round() as usize;
     let mut fly = |number: usize| {
-        wings.look(room, Point::new(0.0, 0.0, height));
-        let now = number as f64 * frame();
-        height = wings.step(height, 1.0, now, &mut dice).height;
+        height = step(
+            &mut wings,
+            room,
+            height,
+            now + number as f64 * STEP,
+            &mut dice,
+        );
         height
     };
-    let all: Vec<_> = (1..=count * each).map(&mut fly).collect();
-    all.chunks(each).map(|part| part[each - 1]).collect()
+    let all: Vec<_> = (1..=count * each - EARLY).map(&mut fly).collect();
+    (1..=count)
+        .map(|part| all[part * each - EARLY - 1])
+        .collect()
 }
 
 /// With the same random numbers, each bot is as high as in the game all the time, whatever its body is and however it
 /// chooses, pauses and turns around.
 #[test]
 fn bots_fly_like_in_the_game() {
-    Table::read("aimbeast/flights").check(&[], 0, |row| {
+    let known = [Known {
+        reason: "the numbers of the table have 53 bits, but the game draws one of 32,768, and so close to the floor each step draws one",
+        has: |row| row.text("seed") == "703" && row.text("BotType") != "BOX",
+    }];
+    Table::read("aimbeast/flights").check(&known, 0, |row| {
         let mut records = row.records(&BOT, &SETTINGS);
-        records.push(("GameVersion", number(2.2)));
+        records.extend([
+            ("GameVersion", number(2.2)),
+            ("EnableBotMovement?", Value::Bool(true)),
+        ]);
         let bot = [file(&BOT, records)];
         let wings = with_files(&bot, |files| {
             wings(&files.load(&BOT, &BOT_RECORDS, NAME), &hitbox(row))
@@ -167,9 +213,15 @@ fn flights_take_their_part_of_the_speed() {
         let (mut height, mut fastest) = (0.0, 0.0);
         let count = (2.0 / frame()).round() as usize;
         for number in 1..=count {
-            let next = wings.step(height, 1.0, number as f64 * frame(), &mut dice);
-            let flown = (next.height - height) / frame();
-            height = next.height;
+            let place = Point::new(0.0, 0.0, height);
+            let next = wings.step(
+                &Obstacles::default(),
+                place,
+                number as f64 * frame(),
+                &mut dice,
+            );
+            let flown = (next - height) / frame();
+            height = next;
             fastest = f64::max(fastest, flown);
             let expected = if normalizes {
                 f64::max(450.0 * 450.0 - flown * flown, 0.0).sqrt()
@@ -198,6 +250,7 @@ fn old_bots_only_turn_at_what_they_see() {
     for (version, way) in [(2.2, 50.0), (1.8, 38.0)] {
         let mut records = vec![
             ("GameVersion", number(version)),
+            ("EnableBotMovement?", Value::Bool(true)),
             ("FlyUpWeight", number(1.0)),
             ("FlyDownWeight", number(0.0)),
         ];
@@ -215,10 +268,12 @@ fn old_bots_only_turn_at_what_they_see() {
         wings.begin(0.0, &mut dice);
         let (mut height, mut highest) = (0.0, 0.0);
         for number in 1..=(4.0 / frame()).round() as usize {
-            wings.look(&room, Point::new(0.0, 0.0, height));
-            height = wings
-                .step(height, 1.0, number as f64 * frame(), &mut dice)
-                .height;
+            height = wings.step(
+                &room,
+                Point::new(0.0, 0.0, height),
+                number as f64 * frame(),
+                &mut dice,
+            );
             highest = f64::max(highest, height);
         }
         let expected = 200.0 - 2.0 - way;
@@ -234,6 +289,7 @@ fn old_bots_only_turn_at_what_they_see() {
 fn blind_bots_fly_through_floors() {
     let lowest = |is_blind: bool| {
         let mut records = vec![
+            ("EnableBotMovement?", Value::Bool(true)),
             ("DisableWallDetection?", Value::Bool(is_blind)),
             ("GameVersion", number(2.2)),
             ("FlyDownWeight", number(1.0)),
@@ -243,7 +299,7 @@ fn blind_bots_fly_through_floors() {
         records.extend(both(["FlyDownSpeed", "FlyDownMaxSpeed"], 500.0));
         records.extend(both(["FlyDownAcceleration", "FlyDownDeceleration"], 5000.0));
         records.extend(both(
-            ["WallDetectionUpRange", "WallDetectionDownRange"],
+            ["Up Wall Detection Range", "Down Wall Detection Range"],
             5.0,
         ));
         let body = Hitbox {
@@ -261,5 +317,5 @@ fn blind_bots_fly_through_floors() {
         all.into_iter().fold(0.0, f64::min)
     };
     assert!(lowest(true) < -800.0, "{}", lowest(true));
-    assert!(lowest(false) > -273.0, "{}", lowest(false));
+    assert!(lowest(false) >= -273.0, "{}", lowest(false));
 }

@@ -2,10 +2,16 @@
 
 use super::*;
 use crate::AIMBEAST;
+use crate::spawn::hole::box_solid;
 use crate::spawn::samples::{area, kind, map};
+use contracts::scenario::Sourced;
 use contracts::scenario::map::SpawnGroup;
-use contracts::scenario::profiles::Shape;
+use contracts::scenario::profiles::{Flight, Pattern, Shape, Swing};
+use geometry::solid::Surface;
 use geometry::space::Rotation;
+
+/// Radius of a bot next to a wall.
+const RADIUS: f64 = 40.0;
 
 /// A turned box with a random step along the axes of the map has no points in the corners that
 /// nothing gets to, but always at least one.
@@ -41,6 +47,60 @@ fn corners_out_of_reach_have_no_points() {
     assert!(!fill(&line, [1, 2, 1]).is_empty());
 }
 
+/// A bot that only flies up and down and whose spawn point is at the side of a wall begins next to it, where its source puts it with its first movement. Aimbeast itself does that with one that
+/// moves to the sides, and one that never moves stays where it is, also if it could fly. What stops nothing in the source moves nobody.
+#[test]
+fn bots_begin_outside_of_walls() {
+    let place = |surface: Surface, speed: f64, flight: Option<Flight>, upward: Option<Swing>| {
+        let mut source = map(900.0, &[]);
+        source.spawn_groups = vec![SpawnGroup {
+            path: None,
+            bots: vec!["a".to_owned()],
+            areas: vec![area(0.0, 450.0, 0.0)],
+        }];
+        let mut new = source.clone();
+        for (map, surface) in [(&mut source, surface), (&mut new, Surface::Wall)] {
+            let size = Point::new(1000.0, 200.0, 2000.0);
+            map.solids
+                .push(box_solid(Point::new(0.0, 100.0, 450.0), size, surface));
+        }
+        let mut kind = kind("a", 0.0);
+        let bot = &mut kind.profile.as_mut().expect("it has one").value;
+        (bot.character.movement.speed, bot.character.movement.flight) = (speed, flight);
+        bot.character.hitbox.radius = RADIUS;
+        bot.patterns = vec![Sourced::unsourced(Pattern {
+            upward,
+            ..Pattern::default()
+        })];
+        let obstacles = Obstacles::of(&new);
+        let (points, _) = place_bots(
+            [&new, &source],
+            &[&kind],
+            &obstacles,
+            Spawn::default(),
+            &mut Vec::new(),
+        );
+        points.all[0].position
+    };
+    let (flies, swings) = (Some(Flight::default()), Some(Swing::default()));
+    for (surface, speed, flight, upward, expected) in [
+        (Surface::Wall, 0.0, flies, swings, -RADIUS),
+        (Surface::CharacterClip, 0.0, flies, swings, -RADIUS),
+        (Surface::Scenery, 0.0, flies, swings, 0.0),
+        (Surface::ShotClip, 0.0, flies, swings, 0.0),
+        (Surface::Wall, 500.0, flies, swings, 0.0),
+        (Surface::Wall, 0.0, flies, None, 0.0),
+        (Surface::Wall, 0.0, None, None, 0.0),
+    ] {
+        let place = place(surface, speed, flight, upward);
+        assert!(
+            (place.y - expected).abs() < 1.0,
+            "{surface:?} {speed}: {place:?}"
+        );
+        assert_eq!([place.x, place.z], [0.0, 450.0]);
+    }
+}
+
 /// Bots for the same areas share points if they all fall or all float. Those
 /// that fall are raised out of the ground and only need one layer.
 #[test]
@@ -67,8 +127,9 @@ fn bots_are_placed() {
     let kinds: Vec<_> = kinds.iter().collect();
     let obstacles = Obstacles::of(&map);
     let mut reasons = Vec::new();
-    let place =
-        |map: &Map, reasons: &mut _| place_bots(map, &kinds, &obstacles, Spawn::default(), reasons);
+    let place = |map: &Map, reasons: &mut _| {
+        place_bots([map; 2], &kinds, &obstacles, Spawn::default(), reasons)
+    };
     let (points, numbers) = place(&map, &mut reasons);
     assert_eq!(numbers, [1, 2, 1, 3]);
     assert_eq!(points.groups, [[1; 4].as_slice(), &[2; 8], &[3]].concat());
@@ -111,7 +172,7 @@ fn falling_bodies_start_above_the_ground() {
         }];
         let player = Spawn::default();
         let (points, _) = place_bots(
-            &map,
+            [&map; 2],
             &[&kind],
             &Obstacles::of(&map),
             player,
@@ -152,7 +213,7 @@ fn many_kinds_keep_points_in_each_place() {
         let kinds: Vec<_> = kinds.iter().collect();
         let obstacles = Obstacles::of(&map);
         let start = Spawn::default();
-        let (points, _) = place_bots(&map, &kinds, &obstacles, start, &mut Vec::new());
+        let (points, _) = place_bots([&map; 2], &kinds, &obstacles, start, &mut Vec::new());
         assert_eq!(points.all.len(), 13 * expected);
     }
 }

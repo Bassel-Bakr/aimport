@@ -13,6 +13,7 @@ use crate::recorded::{
 };
 use crate::weapon::read::{Stances, split_knockback};
 use contracts::scenario::profiles::{Magazine, Slowdown, Spread, Weapon};
+use geometry::maths::Maths;
 use geometry::space::Point;
 use support::recorded::{Finding, Row, Table, compare, compare_equal, compare_within, drawn};
 
@@ -214,7 +215,7 @@ fn hits_do_the_same() {
 /// Returns the speed of a push from the middle of the world through a place.
 fn push(place: Point, speed: f64) -> [f64; 3] {
     let [x, y, z] = place.axes();
-    let length = x.hypot(y).hypot(z);
+    let length = x.hypotenuse(y).hypotenuse(z);
     [x, y, z].map(|axis| speed * axis / length)
 }
 

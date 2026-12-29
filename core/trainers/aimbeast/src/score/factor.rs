@@ -2,6 +2,7 @@
 
 use crate::AIMBEAST;
 use crate::common::weapons::{first_weapon, merged_bullets};
+use crate::score::notes;
 use crate::score::penalties::blasts;
 use crate::score::systems::System;
 use crate::score::write::{GAINS, for_all_bullets, hit_points};
@@ -47,6 +48,8 @@ pub(crate) fn convert_factor(all: &[Sourced<f64>], system: System, report: &mut 
         );
         let reasons: &[_] = if exact { &[] } else { &[WHOLE_POINTS] };
         report.add(&sources, Some(target), reasons);
+        report.factor = Some(factor);
+        report.note(notes::multiplied(all, system, (factor, exact)));
     }
     factor
 }

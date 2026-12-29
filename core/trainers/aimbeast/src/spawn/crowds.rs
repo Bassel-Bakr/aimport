@@ -9,8 +9,9 @@ use crate::common::room::Room;
 use crate::spawn::points::Points;
 use contracts::scenario::BotKind;
 use contracts::scenario::map::{Area, Map, Spawn};
+use contracts::scenario::profiles::Bot;
 use geometry::space::Point;
-use physics::obstacles::Obstacles;
+use physics::obstacles::{Capsule, Obstacles};
 
 /// Reason for places whose weights are too different for the number of points.
 const UNFAIR: &str =
@@ -26,6 +27,8 @@ struct Crowd<'a> {
     half: f64,
     /// How far the middle with the head is above the middle of such a body at most.
     lift: f64,
+    /// Radius of the widest body, if all of them only fly up and down.
+    radius: Option<f64>,
 }
 
 impl Crowd<'_> {
@@ -60,6 +63,10 @@ fn crowds<'a>(kinds: &[&BotKind], default: &'a [Area], map: &'a Map) -> (Vec<Cro
         let [half, lift] = character.map_or([0.0; 2], |character| {
             [half_body(&character.hitbox), character.hitbox.lift()]
         });
+        let bot = kind.profile.as_ref().map(|bot| &bot.value);
+        let radius = bot
+            .filter(|bot| only_flies(bot))
+            .map(|bot| bot.character.hitbox.radius);
         let known = keys.iter().position(|key| *key == (group, floats));
         let index = known.unwrap_or_else(|| {
             keys.push((group, floats));
@@ -69,20 +76,34 @@ fn crowds<'a>(kinds: &[&BotKind], default: &'a [Area], map: &'a Map) -> (Vec<Cro
                 floats,
                 half,
                 lift,
+                radius,
             });
             crowds.len() - 1
         });
         crowds[index].half = crowds[index].half.max(half);
         crowds[index].lift = crowds[index].lift.max(lift);
+        crowds[index].radius = crowds[index]
+            .radius
+            .zip(radius)
+            .map(|(one, other)| one.max(other));
         numbers.push(index as i32 + 1);
     }
     (crowds, numbers)
 }
 
+/// Tells whether a bot flies up and down, and moves in no other way.
+fn only_flies(bot: &Bot) -> bool {
+    let movement = &bot.character.movement;
+    let mut patterns = bot.patterns.iter();
+    movement.flight.is_some()
+        && movement.speed == 0.0
+        && patterns.any(|pattern| pattern.value.upward.is_some())
+}
+
 /// Builds the spawn points of the bots, and returns the number of those that
-/// each kind uses.
+/// each kind uses. Not everything in the new map stops them in the source.
 pub(crate) fn place_bots(
-    map: &Map,
+    [map, source]: [&Map; 2],
     kinds: &[&BotKind],
     obstacles: &Obstacles,
     player: Spawn,
@@ -95,12 +116,25 @@ pub(crate) fn place_bots(
     let (crowds, numbers) = crowds(kinds, &default, map);
     let shares = shares(&crowds, most_points(map));
     let mut points = Points::default();
+    let has_flyers = crowds.iter().any(|crowd| crowd.radius.is_some());
+    let walls = has_flyers.then(|| Obstacles::of(source));
     for (number, (crowd, share)) in (1..).zip(crowds.iter().zip(shares)) {
         let mut found = spread(crowd.areas, crowd.floats, share, reasons);
+        let step = crowd
+            .areas
+            .first()
+            .map_or_else(Point::default, |area| area.step);
+        points
+            .places
+            .extend(found.iter().map(|spawn| spawn.position - step));
         if !crowd.floats {
             for spawn in &mut found {
                 raise(spawn, crowd, obstacles, reasons);
             }
+        }
+        if let Some((radius, walls)) = crowd.radius.zip(walls.as_ref()) {
+            let size = [radius, crowd.half];
+            found.iter_mut().for_each(|spawn| free(spawn, size, walls));
         }
         points.groups.extend(vec![number; found.len()]);
         points.halves.extend(vec![crowd.half; found.len()]);
@@ -230,7 +264,7 @@ fn is_fair(shares: &[usize], weights: &[f64]) -> bool {
 
 /// Builds at most `most` points in some areas. Each area has as many of them as its weight says, because each point is equally
 /// likely (docs/porting-followup.md, C-018).
-fn spread(
+pub(crate) fn spread(
     areas: &[Area],
     floats: bool,
     most: usize,
@@ -314,6 +348,14 @@ fn raise(spawn: &mut Spawn, crowd: &Crowd, obstacles: &Obstacles, reasons: &mut 
     add_once(reasons, reason);
 }
 
+/// Moves a spawn point of bots that only fly up and down, whose bodies have a radius and half a height, out of the walls of the source. The engine puts all others there with their
+/// first movement, but the body of these never moves (docs/porting-followup.md, C-063).
+fn free(spawn: &mut Spawn, size: [f64; 2], walls: &Obstacles) {
+    let body = Capsule::upright(spawn.position, size);
+    let step = walls.free_step(&body, (&[], &[]), true);
+    spawn.position = spawn.position + step.unwrap_or_default();
+}
+
 /// Returns where the bots that move appear, and where the others do.
 pub(crate) fn places(
     map: &Map,
@@ -321,7 +363,7 @@ pub(crate) fn places(
     obstacles: &Obstacles,
     player: Spawn,
 ) -> [Vec<Point>; 2] {
-    let (points, numbers) = place_bots(map, kinds, obstacles, player, &mut Vec::new());
+    let (points, numbers) = place_bots([map; 2], kinds, obstacles, player, &mut Vec::new());
     let movers = kinds.iter().zip(numbers).filter(|(kind, _)| leaves(kind));
     let movers: Vec<_> = movers.map(|(_, number)| number).collect();
     let mut found = [Vec::new(), Vec::new()];

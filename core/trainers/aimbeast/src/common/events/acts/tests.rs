@@ -36,10 +36,13 @@ fn events_start_at_their_moments() {
     let starts = [
         ("TIMER", Cue::Timer(Range::new(2.0, 4.0))),
         ("ON SPAWN", Cue::Spawn),
+        ("ON DESPAWN", Cue::Despawn),
+        ("ON DESTROY", Cue::Death),
         ("ON HIT", Cue::Hit),
         ("ON JUMP", Cue::Jump),
         ("ON LANDED", Cue::Land),
         ("ON BLINK", Cue::Dash),
+        ("ON LEAP", Cue::Leap),
         ("ON COLLISION", Cue::Touch),
         ("ON DIRECTION CHANGED (L/R)", Cue::Aside),
         ("ON DIRECTION CHANGED (F/B)", Cue::Along),
@@ -49,10 +52,9 @@ fn events_start_at_their_moments() {
         let act = played([name, "FREEZE"], 0.5).expect("the event is played");
         assert_eq!((act.cue, act.chance), (cue, 0.5), "{name}");
     }
-    assert_eq!(played(["ON DESTROY", "FREEZE"], 0.5), None);
 }
 
-/// Each effect does what its name says with its strengths. Those that do not move a bot are not played.
+/// Each effect does what its name says with its strengths. Those that do not move a bot ask the run for something. One with another name does nothing.
 #[test]
 fn events_do_what_their_names_say() {
     let power = Range::new(1.0, 3.0);
@@ -70,8 +72,14 @@ fn events_do_what_their_names_say() {
         ("FREEZE", Some(Deed::Stop(power))),
         ("SWITCH DIRECTION (L/R)", Some(Deed::Turn(Axis::Aside))),
         ("SWITCH DIRECTION (F/B)", Some(Deed::Turn(Axis::Along))),
-        ("UPDATE HEALTH", None),
-        ("POINTS BONUS", None),
+        ("DESTROY", Some(Deed::Ask(Ask::Vanish, power))),
+        ("UPDATE HEALTH", Some(Deed::Ask(Ask::Mend, power))),
+        ("TIME BONUS", Some(Deed::Ask(Ask::Bonus, power))),
+        ("TIME PENALTY", Some(Deed::Ask(Ask::Penalty, power))),
+        ("END MATCH", Some(Deed::Ask(Ask::End, power))),
+        ("POINTS BONUS", Some(Deed::Ask(Ask::Points, power))),
+        ("POINTS PENALTY", Some(Deed::Ask(Ask::Fine, power))),
+        ("DANCE", None),
     ];
     for (name, deed) in effects {
         let act = played(["TIMER", name], 1.0);

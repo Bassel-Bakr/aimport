@@ -18,7 +18,6 @@ use physics::PHYSICS;
 use physics::heights::dice::Dice;
 use physics::obstacles::Obstacles;
 use physics::walking::Climb;
-use simulation::zones::glide::frame;
 use simulation::zones::wings::Wings;
 
 /// Reason for a bot whose ways depend on its room.
@@ -134,16 +133,16 @@ impl Rooms {
     /// Lets a bot fly by the rules of the game. It stays above its place.
     fn fly(&self, wings: &Wings, obstacles: &Obstacles) -> Vec<Flown> {
         self.runs(AIMBEAST.flight_times.runs, |start, seed| {
-            let (mut wings, mut dice) = (wings.clone(), Dice(seed));
+            let frame = AIMBEAST.flight_times.frame;
+            let (mut wings, mut dice) = (wings.clone().with_frames(frame), Dice(seed));
             let mut place = start.place;
             let mut flown = Flown::default();
             wings.begin(0.0, &mut dice);
-            for step in 0..(self.life / frame()) as usize {
-                let now = step as f64 * frame();
+            for step in 0..(self.life / frame) as usize {
+                let now = step as f64 * frame;
                 flown.look(place.z - start.place.z, now);
-                wings.look(obstacles, place);
-                place.z = wings.step(place.z, 1.0, now + frame(), &mut dice).height;
-                flown.add(wings.direction(), frame());
+                place.z = wings.step(obstacles, place, now + frame, &mut dice);
+                flown.add(wings.direction(), frame);
             }
             flown
         })

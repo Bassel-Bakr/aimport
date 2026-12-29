@@ -12,6 +12,7 @@ pub(crate) mod movement;
 pub(crate) mod player;
 
 use crate::AIMBEAST;
+use crate::crouch::player::play;
 use crate::file::files::{Files, Purpose};
 use crate::file::format;
 use crate::file::format::Value;
@@ -116,6 +117,19 @@ pub(crate) fn read(
     Ok((source.read(file_name, files)?, report))
 }
 
+/// Reads something from the settings of a scenario alone.
+pub(crate) fn settled<T>(scenario: &format::SaveObject, read: impl FnOnce(&Settings) -> T) -> T {
+    let records = scenario.records.iter();
+    let texts = records.map(|record| (record.name.to_string(), text_of(&record.value)));
+    let texts: Vec<_> = texts.collect();
+    let pairs = texts.iter().map(|(key, value)| (&**key, &**value));
+    read(&Settings::new(
+        pairs.collect(),
+        &GROUPS,
+        &Numbers::new(NUMBERS),
+    ))
+}
+
 /// An Aimbeast scenario that is being read.
 pub(crate) struct Source<'a> {
     /// The whole scenario.
@@ -155,7 +169,9 @@ impl Source<'_> {
             files.report,
         );
         self.read_files(&mut scenario, &mut files);
-        path::read::read(&self.settings, &mut scenario, files.report);
+        if files.purpose == Purpose::Conversion {
+            path::read::read(&self.settings, &mut scenario, files.report);
+        }
         Ok(scenario)
     }
 
@@ -179,14 +195,14 @@ impl Source<'_> {
             slows,
             blocked: Rule::read(self.settings.text(BLOCKED)),
         };
-        self.change_player(&mut player.value, gravity);
+        self.change_player(&mut player.value, gravity, files.purpose);
         scenario.player = Some(player.with(&self.settings.sourced((), &PLAYER_MOVEMENT)));
         let ReadBots {
             kinds,
             needs,
             factors,
             worths,
-        } = read_all(&self.entries(), &rules, files);
+        } = read_all(&self.entries(files.purpose), &rules, files);
         let mut bots = kinds.iter().filter_map(|kind| kind.profile.as_ref());
         let moves = bots.any(|bot| !bot.value.patterns.is_empty());
         let meet = scenario.bots.value.count > 1;
@@ -203,7 +219,8 @@ impl Source<'_> {
         apply(worths, kills, &mut scenario.points, files.report);
         let key = "RandomizeInitialPlayerSpawnPoint";
         let map = map::read(&scenario.map.value, files);
-        let map = map.convert(&needs, self.settings.flag(key));
+        let uses_all = files.purpose == Purpose::Play || self.settings.flag(key);
+        let map = map.convert(&needs, uses_all);
         scenario.geometry = Some(map.with(&self.settings.sourced((), &[key, BLOCKED])));
         if files.purpose == Purpose::Conversion {
             let lives = lives(scenario);
@@ -221,12 +238,17 @@ impl Source<'_> {
     }
 
     /// Applies the rules of the scenario to the player's movement. A recording moves the player even if the player's own
-    /// keys do nothing, and those do nothing while it plays (docs/porting-followup.md, C-094).
-    fn change_player(&self, player: &mut Player, gravity: f64) {
+    /// keys do nothing, and those do nothing while it plays (docs/porting-followup.md, C-094). In a scenario that is played, all numbers stay as they are, because
+    /// the game only leaves out the keys (`AB_C_Trainer` 16289 to 16672, 28882 to 29595 and 52533).
+    fn change_player(&self, player: &mut Player, gravity: f64, purpose: Purpose) {
         let movement = &mut player.character.movement;
         movement.gravity *= gravity;
         let is_possessed = player.possession.is_some();
         let is_stopped = self.settings.flag("DisablePlayerMovement?");
+        if purpose == Purpose::Play {
+            play(movement, !is_stopped && !is_possessed);
+            return;
+        }
         if is_stopped && !is_possessed {
             movement.speed = 0.0;
         }
