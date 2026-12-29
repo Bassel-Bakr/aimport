@@ -10,6 +10,7 @@ pub mod motion;
 mod practice;
 pub mod rig;
 mod strides;
+mod turned;
 
 use super::crowd::Blocker;
 use super::lean::Lean;
@@ -39,6 +40,7 @@ use physics::walking::{Walls, lead, sight, way_through, weighed};
 use practice::Spell;
 use rig::{Rig, turn_of, view_of};
 use strides::Strides;
+use turned::Turned;
 
 /// The places of the keys for crouching and for jumping, in the order in which the game looks at them.
 const CROUCH: usize = 0;
@@ -284,6 +286,8 @@ pub struct Figure<'a> {
     pub rig: Rig,
     /// How a place or a teleporter leans its body, if nothing else has turned it since then.
     lean: Lean,
+    /// How it is turned while it does not lean.
+    turned: Turned,
     /// The factors for its highest speed and its acceleration that come from its weapons and from hits.
     burden: [f64; 2],
     /// Whether it wanted to hold its keys for crouching and for jumping when it was asked last.
@@ -371,6 +375,7 @@ impl<'a> Figure<'a> {
             is_stunned: false,
             is_level: false,
             lean: Lean::default(),
+            turned: Turned::default(),
             rig: Rig::default(),
             burden: [1.0; 2],
             wanted: [false; 2],
@@ -473,7 +478,7 @@ impl<'a> Figure<'a> {
         if self.lean.is_aslant() {
             Rotation::from_axes(self.lean.axes(self.front_way()))
         } else {
-            Rotation::from_degrees(0.0, 0.0, self.mind.front())
+            self.turned.at(self.mind.front()).body
         }
     }
 

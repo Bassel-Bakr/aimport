@@ -10,10 +10,9 @@ use crate::zones::crowd::Blocker;
 use geometry::maths::Maths;
 use geometry::mesh::Placement;
 use geometry::space::Point;
-use geometry::turns::{exact, quaternion};
 use physics::PHYSICS;
 use physics::ground::{Air, Gait, Legs, Meeting, Mode, Soaring, Walker, Way, body};
-use physics::obstacles::{Capsule, Form, Solids, Trunk, kept};
+use physics::obstacles::{Capsule, Form, Solids, Trunk};
 
 /// What a character knows about its way among solids.
 #[derive(Debug)]
@@ -142,9 +141,9 @@ impl Figure<'_> {
                 ..capsule
             };
         }
-        let turn = kept(quaternion([0.0, self.mind.front() as f32, 0.0]));
+        let turns = self.turned.at(self.mind.front());
         Capsule {
-            turn: Some(exact(turn)),
+            turn: Some(turns.capsule),
             ..capsule
         }
     }
