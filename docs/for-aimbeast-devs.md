@@ -26,8 +26,8 @@ far. An Aimbeast bot that has once left its distance goes from one end to the ot
 
 **3. A list and a delay for each place (902, all notes about where and when bots appear).** In KovaaKs, a dead target on the left is
 followed by the next one of the left list, and each bot has its own delay. Aimbeast has one list, one order and one `CustomSpawnDelay`
-for all, and waits for one bot after the other. So targets come back on the wrong side or too late. AimPort works around the list with
-hidden teleporters, but only for simple targets.
+for all, and waits for one bot after the other. So targets come back on the wrong side or too late. AimPort works around that with
+hidden teleporters, but only for simple targets, or for up to 4 kinds of bots and a player who cannot walk.
 *Proposal:* for each spawn group, its own list with an order, number of bots, delay and `Spawn Bots Threshold`.
 *Examples:* cA x-axis flick (lists), shimcluster (groups that come back together).
 
@@ -87,7 +87,35 @@ ball. In Aimbeast, the wall stops it.
 *Proposal:* the same switch, with the share of the speed that is kept.
 *Examples:* VT Penta Bounce Advanced S5, Quaker Bot Long Strafes.
 
+**16. Moving the player at a moment of the run (2 scenarios, but it stops the whole run).** Some KovaaKs scenarios lead through several rooms: after each boss, a
+bot throws the player into the next teleporter. No event of Aimbeast can move the player.
+*Proposal:* an event effect that teleports the player to a spawn point, or one that throws the player.
+*Example:* TRACKING RITE OF AIMER.
+
+**17. Recordings of the player with all keys (6 scenarios).** A `.tds` only has directions, plays parts of them in a random order, and jumps by chance (`JumpChance`, asked
+every 0.2 seconds).
+*Proposal:* jumping and crouching in the recording, and a switch to play it from its start and in order.
+*Example:* Bouncy Castle [EASY], where the recorded player jumps all the time.
+
 Cylinders with flat sides (568), crouching (489) and jumps (111) have many notes too, but Aimbeast has something close for them.
+
+## What AimPort does instead
+
+These workarounds are in the converted files. Somebody who opens one in the editor will see them, and a change of the rules behind them would break the scenarios.
+
+| KovaaKs scenarios | What the converted file has | What still differs |
+|---|---|---|
+| Each place has a bot of its own | A hidden teleporter for each place, high above the map. `SpawnOverlapProtectionDurationType` is `BOT LIFETIME`, so the spawn point in it is closed as long as its bot lives. An event goes on through the list every 0.025 seconds (`CYCLE BOTS`), and `UPDATE BOT AMOUNT` asks for one bot more than there are | Bots come back about 0.09 seconds later. All share one delay. At 60 frames per second, a bot that runs at the player starts 0.15 seconds late |
+| Each place has a list of targets in order | Hidden teleporters whose exits come in order | A restart goes on where the last run ended |
+| A bot throws the player into a teleporter after a boss | An invisible container below the player that is gone at a number of kills (`KILL COUNT`, `DESTROY`), above a teleporter | The player falls at once instead of after 0.1 to 0.3 seconds. Each container only counts one number of kills |
+| A recorded player jumps | `JumpChance` from how long the player stands before each jump, and the mean height of all jumps | The jumps come at other moments and are all equally high |
+| The only life of the player ends in a zone | An `End_Game_Block` instead of a `Kill_Block`, whose top is below the feet of a player whom a teleporter leads into it | Everybody sees the block |
+| Flying bots with one speed for all directions | `FlyNormalizeMovementSpeed` with `FlyPauseSwap` for the time in which the bot holds neither the key for up nor that for down, or both | 1.9 % off to the sides and 13.7 % up and down on average in 14 played scenarios. Up and down come in turns, not by chance |
+| Invisible bots push targets up, down or to a side | A jetpack, or a range in which the bot looks for walls, both found by playing both games | Heights and speeds are only alike on average |
+| `BounceOffWalls` | Wall ranges, more control in the air, an event that turns the bot at a touch, and stronger jumps | Walls take the speed away that KovaaKs gives back |
+| Paths along waypoints | Invisible launch pads at the bends, or a bot that appears again and again along the way | The bot can drift off in bends |
+| Volumes in which bots appear | A grid of up to 1,936 spawn points | Bots only appear at these points |
+| Maps below height 0 | The whole map is lifted | Nothing that a player notices |
 
 ## Smaller things
 
@@ -126,3 +154,10 @@ Some of this may be on purpose. "Not tried" means that it follows from the rules
 | After a death, the player looks along another random spawn point than the one where they appear | One point for both | Not tried |
 | `MapScale` and the event effect `SWITCH CHARACTER` seem to do nothing | An effect, or no such setting | Not tried, and we may have missed it |
 | An `ON DESTROY` event that always does `DESTROY` or `END MATCH` starts itself again, and the game may close | It happens once | Inferred |
+| If no spawn point of the next bot is free, the spawner goes on with the last point that it found, whatever its group is. So a bot can appear at a point that is for another one (`AI_Spawner_Manager`) | It waits for a point of its group | Simulated (15 of 35 new bots of "1w1ts flick pressure" were of the wrong kind before the workaround) |
+| `Kill_Block` and `End_Game_Block` do nothing to a player whose character file has a `GameVersion` below 1.9 (`AB_C_Trainer`, the response of the capsule to channel 7) | They work with any file, or the editor says so | Read in the code |
+| With `OnPlayerDeath` `END SESSION`, a `Kill_Block` does not end the run. The player begins the next life | The run ends | Read in the code |
+| A `Kill_Block`, an `End_Game_Block` and a teleporter only notice who comes in through a side. Whoever is teleported into one stays unharmed, also on the way out | They notice everybody who is inside | Read in the code |
+| For the first 0.15 seconds, a bot walks to where it appeared, even if a teleporter has moved it since | It stands still, or begins with its first direction | Simulated |
+| In a pause between up and down (`FlyPauseSwap`), nothing keeps a flying bot below a sloped ceiling or above a sloped floor, so it can get through | The look for walls also counts in a pause | Simulated |
+| A step without a direction in a recording of the player does not stop them. They walk away from the middle of the map, because the game takes their place for a direction | The player stands still | Read in the code |

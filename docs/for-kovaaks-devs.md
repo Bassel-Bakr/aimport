@@ -53,7 +53,10 @@ have blinked. In KovaaKs, only a timer or damage can start an ability of a bot, 
 
 | Aimbeast scenarios | KovaaKs today | Proposal | Examples | Number |
 |---|---|---|---|---|
-| Bots whose speed to the sides falls while they go up or down | The speed to the sides stays the same | One speed for all directions together | DIAG | 14 bots |
+| Bots whose speed to the sides falls while they go up or down | Only `FlightObeysPitch` does that, and then the bot also climbs and sinks along its view, and is equally fast up, down and to the sides | One speed for all directions as a switch of its own | DIAG | 14 bots |
+| Blocks that move, hide or vanish during a run, by a timer or at a number of kills | Nothing in a map changes during a run | Blocks with an event | BIRDSWITCH | 4 |
+| Teleporters with several exits, in order or by chance | One `Target` for each | A list of targets | | not counted |
+| Flying bots that turn around at a floor or a ceiling | They stay there as long as they hold the key | A switch to turn around, as for left and right | | not counted |
 | Recorded movement that plays parts in a random order, and still keeps a distance and turns at walls | A recording always plays from its first step, and ignores distance and walls | A start by chance, and switches for distance and walls | CLOSE LONG STRAFES - S 15S, POSSESSION DUELS (moves the player) | 6 for bots, 5 for the player |
 | The score times critical hits, damage, or kills per death, and points for a kill divided by the lifetime of the bot | Factors for accuracy and the efficiency of kills and damage only | A choice of more factors, and points that fall with the lifetime | | 5, with other things |
 | One round of bots for all places, in which each bot comes once | Each place goes through its own rotation | A rotation that several places share | | 4 |
@@ -64,6 +67,22 @@ have blinked. In KovaaKs, only a timer or damage can start an ability of a bot, 
 | Dashes in directions drawn by weights, with random lengths | A fixed direction or that of the movement, and one length | Weights, and a shortest and a longest length | | not counted |
 | Bodies that are boxes with their own length and width | One size for both | A second size | | not counted |
 | A steepest slope that somebody can walk up | Always about 44.8 degrees | A setting for the angle | | not counted |
+
+## What AimPort does instead
+
+These workarounds are in the converted files, so a change of the rules behind them would break the scenarios.
+
+| Aimbeast scenarios | What the converted file has | What still differs |
+|---|---|---|
+| Spawn points that stay closed as long as their bot lives, with a timer that goes on through the list | One slot in `AddedBots` for each point, with the pause as `MinRespawnDelay` and `MaxRespawnDelay` | Not tried in the game |
+| Bots that keep a distance from one end to the other | Times ahead and back, found by playing both games, with which the bot is as often at each distance | It turns at other moments |
+| Bots that turn around before a wall | They turn at the wall | They press against walls ahead and behind |
+| Movement that plays parts of a recording in a random order | Random strafes with similar times, or a recording if somebody turns on "Use recordings". For the player, always one long recording | A recording is the same in each run |
+| Runs that end after some misses | A weapon with very fast projectiles that explode at walls and kill the player | Only a miss that hits a wall counts |
+| Bots whose speed to the sides falls while they fly up or down | The mean of their speeds to the sides | The speed no longer changes during the flight |
+| Friction while stopping | The whole `Friction` | Players and bots stop a little later |
+| Other points for headshots | `ScorePerDamage`, if the damage fits | Otherwise, headshots count like hits on the body |
+| Teleporters with several exits | The first exit | The others are never used |
 
 ## Possible mistakes in the game
 
@@ -89,4 +108,6 @@ outside of the game. Weapon profiles are from a sample of 2,740.
 | A `DragCoefficient` of 100 (16 bots) turns a character around below 100 frames per second | The same at each frame rate | Simulated |
 | Round targets are hit by a shape with flat sides that is a little smaller. 2.3% of the shots that would hit a real ball of that size miss at its edge | Targets are hit where they are round | Not tried |
 | Some things depend on what was played before. A player without a spawn point stands where the last scenario left them. The wait of a jetpack and the jumps that are left in the air go on in the next run | Each run begins alike | Not tried |
+| `EndChallengeAfterDamage` counts the damage that any character takes, in all of its lives and from zones too. So a bot that falls into a deadly zone can end the run of the player. "1w1ts flick pressure" uses that on purpose (6 of 1,606 scenarios have the setting) | The damage of the player, or a second setting for that of bots | Read in the code (0x14106bbf0) |
+| With `JumpFrequency` and `CrouchInAirFrequency`, a flying bot draws both keys on their own. If it holds both, they cancel each other out and it stays at its height. A bot with 0.5 for both only flies up or down for half of the time (23 of 1,606 scenarios) | One draw between up, down and rest | Simulated |
 | Incomplete files have results that change by chance: `UsePerBulletSpread` with fewer places than bullets, and a rotation that names a missing bot | A message, or a fixed replacement | Not tried |
