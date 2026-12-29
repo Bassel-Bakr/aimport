@@ -27,6 +27,48 @@ fn rooms(dice: &mut Dice) -> Vec<Room> {
     all
 }
 
+/// The first body that a line meets is the same one that a look at each of them finds, also if several are equally near.
+#[test]
+fn the_first_one_is_the_same_as_among_all() {
+    PHYSICS.load();
+    let mut dice = Dice(6);
+    let mut rooms = rooms(&mut dice);
+    rooms.extend_from_within(100..200);
+    let grove = Grove::new(&rooms);
+    for round in 0..5000 {
+        let mut place = || {
+            Point::new(
+                dice.span([-6000.0, 6000.0]),
+                dice.span([-6000.0, 6000.0]),
+                dice.span([-6000.0, 6000.0]),
+            )
+        };
+        let (from, mut way) = (place(), place());
+        if round % 5 == 0 {
+            (way.x, way.z) = (0.0, 0.0);
+        }
+        let inverse = Point::from(way.unit().axes().map(f64::recip));
+        let way_to = |room: &Room| way_to(*room, from, inverse);
+        let meet = |body: usize, most: f64| {
+            let way = way_to(&rooms[body]);
+            (way <= most).then_some((way, ()))
+        };
+        let mut all = None;
+        for body in 0..rooms.len() {
+            let found = meet(body, most(&all));
+            take(&mut all, body, found);
+        }
+        let found = grove
+            .first(way_to, meet)
+            .map(|(way, body, ())| (way.to_bits(), body));
+        assert_eq!(
+            found,
+            all.map(|(way, body, ())| (way.to_bits(), body)),
+            "round {round}"
+        );
+    }
+}
+
 /// The tree finds exactly those bodies that a look at each of them finds, for lines in all directions and also along an axis.
 #[test]
 fn the_tree_leaves_nothing_out() {

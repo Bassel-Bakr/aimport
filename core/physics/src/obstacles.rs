@@ -649,8 +649,12 @@ impl Obstacles {
                 next(nearest, &[body.low, body.high], body)
             })
         } else {
-            let bodies = still.rooms().iter().zip(still.iter());
-            bodies.fold(None, |nearest, (room, body)| next(nearest, room, body))
+            let way = |room: &Room| way_to(*room, from, inverse);
+            let meet = |room: &Room, body: &Body, most: f64| {
+                let is_open = way(room) <= most;
+                is_open.then(|| body.meet(from, direction)).flatten()
+            };
+            still.first(way, meet).map(|(way, _, side)| (way, side))
         };
         self.bodies.loose().fold(found, |nearest, body| {
             next(nearest, &[body.low, body.high], &body)

@@ -3,7 +3,7 @@
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
-use super::groves::Grove;
+use super::groves::{First, Grove};
 use super::{Body, Room};
 use crate::PHYSICS;
 use geometry::space::Point;
@@ -76,8 +76,24 @@ impl Still {
         gets_to: impl Fn(&Room) -> bool,
         is_so: impl Fn(usize, &Body) -> bool,
     ) -> bool {
-        let grove = self.grove.get_or_init(|| Grove::new(self.rooms()));
-        grove.any(gets_to, |place| is_so(place, &self.all[place]))
+        self.grove()
+            .any(gets_to, |place| is_so(place, &self.all[place]))
+    }
+
+    /// Returns what a line meets first of them ([`Grove::first`]). It gets each body with the box around it.
+    pub fn first<T>(
+        &self,
+        way_to: impl Fn(&Room) -> f64,
+        meet: impl Fn(&Room, &Body, f64) -> Option<(f64, T)>,
+    ) -> First<T> {
+        let rooms = self.rooms();
+        let of = |place: usize, most: f64| meet(&rooms[place], &self.all[place], most);
+        self.grove().first(way_to, of)
+    }
+
+    /// Returns their tree.
+    fn grove(&self) -> &Grove {
+        self.grove.get_or_init(|| Grove::new(self.rooms()))
     }
 
     /// Returns their columns.

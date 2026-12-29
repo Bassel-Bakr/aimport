@@ -28,6 +28,26 @@ struct Branch {
     leaves: Option<[usize; 2]>,
 }
 
+/// What a line meets first: how far away that is, the place of the body among all, and what else is known about it.
+pub(super) type First<T> = Option<(f64, usize, T)>;
+
+/// Returns how far something that comes later may be away at most, so that it still counts.
+fn most<T>(first: &First<T>) -> f64 {
+    first.as_ref().map_or(f64::INFINITY, |(way, ..)| *way)
+}
+
+/// Takes over what a line meets of a body, if that is nearer than what it meets first until now. Of two that are equally near, the one counts that comes
+/// first among all bodies.
+fn take<T>(first: &mut First<T>, body: usize, found: Option<(f64, T)>) {
+    let Some((way, what)) = found else { return };
+    let is_first = first
+        .as_ref()
+        .is_none_or(|(most, last, _)| way < *most || way == *most && body < *last);
+    if is_first {
+        *first = Some((way, body, what));
+    }
+}
+
 /// Returns the box around two others.
 fn around([low, high]: Room, [other, further]: Room) -> Room {
     let join = |one: Point, other: Point, pick: fn(f64, f64) -> f64| {
@@ -96,6 +116,50 @@ impl Grove {
             self.divide(rooms, [half, end]);
         }
         self.branches[place].next = self.branches.len();
+    }
+
+    /// Returns what a line meets first. It is known how far it is to a box at least, which is not a number if the line misses that, and what it meets of a
+    /// body that is not farther away than something. The nearer half of a branch comes first, so that the other one often does not count any more.
+    pub fn first<T>(
+        &self,
+        way_to: impl Fn(&Room) -> f64,
+        meet: impl Fn(usize, f64) -> Option<(f64, T)>,
+    ) -> First<T> {
+        let mut first = None;
+        for body in &self.bodies[..self.unknown] {
+            let found = meet(*body, most(&first));
+            take(&mut first, *body, found);
+        }
+        let mut waiting = [(0, 0.0); usize::BITS as usize];
+        let mut count = usize::from(!self.branches.is_empty());
+        while count > 0 {
+            count -= 1;
+            let (place, way) = waiting[count];
+            if way > most(&first) {
+                continue;
+            }
+            if let Some([start, end]) = self.branches[place].leaves {
+                for body in &self.bodies[start..end] {
+                    let found = meet(*body, most(&first));
+                    take(&mut first, *body, found);
+                }
+                continue;
+            }
+            let halves = [place + 1, self.branches[place + 1].next];
+            let [one, other] = halves.map(|half| (half, way_to(&self.branches[half].room)));
+            let halves = if other.1 < one.1 {
+                [one, other]
+            } else {
+                [other, one]
+            };
+            for half in halves {
+                if half.1 <= most(&first) {
+                    waiting[count] = half;
+                    count += 1;
+                }
+            }
+        }
+        first
     }
 
     /// Tells whether something is so for any body with a box to which something gets. All bodies in a box to which it does not get are left out.
