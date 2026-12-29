@@ -3,6 +3,7 @@
 mod numbers;
 mod observing;
 mod rebounds;
+mod slides;
 
 use std::error::Error;
 use std::sync::Arc;
@@ -105,6 +106,12 @@ impl<'a> Conversion<'a> {
             find_file,
         };
         if let Some(scenario) = observing::observed(&source, &self.scenario, self.options.effort) {
+            self.scenario = scenario;
+        }
+        let write = |scenario: &Scenario| self.files(scenario).ok().map(|(files, _)| files);
+        if let Some(scenario) =
+            slides::settled(&source, &self.scenario, (self.target, self.options), write)
+        {
             self.scenario = scenario;
         }
         let write = |scenario: &Scenario| self.files(scenario).ok();

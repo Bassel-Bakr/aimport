@@ -2375,6 +2375,14 @@ whatever its keys are: in the 122 installed scenarios with such bots, the time m
 75% to 55%. Limit: if it leaves its distance at the other end later, which needs a player who
 moves, it can still go on from there to the other one.
 
+**Bots that slide [both rules read, chosen by playing, 2026-12-29].** Outside of its distance, a bot of KovaaKs holds its key back all the time, and inside, it holds none (`FUN_1411d9b10`). A new bot
+that goes ahead and rests by turns only pushes half of the time, so it needs longer to come back. With friction, that hardly matters. One that walks without friction swings through its distance and out at the other
+end again and again, and half of the push makes that much slower: the bot of VT Snake Track Advanced S5 went ahead and back with 376 cm/s instead of 726 on average. With `ForcedFB?` on, weights ahead and back
+and the time of 0.05 s, it pushes all the time outside. But then it also pushes on inside, up to the other end, where the one of KovaaKs only slides. Which of both is closer depends on how
+fast it swings and how wide its distance is, and no setting tells that. So the converter plays the source and both new bots, four runs of 20 s each (`core/convert/src/slides.rs`), and compares how far
+from the player they are and how fast they go ahead, back and to the sides. The bot only pushes on if that is closer by more than chance makes. Of the 71 installed scenarios with such bots, 39 are
+at least 2 points better with it and 14 worse. With the choice, they are 79.3% like the source on average instead of 74.6%, and 80.2% would be possible. Runs of a minute choose no better. Of 93 scenarios with flying bots, 8 were better and 61 worse, and of 71 with friction, 7 and 47. So nothing is played for these. Limit: a new bot pushes on inside.
+
 Until 0.1.0-beta.2, they got the short part of it that they reach in 0.1 s, as if they
 swept, and stayed at its far end: "Air Voltaic Bot 7 Only" was 2096 to 2701 cm away instead of 894 to 2587 cm. Now it is
 1048 to 2570 cm away.

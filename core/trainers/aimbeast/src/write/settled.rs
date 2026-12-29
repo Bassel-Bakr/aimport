@@ -2,6 +2,7 @@
 
 use crate::common::room::Room;
 use crate::crouch::always;
+use crate::distance::sliding;
 use crate::flight::whole;
 use crate::jump::{air, fuel};
 use crate::movement::{limits, penalty, rules};
@@ -21,6 +22,7 @@ fn is_foreign(movement: &Movement) -> bool {
     movement.rules != Rules::default()
         || movement.stumble.is_some()
         || movement.pace > 0.0
+        || movement.pushes_on
         || movement.crouch != CrouchKey::default()
         || movement.flight.is_some_and(|flight| flight.whole.is_some())
         || movement
@@ -83,6 +85,7 @@ fn settled(
     losses.extend(fuel::settle(bot, run, heights));
     losses.extend(air::settle(bot));
     losses.extend(penalty::settle(bot));
+    sliding::settle(bot);
     bot.character.movement.pace = 0.0;
     losses
 }

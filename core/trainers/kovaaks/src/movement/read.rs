@@ -56,6 +56,7 @@ pub(crate) fn read(profile: &Settings) -> Movement {
         steepest_slope: KOVAAKS.movement_slopes.steepest_slope,
         bounces: profile.flag("BounceOffWalls"),
         rebound: None,
+        pushes_on: false,
         flight,
         jetpack: profile.flag("HasJetpack").then(|| Jetpack {
             acceleration: number("JetpackThrust"),

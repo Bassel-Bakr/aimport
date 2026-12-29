@@ -229,7 +229,7 @@ fn together(halves: [&Trace; 2]) -> Trace {
 }
 
 /// Returns how far two sorted lists are apart on average, from their lowest to their highest numbers.
-fn apart(one: &[f32], other: &[f32]) -> f64 {
+pub(crate) fn apart(one: &[f32], other: &[f32]) -> f64 {
     let parts = CONVERT.rebounds.parts;
     let shares = (0..parts).map(|part| (part as f64 + 0.5) / parts as f64);
     shares
@@ -239,12 +239,12 @@ fn apart(one: &[f32], other: &[f32]) -> f64 {
 }
 
 /// Returns the mean of some numbers.
-fn mean(all: &[f32]) -> f64 {
+pub(crate) fn mean(all: &[f32]) -> f64 {
     all.iter().map(|number| f64::from(*number)).sum::<f64>() / all.len() as f64
 }
 
 /// Returns how far the numbers of a list are from their mean on average.
-fn spread(all: &[f32]) -> f64 {
+pub(crate) fn spread(all: &[f32]) -> f64 {
     let mean = mean(all);
     all.iter()
         .map(|number| (f64::from(*number) - mean).abs())
@@ -291,7 +291,7 @@ fn traces(scene: &Scene) -> Vec<Trace> {
 }
 
 /// Returns the numbers of the kinds of bots in a scene that are no helpers.
-fn targets(scene: &Scene) -> Vec<usize> {
+pub(crate) fn targets(scene: &Scene) -> Vec<usize> {
     let bots = scene.bots.iter().enumerate();
     bots.filter(|(_, bot)| !bot.is_helper)
         .map(|(number, _)| number)
@@ -324,10 +324,10 @@ fn bounces(kind: &BotKind) -> bool {
 }
 
 impl Played<'_> {
-    /// Plays it with a player who does nothing.
-    fn scene(&self, seed: u64) -> Option<Scene> {
+    /// Plays it for some seconds with a player who does nothing.
+    pub fn scene(&self, seed: u64, time: f64) -> Option<Scene> {
         let wish = Wish {
-            time: CONVERT.rebounds.time,
+            time,
             life: None,
             seed,
         };
@@ -339,7 +339,7 @@ impl Played<'_> {
     }
 
     /// Returns what all this depends on, as text.
-    fn key(&self, effort: Effort) -> String {
+    pub fn key(&self, effort: Effort) -> String {
         let mut hasher = DefaultHasher::new();
         self.file.hash(&mut hasher);
         format!(
@@ -405,7 +405,8 @@ fn replay(game: &dyn Trainer, new: &NewScenario, name: &str, seed: u64) -> Optio
         name,
         find_file: &find,
     };
-    played.scene(seed).as_ref().map(traces)
+    let scene = played.scene(seed, CONVERT.rebounds.time);
+    scene.as_ref().map(traces)
 }
 
 /// Writes and plays new scenarios.
@@ -459,7 +460,7 @@ impl Bounces {
             find_file: &find,
             ..source
         }
-        .scene(0)?;
+        .scene(0, CONVERT.rebounds.time)?;
         let files = files.into_inner();
         let (places, count) = (targets(&first), first.bots.len());
         let known = traces(&first);
@@ -479,7 +480,7 @@ impl Bounces {
                 name,
                 find_file: &find,
             };
-            Some(traces(&played.scene(*seed)?))
+            Some(traces(&played.scene(*seed, CONVERT.rebounds.time)?))
         });
         let mut runs = vec![known];
         runs.extend(others.into_iter().collect::<Option<Vec<_>>>()?);

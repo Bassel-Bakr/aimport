@@ -12,6 +12,18 @@ pub static CONVERT: Numbers<Convert> = Numbers::new("convert");
 pub struct Convert {
     /// Those of `rebounds`.
     pub rebounds: Rebounds,
+    /// Those of `slides`.
+    pub slides: Slides,
+}
+
+/// The numbers of `slides`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Slides {
+    /// For how many seconds each run is played.
+    pub time: f64,
+    /// Number of runs of the source, and of each new scenario.
+    pub runs: u64,
 }
 
 /// The numbers of `rebounds`.

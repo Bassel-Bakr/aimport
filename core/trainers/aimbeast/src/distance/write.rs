@@ -19,6 +19,9 @@ use std::sync::Arc;
 /// Reason for a bot that only leaves its distance for a moment.
 const PUSHED: &str = "Aimbeast moves it back to its distance in short pushes, which takes longer";
 
+/// Reason for a bot without friction that pushes on.
+const PUSHES_ON: &str = "it also pushes ahead or back on its way through its distance, because Aimbeast would only push it half of the time outside otherwise";
+
 /// Reason for a bot that turns around at other places.
 const CROSSES: &str = "once it has left its distance, Aimbeast moves it from one end of its distance to the other, whatever its times are";
 
@@ -60,12 +63,14 @@ impl NewDistance {
             rests: None,
             delay: 0.0,
         };
-        let reason = if pattern.forward.is_some() {
+        let reason = if movement.pushes_on {
+            PUSHES_ON
+        } else if pattern.forward.is_some() {
             CROSSES
         } else {
             PUSHED
         };
-        let keeper = Keeper::new(pattern, movement);
+        let keeper = Keeper::new(pattern, movement).filter(|_| !movement.pushes_on);
         let target = keeper.zip(Plan::new(effort)).map(|(keeper, plan)| Target {
             keeper,
             start,
@@ -139,7 +144,7 @@ impl NewDistance {
 }
 
 /// Returns the part of a distance that a bot reaches by its own times from the end where it starts, or
-/// all of it if it starts inside. With its new speed, it must not cross that part before it decides
+/// all of it if it starts inside or has no such times. With its new speed, it must not cross that part before it decides
 /// again (docs/porting-open-questions.md, question 6).
 fn reached(
     pattern: &Pattern,
@@ -148,7 +153,7 @@ fn reached(
     new_speed: f64,
     start: Option<Range>,
 ) -> Range {
-    let Some(swing) = pattern.forward else {
+    let Some(swing) = pattern.forward.filter(|_| !movement.pushes_on) else {
         return distance;
     };
     let is_diagonal = pattern.sideways.is_some();

@@ -176,6 +176,9 @@ pub struct Movement {
     pub bounces: bool,
     /// How it makes up for that in a game whose walls only stop it, if somebody has worked it out.
     pub rebound: Option<Rebound>,
+    /// Whether it goes on pushing from one end of its distance to the other, although it has no times of its own ahead and back, in a game whose bots only push half of the time outside otherwise. Somebody
+    /// has to play it to know that this is closer.
+    pub pushes_on: bool,
     /// How it flies, if it does.
     pub flight: Option<Flight>,
     /// Its jetpack, if it has one.

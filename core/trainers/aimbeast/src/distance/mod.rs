@@ -7,6 +7,7 @@
 
 pub(crate) mod read;
 pub(crate) mod search;
+pub(crate) mod sliding;
 #[cfg(test)]
 mod tests;
 pub(crate) mod write;
