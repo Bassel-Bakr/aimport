@@ -10,6 +10,7 @@ use crate::space::Point;
 const MOST: usize = 4;
 
 /// Some corners, and how much of each makes the point between them that is nearest to nothing.
+#[derive(Clone, Copy)]
 struct Between {
     /// The corners, of which only the first ones count.
     corners: [Point; MOST],
@@ -61,6 +62,15 @@ fn solve<const N: usize>(mut rows: [[f64; N]; N], mut right: [f64; N]) -> [f64; 
 }
 
 impl Between {
+    /// Tells whether the corners that count, and their shares, are the same as those of another one. Each further step then leads to the same again.
+    fn is_like(&self, other: &Self) -> bool {
+        let count = self.count;
+        count == other.count
+            && self.shares[..count] == other.shares[..count]
+            && self.corners[..count] == other.corners[..count]
+            && self.others[..count] == other.others[..count]
+    }
+
     /// Returns the point that the shares make.
     fn point(&self) -> Point {
         self.sum(&self.corners)
@@ -154,11 +164,15 @@ fn between(one: &[Point], other: &[Point]) -> Between {
         if is_best || between.count == MOST {
             break;
         }
+        let last = between;
         between.corners[between.count] = next;
         between.others[between.count] = there;
         between.shares[between.count] = 0.0;
         between.count += 1;
         between.settle();
+        if between.is_like(&last) {
+            break;
+        }
     }
     between
 }
