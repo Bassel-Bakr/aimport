@@ -6004,8 +6004,10 @@ and 18 cm of the game at 60. With a floor and 960 frames per second, 373 of 400 
 **Conversion.** It still turns keys by chance into ways in turns, and leaves out the only key of a bot that has one, which the report says. Aimbeast has no landing of a flying bot. The
 first way up counts for bots that never die, because Aimbeast takes it again in each life.
 
-**In AimPort.** The neutral flight has both frictions. A bot with `FlightObeysPitch` that uses two or three of the directions at once gets `1/√n` of the speed
-and the acceleration in each, which is right on average but not in each moment (43 scenarios, 5.9% off, and 0.6% with one speed for all). With `FlightObeysPitch`, the engine also takes 15% of the
+**In AimPort.** The neutral flight has both frictions. A bot with `FlightObeysPitch` that uses two or three of the directions at once gets a share of the speed
+and the acceleration in each. It is the one that the game gives these keys when they are held together (0x14106db20, 0x14106dc80 and 0x14106ce50): they count alike, but `ForwardSpeedBias` below 1 makes the key to the
+side longer by `1 / ForwardSpeedBias`, and one above 1 makes the key ahead longer. So with 0.37, as in VT Aether, a bot has 94% of its speed to the side and 35% up and down. Until 0.2.0-beta.1, each had `1/√n`, whatever
+`ForwardSpeedBias` was (20 scenarios have one). This is right on average but not in each moment (43 scenarios, 5.9% off, and 0.6% with one speed for all). With `FlightObeysPitch`, the engine also takes 15% of the
 speed in each second and turns 15% of it to the keys. AimPort leaves that out, which costs up to 5% of the highest speed.
 
 **Pauses with gravity.** A flight of Aimbeast has none, and slows down in its pauses in the same way after both directions. So after its way up, a bot slows down by

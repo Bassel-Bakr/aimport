@@ -2,10 +2,12 @@
 //! (docs/porting-followup.md, C-100).
 
 use crate::common::steering::{DRIFTS, pauses};
-use contracts::scenario::profiles::{Bot, Movement, Pattern};
+use contracts::scenario::profiles::{Bot, Directions, Movement, Pattern, Swing};
+use geometry::maths::Maths;
+use physics::walking::weighed;
 
 /// Reason for a bot that uses several directions at once.
-const SHARED: &str = "its speed is the same share in each direction that it uses at once, not one for all of them together";
+const SHARED: &str = "its speed is a fixed share in each direction that it uses at once, not one for all of them together";
 
 /// Counts the directions that a pattern uses at once: ahead, sideways and up.
 fn used(pattern: &Pattern) -> usize {
@@ -21,23 +23,39 @@ pub(crate) fn settle(bot: &mut Bot) -> Vec<&'static str> {
     };
     let is_braked = whole.braking > 0.0 && bot.character.movement.speed > 0.0;
     let drifts = (is_braked && pauses(bot)).then_some(DRIFTS);
-    let patterns = || bot.patterns.iter().map(|pattern| &pattern.value);
-    let most = patterns().map(used).max().unwrap_or_default();
-    if most < 2 || !patterns().any(|pattern| pattern.upward.is_some()) {
+    let patterns = bot.patterns.iter().map(|pattern| &pattern.value);
+    let fullest = patterns
+        .filter(|pattern| pattern.upward.is_some() && used(pattern) > 1)
+        .max_by_key(|pattern| used(pattern));
+    let Some(pattern) = fullest else {
         return drifts.into_iter().collect();
-    }
-    share(&mut bot.character.movement, 1.0 / (most as f64).sqrt());
+    };
+    let shares = shares(&bot.character.movement.directions, pattern);
+    share(&mut bot.character.movement, shares);
     drifts.into_iter().chain([SHARED]).collect()
 }
 
-/// Leaves only a share of the speeds and the accelerations of a character that flies.
-fn share(movement: &mut Movement, share: f64) {
-    movement.speed *= share;
-    movement.acceleration *= share;
+/// Returns which shares of its speed a character has on the level and up while it uses all directions of a pattern, as its game
+/// weighs their keys.
+fn shares(factors: &Directions, pattern: &Pattern) -> [f64; 2] {
+    let key = |swing: Option<Swing>| f64::from(u8::from(swing.is_some()));
+    let keys = [pattern.forward, pattern.sideways, pattern.upward].map(key);
+    let [ahead, right, up] = weighed(factors, keys);
+    let level = ahead.hypotenuse(right);
+    [level, up].map(|part| part / level.hypotenuse(up))
+}
+
+/// Leaves only shares of the speeds and the accelerations of a character that flies, on the level and up.
+fn share(movement: &mut Movement, [level, up]: [f64; 2]) {
+    movement.speed *= level;
+    movement.acceleration *= level;
     if let Some(flight) = &mut movement.flight {
-        flight.up_speed *= share;
-        flight.down_speed *= share;
-        flight.up_acceleration *= share;
-        flight.down_acceleration *= share;
+        flight.up_speed *= up;
+        flight.down_speed *= up;
+        flight.up_acceleration *= up;
+        flight.down_acceleration *= up;
     }
 }
+
+#[cfg(test)]
+mod tests;
