@@ -29,14 +29,16 @@ use support::settings::{MissingKey, Settings};
 /// Reads the bot in each slot.
 pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Result<Sourced<Bots>, MissingKey> {
     let named_by = top.describe(&["AddedBots"]);
-    let mut bots = slots::read(profiles, top)?;
+    let roster = Roster::read(top, profiles);
+    let mut bots = slots::read(profiles, top, |name| {
+        is_mate(top, &roster, name) || gives_nothing(profiles, top, name)
+    })?;
     let names: Vec<_> = bots
         .value
         .kinds
         .iter()
         .map(|kind| kind.name.clone())
         .collect();
-    let roster = Roster::read(top, profiles);
     let player = profiles.character(top.text("PlayerProfile"));
     let width = player.number("MainBBRadius").unwrap_or_default();
     for kind in &mut bots.value.kinds {
@@ -65,6 +67,13 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Result<Sourced<Bots>,
     groups::apply(&mut bots.value, &groups::read(profiles, top));
     keep_targets(&mut bots.value.kinds);
     Ok(bots)
+}
+
+/// Tells whether nobody can hurt a bot and its hits give no points.
+fn gives_nothing(profiles: &Profiles, top: &Settings, name: &str) -> bool {
+    let profile = BOT.read(profiles.section(&BOT, name));
+    let body = profiles.character(profile.text("CharacterProfile"));
+    profile.flag("DisableScoring") && sessions::invincible(top, &body, "InvincibleBots").value
 }
 
 /// Reads a bot, which may be in the player's team. Hits on one that is do not count. It may also have the same team as others.

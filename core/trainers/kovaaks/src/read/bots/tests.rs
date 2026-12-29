@@ -2,6 +2,7 @@
 
 use crate::Kovaaks;
 use crate::recorded::{Table, bot, compare_equal, scenario};
+use contracts::scenario::Order;
 use contracts::scenario::profiles::Range;
 use contracts::trainer::{Trainer, find_nothing};
 
@@ -52,4 +53,37 @@ fn hits_on_mates_do_not_count() {
         let scenario = scenario(&top, &keys.join("\n"), "");
         compare_equal(bot(&scenario).scores, row.number("hits counted") == 1.0)
     });
+}
+
+/// Returns the order of the bots in some slots, and their names. The bots A and B are targets that take turns, and C is in the team of the player.
+fn order(slots: &str, teams: &str) -> (Order, Vec<String>) {
+    let bots =
+        ["A", "B", "C"].map(|name| format!("[Bot Profile]\nName={name}\nCharacterProfile=Me\n"));
+    let text = format!(
+        "PlayerProfile=Me\nAddedBots={slots}\nMapName=Box.map\nPlayerTeam=1\nBotTeams={teams}\n{}\
+         [Bot Rotation Profile]\nName=Both\nProfileNames=A;B\nProfileWeights=1.0;1.0\nRandomized=false\nAllowRepeatEntries=true\n\
+         [Character Profile]\nName=Me\nMaxHealth=100\nMaxSpeed=500\n[Map Data]\nreflex map version 8",
+        bots.concat()
+    );
+    let scenario = Kovaaks.read(text.as_bytes(), "File", &find_nothing);
+    let bots = scenario.expect("the scenario is valid").0.bots.value;
+    let names = bots.kinds.iter().map(|kind| kind.name.clone());
+    (bots.order, names.collect())
+}
+
+/// A slot goes through its own list (`FUN_14102ad60` of KovaaKs 3.9.16), so bots that help others do not change
+/// the order of the targets, wherever their slots are.
+#[test]
+fn helpers_do_not_change_the_order_of_targets() {
+    for (slots, teams) in [
+        ("Both.rot", "2"),
+        ("Both.rot;C.bot", "2;1"),
+        ("C.bot;Both.rot", "1;2"),
+        ("Both.rot;C.bot;C.bot", "2;1;1"),
+    ] {
+        let (order, names) = order(slots, teams);
+        assert_eq!(order, Order::InTurn, "{slots}");
+        assert_eq!(names[..2], ["A", "B"], "{slots}");
+    }
+    assert_eq!(order("Both.rot;C.bot", "2;2").0, Order::Random);
 }

@@ -5003,6 +5003,9 @@ have such rotations, among them "VT Popcorn Advanced S5", and 4 of Aimbeast have
 weights that differ, which AimPort took for a random choice. Four versions of "EvoClick Revosect" have such turns too, but in slots
 beside those of a bot, so they stay a random choice, now of equal weights.
 
+**Slots of helpers [chosen, since 2026-12-29].** Each slot goes through its own list, so a slot with an invisible bot that only pushes others says nothing about the order of the targets. Aimbeast has one list for all bots, and helpers are left out of it (C-010). So only the slots of targets decide whether the bots follow each other. Before, one helper made the order a random choice,
+as in "REVENGE - ControlTrack", whose slow and fast bot take turns.
+
 **Limits, and in the report.** A rotation without repeats beside other bots is a random choice of equal weights. No installed
 scenario has one. With `Cycle Bot Profiles Only with Events?` and events, a spawn never chooses the next bot, only the
 event `CYCLE BOTS` does (offsets 1553 to 1620). "143 LINEAR CLICK" has that, with a step each 0.32 s. In AimPort, each spawn takes the next bot.

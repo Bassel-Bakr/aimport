@@ -12,19 +12,33 @@ use support::settings::{MissingKey, Settings};
 const REPEATS: &str = "a bot of the rotation may appear twice in a row here";
 
 /// Reads the bots of all slots, without their profiles. The weight of a bot is its number of slots,
-/// and the bots of a rotation share theirs. Each slot only has its own bots.
-pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Result<Sourced<Bots>, MissingKey> {
+/// and the bots of a rotation share theirs. Each slot only has its own bots. Slots that only have bots that help others come after all others, and do not count for the order in which these appear.
+pub(crate) fn read(
+    profiles: &Profiles,
+    top: &Settings,
+    is_helper: impl Fn(&str) -> bool,
+) -> Result<Sourced<Bots>, MissingKey> {
     let key = "AddedBots";
     let slots = split_names(top.text(key));
+    let helps = |slot: &&str| in_slot(profiles, slot).iter().all(|name| is_helper(name));
+    let (helpers, targets): (Vec<_>, Vec<_>) = slots.iter().copied().partition(helps);
+    let (helpers, targets) = if targets.is_empty() {
+        (targets, helpers)
+    } else {
+        (helpers, targets)
+    };
     let mut bots = top.sourced(Bots::default(), &[key]);
-    let order = one_order(profiles, top, &slots);
-    let rounds = one_round(profiles, &slots);
+    let order = one_order(profiles, top, &targets);
+    let rounds = one_round(profiles, &targets);
+    let slots: Vec<_> = targets.iter().chain(&helpers).copied().collect();
     for (place, slot) in slots.iter().enumerate() {
         let (name, extension) = split_extension(slot, &["bot", "rot"]);
         let is_rotation = extension.eq_ignore_ascii_case("rot");
         let rotation = is_rotation.then(|| rotation(profiles, name)).flatten();
         match rotation {
-            Some(rotation) if rotation.value.order == Order::InTurn && slots.len() == 1 => {
+            Some(rotation)
+                if rotation.value.order == Order::InTurn && targets.len() == 1 && place == 0 =>
+            {
                 bots.value = rotation.value.clone();
                 bots = bots.with(&rotation);
             }
@@ -40,8 +54,11 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Result<Sourced<Bots>,
                 if is_even && rounds.is_none() {
                     bots = bots.caveat(REPEATS);
                 }
-                bots.value.order = Order::Random;
-                if rotation.value.order == Order::InTurn && order.is_none() {
+                if place < targets.len() {
+                    bots.value.order = Order::Random;
+                }
+                if rotation.value.order == Order::InTurn && order.is_none() && place < targets.len()
+                {
                     bots = bots.caveat("bots of a rotation appear at random, not in turn");
                 }
             }
@@ -52,16 +69,39 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Result<Sourced<Bots>,
     if bots.value.kinds.is_empty() {
         return Err(MissingKey(key));
     }
+    let others = bots.value.kinds.iter().filter(|kind| {
+        let is_target = (0..targets.len()).any(|place| kind.weight_at(place) > 0.0);
+        !is_target && !kind.places.is_empty()
+    });
+    let others: Vec<_> = others.cloned().collect();
     if let Some((kinds, turns)) = order {
-        bots.value.kinds = kinds;
+        bots.value.kinds = kinds.into_iter().chain(others.iter().cloned()).collect();
         bots.value.turns = turns;
         bots.value.order = Order::InTurn;
     }
     if let Some(kinds) = rounds {
-        bots.value.kinds = kinds;
+        bots.value.kinds = kinds.into_iter().chain(others).collect();
         bots.value.order = Order::Rounds;
     }
     Ok(bots)
+}
+
+/// Returns the names of the bots of a slot.
+fn in_slot(profiles: &Profiles, slot: &str) -> Vec<String> {
+    let (name, extension) = split_extension(slot, &["bot", "rot"]);
+    let is_rotation = extension.eq_ignore_ascii_case("rot");
+    let rotation = is_rotation.then(|| rotation(profiles, name)).flatten();
+    rotation.map_or_else(
+        || vec![name.to_owned()],
+        |rotation| {
+            rotation
+                .value
+                .kinds
+                .into_iter()
+                .map(|kind| kind.name)
+                .collect()
+        },
+    )
 }
 
 /// Returns the bots of a rotation without repeats that is in all slots. Each slot goes through all of them by
