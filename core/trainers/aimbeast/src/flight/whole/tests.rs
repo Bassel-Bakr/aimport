@@ -1,7 +1,7 @@
 use super::shares;
 use contracts::scenario::profiles::{Directions, Pattern, Range, Swing};
 
-/// A bot that flies to the sides and up and down has as much of its speed in each as KovaaKs gives these keys when they are held together: alike, unless
+/// A bot that flies to the sides and up and down has as much of its speed in each as the game that it comes from gives these keys when they are held together: alike, unless
 /// `ForwardSpeedBias` below 1 makes the key to the side longer (0x14106db20). One above 1 only counts with the key ahead.
 #[test]
 fn keys_share_the_speed_like_in_the_game() {
