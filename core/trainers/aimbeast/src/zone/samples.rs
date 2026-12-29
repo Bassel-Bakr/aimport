@@ -11,7 +11,7 @@ use geometry::space::{Point, Rotation};
 pub(crate) fn pads(rotation: Rotation, speed: f64, directions: [f64; 3]) -> NamedValue {
     let size = Point::new(1.0, 1.0, 1.0);
     let block = PAD.fill(Point::default(), rotation, size);
-    structs(&PADS, vec![pad(&block, speed, directions)])
+    structs(&PADS, vec![pad(&block, [speed; 2], [0.0; 2], directions)])
 }
 
 /// Returns a list with two teleporters. The first one leads to the second one, which has this place,

@@ -117,7 +117,7 @@ fn hidden_points_lead_to_their_kind() {
     let mut groups = vec![1, 2];
     let map = &scenario.geometry.as_ref().expect("it has a map").value;
     let player = map.player_spawns[0];
-    let portals = tie.hide(&mut points, &mut groups, (map, player));
+    let (portals, _) = tie.hide(&mut points, &mut groups, (map, player));
     assert_eq!(points.groups, [1, 2, 2, 3]);
     assert_eq!(groups, [1, 2]);
     assert_eq!(points.all[3], player);
@@ -140,9 +140,9 @@ fn hidden_points_lead_to_their_kind() {
     }
 }
 
-/// The spawner goes through all kinds in turn with an entry for nobody after each, and only an event goes on.
+/// The spawner goes through all kinds in turn with an entry for nobody before each, and only an event goes on.
 #[test]
-fn lists_have_an_entry_for_nobody_after_each_kind() {
+fn lists_have_an_entry_for_nobody_before_each_kind() {
     let tie = tie(&slots()).expect("they can be tied");
     let records = tie.records(&["A".to_owned(), "B".to_owned()]);
     let value = |name: &str| {
@@ -150,7 +150,7 @@ fn lists_have_an_entry_for_nobody_after_each_kind() {
         all.find(|(found, _)| *found == name)
             .map(|(_, value)| value.clone())
     };
-    assert_eq!(value("BotsGroups"), Some(Value::Ints(vec![1, 3, 2, 3])));
+    assert_eq!(value("BotsGroups"), Some(Value::Ints(vec![3, 1, 3, 2])));
     assert_eq!(value("BotNumber"), Some(Value::Int(0)));
     assert_eq!(
         value("Cycle Bot Profiles Only with Events?"),
@@ -206,4 +206,30 @@ fn points_are_dealt_out() {
         tie.apart = apart;
         assert_eq!(tie.share(&ends, &slots), expected, "{apart:?}");
     }
+}
+
+/// A bot that runs at the player waits up to one round of the list longer than in the source. So a launch pad right before it gives it the speed that it would have by then. It comes first in the list, and others get nothing.
+#[test]
+fn runners_set_off_faster() {
+    let mut scenario = slots();
+    let bot = scenario.bots.value.kinds[1].profile.as_mut();
+    let bot = &mut bot.expect("it has one").value;
+    bot.patterns = simulation::samples::runner().patterns;
+    let movement = &mut bot.character.movement;
+    (movement.gravity, movement.flight) = (0.0, None);
+    (movement.acceleration, movement.air_control, movement.speed) = (5000.0, 1.0, 3000.0);
+    let tie = tie(&scenario).expect("they can be tied");
+    let late = 2.0 * AIMBEAST.spawn_slots.step;
+    assert_eq!(tie.run, [false, true]);
+    assert_eq!(tie.paces[0], 0.0);
+    assert!((tie.paces[1] - 5000.0 * late).abs() < 1e-6);
+    let records = tie.records(&["A".to_owned(), "B".to_owned()]);
+    let groups = records.iter().find(|(name, _)| *name == "BotsGroups");
+    assert_eq!(
+        groups.map(|(_, it)| it),
+        Some(&Value::Ints(vec![3, 2, 3, 1]))
+    );
+    let pad = start(Point::default(), Point::new(900.0, 0.0, 50.0), 20.0, 250.0);
+    assert!((pad.speed - Point::new(250.0, 0.0, 0.0)).length() < 1e-9);
+    assert!(pad.middle.x - pad.size.x / 2.0 > 20.0);
 }

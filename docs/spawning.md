@@ -270,6 +270,9 @@ An example with two slots: the list is left, stop, right, stop. The left target 
 6. **Which points each slot has.** The slots take turns to choose from the points of their kinds, and no point may be closer to one of another slot than `BlockedSpawnRadius` and the bodies allow in KovaaKs. If one slot gets none like that, KovaaKs cannot keep the radius either and takes any point, so only the bodies must not touch. When all
    slots of a kind drew from the same points, 11 % of the new targets of "rx Multiclick Small Pokeball" appeared inside another one. Now none do in the 16 scenarios with a tie.
 
+7. **Runners set off faster** (since 2026-12-29). A bot comes back up to one round of the list later than in KovaaKs, which a player only notices in one that runs at them: "1w1ts flick pressure" needs 0.9 s for its way. So a launch pad 1 cm before its point gives it the speed that it would have by then, `a · t` with its acceleration and the mean delay `t`. Its body may not start in a wall for that, so
+   the pad goes by the place to which the engine moves it. The kinds that run come first in the list, and each has its stop before it and not after it, so the first one of a run is there 0.09 s earlier.
+
 Measured by shooting in 16 scenarios at 60, 240 and 960 frames per second, with two orders of kills: there was never one bot too many of a kind. A bot comes back about 0.09 s later than in KovaaKs. Nobody has tried it in the game itself yet.
 
 

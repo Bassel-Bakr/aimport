@@ -8,7 +8,8 @@
 mod tests;
 
 use crate::AIMBEAST;
-use crate::common::bodies::is_still;
+use crate::common::bodies::{half_body, is_still};
+use crate::common::pads::TrackPad;
 use crate::common::portals::Portal;
 use crate::file::format::{FString, Value};
 use crate::file::parts::{NamedValue, number, text};
@@ -19,8 +20,9 @@ use contracts::report::{Chapter, Note};
 use contracts::scenario::map::{Effect, Map, Spawn, Zone};
 use contracts::scenario::profiles::{Bot, Pattern, Player, Range};
 use contracts::scenario::{Order, Scenario};
-use geometry::space::Point;
-use physics::obstacles::Obstacles;
+use geometry::maths::Maths;
+use geometry::space::{Point, Rotation};
+use physics::obstacles::{Capsule, Obstacles};
 use simulation::zones::Fate;
 
 /// Reason for bots that wait longer.
@@ -40,6 +42,10 @@ pub(crate) struct Tie {
     pub counts: Vec<usize>,
     /// Whether the bots of each kind only ever run at the player.
     pub run: Vec<bool>,
+    /// With which speed the bots of each kind set off, because those of the source already have it when they appear here.
+    pub paces: Vec<f64>,
+    /// The radius and half the height of the bots of each kind.
+    pub bodies: Vec<[f64; 2]>,
     /// How long each place waits for its next bot, in seconds.
     pub wait: f64,
     /// Distances in centimetres that new bots keep from others: as far as in the source, or without touching if there are too few points for that.
@@ -95,13 +101,37 @@ pub(crate) fn tie(scenario: &Scenario) -> Option<Tie> {
         differ.then_some(ONE_DELAY),
         (apart[0] > 0.0).then_some(NEAR),
     ];
+    let mean = sum / all as f64;
+    let wait = mean.max(AIMBEAST.spawn_slots.least);
+    let late = wait - mean + round(bots.kinds.len()) / 2.0;
     (i32::try_from(all).ok() == Some(bots.count)).then(|| Tie {
         counts,
         run: profiles.iter().map(|bot| runs(bot)).collect(),
-        wait: (sum / all as f64).max(AIMBEAST.spawn_slots.least),
+        paces: profiles.iter().map(|bot| pace(bot, late)).collect(),
+        bodies: profiles
+            .iter()
+            .map(|bot| &bot.character.hitbox)
+            .map(|hitbox| [hitbox.radius, half_body(hitbox)])
+            .collect(),
+        wait,
         apart,
         reasons: reasons.into_iter().flatten().collect(),
     })
+}
+
+/// Returns how many seconds the event needs for the whole list of some kinds, each with an entry for nobody.
+fn round(kinds: usize) -> f64 {
+    2.0 * kinds as f64 * AIMBEAST.spawn_slots.step
+}
+
+/// Returns the speed that a bot has some time after it set off, if it only runs at the player and nothing pulls it down.
+fn pace(bot: &Bot, time: f64) -> f64 {
+    let movement = &bot.character.movement;
+    if runs(bot) && movement.gravity == 0.0 && movement.flight.is_none() {
+        (movement.acceleration * movement.air_control * time).min(movement.speed)
+    } else {
+        0.0
+    }
 }
 
 /// Tells whether a bot only ever goes ahead.
@@ -166,6 +196,20 @@ fn deal(ends: &[Vec<Spawn>], slots: &[usize], apart: f64) -> Vec<Vec<Spawn>> {
     shares
 }
 
+/// Returns the launch pad right before a bot with a radius that appears at a place and runs at the player on the level, which gives it a speed on top of the one that it has gained until there.
+fn start(place: Point, player: Point, radius: f64, pace: f64) -> TrackPad {
+    let thickness = AIMBEAST.path_gates.thickness;
+    let way = player - place;
+    let ahead = Point::new(way.x, way.y, 0.0).unit();
+    let yaw = ahead.y.arctangent_over(ahead.x).to_degrees();
+    TrackPad {
+        middle: place + ahead * (radius + AIMBEAST.spawn_slots.gap + thickness / 2.0),
+        rotation: Rotation::from_degrees(0.0, 0.0, yaw),
+        size: Point::new(thickness, 2.0 * radius, 2.0 * radius),
+        speed: ahead * pace,
+    }
+}
+
 impl Tie {
     /// Returns the scenario without what the places do now.
     pub fn free(&self, scenario: &Scenario) -> Scenario {
@@ -183,12 +227,16 @@ impl Tie {
     /// Lets the bots appear in teleporters high above a map that lead to their points, and returns these. Each kind gets a number of its own for that, and the last one is that of the place where the player stands.
     ///
     /// For the first 0.15 s of its life, a bot goes to where it appeared on the level (docs/app.md). So the teleporter of one that runs at the player is above the player, and that of any other kind is above the middle of its points.
+    ///
+    /// Launch pads right before the points of those that run at the player give them the speed that they would already have if they had not waited longer than in the source.
     pub fn hide(
         &self,
         points: &mut Points,
         groups: &mut Vec<i32>,
         (map, player): (&Map, Spawn),
-    ) -> Vec<Portal> {
+    ) -> (Vec<Portal>, Vec<TrackPad>) {
+        let mut starts = Vec::new();
+        let obstacles = Obstacles::of(map);
         let mut rooms = Rooms::new(map, player.position);
         let mut new = Points::default();
         let mut add = |spawn: Spawn, group: i32, half: f64| {
@@ -209,6 +257,15 @@ impl Tie {
             } else {
                 middle(own)
             };
+            let (pace, body) = (self.paces[*kind], self.bodies[*kind]);
+            if pace > 0.0 {
+                let places = share.iter().filter_map(|spawn| {
+                    let capsule = Capsule::upright(spawn.position, body);
+                    let step = obstacles.free_step(&capsule, (&[], &[]), false)?;
+                    Some(spawn.position + step)
+                });
+                starts.extend(places.map(|place| start(place, player.position, body[0], pace)));
+            }
             let outs = share.into_iter().map(|spawn| rooms.leave(spawn)).collect();
             let spawn = Spawn {
                 position: rooms.enter_above(below, outs),
@@ -225,7 +282,7 @@ impl Tie {
         *groups = (1..).take(self.counts.len()).collect();
         add(player, self.stop(), AIMBEAST.common_bodies.half_player);
         *points = new;
-        rooms.portals
+        (rooms.portals, starts)
     }
 
     /// Deals the points of each kind out to its places, so that two bots never appear at the same one. If one place gets none with a distance, the source could not keep that either, and then it takes any point. A kind with fewer
@@ -248,9 +305,11 @@ impl Tie {
 
     /// Returns the records of the spawner for bots with these names.
     pub fn records(&self, names: &[String]) -> Vec<NamedValue> {
-        let list = names.iter().zip(1..);
+        let mut list: Vec<_> = names.iter().zip(1..).collect();
+        list.sort_by_key(|(_, group)| !self.run[*group as usize - 1]);
+        let list = list.into_iter();
         let list: Vec<_> = list
-            .flat_map(|(name, group)| [(name, group), (name, self.stop())])
+            .flat_map(|(name, group)| [(name, self.stop()), (name, group)])
             .collect();
         let bots = list.iter().map(|(name, _)| FString::new(name)).collect();
         let groups = list.iter().map(|(_, group)| *group).collect();
@@ -295,7 +354,7 @@ impl Tie {
             ],
             differences: vec![format!(
                 "A bot comes back {wait:.2} to {:.2} s after its death, and the first ones of a run appear one after the other.",
-                wait + 2.0 * kinds as f64 * step
+                wait + round(kinds)
             )],
             changes: vec![
                 "The list of the bots with its groups, the spawn points, the teleporters above the map, the event and the settings for spawns only work together.".to_owned(),

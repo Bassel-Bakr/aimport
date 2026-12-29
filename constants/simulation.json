@@ -334,6 +334,9 @@
     "blunt": 45.0,
     "longest_rest": 5.0
   },
+  "zones_rebounds": {
+    "least": 20.0
+  },
   "zones_reins": {
     "mark": [125.0, 0.32717895507812]
   },

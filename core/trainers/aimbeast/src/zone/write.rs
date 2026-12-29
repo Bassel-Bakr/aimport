@@ -88,11 +88,11 @@ fn through(mut zone: Zone, arrivals: &[Point]) -> Zone {
     zone
 }
 
-/// Builds everything for the bots and the player that get into the zones of a map, if nobody may lose more health than a limit in a run and the player has so many lives.
+/// Builds everything for the bots and the player that get into the zones of a map, if nobody may lose more health than a limit in a run and the player has so many lives. Launch pads throw the player to each side with up to some speed besides.
 pub(crate) fn build(
     (map, limit, lives): (&Map, Option<f64>, Option<f64>),
     bots: &[(&Character, &Fate)],
-    player: Option<&Visitor>,
+    (player, spread): (Option<&Visitor>, f64),
     reasons: &mut Vec<&'static str>,
 ) -> Things {
     let mut things = Things::default();
@@ -127,7 +127,7 @@ pub(crate) fn build(
                 .push(LAST.fill(zone.position, zone.rotation, zone.size));
             reasons.push(SHOWN);
         } else {
-            reasons.extend(things.add(zone, &users, most));
+            reasons.extend(things.add(zone, &users, (most, spread)));
         }
     }
     reasons.dedup();
@@ -135,8 +135,8 @@ pub(crate) fn build(
 }
 
 impl Things {
-    /// Adds what does the same as a zone with at most some launch pads, and returns what differs.
-    fn add(&mut self, zone: &Zone, users: &Users, most: f64) -> Vec<&'static str> {
+    /// Adds what does the same as a zone with at most some launch pads, which throw the player to each side with up to some speed besides, and returns what differs.
+    fn add(&mut self, zone: &Zone, users: &Users, (most, spread): (f64, f64)) -> Vec<&'static str> {
         let zone = users.fitted(zone);
         let Zone {
             position,
@@ -171,7 +171,8 @@ impl Things {
             }
             Effect::Throw(_) | Effect::Launch(_) => {
                 let throws = users.throws(&zone);
-                let pads = users.pads(&zone, &throws, most);
+                let spread = users.player.map_or(0.0, |_| spread);
+                let pads = users.pads(&zone, &throws, (most, spread));
                 let differs = |thrown: &Thrown| {
                     let pads = pads.iter();
                     let speeds = pads.map(|pad| (pad.speed - thrown.speed).length());
@@ -213,9 +214,16 @@ impl Things {
                     scale,
                 },
                 speed: gate.speed,
+                range: 0.0,
+                spreads: [0.0; 2],
             }
         });
         self.pads.extend(pads);
+    }
+
+    /// Adds launch pads that move the player instead of bots.
+    pub fn add_pads(&mut self, pads: &[Pad]) {
+        self.pads.extend_from_slice(pads);
     }
 
     /// Adds the teleporters in which bots appear.

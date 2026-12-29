@@ -1,5 +1,6 @@
 //! The launch pads and teleporters in a map file: their lists, fields and boxes.
 
+use crate::AIMBEAST;
 use crate::common::blocks::{Block, Kind};
 use crate::common::places::{List, field, transform};
 use crate::file::format::{Tag, TagValue};
@@ -56,18 +57,23 @@ pub(crate) const PORTAL_FIELDS: [&str; 8] = [
     "OutWeights_38_0E51E19D4488CABBDEEC5D9D4E254B56",
 ];
 
-/// Returns the fields of a launch pad, with its speed and the roll, pitch and yaw of its direction.
-pub(crate) fn pad(block: &Block, speed: f64, [roll, pitch, yaw]: [f64; 3]) -> Vec<Tag> {
+/// Returns the fields of a launch pad, with its lowest and highest speed, the largest of its random angles to the back and to the side, and the roll, pitch and yaw of its direction.
+pub(crate) fn pad(
+    block: &Block,
+    [low, high]: [f64; 2],
+    [back, side]: [f64; 2],
+    [roll, pitch, yaw]: [f64; 3],
+) -> Vec<Tag> {
     let number = |value: f64| TagValue::Float(value as f32);
     let values = [
         TagValue::Transform(transform(block)),
         TagValue::Bool(false),
-        number(speed),
-        number(speed),
-        number(0.0),
-        number(0.0),
-        number(0.0),
-        number(0.0),
+        number(low),
+        number(high),
+        number(-back),
+        number(back),
+        number(-side),
+        number(side),
         number(roll),
         number(pitch),
         number(yaw),
@@ -135,6 +141,10 @@ pub(crate) struct Pad {
     pub(crate) block: Block,
     /// The speed that it gives.
     pub(crate) speed: Point,
+    /// How much faster or slower a throw can be by chance.
+    pub(crate) range: f64,
+    /// The highest speeds across that which a throw has by chance besides: up and down if it is level, and to both sides.
+    pub(crate) spreads: [f64; 2],
 }
 
 impl Pad {
@@ -144,6 +154,11 @@ impl Pad {
         let level = way.x.hypotenuse(way.y);
         let yaw = way.y.arctangent_over(way.x).to_degrees();
         let pitch = -level.arctangent_over(way.z).to_degrees();
-        pad(&self.block, self.speed.length(), [0.0, pitch, yaw])
+        let speed = self.speed.length();
+        let speeds = [speed - self.range, speed + self.range];
+        let angles = self
+            .spreads
+            .map(|spread| spread / AIMBEAST.zone_read.angle_speed);
+        pad(&self.block, speeds, angles, [0.0, pitch, yaw])
     }
 }

@@ -28,8 +28,9 @@ use crate::session::write::{end_records, ends_by_kills, player_records};
 use crate::spawn::{once, sides, slots};
 use crate::wall::rebounds;
 use crate::write::bots::{Choosing, NewBots};
+use crate::write::map::Helpers;
 use crate::write::trials::Trials;
-use crate::zone::trapdoors;
+use crate::zone::{shoves, springs, trapdoors};
 use crate::{session, spawn};
 use contracts::report::Report;
 use contracts::scenario::Scenario;
@@ -67,6 +68,10 @@ pub(crate) fn files(
     let source = scenario;
     let trials = Trials::new(scenario, effort).filter(|_| !is_stage);
     let movement = if is_stage { Effort::Quick } else { effort };
+    let spring = springs::lay(scenario, report);
+    let scenario = spring.as_ref().map_or(scenario, |it| &it.scenario);
+    let shoved = shoves::lay(scenario, report);
+    let scenario = shoved.as_ref().map_or(scenario, |it| &it.scenario);
     let limited = settled::settle(scenario);
     let scenario = limited.as_ref().unwrap_or(scenario);
     let renewed = renewals::settle(scenario);
@@ -107,12 +112,14 @@ pub(crate) fn files(
     let map = map::write(
         scenario,
         &bots,
-        (
-            &gates,
-            sides.as_ref(),
-            tie.as_ref(),
-            trapped.as_ref().map_or(&[], |it| &it.all),
-        ),
+        Helpers {
+            gates: &gates,
+            sides: sides.as_ref(),
+            tie: tie.as_ref(),
+            trapdoors: trapped.as_ref().map_or(&[], |it| it.all.as_slice()),
+            shoves: shoved.as_ref(),
+            spring: spring.as_ref(),
+        },
         &mut parts,
         report,
     )?;

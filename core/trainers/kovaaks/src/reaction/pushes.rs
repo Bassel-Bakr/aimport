@@ -5,18 +5,26 @@ use crate::common::ability::{is_used_once, tries_after};
 use crate::file::kinds::MELEE;
 use crate::file::names::{split_extension, split_names};
 use crate::file::profiles::Profiles;
-use contracts::scenario::profiles::{Lift, Push, Range};
+use contracts::scenario::profiles::{Push, Range, Shove};
 use support::settings::Settings;
 
-/// Reads the melee abilities of a bot with this character that push others.
-pub(crate) fn pushes(profiles: &Profiles, bot: &Settings, body: &Settings) -> Vec<Push> {
+/// Returns the melee abilities that a bot with this character uses again and again.
+fn melee<'a>(
+    profiles: &'a Profiles,
+    bot: &'a Settings,
+    body: &'a Settings,
+) -> impl Iterator<Item = Settings<'a>> {
     let abilities = split_names(body.text("AbilityProfileNames")).into_iter();
     let abilities = abilities.map(|name| split_extension(name, &["abilmelee"]));
     let melee = abilities.filter(|(_, extension)| !extension.is_empty());
     let melee = melee.map(|(name, _)| MELEE.read(profiles.section(&MELEE, name)));
-    let lasting =
-        melee.filter(|ability| bot.signed("AbilityUseTimer") > 0.0 && !is_used_once(ability));
-    lasting
+    melee.filter(|ability| bot.signed("AbilityUseTimer") > 0.0 && !is_used_once(ability))
+}
+
+/// Reads the melee abilities of a bot with this character that push others.
+pub(crate) fn pushes(profiles: &Profiles, bot: &Settings, body: &Settings) -> Vec<Push> {
+    let melee = melee(profiles, bot, body);
+    melee
         .filter_map(|ability| push(&ability, bot, body))
         .collect()
 }
@@ -38,12 +46,16 @@ pub(crate) fn push(ability: &Settings, bot: &Settings, body: &Settings) -> Optio
     (push.up != 0.0 || push.aside != Range::default()).then_some(push)
 }
 
-/// Returns how the first of some pushes that goes up throws the player. Again and again, these give at least the speed that they add in a second.
-pub(crate) fn lift(pushes: &[Push]) -> Option<Lift> {
-    let push = pushes.iter().find(|push| push.up > 0.0)?;
-    Some(Lift {
-        speed: push.up,
-        reach: push.reach,
+/// Reads how a bot with this character pushes the player with its first melee ability that does.
+pub(crate) fn shove(profiles: &Profiles, bot: &Settings, body: &Settings) -> Option<Shove> {
+    melee(profiles, bot, body).find_map(|ability| {
+        let push = push(&ability, bot, body)?;
+        Some(Shove {
+            up: ability.range("FlatKnockbackVerticalMin", "FlatKnockbackVertical"),
+            aside: ability.range("FlatKnockbackHorizontalMin", "FlatKnockbackHorizontal"),
+            pause: push_interval(&ability, bot),
+            reach: push.reach,
+        })
     })
 }
 

@@ -67,6 +67,8 @@ pub struct Simulation {
     pub zones_habits: ZonesHabits,
     /// Those of `zones::hero`.
     pub zones_hero: ZonesHero,
+    /// Those of `zones::rebounds`.
+    pub zones_rebounds: ZonesRebounds,
     /// Those of `arena`.
     pub arena: Arena,
     /// Those of `arena::adapting`.
@@ -817,6 +819,14 @@ pub struct ZonesHabits {
     pub length: f64,
     /// Number of frames between two places that count.
     pub every: usize,
+}
+
+/// The numbers of `zones::rebounds`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZonesRebounds {
+    /// By how many cm/s a wall changes the speed at least if it throws somebody back.
+    pub least: f64,
 }
 
 /// The numbers of `zones::hero`.

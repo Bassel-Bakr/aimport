@@ -68,7 +68,7 @@ pub(crate) fn kind(name: &str, gravity: f64) -> BotKind {
         player_radius: 0.0,
         is_helper: false,
         pushes: Vec::new(),
-        lift: None,
+        shove: None,
         boost: None,
         dash: None,
         freeze: None,

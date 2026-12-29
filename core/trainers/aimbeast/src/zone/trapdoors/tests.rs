@@ -5,6 +5,7 @@ use crate::common::portals::PORTAL;
 use crate::recorded::{read_weapon, scenario as sample};
 use crate::spawn::samples::{area, kind};
 use contracts::scenario::map::SpawnGroup;
+use contracts::scenario::profiles::Range;
 use contracts::scenario::{BotKind, Sourced};
 use geometry::space::Rotation;
 
@@ -31,8 +32,10 @@ fn bot(name: &str, throws: bool) -> BotKind {
     let mut kind = kind(name, 0.0);
     let bot = &mut kind.profile.as_mut().expect("it has one").value;
     if throws {
-        bot.lift = Some(Lift {
-            speed: 100_000.0,
+        bot.shove = Some(Shove {
+            up: Range::new(100_000.0, 100_000.0),
+            aside: Range::default(),
+            pause: 1.0,
             reach: 1000.0,
         });
         (bot.scores, bot.character.regeneration) = (false, -bot.character.health / 2.0);

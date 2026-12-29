@@ -57,7 +57,7 @@ fn launch_pads_have_angles() {
             Rotation::default(),
             Point::new(1.0, 1.0, 1.0),
         );
-        let mut fields = pad(&block, 1000.0, [0.0, 0.0, 90.0]);
+        let mut fields = pad(&block, [1000.0; 2], [0.0; 2], [0.0, 0.0, 90.0]);
         for (field, end) in fields[4..8].iter_mut().zip(ends) {
             field.value = TagValue::Float(end as f32);
         }

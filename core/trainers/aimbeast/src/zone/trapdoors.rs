@@ -13,7 +13,7 @@ use crate::common::places::{List, field, transform};
 use crate::file::format::{FString, StructArray, Tag, TagValue};
 use contracts::report::Report;
 use contracts::scenario::map::{Effect, Map, Passage, Zone};
-use contracts::scenario::profiles::{Bot, Character, Lift, Player};
+use contracts::scenario::profiles::{Bot, Character, Player, Shove};
 use contracts::scenario::{Order, Scenario};
 use geometry::solid::{Solid, Surface};
 use geometry::space::Point;
@@ -106,8 +106,8 @@ pub(crate) fn lay(scenario: &Scenario, report: &mut Report) -> Option<Trapdoors>
     let (mut all, mut kinds, mut kills) = (Vec::new(), Vec::new(), 0);
     for kind in &bots.kinds {
         let bot = &kind.profile.as_ref()?.value;
-        if let Some(lift) = thrower(bot) {
-            all.extend(trapdoors((&kind.name, lift), kills, player, map)?);
+        if let Some(shove) = thrower(bot) {
+            all.extend(trapdoors((&kind.name, shove), kills, player, map)?);
         } else if bot.character.invincible || bot.character.life().is_some() {
             return None;
         } else {
@@ -132,24 +132,24 @@ pub(crate) fn lay(scenario: &Scenario, report: &mut Report) -> Option<Trapdoors>
 }
 
 /// Returns how a bot throws the player up, if it does nothing else and dies by itself.
-fn thrower(bot: &Bot) -> Option<Lift> {
+fn thrower(bot: &Bot) -> Option<Shove> {
     let is_only_that = !bot.scores && bot.character.life().is_some();
-    bot.lift.filter(|_| is_only_that)
+    bot.shove.filter(|shove| is_only_that && shove.up.min > 0.0)
 }
 
 /// Returns a trapdoor for each place at which the player can arrive within the reach of a bot. There is nothing if one of them has no single teleporter above, or if the player can leave it.
 fn trapdoors(
-    (bot, lift): (&str, Lift),
+    (bot, shove): (&str, Shove),
     kills: i32,
     player: &Player,
     map: &Map,
 ) -> Option<Vec<Trapdoor>> {
     let area = map.areas(bot).first()?;
     let character = &player.character;
-    let height = lift.speed * lift.speed / (2.0 * character.movement.gravity.max(1.0));
+    let height = shove.up.min * shove.up.min / (2.0 * character.movement.gravity.max(1.0));
     let passages = map.zones.iter().filter_map(|zone| passage(zone));
     let arrivals = passages.map(|passage| middle(passage, character));
-    let near = arrivals.filter(|place| (*place - area.position).length() <= lift.reach);
+    let near = arrivals.filter(|place| (*place - area.position).length() <= shove.reach);
     let mut near: Vec<_> = near.collect();
     near.dedup();
     let obstacles = Obstacles::of(map);

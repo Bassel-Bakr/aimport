@@ -200,6 +200,12 @@ pub struct All {
     pub zone_parts: ZoneParts,
     /// Those of `zone::read`.
     pub zone_read: ZoneRead,
+    /// Those of `zone::springs`.
+    pub zone_springs: ZoneSprings,
+    /// Those of `zone::walls`.
+    pub zone_walls: ZoneWalls,
+    /// Those of `zone::shoves`.
+    pub zone_shoves: ZoneShoves,
     /// Those of `zone::things`.
     pub zone_things: ZoneThings,
     /// Those of `zone::trapdoors`.
@@ -1235,6 +1241,8 @@ pub struct SpawnSlots {
     pub step: f64,
     /// Shortest time in seconds for which a place stays closed after its bot has died. By then, the spawner has come to an entry without a place since that bot appeared: `step`, and the 0.02 s after which it looks again.
     pub least: f64,
+    /// How far before a bot that runs at the player its launch pad is, in centimetres.
+    pub gap: f64,
 }
 
 /// The numbers of `spawn::waves`.
@@ -1441,6 +1449,46 @@ pub struct ZoneRead {
     pub turned_angles: f64,
     /// Speed in cm/s to the side for each degree of these angles in older maps.
     pub angle_speed: f64,
+}
+
+/// The numbers of `zone::springs`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZoneSprings {
+    /// How long the player may stand before each jump at most, as a part of the time between two tries to jump. The first try comes after half of that on average, so a jump without any wait is nearer below half of that.
+    pub soon: f64,
+    /// How wide the launch pad is, in centimetres.
+    pub width: f64,
+    /// How high it is above the floor. The player is thrown up that much earlier.
+    pub height: f64,
+}
+
+/// The numbers of `zone::walls`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZoneWalls {
+    /// Which part of all rebounds a wall needs at least to get launch pads.
+    pub least: f64,
+    /// By how many degrees the directions away from a wall may differ.
+    pub angle: f64,
+    /// By how many centimetres the places at a wall may be nearer or farther.
+    pub apart: f64,
+    /// How thick and how high each launch pad is, in centimetres.
+    pub thickness: f64,
+}
+
+/// The numbers of `zone::shoves`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZoneShoves {
+    /// How often a player bounces in the calculation of the mean speeds.
+    pub draws: u32,
+    /// Where its random numbers begin, so that every conversion finds the same speeds.
+    pub seed: u64,
+    /// How thick a launch pad in front of a wall is at least, and how large the one is where the player begins, in centimetres.
+    pub thinnest: f64,
+    /// Bots whose radius is smaller than this, in centimetres, are nothing to shoot at.
+    pub thin: f64,
 }
 
 /// The numbers of `zone::things`.

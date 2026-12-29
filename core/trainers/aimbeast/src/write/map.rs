@@ -29,8 +29,11 @@ use crate::spawn::write::point_records;
 use crate::wall::slopes::with_ends;
 use crate::write::bots::NewBots;
 use crate::zone::arrivals::arrivals;
+use crate::zone::shoves::Shoves;
+use crate::zone::springs::Spring;
 use crate::zone::trapdoors::Trapdoor;
 use crate::zone::users::Visitor;
+use crate::zone::walls;
 use crate::{map, zone};
 use contracts::report::Report;
 use contracts::scenario::map::{Map, Spawn};
@@ -51,17 +54,45 @@ pub(crate) struct NewMap {
     pub ends: bool,
 }
 
+/// Reason for launch pads before walls that throw the player back.
+const BACK: &str = "walls do not throw an Aimbeast player back, so invisible launch pads before them do, with speeds by chance that are about the same, and they also throw bots";
+
 /// Reason for bots that may appear out of the view of a player who only wants them in it.
 const ANYWHERE: &str = "new bots appear anywhere, not only where the player looks if possible";
+
+/// What moves bots and the player instead of something in the source.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Helpers<'a> {
+    /// Launch pads along the paths of bots.
+    pub gates: &'a [TrackPad],
+    /// The sides between which bots change.
+    pub sides: Option<&'a Sides>,
+    /// The places of bots that always come back to their own one.
+    pub tie: Option<&'a Tie>,
+    /// Trapdoors above teleporters.
+    pub trapdoors: &'a [Trapdoor],
+    /// Launch pads that move the player.
+    pub shoves: Option<&'a Shoves>,
+    /// The launch pad that throws the player up.
+    pub spring: Option<&'a Spring>,
+}
 
 /// Writes the map for some bots, which may appear in teleporters, if there is more than a name.
 pub(crate) fn write(
     scenario: &Scenario,
     bots: &NewBots,
-    (gates, sides, tie, trapdoors): (&[TrackPad], Option<&Sides>, Option<&Tie>, &[Trapdoor]),
+    helpers: Helpers,
     parts: &mut Parts,
     report: &mut Report,
 ) -> Result<NewMap, Box<dyn Error>> {
+    let Helpers {
+        gates,
+        sides,
+        tie,
+        trapdoors,
+        shoves,
+        spring,
+    } = helpers;
     let name = &scenario.map.value;
     let Some(geometry) = &scenario.geometry else {
         let reason = "maps are not converted yet, so Aimbeast needs one with this name";
@@ -143,10 +174,16 @@ pub(crate) fn write(
             scenario.player_lives.value,
         ),
         &fates,
-        visitor.as_ref(),
+        (visitor.as_ref(), shoves.map_or(0.0, |it| it.spread)),
         &mut reasons,
     );
     things.add_tracks(gates);
+    things.add_pads(shoves.map_or(&[], |it| &it.pads));
+    things.add_pads(spring.map(|it| it.pad(start.spawn.position)).as_slice());
+    let back = scenario.player.as_ref();
+    let back = back.map_or_else(Vec::new, |it| walls::pads(&it.value, &map, &obstacles));
+    reasons.extend((!back.is_empty()).then_some(BACK));
+    things.add_pads(&back);
     things.add_rooms(sides.map_or(&[], |sides| &sides.portals));
     for shaft in &shafts {
         things.add_trapdoor(shaft, &map, visitor.as_ref());
@@ -155,7 +192,9 @@ pub(crate) fn write(
     let maps = [&map, &geometry.value];
     let (mut points, mut groups) = place_bots(maps, &bots.kinds, &obstacles, player, &mut reasons);
     if let Some(tie) = tie {
-        things.add_rooms(&tie.hide(&mut points, &mut groups, (&map, player)));
+        let (rooms, starts) = tie.hide(&mut points, &mut groups, (&map, player));
+        things.add_rooms(&rooms);
+        things.add_tracks(&starts);
     }
     let eyes = player.position + Point::new(0.0, 0.0, AIMBEAST.common_bodies.eye_height);
     let hidden = view.filter(|view| !view.is_inverted);

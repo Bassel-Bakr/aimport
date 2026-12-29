@@ -232,7 +232,7 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
         player_radius: rules.player_radius,
         is_helper: false,
         pushes: Vec::new(),
-        lift: None,
+        shove: None,
         boost: moves.boost,
         dash: None,
         freeze: moves.freeze,

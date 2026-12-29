@@ -30,6 +30,7 @@ mod minds;
 pub(crate) mod passing;
 mod perch;
 pub mod pilot;
+pub mod rebounds;
 pub mod reels;
 mod reins;
 mod rides;

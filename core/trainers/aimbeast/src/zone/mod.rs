@@ -12,9 +12,12 @@ pub(crate) mod parts;
 pub(crate) mod read;
 #[cfg(test)]
 pub(crate) mod samples;
+pub(crate) mod shoves;
+pub(crate) mod springs;
 #[cfg(test)]
 mod tests;
 pub(crate) mod things;
 pub(crate) mod trapdoors;
 pub(crate) mod users;
+pub(crate) mod walls;
 pub(crate) mod write;

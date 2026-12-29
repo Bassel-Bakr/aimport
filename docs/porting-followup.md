@@ -2857,6 +2857,22 @@ played with the same numbers. Who gets into which zone, and who dies when, is th
 
 Nothing of it was tried in the game. No installed map in the Reflex format has teleporters or jump pads, so these are only reported.
 
+**Bots that push the player around [chosen]** (`core/trainers/aimbeast/src/zone/shoves.rs`, since 2026-12-29). Melee abilities of bots add `FlatKnockbackVertical` and `FlatKnockbackHorizontal` to the speed of a player in their reach (0x141063300). No bot of Aimbeast can push a player without a shot, so launch pads do it. The bots are left out if
+they give no points, or if nobody can hit them because they are thinner than 0.1 cm. 12 of 1,859 installed scenarios have such pushes. Two of the ways in which they are used are converted:
+
+- **A room that throws the player back.** In both "Frog House" scenarios and "Bounce House Precise Avasive Easier", an invisible bot at each wall, at the floor and at the ceiling hits a weightless player back into the room, with 1,700 to 2,000 cm/s away from the wall and up to 600 to 700 cm/s along it by chance. `TerminalVelocity` with a high `DragCoefficient` cuts the sum to one
+  speed at once. The converter lets a point fly through that room for 20,000 bounces. Each side gets an invisible launch pad with the mean speed away from it, and with random parts that differ as much. It stands where the bot hits the player, and a small one at the start sets the player off. In KovaaKs, the first push comes about 1 s after the start.
+- **Small pushes to all sides.** In "Frog Simulator", two bots push a player who jumps on a jump pad by up to 50 cm/s, 50 times per second each. The sum of many random pushes differs more and more, so the player lands `√(q · t³ / 3)` beside the middle on average, where `q` is what the pushes of a second add. A launch pad can do the same with one random speed to the side at the start,
+  which differs by `√(q · t / 3)`.
+
+| Player without keys, 40 s | KovaaKs, level and up or down | Until 0.2.0-beta.1 | Now |
+|---|---|---|---|
+| Frog House Smooth | 852 and 561 cm/s | 0 and 0 | 849 and 528 |
+| Frog House Revolving | 690 and 416 | 0 and 0 | 654 and 445 |
+| Frog Simulator | 312 and 614 | 0 and 617 | 375 and 615 |
+
+The random angles of a launch pad count 15 cm/s for each degree here, because the maps of AimPort have version 1.8. **Open:** bots that push a player away in one direction (3 "REVENGE - 5Click Depart"), a target that pushes the player by itself (2 "Hell Tracking Static"), and pushes through teleporters ("1 wall no bitches").
+
 **Bots that throw the player into a teleporter [chosen]** (`core/trainers/aimbeast/src/zone/trapdoors.rs`, since 2026-12-29). In "TRACKING RITE OF AIMER", the list has a bot after each boss that gives nothing, dies by itself after 2 s, and has a melee ability with `FlatKnockbackVertical` 100000. It appears where the player is locked in between invisible blocks,
 throws him up into the teleporter above, and that leads to the next door. Nothing in Aimbeast throws a player like that at a kill. Without it, the run got stuck after the first boss.
 
@@ -5623,7 +5639,22 @@ out: its view, shots, abilities and places (`AbsolutePosition`). A recording tha
 
 *Jumps [read in the code, since 2026-12-29].* A possessed player asks every 0.2 s by `JumpChance` of the `.tds` whether to jump, and jumps if they stand (`AB_C_Trainer` 63160 to 63279). So the reader of KovaaKs follows the jump key of the recording: when it makes the player jump by the rules of C-011 (`CanPogoJump`, `AllowBufferedJumps`), with flights as long as those of a mean jump.
 That gives the mean time on the ground before each jump, `t`. The first question after a landing comes 0.1 s later on average, and each other one 0.2 s after that, so the chance is `0.2 / (t + 0.1)`, at most 1. `JumpVelocity` is the one with the mean height of all jumps between `JumpVelocityMin` and `JumpVelocityMax`: Aimbeast has a single one.
-Until then, the player of "Bouncy Castle [EASY]" stayed on the floor, whose recording holds the key to get up to 9 m high at each landing. **Limits.** The jumps come at other moments than in the recording, all are equally high, and walls do not throw the player back.
+Until then, the player of "Bouncy Castle [EASY]" stayed on the floor, whose recording holds the key to get up to 9 m high at each landing. **Limits.** The jumps come at other moments than in the recording, and all are equally high.
+
+*Jumps in place [chosen, since 2026-12-29]* (`core/trainers/aimbeast/src/zone/springs.rs`). If the player cannot walk, jumps as soon as they land, and `JumpVelocityMin` is below `JumpVelocityMax`, a launch pad below the feet takes the place of the recording. It draws a speed between both for each throw, as KovaaKs does for each jump. The jumps of "Smooth Your Frog" are 2.3 to 8.8 m high
+then, and 2.7 to 8.9 m in KovaaKs. If the player waits longer than 0.05 s before each jump, `JumpChance` is nearer. A player who moves keeps `JumpChance` too, because a launch pad would take their speed along the ground away.
+
+*Walls that throw the player back [chosen, since 2026-12-29]* (`core/trainers/aimbeast/src/zone/walls.rs`). With `BounceOffWalls`, a wall mirrors the speed of a player in the air (C-042), and in Aimbeast it takes that away. The player of "Bouncy Castle [EASY]" stuck to a wall for 45 % of the time because of that. So the converter plays the recording by the rules of KovaaKs for 16 minutes, with
+another view in each, because its keys lead where the player looks. Each wall that throws the player back gets launch pads in front of it, one every 180 cm, so that a body always touches just one. Each gives the mean speed away from the wall that the player had at that height, and the parts along the wall and up or down by chance.
+Players who move by their own keys get none: a wall that throws them somewhere by chance would be worse than one that stops them.
+
+| Bouncy Castle [EASY], 8 views of 60 s | KovaaKs | Until 0.2.0-beta.1 | Now |
+|---|---|---|---|
+| Mean speed on the level | 397 cm/s | 171 | 363 |
+| Slower than 100 cm/s | 6 % of the time | 45 % | 4 % |
+| Mean speed up and down | 451 cm/s | 419 | 404 |
+
+**Limits.** The launch pads throw bots as well. A pad replaces the whole speed, so the direction after a wall is by chance, and the highest jumps are missing.
 
 **To KovaaKs.** Each place of the recording is used once, one after another in one long recording, about 9 minutes for those that
 are installed. Of 8 random places, the next one is the one that ends nearest to the start, because nothing turns the player around at
@@ -7164,7 +7195,7 @@ frame and ends there (0x143051fe0).
 
 ### Projectiles (0x141093290, 0x14107a500, 0x141077e00)
 
-- A projectile is always a ball of 1 cm. `ProjectileEnemyHitRadius` only changes how large it looks, and `ProjectileWorldHitRadius` does nothing.
+- A projectile is always a ball of 1 cm. `ProjectileEnemyHitRadius` only changes how large it looks, and `ProjectileWorldHitRadius` does nothing. It scales the ball that everybody sees (0x141079000, +0x698), whose radius is 16 cm at a scale of 1 [measured in a screenshot of "Worm The Eater": 36 cm with 2.25]. The playback shows them like that since 2026-12-29. Before, all looked like 1 cm.
 - Its speed is drawn between `MuzzleVelocityMin` and `MuzzleVelocityMax` for each axis. `InheritOwnerVelocity` adds a part of the speed of the shooter, as seen by the camera in use (0x14108d9e0, C-112). It lives for `MaxTravelTime`.
 - It moves by the rules of the engine, in at most 4 steps for each frame, or a few more at bounces (0x142b9cf00).
 - It hits the same shapes as other shots, and also the separate ones of `ProjBBType` and the settings beside it.

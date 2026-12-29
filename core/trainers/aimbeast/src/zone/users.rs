@@ -86,20 +86,27 @@ impl Users<'_> {
     }
 
     /// Returns the launch pads that throw like a zone, of which there are at most some. One is enough
-    /// if all get about the same speed. Others throw from their middle as the zone does, or from as far
+    /// if all get about the same speed, and chance throws nobody to a side. Others throw from their middle as the zone does, or from as far
     /// outside as the bodies are that touch it.
-    pub(crate) fn pads(&self, zone: &Zone, throws: &[Thrown], most: f64) -> Vec<Pad> {
+    pub(crate) fn pads(
+        &self,
+        zone: &Zone,
+        throws: &[Thrown],
+        (most, spread): (f64, f64),
+    ) -> Vec<Pad> {
         let Some(speed) = mean(throws.iter().map(|thrown| thrown.speed)) else {
             return Vec::new();
         };
         let pad = |zone: &Zone, speed: Point| Pad {
             block: PAD.fill(zone.position, zone.rotation, zone.size),
             speed,
+            range: 0.0,
+            spreads: [spread; 2],
         };
         let differs = |thrown: &Thrown| {
             (thrown.speed - speed).length() > AIMBEAST.zone_users.same * speed.length()
         };
-        if !throws.iter().any(differs) {
+        if spread == 0.0 && !throws.iter().any(differs) {
             return vec![pad(zone, speed)];
         }
         let bodies = self.bots.iter().map(|(bot, _)| *bot);
