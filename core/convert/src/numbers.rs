@@ -10,12 +10,32 @@ pub static CONVERT: Numbers<Convert> = Numbers::new("convert");
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Convert {
+    /// Those of `courses`.
+    pub courses: Courses,
     /// Those of `fitting`.
     pub fitting: Fitting,
     /// Those of `rebounds`.
     pub rebounds: Rebounds,
     /// Those of `tuning`.
     pub tuning: Tuned,
+}
+
+/// The numbers of `courses`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Courses {
+    /// From where the chances of the run come.
+    pub seed: u64,
+    /// For how many seconds it is played at most.
+    pub longest: f64,
+    /// Speeds that differ by less than so many cm/s are the same.
+    pub same: f64,
+    /// How many times in a row the speed has to be the same for a straight part.
+    pub least: usize,
+    /// Up to which speed the player stands still, in cm/s.
+    pub still: f64,
+    /// How little two ways differ, as a part of the square of their speeds, if they count as parallel.
+    pub parallel: f64,
 }
 
 /// The numbers of `fitting`.

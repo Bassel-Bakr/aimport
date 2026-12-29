@@ -1,0 +1,111 @@
+//! Finds the way of a player whom others push around (docs/porting-followup.md, C-041).
+//!
+//! Without gravity and without own movement, the player flies straight on until somebody pushes them. So a run of the source is a list of bends. All pushes of a run depend on chance, so another run has other bends, but the same kind of way.
+
+#[cfg(test)]
+mod tests;
+
+use crate::numbers::CONVERT;
+use crate::rebounds::Played;
+use contracts::scenario::Scenario;
+use contracts::scenario::profiles::Bend;
+use contracts::scene::{Scene, Show, Wish};
+use geometry::space::Point;
+use simulation::session::finish;
+
+/// Returns the bends of a run of a source, if others push its player and nothing else moves them.
+pub(crate) fn course(source: Played, scenario: &Scenario) -> Vec<Bend> {
+    let numbers = &CONVERT.courses;
+    if !is_pushed(scenario) {
+        return Vec::new();
+    }
+    let limit = scenario.time_limit.value;
+    let wish = Wish {
+        time: limit.min(numbers.longest),
+        life: None,
+        seed: numbers.seed,
+        frames: None,
+    };
+    let Played {
+        game,
+        file,
+        name,
+        find_file,
+    } = source;
+    let played = finish(game.play(file, name, find_file, Show::Watch(wish)));
+    let scene = played.and_then(Result::ok);
+    scene.map_or_else(Vec::new, |scene| bends(&track(&scene), scene.rate))
+}
+
+/// Tells whether bots push a player who does not move by themselves, and whom nothing pulls down.
+fn is_pushed(scenario: &Scenario) -> bool {
+    let kinds = scenario.bots.value.kinds.iter();
+    let mut bots = kinds.filter_map(|kind| kind.profile.as_ref());
+    let is_adrift = scenario.player.as_ref().is_some_and(|player| {
+        let movement = &player.value.character.movement;
+        let floats = movement.gravity == 0.0 && movement.flight.is_none();
+        floats && movement.acceleration == 0.0 && player.value.possession.is_none()
+    });
+    is_adrift && bots.any(|bot| bot.value.shove.is_some())
+}
+
+/// Returns where the eyes of the player are at each moment of a scene.
+fn track(scene: &Scene) -> Vec<Point> {
+    let places = scene.player.as_chunks::<3>().0.iter();
+    let places = places.map(|place| Point::from(place.map(f64::from)));
+    places.collect()
+}
+
+/// Finds the straight parts of a way with so many places in a second, and returns where each one meets the next. Parts that are too short to tell their speed count to the bend.
+fn bends(track: &[Point], rate: f64) -> Vec<Bend> {
+    let numbers = &CONVERT.courses;
+    let speeds: Vec<_> = track
+        .windows(2)
+        .map(|pair| (pair[1] - pair[0]) * rate)
+        .collect();
+    let mut parts: Vec<(Point, Point)> = Vec::new();
+    let mut start = 0;
+    for index in 1..=speeds.len() {
+        let goes_on = speeds
+            .get(index)
+            .is_some_and(|speed| (*speed - speeds[index - 1]).length() < numbers.same);
+        if goes_on {
+            continue;
+        }
+        let count = index - start;
+        if count >= numbers.least {
+            let speed = (track[index] - track[start]) * (rate / count as f64);
+            parts.push((track[start], speed));
+        }
+        start = index;
+    }
+    let mut found: Vec<Bend> = Vec::new();
+    for (index, (place, speed)) in parts.iter().enumerate() {
+        let before = index.checked_sub(1).map(|index| parts[index]);
+        let place = before.map_or(*place, |before| meeting(before, (*place, *speed)));
+        let is_new = found
+            .last()
+            .is_none_or(|last| (last.speed - *speed).length() >= numbers.same);
+        if is_new && speed.length() > numbers.still {
+            found.push(Bend {
+                place,
+                speed: *speed,
+            });
+        }
+    }
+    found
+}
+
+/// Returns where two straight ways are nearest to each other, each by a place and a speed. If they are parallel, that is where the second one begins.
+fn meeting((one, along): (Point, Point), (other, onward): (Point, Point)) -> Point {
+    let (first, second, both) = (along.dot(along), onward.dot(onward), along.dot(onward));
+    let whole = first * second - both * both;
+    if whole <= CONVERT.courses.parallel * first * second {
+        return other;
+    }
+    let apart = other - one;
+    let time = (apart.dot(onward) * first - apart.dot(along) * both) / whole;
+    let ahead = (apart.dot(along) * second - apart.dot(onward) * both) / whole;
+    let [near, far] = [one + along * ahead, other - onward * time];
+    (near + far) * 0.5
+}

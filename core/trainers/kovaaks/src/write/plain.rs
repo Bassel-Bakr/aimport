@@ -63,6 +63,7 @@ fn plain_player(name: &str) -> Player {
         possession: None,
         above: None,
         rocket: None,
+        course: Vec::new(),
     }
 }
 

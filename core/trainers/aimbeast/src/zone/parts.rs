@@ -15,8 +15,8 @@ pub(crate) fn nearest(zone: &Zone, place: Point) -> Point {
 }
 
 /// Divides a zone, seen from above, into at most so many parts that are as small as possible, but not
-/// smaller than bodies with a radius.
-pub(crate) fn divided(zone: &Zone, radius: f64, most: f64) -> Vec<Zone> {
+/// smaller than bodies with a radius. With gaps between them, such a body seldom touches two, but it can also come to rest between them.
+pub(crate) fn divided(zone: &Zone, radius: f64, most: f64, has_gaps: bool) -> Vec<Zone> {
     let axes = zone.rotation.axes();
     let sizes = zone.size.axes();
     let counts = |side: f64| {
@@ -32,7 +32,12 @@ pub(crate) fn divided(zone: &Zone, radius: f64, most: f64) -> Vec<Zone> {
     }
     let mut parts = vec![(zone.position, Vec::new())];
     for ((axis, size), count) in axes.iter().zip(sizes).zip(counts(side)) {
-        let spans = spans(size, count as usize, radius * AIMBEAST.zone_parts.apart);
+        let gap = if has_gaps {
+            radius * AIMBEAST.zone_parts.apart
+        } else {
+            0.0
+        };
+        let spans = spans(size, count as usize, gap);
         let longer = parts.iter().flat_map(|(place, lengths)| {
             spans.iter().map(|[middle, length]| {
                 let lengths = lengths.iter().copied().chain([*length]).collect();

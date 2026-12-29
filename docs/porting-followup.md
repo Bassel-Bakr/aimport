@@ -2865,15 +2865,17 @@ Nothing of it was tried in the game. No installed map in the Reflex format has t
 they give no points, or if nobody can hit them because they are thinner than 0.1 cm. 12 of 1,859 installed scenarios have such pushes. Two of the ways in which they are used are converted:
 
 - **A room that throws the player back.** In both "Frog House" scenarios and "Bounce House Precise Avasive Easier", an invisible bot at each wall, at the floor and at the ceiling hits a weightless player back into the room, with 1,700 to 2,000 cm/s away from the wall and up to 600 to 700 cm/s along it by chance. `TerminalVelocity` with a high `DragCoefficient` cuts the sum to one
-  speed at once. The converter lets a point fly through that room for 20,000 bounces. Each side gets an invisible launch pad with the mean speed away from it, and with random parts that differ as much. It stands where the bot hits the player, and a small one at the start sets the player off. In KovaaKs, the first push comes about 1 s after the start.
+  speed at once: 1,100 cm/s in Smooth and 900 in Revolving after every bounce. The converter plays one run of the source (`core/convert/src/courses.rs`) and writes down each bounce: where the eyes of the player were, and the new speed. Each of them gets an invisible launch pad that throws the player straight
+  to the next one, exactly as fast. So the way has the pattern of a real run, but it is the same in every run, while KovaaKs draws the direction of each bounce anew. Behind these pads, 5 times 5 others cover each wall. They catch a player who gets off that way, and throw like the nearest bounce. A pad at the start sets the player off; in KovaaKs, the first push comes about 1 s after the start.
+  If there is no such run, each side gets one launch pad with the mean speed away from it and random parts instead, from a point that flies through the room for 20,000 bounces.
 - **Small pushes to all sides.** In "Frog Simulator", two bots push a player who jumps on a jump pad by up to 50 cm/s, 50 times per second each. The sum of many random pushes differs more and more, so the player lands `√(q · t³ / 3)` beside the middle on average, where `q` is what the pushes of a second add. A launch pad can do the same with one random speed to the side at the start,
-  which differs by `√(q · t / 3)`.
+  which differs by `√(q · t / 3)`. The pads throw straight up, and only their angles differ, so every jump is equally high. They touch each other: until 2026-12-29 there were gaps between them, in which the player came to rest in 24 of 36 runs of 60 s.
 
-| Player without keys, 40 s | KovaaKs, level and up or down | Until 0.2.0-beta.1 | Now |
-|---|---|---|---|
-| Frog House Smooth | 852 and 561 cm/s | 0 and 0 | 849 and 528 |
-| Frog House Revolving | 690 and 416 | 0 and 0 | 654 and 445 |
-| Frog Simulator | 312 and 614 | 0 and 617 | 375 and 615 |
+| Player without keys, 60 s | KovaaKs | Aimbeast |
+|---|---|---|
+| Frog House Smooth, speed in the middle of all moments | 1,100 cm/s | 1,100 cm/s |
+| Frog House Revolving | 900 cm/s | 900 cm/s |
+| Frog Simulator, jumps and their mean height | 57 and 326 cm | 57 and 333 cm |
 
 The random angles of a launch pad count 15 cm/s for each degree here, because the maps of AimPort have version 1.8. **Open:** bots that push a player away in one direction (3 "REVENGE - 5Click Depart"), a target that pushes the player by itself (2 "Hell Tracking Static"), and pushes through teleporters ("1 wall no bitches").
 

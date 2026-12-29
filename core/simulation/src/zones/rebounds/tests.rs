@@ -23,6 +23,7 @@ fn player(bounces: bool) -> Player {
         clear_view: None,
         above: None,
         rocket: None,
+        course: Vec::new(),
         possession: Some(Sourced::unsourced(Possession {
             name: "Ahead".to_owned(),
             recording: Recording {

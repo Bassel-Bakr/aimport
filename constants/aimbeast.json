@@ -540,7 +540,12 @@
     "draws": 20000,
     "seed": 1,
     "thinnest": 10.0,
-    "thin": 0.1
+    "thin": 0.1,
+    "before": 45.0,
+    "behind": 5.0,
+    "beside": 70.0,
+    "thickness": 40.0,
+    "cells": 5
   },
   "zone_springs": {
     "soon": 0.25,

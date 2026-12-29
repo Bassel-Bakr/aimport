@@ -60,6 +60,7 @@ impl Spring {
             speed: Point::new(0.0, 0.0, self.speeds.mean()),
             range: (self.speeds.max - self.speeds.min) / 2.0,
             spreads: [0.0; 2],
+            is_straight: true,
         }
     }
 }

@@ -10,7 +10,7 @@ use crate::read::map;
 use crate::recorded::{NAME, file, read_weapon, scenario, with_files};
 use crate::write;
 use crate::zone::samples;
-use crate::zone::things::{PAD, PADS, pad};
+use crate::zone::things::{PAD, PADS, Pad, pad};
 use contracts::Effort;
 use contracts::report::Report;
 use contracts::scenario::map::{Area, Effect, Harm, Map, Passage, Spawn, SpawnGroup, Zone};
@@ -47,6 +47,25 @@ fn point(row: &Row, columns: [&str; 3]) -> Point {
     Point::from(columns.map(|column| row.number(column)))
 }
 
+/// A launch pad that throws straight up keeps the speed up in each throw, because the speeds aside are only in its random angles, 15 cm/s for each degree.
+#[test]
+fn straight_pads_keep_their_height() {
+    let block = PAD.fill(
+        Point::default(),
+        Rotation::default(),
+        Point::new(1.0, 1.0, 1.0),
+    );
+    let straight = Pad {
+        block,
+        speed: Point::new(150.0, 300.0, 1000.0),
+        range: 0.0,
+        spreads: [30.0; 2],
+        is_straight: true,
+    };
+    let expected = pad(&block, [1000.0; 2], [[-12.0, -8.0], [18.0, 22.0]], [0.0; 3]);
+    assert_eq!(straight.fields(), expected);
+}
+
 /// The angles of a launch pad turn its throw since version 1.9 and add a speed of 15 cm/s per degree to its sides before
 /// (`LaunchPad`, 1125-2193). The expected speeds follow from these instructions: up, turned by the angles, their direction and the pad.
 #[test]
@@ -57,7 +76,7 @@ fn launch_pads_have_angles() {
             Rotation::default(),
             Point::new(1.0, 1.0, 1.0),
         );
-        let mut fields = pad(&block, [1000.0; 2], [0.0; 2], [0.0, 0.0, 90.0]);
+        let mut fields = pad(&block, [1000.0; 2], [[0.0; 2]; 2], [0.0, 0.0, 90.0]);
         for (field, end) in fields[4..8].iter_mut().zip(ends) {
             field.value = TagValue::Float(end as f32);
         }

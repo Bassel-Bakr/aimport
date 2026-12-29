@@ -57,11 +57,11 @@ pub(crate) const PORTAL_FIELDS: [&str; 8] = [
     "OutWeights_38_0E51E19D4488CABBDEEC5D9D4E254B56",
 ];
 
-/// Returns the fields of a launch pad, with its lowest and highest speed, the largest of its random angles to the back and to the side, and the roll, pitch and yaw of its direction.
+/// Returns the fields of a launch pad, with its lowest and highest speed, the ends of its random angles to the back and to the side, and the roll, pitch and yaw of its direction.
 pub(crate) fn pad(
     block: &Block,
     [low, high]: [f64; 2],
-    [back, side]: [f64; 2],
+    [back, side]: [[f64; 2]; 2],
     [roll, pitch, yaw]: [f64; 3],
 ) -> Vec<Tag> {
     let number = |value: f64| TagValue::Float(value as f32);
@@ -70,10 +70,10 @@ pub(crate) fn pad(
         TagValue::Bool(false),
         number(low),
         number(high),
-        number(-back),
-        number(back),
-        number(-side),
-        number(side),
+        number(back[0]),
+        number(back[1]),
+        number(side[0]),
+        number(side[1]),
         number(roll),
         number(pitch),
         number(yaw),
@@ -145,20 +145,33 @@ pub(crate) struct Pad {
     pub(crate) range: f64,
     /// The highest speeds across that which a throw has by chance besides: up and down if it is level, and to both sides.
     pub(crate) spreads: [f64; 2],
+    /// Whether it throws straight up and the random angles do the rest, so that the speed up is the same each time. It has to be upright for that.
+    pub(crate) is_straight: bool,
 }
 
 impl Pad {
     /// Returns its fields. The game turns the direction up by a pitch and a yaw, and then like the pad.
     pub(crate) fn fields(&self) -> Vec<Tag> {
+        let degrees = |speed: f64| speed / AIMBEAST.zone_read.angle_speed;
+        let around = |speed: f64, spread: f64| [degrees(speed - spread), degrees(speed + spread)];
+        let [back, side] = self.spreads;
+        if self.is_straight {
+            let Point { x, y, z } = self.speed;
+            let speeds = [z - self.range, z + self.range];
+            return pad(
+                &self.block,
+                speeds,
+                [around(-x, back), around(y, side)],
+                [0.0; 3],
+            );
+        }
         let way = self.block.rotation.inverse().apply(self.speed);
         let level = way.x.hypotenuse(way.y);
         let yaw = way.y.arctangent_over(way.x).to_degrees();
         let pitch = -level.arctangent_over(way.z).to_degrees();
         let speed = self.speed.length();
         let speeds = [speed - self.range, speed + self.range];
-        let angles = self
-            .spreads
-            .map(|spread| spread / AIMBEAST.zone_read.angle_speed);
+        let angles = [around(0.0, back), around(0.0, side)];
         pad(&self.block, speeds, angles, [0.0, pitch, yaw])
     }
 }

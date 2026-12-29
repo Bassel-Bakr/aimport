@@ -82,6 +82,7 @@ fn wall(own: &[Rebound], [radius, half]: [f64; 2]) -> Vec<Pad> {
             speed: out * mean(found, |[back, ..]| back),
             range: deviation(found),
             spreads: [1, 2].map(|axis| even(found, axis)),
+            is_straight: false,
         }
     };
     if count > 0.0 {

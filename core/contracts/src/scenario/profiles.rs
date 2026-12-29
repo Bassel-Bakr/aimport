@@ -582,6 +582,17 @@ pub struct Player {
     pub above: Option<f64>,
     /// How the player's own shots push them, if they do.
     pub rocket: Option<Rocket>,
+    /// Where a player without gravity and without own movement gets another speed, one after the other, if others push them around.
+    pub course: Vec<Bend>,
+}
+
+/// A place where a player on a straight way gets another speed.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Bend {
+    /// Where the eyes are.
+    pub place: Point,
+    /// The speed from there on.
+    pub speed: Point,
 }
 
 /// How an explosion pushes whoever shot, away from its middle.

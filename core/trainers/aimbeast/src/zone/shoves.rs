@@ -9,7 +9,7 @@ use crate::AIMBEAST;
 use crate::zone::things::{PAD, Pad};
 use contracts::report::Report;
 use contracts::scenario::map::{Effect, Map};
-use contracts::scenario::profiles::{Player, Range, Shove};
+use contracts::scenario::profiles::{Bend, Player, Range, Shove};
 use contracts::scenario::{BotKind, Scenario};
 use geometry::space::{Point, Rotation};
 use physics::heights::dice::Dice;
@@ -142,7 +142,11 @@ fn house(shovers: &[Shover], player: &Player, map: &Map) -> Option<Vec<Pad>> {
         speed: side.inward() * bounce.speed,
         range: bounce.range,
         spreads: [bounce.spread; 2],
+        is_straight: false,
     };
+    if !player.course.is_empty() {
+        return Some(along(&player.course, middle, &sides, &obstacles));
+    }
     let all = || sides.iter().zip(&bounces);
     let way = |side: &Side| side.reach + side.inward().dot(eyes - middle);
     let nearest = all().min_by(|one, other| way(one.0).total_cmp(&way(other.0)))?;
@@ -151,6 +155,66 @@ fn house(shovers: &[Shover], player: &Player, map: &Map) -> Option<Vec<Pad>> {
     let first = pad(nearest, [body, Point::new(thin, thin, thin)]);
     let walls = all().map(|it| pad(it, it.0.room(middle, &sides, &obstacles)));
     Some(walls.chain([first]).collect())
+}
+
+/// Returns the launch pads along a run of the source: one at each bend, which throws the player straight to the next one as fast as there, and smaller ones all over the walls behind these for a player who gets off that way. Each of them throws like the bend that is nearest.
+fn along(course: &[Bend], middle: Point, sides: &[Side], obstacles: &Obstacles) -> Vec<Pad> {
+    let numbers = &AIMBEAST.zone_shoves;
+    let bodies = &AIMBEAST.common_bodies;
+    let up = Point::new(0.0, 0.0, bodies.eye_height);
+    let room = |side: &Side| side.farthest(middle, obstacles) - numbers.before;
+    let mut ends = [[0.0; 2]; 3];
+    for side in sides {
+        ends[side.axis][usize::from(side.is_far)] = room(side);
+    }
+    let within = |place: Point| {
+        let way = (place - middle).axes();
+        let way: [f64; 3] =
+            std::array::from_fn(|axis| way[axis].clamp(-ends[axis][0], ends[axis][1]));
+        middle + Point::from(way)
+    };
+    let places: Vec<_> = course.iter().map(|bend| within(bend.place)).collect();
+    let speeds = course.iter().enumerate().map(|(index, bend)| {
+        let next = places.get(index + 1).map(|next| *next - places[index]);
+        next.map_or(bend.speed, |way| way.unit() * bend.speed.length())
+    });
+    let speeds: Vec<_> = speeds.collect();
+    let pad = |place: Point, size: Point, speed: Point| Pad {
+        block: PAD.fill(place, Rotation::default(), size),
+        speed,
+        range: 0.0,
+        spreads: [0.0; 2],
+        is_straight: false,
+    };
+    let thin = Point::new(numbers.thinnest, numbers.thinnest, numbers.thinnest);
+    let mut pads = vec![pad(places[0] - up, thin, speeds[0])];
+    let mut turns = Vec::new();
+    for index in 1..places.len() {
+        let change = speeds[index] - speeds[index - 1];
+        let side = sides.iter().max_by(|one, other| {
+            let [one, other] = [one, other].map(|side| side.inward().dot(change));
+            one.total_cmp(&other)
+        });
+        let Some(side) = side else { continue };
+        let (place, size) = side.touched(places[index] - up);
+        pads.push(pad(place, size, speeds[index]));
+        turns.push((side.axis, side.is_far, places[index], speeds[index]));
+    }
+    for side in sides {
+        for (eyes, place, size) in side.cells(middle, sides, obstacles) {
+            let own = turns
+                .iter()
+                .filter(|(axis, is_far, ..)| *axis == side.axis && *is_far == side.is_far);
+            let nearest = own.min_by(|one, other| {
+                let [one, other] = [one, other].map(|turn| (turn.2 - eyes).length());
+                one.total_cmp(&other)
+            });
+            let speed =
+                nearest.map_or_else(|| side.inward() * speeds[0].length(), |(.., speed)| *speed);
+            pads.push(pad(place, size, speed));
+        }
+    }
+    pads
 }
 
 /// Returns the side of a room at which a bot is, if it is clearly on one.
@@ -195,6 +259,81 @@ impl Side {
         size[self.axis] = outer - inner;
         let place = middle - self.inward() * f64::midpoint(inner, outer);
         [place, Point::from(size)]
+    }
+
+    /// Returns how far the surface of the new body on this side is from its eyes.
+    fn surface(&self) -> f64 {
+        let bodies = &AIMBEAST.common_bodies;
+        match (self.axis, self.is_far) {
+            (2, true) => bodies.half_player - bodies.eye_height,
+            (2, false) => bodies.half_player + bodies.eye_height,
+            _ => bodies.player_radius,
+        }
+    }
+
+    /// Returns how far from the middle of the room the eyes of the new body can get before it touches the wall.
+    fn farthest(&self, middle: Point, obstacles: &Obstacles) -> f64 {
+        let wall = obstacles.way(middle, self.inward() * -1.0);
+        wall.unwrap_or(self.place).min(self.place) - self.surface()
+    }
+
+    /// Returns the middle and the size of a launch pad that touches this side of a body whose middle is at a place, and that it also touches if it comes a bit beside that.
+    fn touched(&self, body: Point) -> (Point, Point) {
+        let numbers = &AIMBEAST.zone_shoves;
+        let bodies = &AIMBEAST.common_bodies;
+        let half = if self.axis == 2 {
+            bodies.half_player
+        } else {
+            bodies.player_radius
+        };
+        let mut size: [f64; 3] = std::array::from_fn(|axis| {
+            if axis == 2 {
+                numbers.thinnest
+            } else {
+                2.0 * numbers.beside
+            }
+        });
+        size[self.axis] = numbers.thickness;
+        let out = self.inward() * -(half + numbers.thickness / 2.0);
+        (body + out, Point::from(size))
+    }
+
+    /// Returns the cells of this wall, behind all other launch pads: where the eyes are of whoever touches the middle of one, and its middle and size.
+    fn cells(
+        &self,
+        middle: Point,
+        sides: &[Self],
+        obstacles: &Obstacles,
+    ) -> Vec<(Point, Point, Point)> {
+        let numbers = &AIMBEAST.zone_shoves;
+        let count = numbers.cells;
+        let reach = |axis: usize| {
+            let sides = sides.iter().filter(|side| side.axis == axis);
+            sides.map(|side| side.place).fold(0.0, f64::max)
+        };
+        let [first, second] = [0, 1, 2]
+            .into_iter()
+            .filter(|axis| *axis != self.axis)
+            .collect::<Vec<_>>()[..]
+        else {
+            return Vec::new();
+        };
+        let eyes = self.farthest(middle, obstacles) - numbers.behind;
+        let depth = eyes + self.surface() + numbers.thickness / 2.0;
+        let cells = (0..count).flat_map(|row| (0..count).map(move |column| [row, column]));
+        let cells = cells.map(|cell| {
+            let mut aside = [0.0; 3];
+            let mut size = [numbers.thickness; 3];
+            for (axis, number) in [first, second].into_iter().zip(cell) {
+                let step = 2.0 * reach(axis) / count as f64;
+                aside[axis] = (number as f64 + 0.5) * step - reach(axis);
+                size[axis] = step;
+            }
+            let aside = middle + Point::from(aside);
+            let out = self.inward() * -1.0;
+            (aside + out * eyes, aside + out * depth, Point::from(size))
+        });
+        cells.collect()
     }
 
     /// Returns how far the floor or the ceiling is from the middle of the room, if this side is one of these.

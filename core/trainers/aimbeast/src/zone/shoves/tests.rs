@@ -6,7 +6,7 @@ use crate::spawn::samples::{area, kind};
 use crate::zone::things::PAD_SIZE;
 use contracts::scenario::Sourced;
 use contracts::scenario::map::{Area, Spawn, SpawnGroup, Zone};
-use contracts::scenario::profiles::Drag;
+use contracts::scenario::profiles::{Bend, Drag};
 
 /// Builds a bot that pushes the player and gives no points.
 fn shover(name: &str, up: [f64; 2], aside: [f64; 2], reach: f64) -> BotKind {
@@ -166,6 +166,36 @@ fn other_rooms_keep_their_bots() {
     player.character.movement.acceleration = 1000.0;
     for scenario in [open, walks] {
         assert!(lay(&scenario, &mut Report::default()).is_none());
+    }
+}
+
+/// A run of the source with two bounces gives one launch pad where it begins, one at each bounce, and 25 behind them at each of the six sides. Each of the first three throws straight to the next bounce, exactly as fast as the run, and nothing is left to chance.
+#[test]
+fn bounces_of_a_run_are_launch_pads() {
+    let bend = |place: [f64; 3], speed: [f64; 3]| Bend {
+        place: Point::from(place),
+        speed: Point::from(speed).unit() * 1100.0,
+    };
+    let mut scenario = house();
+    let player = &mut scenario.player.as_mut().expect("there is one").value;
+    player.course = vec![
+        bend([-800.0, 0.0, 0.0], [1600.0, 300.0, 0.0]),
+        bend([800.0, 300.0, 0.0], [-1600.0, 100.0, 200.0]),
+        bend([-800.0, 400.0, 200.0], [1.0, 0.0, 0.0]),
+    ];
+    let shoves = lay(&scenario, &mut Report::default()).expect("it has some");
+    assert_eq!(shoves.pads.len(), 3 + 6 * 25);
+    for pad in &shoves.pads {
+        assert!((pad.speed.length() - 1100.0).abs() < 1e-6);
+        assert_eq!((pad.range, pad.spreads), (0.0, [0.0; 2]));
+    }
+    for (pad, way) in shoves
+        .pads
+        .iter()
+        .zip([[1600.0, 300.0, 0.0], [-1600.0, 100.0, 200.0]])
+    {
+        let way = Point::from(way).unit();
+        assert!((pad.speed.unit() - way).length() < 1e-6, "{pad:?}");
     }
 }
 

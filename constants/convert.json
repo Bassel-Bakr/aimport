@@ -1,4 +1,12 @@
 {
+  "courses": {
+    "seed": 1,
+    "longest": 120.0,
+    "same": 30.0,
+    "least": 3,
+    "still": 5.0,
+    "parallel": 1e-6
+  },
   "fitting": {
     "most": 12.0
   },

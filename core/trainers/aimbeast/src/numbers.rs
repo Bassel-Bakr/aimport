@@ -1521,6 +1521,16 @@ pub struct ZoneShoves {
     pub thinnest: f64,
     /// Bots whose radius is smaller than this, in centimetres, are nothing to shoot at.
     pub thin: f64,
+    /// How far before a wall the player turns at least, in centimetres.
+    pub before: f64,
+    /// How far before a wall the launch pads begin that catch a player off the way.
+    pub behind: f64,
+    /// How far to each side the launch pad of a bend reaches.
+    pub beside: f64,
+    /// How thick the launch pads of a way and those behind them are.
+    pub thickness: f64,
+    /// Into how many parts each side of a wall is divided for those behind.
+    pub cells: usize,
 }
 
 /// The numbers of `zone::things`.

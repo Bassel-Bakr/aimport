@@ -102,6 +102,7 @@ impl Users<'_> {
             speed,
             range: 0.0,
             spreads: [spread; 2],
+            is_straight: spread > 0.0,
         };
         let differs = |thrown: &Thrown| {
             (thrown.speed - speed).length() > AIMBEAST.zone_users.same * speed.length()
@@ -122,6 +123,7 @@ impl Users<'_> {
             zone,
             radius.unwrap_or(AIMBEAST.common_bodies.player_radius),
             most,
+            spread == 0.0,
         );
         let parts = parts.iter().map(|part| {
             let place = part.position + step;

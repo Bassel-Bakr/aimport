@@ -216,6 +216,7 @@ impl Things {
                 speed: gate.speed,
                 range: 0.0,
                 spreads: [0.0; 2],
+                is_straight: false,
             }
         });
         self.pads.extend(pads);

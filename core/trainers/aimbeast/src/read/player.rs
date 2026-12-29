@@ -52,6 +52,7 @@ pub(crate) fn read(name: &str, stances: Stances, files: &mut Files) -> Sourced<P
         possession,
         above: None,
         rocket: None,
+        course: Vec::new(),
     };
     profile.sourced(player, caveats)
 }
