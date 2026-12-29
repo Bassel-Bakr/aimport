@@ -78,7 +78,7 @@ const MOST: Record<Side, string> = { left: 'max(22rem, 36vw)', right: 'max(25rem
     class: 'flex h-dvh flex-col',
     '(dragover)': 'allow($event)',
     '(drop)': 'drop($event)',
-    '(window:hashchange)': 'panes.follow()',
+    '(window:popstate)': 'panes.follow()',
   },
 })
 export class App {
@@ -146,7 +146,7 @@ export class App {
 
   /** Goes back from the help to the button that opened it. */
   protected closeHelp(button: HTMLElement): void {
-    this.panes.showHelp(false);
+    this.panes.show(null);
     button.focus();
   }
 

@@ -5,9 +5,23 @@ use super::server::Answer;
 /// The path, the type and the content of each file.
 const FILES: &[(&str, &str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/page.rs"));
 
-/// Returns the file at a path. The page itself is at the root.
+/// Where the page is: at the root, and at the addresses of its pages about AimPort, which it opens itself.
+const PLACES: [&str; 6] = [
+    "/",
+    "/about",
+    "/features",
+    "/game-settings",
+    "/changelog",
+    "/credits",
+];
+
+/// Returns the file at a path.
 pub fn find(path: &str) -> Option<Answer> {
-    let wanted = if path == "/" { "/index.html" } else { path };
+    let wanted = if PLACES.contains(&path) {
+        "/index.html"
+    } else {
+        path
+    };
     let mut files = FILES.iter();
     let (_, kind, content) = files.find(|(path, ..)| *path == wanted)?;
     Some(Answer::file(kind, content))

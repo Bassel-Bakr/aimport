@@ -90,7 +90,7 @@ A button in the bar at the top switches between dark and light, and the page rem
 - **Messages.** One line above the pictures says how things go, and what went wrong.
 - **Narrow windows.** Below 1280 pixels, the panel with the report is below the pictures and scrolls with them. The pictures
   leave room for its first lines, so that everybody sees that it is there, and its tabs stay at the top. After a run, the
-  page scrolls to its results. Below 768 pixels, a switch shows either the list or the pictures with the report, and "Help"
+  page scrolls to its results. Below 768 pixels, a switch shows either the list or the pictures with the report, and "About"
   and "Edit a copy" are icons.
 - **Headings.** The headings of the panels and the tabs on the right have an icon, so that somebody finds them at a glance.
 - **Sizes.** Texts have at least 13 pixels, and those that somebody reads for long at least 14. Lines of the help have at
@@ -152,8 +152,8 @@ the settings of the mouse, the last runs and the keys. It opens by itself after 
 
 ### The help
 
-"Help" covers the page. It has the texts of `docs/about.md`, `docs/features.md`, the props, `CHANGELOG.md` and `docs/credits.md`, with
-a list of their sections on the left. "Back" above it, "Help" and the Esc key go back to the scenario.
+"About" covers the page. It has the texts of `docs/about.md`, `docs/features.md`, the props, `CHANGELOG.md` and `docs/credits.md`, with
+a list of their sections on the left. "Back" above it, "About" and the Esc key go back to the scenario.
 
 - The tables of the features show one direction at a time, so they have one result for each feature instead of two.
   Features that do not exist in the game of the original are not shown then.
@@ -163,17 +163,19 @@ a list of their sections on the left. "Back" above it, "Help" and the Esc key go
 
 - "What's new" has all versions with their day, the newest one first. It begins with how close conversions are to
   their originals (C-092), if that was measured. The changes are grouped by what is new, better or fixed, and by which
-  scenarios are worth converting again. After an update, "Help" and "What's new" have a blue
+  scenarios are worth converting again. After an update, "About" and "What's new" have a blue
   dot until somebody opens that page. The browser remembers the version for that, and a new visitor sees no dot.
 - "Settings" has all props, by the parts of the editors. Within a part they are sorted by their names in the game, and
   those without one come last. Settings with the same name and text are one row. The search finds a setting by its name in
-  the files, by its name in the game and by what it does. `#setting/KovaaKs/ScorePerKill` in the address opens it at one
+  the files, by its name in the game and by what it does. `/game-settings#KovaaKs/ScorePerKill` opens it at one
   setting, so a link can be shared, and the Back button of the browser returns to where somebody clicked.
+- **Addresses.** The pages are at `/about`, `/features`, `/game-settings`, `/changelog` and `/credits`, so each can be shared. Opening or closing them only changes the
+  address and never loads the page again, so a copy that somebody edits stays as it is, and the Back button returns to it. GitHub Pages gets a copy of the page for each.
 - "Credits" names the people who helped, with what they did and a public link, how to help, and the software in AimPort. Its links
   open in a new tab, so that the scenario stays open. "All licenses" at its end shows `LICENSES.txt`, which only builds for others
   have.
 
-The icon of GitHub at the top of the page, beside "Help", leads to the repository.
+The icon of GitHub at the top of the page, beside "About", leads to the repository.
 
 ## How it is built
 

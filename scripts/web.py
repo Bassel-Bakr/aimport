@@ -23,6 +23,9 @@ KIND = "wasm32-unknown-unknown"
 SITE = ROOT / "dist" / "web"
 """The folder for the finished page."""
 
+PAGES = ["about", "features", "game-settings", "changelog", "credits"]
+"""The addresses at which the page opens one of its pages about AimPort. GitHub Pages needs a file for each."""
+
 
 def run(*command, folder=ROOT, **options):
     """Runs a command, and stops if it fails."""
@@ -50,9 +53,19 @@ def check(folder):
             sys.exit(f"{path} has the name of the user")
 
 
+class Handler(SimpleHTTPRequestHandler):
+    """Finds a page without the end of its name, like GitHub Pages."""
+
+    def translate_path(self, path):
+        """Returns the file for a path."""
+        found = Path(super().translate_path(path))
+        page = found.with_name(found.name + ".html")
+        return str(page if not found.exists() and page.is_file() else found)
+
+
 def serve(port):
     """Shows the page to this computer until somebody stops it."""
-    handler = partial(SimpleHTTPRequestHandler, directory=SITE)
+    handler = partial(Handler, directory=SITE)
     print(f"http://127.0.0.1:{port}/", flush=True)
     ThreadingHTTPServer(("127.0.0.1", port), handler).serve_forever()
 
@@ -69,6 +82,8 @@ def main():
     scripts = build_page(made, "--configuration", "web")
     shutil.rmtree(SITE, ignore_errors=True)
     shutil.copytree(made / "browser", SITE)
+    for name in PAGES:
+        shutil.copy(SITE / "index.html", SITE / f"{name}.html")
     (SITE / "aimport.wasm").write_bytes(converter)
     (SITE / "constants.json").write_text(constants(), "utf-8")
     (SITE / "LICENSES.txt").write_text(licenses(scripts, "aimport-web"), "utf-8")

@@ -44,6 +44,7 @@ test('a name that both games have belongs to the right one', () => {
 
 test('an address leads to its setting', () => {
   for (const place of KNOWN.keys()) expect(placeOf(addressOf(place), KNOWN)).toBe(place);
+  expect(placeOf('#setting/KovaaKs/ScorePerKill', KNOWN)).toBe('KovaaKs/ScorePerKill');
   expect(placeOf('#setting/KovaaKs/%', KNOWN)).toBeNull();
   expect(placeOf('', KNOWN)).toBeNull();
 });

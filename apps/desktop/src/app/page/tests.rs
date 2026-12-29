@@ -14,6 +14,7 @@ fn files_are_there() {
         assert!(page.contains(name), "{name}");
         assert!(find(&format!("/{name}")).is_some(), "{name}");
     }
-    assert!(find("/").is_some());
+    assert!(PLACES.iter().all(|place| find(place).is_some()));
+    assert!(find("/abouts").is_none());
     assert!(find("/../Cargo.toml").is_none());
 }

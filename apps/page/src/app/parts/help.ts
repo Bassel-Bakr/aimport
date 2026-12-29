@@ -12,6 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 
+import type { Page } from '../core/address';
 import { type Result, count, find } from '../core/features';
 import { LOOKS } from '../core/looks';
 import { ABOUT, CREDITS, ENDS, GROUPS, INTRO, NOTE, RELEASES, SECTIONS } from '../core/pages.gen';
@@ -24,9 +25,6 @@ import { Names } from './names';
 
 const RESULTS: Result[] = ['same', 'close', 'searched', 'left'];
 
-/** A page of the help. */
-type Page = 'about' | 'features' | 'settings' | 'news' | 'credits';
-
 /** Shows the text about the app, the features, the settings, the versions and the credits in place of everything else. */
 @Component({
   selector: 'app-help',
@@ -34,7 +32,7 @@ type Page = 'about' | 'features' | 'settings' | 'news' | 'credits';
   templateUrl: './help.html',
   host: {
     '(document:keydown.escape)': '$event.stopPropagation(); closed.emit()',
-    '(window:hashchange)': 'follow()',
+    '(window:popstate)': 'follow()',
   },
 })
 export class Help {
@@ -72,10 +70,8 @@ export class Help {
   protected readonly order = computed(() => (this.from() ? this.games.toReversed() : this.games));
   /** The games that an original can come from. */
   protected readonly sides = [0, 1] as const;
-  /** The page that somebody chose. */
-  private readonly chosen = signal<Page>('about');
   /** The page that is open. The address can lead to a setting. */
-  protected readonly page = computed(() => (this.panes.setting() ? 'settings' : this.chosen()));
+  protected readonly page = computed(() => (this.panes.setting() ? 'settings' : this.panes.page()));
   /** The game of the original. */
   protected readonly from = signal<0 | 1>(0);
   /** The only result that is shown, or nothing for all. */
@@ -113,8 +109,7 @@ export class Help {
   /** Opens a page at its top, or at one of its parts. */
   protected open(page: Page, part?: string): void {
     this.top = null;
-    this.panes.leave();
-    this.chosen.set(page);
+    this.panes.show(page);
     if (page === 'news') this.news.see();
     this.go(part ?? 0);
   }

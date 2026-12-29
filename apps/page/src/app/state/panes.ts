@@ -2,6 +2,7 @@
 
 import { Service, signal } from '@angular/core';
 
+import { type Page, pageOf, pathOf } from '../core/address';
 import { GROUPS } from '../core/pages.gen';
 import type { State } from '../core/report';
 import { byPlace, placeOf } from '../core/settings';
@@ -35,28 +36,23 @@ export class Panes {
   readonly isHelp = signal(false);
   /** The place of the setting that the address names, or nothing. */
   readonly setting = signal<string | null>(null);
-  /** Whether the help was open before the address named a setting. */
-  private wasHelp = false;
+  /** The page of the help that somebody chose last. */
+  readonly page = signal<Page>('about');
 
-  /** Opens the setting that the address names, or what was open before it. */
+  /** Opens what the address names: a setting, a page of the help, or the app. */
   follow(): void {
-    const old = this.setting();
-    const setting = placeOf(location.hash, KNOWN);
-    if (!old) this.wasHelp = this.isHelp();
-    this.setting.set(setting);
-    this.isHelp.set(!!setting || this.wasHelp);
+    const page = pageOf(location.pathname);
+    this.setting.set(placeOf(location.hash, KNOWN));
+    this.isHelp.set(!!page || !!this.setting());
+    if (page) this.page.set(page);
   }
 
-  /** Takes the setting out of the address. */
-  leave(): void {
-    if (this.setting()) history.replaceState(null, '', location.pathname + location.search);
-    this.setting.set(null);
-  }
-
-  /** Opens or closes the help. */
-  showHelp(isHelp: boolean): void {
-    this.leave();
-    this.isHelp.set(isHelp);
+  /** Opens a page of the help, or closes the help. The address changes without loading the page again, so that nothing is lost. */
+  show(page: Page | null): void {
+    const { pathname, hash, search } = location;
+    const path = pathOf(pathname, page);
+    if (path !== pathname || hash) history.pushState(null, '', path + search);
+    this.follow();
   }
 
   /** Shows or hides a group of the report. */

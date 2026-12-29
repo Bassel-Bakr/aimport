@@ -2,6 +2,7 @@
 
 import { Directive, ElementRef, effect, inject, input } from '@angular/core';
 
+import { pathOf } from '../core/address';
 import { type Piece, addressOf, split, tipOf } from '../core/settings';
 import { KNOWN } from '../state/panes';
 
@@ -18,8 +19,14 @@ function nodeOf({ text, isCode, place }: Piece): Node | string {
   if (!setting) return Object.assign(document.createElement('code'), { textContent: text });
   const link = document.createElement('a');
   link.className = 'setting';
-  link.href = location.pathname + location.search + addressOf(place);
+  link.href = pathOf(location.pathname, 'settings') + location.search + addressOf(place);
   link.dataset['tip'] = tipOf(setting);
+  link.addEventListener('click', (event) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    history.pushState(null, '', link.href);
+    dispatchEvent(new PopStateEvent('popstate'));
+  });
   link.append(...wordsOf(text));
   return link;
 }

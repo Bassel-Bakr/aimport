@@ -50,13 +50,16 @@ export const byPlace = (groups: Group[]): Known =>
       .flatMap((it) => it.keys.map((key) => [`${it.game}/${key}`, it] as const)),
   );
 
-/** Returns the part of an address that opens the help at a setting. */
+/** What stood before the place of a setting in older links. */
+const OLD = '#setting/';
+
+/** Returns the end of the address that opens the page of the settings at one of them. */
 export const addressOf = (place: string): string =>
-  `#setting/${place.split('/').map(encodeURIComponent).join('/')}`;
+  `#${place.split('/').map(encodeURIComponent).join('/')}`;
 
 /** Returns the place of the setting that an address opens, or nothing. */
 export const placeOf = (hash: string, known: Known): string | null =>
-  [...known.keys()].find((place) => addressOf(place) === hash) ?? null;
+  [...known.keys()].find((place) => addressOf(place) === hash.replace(OLD, '#')) ?? null;
 
 /** Returns the name of a setting in its game and what it does, below each other. */
 export const tipOf = ({ name, text }: Setting): string =>

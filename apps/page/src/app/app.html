@@ -42,12 +42,12 @@
     #help
     class="btn btn-sm md:ms-auto"
     type="button"
-    [attr.aria-label]="news.isUnseen() ? 'Help, with something new' : 'Help'"
+    [attr.aria-label]="news.isUnseen() ? 'About, with something new' : 'About'"
     [attr.aria-expanded]="panes.isHelp()"
-    (click)="panes.showHelp(!panes.isHelp())"
+    (click)="panes.show(panes.isHelp() ? null : 'about')"
   >
-    <span class="icon icon-[lucide--circle-question-mark]"></span>
-    <span class="max-md:hidden">Help</span>
+    <span class="icon icon-[lucide--info]"></span>
+    <span class="max-md:hidden">About</span>
     @if (news.isUnseen()) { <span class="bg-searched size-2 rounded-full"></span> }
   </button>
   <a

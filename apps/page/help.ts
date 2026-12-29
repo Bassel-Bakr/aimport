@@ -164,6 +164,13 @@ function check(groups: Group[]): void {
   if (byPlace(groups).size !== count) throw new Error('a game has two files for a setting');
 }
 
+/** Leaves out the marks of Markdown. */
+const plain = (item: string): string =>
+  item
+    .replace(/\*\*|`/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
 /** Reads the changes of one kind. The page shows them as plain text, so the marks of Markdown are left out. */
 function changes(text: string): Changes {
   const [title, ...lines] = text.split(/\r?\n/);
@@ -172,11 +179,6 @@ function changes(text: string): Changes {
   if (!kind || !items.length) {
     throw new Error(`CHANGELOG.md has a part that the page cannot show: ${title}`);
   }
-  const plain = (item: string): string =>
-    item
-      .replace(/\*\*|`/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
   return { kind, texts: items.map(plain) };
 }
 
