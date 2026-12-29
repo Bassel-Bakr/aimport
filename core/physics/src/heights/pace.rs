@@ -104,10 +104,10 @@ impl<'a> Pace<'a> {
     }
 }
 
-/// Nothing solid.
+/// Nothing solid. No way is longer than the radius, so that nobody divides one into steps that could not miss a wall.
 const NOTHING: Walls<&Outline> = Walls {
     near: &[],
     others: &[],
-    radius: 0.0,
+    radius: f64::INFINITY,
     reach: 0.0,
 };
