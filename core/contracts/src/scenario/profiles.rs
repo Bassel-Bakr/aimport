@@ -7,7 +7,9 @@
 use super::aiming::Aiming;
 use super::{HitDamage, Sourced};
 use crate::SCENARIO;
-use std::f64::consts::LN_2;
+use geometry::maths::Maths;
+use geometry::space::Point;
+use std::f64::consts::{LN_2, PI, TAU};
 use std::fmt;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
@@ -147,6 +149,10 @@ pub struct Movement {
     pub keeps_direction: bool,
     /// Acceleration of its fall in cm/s², which is the pull of the world of its game times its own multiplier.
     pub gravity: f64,
+    /// Whether it can jump at all.
+    pub can_jump: bool,
+    /// Length of the own frames in seconds in which it moves, if these are not the frames of its game.
+    pub tick: Option<f64>,
     /// Upward speed at the start of a jump off the ground. Each one draws its own.
     pub jump_speed: Range,
     /// Its jumps in the air, if it can jump again there.
@@ -168,13 +174,205 @@ pub struct Movement {
     /// Whether what it hits in the air throws it back at its whole speed, like a mirror. On the ground,
     /// nothing does.
     pub bounces: bool,
+    /// How it makes up for that in a game whose walls only stop it, if somebody has worked it out.
+    pub rebound: Option<Rebound>,
     /// How it flies, if it does.
     pub flight: Option<Flight>,
     /// Its jetpack, if it has one.
     pub jetpack: Option<Jetpack>,
+    /// What the movement rules of older games add to those of the engine.
+    pub rules: Rules,
+    /// What makes it slower for a time after it has landed, if something does.
+    pub stumble: Option<Stumble>,
+    /// After how long it takes the highest speed for its keys again and again. If this is 0, it always has it.
+    pub pace: f64,
+    /// What its crouch key does.
+    pub crouch: CrouchKey,
+}
+
+/// How a character that walls throw back gets about as high where they only stop it. It turns around as soon as it touches one there.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Rebound {
+    /// How many times its own speed up a jump off the ground gives it.
+    pub jump: f64,
+    /// How many times its own gravity pulls it down.
+    pub fall: f64,
+    /// Whether it turns back when it lands, because it touches the ground then too. Right beside a wall, that can turn it to the wall again.
+    pub returns: bool,
+    /// What both versions did while somebody looked for these numbers.
+    pub trial: Option<Trial>,
+}
+
+/// What runs of a scenario and of its conversion showed about a character that walls throw back.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Trial {
+    /// Number of the runs of the conversion.
+    pub runs: u64,
+    /// How many seconds each of them took.
+    pub time: f64,
+    /// How high it was for some parts of the time.
+    pub heights: [Level; 2],
+    /// How far its heights were from those of the source in cm on average, first without and then with these numbers.
+    pub gaps: [f64; 2],
+}
+
+/// The height above the eyes of the player below which a character was for a part of the time, in cm.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Level {
+    /// The part of the time.
+    pub share: f64,
+    /// The height in the source.
+    pub source: f64,
+    /// The height in the conversion without these numbers, and with them.
+    pub new: [f64; 2],
+}
+
+/// What the crouch key of a character does.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct CrouchKey {
+    /// Whether it does nothing in the air.
+    pub only_on_ground: bool,
+    /// Whether it stops the jump key and the jetpack. A jump key that it stops lets the character stand up until that is let go.
+    pub stops_jumps: bool,
+    /// Whether a character that flies goes up while it holds both keys for that. Otherwise they cancel out.
+    pub both_lead_up: bool,
+    /// Whether the body that walls and ceilings hold back gets lower too, on the ground and in the air. Its feet stay where they are.
+    pub shrinks_body: bool,
+    /// Whether the character never crouches with it, so that holding it only does something to its other keys. That is so for balls.
+    pub is_idle: bool,
+    /// How the character is while it crouches, if it can.
+    pub low: Option<Low>,
+    /// How its eyes go down with the key, if they do that by themselves.
+    pub nod: Option<Nod>,
+}
+
+/// How the eyes of a character go down while it crouches, and up again, evenly and from where they are.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Nod {
+    /// How far they go in cm.
+    pub way: f64,
+    /// How long the whole way takes.
+    pub time: f64,
+}
+
+/// How a character is while it crouches, as parts of what it has while it stands.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Low {
+    /// Part of its highest speed.
+    pub speed: f64,
+    /// Highest speed in cm/s, if it has none while it stands.
+    pub own_speed: f64,
+    /// Part of its acceleration.
+    pub acceleration: f64,
+    /// Acceleration in cm/s², if it has none while it stands.
+    pub own_acceleration: f64,
+    /// Part of its height. Its feet stay where they are.
+    pub height: f64,
+    /// How it gets down and up again.
+    pub lowering: Lowering,
+}
+
+/// What makes a character slower for a time after it has landed.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Stumble {
+    /// Share of its speed that is left.
+    pub share: f64,
+    /// For how long.
+    pub time: f64,
+}
+
+/// How a player leaps or blinks with a key (`InpActEvt_Leap` and `InpActEvt_Blink` in `AB_C_Trainer`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Leap {
+    /// How much faster a leap makes the player, or how far a blink goes.
+    pub way: Range,
+    /// The speed up of a leap, if it is not a blink.
+    pub up: Option<Range>,
+    /// How long a blink takes.
+    pub time: f64,
+    /// How long the player waits for the next one. It never comes without such a time.
+    pub pause: f64,
+    /// What it adds to the score: with keys to the sides, and with keys ahead or back, or without any.
+    pub bonuses: [f64; 2],
+}
+
+/// What the movement rules of older games add to those of the engine. All numbers are 0 if they add nothing.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Rules {
+    /// What they do on the ground.
+    pub ground: Terrain,
+    /// What they do in the air.
+    pub air: Terrain,
+    /// Speed on the ground below which the loss is that of another speed.
+    pub slow: f64,
+    /// The speed whose loss that is.
+    pub slow_like: f64,
+    /// Highest speed in the air, if it has its own one there.
+    pub air_speed: Option<f64>,
+    /// Whether its keys can make it faster than its highest speed.
+    pub is_free: bool,
+    /// Whether it keeps its speed up or down when it lands, and gets on by its new speed alone while it falls.
+    pub keeps_fall: bool,
+    /// Whether it does not walk any more in the frame in which it lands.
+    pub skips_landing: bool,
+    /// Whether its keys are not stronger in the air while it is slow.
+    pub keeps_control: bool,
+    /// The highest speeds upright and crouched while it aims down the sights, if they are others.
+    pub aimed: Option<[f64; 2]>,
+    /// Whether the player's own keys for walking, jumping and crouching do nothing.
+    pub ignores_keys: bool,
+    /// How it leaps or blinks, if it can.
+    pub leap: Option<Leap>,
+    /// Which part of its speed down a slope a jump there takes away, if it keeps its speed as it lands.
+    pub ramp_jump: f64,
+    /// Whether of two keys the one with the larger part gets longer. Otherwise the one ahead or back gets longer or shorter. Both lead the same way, but
+    /// a body that leans loses a part of it.
+    pub stretches: bool,
+    /// Whether it moves as a capsule among solids, step by step as the engine of its game does it.
+    pub sweeps: bool,
+}
+
+/// What the movement rules of older games do in one kind of place.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Terrain {
+    /// Share of the speed that is lost in a second, whatever the keys do.
+    pub loss: f64,
+    /// Share of the highest speed that the keys add in a second besides the acceleration, until the speed along their way is the
+    /// highest one.
+    pub gain: f64,
 }
 
 impl Movement {
+    /// Returns the acceleration that its keys give it, with the share of its highest speed that they add besides while it flies along its view.
+    pub fn drive(&self) -> f64 {
+        let whole = self.flight.and_then(|flight| flight.whole);
+        self.acceleration + whole.map_or(0.0, |whole| whole.gain * self.speed)
+    }
+
+    /// Makes a flight with a speed of its own for each direction of one along the view, which has one speed for all of them together
+    /// (docs/porting-followup.md, C-100). Its keys need no control in the air, friction there does not turn it, and without a key it slows down as before.
+    /// Returns what the flight was, if it was such a one. Nothing else may put another flight in the place of one along the view.
+    pub fn divide(&mut self) -> Option<Whole> {
+        let whole = self.flight?.whole?;
+        let is_braked = whole.braking > 0.0 && self.speed > 0.0;
+        self.acceleration = self.drive();
+        self.air_control = 1.0;
+        self.air_friction = 0.0;
+        self.flight = Some(Flight {
+            up_speed: self.speed,
+            down_speed: self.speed,
+            up_acceleration: self.acceleration,
+            down_acceleration: self.acceleration,
+            stopping: Some(if is_braked {
+                Flight::friction_like(whole.braking, self.speed)
+            } else {
+                0.0
+            }),
+            ..Flight::default()
+        });
+        Some(whole)
+    }
+
     /// Tells whether a body with it moves without being thrown: by its keys, by falling or by flying.
     pub fn is_mobile(&self) -> bool {
         self.speed > 0.0 || self.gravity != 0.0 || self.flight.is_some()
@@ -213,6 +411,8 @@ pub struct AirJumps {
     pub count: u32,
     /// Upward speed at the start of each.
     pub speed: f64,
+    /// Share of the way from its speed to the sides to the highest speed along its keys that each of them takes at once.
+    pub turn: f64,
 }
 
 /// How the direction changes the speed of a character along its way, and how its way
@@ -261,20 +461,39 @@ pub struct Flight {
     /// Share of its speed that it loses in a second without a key. If there is none, it slows down as fast as it
     /// speeds up.
     pub stopping: Option<f64>,
-    /// How many cm/s² it loses of its speed to the sides without a key.
-    pub level_braking: f64,
+    /// How it flies by one speed for all its directions together, if it does. Then its movement to the sides has that speed, and
+    /// nothing else here counts.
+    pub whole: Option<Whole>,
     /// Whether it walks on a floor that it reaches, until it flies up again.
     pub lands: bool,
-    /// How many cm/s² pull it down while it uses no key. Its accelerations already have what pulls it meanwhile.
+    /// How many cm/s² pull it down. While it uses a key, they only do that if its way begins from rest.
     pub pull: f64,
     /// Whether its keys alone make its speed: each way begins from rest, whatever its speed was, and nothing else
     /// changes it on the way.
     pub restarts: bool,
+    /// The speed up with which it leaves a floor, if its keys alone make its speed.
+    pub start: f64,
     /// Whether a key takes away at once what it has above the highest speed of its way.
     pub is_cut: bool,
 }
 
+/// A flight with one speed for all directions together, which its view leads up and down too.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Whole {
+    /// Share of its speed that the air takes in a second, and as much of it turns to the way of its keys.
+    pub friction: f64,
+    /// How many cm/s² it loses without a key.
+    pub braking: f64,
+    /// Share of the highest speed that its keys add in a second besides the acceleration.
+    pub gain: f64,
+}
+
 impl Flight {
+    /// Tells whether it falls by the rules of the engine whenever it is not on a floor.
+    pub fn falls(&self) -> bool {
+        self.lands && self.whole.is_none()
+    }
+
     /// Returns the friction that takes away half of a speed as soon as a steady deceleration does.
     pub fn friction_like(deceleration: f64, speed: f64) -> f64 {
         2.0 * LN_2 * deceleration / speed
@@ -297,7 +516,7 @@ pub struct Jetpack {
     pub air_control: f64,
     /// Time after a jump until it works.
     pub delay: f64,
-    /// Its fuel, if that has an end and only comes back on the ground.
+    /// Its fuel, if that has an end.
     pub fuel: Option<Fuel>,
 }
 
@@ -306,12 +525,16 @@ pub struct Jetpack {
 pub struct Fuel {
     /// How long a full tank lasts.
     pub size: f64,
-    /// How much comes back in each second on the ground without the jetpack.
+    /// How much comes back in each second without the jetpack.
     pub refill: f64,
     /// How much is missing before it works again after it ran dry.
     pub debt: f64,
     /// For how long it does nothing after it ran dry.
     pub block: f64,
+    /// How much more than a full tank can be missing.
+    pub deepest: f64,
+    /// Whether it also comes back in the air.
+    pub refills_in_air: bool,
 }
 
 /// The player.
@@ -321,7 +544,7 @@ pub struct Player {
     pub character: Character,
     /// The weapons, with the one in hand first.
     pub weapons: Vec<Sourced<Weapon>>,
-    /// What new bots keep away from, if anything.
+    /// What new bots keep away from, or where they appear, if the player's view decides that.
     pub clear_view: Option<ClearView>,
     /// The recording that moves the player instead of its own keys, if one does.
     pub possession: Option<Sourced<Possession>>,
@@ -336,15 +559,63 @@ pub struct Possession {
     pub recording: Recording,
     /// Whether it leads away from walls that are near.
     pub turns: bool,
+    /// What else it does, if it goes on over a death.
+    pub whims: Option<Whims>,
 }
 
-/// The part of the player's view in which no bot appears as long as there is another place.
+/// What a recording that goes on over a death does with the player, step by step.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Whims {
+    /// All that a person recorded. A step whose action has no direction that the game knows ends the recording.
+    pub steps: Vec<Option<Step>>,
+    /// How many steps follow each other from a drawn place.
+    pub run: usize,
+    /// After how many times the length of a frame it takes its direction and the turn of the body anew.
+    pub frames: f64,
+    /// Time from one decision to the next.
+    pub pause: f64,
+    /// The chance of a jump at each decision.
+    pub jumps: f64,
+    /// The chance of a stop at each decision.
+    pub stops: f64,
+    /// How long a stop takes.
+    pub time: Range,
+    /// Whether it never takes any of its steps. Then only walls at a side and behind the player together lead the player away.
+    pub is_empty: bool,
+}
+
+/// The part of the player's view in which no bot appears as long as there is another place, or outside of which none does.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ClearView {
     /// Angle in degrees to each side, and up and down.
     pub angle: f64,
-    /// Distance from the player that it reaches to.
+    /// Distance from the player that it reaches to. Bots may always appear farther away.
     pub reach: f64,
+    /// Whether bots appear in it instead of outside.
+    pub is_inverted: bool,
+}
+
+impl ClearView {
+    /// Tells whether bots may appear at a place of the map, seen from the middle of a player who looks along a way. Games count angles with 32 bits, so a
+    /// place exactly at the limit is still in the view.
+    pub fn allows(&self, (middle, front): (Point, Point), place: Point) -> bool {
+        let way = place - middle;
+        if way.length() > self.reach {
+            return true;
+        }
+        let turns = |way: Point| {
+            [
+                way.y.arctangent_over(way.x),
+                way.z.arctangent_over(way.x.hypotenuse(way.y)),
+            ]
+        };
+        let (own, other) = (turns(front), turns(way));
+        let is_near = |axis: usize| {
+            let gap = (other[axis] - own[axis] + PI).rem_euclid(TAU) - PI;
+            f64::from(gap.abs().to_degrees() as f32) <= self.angle
+        };
+        (is_near(0) && is_near(1)) == self.is_inverted
+    }
 }
 
 impl Character {
@@ -421,6 +692,8 @@ pub struct Bot {
     pub blocks: bool,
     /// Time between the death and the next spawn.
     pub respawn_delay: Range,
+    /// How long nobody can see or hit the bot after each spawn but the first one, in seconds.
+    pub hidden: f64,
     /// The number of its group, if it only comes back when all bots of that are dead.
     pub group: Option<i32>,
     /// Radius around the other bots in which this one does not appear.
@@ -645,6 +918,8 @@ pub struct Pattern {
     /// How far from the player the bot is in its map, if a wall ahead of it or behind it turns it around. Its movement above
     /// does not tell that.
     pub trail: Option<Trail>,
+    /// What is seen of the bot with this pattern in its own game, if somebody has played that.
+    pub observed: Option<Observed>,
     /// Movement that a person recorded and that the bot repeats, if it does. Its movement to the sides, ahead
     /// and back is then only similar to that.
     pub recording: Option<Recording>,
@@ -836,6 +1111,27 @@ impl Half {
     }
 }
 
+/// What a player who stands still sees of a bot that moves by the rules of its own game with only one pattern.
+#[derive(Clone, PartialEq)]
+pub struct Observed {
+    /// The angle in degrees around the player in which the bot is at each look, for each run until its death.
+    pub angles: Arc<[Vec<f64>]>,
+    /// How far from the player it is at fixed times of some long runs, if the bot keeps a distance.
+    pub distances: Arc<[Vec<f32>]>,
+}
+
+impl fmt::Debug for Observed {
+    /// Writes a number that differs between what was observed instead of all of it.
+    fn fmt(&self, out: &mut fmt::Formatter) -> fmt::Result {
+        let mut hasher = DefaultHasher::new();
+        let angles = self.angles.iter().flatten();
+        angles.for_each(|angle| angle.to_bits().hash(&mut hasher));
+        let distances = self.distances.iter().flatten();
+        distances.for_each(|distance| distance.to_bits().hash(&mut hasher));
+        write!(out, "Observed({:x})", hasher.finish())
+    }
+}
+
 /// Distances from the player at fixed times of some runs, one run after the other.
 #[derive(Clone, PartialEq)]
 pub struct Trail(pub Arc<[f32]>);
@@ -961,7 +1257,10 @@ pub fn recorded_swing(steps: &[Step], way: fn(&Step) -> Option<Half>) -> Option<
 fn similar(times: &[f64]) -> Range {
     let count = times.len().max(1) as f64;
     let mean = times.iter().sum::<f64>() / count;
-    let squares = times.iter().map(|time| (time - mean).powi(2)).sum::<f64>();
+    let squares = times
+        .iter()
+        .map(|time| (time - mean).whole_power(2))
+        .sum::<f64>();
     let half = (3.0 * squares / count).sqrt().min(mean);
     Range::new(mean - half, mean + half)
 }
@@ -1129,14 +1428,32 @@ pub struct Crouching {
     pub interval: Range,
     /// In which intervals it crouches.
     pub held: Held,
+    /// In which of those that begin in the air, if that is something else.
+    pub held_in_air: Option<Held>,
     /// Part of its highest speed that it has meanwhile.
     pub speed: f64,
+    /// Highest speed in cm/s that it has meanwhile, if it has none while it stands.
+    pub own_speed: f64,
     /// Part of its acceleration that it has meanwhile.
     pub acceleration: f64,
     /// Part of its height that it has meanwhile. Its feet stay where they are.
     pub height: f64,
     /// How it gets down and up again.
     pub lowering: Lowering,
+}
+
+impl Crouching {
+    /// Returns how the bot is while it crouches.
+    pub fn low(&self) -> Low {
+        Low {
+            speed: self.speed,
+            own_speed: self.own_speed,
+            acceleration: self.acceleration,
+            own_acceleration: 0.0,
+            height: self.height,
+            lowering: self.lowering,
+        }
+    }
 }
 
 /// How a bot goes down to crouch, and up on the same way. Its height and its speed change together.

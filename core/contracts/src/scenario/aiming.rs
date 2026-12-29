@@ -1,5 +1,7 @@
 //! Where the shots of a weapon go besides its random spread and recoil.
 
+use geometry::maths::Maths;
+
 /// Where the shots of a weapon go.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Aiming {
@@ -63,6 +65,6 @@ pub struct Turn {
 impl Turn {
     /// Returns the angle between both directions.
     pub fn size(self) -> f64 {
-        self.up.hypot(self.right)
+        self.up.hypotenuse(self.right)
     }
 }

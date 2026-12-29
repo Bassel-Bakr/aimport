@@ -18,6 +18,15 @@ pub use file_name::{FileName, is_allowed, is_device};
 /// Finds the content of a file that a scenario needs, if it is there.
 pub type FindFile<'a> = &'a dyn Fn(&FileName) -> Option<Vec<u8>>;
 
+/// A bot of a scenario that is played without the others.
+#[derive(Debug, Clone, Copy)]
+pub struct Alone<'a> {
+    /// Its name.
+    pub bot: &'a str,
+    /// The name of the only pattern that it uses.
+    pub pattern: &'a str,
+}
+
 /// A scenario that is played. It only has to wait if somebody plays it.
 pub type Playing<'a> = Later<'a, Result<Scene, Box<dyn Error>>>;
 
@@ -89,6 +98,18 @@ pub trait Trainer: Sync {
         find_file: FindFile<'a>,
         show: Show<'a>,
     ) -> Playing<'a>;
+
+    /// Plays only one bot of a scenario with one of its patterns, and those that push it, if the game can tell that apart.
+    fn play_alone<'a>(
+        &'a self,
+        _file: &'a [u8],
+        _name: &'a str,
+        _find_file: FindFile<'a>,
+        _who: Alone<'a>,
+        _show: Show<'a>,
+    ) -> Option<Playing<'a>> {
+        None
+    }
 
     /// Changes a copy of a scenario and of the files that it needs (docs/builder.md). What nobody changes stays as
     /// it is, also if the neutral scenario has no place for it.

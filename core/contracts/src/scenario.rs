@@ -234,6 +234,8 @@ pub struct Bots {
     /// The different bots, at least one. If they appear in turn or in rounds, the same one may
     /// be there several times.
     pub kinds: Vec<BotKind>,
+    /// How many of its turns make up the list of each place, before it begins anew. Empty if the places have no lists of their own.
+    pub turns: Vec<usize>,
     /// Which bot appears next.
     pub order: Order,
     /// Whether they all appear at once, and again at once as soon as all of them are dead.
@@ -288,7 +290,8 @@ pub struct BotKind {
     /// How often it appears compared to the others, more than 0.
     pub weight: f64,
     /// How often it appears at each of the places compared to the others there. It never does at those that are
-    /// missing. This is empty if all places are alike.
+    /// missing. This is empty if all places are alike. If the bots appear in turn and each place has a list of its own, these lists are one here: the first bot of each
+    /// place, then the second of each, and so on.
     pub places: Vec<f64>,
     /// The bot itself, if the reader knows more than the name.
     pub profile: Option<Sourced<Bot>>,

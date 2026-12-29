@@ -36,6 +36,8 @@ pub struct Scene {
     pub solids: Vec<Thing>,
     /// The zones of the map.
     pub zones: Vec<Thing>,
+    /// The blocks of the map that change during a run.
+    pub blocks: Vec<Block>,
     /// The eyes of the player.
     pub eyes: [f32; 3],
     /// Where the player looks first.
@@ -44,6 +46,8 @@ pub struct Scene {
     pub bots: Vec<Cast>,
     /// The weapon in the hand of the player, if it is known.
     pub arms: Option<Arms>,
+    /// The other weapons that the rules of the game can give the player, from the number 1 on. A moment of a run says which one it is.
+    pub others: Vec<Option<Arms>>,
     /// What the points of a run come to, if that is known.
     pub score: Option<Score>,
     /// Real seconds until the run ends, if it does.
@@ -56,10 +60,21 @@ pub struct Scene {
     /// number of its kind, or -1 while there is none, its middle, and how wide and how high it is, as multiples
     /// of what its kind is.
     pub tracks: Vec<Vec<f32>>,
+    /// For each of these bots, how it is turned, five numbers for each moment: the quaternion of its turn with the part without an axis last, and how wide a box
+    /// is from its left to its right side, as a multiple of its mean width. From its front to its back, it is as much narrower or wider. There are none for a
+    /// bot that looks the same from all sides all the time.
+    pub turns: Vec<Vec<f32>>,
     /// The eyes of the player, three numbers for each moment, if the scenario moves a player who touches no key.
     pub player: Vec<f32>,
     /// Whether the player always stays at the same place.
     pub is_fixed: bool,
+    /// The narrowest and the widest view that the scenario allows, as degrees from left to right on a 16:9 screen, if it limits that.
+    pub fields: Option<[f32; 2]>,
+    /// Whether shots of somebody who plays meet the bots where the picture showed them, even between two moments. Otherwise, only the
+    /// last moment counts.
+    pub looks_back: bool,
+    /// What the scenario has and nobody plays yet, for the player to read.
+    pub unplayed: Vec<String>,
     /// Seconds of the game from one frame to the next.
     #[serde(skip)]
     pub frame: f64,
@@ -67,6 +82,48 @@ pub struct Scene {
     /// that, so the page does not get it.
     #[serde(skip)]
     pub keys: Vec<Vec<Option<Press>>>,
+}
+
+/// A block of the map that changes during a run.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Block {
+    /// What it consists of where nothing has moved, turned or stretched it, and what it does.
+    pub things: Vec<Thing>,
+    /// How it is at first.
+    pub state: BlockState,
+    /// How it changes while somebody watches.
+    pub changes: Vec<BlockChange>,
+}
+
+/// A change of a block of the map while somebody watches.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct BlockChange {
+    /// The number of the moment from which on it is so.
+    pub moment: usize,
+    /// How it is then.
+    pub state: BlockState,
+}
+
+/// A block of the map that has changed during a run.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct BlockNews {
+    /// Its number among the blocks that can.
+    pub number: usize,
+    /// How it is now.
+    pub state: BlockState,
+}
+
+/// How a block of the map is that changes during a run.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct BlockState {
+    /// Where its origin is.
+    pub place: [f32; 3],
+    /// Where its own axes lead, and how long a unit of each is.
+    pub axes: [[f32; 3]; 3],
+    /// Whether somebody sees it.
+    pub is_seen: bool,
+    /// Whether it stops shots and does something.
+    pub is_solid: bool,
 }
 
 /// What a scenario looks like to the player, for comparing it with others (docs/app.md, "Similar"). All angles are in degrees.

@@ -23,6 +23,8 @@ pub struct Map {
     pub zones: Vec<Zone>,
     /// What everybody sees instead of the shapes of some solids.
     pub looks: Vec<Look>,
+    /// The ways out of all gates, one gate after the other.
+    pub exits: Vec<Exit>,
 }
 
 /// The mesh that some solids stand for.
@@ -68,6 +70,10 @@ pub enum Effect {
     Throw(Point),
     /// It gives the character a speed instead of its own one.
     Launch(Launch),
+    /// It throws the character as chance says. Only a scenario that is played has it.
+    Pad(Pad),
+    /// It moves the character to one of several places. Only a scenario that is played has it.
+    Gate(Gate),
 }
 
 /// How a zone hurts.
@@ -90,7 +96,7 @@ pub struct Passage {
     pub rise: f64,
     /// Where the character looks then.
     pub rotation: Rotation,
-    /// Time until that happens.
+    /// Time until that happens. Below 0, it never does.
     pub delay: f64,
 }
 
@@ -101,6 +107,67 @@ pub struct Launch {
     pub way: Point,
     /// How high it is.
     pub speed: Range,
+}
+
+/// A launch pad that draws each of its throws.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Pad {
+    /// How the pad is turned.
+    pub rotation: Rotation,
+    /// Its direction, seen from the pad.
+    pub direction: Rotation,
+    /// How fast it throws.
+    pub speed: Range,
+    /// The angles in degrees by which the throw bends back and to the right.
+    pub angles: [Range; 2],
+    /// Speed in cm/s to the side for each degree. Without one, the angles turn the throw.
+    pub push: Option<f64>,
+}
+
+impl Pad {
+    /// Returns the speed of a throw, with random shares from 0 to 1 for its speed and both angles.
+    pub fn speed(&self, shares: [f64; 3]) -> Point {
+        let ranges = [self.speed, self.angles[0], self.angles[1]];
+        let drawn = |index: usize| {
+            let Range { min, max } = ranges[index];
+            min + (max - min) * shares[index]
+        };
+        let [height, x, y] = [drawn(0), drawn(1), drawn(2)];
+        let throw = self.push.map_or_else(
+            || {
+                let [_, _, up] = Rotation::from_degrees(y, x, 0.0).axes();
+                up * height
+            },
+            |push| Point::new(-x * push, y * push, height),
+        );
+        self.rotation.apply(self.direction.apply(throw))
+    }
+}
+
+/// A teleporter that closes behind everybody.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Gate {
+    /// The number of its first way out in the list of the map, and how many it has.
+    pub exits: [usize; 2],
+    /// Whether chance chooses the way out instead of taking them in turn.
+    pub is_random: bool,
+    /// Speed of everybody who gets out, if they do not keep their own.
+    pub speed: Option<f64>,
+    /// How long it stays closed after somebody left it, or got out there.
+    pub pause: f64,
+}
+
+/// A way out of a gate.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Exit {
+    /// The number of the zone that is the gate there, if there is one.
+    pub gate: Option<usize>,
+    /// Where the middle of the character gets.
+    pub place: Point,
+    /// How this place is turned. The character leaves ahead.
+    pub rotation: Rotation,
+    /// How likely chance chooses it, compared with the others.
+    pub weight: f64,
 }
 
 impl Effect {
@@ -117,7 +184,7 @@ impl Effect {
                 let is_thrown = way.z >= 0.0 && gravity > 0.0;
                 is_thrown.then(|| Point::new(way.x * level, way.y * level, up))
             }
-            Self::Hurt(_) | Self::Move(_) => None,
+            Self::Hurt(_) | Self::Move(_) | Self::Pad(_) | Self::Gate(_) => None,
         }
     }
 }
@@ -193,6 +260,8 @@ pub struct Area {
     /// Length along each axis of the map of a random step that the size has in it. Bots do not
     /// appear in the corners of a turned box that are out of its reach.
     pub spread: Point,
+    /// How far the middle of a body is from the place that the map names. The player's view counts from that place.
+    pub step: Point,
     /// How often bots appear here compared to the other areas.
     pub weight: f64,
 }
@@ -206,6 +275,7 @@ impl Default for Area {
             turn: Rotation::default(),
             size: Point::default(),
             spread: Point::default(),
+            step: Point::default(),
             weight: 1.0,
         }
     }
