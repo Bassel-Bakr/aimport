@@ -226,6 +226,37 @@ fn players_live_in_the_order_of_the_level() {
     });
 }
 
+/// A jump pad in which the player appears throws him as the run begins, and nothing of an earlier life takes that speed away again. The time of the way up to its
+/// target gives the speed on the level (`SpawnableJumpPad`, offsets 865 to 1254), and a fall keeps that (0x14106bb50 and 0x141064600).
+#[test]
+fn a_pad_throws_the_player_as_the_run_begins() {
+    let case = Case {
+        more: ["", "", "Gravity=0.1\n[Weapon Profile]\nName=Gun\n"],
+        ..Case::default()
+    };
+    let target = Point::new(3000.0, 400.0, 600.0);
+    let pad = Zone {
+        size: Point::new(300.0, 300.0, 300.0),
+        effect: Effect::Throw(target),
+        ..zone()
+    };
+    let start = place(Point::default());
+    run(&case.text(), (&[], &[pad], &[start]), 1, |arena| {
+        let from = arena.all[PLAYER].figure.middle();
+        arena.frame(&Wish::default());
+        let thrown = arena.all[PLAYER].figure.speed();
+        let gravity = arena.all[PLAYER].figure.gravity();
+        let time = (2.0 * gravity * (target.z - from.z)).sqrt() / gravity;
+        let wanted = [target.x - from.x, target.y - from.y].map(|way| way / time);
+        assert!((thrown.x - wanted[0]).abs() < 0.01 && (thrown.y - wanted[1]).abs() < 0.01);
+        for _ in 0..120 {
+            arena.frame(&Wish::default());
+        }
+        let later = arena.all[PLAYER].figure.speed();
+        assert_eq!([later.x, later.y], [thrown.x, thrown.y]);
+    });
+}
+
 /// The controllers of two bots of free play leave the places 9 and 26. The zones of the new map take these, from the last to the first, and the third one goes
 /// to the end, as the bots do after that (0x1410a7cd0, 0x1411df0b0 and 0x14180bdc0).
 #[test]

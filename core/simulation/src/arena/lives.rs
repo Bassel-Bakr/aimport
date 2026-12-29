@@ -160,11 +160,6 @@ impl Lives {
         is_first
     }
 
-    /// Waits as well for the life before this one, which began with a delay that still goes on.
-    pub fn linger(&mut self) {
-        self.delay(Delay::Settling, SIMULATION.arena_lives.settling);
-    }
-
     /// Is there now, so that it can jump a little later.
     pub fn land(&mut self) {
         self.delay(Delay::Landing, SIMULATION.arena_lives.settling);

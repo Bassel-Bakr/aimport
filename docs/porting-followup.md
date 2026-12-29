@@ -6527,8 +6527,14 @@ another place each time, if there is one:
 
 His character hears that a scenario is loaded (0x14106d960) before the state of the game builds the map, because that has signed up earlier: its class comes first in the list by which the life of the level begins. So that adds no place.
 
-**The third of these lives goes on beside the last one [read]** (0x141064600, offsets 4781, 1849, 26 and 5636 of the Blueprint `FPSCharacter`). It begins with a delay, which nothing ends: after 0.01 s he loses his speed, and after `RespawnAnimationDuration` more he appears again. That fills his health, gives him his gravity again and begins his recording anew. It also sets the timer anew that lets his jump key work, if that still runs.
-If the body of another one is within 1.5 of his radii by then, he gets a new life in another place 0.02 s later instead. The arena does the same since 2026-12-28 (`Arena::leave_free_play`, `Lives::linger`).
+**Only the first run after loading has a second life beside the last one [read]** (0x14106ce30, 0x141064600, offsets 4781, 1849, 26 and 5636 of the Blueprint `FPSCharacter`). A place comes with a delay only if its caller wants that and the character has lived before. The third of these places does, and the last one does not. So after
+0.01 s he loses his speed, and after `RespawnAnimationDuration` more he appears again, which fills his health, gives him his gravity again and begins his recording anew. All four places come in one frame, because the event for the last one follows the change of the map at once (0x1411f2d90, 0x140d40380). Only after that, the game waits for the
+countdown and asks Steam for the leaderboard, and the run begins once it has answered (0x1411f3130, 0x1411f5120, 0x1411e9170). By then this delay is over, so it takes no speed away that he has in the run.
+
+**A new try has no such delay [read]** (0x1411df0b0, 0x14106bb50, 0x1411f5120). The way of playing stays, so he gets only the last place, at once. The leaderboard is known by then, so the run begins without waiting. The arena plays this one (`Arena::leave_free_play`). From 2026-12-28 to 2026-12-29, it let the run begin without waiting, and still ended the
+delay of the first run in it, which the game never does with a score. In the "Anti-Centering" scenarios, a jump pad throws the player as the run begins, and he stood still again after 0.01 s.
+
+- **Open:** what happens to him in the first run while the game waits, such as a throw by a jump pad, because no file tells how long Steam takes.
 
 The arena does not play what the earlier places do to him, such as a zone there. Each further run begins from where the last one has left him (0x1411ec590), or from the place that he gets when he cancels one (0x1411eb6a0). A new try of the same scenario keeps the way of playing, so 0x1411df0b0 does nothing then: he gets one place, the map stays, and there is no second life beside that one. Only the first run fills his health again after `RespawnAnimationDuration` and 0.01 s.
 

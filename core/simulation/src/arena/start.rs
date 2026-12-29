@@ -82,8 +82,9 @@ impl Arena<'_> {
     }
 
     /// Begins the run out of free play (0x1411f2d90). As the way of playing changes, the bots of free play go, the player gets another place, and the game
-    /// builds the map once more, on which he gets a third one (0x1411df0b0, 0x1410a7cd0 and 0x14109f700). The life that begins there is one with a delay, and
-    /// goes on beside the last one. That begins right after it, in the place in which he is as the run begins (0x14106bb50). A scenario that is no challenge gets
+    /// builds the map once more, on which he gets a third one (0x1411df0b0, 0x1410a7cd0 and 0x14109f700). In the first
+    /// run after loading, that life has a delay, which is over before the run begins, because the game waits for Steam (0x1411f5120). In a new try, he only gets the
+    /// last place, which comes at once (0x14106bb50). So nothing of it is left in the run. A scenario that is no challenge gets
     /// its map only now, so his first search finds nothing, and the next one is his first life, which has no delay.
     fn leave_free_play(&mut self) {
         for index in 0..self.all.len() {
@@ -106,9 +107,7 @@ impl Arena<'_> {
         }
         self.lay_map();
         if let Some(player) = self.player {
-            if self.settle_in(player) && had_map {
-                self.all[player].lives.linger();
-            }
+            self.settle_in(player);
             self.respawn(player);
         }
     }
@@ -123,9 +122,9 @@ impl Arena<'_> {
         );
     }
 
-    /// Puts the player to a place that he gets before the run, and tells whether there was one. He counts himself where he is as he looks for the next one
+    /// Puts the player to a place that he gets before the run, if there is one. He counts himself where he is as he looks for the next one
     /// (0x141068ac0). Without a place he looks again with the next timers.
-    fn settle_in(&mut self, index: usize) -> bool {
+    fn settle_in(&mut self, index: usize) {
         self.all[index].lives.forget();
         let place = self.find_place(index);
         if let Some((_, middle)) = place {
@@ -133,7 +132,6 @@ impl Arena<'_> {
         } else {
             self.all[index].lives.seek();
         }
-        place.is_some()
     }
 
     /// Puts a character somewhere before its first life, which is no way for the physics.
