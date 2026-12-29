@@ -150,9 +150,15 @@ workshop `*.sce` as the definition corpus.
   | int / float | optional sign, decimal, scientific (`1e-05`); an int field may be written `3.0` and vice versa | `DifficultyTag=3`, `OvershotProtectionTimer=0.25` | numbers |
   | vec3 | `X=<f> Y=<f> Z=<f>` | `EnemyBodyColor=X=1 Y=0 Z=0` style (single spaces, capital XYZ) | colours, offsets, velocities |
   | comma list | `f,f,…` | `SpreadSSA=1.0,1.0,-1.0,5.0` (4 floats), `PSR0=0.5,0.0` (2 floats) | Spread*, PSRn, PBSn |
-  | `;` list | fixed slots joined by `;`; **one slot has no `;`**; empty value = one empty slot; `;;;;;;;` = 8 empty slots | `BotTeams=2;2;1`, `DodgeProfileWeights=1.0`, `AbilityProfileNames=;;;` | list keys (below) |
+  | `;` list | fixed slots joined by `;`; **one slot has no `;`**; empty value = one empty slot, but an empty list for the lists of a bot profile; `;;;;;;;` = 8 empty slots | `BotTeams=2;2;1`, `DodgeProfileWeights=1.0`, `AbilityProfileNames=;;;` | list keys (below) |
   | string | free text; `[nl]` inside `Description` is a newline placeholder | `Description=line1[nl]line2` | names, enums, tags |
   | empty | `Key=` = unset/none | `DodgeProfileNames=` | optional keys |
+- **How the game reads them** (read in the code of 3.9.16: 0x14119d4a0, 0x1411a03e0, 0x1411a06a0):
+  - A setting that is missing gets its default. That comes from the code, and then from the asset `ProfileDefaults` if it has another one (porting-followup.md, C-027).
+  - A setting without a value, or with a text that is no number, is 0. "12abc" is 12, and "1,5" is 1. A whole number written as "3.9" is 3.
+  - The last one of several lines with the same key counts. Upper and lower case of a key do not matter.
+  - `true`, `t`, `yes`, `on` and whole numbers other than 0 switch something on, everything else switches it off.
+  - An unknown choice is mostly the first one.
 - **`;`-list keys** (the only keys whose value is split on `;`):
   - name lists (elements stay strings, even if numeric-looking): `PlayerCharacters`, `BotCharacters`,
     `AddedBots`, `DodgeProfileNames`, `WeaponProfileNames`,
@@ -216,7 +222,7 @@ Ability-profile order observed: `Movement Ability Profile` before `Weapon Abilit
 
 | Section | Blocks inst / ws | Distinct keys | Role (references →) |
 |---|---|---|---|
-| `[Aim Profile]` | 591 / 2064 | 34 | bot aim model: reaction, flick/track speeds, error, FOV, delays, `AimingStyle` (Original/Simple). Referenced by `Bot Profile.AimingProfileNames` and implicitly `Default`. |
+| `[Aim Profile]` | 591 / 2064 | 34 | bot aim model: reaction, flick/track speeds, error, FOV, delays, `AimingStyle` (Original/Simple/Sniper). Referenced by `Bot Profile.AimingProfileNames` and implicitly `Default`. |
 | `[Bot Profile]` | 907 / 3064 | 31 | one bot archetype: → Character Profile (`CharacterProfile`), Dodge Profiles (`DodgeProfileNames` × weights), Aim Profiles (`AimingProfileNames`), Weapon Profiles (`WeaponsProfileNames` × `WeaponProfileWeights`), flags (NoAiming, NoDodging, Untargetable, SeeThroughWalls, UseWeapons, UseAbility*…). |
 | `[Bot Rotation Profile]` | 111 / 401 | 5 | named ordered rotation: `ProfileNames` × `ProfileWeights` (→ Bot Profiles), `Randomized`, `AllowRepeatEntries`. Referenced by `AddedBots` entries ending `.rot`. |
 | `[Character Profile]` | 1252 / 4263 | 151 | hitbox/BB (`MainBB*`, `ProjBB*`), movement physics (MaxSpeed, Acceleration, Gravity, JumpVelocity, AirJumpCount, Quake movement flags…), health/regen, respawn delays, spawn blocking (`BlockedSpawnRadius`, `BlockSpawnFOV`, `BlockSpawnDistance`), → Weapons (`WeaponProfileNames`), → Abilities (`AbilityProfileNames`), colours, model/skin. |
@@ -300,8 +306,9 @@ Bot aiming controller. Parity-critical: `MinReactionTime`, `MaxReactionTime`, `M
 `MinTolerableSpread`, `TolerableSpreadDist`, `MaxSpreadDistFactor`, `AimingStyle` (`Original` 2056 /
 `Simple` 393), `ScanSpeedMultiplier`, `MaxSeekPitch`, `MaxSeekYaw`, `AimingSpeed`,
 `MinShootDelay`, `MaxShootDelay`, `MinReCenterTime`/`MinRecenterTime`, `MaxReCenterTime`/`MaxRecenterTime`,
-`OptimalAimFOV`, `ShootFov`/`ShootFOV`. `MaxTurnAngleFromPadCenter` also bounds how far a bot turns
-from its pad centre (confirmed). Meaning of the rest is name-inferred.
+`OptimalAimFOV`, `ShootFov`/`ShootFOV`. Beyond `MaxTurnAngleFromPadCenter` from the middle of its pad, a bot
+lifts its hand for `MinReCenterTime` to `MaxReCenterTime`, so this is no limit for its turns. What the others do is read in the code
+(porting-followup.md, C-108).
 
 ### 4.3 Bot Profile and Bot Rotation Profile
 
@@ -314,8 +321,8 @@ from its pad centre (confirmed). Meaning of the rest is name-inferred.
   ability usage: `AbilityUseTimer`, `UseAbilityFrequency`, `UseAbilityFreqMinTime`/`MaxTime`.
   `NoAiming=true` bots never fire (used by target bots in clicking/tracking; read in the code,
   porting-followup.md, C-056); `NoDodging=true` freezes movement; `Untargetable=true` only keeps
-  other bots from choosing the bot as their target (porting-followup.md, C-020); `StandStillUntilHurt`,
-  `SeeThroughWalls`, `ShowLaser` name-inferred.
+  other bots from choosing the bot as their target (porting-followup.md, C-020); `StandStillUntilHurt`
+  keeps the bot from pressing its keys (C-107), and with `SeeThroughWalls` it finds targets behind walls (C-108), both read in the code; `ShowLaser` name-inferred.
 - Bot Rotation Profile (5 keys): `Name`, `ProfileNames`, `ProfileWeights`, `Randomized` (bool),
   `AllowRepeatEntries` (bool). Weighted pick / sequential rotation of Bot Profiles for one slot
   (confirmed: a rotation slot cycles through its target profiles, skipping waits).
@@ -362,14 +369,14 @@ Profile). Key families (all in Appendix A):
 - Damage/LOS reaction: `DamageReactionChangesDirection`, `DamageReactionChanceToIgnore`,
   `DamageReactionMinimumDelay`/`MaximumDelay`, `DamageReactionCooldown`, `DamageReactionThreshold`,
   `DamageReactionResetTimer`, `DamageReactionChangesFB`, `DamageReactionTriggersProfileChange`;
-  `LOSReactType` (`None` / `ReturnToSpawn`), `LOSReactInitMin`/`Max`, `LOSReactChanceIgnore`,
+  `LOSReactType` (`None` / `ReturnToSpawn` / `HaltMovement`), `LOSReactInitMin`/`Max`, `LOSReactChanceIgnore`,
   `LOSReactCooldownTime`, `LOSReactDurationMin`/`Max`, `LOSReactKillBot`, `LOSReactKillBotTimerMin`/`Max`.
 - Initial state / reset: `InitialForwardMovementState` (`Forward` / `Random` / `Back`),
   `InitialRightMovementState` (`Right` / `Random` / `Left`),
   `InitialLeftRightStrafeResetBehavior` / `InitialForwardBackStrafeResetBehavior`
   (`InitialSpawn` / `EverySpawn` / `SwapDodgeProfile`).
 - Misc: `MinProfileChangeTime`/`MaxProfileChangeTime`, `CooldownTime`,
-  `TargetStrafeOverride` (`Ignore` / `Mimic` / `Oppose`), `TargetStrafeMinDelay`/`MaxDelay`.
+  `TargetStrafeOverride` (`Ignore` / `Mimic` / `Oppose` / `TargetShootingSoon`), `TargetStrafeMinDelay`/`MaxDelay`.
 - Playback: `PlaybackOptions.*` (`PlaybackMode=Input`, `OverrideRotation`, `OverrideAbilities`,
   `OverrideWeapons`, `OverrideMovement`, `OverrideDodgeTime`, `LoopUponCompletion`, `BreakToInputMode`),
   `PlaybackProfile` (name of a recording in the `.bin` next to the scenario, `""` when none; e.g. `stop strafe`).
@@ -388,7 +395,8 @@ The largest block. Families:
   `BeamTracksCrosshair`, `HitscanVisualEffect` (`None`/`Tracer`/`Beam`), `HitscanGraphicOriginAtWeapon`.
 - Projectile: `MuzzleVelocityMin`/`Max` (vec3), `ChargeStartVelocity` (vec3), `InheritOwnerVelocity`,
   `OriginOffset` (vec3), `MaxTravelTime`, `GravityScale`, `ProjectileAcceleration`, `AccelIncludeVertical`,
-  `ProjectileEnemyHitRadius`, `ProjectileWorldHitRadius`, `BlockedByWorld`, `BounceOffWorld`,
+  `ProjectileEnemyHitRadius` (only the look; a projectile is always a ball of 1 cm), `ProjectileWorldHitRadius` and
+  `BounceOffWorld` (both do nothing), `BlockedByWorld` (of its explosion),
   `BounceFactor`, `BounceCount`, `HomingProjectileAcceleration`, `ProjectileGraphic`
   (`Ball`/`Rocket`/`Orb`/`Plasma`), `ProjectileVisualOffset`, `VisualLifetime`, `ProjectileTrail`,
   `ProjectileGraphicOriginAtWeapon`, `DelayAfterSpawn`.
@@ -399,9 +407,10 @@ The largest block. Families:
   `HeadshotCapable`, `HeadshotMultiplier`, `ChargeStartDamage`, `ChargeTimeToAutoRelease`,
   `ChargeTimeToCap`, `BaseChargeRecoilFactor`, `IsChargeWeapon`, `DelayBeforePassiveCharge`,
   `PassiveCharging`, `ADSResetsCharge`, `ChargeMoveSpeedModifier`, `BurstShotCount`, `TimeBetweenBursts`,
-  `IsBurstWeapon`, `BurstFullyAuto`, `FullyAutomatic`.
+  `IsBurstWeapon`, `BurstFullyAuto` (a missing one counts as true, C-107), `FullyAutomatic`.
 - Spread: `SpreadSSA`, `SpreadSSH`, `SpreadSCA`, `SpreadSCH`, `SpreadMSA`, `SpreadMSH`, `SpreadMCA`,
-  `SpreadMCH` (4-float comma lists: stationary/moving × standing/crouching × air/hip order unverified),
+  `SpreadMCH` (four numbers each: more with each shot, less in each second, the least and the most; the letters are
+  `S` standing still or `M` moving, `S` upright or `C` crouching, `A` with the sights or `H` from the hip; read in the code, porting-followup.md, C-109),
   `SpreadStationaryVelocity`, `SpreadDecayDelay`, `CircularSpread`, `UsePerBulletSpread`,
   `MaxTolerableSpread`-family lives in Aim Profile.
 - Recoil: `MaxRecoilUp`, `MinRecoilUp`, `MaxRecoilHoriz`, `MinRecoilHoriz`, `FirstShotRecoilMult`,
@@ -477,11 +486,12 @@ Name-inferred; only the melee-knocker case is confirmed.
 |---|---|---|
 | `SpawnPoint` | `Name`, `TeamMask`, `Path`, `LoopingPath`, `PermittedCharacterProfiles`, `Weight` | spawn location for player/bots; confirmed: `PermittedCharacterProfiles` = a character profile name (`""` = any); `Path` = waypoint route (e.g. `T0,B180` or comma-separated waypoint names); `Weight` selection weight |
 | `SpawnVolume` | same six keys | box volume spawn area; confirmed: from `location`, a corner, `scale × 100` uu along each axis (C-018 in `porting-followup.md`), rotation turns bots, `PermittedCharacterProfiles` filters which characters may spawn inside, `Path` optional |
-| `Waypoint` | `Name`, `BotPauseTimeMin`, `BotPauseTimeMax` | named path node for `Path` / waypoint logic; bots pause 0..N s there (name-inferred) |
+| `Waypoint` | `Name`, `BotPauseTimeMin`, `BotPauseTimeMax` | named path node for `Path` / waypoint logic; bots pause there for a random time between both, and not at all if the least is 0 or the most is smaller (read in the code, 0x1410316f0) |
 | `Hurt` | `Kill`, `Damage`, `Cooldown` | damage/kill zone (lava etc.); read in the code, see C-041 in `porting-followup.md` |
 | `JumpPad` | `Target` | throws the character so that it is at the waypoint when it is highest; read in the code |
 | `Teleporter` | `Target`, `TeleportDelay` | teleports to the waypoint after the delay, higher by the height of the body; read in the code |
-| `Water`, `TextLabel` | decoration only (newer workshop maps) | none |
+| `Water` | decoration (newer workshop maps), but bots cannot see into it | looks of bots, from outside |
+| `TextLabel` | decoration only (newer workshop maps) | none |
 | `SmileyPoint`, `SmilePoint`, `Eye` | none | older decoration/behaviour markers |
 
 Nobody sees `Hurt`, `JumpPad` and `Teleporter`. Their box is 100 uu times the scale and begins at `location`. In maps
@@ -650,7 +660,7 @@ suggested porting stance.
    here; game never launched).
 5. **Bot Profile `NoAiming` / `NoDodging` / `UseWeapons` / `SeeThroughWalls`**:
    usage-inferred from scenarios (target bots: NoAiming+NoDodging; helper knocker bots: the player's
-   team + melee ability; `NoAiming=true` with `UseWeapons=true` bots still shoot? In Pasu knockers have
+   team + melee ability; `NoAiming=true` bots never shoot, see C-056 in porting-followup.md. In Pasu knockers have
    `NoAiming=true` and `UseAbilityFrequency=1.0` — they use an ability, not aimed shots). Exact
    trigger conditions unverified.
 6. **Binary wrapper** (24 files: 3 inst, 21 ws; section 1.1): a 12-byte header (`e6 ac 5b f5 01 00 00 00`
@@ -673,7 +683,7 @@ suggested porting stance.
     `PBS10..15` appear only in 3 installed files. `ADSScope` mixes `No Scope` with numeric-looking `50`.
 10. **Reflex map semantics**: answered in C-093 of `docs/porting-followup.md`. The colours of faces and all entities
     besides `PlayerSpawn`, `Target`, `JumpPad` and `Teleporter` have no effect.
-11. **Playback**: answered in `kovaaks-decompiled.md` §10. Only what `PlaybackOptions.OverrideDodgeTime` does is open.
+11. **Playback**: answered in `kovaaks-decompiled.md` §10. `PlaybackOptions.OverrideDodgeTime` does nothing in 3.9.16 [read].
 12. **Missing keys = defaults**: default values for omitted keys are not stored anywhere; a writer
     must emit the full Appendix A set (the 94 top keys + all family keys) to round-trip safely.
 13. **Whitespace in names**: 55 `Name` values and 28 `CharacterProfile` values have leading/trailing
@@ -970,7 +980,7 @@ slots.
 | `MinTolerableSpread` | float | 2655 (591/2064) | range 0 .. 90; 1(2368), 0(237), 90(29), 5(21) |
 | `TolerableSpreadDist` | float | 2655 (591/2064) | range 100 .. 100000; 2000(2453), 100000(148), 100(53), 10000(1) |
 | `MaxSpreadDistFactor` | float | 2655 (591/2064) | range 1 .. 100; 2(2372), 1(261), 100(20), 3(2) |
-| `AimingStyle` | string | 2449 (539/1910) | `Original`(2056), `Simple`(393) |
+| `AimingStyle` | string | 2449 (539/1910) | `Original`(2056), `Simple`(393); `Sniper` exists too, and anything else is `Original` |
 | `ScanSpeedMultiplier` | float | 2449 (539/1910) | range 1 .. 1; 1(2449) |
 | `MaxSeekPitch` | float | 2449 (539/1910) | range 30 .. 89; 30(2445), 89(4) |
 | `MaxSeekYaw` | float | 2449 (539/1910) | range 30 .. 180; 30(2448), 180(1) |

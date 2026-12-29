@@ -13,6 +13,10 @@ Words like **[read]** and **[run]** say how sure a rule is: we read the code, or
 1. Setting a timer ends the one that has the same function. A time of 0 sets no new one, so such a timer never ends.
 2. In each frame, the clock goes on by the time of the frame. A timer ends in the first frame in which the clock is past its end, not when it is equal.
 3. A timer that is set again at its end begins at the clock of that frame. So each round is late by up to a frame, half of one on average.
+   It also comes once in each frame at most, however short its time is: a timer that is set while those of a frame end waits in a list, and only joins the others after that
+   (0x143079612). KovaaKs has the same engine and the same rule (`FUN_1430496d0` puts such a timer into the list as long as the number of the frame at +0x150 is an old one, and
+   `FUN_143051140` only sets that number after the last timer of the frame, both in 3.9.16).
+4. A delay (`Delay`, `RetriggerableDelay`) has no end but a rest, from which each frame takes its time in numbers of 32 bits. It is over when nothing is left (0x1408416d0). `core/logic/src/beats.rs` has both.
 
 **Random times [read].** `RandomFloatInRange(a, b)` is `a + (b - a) * r`, with r from 0 to 1. So a and b may come in any order.
 
@@ -49,7 +53,8 @@ Without the setting, the engine stops a fall at 4,000 cm/s in both games.
 
 ### The jump key [read in `FUN_1411d0b30`, run in `FUN_14120cfc0`, C-023]
 
-1. After each random time from `MinJumpTime` to `MaxJumpTime`, also in the air, the bot decides by `JumpFrequency` whether it holds the key until the next decision.
+1. After each random time from `MinJumpTime` to `MaxJumpTime`, also in the air, the bot decides by `JumpFrequency` whether it holds the key until the next decision. The decision sets its own timer
+   anew (`FUN_1411d0b30`, 0x141030280 in 3.9.16), so with times below a frame, the bot decides once in each frame.
 2. A key that goes down makes a bot jump that stands, or that has jumps in the air left. A bot that an ability has pushed off the ground has all of its jumps in the air left.
 3. A key that is still down at the landing does nothing. It must first be up while the bot stands. With `CanPogoJump`, the bot jumps at each landing instead, as long as it holds the key.
 4. Another movement profile lets the key go and decides at once, unless the profiles come in their order.

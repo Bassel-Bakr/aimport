@@ -10,6 +10,9 @@ made it better.
 Tried conversions and reported exactly what was wrong, with pictures. That is how we found that bots of spawn volumes
 appeared outside of the map, and that fast bots could fly through a floor or a ceiling in Aimbeast.
 
+Then did the same again with later versions, and found more that did not match, such as domes. They are round in Aimbeast now,
+and AimPort takes the exact shape of KovaaKs' domes from the installed game when it plays a scenario.
+
 ### Jude
 
 Suggested recordings for movement that the other game has no settings for, and many different ones, so that a bot does not

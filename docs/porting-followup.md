@@ -177,8 +177,9 @@ bc 59632; the function body is L8026-8041). At bc 0 it returns unless the bot's
 `LimitTerminalVelocity?` is true; it does not check `Fly System` or `Jetpack Activated`.
 When `Velocity.Z < 0` and `abs(Velocity.Z) > TerminalVelocity`, it writes
 `Velocity.Z = FInterpTo(Velocity.Z, -TerminalVelocity, Delta, TerminalVelocityDrag)` back
-into `CharacterMovement.Velocity`, leaving X and Y unchanged. In UE, `FInterpTo` with an
-interp speed <= 0 returns its target, so `TerminalVelocityDrag = 0` is a **hard clamp** to
+into `CharacterMovement.Velocity`, leaving X and Y unchanged. `FInterpTo` (read in
+the exe, 0x141294680) goes `distance * clamp(frame * speed, 0, 1)` toward its target. With a speed <= 0 or a squared distance
+below 1e-8 it returns the target, so `TerminalVelocityDrag = 0` is a **hard clamp** to
 exactly `-TerminalVelocity` on the first tick; a positive drag approaches the limit
 exponentially. This acts whenever the bot has downward vertical velocity, in any movement
 mode.
@@ -332,8 +333,8 @@ stationary tuples (weapon+0x1304/0x12c4/0x1314/0x12d4), MSH/MSA/MCH/MCA the movi
 `FUN_141237820` computes horizontal speed = hypot(vx, vy); speed <=
 `SpreadStationaryVelocity` (weapon+0x145c = profile+0x28c) uses the stationary tuple, and
 above it linearly blends toward the moving tuple (upper endpoint ~0.95 * owner MaxSpeed;
-the identity of owner+0x660 as MaxSpeed is [inferred]). There is no hard switch at the
-threshold.
+owner+0x660 is `MaxSpeed` [read in 3.9.16: 0x141072160 goes from it to `MaxCrouchSpeed` at +0x664 while
+the character crouches]). There is no hard switch at the threshold.
 
 **Run outside the game [confirmed]** (both builds, see C-027). `NextSpread` takes away
 `SpreadDecreasePerSecond * TimeBetweenShots`, not `dt`. With steady fire, the angle is the largest one
@@ -500,7 +501,7 @@ All three corrections are applied in place above.
    `LimitTerminalVelocity?` is false or `Velocity.Z >= 0` or `abs(Velocity.Z) <= TerminalVelocity`;
    otherwise it sets `Velocity.Z = FInterpTo(Velocity.Z, -TerminalVelocity, Delta,
    TerminalVelocityDrag)` and writes it to `CharacterMovement.Velocity`. It is the counterpart
-   of KovaaKs `TerminalVelocity`. UE's `FInterpTo` returns Target when InterpSpeed <= 0, so
+   of KovaaKs `TerminalVelocity`. `FInterpTo` returns Target when InterpSpeed <= 0 (0x141294680), so
    `TerminalVelocityDrag = 0` is a **hard limit** to exactly `-TerminalVelocity` on that tick;
    positive drag approaches it exponentially. Corrected in C-002 sections 2 and 3.
 2. **[confirmed] Aimbeast's cone vector is the stock UE4 `FMath::VRandCone` distribution.**
@@ -508,8 +509,8 @@ All three corrections are applied in place above.
    -> `FMath::VRandCone(Dir, halfAngleRad)`: `Theta = 2*pi*U`, `Phi = acos(2*V - 1)`, then
    `Phi = fmod(Phi, halfAngleRad)`, then the two rotations. This is not uniform in solid angle
    or area; the folded distribution is almost uniform in the angle for small half-angles.
-   The Aimbeast exe contains the same UFunction names; the implementation matches the stock
-   engine function. Corrected in C-003's "Degrees and half-angle" paragraph.
+   Read in the exe (0x1412a09c0): the first draw turns, the second one gives the angle, and an angle of 0
+   or less leaves the direction as it is. Corrected in C-003's "Degrees and half-angle" paragraph.
 3. **[confirmed] KovaaKs `CurrentSpread` is not capped immediately.** `FUN_1412318f0` stores
    `clamp(CurrentSpread, Min, Max) + SpreadIncreasePerShoot` at weapon+0x2d0 without capping it.
    It caps only a local copy to compute `NextSpread` (+0x2f0) = `clamp(copy - DecreasePerSecond*dt,
@@ -591,6 +592,9 @@ depend on the direction.
 then cut to length 1, and `SetMoveSpeed` uses F and R from before that. So B never changes the
 speed. It only turns diagonals: forward to sideways is B to 1.
 
+Who flies along its view has a third key, up or down, which B leaves alone **[read in 3.9.16]** (0x14106ce50, 0x14106db20, 0x14106dc80). The game adds up the three directions of the view with F, R and that key, and cuts the sum to length 1. So B also turns the way between ahead and up, and between sideways and up:
+ahead gets longer with B > 1, and sideways with B < 1. AimPort does the same (`weighed`).
+
 **In the air.** Both formulas hold there too, and so do the angles of Aimbeast below if `ForceMaxAirAcceleration?` is on (C-012).
 Until 0.1.0-beta.2, the simulation only used them on the ground. A floating bot moved straight ahead or diagonally at 45 degrees
 at its whole speed, whatever its settings are.
@@ -617,11 +621,13 @@ set without any effect in 47.
 by `1 - min(1, JumpSpeedPenaltyPercent)` for that time (`FUN_14106fd70` of 3.9.16). It is `OnComponentHitCapsuleComponent`, so it
 only runs when the body hits something, and it only does that if `IsMovingOnGround` (+0x568 in the table 0x143de0ff8 of the movement component, 0x141043100;
 +0x560 is `IsFalling`) differs from `bLastOnGround` (+0xd99). That is 0 at a spawn, and no code of the exe changes it. The tick of the Blueprint `FPSCharacter` sets it to
-`IsMovingOnGround` **[read]**, so a hit only counts if that has changed since the last tick. **Open:** whether a bot that lands counts as on the ground already when
-its hit comes, and so after which hits the penalty comes. Only two installed scenarios have both settings: "MSS Raspberry v2" and "VSFSI Raspberry 85%". AimPort does not convert or play that yet, and the report says so.
+`IsMovingOnGround` **[read]**, but not while nobody can see the character, so a hit only counts if that has changed since the last tick in which somebody could. Who died on the ground and lands in the first frame of the next life gets no penalty. A bot that lands already walks when
+its hit comes, because the engine tells all hits of a frame after the movement (0x142b81740), so landing brings the penalty **[read]**. Whoever somebody else runs into gets the event too (0x142b5ed80), and with `BounceOffWalls` it bounces in the
+air like after a hit of its own. The simulation plays that. Only two installed scenarios have both settings: "MSS Raspberry v2" and "VSFSI Raspberry 85%". The simulation plays that
+since 2026-12-28. A conversion leaves it out, and the report says so.
 
-**Unresolved.** The names of other factors of the speed, which are the same in every direction except
-for that of a sprint (+0xd8c, with a switch for each direction at +0xd90 to +0xd93). Nothing was measured in the running games.
+**Other factors [read in 3.9.16, 0x141072160].** The weapon in the hands, its charge, its sights, a hit that slows down, and a sprint change the highest speed too. They are the same in every direction except
+for that of the sprint (+0xd8c, with a switch for each direction at +0xd90 to +0xd93). Nothing was measured in the running games.
 
 ## C-009: KovaaKs knockback of weapons
 
@@ -636,7 +642,8 @@ Addresses in this and the next section are from the analysed exe (built 2026-09-
   (character+0x65c).
 - The function multiplies by 100 and calls `AddImpulse` of the movement component (the call
   `+0x810`), which divides by `Mass`. The constructor sets `Mass` to 100, so both cancel out.
-- The direction has three dimensions and starts at the root of the shooter, or at the blast.
+- The direction has three dimensions. It starts at the middle of the shooter for shots that hit at once, 50 cm below a projectile, and
+  100 cm below an explosion [read in 3.9.16] (C-109).
 - Example: damage 25, factor 4 and `DamageKnockbackFactor` 8 give 800 cm/s.
 - `FlatKnockbackHorizontal` and `FlatKnockbackVertical` of the weapon come on top, as in C-010.
 
@@ -680,12 +687,13 @@ push.
 **The push [confirmed]** (`FUN_1412038d0`). Each hit of a melee ability adds
 `FlatKnockbackVertical` to the vertical speed (above 0 is up) and `FlatKnockbackHorizontal` to the
 horizontal speed, away from the helper, in cm/s. Each is drawn between its `...Min` and itself. The
-damage, the surface and `DamageKnockbackFactor` play no part, and a damage of 0 still pushes.
+damage, the surface and `DamageKnockbackFactor` play no part in this push, and a damage of 0 still pushes. The damage of a melee ability
+pushes too, with `HurtboxGroundKnockbackFactor` or `HurtboxAirKnockbackFactor` [read in 3.9.16, 0x14103cac0].
 
 **How often [confirmed].** With all its timers at 0.01, a helper pushes 50 times per second at 100 or
 more frames per second, and at half the frame rate below that.
 
-**Whom it reaches [confirmed]** (0x14103c790, 0x14103cac0). Characters of other teams that touch a ball with `HurtboxRadius` in
+**Whom it reaches [confirmed]** (0x14103c790, 0x14103cac0). Characters of other teams, or without a team, that touch a ball with `HurtboxRadius` in
 centimetres, right in front of the helper, if the line between both is free. `MapScale` does not
 change the radius. The ball hangs on the camera of the helper, its middle `MainBBRadius + HurtboxRadius` ahead of it, and the line goes from
 this camera to that of the target. A helper with `NoAiming` always looks the way of its spawn point (C-071), so it reaches only what is ahead of
@@ -721,12 +729,12 @@ compared by instructions: flat push 0x141063300, knockback 0x141063480, jetpack 
 0x141030280, use of the ability 0x14103cfc0, its ball 0x14103c790, whom it hits 0x14103cac0. Its
 `FPSCharacter` Blueprint does not change `Mass`.
 
-**Off the ground [confirmed]** (0x141041090, 0x1410410f0, only in 3.9.16, run outside the game with 432
-sets of numbers). Pushes up and down add to a sum that is never below 0. Each frame takes `Gravity * 800
-* dt` from it (C-096). A target on the ground starts to rise when the sum is above `Gravity * 800 * max(1/60,
-dt)`. One push is enough in 63 installed scenarios. In 12, the target never lifts: 11 of voidTrack and VT
-Raw Control (7.2 with a limit of 12.0), and WALLHACK - VertTrack. No installed target has several helpers
-that push it up, so the sum matters for none of them.
+**Off the ground [read]** (0x141041090, 0x1410410f0, 0x1410422a0 and 0x142b3c470, only in 3.9.16). Pushes up and down that come before the same step of
+the movement add up, and count as 0 if they lead down together. A target on the ground starts to rise when that is above `Gravity * 800 * max(1/60,
+dt)` (C-096). Nothing is left for the next step. 0x1410410f0 would add what is left of the last sum, but right after each step,
+0x1410422a0 sets both that sum (+0xbb8) and the pushes that wait (+0xbb4) to 0. Until 2026-12-28, AimPort added up the pushes of all frames, because
+0x1410410f0 had only been run by itself. One push is enough in 63 installed scenarios. In 12, the target never lifts: 11 of voidTrack and VT
+Raw Control (7.2 with a limit of 12.0), and WALLHACK - VertTrack.
 
 **The same in Aimbeast.** A bot cannot push, but the jetpack minds the floor and the ceiling
 **[confirmed]** (`AB_M_BOT.txt` L4456-4499). While it is off and the floor is closer than
@@ -773,6 +781,10 @@ The targets are lower in Aimbeast, partly because its jetpack first waits for on
 appears, while KovaaKs starts with the jump key held. No setting or event of a bot starts it earlier.
 
 Since 2026-12-20, a search starts from the following rule and improves it (C-032).
+
+Since 2026-12-29, that search plays the target of KovaaKs with the limit for its whole speed (C-103), which its level movement uses up as well. Before that, it only limited its falls, so the
+target went up and down too fast in it: in VT Controlsphere Entry S5 with 326 cm/s **[simulated]**, but in the whole simulation with 186, because the target strafes with 978 of 1,020 cm/s. The
+search plays such a target frame by frame, with its keys to the sides and ahead by the rules of the whole simulation. It has nothing solid to the sides there.
 
 **The rule since 2026-12-19.** A target that falls from the middle between both zones should turn around
 at the same height in both games. With the thrust T, the gravity g in cm/s², the share p of time in which
@@ -840,7 +852,7 @@ start and to stop is on and off in turns too, and a jump from the ground gets th
 time of a key.
 
 `BounceOffWalls` mirrors the speed at whatever a bot hits in the air, without loss, but not at a floor
-that it can stand on (`FUN_1412104e0`). C-042 says what becomes of that.
+that it can stand on (`FUN_14106fd70`). C-042 says what becomes of that.
 
 **Aimbeast [confirmed].** `Jump In Air` sets the vertical speed too. Three ways lead to it or to a
 normal jump in the air:
@@ -888,8 +900,8 @@ chance. Since 2026-12-27, the simulation plays all of that. Before, only the mom
 
 **After it appears [read in the code and in the Blueprint `FPSCharacter`].** The key counts as used on the ground (`SetStuffToMax`, `FUN_141214080`), until it was up or
 `UnblockJump` frees it after 0.2 s, even if a bot holds it all the time or has just used it for a jump. And nobody jumps before
-`UnblockSpawnJump`. That comes 0.11 s after the first appearance. After each respawn, `RespawnAnimationDuration` comes on top, and 0.01 s: the body is there and
-moves, but its jumps are blocked that long. 49 scenarios have jumping bots that die, with such a time, mostly 0.5 s. The simulation plays that too. Flyers and
+`UnblockSpawnJump`. That comes 0.11 s after the first appearance. After each respawn, `RespawnAnimationDuration` comes on top, and 0.01 s. The body is hidden, touches nothing and
+stays in its place during that time (C-107), and its jumps are blocked that long. 49 scenarios have jumping bots that die, with such a time, mostly 0.5 s. The simulation plays that too. Flyers and
 jetpacks are not blocked. Also at the end of that time, the game sets the health to the highest one again and turns on flights with `FlightObeysPitch` (4 scenarios); the
 simulation does neither. Aimbeast has nothing like it, so a converted bot may jump at once.
 
@@ -982,13 +994,13 @@ pause is over. So a bot whose ways last 3 to 5 s and whose profile lasts 1 to 5 
   has two times to turn at once if a profile without a pause begins in the pause of the last one. With both, 7,969 of 8,000 bots are the same.
   Of the other 31, 6 still differ with four times as many frames, and one with 16 times as many: its profile ends 0.05 ms after a spawn.
   C-038 and C-039 have the same for bots with distances and walls.
-- **Not done.** If the random number that chooses the next profile is the highest of all 32,768, the game chooses none and sets no new time, so the bot
-  keeps its profile from then on. The simulation takes the last one of the list.
+- **Not done.** If the random number that chooses the next profile is 1 and rounding leaves a rest after the last weight, the game chooses none and sets no new time, so the bot
+  keeps its profile from then on. With `RepeatDodgeProfileEntries`, it keeps its profile too, but its times begin again (0x141037730). The simulation takes the last one of the list.
 
 Both directions are converted. How much of its time a bot takes a profile is its weight times how long
 the profile lasts, and this now decides which profiles count most, for example for the only speed of an
 Aimbeast bot. An own time of 0 to 0 makes KovaaKs use the time of the bot **[read in the code]** (`FUN_1411cbfa0`). In an Aimbeast file it would
-probably never end **[inferred]**. No known file has that.
+never end **[read in the code]**, because its timer (97116) does not start with 0 s (0x143071620). No known file has that.
 
 **Ways that go on [read in the code].** With `FinishDodgeBeforeSwap?`, a bot of Aimbeast changes its profile on time all the same (`AB_M_BOT`, offset 96970).
 `LoadMovementProfile` takes over all values of the new one at once (3514 to 8141), and the time of the next change is drawn after that (97047). Only the
@@ -999,7 +1011,8 @@ and 28 of them change their profile every 0.1 s.
 KovaaKs has nothing like it: `FUN_1411d8060` draws the times of both ways anew at each change. So the conversion (`kovaaks/src/movement/changes.rs`) does one of two things:
 
 - **One profile of all**, if no way is shorter than the longest time of a profile, and the profiles only differ in their ways. Its ways have the mean of all
-  that the bot draws, and their spread as far as no way gets shorter than the shortest one. Both directions keep times of their own, and the pauses
+  that the bot draws, and their spread as far as no way gets shorter than the shortest one. That also holds for a bot that flies or has a jetpack: these timers belong to the bot and go on in Aimbeast. KovaaKs would begin
+  them anew at each change, so until 2026-12-29 the jetpack of AIR BEGINNER, whose profile changes every 0.1 s, only flickered. Both directions keep times of their own, and the pauses
   stay. Lost, and in the report: the rhythm of the changes, and that ways of some lengths come more often than those between them.
 - **Shorter times**, for all others, such as bots that jump with their profiles, because the game starts the times of their keys anew with them. The profiles
   keep their times. The times of all ways are multiplied by one factor for the sides and one for ahead and back. Both are found by playing the keys, so that a way
@@ -1143,7 +1156,7 @@ is where it is in 246 of the 388 installed scenarios whose player falls. The mos
 takes back exactly this height. A head makes the body lower inside the same capsule, and the camera is
 then at the head. For a ball, the height is the larger of `MainBBHeight` and `2 * MainBBRadius`. The
 offset, fixed or random, goes along the axes of the map. The rotation and the scale of a spawn point
-change neither the offset nor the place, only where the body looks. `MapScale` moves the points, but
+change neither the offset nor the place, only how the body is turned, also up and to its side (C-112). `MapScale` moves the points, but
 scales no offset. The game's own functions gave this in the builds 3.9.10 and 3.9.16. If `SpawnOffsetMin`
 and `SpawnOffsetMax` are both there, the older `SpawnXOffset`, `SpawnYOffset` and `VerticalSpawnOffset`
 do not count. If only one is there, it does not count.
@@ -1203,9 +1216,10 @@ in 7 now, in which they also are in the original **[simulated]**.
 
 **KovaaKs [confirmed]**. Only a kill puts bullets back (`AmmoReloadedOnKill`), as many as the setting says.
 
-**Conversion.** To KovaaKs, a hit that fills the magazine becomes a kill that does. This is the same for
-all 8 installed scenarios with the setting, because each hit kills there. If a bot survives a hit, the
-report says that something is lost. To Aimbeast, a kill puts back the same number of shots. 30 installed
+**Conversion.** To KovaaKs, a hit that fills the magazine becomes a kill that does. This is the same if
+each hit kills. If a bot survives a hit, the
+report says that something is lost, such as in AIR HOCKEY 360 (NORESET) and TRM APEX ARENA - MID DODGE CLICK, whose
+bots never die. To Aimbeast, a kill puts back the same number of shots. 30 installed
 scenarios put back part of a shot, which is rounded, and the report says so. KovaaKs takes `AmmoPerShot` off
 before the shot flies (`FUN_1412318f0`), and so does Aimbeast (`AB_C_Trainer.txt` L11523-11727, L79223-79541). So
 a kill puts the bullets back after that in both games, and none is missing [read in the code].
@@ -1277,11 +1291,11 @@ A player whom zones throw about gets a hole along the whole way instead (C-041).
 
 **KovaaKs [confirmed]** (`range.txt` L4515-4530, L12930-12985, L13407-13452). A bot decides anew after
 `MinCrouchTime` to `MaxCrouchTime` whether it holds its crouch key, by `CrouchOnGroundFrequency` or
-`CrouchInAirFrequency`. It also decides when it appears and at each change of its dodge profile. With the mean
+`CrouchInAirFrequency`. It also decides when it appears for the first time and at each death (0x14102a1f0 in 3.9.16), and it can do so at a change of its dodge profile. With the mean
 interval `a` and the chance `p`, it crouches for `a / (1 - p)` at once and stands for `a / p`. Its speed is
 then `MaxCrouchSpeed`, its acceleration `CrouchingAcceleration`, and its height
 `max(CrouchHeightModifier * MainBBHeight, 2 * MainBBRadius)`. Balls and bots without `CanCrouch` never crouch,
-and nobody does so in the air without `CanCrouchInAir`. With `AlterateJumpCrouchInput`, it crouches for
+and nobody does so in the air without `CanCrouchInAir`. Only the body gets lower, and the head keeps its size (0x141069620). With `AlterateJumpCrouchInput`, it crouches for
 `T / (2 (T + P))` of its time, where `T` is the time of a key and `P` the pause.
 
 **Aimbeast [confirmed]** (`AB_M_BOT.txt` L3065, L3525, L4280-4305, L6418-6428, L6474). Each time that
@@ -1289,7 +1303,7 @@ and nobody does so in the air without `CanCrouchInAir`. With `AlterateJumpCrouch
 crouches starts that time anew. Only capsules and humans do so. The straight part of a capsule gets
 `CrouchHeightMultiplier`, the round ends keep their size, and the head comes down with them. The timer starts
 anew with each movement profile. It does not look at `CanCrouch?`, so it goes on with a profile that does not
-allow crouching. In the air, the body shrinks around its middle **[inferred]**.
+allow crouching. The body shrinks around its middle (97497 to 97763 only set the size of the capsule), and one on the ground falls onto it then.
 
 **Conversion.** With the timer `t`, the chance `c`, the time `d`, `P` as the chance that no try within `d`
 succeeds and `r` as the rest of `d` after the last try, a bot crouches for `t (1 / P - 1) / c + r` at once and
@@ -1302,6 +1316,10 @@ Bots that wait until they are hurt (C-016), boxes, and bots that press both keys
 Aimbeast, and neither do balls and flying bots in KovaaKs. They always have the mean of their speeds. The
 acceleration of Aimbeast bots does not change while they crouch. 18 installed scenarios have another one then, such as VT Snake Track and
 inovaTrack. The simulation plays that since 2026-12-27, so the searches make up for it as far as they can, and the report still names it.
+
+**The player [read]** (0x140d08460). A character of KovaaKs may crouch in the air unless its file says otherwise (`CanCrouchInAir`, +0x7a), and it may not jump while it crouches (`CanJumpFromCrouch`, +0x7c). The player of Aimbeast can do both. Until 2026-12-28, conversions to
+KovaaKs said nothing about them, so the player lost the crouching in the air and the jump out of it without a word in the report. Now both are written, with `IsFlyUpOnJumpAndCrouch`, `AirJumpExtraControl`, and how low the player gets if the source says it. In Aimbeast, only the eyes go down, by 30 cm, and the body keeps its size.
+KovaaKs has nothing like it, so there the body gets half as high, and the report says that.
 
 **Counts.** 45 installed scenarios changed. Before, the mean speed of a target was off by more than 5% in 36
 of 1889, now in 5. The 19 files of Snake Track were 7 to 33% too fast, and their mean speed is now the same.
@@ -1325,6 +1343,15 @@ unless a bot changes its mind before the end of one. To Aimbeast, the report nam
 events that change their speed, which is none.
 
 ## C-023: Jumps of bots that swap their movement profile
+
+**Own jumps that end [read, reckoned with the timers]** (2026-12-28). A bot of Aimbeast tries to jump at the ends of `JumpATimer`, which each change of the profile begins
+anew, and a `TIMER` with `JUMP` pushes it up at its own times. If both times fit together, the bot always lands after its last try and before the next push, and
+never jumps by itself again. In JUMPTRACK V2 INT, the profile changes every 0.2 s, so the tries come 0.05, 0.1 and 0.15 s after each change, and the push comes with
+the change. A push takes 2.963 s, so the bot lands 0.163 s after a change. That begins with the first landing after which all tries fail. In 2,000 runs of 60 s by these rules, a bot jumped 4 times by itself in half
+of all runs or less, and 8 times on average. In half of the runs, the last time was in the first second, and in nine of ten within 10 s. A jump key of KovaaKs goes by its own times and
+never ends like that, so such a bot gets none, and the report says that its first jumps are left out. Until 0.1.0-beta.10, its key was down for a fifth of all
+times of 0.017 s, so it went on to jump by itself for the whole run, without a word in the report. The game has not been watched for this: with few frames, a timer ends up to a frame late, and the last
+try is only 0.013 s before the landing.
 
 **KovaaKs [confirmed].** A change to another dodge profile releases the jump key, clears its timer and
 draws again at once (`FUN_1411d5eb0`, `FUN_1411d5950`, `FUN_1411d0b30`). The key must have been up
@@ -1382,6 +1409,45 @@ of the fall counts in all flights ([game-logic.md](game-logic.md)). The way to A
 be above 1. The report says that a bot jumps less often only if it still does after that. The tries of Aimbeast are counted with the swap times of the file, and those of KovaaKs with the times that the
 conversion gives it. The pushes of an event count too: in Aimbeast they take the jumps in the air from the bot, because `JumpCurrentCount` is still 0 (85732 to 86070).
 
+**Times below a frame (2026-12-29) [read in the code of both engines]** (0x143079612; `FUN_1430496d0` and `FUN_143051140` in KovaaKs 3.9.16). A timer that is set at its own end comes in the next
+frame at the earliest ([game-logic.md](game-logic.md)). So when AimPort counts jumps, every time above 0 lasts at least a frame of the simulation (`play.beat` in `constants/simulation.json`): the tries of
+Aimbeast, the decisions about the key, the pushes by a timer and the times of the profiles. Before that, "B180 Voltaic" with times of 0.01 to 0.1 ms decided 21,000 times in each flight instead of 280
+times, and needed 30 s to convert. **Limits:** in both games, a longer timer also ends up to a frame late, half of one on average. The counting leaves that out on both sides, because a conversion
+must not depend on the frame rate. The first guess of the timers for a bot of KovaaKs (`jump/tries.rs`) still reckons with more decisions than frames. The counting corrects it, but not for a bot with a jetpack or
+an ability that pushes it up, which keeps the guess.
+
+**Plan: counting without dice (2026-12-29) [not built, for the time after the next release].** The number of events (`jump_counts.events`) is not a rule of a game, and with it, a profile that a bot rarely has gets few jumps to count. How often a bot
+jumps can be calculated instead: a jump begins the wait for the next one anew, so the rate is 1 divided by the mean time from one jump to the next. How much the calculation has to remember depends on the bot. The shares are those
+of the 1,089 different bots of KovaaKs that jump in the installed scenarios, by the settings in their files:
+
+| Bot | Share | What has to be remembered | How |
+|---|---|---|---|
+| one profile, no jumps in the air | 63 % | nothing | formulas, below |
+| one profile, jumps in the air | 14 % | when the bot jumped in the air | sums over these moments, for few such jumps |
+| several profiles at random, no jumps in the air | 16 % | the profile and the time until the landing at each change | the probabilities go on from change to change until they stay the same, a few million steps for each profile and round **[estimated]** |
+| several profiles in order, no jumps in the air | 5 % | also the time until the next decision, because KovaaKs keeps the key at a change | too slow in frames if both times are drawn **[estimated]** |
+| several profiles, jumps in the air | 2 % | also the height and the speed, which jumps in the air make different each time | no exact way known that is quick |
+| pushes by a timer besides own jumps | not counted | also the time until the next push, and the height | the same |
+
+With a flight of T, a mean time x between two tries, and m(T) as the mean number of whole times that fit into T, the mean time from one jump to the next is x · (m(T) + 1 + (1 - c) / c) in Aimbeast for a chance of c, or T + x / c if each
+landing starts the timer anew. In KovaaKs, for a chance p of the key that must be up once on the ground, it is x · (m(T) + 1 + P(X > T) + p / (1 - p) + 1 / p - 1), where P(X > T) is the chance that the first time is longer than
+the flight. m(T) is a division if the time is fixed, and else a sum over the flight. With `CanPogoJump`, the rest of the time at the landing
+has to be remembered too.
+
+**Checked [run, outside of the program]:** 48 random cases against 60,000 jumps by dice each, 24 with the key of KovaaKs, 12 with a timer that runs on in the air and 12 with one that a landing starts anew. Flights lasted 0.1 to 1.5 s, the shortest time
+was 0.03 to 0.8 s, the longest one up to 1 s more, or the same in every third case, and the chances were 0.05 to 0.95. The largest difference was 2.5 standard deviations, which 48 cases can have by chance. The rows of the table without a formula have not been tried.
+
+**Order of the work:**
+
+1. Bots with one profile and no jumps in the air, by the formulas.
+2. Bots with one profile and jumps in the air, by the sums.
+3. Bots that take their profiles at random and have no jumps in the air, by the probabilities at each change.
+4. All others go on with dice, but until each profile that jumps has enough jumps, and no longer for a fixed number of events. Then `jump_counts.events` is gone.
+
+Each step needs the proof first: the calculated rate against millions of events by dice for random bots, and against `core/tests/recorded/aimbeast/jump_swaps.tsv` where the bot swaps its profiles. It changes nearly every conversion that jumps a little, so all of them have to be
+measured against their originals again. The bot of "inovaTrack", whose profile "Close Long Strafes" gets 0.24 instead of 0.86 with 40,000 events, has six profiles at random and two jumps in the air, so it is one of the 2 %, and
+only step 4 helps it.
+
 **Pushes by a timer (2026-12-28) [read in the code]** (`AB_M_BOT.txt` 25208 to 25382, 88667 and 95747). The timer of an event runs on in the air too, where `JUMP` does nothing. So
 the time from one push to the next is the first end of the timer after the landing, and each end without luck adds an interval. A bot of KovaaKs tries its abilities by the
 same rule, so an interval that is always the same becomes `AbilityUseTimer` and the chance becomes `UseAbilityFrequency`, which is exact ([game-logic.md](game-logic.md)). KovaaKs cannot draw the time
@@ -1413,9 +1479,8 @@ like a wall **[confirmed]**. `Clip` lets shots pass, and `WeaponClip` stops only
 profiles **[confirmed]**: `NoCollision` for `DefaultNoCollision`, and `Clip` and `WeaponClip` for the names that are the same. `Default` and `FullClip`
 have none, so both stop the same: bodies and shots. A `FullClip` looks like glass (`MI_TR_Glass2`), and only a `Clip` is not drawn at all.
 
-**Aimbeast.** Every visible block of the editor that AimPort writes is solid. An image block may be
-visible without stopping anything, but this was never tried in the game **[unresolved]**, and the editor only offers it to
-verified users. A block of a container that is visible is solid too: only hiding it can take its collision away
+**Aimbeast.** Every visible block of the editor that AimPort writes is solid. An image block is solid too **[read in the code]**: its template and its
+mesh have the same collision as all other blocks. The editor only offers it to verified users. A block of a container that is visible is solid too: only hiding it can take its collision away
 **[read in the code]**.
 
 **Conversion.** Such a block becomes a wall or is left out. Rays show where the bots and a walking player
@@ -1511,8 +1576,19 @@ distance of the points. This works in 96 of the 1887 installed scenarios. 118 ha
 so new bots may appear in view. In a simulation of VT 1w2ts Advanced S5, the angle between a dead bot and
 the next one is about 23 degrees, as in KovaaKs, and 16 to 17 without this. That the player looks at the
 same place for 0.25 s, and 0.1 s more time for the game to notice a death, are choices and not values of
-the games. The inverted rule, with bots only where the player looks, has no counterpart (137 scenarios,
-such as Air CELESTIAL and Air Pure Perfected).
+the games.
+
+**Bots only where the player looks [read in the code].** With `InvertBlockedSpawn`, KovaaKs first takes the points that are free and within
+`BlockSpawnFOV` of the player's view to each side and up and down, or farther away than `BlockSpawnDistance` (0x14111a7a0). It measures from the
+middle of the player to the point itself, not to the body above it. Aimbeast has no rule that knows the player's view: `AI_Spawner_Manager` draws
+one of the points of the map. So the conversion does this:
+
+- **Bots that never die** appear only once, while the player still looks where it did at the start. For these, the new map only has the points
+  that KovaaKs would take then, so that they appear in front of the player as in the original. An example is SmoothBot Invincible Goated, whose
+  map has a point on each side of the player.
+- **Limits.** If these points are too few for all bots at once, or if there are none, the map keeps all points. It also does if any bot can die,
+  because a new one would have to appear where the player looks at that moment. Both are in the report. If the player turns before the bot is
+  there, it still appears in front of where the player began.
 
 **Which spawn points Aimbeast refuses [read in the code].** `AI_Spawner_Manager` (offsets 3430 to 3484 and 4200 to 4331) looks at the
 next point before it uses it. With `DisableSpawnOverlapProtection?`, it takes the point at once, and no bot blocks any point (3890), so bots
@@ -1610,10 +1686,9 @@ from how Unreal moves bodies **[inferred]**. 166 bots of installed scenarios fly
 
 **Slow-down and lives [confirmed].** A slow-down replaces the one before. At its end, the bot gets its
 whole `MovementSpeed`, also while it crouches or has a `SPEED` event. A hit gives points first, then
-slows down, then does its damage. A respawn with the same profile does not load the speed again, so a
-slow-down lasts into the next life unless an `ON SPAWN` event sets the speed. That rests on two
-assumptions about parts which are not exported: the spawner passes the same profile, and
-`ClearLatentActions` of a plugin also stops the end of the slow-down **[inferred]**.
+slows down, then does its damage. A death ends a slow-down and gives the bot its own speed back **[read]**: `Disable Bot`
+clears the delay that would end it (636) and puts the time line of the crouch back to its begin (1431). That runs the update of
+the time line at once (0x1430772c0, 0x143077300), which sets `MovementSpeed` (`AB_M_BOT` 102305 to 102805).
 
 **Recoil [confirmed].** The strength 1 is 1 degree. `RecoilSpeed` only changes how fast the view gets
 there. So AimPort no longer calls it an estimate.
@@ -1652,9 +1727,9 @@ a frame are machine code.
 ## C-029: Explosions of projectiles
 
 **KovaaKs [confirmed for 3.9.10].** A projectile with `Explosive` explodes when it hits a bot only if
-`ExplodesOnContactWithEnemy` is on (`FUN_141218d00`), and at a wall in any case (`FUN_1412186c0`).
+`ExplodesOnContactWithEnemy` is on (`FUN_141218d00`), and at a wall after `BounceCount` bounces (`FUN_1412186c0`), at once or after `DelayAfterWorldContact` (0x141077e00 in 3.9.16).
 `ExplodesOnContactWithWorld` has no reader that we could find. The explosion leaves out the bot that was
-hit. The damage to the others goes evenly from `DamageAtCenter` to `DamageAtEdge` at the distance
+hit, but not after a shot with `Pierces` that hits at once. The damage to the others goes evenly from `DamageAtCenter` to `DamageAtEdge` at the distance
 `Radius`, and the player who shot takes it times `SelfDamageMultiplier` (`FUN_14122b330`). Bullets
 without a way to fly can explode too (`FUN_141235fb0`).
 
@@ -1723,9 +1798,34 @@ In combat, which is as long as it has a living target, a bot only uses an abilit
 limits are. A bot of Aimbeast does not ask for that, so the report says so for each ability with `AIUseInCombat` that is converted, also for one that shoots a weapon at the bot itself (C-043). A bot with
 `NoAiming` has no target by itself, so nothing is said for it.
 
-Two more times of 0 stop a timer [read]. An ability with `AIReuseTimer=0` is only tried once in a life. AimPort plays that for the abilities that end the life of a bot, and leaves such a dash, push or
+Two more times of 0 stop a timer [read]. An ability with `AIReuseTimer=0` is only tried once in a run, because the controller of a bot keeps that over its deaths (`+0xc70`). AimPort plays that for the abilities that end the life of a bot, and leaves such a dash, push or
 sprint out, which the report says. With `UseAbilityFreqMinTime` and `UseAbilityFreqMaxTime` at 0, a bot draws only once whether it wants to use its abilities (`FUN_1411daf70`). The conversion lets it draw at
 each try, and the report says so. No installed scenario has either.
+
+**What the simulation plays [read in 3.9.16, translated].** A scenario of KovaaKs is played with the abilities themselves, by the rules in `constants/kovaaks/wishes.json`
+(when a bot tries them) and `constants/kovaaks/abilities.json` (charges, limits, times and hits of each one). It is read without them for that, so none of the
+means that a conversion needs are in it.
+
+- **Start of a run.** For `BlockAbilityOnStartDuration` seconds, a bot tries nothing (`+0xc61`, 0x1410294b0). That counts once with the time of its first character, not after a death and not for the next bot of its rotation (0x141032c70). These docs said until 2026-12-28 that it only counts for the player.
+- **A try** (0x141039790) goes through the four places in the list of the character, one after the other, and each may block the next ones. The game fills the list with abilities that do nothing (0x141053330).
+  Health is compared with both limits included, the distance too, but the angle must be smaller than `AIMaxTargFOV`.
+- **Charges** come back evenly in each frame, by the frame over `ChargeTimer`, while there are fewer than `MaxCharges` (0x1410550e0). A kill gives `ChargesRefundedOnKill` back (0x1410532f0).
+- **Hits** (0x141054270) add up. As soon as they reach `AIDamageReactionThreshold`, the sum begins anew, and unless `AIDamageReactionIgnoreChance` says no, the bot uses the ability after a time between
+  `AIDamageReactionMinDelay` and `AIDamageReactionMaxDelay`, whatever its other limits are. Without another hit for `AIDamageReactionResetTimer`, the sum is forgotten. `AIDamageReactionCooldown` sets a mark that nothing asks for.
+- **A single push** (0x14103f120) adds the speed of the ability to the speed of the bot, and without `NegateGravityForDuration` it counts the bot's own speed up twice.
+- **A dash** sets the speed in each frame (0x14103e890), before the movement of that frame, because the abilities wait for nothing and the movement waits for its controller (0x14103f0f0, 0x142bd2a20). `AbilityBlocksMovement` keeps the keys as they are and stops all other abilities but those that shoot, `AbilityBlocksTurning` keeps the view.
+  `LockDirectionForDuration` keeps the first direction.
+- **A wall** ends a dash with `CancelDashOnGreaterThan45Collisions`, if its surface looks back at less than 45° (0x14103deb0). Floors, ceilings and other characters count as well. `CancelDashVelocityFactor` of the speed is left,
+  or 0.1 cm/s in each direction with a factor of 0. The angle is that to the single way on which the capsule met it, so the way down from a step ends the dash too. The game tells that after the whole frame (0x142b81740, 0x142b8c3c0), so the
+  speed is the one that the wall has already changed (0x142e7d0b0): a dash straight into a wall keeps nothing of it. Whoever another character runs into hears of that too, but with the direction turned around (0x142b5ed80, 0x1429f3ac0), which
+  never ends the dash.
+- **A sprint** (0x1410407d0, 0x141072160) multiplies the highest speed when the character chooses it, which it does every 0.02 s. It works straight ahead, and to the other directions only with their settings. With `TapToSprint`,
+  it ends as soon as the keys lead where it does not work. With `Block45DegreesWhenSprinting`, the keys to the sides stay as they are while the bot goes ahead.
+- **Times that are not above 0.** A dash with an `AbilityDuration` of 0 is a single push. One below 0 begins, and ends in the next frame (0x143051fe0). So does a recall with 0 or less.
+- **A death** ends none of it (0x141065350, 0x141073910). The charges are `ChargesOnSpawn` again, and the first try comes a whole `AbilityUseTimer` after the bot appears. Everything else goes on, also while the bot is dead:
+  `DelayAfterUse`, `AIReuseTimer`, the sum of the hits, and the time until the bot decides again whether it wants to use abilities. The bot of a rotation gets a new character with new abilities (0x14102ad60),
+  but the times of `AIReuseTimer` still belong to their places in the list.
+- **Order in a frame.** First the body moves. Then each ability lives for the frame, and at last the timers run in the order of their times (docs/logic.md).
 
 **Aimbeast [confirmed]** (`AB_M_BOT.txt` L3374-3507). `Blink ATimer` starts when the bot appears and
 again after each `BlinkInterval`, or a random time up to `BlinkIntervalMax` with
@@ -2161,13 +2261,15 @@ outside. So it often turns around in the middle, and if its time is longer than 
 there. It trembles then, because it turns around in every frame, but nobody sees that. The distance is the one between the
 middles of both bodies, with their heights (`FUN_142b657c0`), as `VSize` measures it in Aimbeast.
 
-The first way ahead or back after a spawn or a change of the movement profile lasts for a time between `MinFBTimeChange` and
+The first way ahead or back after the first spawn or a change of the movement profile lasts for a time between `MinFBTimeChange` and
 `MaxFBTimeChange` as they are (`FUN_1411d6cd0`). Only later ones count `ForwardTimeMult` or `BackTimeMult` (`FUN_1411d8620`). The
 first way to a side counts its factor (`FUN_1411d6320`). Of 1,728 installed scenarios, 141 have such a factor ahead or back. An
 Aimbeast bot has no time of its own for its first way, so the report names that. In a scenario for KovaaKs, the time without a
 factor is that of the first direction if it is known, and else the longer one. `c038_returns.tsv` has the ways of 60 bots by the
 game's own functions, and a test compares them. The searches below also let the new bot of Aimbeast begin with the first time of
 the old one, which its file cannot have. At a change of the movement profile, the game draws new times (C-013).
+At a respawn, the time ahead or back goes on, and only the one to the sides begins again. With `RestartDodgeProfileTimerOnRespawn`, everything begins again
+[read in 3.9.16, 0x14102f7a0].
 
 **The same numbers [run, 2026-12-27].** The simulation and the functions of the game got the same scenario and the same random numbers, 4,000
 random bots that keep a distance for 20 s. 3,954 pressed the same keys all the time while the game had 2,400 frames per second, and 3,999 with
@@ -2217,7 +2319,8 @@ A conversion gets what the bot does from 120 frames per second on, where the rat
 **What the converter does.** Other ends and pauses let the bot move about like in the source. It plays both games
 (`core/physics/src/distances.rs`, 60 frames per second, with the acceleration and friction of the engine), and
 searches for five numbers: both ends, the chance of a pause, and its shortest and longest time. Each search
-begins with 24 sets that are good for many bots (`constants/aimbeast/distances.json`). With `--thorough` it is larger.
+begins with 24 sets that are good for many bots (`constants/aimbeast/distances.json`). With `--thorough` it is larger. It plays all of its generations. Until 2026-12-29, it ended after the first
+one without a gain, mostly the second one, so small changes of the random numbers decided what it found, and `--thorough` changed nearly nothing: "VT Ground Advanced S5 Bot 3" got 10.1% instead of 6.5%.
 The result is compared with the old formula in runs that the search has not seen, and the better one is
 written.
 
@@ -2285,6 +2388,9 @@ searches, also with a far end that is 5, 15 or 30% nearer, are played in the roo
 is in the way, the settings of the first search differ by 1 to 6% in the room, and by 44 to 60% where one is. So the limit
 of 8% is not critical. Without it, six scenarios such as "Smoothsphere" got worse by chance.
 
+Until 2026-12-29, this look at the room often saw nothing. The map was left out if no bot of the scenario turned at walls, flew, bounced or pushed others, so a bot that only keeps a distance fell for the whole run. And a bot whose
+patterns come once each before any comes again had none of them in most of its runs and stood still. All settings were equally good then, and those of the first search stayed.
+
 **Jumps.** The search moves a bot that jumps as on the ground. In the air, it may have 5% of that control. Then it goes on along a
 straight line during a pause and gets away from its distance: "VT Poptrack Intermediate S5", which jumps all the time, was up to
 33 m away instead of 26 m. So the bot is also played in its room if no wall is in the way. If
@@ -2340,6 +2446,13 @@ left and right, also if the bot moves ahead and back.
   `FUN_141072160` in 3.9.16, C-022), so a bot is not slow only because it crouches. Until 2026-12-28, the simulation compared with the speed
   of a standing bot, so one whose `MaxCrouchSpeed` is below that share turned around again and again while it crouched. 15 installed
   files have such bots, such as Close Fast Colosseum Robots and MSS Insanity Raspberry.
+
+**A bot at exactly its highest speed [confirmed, run outside of the game, 2026-12-29].** The game compares squares: x² + y² + z² of the speed, also the one up and down, with (`MaxWalkSpeed` · `BlockedMovementPercent`)². A bot on the ground or on
+its wings gets its speed from its way: (place now - place before) · (1 / time of the frame) (`142b3f7f0`, `142b3e4b0`). All of that has 32 bits, and a place some 10 m from the middle of the map only has steps of about 0.0001 cm. So with a `BlockedMovementPercent` of 1,
+the speed is a bit below or above the highest one, on the same side for as long as its direction and the size of its place stay. In 49% of the cases with random places and directions, the bot counts as slow. Until 2026-12-29, the simulation had 64 bits, so such
+a bot was never slow. Now it rounds the place, the way and the speed in the same steps for this look, and compares the squares in 32 bits. 60,000 random moves and looks have the same bits as with the instructions of the game, and
+`c039_rounding.tsv` has 160 of them. In the air, a bot keeps its speed instead of taking it from its way, unless it flies by its view. There the game only rounds while it cuts the speed to the highest one, which matters for a bot that keeps its height, and the simulation does not do that yet [open]. The way itself comes from a simulation with 64 bits, so a run is not the same as one of the game digit by digit, which also depends on the frame rate there. 76 installed files have such bots without `CounterStrafeOnCollision`,
+such as those of Pasu Voltaic. They jump most of the time, so their ways to the sides last about as long as before in the simulation (64 different scenarios, 2 runs of 40 s each).
 
 **Pauses and both rules [confirmed, run outside of the game, 2026-12-26].** A turn of any kind first draws the pause between
 `StrafeSwapMinPause` and `Max` (`FUN_1411d8710`). Only at the end of that, the bot goes to the other side and draws the time for it
@@ -2504,7 +2617,7 @@ the workshop, in percent, in 32 runs that the choice has not seen:
 Chance is the difference between two sets of runs of the same bot. The genetic search had seven numbers, the
 times and the range, and took 3 to 6 times as long for almost nothing, so it is not in the converter.
 
-The four best choices are compared once more as the player sees them in the app, which can overrule the order (C-084).
+The six best choices are compared once more as the player sees them in the app, and that decides (C-084).
 
 **What was chosen** for the movement profiles of all installed scenarios: 1,568 look for walls, 311 are
 better without that, and 411 have the times that they really have.
@@ -2553,7 +2666,7 @@ movement profile. What it does with `InitialRightMovementState` and `InitialForw
 
 | Setting | The first direction comes back |
 |---|---|
-| `InitialSpawn` | only in the first life; later, the bot goes on in the direction in which it died, for a new time |
+| `InitialSpawn` | only in the first life; later, the bot goes on in the direction in which it died, to the sides for a new time, ahead or back for the rest of its time (0x14102f7a0) |
 | `EverySpawn` | at each spawn, and at each end of the time of a movement profile (C-013) |
 | `SwapDodgeProfile` | never. The first life always begins to the right and ahead, whatever the settings say |
 
@@ -2594,6 +2707,16 @@ object in the middle of the box (`kovaaks-sce-format.md`, 4.8).
 A jump pad gives nothing if the waypoint is lower than the character, or to one without gravity. Whoever stands in
 a zone that takes away health when it appears gets the first damage only after one `Cooldown`.
 
+**Where that is [read in 3.9.16].** These objects are the Blueprints `SpawnableHurtKillVolume`, `SpawnableTeleporter` and `SpawnableJumpPad`. The arena follows them whole (`core/simulation/src/arena/objects.rs`):
+
+- `Hurt` takes its damage without a push (0x14106fa10, 0x14106bbf0), and less than 0 gives health. It does it as soon as somebody touches it, unless the last `Cooldown` for them still runs. With `Kill`, everybody who has hurt the victim gets the kill.
+  `DoNotKillPlayer` of the Blueprint would keep the player from both the damage and the death, but no map can set it: objects only get the properties in the table of the game, and this one is not there (0x1409b6d60, 0x1409dc090). So such a zone always
+  hurts the player too, and a conversion of a zone that spares him says so.
+- `Teleporter` goes to `MainBBHeight` above its waypoint, whatever size the bot has by then (0x141074f00, 0x1410752b0). For a ball that is twice its radius, as the game sets its height when it reads it (0x141186140). Without a waypoint it does nothing.
+  The waypoint is the first one in the map whose name is the same in any case, and two empty names are the same too (0x141115c10, 0x14111d550). The game looks for it again when all objects are there, so their order has no effect (0x1409d2670).
+  With a `TeleportDelay` below 0 it never moves anybody.
+- `JumpPad` throws once, and again only after the character has left it. What it gives replaces the whole speed (0x14106f620).
+
 **Checked with the game's own functions [run]**, in 3.9.10, whose code is the same in 3.9.16: 3,000 throws are the same. Three things were not, until 2026-12-27:
 a jump pad stopped a body without gravity, which keeps its speed in the game. A teleporter that waits for its delay blocks all others. And the pauses of a
 `Hurt` follow each other without the rest of a frame between them, as long as the body stays. Our shape of a zone is a bit larger at its edges, so 3.9% more ways get
@@ -2618,7 +2741,8 @@ in, 3.3 cm earlier on average.
 - A launch pad only throws whoever begins to touch it, also if others are in the box [read: `LaunchPad`, 2976 to 3289]. It does not throw the player before the start of the run (`Player Frozen`,
   `LaunchPad`, 0 to 283). When that ends, `LaunchpadFix` lets the pads throw all in their boxes (`AB_C_Trainer`, `Toggle Freeze Character`, 776).
   `DisablePlayerMovement` is another setting, which no pad asks for.
-- `Kill_Block` kills the player, and everybody sees it. Nothing hurts bots, and no teleporter waits.
+- `Kill_Block` kills the player, and everybody sees it. A bot that touches one is taken away, which is no kill. A bot
+  in an `End_Game_Block` ends the run (`AB_M_BOT`, 51143 to 51294). No teleporter waits.
 - All of them also work for a player who may not move: that only switches off the keys.
 
 **What the converter does.** It plays each bot and the player in their room for 60 s, 16 times, with their own
@@ -2671,7 +2795,8 @@ in them, where a wall pushes the body of the source to at once. In three of the 
 
 **Back to KovaaKs,** a launch pad becomes a jump pad whose waypoint is the highest point of the way of somebody
 who stands in it. One that does not throw up, or only characters without gravity, is left out. Both installed maps
-with launch pads have such a player.
+with launch pads have such a player. The jump pad takes the speed from the gravity of whom it throws (`SpawnableJumpPad`, offset 789), so that is the gravity of the first character
+who can get there by itself. Until 2026-12-29, it was that of the player, also if he stands still, so the bots of Q AIM POPCORN ARENA flew off 1.41 times as fast.
 
 **How it was checked.** All 59 installed scenarios with zones were converted and read back, and both versions were
 played with the same numbers. Who gets into which zone, and who dies when, is the same, or the report says why not.
@@ -2681,6 +2806,11 @@ played with the same numbers. Who gets into which zone, and who dies when, is th
 **Open.**
 
 - Teleporters with a delay (3 scenarios), and damage that does not kill.
+- **Pads that throw bots without gravity to KovaaKs [read in the code, not built].** In 10 scenarios, launch pads throw bots without gravity up, down and level: FIREWORKS FLICK (3 versions), MULTI ANGLE SMOOTHNESS - WCL, CLICKING
+  ASTRONAUTS - WCL, PRESSURE BALANCE (2 versions), and only level in SMOOTH LINES - WCL and PRESSURE AIMING (2 versions). In FIREWORKS FLICK, MULTI ANGLE SMOOTHNESS, CLICKING ASTRONAUTS and SMOOTH LINES, only the pads move the bots, so they stand still in KovaaKs. A jump pad (`SpawnableJumpPad`, 365 to 1457) does
+  nothing for a waypoint below the character. Else it gives the speed up √(2 g h) and the level speed d / t, where t is that speed divided by g. Without gravity, both become 0, because the engine divides by 0 as 0 (0x143176d00), and
+  a throw without any speed changes nothing (0x141042fa0). So a pad can never throw anybody down, and it throws level only as part of a throw up. Two ways that follow from this: with a tiny gravity, such as 0.0001, a waypoint far away gives nearly every speed
+  that leads up or level, but none that leads down. And who only moves by pads of one speed flies along straight lines, which could become a path of waypoints for a bot that flies.
 - "Vertical Nirvana": its player walks, so nobody knows from where it gets into a zone. Its pads use the speed from
   their middle.
 
@@ -2689,14 +2819,19 @@ Nothing of it was tried in the game. No installed map in the Reflex format has t
 ## C-042: Walls that throw bots back
 
 **KovaaKs [read in the code and in the Blueprint `FPSCharacter`].** With `BounceOffWalls`, whatever a character hits while it does not stand mirrors
-the speed that it had at the start of the frame (`FUN_1412104e0`). Nothing of the speed is lost, and ceilings do it
+the speed that it had at the start of the frame (`FUN_14106fd70`). Nothing of the speed is lost, and ceilings do it
 too. A character on the ground never bounces, and landing on a floor counts as standing.
 
 115 scenarios have moving targets with that setting. Only 86 of them have one in the air, and there it matters
 little if the target gains its speed quickly. In 40 of them, a turn in the air takes 0.5 s or longer.
 
-**Aimbeast.** Nothing mirrors a speed. A launch pad replaces all of it, and the event for a collision can only
-turn the bot around between left and right. So a wall stops the bot, and it has to gain its speed again.
+The mirror works for the speed up and down too. So a wall that is not upright throws a target up or down: it turns a part of the speed towards the wall
+into speed up, and a target between slanted walls gets higher than its jumps alone would take it.
+
+**Aimbeast.** Nothing mirrors a speed. A launch pad replaces all of it. So a wall stops the bot, and it has to gain its speed again. But events can throw it
+up: every trigger can have every effect **[read]** (`AB_M_BOT` 25173 to 25547), also those for a collision and for a new direction. `JUMP (IN AIR)` gives the bot a new
+speed up, or down below 0, which it draws evenly between two numbers, and leaves its other speeds alone (`Jump In Air` 7856 to 7864). It needs the free height above the bot that
+`MinJumpCeilingClearance` says. Until 2026-12-28, this section said that the event for a collision can only turn the bot around, which was wrong.
 
 **What the converter does.** Bots in the air are now played with the physics of the air (`Body::go` in
 `walking.rs`). Before, the search for turns at walls used those of the ground for everybody. A bot that bounces is
@@ -2712,6 +2847,65 @@ Other times and a stronger control only win if the gap gets smaller by 2 percent
 
 Until 2026-12-22, a bot was played without its room if no bot of the scenario turned at walls, flew or pushed, because the
 converter did not collect the walls then.
+
+**Heights between slanted walls** (`core/convert/src/rebounds.rs`, `core/trainers/aimbeast/src/wall/rebounds.rs`).
+
+*Turning at the touch.* A bot that looks for walls turns around before it touches them, so nothing happens to its speed up or down. It also turns away from the wall at its left and from the one at its
+right by checks of their own (`AB_M_BOT` 68991 and 69481) every 0.05 to 0.1 s, so it zigzags where both are close, such as in a peak **[read]**. So a bot between slanted walls does not look for walls
+at its sides. An event turns it around when it touches something (`ON COLLISION` -> `SWITCH DIRECTION (L/R)`), as KovaaKs does. After that, the event does nothing for 0.2 s (28830).
+
+*What the wall does.* The game lets a body slide along what it hits, which takes away its speed into the wall. The mirror of KovaaKs takes away twice that. So a touch changes the speed up and down in the right
+direction and by half as much, however the bot arrives, and at any frame rate, because the turn comes in the same frame. There is one exception: a body in the air never goes up faster after it
+slid along something (`unboosted` in `core/physics/src/ground/air.rs`), so walls slow a fall and throw a bot down, but never lift it.
+
+*Landing.* The ground is a touch too, but turns nobody around in KovaaKs. So a second event can turn the bot back when it lands (`ON LANDED` -> `SWITCH DIRECTION (L/R)`). But who slides from a
+wall to the ground lands while the first event still does nothing, and then only the second one turns it, back to the wall. In VT Penta Bounce Advanced S5, that gave 0.9 quick turns in 10 s instead of 0.3.
+So the search tries both. A flat ceiling has no event of its own, so it still turns the bot around.
+
+*Only where something leans.* All of this is only for a map in which at least one side of a solid leans upward. Bots can also throw each other up in the air, as in VT Popcorn Advanced S5 Hard, whose walls are all
+upright. Turning at the touch would make that one worse: 2.0 s instead of 3.7 s from jump to jump, with 5.2 s in KovaaKs **[measured in both simulations]**. So its bots keep the look for walls.
+
+*The missing height.* What walls do not lift, the jumps off the ground have to: they get stronger, and gravity may get weaker. No formula knows by how much, so both games play the scenario:
+
+1. **One look at the source.** It is played for 20 s with a player who does nothing, if it has a bot with `BounceOffWalls`, something leans upward, and the new files would be others with a turn at the touch. If a bot that goes up turns around and is more than 6 cm/s faster upward
+   after that, a wall has thrown it up, because gravity only makes it slower. If that never happens, nothing else does.
+2. **The search** first plays the bot with and without the turn at a landing, and without all that, in three runs each. If the last one is the closest, the search ends. Otherwise it plays three jumps with three gravities in three runs each, and the four best of these in six more. All choices
+   have the same seeds, and all runs of a choice count together. The closest one is that with the smallest sum of these differences to eight runs of the source: the heights, the speeds up and those to the side, each
+   from the lowest to the highest hundredth and as a share of how much they differ in the source; the turns and the quick ones (within 0.6 s after another one), as a share of all turns; and the time from one jump off the
+   ground to the next.
+3. **The decision** comes from eight other runs, next to a bot without all that. The choice only stays if it is closer by more than chance makes, and if it has no more quick turns. Chance is half of the most by which two halves of the
+   same runs differ, because two halves differ twice as much as all of them together are off.
+
+Nothing depends on the clock, so every computer finds the same. A thorough conversion has four times as many runs.
+
+Bots of VT Penta Bounce Advanced S5, in 16 runs of 20 s with other seeds than those of the search **[measured in both simulations]**. The converter chose 1.1 times the jump and 0.9 times the gravity:
+
+| | KovaaKs | Aimbeast without it | Aimbeast with it |
+|---|---|---|---|
+| Heights from the eyes of the player in cm: 10%, 25%, half, 75%, 90% | -561, -345, -40, 198, 326 | -570, -385, -156, -8, 92 | -558, -353, -48, 162, 272 |
+| Mean difference of the heights to KovaaKs | | 121 | 21 |
+| Turns in 10 s | 3.6 | 4.7 | 4.2 |
+| Seconds from one jump off the ground to the next | 4.4 | 3.7 | 4.2 |
+| Falling bots that still fall after a lower wall | 197 of 201 | 69 of 76 | 103 of 103 |
+
+The mean speed up in cm/s before and after single touches in the same runs. Below 0, the bot falls:
+
+| Wall | Arrives | KovaaKs | Aimbeast with it |
+|---|---|---|---|
+| Lower | falling | -474, then -166 | -439, then -303 |
+| Lower | level | 36, then 260 | 2, then 26 |
+| Lower | rising | 307, then 482 | 295, then 280 |
+| Upper | falling | -165, then -86 (very mixed) | -105, then -303 |
+| Upper | level | 20, then -416 | 6, then -216 |
+| Upper | rising | 209, then -499 | 217, then -278 |
+
+With 1.2 times the jump and 1.1 times the gravity, the heights were 36 to 44 cm off at 30, 60, 150, 240 and 480 frames per second, and 51 cm at 1,920 in fewer runs, with 4.0 to 4.4 turns in 10 s.
+
+*Tried and left out:* an event that gives the bot a drawn speed up at some of its turns (`JUMP (IN AIR)`). It gets the heights right on average, but also throws falling bots up again and keeps them in the
+peak, where they zigzag. Launch pads along the walls have the same problem, because they replace the whole speed (C-041), so they cannot depend on how the bot arrives either.
+
+A bot with more than three other events, or that never moves to its sides, does not get all that, and the report says so. A quick conversion never plays, so it has none of it either, and neither has one in a browser (docs/web.md). The numbers are in
+`constants/convert.json`.
 
 A bot that only wobbles, less than 1 m in each direction, is compared as well now. Before, it kept its own times, so
 it could cross the whole room.
@@ -2751,8 +2945,8 @@ it shoots explodes next to the target and hurts it too.
 
 - A bot tries its abilities in steps of `AbilityUseTimer`, the first time one step after each spawn (C-031). A use needs
   a charge (`ChargesOnSpawn`, one more each `ChargeTimer` s, at most `MaxCharges`), and `DelayAfterUse` must be over.
-  Each try blocks the next ones for `AIReuseTimer`, also if it did nothing. `BlockAbilityOnStartDuration` only counts
-  for the player.
+  Each try blocks the next ones for `AIReuseTimer`, also if it did nothing. `BlockAbilityOnStartDuration` counts for
+  bots too, once at the start of a run (C-031).
 - A use pulls the trigger for 0.1 s (`FUN_1411e15f0`). The weapon shoots as soon as `TimeBetweenShots` after its last
   shot is over, if that is within these 0.1 s, and then `DelayBeforeShot` later.
 - An explosive projectile explodes `DelayAfterSpawn` s after its shot. A shot without a flight ignores that and
@@ -2861,6 +3055,8 @@ walls (C-010). Aimbeast bots cannot push.
   slows it down then, and not below that speed (`FUN_1411e1a30`, as in the engine: too fast means more than 1%
   over the square). Almost all of these targets have `Friction=0`, so they keep the speed until
   they turn or hit a wall. In Pasu Revosect, the target is faster than its own top speed most of the time.
+- The line goes from the camera in the eyes of the helper to that of the target (+0x960 of both, 0x14103cac0). That camera is on the axis of its capsule, which gets no nearer to a wall than the radius of its body, or half of its height up and down. So a wall that is no clip stops the push of a helper that
+  touches it. `pushing.rs` keeps that distance since 2026-12-28; before that, helpers got as near as a point does, and pushed through each wall that they touched.
 - The ball hangs in front of the eyes, and a helper with `NoAiming` looks the way of its spawn point (C-010). `pushing.rs` does the same since
   2026-12-28; a helper that looks for others is taken to look right at the middle of the target.
 - A helper only pushes bots of other teams. Pushes that reach nobody are now left out when the file is read.
@@ -2970,6 +3166,13 @@ one way (5 scenarios, such as the MSS Insanity Raspberry ones). Nothing of it wa
 `135DegreeSprint` and `180DegreeSprint` allow it ahead and sideways, sideways, back and sideways, and back. Straight ahead it always works.
 Its own acceleration limits how much faster or slower a bot gets within one sprint. A bot has one sprint at a time: a new one replaces the last one, and the end of
 any of them (0x141040760) ends the one that goes on. With `TapToSprint` (0xd94, read at 0x1411b9f00), a sprint also ends as soon as the keys lead where it does not work, or nowhere (0x141064380).
+That needs an `AbilityDuration` of at least 0. The character can attack again then, but its trigger is not pulled anew, unlike at the other ends (0x141071030).
+
+Two more things end a sprint **[read]**:
+
+- **Its key.** With an `AbilityDuration` of 0, it ends as the key is let go of (0x1410405b0). With `TapToSprint`, that only happens if no sprint has begun or ended since one ended by the keys that move. It
+  counts for the keys of the player and for those of a recording (0x141053ff0, 0x141054050, 0x141052d50). A bot that uses the ability by itself holds no key.
+- **A shot.** With `AbilityBlockedWhenAttacking`, it ends as soon as its character pulls the trigger (0x1410405e0). Its timer goes on, and ends a later sprint too.
 
 **Aimbeast.** A bot has no sprints. The event `SPEED UP/DOWN` changes the speed for good, and no event ends it after a
 time.
@@ -2993,8 +3196,11 @@ and health. Nothing of it was tried in the game.
 
 ## C-048: Abilities that take health, and the other abilities
 
-**Abilities that take health.** A movement ability without a speed and with a negative `HealthRestore` takes that much
-health at each use (Valorant Reflex Flick Strafing, Inclined Static Tracking). It becomes a life time like C-043: the
+**Abilities that take health [read in 3.9.16]** (0x14103f120). A movement ability with a `HealthRestore` below 0 takes that much health at each use, whether it moves the character or not. That is a hit by the character itself, without a push (0x14106bbf0), so `BlockSelfDamage` and
+`InvincibleBots` keep it from that, and `AIDamageReaction` does not notice it. More than 0 gives health to a living character, up to its `MaxHealth` (0x14106c3d0, 0x141072000). The arena does both.
+The charge, the key and reloading come before that, and everything else after it: the push, or what the dash blocks, the weight that it takes away, the trigger and its ball. So if the health was too little, all of that happens to the dead bot, to the next one of its rotation, or to the one that is back without a delay already.
+
+**The conversion** reads only an ability without a speed (Valorant Reflex Flick Strafing, Inclined Static Tracking). It becomes a life time like C-043: the
 tries are played until the bot has no health left. A bot that only uses it by a chance gets the mean time, and the
 report says so.
 
@@ -3018,6 +3224,11 @@ once, without a duration: the Reactive Flick scenarios, Inclined Static Tracking
 Valorant Adapt push targets without gravity, or at hits, and Emotional Damage pushes a target with a jetpack. Melee
 hits are lost in 13 scenarios, shots of abilities in 10, for example the "smooth jump weapon" of the Whisphere
 scenarios. Nothing of it was tried in the game.
+
+**A weapon that lifts its own bot [not built yet].** The "smooth jump weapon" of six scenarios (Whisphere, its versions 80%, Small & Slow, Small & Slow 75% and Viscose, and Wheirdsphere 67 Radius) shoots a rocket that hardly moves (`MuzzleVelocity` 0.01), so it explodes at the bot and pushes it with
+`FlatKnockbackVertical` 40, on top of what its damage gives, times the `DamageKnockbackFactor` 8 of the bot. The bot tries it every `AbilityUseTimer` (0.2 s) while it wants to, which it draws anew after 0.3 to 1 s with a chance of 60% (`UseAbilityFrequency`, C-031) **[read in the files]**. Each use adds about 440 cm/s to its speed up, against a gravity of
+1,100 cm/s², and its speed up stays below about 1,400 cm/s **[played in the simulation]**. So the bot goes up and down through 30 m, and in Aimbeast it stays on the ground: these scenarios are 58 to 64% like the original. `Boost` in the neutral scenario gives a bot a speed up instead of adding one, so this needs a push that adds to the
+speed that the bot has. Whether an event or the jetpack of Aimbeast can do the same is not looked at yet.
 
 ## C-049: Pushes up and stops by a timer, and several abilities
 
@@ -3063,7 +3274,7 @@ strafe starts when the player holds a key to a side, or ahead or back with `MBSF
 is held, up to `MBSTime3`, and with `MBSRequireEnemyAlive` only while a bot is alive. Letting go keeps it. It ends when
 the player holds the other key, and then the score gets its time times `MBSTime1Mult` below `MBSTime1`, `MBSTime2Mult`
 below `MBSTime2`, or else `MBSTime3Mult`, but at most `MaxMBSScore` in all if that is above 0 (`FUN_14121cb00`,
-`FUN_14121c3c0`, `FUN_14121b240`, `FUN_14121b950`). What `DistanceScoreCondition` does was not read.
+`FUN_14121c3c0`, `FUN_14121b240`, `FUN_14121b950`). C-107 has what `DistanceScoreCondition` does, and when the distance is measured.
 
 **Aimbeast [confirmed]** (`AB_C_Trainer.txt` L1612-1632, docs/aimbeast-decompiled-gaps.md section 4). DISTANCE TRAVELED
 adds 20 points for each second in which the level speed of the player is at least its walk speed, but at most
@@ -3112,7 +3323,7 @@ appear, and spawns it at once without a custom delay. The end of a `LifeTime` hi
 
 **Conversion to Aimbeast.**
 - To and fro between two waypoints: a movement to and fro. Each way takes the way at the bot's speed, and twice the time
-  to reach that speed under its acceleration, because the bot turns around at each end. Seen from where the player
+  to reach that speed under its acceleration, because the bot turns around at each end. With `FlightObeysPitch`, that is `Acceleration` and `MaxSpeed` together (C-100). Seen from where the player
   appears, the sideways, ahead and up parts of the way get the same parts of the speed and the acceleration. The bot
   starts at the lower waypoint and first moves up. That is exact while the acceleration is steady.
 - Round along three waypoints or more: a path of the spawn group in the neutral scenario, with the speed of the bot,
@@ -3127,6 +3338,9 @@ appear, and spawns it at once without a custom delay. The end of a `LifeTime` hi
   life that ends in a frame after that of the check costs another 0.02 s. With the 0.039 s until 0.1.0-beta.9, a hop took 50 ms at
   240 frames a second. With 0.033 s it takes 40 ms from 144 to 4,000 frames a second, 41 at 100 and 43 at 60 [simulated, with the order
   of the Unreal Engine: first the bot, then the timers]. The bot is there for 83 to 98% of the time.
+
+**Several spawn points with a path each [not built yet].** AimPort only reads a path if its bot has a single spawn point. In 8 installed scenarios, 8 to 180 spawn points have one of their own: Multi-directional Tracking, 4BK - AD Strafing Mixed Adapt, e1se Far Angle Smoothness EASY, both 3D Switching and the
+three Fireworks Flick. Their bots move in another direction in each life, but nowhere here. Until 2026-12-29, nothing said so. Now the report counts these spawn points. Each path would need a bot of its own with this spawn point, and each of these bots the same chance.
 
 **Conversion back to KovaaKs.** The Aimbeast reader reads a scenario with `SpawnInOrderID?`, a single bot, at most one
 at a time, at least three spawn points, and a `LifeTime` below 0.1 s, as such a path. Its points are the spawn points in
@@ -3150,23 +3364,25 @@ porting-open-questions.md) [read in the code: `FUN_141206790`, 0x141066280 in 3.
 the shape, which is 0x141066260 and returns the `MainBBType` at `+0x6f0`: 0 and 1 are cylinders and boxes, 2 is a ball. The runs did not check
 this distance, because a stand-in answered for the function]. The capsule holds the head too (C-015), so its middle is half of the head's
 part above the middle of the body, and the point is half the height and half the head's part below that. The reach is twice
-`MainBBRadius` (`+0xd48` is 2, set only by the constructor), and three times that while the bot climbs (below). Any bot, flying or not, also
-arrives once it is within half its reach on the level, however high the waypoint is ("Arrived horizontally"). Then it waits for a random time
+`MainBBRadius` (`+0xd48` is 2, set only by the constructor), and three times that while the bot climbs (below). A bot also
+arrives once it is within half its reach on the level, however high the waypoint is ("Arrived horizontally"), but not if it has a jetpack and something
+solid is between it and the waypoint (0x14102a330 in 3.9.16). Then it waits for a random time
 between `BotPauseTimeMin` and `BotPauseTimeMax` of that waypoint (`+0x238`, `+0x23c`, `FUN_1411d1fa0`; no wait if the least is 0
 or the most is smaller), and heads for the next one, or the first one again with `LoopingPath`, or stops. Each time it looks, it moves on
 by one waypoint at most. So a bot turns up to 0.1 s after it arrived, at every frame rate.
 
 **Steering [confirmed in the same runs; climbing only read].** `FUN_1411da570` takes the direction from the middle of the body to
 the waypoint, and its angle on the level from where the bot faces. It presses one key: ahead within 45°, right or left
-from 45° to 135°, and back beyond that (`+0x750`, `+0x754`). With `FollowAimAtWaypoint` and `FollowUntilCombat`, `FUN_1411c95f0` turns the
+from 45° to 135°, and back beyond that (`+0x750`, `+0x754`). The other of both directions keeps the key of the movement profile or of the limits for distances
+[read in 3.9.16, 0x141039c40]. With `FollowAimAtWaypoint`, and with every other choice while it has no target, `FUN_1411c95f0` turns the
 bot by at most `WaypointTurnRate` degrees a second, from the point below its middle to the waypoint. So a bot that flies moves that point
-along the waypoints, and its middle above them. With `FollowAimAtTarget` it faces the player [inferred from the name]. If the direction is more
+along the waypoints, and its middle above them. With `FollowAimAtTarget` it faces its target if it has one [read in 3.9.16, 0x141038ae0]. If the direction is more
 than 30° above the level and the bot flies without `FlightObeysPitch` or has a jetpack, it climbs with its jump key (`+0x7ec`,
-`FUN_14156dea0`), which ends at the next waypoint or below 30°. No installed bot with a path does.
+`FUN_14156dea0`), which ends at the next waypoint or below 30°. The jetpack only counts for a bot that does not fly. No installed bot with a path does.
 
 **Curves at waypoints.** AimPort plays a round of the path step by step, in frames of 1/240 s, with the rules above and
 the movement of the bot: its key adds its acceleration to its speed, up to its highest speed, and its friction on the
-ground turns its speed toward the key while it walks [inferred, as in the Unreal Engine]. One that flies moves along
+ground turns its speed toward the key while it walks [read in 3.9.16, 0x141041340]. One that flies moves along
 where it faces, up and down too, if it has `FlightObeysPitch`: its keys lead along the axes of its view, and all of them together count as one key
 (`FUN_14106ce50` of 3.9.16) [read]. Without it, they lead along the axes of its body, and the engine leaves out their part up and down
 (`FUN_142b34b30`, because such a bot is in the walking mode) [read]. So it stays at its height until it climbs. Until 2026-12-28, AimPort let it follow its view. 5 installed scenarios may have
@@ -3247,7 +3463,7 @@ Osu courses too, and several bots, as long as each one has its own track.
 - A gate is 20 cm thick, and only as wide and as high as the drift that the check allows, 2 × 10 cm, so that a bot
   beside the line still touches it at its point. A pad that lies along the new way instead would stick out sideways
   in a corner and turn the bot early, and a bot that comes round a corner of 90° or more would never touch it.
-- The engine sweeps the body along its way in each frame and reports each box that it crosses [inferred], and the
+- The engine sweeps the body along its way in each frame and reports each box that it crosses, one after the other [read, 0x142b9bcc1 of Aimbeast], and the
   new speed counts from the end of that frame, so the bot turns at most a frame late.
 - A bend of more than 135° at a gate would let the bot touch the gate before it again on its way back, which would
   send it back. So before the layers, each point at such a bend is left out and the points are spread evenly again,
@@ -3258,8 +3474,17 @@ Osu courses too, and several bots, as long as each one has its own track.
   shape follows the points of the path. The points come from the round that KovaaKs plays (C-051, curves), so the
   bot rounds each corner as in KovaaKs.
 - The bot appears a centimetre past the first point of its path along the way that leads there, where it touches the
-  first gate and no other, so that this gate fires at once [inferred: the game also fires the overlap of a body that
-  appears inside the box].
+  first gate and no other, so that this gate fires at once **[read in the code]**. All bots are made at 0, 0, 0 before the run and lie
+  disabled there (`Add Bots To Pool` in `AI_Spawner_Manager` 34 to 38). A bot that appears is one of these, made anew or not: its collision is
+  switched on (`AB_M_BOT` 5478 and 5499, 0x142a494b0, which compares its touches at 0x142a495c6), and then it is put at its place
+  (5480 and 5501, 0x142a497a0 called at 0x140b71040). That ends all touches of before and tells it all that it touches there
+  (0x142b9bbd0, then 0x142b81170 and 0x142b78780) before anything else happens. The pad keeps the new speed for its next movement (0x1429fd730), and
+  nothing until then takes it away. A pad that is made after a body compares its own touches as it begins (0x142a3498e in
+  0x142a34810), so the order in which both are made does not matter.
+- It fires each time that the bot comes back, also if the bot never left the box: as the bot dies, its collision is switched off (5613), and
+  that ends all of its touches (0x142b9bc6a to 0x142b9bc71, 0x142b9c7d0, 0x142b7a2c0). So nothing is left from the last life.
+- All that comes from the timer of `Spawn AI` (`AI_Spawner_Manager` 295), after all movement of a frame (0x143078ec0 at 0x142d60503). So the bot moves
+  with the speed of the pad from its first movement in the next frame on, and the simulation does the same (`Came::Appears` in `core/simulation/src/stage/fields.rs`).
 - A path that comes back has a track that comes back. One that does not could end at a pad with the speed 0, so that
   the bot stops at its last waypoint, as in KovaaKs [not built yet: such paths stay lost, C-051].
 
@@ -3387,7 +3612,7 @@ simulated, it takes corners as sharp as the points of the path. Nothing of it wa
 
 **KovaaKs [confirmed in the files].** A brush can carry its own mesh in `procedural`: sections of vertices, each with
 a `location`, and `indices`, three for each triangle. A vertex at v lies at the place of the brush plus v times
-`MapScale` and the scale of the brush, turned like the brush, in units of the map. Cut cubes show it (their full sides
+`MapScale` and the scale of the brush, turned like the brush, in units of the map (0x1409d8f60). Since 2026-12-28, that goes for all of them here. Before, a cut block became as long as its highest corner, and one without a corner above 0 had no solid. Cut cubes show it (their full sides
 are 100 / `MapScale` long), and so does World Map, whose drawing lies around the waypoints that it draws: its middle
 is within 2 units of theirs, and it is about 6% larger in both directions.
 
@@ -3433,7 +3658,7 @@ wide that the player sees from 97 m. Each of these scenarios converts in less th
 takes over the new one after a time between `TargetStrafeMinDelay` and `TargetStrafeMaxDelay`. The pause of its movement profile
 (`StrafeSwapMinPause` to `StrafeSwapMaxPause`, `FUN_1411d68b0`) comes on top of that [confirmed: the functions were run], and the bot stands still in it.
 - While the remembered key is left or right, `Mimic` presses the opposite key each frame and `Oppose` the same one. The
-  bot faces the player, so `Mimic` moves to the same side of the room **[inferred]**. Its own strafes run on unseen.
+  bot faces the player, so `Mimic` moves to the same side of the room **[read in 3.9.16]** (0x141035f80). Its own strafes run on unseen.
 - While the player presses neither key, the bot strafes by its own times and pauses, like one with `Ignore`.
 
 So the setting only shows while the player strafes. 283 scenario files have it in a movement profile of a target. In 259 of
@@ -3460,12 +3685,13 @@ turn. It comes without the usual pause in KovaaKs and with it in Aimbeast.
 bot asks whether something is between it and the player.
 - `LOSReactKillBot`: from the first sight on, it dies after `LOSReactKillBotTimerMin` to `...Max`, whatever comes then.
 - `LOSReactType=ReturnToSpawn`: after `LOSReactInitMin` to `...Max`, it walks back to its spawn point for
-  `LOSReactDurationMin` to `...Max`. Then it goes on, and reacts again once `LOSReactCooldownTime` is over too.
+  `LOSReactDurationMin` to `...Max`. Then it goes on. The end of a reaction also ends `LOSReactCooldownTime`, so it can react again at once
+  (0x14102af60 in 3.9.16). A duration of exactly 0 never ends (0x141030e00).
 
 **Conversion.** Nothing in an Aimbeast bot asks for its sight of the player **[read in the code]**.
 - A bot that dies at the sight of the player gets the mean of that time as its life time (C-043), from when it appears. 2
   scenarios: Valorant Fireworks Flick Horizontal - Far (0.8 s) and Avasive Micro Reflex Adapt (0.7 s).
-- A way back that lasts less than a frame shows nothing, so it is no loss: ADJUSTTRACK - VALORANT and its Easy version
+- A way back that lasts less than a frame, but not exactly 0, shows nothing, so it is no loss: ADJUSTTRACK - VALORANT and its Easy version
   have 0.00001 s.
 - A longer way back is lost: Aimerz+ hopClick Easy S1 and Med S1 (5 s) and Aimerz+ PTI Med S1 (1 s). The bots keep
   their own strafes. A steady movement with the same times would stay at the spawn point nearly all the time if the
@@ -3530,9 +3756,9 @@ hands (`FUN_1411d7ba0`). It does if all of this holds:
 
 - `UseWeapons` is on, and a slot of its weapons has a weight above 0 (`FUN_1411cb410`).
 - It has a living target of another team, or of none.
-- The angle between its view and the point that it aims at is below `ShootFov`.
-- Its time to react and a delay from `MinShootDelay` to `MaxShootDelay` are over since it saw the target.
-- The spread of the weapon is small enough for the distance.
+- The angle to the side between its view and the place where it expects its target is below `ShootFov`, and a move of its hand goes on.
+- Its time to react is over since it saw the target. Only the style `Sniper` also waits for `MinShootDelay` to `MaxShootDelay` (0x1410317d0 in 3.9.16).
+- The spread of the weapon is small enough for the distance. The limit is drawn anew each time that the bot expects something new (C-108).
 
 Only the function that aims calls that one (`FUN_1411c75c0`), and the tick of the bot (`FUN_1411d9410`) leaves that out
 if a flag at +0x42b of the bot is set. That flag is `NoAiming`: the profile has it 0x17 bytes after `UseWeapons`
@@ -3549,15 +3775,21 @@ the middle of the bot reaches the player. There is no time to react, no way to t
   times the way to the player / 500,000, such as 4 cm for a bot 20 m from the origin and a way of 10 m. With the
   chance `AverageAccuracy` it is at most 10 cm off along each axis, else 150 to 300 cm. `AverageCritRate` is the chance
   that a hit does `HeadDamage`.
-- **Damage.** A shot is one bullet whatever `BulletsPerShot` says, and does its damage once (L56-104). An invincible
-  player takes none, but is pushed.
+- **Bullets.** With `SEMI AUTO`, each pull shoots `BulletsPerShot` times at once, each time with its own chances (`AB_M_BOT` 35894 and 32022).
+  With `BURST`, it shoots `BurstBulletsCount` times, `BurstInterval` apart (29663 and 80 to 341). Any other weapon shoots once (326).
+- **Damage.** Each of these does its damage once (L56-104). An invincible player takes none, but is pushed.
 - **Projectiles** start with the velocity that leads to the chest of the player, and `Shot By Bot` lets them hurt the
   player, also by their splash (`AB_Projectile`).
 - **Pushes.** `GroundKnockback` or `AirKnockback` times 100 is added along the shot, for a player on the ground or in
   the air.
 - **Death.** The player starts again at a random spawn point with full health, or the run ends (`OnPlayerDeath`).
   Nothing in a scenario takes points away for damage or for a death.
-- `CanShoot?` is off in all 78 installed bots, so no file shows how that plays.
+- **When.** It pulls the trigger in the moment in which it appears (`InitializeBot` 72750), and then every 60 / `FireRate` seconds. Each pull sets the
+  timer anew (95867 to 95932), so the time is always a whole number of frames. A pull does nothing if the first thing on the line from the muzzle to the
+  middle of the player is not the player (`IsBotInCover?`), but the timer goes on.
+- Of the 829 bots in the installed scenarios and their folders, 2 may shoot (2026-12-28). In "CHASE BOT TRACKING MIYU TSUKI", such a bot stands behind a wall at the
+  end of the way, and only shoots once the player gets there. In "ZOMBIE VIJIVANIE", all bots are `HUMAN`, whose muzzle is not known, so they do not
+  shoot here.
 
 **Conversion.** `kovaaks/src/weapon/gunfire.rs` reads the first weapon that the bot may shoot, and `aimbeast/src/weapon/guns.rs` writes
 it into a file of its own. All bullets of a shot become one, and every weapon goes on shooting by itself.
@@ -3589,8 +3821,8 @@ Close Fast Colosseum Robots, the player loses points for damage in KovaaKs but n
 
 ## C-057: Misses that explode at walls
 
-**KovaaKs [read in the code of 3.9.10].** A projectile with `Explosive` explodes at every wall (C-029). The explosion
-hurts everybody within `Radius` whom a wall does not cover, also the player who shot, by the damage at that distance
+**KovaaKs [read in the code of 3.9.10].** A projectile with `Explosive` explodes at a wall when it has no bounces left (C-029). The explosion
+hurts everybody within `Radius`, with `BlockedByWorld` only those whom a wall does not cover, also the player who shot, by the damage at that distance
 times `SelfDamageMultiplier` (`FUN_14122b330`). The "NeverMiss" scenarios use that: `ExplodesOnContactWithEnemy` is off,
 the radius is 100 m, and the damage is far above the health of the player, who has one life (`PlayerMaxLives=1`). So the
 first miss ends the run. In e1se Bardpill, four misses do. In VT 1w4ts Novice S5 Diagonal, each miss costs 5 points
@@ -3700,7 +3932,7 @@ standing without one, and the report says so if that is not right for both. With
 **Impossible [read in the code].**
 - `Pierces`: Aimbeast's `Fire` follows each bullet with one `LineTraceSingle` and hits what that finds first. No setting
   changes it.
-- Projectiles that bounce or home in: a weapon of Aimbeast has the speed, gravity, size and explosion of its
+- Projectiles that bounce (they never home in in KovaaKs either, C-109): a weapon of Aimbeast has the speed, gravity, size and explosion of its
   projectiles and nothing else (`schema.rs`).
 
 **File format.** A list of `Vector2D` is stored as the header of every list of structs and then two 32-bit numbers for
@@ -3803,14 +4035,18 @@ wall, and leaves that are scenery.
 **`Water` [inferred].** Its mesh `water_cube` goes from -100 to 100 cm. In "REVENGE - 2Click Pressure", that times its
 scale is 1,296 x 1,104 cm around the middle of a panel of 1,280 x 1,088 cm. It has no waves in Aimbeast.
 
+**Water stops looks [read].** The part of the object that shows it has the usual settings of its class, which stop everything (`BlockAllDynamic`, 0x142ba2cc0), because neither its own class (0x14111e810) nor its Blueprint changes that (`MapCreatorWaterInstance` only chooses the mesh `water_cube` for it), and it does not take the milder ones of its mesh
+(`bUseDefaultCollision` is off). But `water_cube` has no simple body, only 12 triangles. So characters and shots go through it, and what asks for triangles ends at it from outside, such as the looks of bots. AimPort plays it like that, and the report of a conversion says that it gets lost.
+
 **Large meshes that are not flat.** Their triangles are split into parts that share corners. The 931 meshes have
 21,625 such parts, 20,065 of them with 10 or 13 corners: the strokes of letters. Each part becomes one box: it lies on the
 largest triangle of the part, with a side along that side of a triangle that gives the smallest box. A part with more
 than 32 corners (65 of them, the largest with 5,074) is cut into up to 8 slices across its longest direction, with a
 box for each. So such a map gets 972 to 1,122 more blocks, less than for a drawing (C-053), and no limit is needed.
 
-**Props that stop nothing.** 122 scenarios have props without `EnableCollision`, of 54 kinds. They get the same shapes, as
-scenery: in Aimbeast that is solid, or left out where it would stop shots at the bots (C-024). KovaaKs lets shots pass, so
+**Props that stop nothing.** 122 scenarios have props without `EnableCollision`, of 54 kinds. Until 2026-12-28, all of them were
+scenery. Now only those are for which the file says `false`: the setting is on by default (C-107). 44 installed scenarios have props that do
+not say anything, most of them the prop `Window`. They get the same shapes, as scenery: in Aimbeast that is solid, or left out where it would stop shots at the bots (C-024). KovaaKs lets shots pass, so
 a prop near the eyes would stop shots at bots that move behind it later. So a prop stays out if the player starts in it or
 less than 60 cm away from it. A part of it that is nearer than 5 m, or of which half of the size is more than half of its
 distance, needs a flat side that has the player and all places of the bots in front of it, or the prop stays out too. Within
@@ -3881,7 +4117,7 @@ points.
 **Aimbeast [read in the code, not tried in the game]** (docs/aimbeast-decompiled-gaps.md, section 2.5 and L230-232).
 The spawner looks every 0.02 s whether there are fewer bots than `BotNumber`. With `Enable Spawn Bots Threshold?` and
 `Spawn Bots Threshold` 0, it goes on only if there is none, and dead bots do not count. With the `SpawningSystem`
-`INSTANT` it then adds all missing bots at once, and with `NORMAL` one each 0.02 s until all are there. The groups of the spawn points (`AISpawnPointsGroups`) only say where a
+`INSTANT` it then adds about half of the missing bots at once and the rest in the same way 0.02 s later (docs/app.md), and with `NORMAL` one each 0.02 s until all are there. The groups of the spawn points (`AISpawnPointsGroups`) only say where a
 kind of bot appears.
 
 **Conversion.** If the bots of all slots have the same group, those three records make them come back together. They
@@ -3899,7 +4135,13 @@ early.
 **Aimbeast [read in the code].** `SpawnCollisionHandling` goes to `AdvancedActorTeleport` as the engine's rule for a body
 that would appear inside something (docs/porting-open-questions.md, question 4): 1 always spawns, 2 adjusts the place but
 always spawns, 3 adjusts it and does not spawn if that does not help, 4 does not spawn. An unknown text is 1. What
-collides is the capsule of the bot, not its target, which can hang above it.
+collides is the capsule of the bot, not its target, which can hang above it. Its middle is at the bare place when the game asks: `CapsuleHeightMin` above the ground,
+without half of its height, which only comes on top afterwards (0x140b70d15, 0x140b70e09 and 0x140b70f06 ask, 0x140b70dc6, 0x140b70f6e and 0x140b70fc9 add it). So a bot without `SpawnInAir?` is
+always halfway in the ground then: rule 4 never lets it appear above any ground, and rules 2 and 3 move it out of the ground and do not add anything.
+The simulation does that since 2026-12-28. The conversion below does not yet: it still asks for the place with half of the height.
+
+To the side it only tries the first of the eight places, because the bots wait in a pool and have begun to play before that (0x142d53591 and 0x142d536bf, `AI_Spawner_Manager` 34 to 39).
+Close to the seam of two platforms, the rounding of the library decides where the bot goes (see "Way out of triangles").
 
 **KovaaKs [run].** It has no such rule. It tries a spawn again in the next frame if a trace hits another character (C-027),
 but the trace does not ask for walls.
@@ -3908,17 +4150,25 @@ but the trace does not ask for walls.
 - The capsule of the bot stands on the ground below the point, or has its middle at the point for a bot with
   `SpawnInAir?`. Its size is the one of the bot. A block touches it if it reaches more than 1 cm into it.
 - `DO NOT SPAWN` drops the spawn points where a block touches it.
-- The two rules that adjust the place move it like the engine does [inferred, from the engine's `FindTeleportSpot`]: the
+- The two rules that adjust the place move it like the engine does [read in the code, 0x142d53320 and 0x142d4ee50]: the
   shortest ways out of all blocks that touch it are added up, and the bot moves up or down by that, or else sideways, or
   else both, whichever is the first that is free. If none is, one rule drops the point and the other one keeps it as it is.
+- A block is one mesh in the game, but AimPort cuts some into several bodies, such as a ball into 12 slices. Only one way out counts for all of them: the shortest one with which the bot is in none of them. If there is no such way, all are added up. Before 2026-12-29,
+  they always were, so the target in the middle of GRIDSHOT 5X5 - STATIC - DYN SIZE, which begins in a small ball, was 4.2 m in front of its spawn point. Now it is 65 cm in front of it, and 52 cm in the original **[played in the simulation]**. No other of the 418
+  installed scenarios from the Workshop changes.
 - A bot whose points would all be dropped keeps them, because KovaaKs needs one, and the report says so.
+
+**Bots of KovaaKs that only fly up and down.** Where a bot begins in a wall, its first movement gets it out in KovaaKs, and in Aimbeast too if it moves to the sides. But a flight of Aimbeast only moves the target, without its body and without a sweep (`FlyUp/Down_TL`, `AB_M_BOT` 78277 and 78658)
+**[read in the code]**. So a bot that does nothing else never leaves the wall, and nothing solid stops it. It only looks for walls above and below along a line from the middle of its target (`LineTraceSingle`, 52204 and 53397). The bots of six "TSK - SYV" scenarios begin with their middle 0.002 cm before the side of a wall. KovaaKs puts them 40 cm away from it, and they
+turn at the edge of the ceiling, which ends 8 cm before that middle. In Aimbeast, the line missed that edge, and they flew on, up to 713 m away. Since 2026-12-29, AimPort writes the spawn point of such bots where KovaaKs puts them: out of everything that stops characters there. Blocks that stop nothing in KovaaKs do not count, although they are solid in Aimbeast, and a target that never flies stays where it is. These six are 79 to 87% like the original now, instead of 24 to 29% **[played in the simulation]**. They still turn around up to 5 m before the
+floor and the ceiling, because their conversion looks that far ahead for a wall (C-075). Nobody has looked at that in the game itself **[not confirmed in the game]**.
 
 **Limits.** The distance to a block is exact for upright boxes. Next to an edge of a slanted or round block it can be too
 short by a part of the radius. Other bots and the player are no blocks. The random size of a bot counts as its mean. A bot
 that only comes into a block later, by falling or by its movement, is not checked in either game.
 
-**Counts.** 20 of the installed scenarios have such a rule. None of their spawn points puts the capsule of a bot into a
-block, so their conversions stay as they were, and only the loss in the report is gone.
+**Counts.** In 24 of the 418 installed scenarios from the Workshop, blocks move bots away from their spawn points (2026-12-29), such as DMR, ICY STRAFE and VAL ASCENT [A] DEFENSE STRAFE. In ICY STRAFE, bots appear within 2 cm of where they do in the
+original, seen from above **[played in the simulation]**.
 
 ## C-064: Runs that end at a miss
 
@@ -3928,7 +4178,7 @@ number.
 **KovaaKs.** It has no limit for misses, but authors build one. In the 9 installed Nevermiss scenarios, such as VT
 Controlsphere Novice S5 NeverMiss, the player has one life (`PlayerMaxLives=1`) and a weapon that shoots very fast
 projectiles, which explode at a miss and kill the player [confirmed in the files]:
-- An explosive projectile explodes at a wall in any case, but at a bot only with `ExplodesOnContactWithEnemy` (C-029)
+- An explosive projectile explodes at a wall when it has no bounces left, but at a bot only with `ExplodesOnContactWithEnemy` (C-029)
   [read in the code].
 - The explosion does `DamageAtCenter` to `DamageAtEdge` within `Radius`, times `SelfDamageMultiplier` to the player who
   shot (C-029) [read in the code].
@@ -3944,10 +4194,10 @@ the explosion. The player can be hurt and has as many lives as the source has mi
 - With more than one miss, each miss brings the player back to a spawn point.
 - The explosion also hits every bot within 100 m. Whether kills by the last one still count is not checked. If so, the
   score of each run that ends that way is higher by the bots that were alive.
-- A shot that hits nothing at all, such as one into an open sky, does not explode [inferred].
+- A shot that hits nothing at all, such as one into an open sky, does not explode: it is just gone after `MaxTravelTime` [read in 3.9.16, 0x141079750].
 - Anything else that kills the player costs one of the lives too.
 
-**Counts.** 3 scenarios: NEVER MISS, SIXSHOT NEVERMISS and SPHERE FRENZY BAZ 10S 1SHOT, all with one miss.
+**Counts.** 4 scenarios: NEVER MISS, REFLEX CLICK 10 TRIES, SIXSHOT NEVERMISS and SPHERE FRENZY BAZ 10S 1SHOT, all with one miss.
 
 ## C-065: Bots that stop after a blink or a change of direction
 
@@ -3959,8 +4209,8 @@ Changed`, called at 66013). In the air, that needs `ForceMaxAirAcceleration?` (6
 well (55143), so such a turn fires twice, at the start and at the end of its pause. A bot without `EnableBlink?` never blinks, so
 an event from its blinks never comes.
 
-**KovaaKs.** Nothing starts an ability of a bot after another one or at a change of direction [inferred: the change of
-direction only starts its own timers again]. A bot can stop again and again by itself (C-049).
+**KovaaKs.** Nothing starts an ability of a bot after another one or at a change of direction [read in 3.9.16: only one place in the frame of its
+controller tries its abilities, 0x14102fd40 and 0x141039790]. A bot can stop again and again by itself (C-049).
 
 **Conversion.** All such events of a bot together become one stop by itself that comes as often on average. The rate is the
 sum over the events of `chance * rate of what starts it`. Blinks come once in each mean pause of the bot (C-046), and a
@@ -4019,7 +4269,8 @@ live for 15 s, so a player who tracks them hits them soon, and from then on that
 **Aimbeast [confirmed, 2026-12-28]** (`AB_M_BOT.txt`, offsets 27572 to 27678 and 100345 to 100800). The event `ON DIRECTION CHANGED
 (L/R)` with `SWITCH DIRECTION (F/B)` turns a bot from ahead to back or the other way by a chance, unless it moves in neither.
 The time of its way goes on. A movement profile that has weights but no times ahead
-and back takes one of them at first and never changes it by itself [inferred: the engine starts no timer for 0 s].
+and back takes one of them at first and never changes it by itself, because the game starts no timer for 0 s or less (`K2_SetTimerDelegate`
+0x142a18700 only warns, and 0x143071620 clears the old timer and adds none).
 
 **KovaaKs [read in the code].** The timers for the sides and for ahead and back do not depend on each other.
 
@@ -4051,8 +4302,8 @@ points has both events with the same result, the penalties of a whole life add u
 each bot at once. If not, both events stay lost.
 
 KovaaKs takes health away each 0.1 s, so the points fall in steps of 10 here. The game also shows no bonus when a bot
-appears, only the sum at the kill. That a bot which loses its last health by itself gives no points is [inferred] from the
-many scenarios with such targets.
+appears, only the sum at the kill. A bot which loses its last health by itself gives no points: that damage is
+its own (0x1410703a0 hands the bot itself to 0x14106bbf0 as the one who does it) [read in the code].
 
 **New bots only once few are left.** With `Enable Spawn Bots Threshold?`, Aimbeast waits until at most `Spawn Bots Threshold` bots
 are there. That opens a gate (`AI_Spawner_Manager`, 4981 to 5277), which only closes once there are `BotNumber` bots again (5949 to 5970)
@@ -4072,12 +4323,15 @@ speed does not move in either game, so nothing is lost there (both PRESSURE scen
 
 ## C-070: Players who only glide
 
-**KovaaKs [read in the files, played in a simulation].** The player of Revolving Tracking and of its slow version has no
+**KovaaKs [read in the files, played in a simulation; the rules read in 3.9.16].** The player of Revolving Tracking and of its slow version has no
 acceleration, no friction and no jump. It falls down a slope into two rings that are open to each other, and glides in
 a figure eight around the two bots. The wall between the rings only stops shots. Each bend of a wall takes away the
 part of the speed that leads into the wall. The bots shoot projectiles at the place where the player is, which mostly
 explode at the wall behind it, so each one pushes the player forward. A simulation of the circuit gave a mean of 985
 cm/s, whatever the first speed was.
+
+The game slides a body along a wall with the part of its way that does not lead into it, up to two times in a step (0x142b48b70, 0x142b79190). At the end of the step, the speed is the way divided by the time (0x142b3f7f0). That is where the speed gets lost.
+The arena moves everybody like that (`core/physics/src/ground.rs`).
 
 **Aimbeast.** The friction is 0 there too. But a hit of a bot pushes the player along the shot (C-056), so here into the
 wall. In the same simulation the player has 142 cm/s left after 24 s. The user saw that in the game on 2026-12-21.
@@ -4097,12 +4351,14 @@ frames a second for a minute, keep the player at 872 to 983 cm/s, 965 on average
 
 A round takes 6.06 s with these zones, and 6.12 s in the simulation of KovaaKs, so the player goes around the bots equally
 fast. The speed itself is 2% lower, because the wider body of Aimbeast glides 19 cm nearer to the bots, on a shorter way.
-The push of an explosion was read in the code (`FUN_14122b330`, `FUN_1412038d0`): 45 cm/s away from it at any distance
-up to its radius. **[run]** Its level part always has that whole length, straight away from the explosion as seen from above, also if that is higher or
+The push of an explosion was read in the code (`FUN_14122b330`, `FUN_1412038d0`, in 3.9.16 0x14108aca0 and 0x141063300): 45 cm/s away from it at any distance
+up to its radius. The damage of the explosion pushes too, away from a point 100 cm below it (0x141063480, C-109). **[run]** Its level part always has that whole length, straight away from the explosion as seen from above, also if that is higher or
 lower: 5,000 random pushes by the game's function in 3.9.10 and as many in 3.9.16. Until 2026-12-27, such a push was too weak.
 
 **Limits.** The speed changes less than in KovaaKs. The
 user also fell off the map a few times before this change, probably at the slope at the start [inferred].
+
+**Lines through blocks.** Since 2026-12-28, they follow the library of shapes of KovaaKs (`Ray`). Here, that is the depth below a player, the way downhill that comes from it, and how far an explosion gets before a wall. So converted glides can change in their last digits, and at the edges of blocks. No conversion was compared yet.
 
 ## C-071: Bots that do not look at the player
 
@@ -4120,7 +4376,8 @@ installed scenarios have such bots with a distance, and in 21 they visibly move 
 takes one of the other characters of its team that are alive, all with the same chance, and `FUN_1410391e0` applies `MinTargetDistance` and
 `MaxTargetDistance` to the way between the middles of both, up and down included, from the same frame on. When that one dies, the bot has no target
 for one frame, and draws again in the next one. The first hit by an enemy that it survives replaces it with that enemy (`FUN_14102f050`), and a hit that
-kills it comes to nothing before that (`14106.c` 8035). In the frame without a target, the game also presses no keys, which AimPort leaves out. A bot that follows a path takes nobody. 63 installed scenarios have such bots with a distance and
+kills it comes to nothing before that (`14106.c` 8035). In the frame in which it loses its target, a bot neither chooses new keys nor aims, but it
+keeps those of the frame before (0x14106db20 and 0x14106dc80), and so does the simulation. A bot that follows a path takes nobody. 63 installed scenarios have such bots with a distance and
 others in their team, and 35 of these have a shortest distance above 300 cm or a longest one below 3000 cm. With 100000 for both, as in "1w4t Pasu
 Raspberry Master", a bot always goes back while another one lives.
 
@@ -4133,8 +4390,8 @@ of the bot instead (`SetTargetFocus` 730-816).
 **Conversion.** `NoAiming` and `LockRotationOnSpawn?` are the same flag of a bot in the neutral scenario, in both
 directions. The simulations of turns at walls (C-039) and of zones (C-041) take the direction of the spawn point for
 such a bot. If each hit of the player kills it, it loses its distance to the player. Otherwise it keeps it, and in Aimbeast it does that from
-the start, which the report says. The distance to others of its team is a value of its own (`Pattern::mate_distance`), and a run of the scenario
-plays it (`simulation/src/stage/mates.rs`). A bot of Aimbeast only knows the player, so a conversion leaves it out and says so.
+the start, which the report says. The distance to others of its team is a value of its own (`Pattern::mate_distance`), and the rules
+of the arena play it (`constants/kovaaks/targets.json`). A bot of Aimbeast only knows the player, so a conversion leaves it out and says so.
 
 **Why it matters.** 279 KovaaKs scenarios have bots with `NoAiming` that move. Until now, all of them went around the
 player. In "KovaaKs Sandbox Intro Scenario", the bot came down the front of the stairs on the right that way, which the
@@ -4142,8 +4399,8 @@ user saw on 2026-12-21, and in KovaaKs it never leaves its line.
 A simulation of its strafes over the stairs came down the front in 8 of 32 runs before, and in none now.
 
 **Limits.** Searches for the distance that a bot keeps (C-038) still take the way ahead for the way to the player. A bot that does aim also takes one of
-its team until its eyes find an enemy, but how often they look was not read. Neither was whether the player counts for bots of the player's own
-team, so AimPort only takes other bots. It leaves the frame without a target its own times instead of no keys. A bot whose slots have different teams keeps
+its team until its eyes find an enemy. They look every 0.5 s (C-108). Whether the player counts for bots of the player's own
+team was not read for these searches, so AimPort only takes other bots there. A bot whose slots have different teams keeps
 to nobody.
 
 ## C-072: Check of how bots move
@@ -4178,7 +4435,9 @@ degrees off the vertical as their names say]. So the left and right of such a bo
 own. The weights `FlyUpWeight` and `FlyDownWeight` choose the first direction as those of the sides do (C-040).
 
 **Conversion** (`kovaaks/src/movement/tilts.rs`). The one movement of the bot, to the sides or ahead and back, is split into its level part and its
-part up and down, with the speed and the acceleration of each. If the bot is faster to one side (`BackSpeedMult`,
+part up and down, with the speed and the acceleration of each. A bot with `FlightObeysPitch` needs no `AirControl` for either, and its keys also add `MaxSpeed` in each second (C-100). `Movement::divide` in `core/contracts` makes a plain flight of such a one with all that belongs
+to it, for slanted lines, for paths (C-051) and for the writer of Aimbeast. 301 installed scenarios have such bots, 112 of them with another `AirControl` than 1. Aimbeast
+gets a control of 1 for all of them. If the bot is faster to one side (`BackSpeedMult`,
 `StrafeSpeedMult`), so is its flight in that direction. Both take the times of the movement, and begin in the direction
 in which the slope leads. The spawn point is stood upright so that its axes lead along the level part. A
 bot whose movement lasts at least a minute always begins the same way.
@@ -4241,7 +4500,26 @@ of which the app shows a random number in the original since then.
 **KovaaKs [read in the code of 3.9.10].** `DisableCharacterCollision` is off unless a scenario says so. It is at +0x231 of the
 character profile, so at +0x841 of the character. If it is off, `FUN_141211f50` and `FUN_1412036e0` let the capsule block the
 kinds 2 ("Pawn") and 7, and ignore them otherwise. In the engine, two bodies only block each other if both want to, so one
-character with the switch passes through all others.
+character with the switch passes through all others, and capsules pass through its capsule.
+
+**The parts of a body stop others too [read in the code of 3.9.16 and in `DefaultEngine.ini`].** The shapes of `MainBB` have the profile `Pawn` (0x14105d270), which blocks the kind of a capsule, and nothing changes that for a character with the switch. A capsule without the switch blocks their kind too (0x1410717e0). So a character without it is stopped
+by both the capsule and the shapes of others (one that never got a profile only by the capsules, see "The body before the first crouch"): a head above the capsule, the corners of a box, and also the shapes of somebody who has the switch. Nobody can stand on them or step up there, as on a capsule (0x142b58fe0, 0x142e76900). Nothing else of a character answers to a capsule:
+
+| Part | Its answers | The capsule of another one | A projectile |
+|---|---|---|---|
+| capsule | `Destructible`. It ignores projectiles, and with the switch also `Pawn` and its own kind (`FPSCharacter`, 0x1410717e0) | stops it, if neither has the switch | - |
+| shapes of `MainBB` | profile `Pawn` | stop it, unless that one has the switch | stop it |
+| model, with `MeshHitDetection` or on a character that never got a profile | profile `Pawn` (`CharacterMesh0`) | stops it, unless that one has the switch | stops it |
+| shapes of `ProjBB` | profile `ProjHitBox`, which ignores all but projectiles | - | stop it |
+| balls of a melee attack and of a dash | the kind of projectiles, and only touch `Pawn` and `Player` (0x14103c480, 0x14103d510) | -, a capsule ignores that kind | -, a projectile ignores that kind |
+
+A sight has no body in the level. The arena plays that: round parts as capsules (`Seen::lumps`, `Arena::pads`), and boxes, pillars and the meshes of a model with their flat sides (`Part::trunk`, `Trunk`). 
+
+**Who asks which parts when looking for room [read].**
+
+- A teleporter puts the capsule itself somewhere else for a moment and asks what stops it there (0x142a0c050, 0x142d45350, 0x142d431e0, 0x142d40e60). So all parts of others count that stop it on a way too. AimPort does the same (`Figure::free_step`).
+- A new life only looks for objects of the kind `Pawn` with a ball (0x14106e520, 0x142d36520), so it asks the shapes of `MainBB` and the model, but neither capsules nor the shapes of `ProjBB` (`Arena::is_clear`). It then puts the character there without looking for another place.
+- Standing up asks with a line for the channel `Visibility` (0x1410747b0), which all parts of characters ignore. So only the map counts.
 
 **Aimbeast [confirmed]** (`AB_M_BOT.txt` L6757). With `EnableBotCollisions?`, the capsule of a bot blocks others of the kind
 "Pawn". 1 of 78 installed bots has it.
@@ -4260,8 +4538,18 @@ between bots (`docs/app.md`). The searches of the converter do not, because they
 direction was. With the same weight for both, that is the same direction once more in about every second case, and
 with the weights 1 and 0 the bot never turns around by itself. Near a wall it always takes the other direction, with and without the switch.
 
+**The key down [read in the Blueprint `FPSCharacter`, 5863 to 5893].** A character of KovaaKs only holds its crouch key if its profile has `CanCrouch` (`CanCrouchByProfile`, 0x141402c30). Without
+that, a flying bot goes up with its jump key and never down, so it ends at the ceiling. Every flying bot of a conversion gets `CanCrouch`. It does not crouch by that: its body only gets lower
+on the ground or with `CanCrouchInAir` (0x1410421c0), which stays off. So its size, its speed and its camera stay the same, and `CrouchOnGroundFrequency` and `CrouchInAirFrequency` stay 0. Until 2026-12-29, it was off, so in 51 of 97
+installed scenarios the bots flew up and down with less than a third of their speed, because most of them were under the ceiling. With it, 153 conversions with flying bots are 85.8% like the original in the measured numbers, and 79.7% without it (2 runs of 40 s each).
+
 **Conversion.** Every bot that flies up and down gets the switch, so the weights only count for the first direction, as
 those of the sides do (C-040).
+
+**Ways by events [read in the code]** (`FlyUp/Down` in `AB_M_BOT`, 74059 to 74329). A `TIMER` with `FLY UP/DOWN` gives the target a way as long as its power, but at least `MinimumDistanceThreshold`, up if
+the power is above 0 and else down. So with powers from -500 to 500 and a threshold of 200, 40% of all ways have 200 cm, and the mean is 290 cm. The conversion flies up and down for times with this mean, from the shortest
+way on. Until 2026-12-29, it took a power below the threshold as it was, and 350 cm in the example. In PRECISE SPHERE HARD (100 and 450), each way was over after 0.67 s instead of 3 s. All 50 installed bots with such
+an event end each way before the next one (`ForceFullMovement?`).
 
 **Why it matters.** 268 bots in 190 KovaaKs scenarios fly up and down. In 162 of them, the times end within a minute, and
 until 2026-12-22 these bots chose their direction at random each time.
@@ -4337,8 +4625,13 @@ flew away. Now it depends on how much of its speed the bot loses in a mean pause
 - Less than half: the pause becomes a part of the time before it, and the bot turns around with the acceleration of its next
   direction, as without a pause. Without any friction, that is the same movement at full speed.
 - Half or more: the pause stays, and the deceleration takes away half of the speed as soon as the friction does.
-- A bot that has no acceleration in one direction ("VT Smoothbot") keeps `BrakingDeceleration`, because it could not turn around with
+- A bot that has no acceleration in one direction keeps `BrakingDeceleration`, because it could not turn around with
   the other values.
+
+**Ways down without a speed.** With a `FlightVelocityDown` of 0, the key for down does nothing in KovaaKs, but the gravity of the bot still pulls it down: it stops nothing at once then (C-100). So its way down is a fall. Until 2026-12-29, AimPort wrote 0 as its speed
+down, and all four "VT Smoothbot" scenarios flew up to the ceiling and stayed there for the whole run. Now `FlyDownAcceleration` is its gravity, and `FlyDownSpeed` the speed that it reaches with that on its longest way down. They are 85 to 89% like the original
+then, instead of 63 to 65% **[played in the simulation]**. They fall a bit faster: gravity also counts here while KovaaKs keeps the speed of a bot that holds a key. In the pauses between, it still does not sink, and the report says so.
+
 
 **Few pauses.** Until 2026-12-27, each bot that slows down faster than it speeds up had a pause of its own in each turn, so that turns are the same at every
 frame rate (C-100). Under a round ceiling, bots went through it in these pauses. Now only those with much stronger brakes have one. In the 120 REVENGE scenarios of KovaaKs, bots went through a
@@ -4521,9 +4814,90 @@ conversion.
 
 **Order.** The scenario has two targets at a time and a list of 143 that come in order, from far to near and back. A
 slot of KovaaKs goes through a list of its own, so the converter writes two lists, with every second target in each. The
-reader took several lists for a random choice. Now lists of the same length become one list again: the first bot of
-each, then the second of each, and so on. This is only the same as long as the bots of all slots live equally long, and
-the report says so. Lists that choose at random or have different lengths still count as a random choice.
+reader took several lists for a random choice. Now they become one list again: the first bot of
+each, then the second of each, and so on, each with its place. Lists that choose at random still count as a random choice.
+
+**Places with lists of their own: what KovaaKs does [read in the code]** (0x14102ad60). Each slot has its own rotation, with its own counter. When a bot dies, only its slot goes on: it takes
+the next entry of its own list, and begins that anew as soon as it is over, whatever the other slots do. In "cA x-axis flick", the left targets have a list of 56 entries and the right ones one
+of 41, and both lead from the middle to the sides and back. So a hit on the left brings the next left target, and nothing changes on the right.
+
+**What Aimbeast does [read in the code]** (`AI_Spawner_Manager`). It has one list for all bots and one counter (`CurrentRndN`, 1634 to 1782 and 3156 to 3252). Whenever a bot is missing, the next entry of the
+list appears. Nothing in the spawner knows which bot has died: `OnBotDisabled` only puts it back into the pool (10413 to 10541). Each entry has a group of spawn points, and chance draws one of the
+open points of that group (`GetNextSpawnPoint` 164).
+
+**Why one woven list fails.** The first way was to weave the lists together: the first entry of each slot, then the second of each, and so on, each with the points of its slot. That is only right as
+long as the player hits left, right, left, right. If the right target is hit first, the next entry is one for the left, so two targets are on the left and none is on the right. That is a step off, and
+it stays so until a second hit out of turn makes up for it. With a player in the simulation who does not always take turns, both targets were on the same side in 39% of the moments, 50% with the random
+choice before that, and never in KovaaKs **[played in the simulation]**.
+
+**The way: a hidden teleporter for each place** (`core/trainers/aimbeast/src/spawn/sides.rs`). Something in Aimbeast has to count for each place alone, and only teleporters do: each remembers which of its ways out comes next
+(`Current Teleport Index`, `Teleporter` 1761 to 2227). So the lists are not in the spawner any more, but in the map. High above everything else, there is a row of teleporters that nobody sees
+(`ShowInGame` off, `Main_GI` 63277 to 63315), 10 m apart. Each new target goes through two of them.
+
+1. **Which side.** Each place has one spawn point, in a teleporter of its own, and all of these points are in the same group. `SpawnOverlapProtectionDurationType` is `BOT LIFETIME`, so the point of a place is
+   closed as long as its bot lives (`Spawn AI` 4646, `InitDisableSpawnBotLifetime`). With one bot for each place, only the point of the bot that has just died is open. So the next bot always appears there.
+2. **Which entry of the list.** This teleporter has the whole list of its place in `OutIDs`, with 56 numbers on the left and 41 on the right, in the order of the source. A number may be there several times. It
+   takes the next one each time that somebody gets in, and begins anew after the last one. Only bots of its own place ever get in, so a hit at one place never moves the list of another one.
+3. **Which point.** Each number leads to a second teleporter, one for all entries that have the same points. It draws one of its ways out by chance (`RandomizeOutIDs`, 690 to 722). These are up to 48 points
+   in the area in which the target of the source appears.
+4. **When.** Both jumps happen in the call that puts the bot at its spawn point, before the game shows it (`Respawn Bot At Location & Initiate` in `AB_M_BOT`: first 922, then 1400). So nobody ever sees it up there, and it
+   makes no sound there: the sound of a spawn comes after that, from where the bot is then (1128 to 1202 there), and teleporters have neither sounds nor effects. The bot is in its place in the moment in which its life begins, so its time to
+   kill, its score and its events are the same as without teleporters.
+
+This is what both counters do for a left list A1, A2, A3 and a right list B1, B2, next to a woven list (A1, B1, A2, B2, A3, B1, ...):
+
+| Hit | Left | Right | Next on the left | Next on the right | With a woven list |
+|---|---|---|---|---|---|
+| Start | A1 | B1 | A2 | B2 | A1 and B1 |
+| Right | A1 | **B2** | A2 | B1 | A1 and A2, so both are on the left |
+| Left | **A2** | B2 | A3 | B1 | A2 and B2 |
+| Right | A2 | **B1** | A3 | B2 | A2 and A3, so both are on the left |
+| Right again | A2 | **B2** | A3 | B1 | not possible, nothing is on the right |
+
+**Targets of other sizes.** The size of a target belongs to the bot, and the one list of the spawner chooses that, so it cannot follow two lists. So there is only one kind of bot, as large as the smallest one of the
+source. A larger target is closer to the eyes of the player instead, in the same direction: at the share of its distance that the small one has of its size. A ball with 90 cm of radius at 100 m and
+one with 60 cm at 66.7 m look exactly alike from the same point, and a shot hits both in the same way. This only works for a player who cannot move.
+
+**When it is used.** The bots of all places have to be round, without a head, stand still without gravity, and be the same but for their sizes, their points and what all bots of a scenario share in Aimbeast anyway. Each place needs points of its own, all bots
+need room there (`FindTeleportSpot`, 0x142d53320), and no launch pad, teleporter or deadly zone may be near them. Sizes may only differ if the player stands still. Nothing else may decide where bots appear, such as where the player looks. All others keep the woven list:
+
+- **The woven list.** If the lists have different lengths, it has as many turns as it takes until all lists end together. If a run is over before that, it only has as many as a run can have: after each
+  death, a slot waits for its bot at least `MinRespawnDelay`, so the sum of these waits is the shortest time for some turns. With a time limit that kills make longer, only `most_turns` in
+  `constants/kovaaks.json` ends the list. The report says that one order stands for all.
+
+**Limits, and in the report.**
+
+- **A run that is only restarted goes on in the lists** where the last one has ended, because nothing puts a teleporter back: `RestartSession` (`T_HUD` 7080 to 8309) begins the spawner anew, and that resets its own counters and the
+  spawn points (5971 to 6663), but no teleporter. So the first targets of such a run are not those of the first entries. In "cA x-axis flick", they may be at the outer level instead of the middle. Each side still
+  goes through its own list. Going to the main menu and starting the scenario from there builds the map anew, and then both begin with their first entries. No event of a scenario can do that either.
+- **One wait for all.** Each place waits for its next bot by itself: with `BOT LIFETIME`, its point opens again `SpawnOverlapProtectionTime` seconds after its bot has died (`Disable Spawn` in `AB_M_BOT`, 7739 to 7745), whatever
+  happens at the other places. But there is only one such time, and KovaaKs has a delay for each bot. So all places wait for the mean of the delays in the lists, where each place counts as much as the others. A run then has as
+  many pauses in all as in the source, but the short ones are longer and the long ones shorter.
+- **At least 0.12 s between two bots.** A teleporter only opens again 0.1 s after somebody has left it (`Teleporter` 2076 and 3858), and a bot that comes earlier would stay up there, so that its place is empty for the rest of the run. In a run,
+  the wait of the place is longer than that. But a run may be restarted right after a bot has appeared, and that opens all spawn points at once. So `CustomSpawnDelay` is 0.12 s: the 0.1 s, and the 0.02 s after which the spawner looks for missing
+  bots again. The first bots of a run wait for that, one after the other, and so does the second one of two that die within that time.
+- The radius that stays free around a bot does not count between two places.
+- Whoever converts such a scenario back does not get the lists again.
+
+**How sure this is.** What both games do is read in their code. Both scenarios were played in the simulations of both games, for a run of 60 s twice and for one of 165 s, each with four players: one who begins on the left and takes turns, one who
+begins on the right, one who hits a side twice in a fifth of all cases, and one who shoots at random. In the long runs, each side went through its whole list at least three times. All 10,399 new targets in Aimbeast were at the place of the one that was hit, never at a place that was taken, and in the area of exactly that entry of their own list
+that KovaaKs has there **[played in the simulation]**. "cA x-axis flick" was also played in Aimbeast itself on 2026-12-28: the targets are on their sides, and after a restart, the lists go on until
+somebody goes to the main menu and starts the scenario from there **[confirmed in the game]**. The waits below are newer than that **[not confirmed in the game]**.
+
+How long a place is empty after a hit, by the target that was hit, as the mean of all players:
+
+| | Level 1 | Level 2 | Level 3 | Level 4 | All |
+|---|---|---|---|---|---|
+| "cA x-axis flick", KovaaKs, left / right | 0.08 s | 0.18 / 0.23 s | 0.33 s | 0.33 s | 0.23 s |
+| "cA x-axis flick", Aimbeast | 0.22 s | 0.22 s | 0.22 s | 0.22 s | 0.22 s |
+| "cA y-axis flick", KovaaKs | 0.08 s | 0.23 s | 0.33 s | 0.33 s | 0.26 s |
+| "cA y-axis flick", Aimbeast | 0.24 s | 0.24 s | 0.24 s | 0.24 s | 0.24 s |
+
+The longest wait of any place is 0.23 s and 0.25 s, next to 0.33 s in KovaaKs, however fast and in whatever order somebody shoots. The first two targets of a run are there after 0.15 s and 0.28 s, and after 0.03 s in KovaaKs.
+
+**One wait for all bots.** Aimbeast has a single time before each spawn, and a single radius around each bot. The converter takes the one that is most common among
+the bots, by their weights together. Places with lists of their own take the mean instead, see above. Until 2026-12-28, it took that of the single heaviest bot, so in "cA x-axis flick" the 0.05 s of a quarter of the bots and
+not the 0.3 s of nearly half of them.
 
 **Rotations of KovaaKs [confirmed in the code of 3.9.16]** (`FUN_14102ad60`, which runs at each spawn, with the rotation of the slot at
 bot+0x488). Each slot has its own state.
@@ -4536,7 +4910,7 @@ bot+0x488). Each slot has its own state.
 
 So without repeats, each entry comes exactly once in a round, also one with a small weight, which only tends to come later. The same
 bot can only come twice in a row at the end of a round, or if the list has it twice. Both values are true in a new
-rotation (`FUN_140d083e0`). Which value a file without them gets was not read. No installed file lacks `Randomized`.
+rotation (`FUN_140d083e0`), so a file without them gets these. No installed file lacks `Randomized`.
 
 **Rounds of Aimbeast [read in the code]** (`AI_Spawner_Manager`, offsets 1510 to 3080 and 3765 to 3829). `CycleBotProfiles?` comes before
 `SpawnInOrderBots?`. It draws any bot of the list that is left, each one alike, and takes it out once it has appeared. An empty list is
@@ -4618,6 +4992,20 @@ steeper.
 **Aimbeast [confirmed].** `MaxWalkableFloorAngle` of a bot and `MaxWalkableAngle` of a character are that angle, 40
 in new files, which is what the converter wrote until 2026-12-22.
 
+**An angle of 0 [read in the code of both games, and compared with it]** (2026-12-29). 138 of the bots in the installed files of Aimbeast have an angle of 0, and more than 30 of these have gravity and a speed. Such a bot
+only stands on something whose side leads up by at least exactly 1, in numbers of 32 bits (IsWalkable, 0x1429fd320). Otherwise it falls all the time while it rests there, so without `AirControl` its keys do nothing. The rounding of
+these steps decides that for each level block:
+
+- **What the capsule meets** (0x142b5e400, 0x142b6cbc0): the direction out of the triangle in the mesh, made 1 long, divided by the scale and made 1 long again unless the scale is the same along all axes, and then turned with
+  the block. In whole degrees around the axis up, 60 of 360 turns lead to 0.99999994, such as 35 and 40, and all others to 1 or a little more.
+- **What the line below its middle meets**, if the first one does not carry it (0x1429f72b0, and 0x180107e10 in `PhysX3Common_x64.dll`): the direction is only made 1 long at the end. So a line can find a floor where the capsule finds none.
+
+AimPort does the same steps in 32 bits (`Frame::rise` and `Frame::rise_for_line`). Compared with the code of the game and of the library itself, both gave the same in 60,000 random cases each, bit by bit. Until then, it compared
+numbers of 64 bits. So in "FMSS RENOVATED", whose block has an error of 5 · 10⁻⁷ in its turn, the bot stood still for the whole run, and in the game it walks. The runs of 11 of 462 installed
+scenarios of Aimbeast changed with that. Ten have such a bot: both of FMSS, six of "REVENGE - BOUNCETRACK", "JUMPTRACK V2 INT", and "MINITRACK", whose bot never jumped before. In "ANTI-MIRROR - SHORT STRAFES", it is
+the player who has a `MaxWalkableAngle` of 0, so it only changes while somebody plays. **Limit:** nobody knows how the game cuts the sides of the blocks that are no boxes into
+triangles, and their size counts too.
+
 **Conversion.** The angle is part of the neutral scenario (`Movement::steepest_slope`). KovaaKs has no setting for it,
 so the report says that others can walk up a slope than before if the map has one between both angles and somebody walks
 there.
@@ -4650,13 +5038,32 @@ Tracking" and "TSK - Wavy Tracking Small".
   "Skisphere" circles in one direction for good, because it reaches each end of the bowl with the same speed along the
   wall. With 60 cm, it does not.
 
-**Conversion** (`core/simulation/src/judge.rs`). The four best choices of the simulation are played again by the code that plays
-bots in the app (`docs/app.md`), with all floors, ledges, slopes and first directions of the map: 8 runs of 24 s, with other
-seeds than those of the app. Three numbers count, all as the player sees them: turns to the side per second, the spread of
-the angle to the side, and its mean speed. The gap to the original is the sum of the differences of their logarithms. Other
-times or a stronger control in the air cost 0.1 each. The first choice of the simulation stays, unless the gap of
-another one is smaller by at least 0.2 (`OVERRULED`). Of 187 scenarios in which the smallest gap alone chose something else, 31
-became better and 33 worse. With the 0.2, it was 16 and 11.
+**Conversion** (`core/simulation/src/judge.rs`). The six best choices of the simulation are played again by the code that plays bots in the app (`docs/app.md`), with all floors, ledges,
+slopes and first directions of the map. A usual bot has no more than six, so the simulation decides nothing for it. Each choice gets 8 runs of 24 s, with other seeds than those of the app. Three numbers count, all as the player sees them: turns to the side per
+second, the spread of the angle to the side, and its mean speed. The gap to the original is the sum of the differences of their logarithms.
+
+**Ties (2026-12-29).** The smallest gap wins, but the runs can only tell so much. If the gaps of some choices differ by no more than the gap between two halves of the runs of the original, nobody can tell which one is better. Then the one that is most like the rules of the
+source wins: first with the own times of the bot and its own control in the air, and then with the range that is nearest to a touch. In KovaaKs, a bot turns around because a wall has
+stopped it, and half of its radius is where a round body touches a wall that it meets at an angle (C-039). For a bot that walls do not turn around, that is 0. Until then, other times or a stronger control in the air
+cost 0.1 each, and another choice had to be better by 0.2 to replace the first one. Both numbers were chosen.
+
+**Bad choices leave early.** Each choice first gets 2 of the 8 runs. After that, only two go on: the best one, and the one that would win a tie with it. If all others are worse than the best one by more than any 2 runs of the original differ from
+all 8, nobody has to play more. The same goes for distances (C-038), with 1 of their 4 long runs first. So a conversion takes about as long as with 0.1.0-beta.10: 0.9 times its processor time for 20 scenarios, 16 of which are slow ones. With the longer search for pushed bots (C-010), it is 1.2 times, because one
+of them, "VT Raw Control Entry S5", takes 2.3 times as long.
+
+| 313 scenarios whose ranges differ from 0.1.0-beta.10 | Mean likeness | At least 90% alike |
+|---|---|---|
+| 0.1.0-beta.10 | 89.72% | 56% |
+| before the rule for a tie | 88.23% | 51% |
+| now | 89.80% | 58% |
+
+Three are farther than with beta 10 by more than 5 points: "Cata Orb Fast Strafes" (92 to 83), "VT PatStrafe Advanced" (94 to 87) and "cloverRawControl" (97 to 91). Four are closer by that much, such as "VT Raw Control Advanced S5" (81 to 86).
+
+**Thorough conversions play both by the rules of their games** (`core/trainers/aimbeast/src/write/trials.rs` and `core/convert/src/observing.rs`). The code of the app plays them in a simpler way here than when it shows them: with 60 frames per second instead of 240, with a turn at once when a wall
+is in the range, and with a view that is always turned to the player. In "Centering 90 Easy+ No Strafes", the bot circles around the player and drifts outward by 16.5 cm per second that way, but by 18.3 cm when it is shown.
+So it came back to a wall 1,979 cm away from the player, and not 1,988 to 1,992 cm. From about 1,988 cm on, a range of 60 cm sees that wall, and the bot turns around instead of sliding along it, each time. Without the rule for a tie, it got 60 cm and turned around 0.85 times
+per second instead of 0.21. With `--thorough`, the files of the new bot are written for each choice, read like the game does, and played in the new map like the app shows them. KovaaKs plays the original alone with one of its patterns, and with those that push it. That needs up to 27 times as long.
+How much closer it gets was only measured with the new bot by the rules of its game and the original without: 89.67% for the scenarios of the table. "Cata Orb Fast Strafes" gets back to 92% with that.
 
 **The distance to the player (2026-12-23).** The judge and the app played new bots with the rule of KovaaKs for distances
 (C-038), not with the one of Aimbeast. This mattered most for fast bots with little control in the air: a target of VT
@@ -4681,7 +5088,7 @@ and with C-040, 75 are clearly closer in the three numbers and 39 clearly farthe
 Phantasy", "Pasu Palace Easy", "Pole Centering Dodge" and "mccoyfrozentrack". The first three have other ends of
 their distance or other bots that push them, which the judge did not know then.
 
-**Limits.** Only the four best choices are played, so a good one that the simulation puts further back is not found. Each
+**Limits.** Only the six best choices are played, so a good one that the simulation puts further back is not found. This only concerns bots that others push, those that walls throw back, and thorough conversions, which have more choices. Each
 movement profile is judged alone, with the first direction that the bot has in KovaaKs, also if C-079 turns it around. Bots that others push are judged since 2026-12-23 (C-045). Bots that wait for a hit are judged as if they had been hit. The original is what the
 app plays, which was never compared with the running game.
 
@@ -4848,8 +5255,9 @@ does until that change, or during one round of all recordings if they come in or
 are chosen at random when the scenario is converted. The choice depends on nothing but
 the files of the scenario, so it always becomes the same one. The weight of a piece keeps the share of time of its recording.
 
-**Bots that fly up and down.** Going up and down in turns never asks whether a recording plays (`FUN_1411c98e0`), so these bots
-keep doing it [read in the code]. But each change to another profile turns them around and starts the time up or down anew (C-023).
+**Bots that fly up and down.** Going up and down in turns never asks whether a recording plays (`FUN_1411c98e0`), so its times go on.
+But a recording with `OverrideMovement` blocks the keys themselves (0x14106e740 in 3.9.16), so these bots do **not** go up and down while it plays
+[read in the code]. Until 2026-12-28, this section said that they do, and the conversion still relies on that. Each change to another profile turns them around and starts the time up or down anew (C-023).
 With pieces of a few seconds, that would happen far too often. So a piece of such a bot goes on with further parts, chosen like
 those after a change, until it lasts at least 10 times the mean time up or down. The bots of PASU TRACK EVO and SUMO AIR TS need this.
 
@@ -5101,23 +5509,33 @@ the map editor reads an old Reflex map into the same objects as a map of now:
 - **Faces.** A face has three or four corners. One with any other number ends the list of the faces of its block, so it is missing
   together with all later ones (`FUN_141116e50`). The mesh has only the faces that were read (`FUN_141118900`), and so has the
   collision: its component starts with `bUseComplexAsSimpleCollision` (`FUN_1409f84f0`, +0x478), so the body collides by its triangles,
-  from both sides (`FUN_1409fee80`, `FUN_140a09e90`), and nothing in the code adds a convex body to it (`FUN_1409fa9e0`). 10 installed
+  from both sides (`FUN_1409fee80`, `FUN_140a09e90`), and nothing in the code adds a convex body to it (`FUN_1409fa9e0`). A face with four corners is
+  the triangles 0, 1, 2 and 0, 2, 3 (0x141118900). 10 installed
   scenarios have such blocks. Each block misses one or two faces, of which the first has five corners.
 - **Surfaces.** The sides of a block that is no box get a surface of the first group by the upward part z of their
   direction: ground above 0.9, ceiling below −0.9, wall from −0.1 to 0.1, and ramp for all others.
 - `WorldSpawn` with the sky, `Effect` and `CameraPath` are among the entities without any effect.
 
+**Cut blocks in a map with a scale [read]** (0x1409db4e0, 0x1409d8f60, 0x1409e2c90). The game multiplies the place and the scale of a brush with `MapScale`, and then the corners of its own mesh once more. So the corners in a file have to be divided by it: in all 2,638 cut blocks of the 144 installed scenarios with
+such a scale, the longest corner is exactly 100 / `MapScale`. "Update this map" does the same since 2026-12-28; before that, a cut block came out larger by that factor. Shapes always had it (`Pieces::draw`), and conversions write maps with a scale of 1.
+
 **AimPort.** The reader follows the paths of old maps as those of new ones (C-051). 242 spawn points in six installed scenarios
 have one: "3D Switching", "e1se Far Angle Smoothness EASY" and four versions of "Fireworks Flick". "Update this map" of the builder writes what the
-table says (docs/builder.md, "Old maps"), with the lower place of old objects as their position. A block with missing faces becomes a plate
-of 1 cm behind each face that it still has. All other installed blocks are closed, so they stay solid bodies.
+table says (docs/builder.md, "Old maps"), with the lower place of old objects as their position. In a conversion and in pictures, a block with missing faces
+becomes a plate of 1 cm behind each face that it still has. All other installed blocks are closed, so they stay solid bodies. While a scenario is played, all blocks but
+those that are boxes along the axes are the triangles of the faces that the game reads, without any thickness (`Brush::triangles`).
+
+**Zones of old maps [read in 3.9.16]** (0x1411187a0, 0x141118900, 0x1411161a0, 0x1411166e0), built since 2026-12-28. The next `brush` behind a `JumpPad` or `Teleporter` says where that is. It becomes `DefaultNoCollision`, so it stops nothing. If another `entity` comes first, the
+mover is gone, and the brush is a common one. A block that kills is a zone too, and then the mover before it does nothing. All of this only works with a box: 8 corners, 6 faces with 4 corners each, and edges along each axis that differ by at most 0.001 in their length and in the
+cosine of their angle. The order of the corners in the file tells which edges these are, so a box may be turned. Such a box is a full body, and any other block has triangles.
+A mover finds the first `Target` with its name, wherever that is in the file, and has no delay. A setting counts only behind the line `type`, and only with its own type in front, such as `String32 name`.
 
 Seven installed scenarios have a lower player, all of them versions of "6 Sphere Hipfire" and "10 Sphere Hipfire". Their
 `VerticalSpawnOffset` of 3000 makes up for it: the player is at −338 cm, between the targets at ±1151 cm. Before, AimPort put the player
 at 3002 cm, far above them.
 
-**Limits.** The game shows a face only from outside, and AimPort shows the plates of an open block from inside, too. Of `angles`, only the yaw is read. Two installed maps have other ones, for bots, which stand upright anyway. Jump pads
-and teleporters are reported and not converted, and so are blocks that kill. No installed old map has any.
+**Limits.** The game shows a face only from outside, and AimPort shows the plates of an open block from inside, too. Of `angles`, the first one is the yaw and the third one the pitch (0x141119d10). The second one has no effect.
+No installed old map has a jump pad, a teleporter or a block that kills.
 
 ## C-094: Possession, a player whom a recording moves
 
@@ -5127,19 +5545,20 @@ another one (C-089). The directions are seen from where the player looks. Meanwh
 and crouching do nothing. `DisablePlayerMovement?` only turns off these keys, so a recording also moves a player who has it. That is
 so in 4 of the 5 installed scenarios.
 
-If a wall is nearer than 300 cm, the player moves away from it: to the right if the wall is to the left, else to the
-left if it is to the right, else ahead if it is behind the player. The game looks in each frame (`EnvironmentCheck` and `AdjustMovementTDS`,
+If a wall is near, the player moves away from it: to the right if the wall is to the left, else to the
+left if it is to the right, else ahead if it is behind the player. The game compares the distance with 300 cm, but its lines end 125 cm from the middle of the player, because `Movement`, to which
+their ends belong, has a quarter of the usual size [read in the template of `AB_C_Trainer`]. So only walls within 125 cm count. The pictures do that, while the conversion still counts with 300 cm **[open]**. The game looks in each frame (`EnvironmentCheck` and `AdjustMovementTDS`,
 `AB_C_Trainer` 61992 and 59074), also while a step lasts, and the new direction stays until the next step begins [read in the code]. A step
 `Idle` does not stop the player: the place to go to becomes the place of the player, which the game takes for a direction (`AB_C_Trainer`
-53872), so the player moves away from the middle of the map, and the report says so [read in the code]. The player also stands still for a random time (`IdleChance`,
-only with `GameVersion` 1.9 or higher), jumps (`JumpChance`) and crouches (`CrouchChance`), each asked every 0.2 s. The installed
+53872), so the player moves away from the middle of the map, and the report says so [read in the code]. In a played scenario, all of that runs by the timers of the game (docs/app.md, "A recording that moves the player"). The player also stands still for a random time (`IdleChance`,
+only with `GameVersion` 1.9 or higher), and jumps (`JumpChance`), each asked every 0.2 s. `CrouchChance` is only read from the file, and nothing uses it. The installed
 recordings of players have none of the three. 5 of the 323 installed characters have a possession.
 
 **KovaaKs [confirmed for characters, `kovaaks-decompiled.md` §10.2].** `PlaybackOnSpawn` of the player's character plays one recording
 from the `.bin` when the player appears, from its first step on, and repeats it with `LoopUponCompletion`. Walls do not turn
 it around. "AngelClick Revolving Avasive Easier" and "Smoothsphere Revolving Avasive Easier" use it, with the settings
-that a conversion writes: only the movement comes from the recording, and it repeats. That the player's keys do nothing
-meanwhile is [inferred], as they go through the same functions as the directions of a bot.
+that a conversion writes: only the movement comes from the recording, and it repeats. The player's keys do nothing
+meanwhile, as they go through the same two functions as the directions of a bot, which leave them out then (0x14106db20, 0x14106dc80) [read in the code].
 
 **To Aimbeast.** The directions become a `.tds`, and equal ones in a row become one step. Aimbeast plays its parts in a random
 order, so the player no longer moves the same way in each run, and the report says so. What else a recording has is left
@@ -5194,8 +5613,8 @@ pull of their world, `DefaultGravityZ` in `[/Script/Engine.PhysicsSettings]` of 
 | Aimbeast | 1350 cm/s² | 2026-12-06 |
 
 No map of either game sets another pull. KovaaKs copies `Gravity` to the character unchanged (0x1410719c4), and
-Aimbeast multiplies `GravityScale` with the `GravityMultiplier` of the scenario. The gravity of projectiles works in the same way
-**[inferred: both use the projectiles of the Unreal Engine]**.
+Aimbeast multiplies `GravityScale` with the `GravityMultiplier` of the scenario, for bots only with `UseCharMovSettings?` (`AB_M_BOT`, 13311 to 14069). The gravity of projectiles works in the same way
+**[read in the code]**: that of the world times the scale of the projectile (0x142b8dc30 in KovaaKs, 0x142badc30 in Aimbeast).
 
 AimPort took 980 cm/s² for both, the usual value of the engine, and copied the number. So everything fell 1.69 times
 as fast in Aimbeast, and each jump got to 59% of its height in 59% of its time. Now the reader and the writer of each
@@ -5333,8 +5752,8 @@ negative in the 1691 installed scenarios, and none uses `ScoreLossPerMidairDirec
   start anew when it appears again.
 - `POINTS PENALTY` rounds its power, takes the amount without its sign, and never lets the score fall below 0. `TIME PENALTY` takes time
   away, which KovaaKs has nothing for.
-- Until now, the converter used a `TIMER` 0.02 s before the end of the life. The engine lets a delay end before it looks at the timers of
-  the same frame **[inferred, not tried in the game]**. So the points were only lost if a frame ended within these 0.02 s. With a
+- Until now, the converter used a `TIMER` 0.02 s before the end of the life. The game lets a delay end before it looks at the timers of
+  the same frame **[read in the code]** (0x142d5faf0 calls 0x142d572c0 for the delays, then 0x143078ec0 for the timers). So the points were only lost if a frame ended within these 0.02 s. With a
   `TimeScale` of 2, that needs more than 100 frames per second, and at 60 about 40% of the penalties do not come. 21 of the 29 scenarios
   have a time scale of 1.8 or more. `ON DESPAWN` does not depend on that.
 
@@ -5459,6 +5878,12 @@ jumps instead: its jump key gets the timer and the chance as those of a movement
 Until 0.1.0-beta.10, the four installed bots with such an event never left the floor: ASCENDED TRACKING 180 and 90, POP CLICK 180 and cisA Smoothsphere
 Intermediate. A bot that also jumps by itself or has a jetpack keeps the event in the report.
 
+**Two timers that throw a bot up [read]** (2026-12-28). Some bots have a `TIMER` with `JUMP` and another one with `JUMP (IN AIR)`. The first one only
+works on the ground, the second one everywhere, and each has its own time. A bot has a single push in the neutral scenario, so that is the one in the air,
+whichever comes first in the file, and the jump key stands for the one from the ground, also if its power is always the same. Three installed scenarios
+have such a bot: LEAPTRACK HARD, CONTROLSPHERE MODERN - XS - WCL and EXTRA CONTROLSPHERE KVAKA - WCL. Their first timer has 0.01 s, so the bot leaves the ground at once and after each
+landing. In the first two, the second timer always comes before a landing, so the bot rises on and on. Without it, the bot of the second one only hopped 40 cm high. Beta 10 already kept both timers.
+
 **Limits.** The player of Aimbeast has no events, so all jumps of a player are as high as the highest one. A jetpack
 that stands for endless jumps in the air has one speed for all (C-011). The report says both.
 
@@ -5471,11 +5896,13 @@ the key gives it fuel that lasts. A key that is held for 65% of the time then ha
 2026-12-28.
 
 A jump also blocks the jetpack for `JetpackActivationDelay` (0x14106c810). Only the timer with that time ends the block (0x1410757d0), and it ignores a time of 0. So
-with 0, the jetpack only works until the first jump of a life **[read]**, which 2 installed scenarios have (Air Tracking 180, fuglaaXYLongstrafes). Aimbeast has nothing like it, and
+with 0, the jetpack only works until the first jump of a run **[read]**: a respawn fills up the fuel (0x141073910), but nothing except the timer ends the block. These docs said until 2026-12-28 that each life ends it. That is what 2 installed scenarios have (Air Tracking 180, fuglaaXYLongstrafes). A jump blocks it also for a bot without a jetpack, which only counts if the next bot of its rotation has one; the simulation does not play that. Aimbeast has nothing like it, and
 the report says so.
 
 **Conversion.** The jetpack of Aimbeast has no fuel. So the fuel of a bot that nothing kills is played for runs with the time limit of the scenario, and the chance of its
-jump key becomes the share of a run in which its jetpack is on: about 0.38 to 0.40 instead of 0.65 in the Air Angelic and Air Voltaic scenarios (25 in all, r = 1). Bots that die keep their chance, because they
+jump key becomes the one with which it is as high on average over a run as with its fuel. Each run begins with a full tank, at the place where the bot appears, with the floor below and the ceiling above it, and the fall, the jumps and the jetpack of the bot (`jump/fuel.rs`).
+That gives 0.46 to 0.55 instead of 0.65 in the Air Angelic and Air Voltaic scenarios (26 in all, r = 1).
+The share of a run in which the jetpack is on would be right for its time, 0.38 to 0.43, but not for the height: with an empty tank, the bot sinks onto the floor and cannot get lower, and what the full tank does at the start lifts it for long. If the place is not known, that share counts. Bots that die keep their chance, because they
 hardly live for the 13 seconds and more that the first fuel lasts. `fuel/tests.rs` compares the shares with the rule of the game in short frames. Mean heights over an endless life
 **[simulated]** with the old share of a half:
 
@@ -5538,7 +5965,7 @@ the highest speed off, and the game at 144 fps is 0.68% off from itself at 480) 
 | Way to move | What the game does | AimPort before |
 |---|---|---|
 | falls or jumps | `AerialFriction` only acts above the highest speed. `SetMoveSpeed` (`FUN_1412128d0`, 0x141072160 in 3.9.16) gives it to the movement every 20 ms only if the character floats, flies or is that fast. | always acted, 10.5% off |
-| any, below 25 cm/s | twice the `AirControl`, up to 1 | without that, 0.6% off |
+| any, below 25 cm/s | twice the `AirControl`, up to 1 (0x142b2f820). That limit comes before the length of the keys counts, so keys that are only partly level never get more than their part of the acceleration by it (0x142b37db0) | without that, 0.6% off |
 | flies without `FlightObeysPitch`, to the sides | like a character that floats: `AirControl` counts, and `AerialFriction` turns | all of its acceleration, no friction, 7.6% off |
 | the same, up and down | see below | 21% off |
 | flies with `FlightObeysPitch` | one speed `MaxSpeed` and one acceleration, `Acceleration` + `MaxSpeed` for each second, for ahead, sideways and up together. `FlightVelocityUp`, `FlightAccelUp` and those down do nothing. `AerialFriction` never turns it, and only slows it down by 1000 cm/s² each while no key is used. | 12.8% off |
@@ -5546,14 +5973,21 @@ the highest speed off, and the game at 144 fps is 0.68% off from itself at 480) 
 **Up and down without `FlightObeysPitch`** comes from `HandleJump` (`FUN_1412010e0` and `FUN_1412026b0`; 0x141060b10 and 0x1410620e0):
 
 - Without `UseAerialVerticalFriction`, which is also the default for a file that does not have it (0x1411a9180), each way begins from rest at once, whatever the speed was, and is `acceleration * time` up to its highest speed. So gravity and
-  pushes do nothing as long as a key is held. Without a key, the character only stops at once if its `Gravity` is 0. Otherwise it keeps its speed and gravity pulls it.
+  pushes do nothing for longer than a frame as long as a key is held. Without a key, the character only stops at once if its `Gravity` is 0. Otherwise it keeps its speed and gravity pulls it.
 - With it, the speed loses `AerialVerticalTurningFriction` of itself in a second while the key leads the other way, and
-  `AerialVerticalBreakingFriction` without a key (100,000 and 0 for a file without them). Gravity adds to both. What is above the highest speed is cut off at once while a key is held.
+  `AerialVerticalBreakingFriction` without a key (100,000 and 0 for a file without them). Without a key, gravity adds to that. What is above the highest speed is cut off at once while a key is held.
+- `HandleJump` runs after the movement of its frame, so its speed counts in the next one. There, pushes come on top of it (0x1410410f0), and a launch takes its place (0x141042fa0).
+- Who presses the key for up on the ground, without `UseAerialVerticalFriction`, is launched with the level speed that it has and 1 cm/s up (0x141060b10). Only the last launch before a movement counts (0x142b3a260). A jump pad throws while a body moves,
+  so the key takes the place of its launch, and a dash that comes later takes the place of that of the key (`Figure::use_wings`).
+- A new press of the jump key calls `HandleJump` at once too, also for who flies. So the keys then work once more in that frame, for the length of the last one.
+- Who leaves the floor with `UseAerialVerticalFriction` is in the air at once. While a key leads up or down with it, gravity does not pull in the next part of a fall, and only in that one (+0xba4, 0x141045c30, 0x141044200).
 
 Gravity comes from the engine (`PhysFalling`, 0x142b3d020), not from `HandleJump`: such a character is never in the flying mode of the engine, but in the
 walking one (0x1410715f0), and so it falls in the air **[read]**. A key that is weaker than gravity does not lift it. Until 2026-12-28, AimPort let no gravity pull without a key, and no row of
 `c100_movement.tsv` has both. 21 installed scenarios do, such as VT Smoothbot Novice, Intermediate and Advanced, whose targets go on with their speed up in
 their pauses of 0.1 to 0.2 s and lose 1960 cm/s of it in a second.
+
+The movement of the engine also has a setting to fly as a cheat, `bCheatFlying` (+0x38c, bit 8), which 0x142b3e4b0, 0x142b4c360 and 0x141045dc0 ask for. No function that was decompiled sets it, and the Blueprint `FPSCharacter` does not name it, so it is always off.
 
 **The keys of a flight [run, 2026-12-27].** Up is the jump key and down the crouch key, and both at once cancel each other out:
 
@@ -5652,11 +6086,24 @@ left out all with the weight 0, so some bots stood still. 18 installed conversio
 `MinRespawnDelay` of its character. Only if its bot profile has `UseMinimumRespawnTime=false`, the game draws a time between `MinRespawnDelay` and
 `MaxRespawnDelay`. The setting is on in 3,127 of 3,238 installed bot profiles that have it, and also for those without it.
 
+**The player [read in 3.9.16].** He comes back by himself after `MaxRespawnDelay` (0x141065350). From `MinRespawnDelay` on, the keys for shooting and for jumping bring him back at once (0x141139150, 0x141137230). The timer for that
+runs out at the end of a frame, so the earliest key that counts is one of the next frame. While he is dead or on the way of a recall ability, his character is hidden, and pressing or releasing the jump key does nothing else: a key that
+he still holds when he is back does not let him jump. The crouch key has no such rule.
+
 **Settings that a bot leaves out [confirmed: the functions of the game were run]** (constructor `0x140eb0870` and reader `0x141345b00` of 3.9.10). The asset
 `ProfileDefaults` (C-027) has none for bots, so the constructor decides. `RandomizeDodgeProfiles`, `RepeatDodgeProfileEntries` and `UseMinimumRespawnTime` are on, and
 all other switches are off. The rows `Bot Profile` of `reader_defaults.tsv` have them, and a test compares them with those of the reader.
 
+**Hidden at the new place [read in 3.9.16, played]** (0x141064600, and offsets 4781, 1849 to 1972 and 26 of the Blueprint `FPSCharacter`). When the delay is over, a bot gets its place, but nobody can see or hit it yet. That begins 0.01 s and
+`RespawnAnimationDuration` later, of which at least 0.001 s count. In its first life, a bot is there at once. Only 113 of 1,190 installed scenarios with bots that die have more than 0.05 s there, from 0.075 to 0.5 s.
+
 **Conversion.** To Aimbeast, the delay is `MinRespawnDelay` twice, unless the setting is off. To KovaaKs, the setting is off if the two delays of Aimbeast differ.
+
+- **One bot at a time.** The time in which it is hidden comes on top of both delays, because Aimbeast shows a bot as soon as it appears. If the bots of a list differ in the sum, the most common one counts, and the report says so.
+- **Several bots at a time.** The time is left out, and the report says so if it is more than a frame. Aimbeast waits before each bot, and for one after the other, so a longer delay adds up for all that are missing. In KovaaKs, each bot waits for itself. With the time added, "Wide Wall 6Targets" had 0.2 of its 6 targets on average in a simulation with a fast player, 5.7
+  without it, and 4.2 in KovaaKs **[played]**. This concerns 34 of the 113 scenarios.
+
+To KovaaKs, nothing is taken away for that time, although new bots are hidden for 0.011 s there as well. Until 2026-12-28, AimPort left the time out for all bots.
 
 **Until 0.1.0-beta.9**, AimPort drew the time in every case. 197 installed scenarios have such bots with two different delays, such as Ascended Tracking 90 (0.5 s, not
 0.5 to 5 s) and Midair Mix (1 s, not 1 to 5 s). In the other direction, bots always came back after the shorter delay of Aimbeast.
@@ -5685,6 +6132,9 @@ per second, that turns the character around, which nobody can want and AimPort d
 jumps that get as high. Its falls are limited to `TerminalVelocity`, or to its gravity divided by `DragCoefficient` if that is more. The report says if
 the bot is also slower to the sides in KovaaKs while it jumps or falls fast. To KovaaKs, a limit of falls becomes a `TerminalVelocity` that leaves the bot its level speed and its
 jumps, and a `DragCoefficient` from 10 to 30 that holds its gravity if possible.
+
+The search for a jetpack that replaces pushes (C-010) still knows this limit, although the new bot has none. 107 of 1,798 installed scenarios have bots that can jump or use a jetpack so fast that they reach it together
+with their level speed. Helpers push the bots of 48 of them.
 
 ## C-104: How long a flying bot of Aimbeast really goes one way
 
@@ -5722,4 +6172,1594 @@ at all, 12 had two, and the helpers were missing or there twice. Conversions alr
 **Now** each bot has a weight for each place in the neutral scenario, and a place only draws from its own bots.
 
 **Limits, and in the report.** Aimbeast has one list for all places. If their targets differ, the number of each of them varies there. The bots of a rotation without a chance appear at random in AimPort,
-unless there is only one place or all places have rotations of the same length.
+unless there is only one place or all places have such rotations (C-080).
+
+## C-106: The frames in which KovaaKs moves its characters
+
+**Frames of the game [read in 3.9.16].** Most of what KovaaKs does in a frame depends a little on how long that is: a speed holds for a whole frame, a dash sets the speed once in each, and a timer
+waits for the end of one. AimPort plays the bots of KovaaKs with 240 frames per second, and all bots of a scenario live through each of them together. That is a choice, because every player has other frames, and it is `play.beat` of
+`constants/kovaaks.json`.
+
+**Own frames [read in 3.9.16]** (0x1410715f0, 0x141045b80, 0x141042480). With `MovementPhysicsTickEnabled` and a `MovementPhysicsTickInterval` other than 0, a character only moves in frames of that length, from
+0.00278 to 0.03125 s. The game adds up its own frames, and lets the character move once for each whole interval in them, but at most four times in a frame. Everybody sees it between its last two places, by the part of the next
+interval that is over. If anything else puts the character more than 0.01 cm away from there, it goes on from the new place.
+Its speed goes the same way: Each interval begins with the speed that the last one ended with, and in between it has one between the last two. So whatever changes the speed itself between two intervals is lost, such as
+the brake for a character that is too fast and the keys of a flight, but pushes and launches wait for the next one. The jetpack, the brake and the keys of a flight still count in frames of the game.
+These frames also go on while a character has no way of moving, such as after its death. So the speed of its last one comes back then, until it is put somewhere else. The part of an interval that is over
+stays when a character becomes the next one of a rotation, also if one without own frames is in between, because a profile only changes the length.
+
+AimPort did not read these two settings until 2026-12-28. Now the simulation moves a bot in such frames too.
+
+**Limits.** Aimbeast has nothing like it, and it changes how a bot moves by less than what the frames of players do, so a conversion does not name it.
+
+## C-107: The arena, which plays KovaaKs as the game does
+
+Until 2026-12-28, AimPort played a scenario of KovaaKs from the neutral scenario, which only has what both games can do. So paths were ways at one speed, reactions to damage were never
+played, and whatever Aimbeast lacks was simplified. Now the simulation of KovaaKs takes everything from the scenario file itself and follows the code of the game. The neutral scenario
+stays for conversions, and Aimbeast has a simulation of its own.
+
+**One kind of character [read in 3.9.16].** The player and all bots are the same class with the same movement, abilities, health and weapons. Only the controller differs: keys and mouse, or the rules of a bot.
+
+**The start of a run [read in 3.9.16]** (0x1411f2d90, 0x1411e9170, 0x1411df3c0, 0x1410374f0). The run begins out of free play. As the countdown begins,
+the game takes the bots of free play away, builds the map anew and gives the player his places ("How a run begins" below). When it is over, the run starts, and the game creates all bots in the order of the list, each one with its controller first and its character right
+after that. The timers of the controllers run from then on. The bots only appear 0.02 s later, by a timer of their own. A recording that comes with appearing
+waits for the start of the run. AimPort begins at the end of the countdown, so what the player does in it is left out, and so is its length, which is a
+setting of the player and not of the scenario.
+
+**The time of a run [read]** (0x1411e9170, 0x1411f6ba0). A run lasts `Timelimit` divided by `Timescale`, in seconds of the player. A `Timescale` of 0 does not divide it. With 0 or less, the run ends in its first frame, so there is no run without an end.
+`EndChallengeAfterKills` may have a fraction, and then the next whole number of kills ends the run (0x1411f2030). `EndChallengeAfterDamage` has to be exceeded (0x1411f1fb0).
+
+**Who plays [read]** (0x14106f870, 0x14106d980, 0x141073910 and 0x1411df3c0). In a challenge (`IsChallenge`), the player is the character in `PlayerProfile`, with `PlayerTeam` and `PlayerMaxLives`. Otherwise he is the first one of `PlayerCharacters`,
+has team 0 and never runs out of lives. A file without `IsChallenge` is no challenge. Nothing reads the other names of that list. The bots of a run are always those of `AddedBots`. `BotCharacters` only counts outside of runs, and there only its first name does.
+
+**Which way of playing that is [read]** (0x143cf65b0, 0x1411de7c0, 0x1411f2e60, 0x1411df0b0, 0x1411defc0). The game knows three: `Challenge` (0), `FreePlay` (1) and `Benchmark` (2). A scenario that somebody chooses is loaded for free play, and starting it as a
+challenge changes that. The arena plays the challenge, the only one with a time and a score. `IsChallenge` is a setting of the file and something else: only in free play does it decide about the bots.
+
+**Which files load [read]** (0x14116a9b0, 0x1411cc4d0, 0x14149cbe0). The arena reads the text of a file by these rules since 2026-12-28 (`Document::loaded`). The reader for conversions (`Document::parse`) is stricter, because a file that breaks its rules is mostly damaged:
+
+- A line ends at each kind of line ending, also at a single carriage return, and empty lines do not count.
+- A line that begins with `[` must be one of the 11 kinds of sections or `[Map Data]`, in any case. With any other one, the game does not load the scenario. A space before the bracket makes it a common line.
+- `Key=<JSON>` in a section takes all lines up to `<JSON/>` as its value, with nothing between them (0x141156550, 0x141156220). Without the end, the line has no effect.
+- A file without `[Map Data]`, or with nothing behind it, has an empty map. A map whose first line begins with a brace is JSON, and any other one is read as an old map (0x141111fe0).
+- A scenario without `MapName`, without bots or without a player's profile loads too.
+- Recordings are in a `.bin` next to the file, and a damaged one keeps the scenario from loading (0x141157790). A wrapped file has them behind its text, and loads whatever is there (0x141156760). A profile finds one by the name in front of it, in any case, and the last one with a name counts (0x140964dc0).
+
+**Names and values [read].** An empty name never finds anything, not even a profile without a name (0x14116c430, 0x141168690, 0x141167c10, 0x1411680d0, 0x141168ef0, 0x141169d50). `Category=Burst` of a weapon is `FullyAuto`, unless `BurstFullyAuto` is there and false (0x14119faf0). Then it becomes `SemiAuto`, with bursts unless `IsBurstWeapon` says otherwise (0x1411a1d40).
+Without `MapScale`, the scale is 0 (0x140d214d0). For `IsHeightLocked`, names of characters must be the same to the letter, and of names that only differ in case the last one counts (0x140d2aee0, 0x1411a16c0).
+Numbers come from `_wtof` and `_wtoi` of the Windows library. What these return for odd texts was tried with the library itself: `0x1.8p3` is 12, `1e` is 1, and a whole number that is too large is the largest one.
+
+**Limit.** The game also takes the words for true and yes in its own language (0x14157e8d0, 0x14157d610). AimPort knows the English ones. An infinite number is the largest one here, and digits of other scripts count as none.
+
+**The objects of a map [read]** (0x1411141c0, 0x1411145a0, 0x1409db4e0, 0x1409dc090). What the game takes from each object is written down once, before anything is built (`map/objects.rs`), for the arena and for conversions:
+
+- It loads maps of the versions 0.0.7 to 1.0.0 (0x1409b7d20). Of any other one, and of one without a version, nothing is there.
+- Names of objects, meshes and properties count in any case (0x1415d89b0). `type` does not.
+- `location`, `rotation` and `scale` are three numbers. Anything else means the middle of the map, no turn, and a size of 1 that `MapScale` does not change. A `scale` below 0 mirrors the object.
+- An object has the properties of its kind and no others (0x1409b6d60, tables `MapCreator/KovaaKMapCreatorGameObjectTable` and `KovaakMapCreatorPropTable`). A value of the wrong type has no effect, and the last one that fits counts. A number that can have a fraction must be written with one: `Weight` takes `2.0`, but not `2`.
+- `EnableCollision` of a prop is on if the file does not say it. When all objects are there, the game tells each one all of its properties again (0x1409d2670, 0x1409c6170), so a missing one counts like a written one. Six flags and banners do not have it.
+- A corner of a mesh of its own without a usable place is at its origin, and a number behind the last corner means that one (0x1409d8f60, 0x1409ffa60). `materialSets`, `group` and `surface` only change the looks.
+
+The body of a mirrored object is mirrored too: a box stays a box, a convex body becomes its mirrored copy, and triangles take the scale with its sign (0x142e731e0).
+
+**Limit.** The mirroring of bodies was read where the engine changes their size, not where it makes them. A number in a place that is none, such as `a, 1, 2`, makes the game raise an error that nobody has followed. Here the object has its usual place then.
+
+**A name without a profile [read]** (0x14106f7a0, 0x1411eed50, 0x141168690). The game takes the first character profile of the scenario with that name, in capitals or not. Without one, nothing is applied (0x1410717e0 never runs), and the character stays as it was made. The files in `Saved/SaveGames/Characters` and `Bots` only count in the editor for scenarios (0x1411665f0, 0x1411673a0, 0x1411f1740), in which no run can begin (0x1411f2e60). So no file of a player replaces a profile of a scenario.
+
+What the game reads from the profile of a character while it plays then has the values with which that begins (0x140d08460): those of the settings that a profile leaves out, such as 300 health, only that its head has a radius of 44. That includes its highest speed (0x141072160), its control in
+the air (0x14106c440), its gravity (0x14106d980) and its size as soon as it crouches (0x141065d70, 0x141073510, 0x141072490). Until then it has the body with which the game made it, which a new life does not change (0x141070a60). The start of a run only sets the size of the player if the scenario has `DisableCharacterSkinOverrides` (0x1411df0b0, 0x1412f09b0): the models that a player chooses in his settings do not count in a challenge then (`AreCharacterSkinOverridesDisabled`, 0x1410637a0), so the game puts on his model anew and sets his sizes with that. With a profile, only the shapes whose model has another mesh get new bodies by that, because all shapes get the usual meshes first and then those of the model (0x141050fa0, 0x142bc4a10). The collision is not set anew here (0x141071190), so all other shapes and a model with bones keep the bodies that his profile has given them in the open level. What only a profile puts into its movement stays at the numbers of the engine and of the Blueprint
+`FPSCharacter` (0x142b2c560, 0x141040e70): 2,048 cm/s² for its keys, 8,000 while crouching, friction 8, 2,048 cm/s² for braking with a friction of 0 of its own, steps of 45 cm, and no speed for its jumps.
+
+**The body before the first crouch [read]** (0x14105d270, 0x141034450 and the Blueprint `FPSCharacter`). Its capsule has a radius and half a height of 1 cm, so it stands that far above the floor, and its eyes are 64.2484130859375 cm above its middle. Its boxes, balls and cylinders are as large as their meshes, and shots
+hit all of them at once, as projectiles hit those of `ProjBB`, because only 0x141071190 takes the collision of the other shapes away. As it moves down for the first time, the cylinders get their sizes, and its feet stay where they are (0x141073510). The boxes and balls of `MainBB` stay as they were and still count, and those of `ProjBB` get tiny
+(0x14106fba0). All of them keep the meshes of the Blueprint: real balls, a box, and a cylinder with eight sides (`Sphere`, `Cube`, `SM_CylinderTop`, `SM_CylinderBottom`, `SM_CylinderBody`). Only `SetCharMesh` puts on those of a model (0x141402070), and only 0x1410717e0 and the start of a run with `DisableCharacterSkinOverrides` call that. Its capsule ignores the kind `Pawn` for good: the capsules of others stop it, but not their shapes and models (C-074). Only 0x1410717e0 changes that, and `ApplyCollisionChannelMods` (0x141063110), which nothing in the program and no Blueprint that was unpacked calls. Its first jump has 420 cm/s, the number of the engine, and all later ones have none, because each jump only draws the speed of the next one (0x141045c40).
+
+**Its mesh counts too [read].** `CharacterMesh0` begins with `S_Endo`, the profile `Pawn` and `QueryAndPhysics`, and only 0x141071190 takes that collision away. So rays, projectiles, explosions, the search for a free place and the capsules of others meet the capsules on its bones on top of the shapes. The mesh is in the middle of the character,
+as big as in the files, in their pose, and turned by 270 degrees. A hit there is always one at the body: its bones only count with `MeshHitDetection` (+0x800 in 0x141088cb0, 0x141075410 and 0x14106e330), and its only tag is `Highlight`. The objects of a map and the balls of abilities do not notice it, because they work by overlaps. The engine
+switches these off for this mesh (0x142ae8470), and only 0x141071190 switches them on. `SetCharMesh` only hides it, so the player with `DisableCharacterSkinOverrides` keeps it.
+
+In AimPort, `Gift` says what a character got as the game looked for its profile, and `Being::spare` and `Seen::rest` have the shapes that nobody else has. As long as it has these, its mesh (`Member::shown`) counts too.
+
+**In a rotation [read].** The next bot takes over the character of the last one (0x14102ad60). If the scenario has no profile for it, 0x14106f7a0 only gives that character its name. So its body, its movement, its weapons with their ammunition, its abilities, its health and its model stay as they are, and only its controller changes (0x14102fd40, 0x141032c70). AimPort
+reads such a bot once for each character that it can find there (`Slot::heirs`). A bot of this kind that begins a rotation has the body above. But the start of a run sets the collision of its shapes anew (0x141071190 in 0x1410322c0), so shots only hit its cylinder with the head from then on, and nothing meets its mesh any more.
+
+**Limits.** AimPort does not look into the folders of the player, so a profile that is only there counts as missing. A bot that aims at a character that never got a size reads a place that nobody has set (0x141069740, +0xad0 and +0xad8 of the character), so the game uses whatever is in its memory there. AimPort takes the middle of the character.
+Which of its shapes counts if several are hit at the same place is up to PhysX.
+
+**Who is gone [read]** (0x141065350, `RanOutOfLives` of the Blueprint `FPSCharacter`). A bot without lives is taken out with its controller, and its places in the queue of the engine become free. What is new in a run takes the place that became free last, and only without a free one the end
+(0x14304a670, 0x14304bb50). No bot is new in a run, because all are made at its start and a rotation keeps the character (0x14102ad60). So the order of those who are left never changes.
+
+**Projectiles in the queue [read]** (0x141093290, 0x1429f02f0, 0x142b73050, 0x142b9cb40, 0x142b781d0, 0x142ba08d0, 0x142b7c7d0, 0x141077280). A projectile has two steps, and both take free places like everything else:
+
+- As it is made, its own step takes a place first, and then its movement does. Several of one shot do that one after the other.
+- Its own step waits for its movement. So the queue comes to both at the first one of their places, and it flies there, among the controllers and weapons. Its own step, with its fuses, comes later, in the order in which all that others wait for is done. So an explosion by a fuse can come before its victims move.
+- Its movement gives its place away as soon as it stops: at a hit that ends it, or at a bounce that leaves it slower than 5 cm/s. One that a fuse has ended keeps this step until it is gone. A projectile that lies still only has its own step, which waits for nothing then.
+- It is gone 1 s after its end, or when its time is over, by the shared timers. Then it gives away what it still has, its movement first. So its own place is taken again first. As a run ends, all of them do that at once (0x1411eba20).
+
+So a projectile can fly before the controller of a bot, and that bot does not shoot any more if it kills it. After 1 s, the first one gets the place of the sky, before the player himself. The arena does the same since 2026-12-28 (`Recorders::shoot`, `Arena::follow_queue`). Until then, all of them flew after all controllers.
+
+**Time lines [read]** (0x142b11ee0, 0x143040370, 0x143051a80, 0x143051fe0). The Blueprint `FPSCharacter` has two that count. Each gets a place as it begins to play, and gives it away as it is over. It goes on at that place among the controllers and weapons, and in the frame in which it begins after all that was going on:
+
+- `CameraViewBob` lets the view of a character sway after a landing, for `ViewBobTime` (0x14106fd70, 0x141402140). It also lifts the camera of a bot. A landing while it plays does nothing.
+- `UnTag` gives a character its speed back after a hit with `TaggingDuration`. Another hit begins it anew at the same place.
+
+**The body after a death [read]** (0x14106b440). A character whose model has bones leaves a body behind that falls as it dies, right after its recorder has given its place away. That body takes two places, one for its model and one for after the physics, because it falls (0x142b9f280). It is gone after 2 s, or with the next such death of the same character. `Pumpkin` has no physics asset, neither in the file of the model nor in that of its mesh, so nothing moves its body and that takes one place.
+A switch of the character decides whether it leaves one (+0xbc0, `Set_AllowGibbing`, 0x141073ec0). While it is off, a death does nothing here, and does not even take the last body away. It is on from the start (0x14105d270), and only a model changes it, each time that the character gets one:
+
+- A model that is made of shapes switches it off before anything else (`DefaultStaticCharacterModelBP`, offset 10): `None`, `Ghost`, `Mummy`, `Witch` and `Stylized Shape`. So most bots leave no body.
+- A model with bones sets it to `bAllowGibbing` of its file (`Apply` of `DefaultSkeletalCharacterModelBP`), which is on unless the file says something else (0x1413b7e90). Only that of `Anime Girl` does.
+- An empty `CharacterModel` is `None`. `SetCharMesh` makes a name out of the text, an empty text makes the name with the number 0 (0x142d17330, 0x1415d0e00), and the file of `None` leaves out its `Name`, which is 0 then too (0x1413b7e90). This also holds for a player without a profile, if `DisableCharacterSkinOverrides` puts on his model anew (0x141051840).
+- A name that the game does not know finds no model, and nothing else happens (0x14104b5b0). So the switch stays as the last model has left it.
+
+A character that never got a model leaves the body of its first mesh (`S_Endo`), which has a physics asset. The setting `HideGibs` of the player takes the body away, and is off at first (0x14135a9c0). The arena does the same (`Being::corpse`, `Arena::leave_corpse`, `Recorders::fall`).
+
+**What takes no place [read]** (0x142e016c0, 0x144da6160, 0x142de66f0). One manager steps all effects of particles. So trails, flashes at the muzzle, impacts, explosions, beams, the lasers of bots and the flames of a projectile have no place of their own. Neither have sounds, the camera after a death and the mark on a target. The counter of strafes takes one as the run begins (0x14107bd70), but by then the bots have taken all free ones, so it stands at the end and stays there. Floating numbers and marks of hits on walls have places too, but the settings for them are off at first (`FloatingCombatText` and `DecalTime`, 0x1410745b0, 0x141088900, 0x14135a5f0, 0x14135a9c0).
+
+**The order in a frame [read in 3.9.16, in the code of the engine and of the game].** The engine puts the steps of a frame into a queue, in the order in which they were registered, and works through them from the front
+(0x14304bf40, 0x14148f970, 0x14148f620). A step that waits for another one goes to the end of the queue when that one is done (0x143043ff0, 0x14148e1a0). The movement of a character waits for its controller (0x142bd2a20), and the own
+step of a character waits for its movement (0x142b73050, 0x142b41c20). Abilities and weapons wait for nothing (0x141052b40, 0x14107d7b0, 0x141081ba0). So a frame goes like this:
+
+1. All controllers, weapons, abilities, what holds these, and the zones of the map that hurt, in the order of their places in the queue. For most bots that is: its controller, its eight weapons (0x141097c80), what holds these (0x1410804b0: a change of weapons and the sights), its abilities, each with the weapon that only it shoots right after it, and what holds these (0x141053ef0: the keys). The player has an order of his own, and the first bots of a run can have the opposite one ("The order of a run" below). Projectiles that already fly move here too, each at its place.
+   So a new weapon first lives in the frame after the change, and an ability in the frame after its key.
+   The controller of a bot (0x141038ae0) does this: the cooldowns of its profiles, what it does when it sees the player, its target, the keys for distances (0x1410391e0) and for its path (0x141039c40), pressing them
+   (0x1410392f0), and then its aim. It does nothing while nobody can see the character, but its timers go on.
+2. The movements of all characters (0x141045dc0) with their keys and speeds. A recording with `AbsolutePosition` puts a character somewhere instead. The own steps of projectiles come here too, each as soon as its movement is done.
+3. The own steps of all characters (0x141075300). The Blueprint `FPSCharacter` comes first: it takes the keys and the speed, jumps, crouches, uses the jetpack (0x14106c440), and brakes a character that is too fast (0x141063610). So a
+   jump by a held key moves the body in the next frame. After that come the delays of the Blueprint, and then the own timers of the character in the order of their times. Those of its controller (0x14102e5b0), its weapons (0x14108bdc0), its abilities (0x141054d60), its health and its tries to stand up (0x1410747b0) are among them. The way down or up while crouching comes last (0x143051fe0).
+4. In a later group the recordings (0x1410493c0), and then everything that is new in this frame, in the order in which it was made.
+5. The delays that no character or thing has run, and then the timers of the world: the respawns (0x14106f300) and the highest speed for the keys (0x141072160).
+6. What the engine lets live after all timers (0x143051b80): the time of the run (0x1411f6ba0) and the difficulty (0x14136c700). So everything that happens in the last frame still counts, and a new size or speed holds from the next frame on.
+   Which of these two comes first decides nothing, because the last change of the difficulty comes when the run is over.
+7. The camera of the player once more (C-112), and then what a timer has made in this frame, such as a projectile or a recording that begins [disassembled] (0x142d51b00). The engine counts its groups up before it takes what is new (0x14304e390, 0x14304bb50), so what the timers make lives in the last group. When the time has run out in this frame, what such a
+   projectile hits does not count any more, because the run is over (0x1411ec590).
+
+**The end of a run [read]** (0x1411ec590). A run can end in the middle of a frame: by a kill (0x1411f2030), by damage to the player (0x1411f1fb0), or as the last bot or the player is gone (0x1411f1e60). The game then takes all projectiles away (0x1411eba20) and takes the score at once (0x140d40350, 0x141293120, 0x141293e20), also if it
+is in the middle of a hit. So the damage of a projectile or an explosion that ends the run is not in the score, because the game only counts it after the hit (0x141078a10, 0x14108aca0). From then on, nothing hurts anybody: weapons, projectiles, abilities and zones all ask first whether the run goes on (0x141451620, 0x14106fa10). The arena does the same (`Arena::end_run`, `Arena::hurt`).
+
+So all controllers decide before anybody moves, and a shot hits bodies where they stood after the last frame. The arena has this order since 2026-12-28 (`Arena::frame`) (C-109).
+
+**The whole tick of the world [disassembled]** (0x142d51b00), with the step of `Arena::frame` for each part:
+
+| The game | `Arena::frame` |
+|---|---|
+| length of the frame; the engine looks for ways (0x1432e29b0) and tells that a tick begins (0x142d3fcd0), which nobody hears | `begin_timers`, `grow_older` |
+| group 0: everything that chooses no other group, in the order of the queue (0x14304b890) | `begin_queue`: controllers, weapons, abilities, what holds these, and zones, in the order of their places ("The order of a run" below), and the flight of projectiles; `follow_queue`: what waited for one of these; `travel`; `step_darts`; `animate`; `act` |
+| group 1: no class in the code of the game chooses it. The physics of the engine begin | `Figure::settle` |
+| group 2: parts of things that choose no group (0x142b0e110), and what is new since the frame began. The engine does not wait for it | `count_strafes`, `replay_all`, `begin_new` |
+| group 3: the same. The physics end | - |
+| group 4: the arms of cameras (0x142c6f3f0), and what is new since group 2 | `place_camera`, `begin_new` |
+| the delays that nothing has run yet (0x142d49590), and then the shared timers (0x143051140). A second set of timers runs in the time of the player, and nothing of the game sets one there | `run_timers` |
+| what lives after all timers (0x143051b80) | `run_out`, `adapt` |
+| the cameras of all players (0x142edf380), with what hangs on them | `focus` |
+| parts of the map that load meanwhile (0x142d49e40) | - |
+| group 5: only the marks over targets that the player sees (`TargetHud`, 0x14107cac0, 0x14107d0f0), and what is new since group 4. Group 6: what the timers have made, and then again and again what is made by that | `begin_new`, `end_queue` |
+| end of the queue, and the end of the tick (0x142d3fcd0), which only effects (0x140cb9fa0) and the search for ways (0x1433005b0) hear | - |
+
+**The picture** comes after all of it: the engine ticks each world (0x142c656a0, which calls 0x142d51b00), and only draws after that (0x142c65d34, through its table +0x470) [disassembled]. So a model that something kills at the very end of a frame is not drawn in it any more (`Arena::draw`). **Each zone** does what it does to characters in its own step, before the next zone looks (`Arena::begin_step`, `Arena::tick`).
+
+**What is new in a frame [read].** All steps that go on during a frame go into one list, in the order in which they do: projectiles, the abilities of the next bot of a rotation, and recorders (0x1430424c0). The queue takes this list in at the end of each group for which the engine waits, which is every one but group 2 (0x14304e390,
+0x14304bb50). It gives them the next group, or their own one if that is later. They never begin in the groups 1 and 3 but wait for 2 and 4 (0x14304bf40). After group 6 it takes in what is new up to 101 times more. What is still new after that lives as usual from the next frame on (0x14304a670). So a recording that begins after the turn of the recorders still gets its first step in the same frame: in group 4 after
+group 2, and in group 6 after the shared timers. That happens when a projectile kills a bot of a rotation as it begins or as its time ends. No step has two turns in a frame, so a recorder that had its turn and begins again waits for the next frame. The own step of a projectile waits for its movement (0x142b80440, 0x142b73050), so it comes after all others of its
+group. The arena does the same (`Arena::begin_new`, `Arena::end_queue`).
+
+**Why weapons come first [read].** A thing registers its step as its life begins (0x1429f02f0), and the queue follows that order (0x14304b890). The Blueprint `FPSCharacter` makes what holds the weapons (4176 to 4437) before what holds the abilities (3881). Both make what they hold as soon as they get their owner (table +0x448: 0x141080050,
+0x141053c10), and their own life only begins after that (0x142a04270, 0x1429f7680). An ability begins its own life before it makes its weapon (0x141040b40).
+
+**Which run the arena plays [read in the code and in the page of the menu, `UIResources/main/build/app.bundle.js`].** There are three ways to a challenge, and what the player has as it begins depends on them:
+
+- **By the sandbox** (`goToSandbox`, the big button of the menu). The level opens without a scenario, so his character has no profile yet (0x14106f870). Then the game loads the scenario that he played last for free play (0x1411f27f0, 0x1411f0d70, 0x1411ed180), and a menu pauses the game (`ShowSandboxPauseMenu` of the Blueprint `BP_GameplayHud`). He starts the challenge there (`PlayCurrentScenario`, 0x1411f2e60). **The arena plays this one**, with a scenario that he played last, because all of it follows from the code.
+- **By another scenario in the open level** (`InitializeScenario`). That is most runs. It is like the first way, but what was played before has left places and timers that no file can tell.
+- **By a tile on the start page** (`launchSandboxScenario`). The scenario is chosen before the level opens, so his character has its profile from the start, and there are no bots of free play. His weapons and abilities then stand before his controller, so a shot of a held trigger goes by his view after the last frame.
+
+A way of playing that is set while the level still opens (+0x3a0 in 0x1411f2e60) is a fourth one. The page only does that for competitions (`playType` 2).
+
+**The order of a run [read]** (0x1430d4930, 0x1411ed180, 0x1411df0b0). The player's character and what it holds are there before the life of the world begins (0x1430b1eb0, 0x142c973b0, 0x142c83b90). Then the engine lets everything begin in the order of one list, which it collects class by class (0x1407cc020, 0x1417cc840): first the classes right below that of all things, then those below them,
+and so on (0x1417c4c50). A place in the queue only goes to what has a step, and a weapon without a profile has none (0x141081ba0, 0x141090980). So the places are these:
+
+1. What holds his abilities (`AbilityHandler`), what holds his weapons (`BP_WeaponHandler`), and his controller, from the level. The state of the game and his character come after them. There are no abilities yet, because a character without a profile has no names for them (0x140d08460, 0x1410531d0).
+2. His weapons, and then his abilities, each with the weapon that only it shoots. Both come with his profile, which the game tells first (0x140d41900, 0x14106d8b0, 0x1410717e0). Who has signed up last for that hears it first (0x140838a60). What holds the abilities signs up as it gets its owner (0x141053c10), and what holds the weapons as its own life begins (0x14107e2b0). For the player that is later, because both are there before the life of the level begins. For a bot
+   it is earlier, because its holder of weapons begins to live before the other one is made. So its next profile in a rotation makes the abilities first.
+3. All bots, which the game already makes for free play (the end of 0x1411ed180, 0x1411df3c0).
+4. The parts of the map, zones too (0x1411eb010, 0x140d41020, 0x14109f560).
+
+Then the run begins, and these places change hands. A free one is taken again before the end, the one that became free last first (0x14180bdc0):
+
+5. The bots of free play go, in the order in which they were made (0x1410a7cd0). Each controller gives its place away at once, and all else goes with the next timers (0x141034ee0).
+6. The game builds the map once more (0x1411df0b0, 0x140d41700, 0x14109f700, 0x14109fdf0). The old parts only begin to end by that (0x1409d8190, 0x1409ba260, 0x1417726c0, 0x1429f01e0). That does not take their steps away, so they keep their places until the engine collects garbage, more than 60 real seconds after the level has opened (0x14305bfb0). The new ones take the places of the old controllers, from the last to the first, and then the end of the queue.
+   Of all parts of a map, only the zones that hurt have a step (`ReceiveTick` of the Blueprint `SpawnableHurtKillVolume`). **So the first of them live in the opposite order of the map**, as many as there are bots, and the others after that in its order.
+7. The bots of the run take what is left of these places in the same way, and then the end of the queue. So **the first bot of a run with many bots can have all of its steps in the opposite order**: first what holds its abilities, then these and its weapons, and its controller last.
+
+So in each frame his keys for abilities do something first. Then he changes his weapon and moves his sights. Only then his controller takes the mouse and the keys. His weapons live after that, and then his abilities. **A weapon that goes on shooting while he holds the trigger does so with the view of the same frame.** A kick by such a shot turns his view in the next one, because the mouse has had its turn
+already. A press of the trigger is a matter of his controller (0x141139150). What waits for a controller comes in the order of the controllers: the movements, and then the own steps of all characters.
+
+**A step that waits for others brings them along [read]** (0x14304bf40, called by 0x14304b890). As its place has its turn, they are queued first, and what they wait for before them. What is queued already is left out, and a step that is off brings nothing. So a controller lives at the first place of itself and of all that waits for it. That is the movement of its character (0x142bd2a20), and through this the model (0x142aff4a0), the body (0x142b73050) and the recorder while its step is on (0x141047600). Recorders mostly take places that the bots of free play had, often before the new controllers. **So a bot with a recording can decide before other controllers, and move before other bots move.** All controllers still decide before anybody moves.
+
+The arena has this order since 2026-12-28 (`Recorders`, `Arena::begin_queue`, `Arena::open`, `Arena::leave_free_play`).
+
+**Classes at the same height [read, and in part disassembled].** They stand in the order in which they were registered. As the program starts, its start-up functions put each class at the end of a list (0x1417baeb0), and the game goes through it from the front (0x1417b7900). A class first registers the one that it lives in and its parent (0x141666fa0),
+and then waits at the end of a second list (0x1417b7b60). Whatever leaves that at the front (0x1417bc430) goes to the end of the list of its parent (0x1417d0450, 0x14109d300). `AbilityHandler` is the 32nd class below that of all things, and `WeaponParentActor` the 63rd. So his keys for abilities come before his weapons.
+
+**Recorders [read].** Each character has one from the start (`CharacterMovementPath`, 0x14105d270). It lives in group 2 like all parts that choose no group (0x141046430, 0x142b0e110), so after all controllers, movements, zones and characters. It also waits for the movement of its character (0x141047600).
+Its step is off until a recording begins (0x141048a40, 0x141048b60, 0x141048bf0), and a recorder only gets its place as that goes on (0x142b268b0, 0x14304fe10). So recorders go in the order in which their recordings began, with three things to mind:
+
+- A recording that ends by itself leaves the step on (0x141049590, 0x141049300). The next one of the same character then has the same place.
+- One that is stopped by a death, a new life or another habit gives the place away (0x141049250). Before that, the character lets go of all keys: for jumping, crouching, its trigger, its sights and its abilities. So a shot by that release takes its places first, and whoever it kills gives his away first. The start of a recording also lets go of the keys first, and only then gets its place (0x141048a40). The next recorder that begins takes it, and only without a free place the end. In the frame in which a recorder begins, it comes after all that had a step already (0x14304bb50).
+- The step goes off as the very last thing, after the bot has gone on to its next habit. A recording that this habit has begun then stands still: its keys and its view stay as they are until the next recording begins or this one is stopped. An empty recording that begins without a step stands still too (0x141048c90).
+
+The recording of a bot's very first habit begins as its controller loads its profile (0x141032c70, 0x141037730, 0x141035600). So its recorder has a place before the next bot is made.
+
+Recorders also take the places that others have given away, and the last one that became free comes first. So the first recorders of a run can go in the opposite order. In the case that the arena shows, these places become free in a run:
+
+- Those of the bots of free play, with the timers of the first frame.
+- That of the sky, after 1 s. It looks then whether it has a day of its own, and switches its step off because it has none (offsets 26 to 499 of the Blueprint `BP_GoodSky`). It stands before the player's controller, as its class is right below that of all things. A bot whose recorder takes this place lives before him from then on.
+- Those of the abilities of a bot in a rotation, 0.01 s after it became the next one. At the start of a run it gets its profile once more after they are there, so four places become free then as well (0x1410322c0).
+
+The arena does the same (`arena/recorders.rs`).
+
+**Limit.** Everything in the queue shares the free places. The arena only counts what is named here. It does not give the places of the old map away after that minute. A zone of the old map that hurts can still do that to a player who got one of his earlier places in it (`VictimsInOverlap` of its Blueprint), until he moves for the first time. That only happens if all of his places are the same point in it, because each new place ends it. The arena leaves that out.
+
+**The places of a bot [read]** (0x141034ee0, 0x14102cdd0, 0x141065830, 0x141053050, 0x14107f120, 0x141040bd0, 0x142d429e0). Each bot takes these as it is made: its controller, its two parts for ways and actions, its body with six parts that have a step (how it moves, its model, its two bars, the arm of a camera and the mark on a target), its weapons, what holds these, its abilities, each with the weapon that only it shoots, and what holds the abilities. It gives them away again:
+
+- The part for actions ends its own step in its first frame, because no bot has actions (0x1433630c0). So one place for each bot is free from then on, and the first recordings that begin after that take these, beginning with that of the last bot.
+- As it dies for good, its controller gives its place away at once.
+- With the next timers, the rest follows from the inside out: its abilities, each after its weapon, what holds them, its weapons, what holds those, the parts of its body, the body and the part for ways.
+
+The arena does the same since 2026-12-28 (`Recorders::make` and `Recorders::leave`). The six parts take and lose their steps in the same order, that of the list of parts of the body (+0x1a0; 0x1429f02f0, 0x142a0c610): how it moves comes first, and then its model (0x142ae8470). The body begins before them and ends after them (0x142a06090). The model has no second step: one for cloth needs a mesh with cloth (0x142b9c3f0, 0x142f8cf00), and none of the ten mesh files looked at names any. One after the physics needs a body that the physics moves (0x142b9f280, 0x142eb7a30), and none does. If the bots of a rotation are drawn, those of free play are others in the game, and the same ones here.
+
+**Weapons of a rotation [read]** (0x14107f9b0). Every character has eight places for weapons. A new profile goes through them in order: a name without a weapon switches the step of its place off, which gives a place in the queue away (0x142a09520), and a name with one switches it on, which takes a place only if it was off (0x141090980). That comes after the new abilities have theirs. A weapon that gets its step in the middle of a frame still lives in it (0x1430424c0). The arena does the same (`Recorders::load`).
+
+**Limits of this order.** The arena lets the run begin as soon as the menu ends the pause. That is so without a score (0x1411f2e60), and with one if there is neither a countdown nor a leaderboard to ask for (0x1411f2d90, 0x1411f5120). If time passes before the bots are made, all of the bots of free play are gone by then, and the new ones have many more free places to take.
+
+No code and no file of a scenario can tell these:
+
+- How long Steam takes to answer for the leaderboard (`GetLeaderboardIdAsync`, 0x1410dfd60). The bots wait for that.
+- The countdown (`CountDownBeforeChallengeStart`, 0 by default), which is a setting of the player, and what he does in it. He cannot shoot (0x14107f3d0), but nothing in the code of his abilities asks whether the run goes on (0x141053ef0).
+- `InputLagFrameCount`, another setting of his, 0 by default. With more, his controller waits for a part of its own (0x141136c70, 0x141138210), and so it comes after all bots, zones and projectiles.
+- What the level has seen before. It stays open for the next scenario and for a new try (0x1411f0d70), and then new bots, zones and abilities take the places of the last ones.
+
+**What only shows or plays something [read].** No such part leaves a free place while the level opens. These have no step at first: the ten numbers that show damage (0x1410562d0), recorders (0x141046430), the part that counts strafes (0x14107a770) and time lines (0x1430417a0).
+The bars for health and names would only switch their step off in the mode "Automatic", and theirs is "Enabled" (0x142795f20, 0x142818ee0). The sky does it after 1 s of the game, so not during the menu. When a bot becomes another one, its abilities are made anew (0x1410530d0, 0x141053140, 0x141053330). The old ones
+keep their places for 0.01 s (0x141052e30, 0x142a09d50), so the new ones take places that something else has left, or the end. So their order can change, by projectiles and effects that share these places. The arena keeps it.
+
+**Delays and timers [read in the code of the engine].** A delay of a Blueprint (0x142d37680) loses the length of each frame and ends when nothing is left. What follows it counts from the next frame. A timer (0x1430496d0, 0x143051140)
+counts from the end of the frame that sets it, and runs only when more than its time is over. A time of 0 or less sets none and ends an old one. A timer that repeats keeps to its beat.
+
+**Which timers run together, and in which order [read in the code of the engine]** (0x143051140, 0x1430496d0, 0x1430495b0, 0x14303e380, 0x143049b40). Each character has a heap of timers of its own, which runs in its own step: those of its controller, its weapons, its abilities, its health,
+the end of its protection and of its stun, its tries to stand up, and the teleporter that takes it after a time (0x14106b370). All others share one heap at the end of the frame: coming back, looking for a place, the jump key, the highest speed for the keys,
+what abilities that lead back remember, and the end of projectiles. A heap is not sorted for equal times. Which of two such timers runs first depends on the order in which all of them were set:
+
+- Timers that are set before the heap runs in a frame wait in a list. When it has run, they come into the heap in the order of that list. A stopped one leaves a hole there, and the next timer gets the last hole.
+- Timers that are set after that come into the heap at once.
+- A timer for the next frame (0x143049b40) always comes into the heap at once, with the time at which that has run last. The trigger that a bot only pulls for a frame is one (0x141026600), and nothing can stop that. Looking for a place again when none is free is another one (0x141064600). It takes the place of the timer
+  for coming back (+0x560), so it ends as soon as the character comes back anew.
+- Of two timers below another one in the heap, the second one moves up if both have the same time.
+- A stopped timer in the heap stays there until it is the first one.
+- A timer that repeats runs as often as its time fits into the frame, all in a row. The first time, a time that is exactly over does not count yet, but it does for the repeats. It comes back into the heap after that, unless something has stopped or set it meanwhile.
+
+The simulation does the same (`arena/timers.rs`). Everything with timers writes down when it sets and stops them, in one list for each heap (docs/logic.md).
+
+**Limit.** The game also has timers in the shared heap that only change what somebody sees or hears, and its statistics: the looks of weapons (0x14105bc00, 0x14105c6c0), the sum of the damage of the player (0x14107a9f0), and what it records about a run (0x1410a01f0, 0x14109cbe0). The simulation does not have
+these. They can change which of two shared timers with the same time runs first.
+
+**Things that are made in a frame [read in the machine code of the engine]** (0x14304e390, 0x14304bb50) already live in it. So a projectile flies in the frame of its shot, for the whole length of that frame, also if a timer shot it. In the same way, the new abilities and their weapons live in the frame
+in which a rotation goes on to its next bot (0x141053330).
+
+**One step of a movement [read]** (0x142b3c470). Pushes come first (0x1410410f0), then a launch (0x141042fa0), and then the body moves. Both wait for the next step of the character. The last launch counts, and replaces the speed.
+Pushes add up. A character without a way of moving, such as a dead one, loses both.
+
+**What keeps a bot from using its keys [read in 3.9.16].** Two things are separate. A recording with `OverrideMovement`, a stun or an ability that blocks the movement leaves the keys as they are (0x14106db20, 0x14106dc80).
+A recording with `OverrideRotation`, a stun or an ability that blocks turning leaves the view as it is (0x141038ae0). `StandStillUntilHurt` and a pause at a waypoint do not even press them. The engine can also ignore all
+keys of a controller, but KovaaKs only does that with the one of the player (0x1411368e0).
+
+**Presses of keys [read]** (0x14106de40, 0x1410643f0, 0x141064420). A recording and a controller press the keys for jumping and crouching themselves, so a jump by a new press comes at once and not in the tick of the character. While something blocks
+the movement, a press is only wanted. It becomes a held key when the block ends.
+
+**Who is in a run [read]** (0x141032360, 0x1411df3c0, 0x141034ee0). Each entry of `AddedBots` is one place in the run. Its name ends at the first dot, so "Bot.old.bot" is the bot "Bot". The game looks for a bot with that name first, and for a rotation
+only if there is none. A bot without any name for its dodge and aim profiles gets the default ones. If it names one that is missing, the game makes it with all of its places in the queue, and removes it at once: the step of its controller ends, and all else goes with the next timers (0x141032c70, 0x1410326b0, 0x141034ee0). So it never appears. The game takes the last part of a path for the name of a waypoint list, without
+regard to case (0x1410367b0). In scenarios of old versions, the offset of a spawn point turns with it (0x141186140).
+
+**An entry without a file [read]** (0x1410322c0, 0x141032360, 0x141032a70, 0x141034ee0, 0x141034450, 0x14102f7a0). The game wants to remove such a bot too, but there is no character yet. Then 0x141034ee0 only ends the step of the controller, and neither marks the bot nor removes it. Right after that, the game makes a character for it with the settings that a bot begins with (0x140d08220).
+So it gets the character profile with the name `Default`, or a body without a profile if the scenario has none. With its first place, 0.02 s later, its controller gets a step again, as this is the first thing that each new life does (0x14102f7a0, for which 0x1410361e0 has signed it up at +0x578 of its body). From then on it is a bot like every other: it moves by the default dodge profile, looks for targets and aims, but uses no weapon.
+Its team, its lives and its death count too. Its controller only has another place in the queue: the free one that was left last, or the end.
+
+- **A rotation with a missing name** is such an entry as well, because the game looks up all of its bots at once and stops at the first one that is not there. It still counts as a rotation. So its first life is that bot, and with the next one it becomes a bot of the list, beginning with the second place if they come in turn.
+- The places from the missing name on are memory that the game has not filled. Nothing says what a life with one of these is like. In the arena, the body stays as it was then.
+- A rotation without any name ends the game, which divides by the number of its names (0x14102ad60). The arena leaves it out.
+
+What waits for a controller does not wait for one without a step, as also in the frame after a bot has lost its last life. So its movement comes at its own place in the queue then, before the controllers behind it. Its model and the own step of its body come before the movements of all bots whose controllers live later. The arena does all of this since 2026-12-28 (`Slot::has_file`, `Recorders::wake`). None of 2,055 installed files has such an entry.
+
+**How a run begins [read]** (0x1411f2d90, 0x1411df0b0, 0x1411e9170, 0x1411df3c0, 0x1410374f0, 0x1410294b0). The player looks for his places before, out of free play, and the bots of free play are taken away ("The player's character begins far above the map too" below). Then the game makes the bots in the order of the list, each one wholly before the next. So no bot
+knows one that comes later. This decides which of two timers with the same time runs first. For each bot, they are set in this order:
+
+1. The pause of its health (0x1410717e0).
+2. The one for appearing, 0.02 s later, and then the one for the highest speed of its keys (offsets 1422 and 1664 of the Blueprint `FPSCharacter`, as it begins to play).
+3. The pause of its health once more, as its controller takes it (0x142be3c60). The first step of its Blueprint then is to load the profile again (`ReceivePossessed`, offset 6819, 0x14106f850).
+4. Those of its weapons and then of its abilities, among them where abilities that lead back remember places (offsets 4176 and 3881, and 0x14103f8b0).
+5. Those of its controller (0x141032c70): its habit, the keys for crouching and jumping, the first and the next weapon, the search for targets, and whether it wants to use abilities. Then come the look for something in its way and `BlockAbilityOnStartDuration` (0x1410294b0).
+
+**Each new bot gets its profile twice [read]** (0x141034450, 0x14106f7a0, 0x142be3990, 0x141070220, 0x142e81e30, 0x1431f1500), in the steps 1 and 3 above, and the first bot of a rotation three times. The arena does the same since 2026-12-28 (`Being::be_led`). What follows from it:
+
+- The pause of its health has a timer for each time, which nothing stops. Each of them lets health begin to come back when it is over, with a first step at once (0x141070d60, 0x1410703a0). So with `HealthRegenDelay` above 0, the first step of `HealthRegenPerSec` comes twice, or three times in a rotation.
+- The bodies of its shapes and of its model are made again, in the size of its own model.
+- Each time draws the speed of its first jump (0x141045c40). Only the last one counts, so AimPort draws it once.
+- Its Blueprint has just taken its weight and its way of moving, and the profile gives both back (0x142b46a60). It still does not fall in the 0.02 s before its first place: it walks, and without any collision a walk goes nowhere (the end of 0x142b3f7f0). Who flies along its view has no weight and no keys yet.
+- A bot without a profile gets nothing by that.
+
+**The player gets his profile once before a run [read]** (0x14106d8b0, 0x141070d60): as the game loads the scenario into the open level. As his controller takes him, there is no scenario yet (0x14106f870). By the time it comes, his Blueprint has already hidden him (offset 1333), so the first frame of his model is that of its mesh (0x142b98e10). So the pause of his health has one timer. With a tile of the start page it is the other way around, and also only one: the scenario is there first, and nothing tells it again (0x1411f27f0).
+
+- It begins with the level and not with the run, and no hit, no new life and no start of a run ends it (0x141070a60, 0x141073910, 0x141072000, 0x14106d980).
+- It only goes on while the game does, because his own step runs it (0x141075300). The menu with which the level opens pauses that. So right after this menu, it still has its whole time left.
+- The countdown before a run has no fixed length. It is a setting of the player (`CountDownBeforeChallengeStart`, 0 by default), and 0 begins the run at once (0x1411f2d90).
+- For each further run in the same level, he keeps his character and gets no new pause. By then the first one is mostly over.
+
+The arena begins it with the run.
+
+**What else he has from before a run [read]**
+
+- **Anew with each run:** his health, his ammunition and the charges of his abilities, because he gets a new life (0x14106bb50, 0x141073910, 0x14107fdc0). As the run then begins, the rest, the reloading, the trigger and the charge of his weapons begin anew too, and what counts for the score is 0 (0x14106d980, 0x141093bc0, 0x141070480).
+- **From before:** how long an ability that he has used still takes, and the pause after a hit. Every place that he has got before also protects him for `RespawnInvulnTime`, and the first of these times that is over ends the protection (0x141064560). The steps of 0.1 s in which health comes back go on from the level.
+- The speed of his next jump is drawn before the run, with the same chances.
+- **In a later run of the same level, or after he has played for free,** he also begins with the weapon that he held last, because only a change writes that (0x141080570, and the constructor 0x14107d7b0). The jumps that he has left in the air and the wait of his jetpack go on. The 0.2 s in which his jump key counts as used only begin anew if the last ones are over (0x141073910). In the arena, the menu has paused the game from the start, so all of this is new.
+
+**A new bot is far above the map until it has a place [read]** (0x141034450, 0x143ddead0, 0x141068ac0). The game makes it at 0, 0, 10,000 cm. The search for a place goes through all characters that there are, also the one that looks for it, and keeps places free of each of them by `BlockedSpawnRadius` or one and a half times the width. So a new bot never blocks a place near the middle of a map for itself or for the others that wait. Until 2026-12-28, AimPort made it in the middle of the map, where it did.
+If something solid is there, the game puts it to a free spot near there first, like a teleporter, and if it finds none, it stays (`AdjustIfPossibleButAlwaysSpawn`, 0x142a03020, 0x142d45350). It tries eight places around it for that and not only one, because the life of the bot has not begun yet (+0x5c in 0x142d45350, 0x1429f3920). Bots that wait for their first place do not count for that, because their Blueprint has taken their collision away (offset 1348). The arena does the same (`Arena::bear`).
+
+**The player's character begins far above the map too [read]** (0x142c83b90, 0x142c918a0, 0x142c91990, 0x14106ce30, 0x1411df0b0, 0x14106bb50). The level `KovaaKSandbox` has one `PlayerStart`, at 326.24, 3.56, 10,000 cm, and his character is made there. He looks for a place four times before a run by the sandbox, and each time he counts himself where he is by then. So with `BlockedSpawnRadius` he prefers
+another place each time, if there is one:
+
+1. As the map is built for free play, from the `PlayerStart` (0x14106ce30).
+2. As the run changes the way of playing from free play to the challenge (0x141070a60 in 0x1411df0b0).
+3. As the game then builds the map once more (0x14109f700, 0x14109fdf0, 0x14109fc50, 0x14106ce30). With a score it always does that, and for free play only if the map or its scale is another one (0x14109f840).
+4. As the run begins (0x140d40380, 0x14106bb50). Here he is there at once.
+
+His character hears that a scenario is loaded (0x14106d960) before the state of the game builds the map, because that has signed up earlier: its class comes first in the list by which the life of the level begins. So that adds no place.
+
+**The third of these lives goes on beside the last one [read]** (0x141064600, offsets 4781, 1849, 26 and 5636 of the Blueprint `FPSCharacter`). It begins with a delay, which nothing ends: after 0.01 s he loses his speed, and after `RespawnAnimationDuration` more he appears again. That fills his health, gives him his gravity again and begins his recording anew. It also sets the timer anew that lets his jump key work, if that still runs.
+If the body of another one is within 1.5 of his radii by then, he gets a new life in another place 0.02 s later instead. The arena does the same since 2026-12-28 (`Arena::leave_free_play`, `Lives::linger`).
+
+The arena does not play what the earlier places do to him, such as a zone there. Each further run begins from where the last one has left him (0x1411ec590), or from the place that he gets when he cancels one (0x1411eb6a0). A new try of the same scenario keeps the way of playing, so 0x1411df0b0 does nothing then: he gets one place, the map stays, and there is no second life beside that one. Only the first run fills his health again after `RespawnAnimationDuration` and 0.01 s.
+
+**A scenario without `IsChallenge` [read]** (+0xd0 of the scenario in 0x14109f560 and 0x1411df3c0). For free play, the game does not build its map, and only makes one bot, the first one of `BotCharacters`. The change to a challenge looks for a place without a map, and finds none. Then the game builds the map for the first time (0x14109f700), and he gets his first place, at once because he has never been anywhere (+0x554). The beginning of the run gives him the second one. So he looks two times and not four, no second life goes on beside the last one, and there is no old map in the queue. The arena does the same (`Prelude`).
+
+**Bots of free play count in his search [read]** (0x141068ac0). They wait at 0, 0, 10,000 cm for their first place, also after the run has taken them away, because they only go with the next timers. So no place near there counts as free for him.
+
+**Who never gets a place [read]** (0x14111ab10, 0x14111aa10, 0x141110c60, 0x141068ac0, 0x141064600). A place counts for a character if both of these are so:
+
+- The lowest byte of its team is 0, or has a bit in common with `TeamMask`. So a place with `TeamMask` 0 is only for team 0. Nothing gives a place another mask than its file: a new one has 0 (0x14111a660), and only this test reads it.
+- `PermittedCharacterProfiles` is empty, or has its name between commas, in big or small letters.
+
+The game has nothing to fall back on. It searches again with each run of the timers, and until then the character stays as it was before:
+
+- **A bot** is hidden, touches nothing and has no way of moving since it was made (offsets 1333 to 1359 of the Blueprint `FPSCharacter`). Its controller does nothing while it is hidden (0x141038ae0). So it stays far above the map, does not think or shoot, and nobody can hit it.
+- **The player in the first scenario of a level** has a new character, for which the same is so. Hidden, he cannot turn his view, walk, shoot or use abilities (0x1411375f0, 0x141137c60, 0x141137cd0, 0x14107bb80, 0x141053ef0). Only his key for `NoClip` shows him, and not in a run (0x141138020).
+- **The player who comes from another scenario** still has his old character, because the level stays open (0x1411f0d70, 0x1411eb010). A death hides that (0x141065350), but a new life does not (0x141070a60). So he stands in the new map where the last scenario has left him, can look and shoot, and others can hit him. His health and his weapons are full. He has no speed and no weight, because only a place gives his gravity back.
+
+The arena plays the first scenario of the level, so that he is hidden. The place in the last case is in no file of the scenario. Of 1,231 installed scenarios with a JSON map, one has places only with `TeamMask` 0 and a player of team 1 (`1w2ts reload`).
+
+**A bot of a rotation gets its first profile a third time [read]** (0x1410322c0, 0x141032360, 0x141032a70, 0x14102ad60, 0x141034450, 0x14106f7a0). Its controller looks up the rotation, which takes its first bot at once. As there is no character yet, that makes one with its profile. Then the controller goes on as it does with every
+bot: if there is no character, it makes one, and if there is one, it gives it the profile. So here it does that once more, between the steps 4 and 5 above. The controller itself loads its settings only once (0x141032c70). What follows from it, and what the arena does since 2026-12-28 (`Being::load_again`):
+
+- The pause of its health has a third timer.
+- Its first abilities are still there for 0.01 s, as those of the last bot are later (0x141052e30), and it has new ones. Abilities that lead back begin to remember twice.
+- All of these are more timers, which can change which of two with the same time runs first.
+
+The next bot of a rotation gets its abilities and weapons before the pause of its health, because both listen to the change of the profile. The time between two tries of its abilities comes before all of that (0x14102ad60). At the start of a run, that time only begins as the bot
+appears, because its controller has no character yet when it asks for the timer (0x14102fd40, 0x14102e5b0).
+
+**The box below the map [read]** (the Blueprint `TriggerRespawner`, 0x142b578e0, 0x142a005a0). It only notices when a character comes to it, not each of its parts. So a bot that falls in its last life gives each of those who hurt it one kill. A volume that kills notices each part of the body.
+
+**Where characters appear [read]** (0x141068ac0). All places for the team and the name are checked, and the game draws one by their weights. The teams of a place are bits, and the game only keeps the lowest byte of them (0x14111ab10). Spawn volumes are cut into
+smaller and smaller parts. Those too near to somebody or in the view of the player are left out (that of the camera in his eyes, which is level while another one is behind him), and the game draws a point in what is left (0x14111be00). Nobody appears where the body of another one is within 1.5 of its radii (0x14106e520). If no place is free, it looks
+again with the next timers, for a new place (0x141064600). If somebody stands there when it should be there, it comes back anew after 0.02 s (0x14106f300).
+Its body counts as it is while it crouches, also if it is too wide for that. A point in a volume is drawn up first, then to the right and then ahead (0x14111bc80). If rounding leaves a part of the weights after the last place, the next worse class of places counts: first those out of view, then those away from others, then all.
+A place that names no waypoints does not take the path away that the character has got since its last death (0x1410367b0). So who comes back anew because its place with a path was not free keeps that path.
+One that only names waypoints that are not there takes the path and the waypoint away.
+
+**A turned or mirrored spawn volume [read]** (0x14111be00, 0x14111cc90, 0x14111b240, 0x142be1950, 0x14111d0a0, 0x14111bc80). The game counts the parts of a volume along its own axes, from the corner that is its place. It turns the balls around characters to these axes, but not the player whose view bots avoid: he counts as standing
+at his place minus that of the corner. So in a turned volume, other parts are left out than those that he sees. Along an axis with a scale below 0, half of the size of each part is below 0 too. Such an axis is never split, because only half a size above 25 cm is. The tests with the balls and with `BlockSpawnDistance` take the
+two ends as they are then, the wrong way round, so somebody in the middle of a part counts as if he was outside of it. The test with the view takes the size without its sign. What is drawn in a part has the same chance everywhere. Of the parts of a split one, the first that was kept is the first in the list, and `rand` picks a place in that list. The arena does the same
+since 2026-12-28 (`Cells`).
+
+**The timers of a new place [read]** (0x1410367b0, 0x141064600, 0x14102f7a0). In this order, which decides which of two with the same time runs first:
+
+1. The look for waypoints, each 0.1 s, if the place names any. It begins before the bot is put there.
+2. The end of its protection.
+3. The next turn to the other side (0x1410359f0), and then the time until it tries its abilities (0x14102fd40).
+4. The look for waypoints anew, or its end if none of them are there. The first one stays in the heap as a stopped timer.
+5. Those of its habit, if `RestartDodgeProfileTimerOnRespawn` begins that anew.
+
+**Appearing [read in the code and in the Blueprint].** Until `RespawnAnimationDuration` is over, the body is hidden, touches nothing and stays in its place. Then it is shown, and its health is full. 0.01 s later it gets its gravity, and 0.1 s after that it
+may jump. A bot that comes back without any delay loses its way of moving to its own death (0x14102a1f0). In the first frame of its controller, if its keys count in that, each bot walks that does not fly along its view (0x1410392f0). That is so
+whatever it did before, so one that falls by then, such as after a teleporter, loses its speed down and looks for a floor.
+The recording that comes with appearing begins in the frame after that, because the game first asks in the next frame whether the run has started (0x1411f7620, 0x1411f7590).
+
+**Walking without a floor [read]** (0x1410458c0, 0x141070d10, 0x142b46160, 0x142b3f7f0, 0x142b4b030). A new life begins by walking, also in the air. The game looks for a floor right then, but finds none because nothing can touch the body yet. So a character that comes back stays in its place until
+it is there. It has no weight in that time: the renewal gives it its gravity back (0x141070d10) and takes it away again a few lines later (0x141070a60), and only the place where it appears brings it back (0x141064600). The Blueprint `FPSCharacter` only sets it to 0 once, as the character is made (offset 1288). Its first step then looks as far down as it can step, and puts it on what it finds. Without a floor there, it begins to fall, and has no time left for that in this frame. If something puts it somewhere else before that step, it falls at once (0x142b3be40).
+
+**Keys of a hidden bot [read]** (0x141030280, 0x14106de40, 0x14106c810, 0x14106e740, and offsets 6161 to 6207 of the Blueprint). The timers for its jump key go on while a bot is dead and until it is there again, and nothing asks then whether somebody can see
+it. Only the frames of its character skip its keys. So each new press of the key does something at once:
+
+- Who walks can do nothing from its new life on until it may jump. While it is dead, it has no way of moving, so it counts as in the air: The key uses up one of its jumps in the air, blocks its jetpack for `JetpackActivationDelay`, and lifts it nowhere.
+- Who flies by its keys gets the speed for one frame of the game, and the time counts for which the key leads it up. Without `UseAerialVerticalFriction`, it is launched if it walks, which it does from its new life on. With it, it falls from then on, even
+  if it was dead (0x1410620e0). Nothing is solid for it until it is there, so it falls through everything (0x141044200), without gravity until it has a place. Two times, it loses its speed: 0.01 s after it has got its place, and as it is shown.
+- Who flies along its view does nothing, because only its frames lead it up and down (0x14106ce50).
+
+The key of the player does nothing while nobody can see his character (0x141137230).
+
+**What a dead character loses [read]** (0x14102a1f0, 0x142a08820, 0x142b7b730). Its controller takes its way of moving, its speed and its gravity. As nothing can touch it any more, all objects of the map that it was in notice that it leaves, and what it touches when it is there again begins anew. An ability that hides a character does the same.
+
+**What a new life does not change [read]** (0x141073910, 0x143051fe0, 0x141075300). A character goes on crouching or standing up while it is dead and hidden. Who crouched tries to stand up as soon as it comes back, still where it died, and every 0.2 s if there is no room (0x1410747b0). The line for that begins at the camera in its eyes, also while that is lifted or lowered after a landing.
+The 0.2 s in which its jump key counts as used begin anew only if those of its last respawn are over, and that is a timer of its own that runs after its keys, so it only counts in the frame after it. The speed of its next jump stays the one that is drawn already, as it jumped last or became this
+character (0x141045c40). Its jumps in the air do not come back by
+appearing, but in the first frame that it ends on the ground (offset 2334 of the Blueprint `FPSCharacter`). The pause of an empty jetpack goes on, although it has all of its fuel again. Gravity comes back 0.01 s after it is there, which ends a dash without weight that has begun by then.
+Abilities that lead back forget their places as it gets its place (0x141064600), and remember new ones from then on, also while it is hidden.
+
+**Lives, health and the end of a run [read].**
+
+- A bot without lives left is removed for good. It does not wait, and its group does not wait for it.
+- The run ends when the player has no life left, or when no bot is left (0x1411f1e60). It also ends when the player has `EndChallengeAfterKills` kills (0x1411f2030, bots with `DisableScoring` do not count), or when somebody has taken more than `EndChallengeAfterDamage` damage (0x1411f1fb0). Both count for bots too.
+- Health that comes back or goes away by itself changes in steps of 0.1 s (0x1410703a0), the first one as soon as its pause is over (0x141070d60). The pause after a hit begins anew with each hit. The one that a character begins with at the start, and as the next bot of a rotation, has a timer that no hit stops
+  (0x1410717e0): When it is over, health comes back at once, also right after a hit. Without a pause, the first step comes as the character becomes the next bot, before anything else happens.
+- `HealthRegainedOnKill` is a hit by the character itself with as much damage below 0 (0x141070410). So with 0 it is one without damage, which begins its pause anew and counts for the difficulty, and with less than 0 it hurts or kills.
+- A bot without lives stays as it is until the next timers (0x141034ee0). Until then, everybody sees and touches it, it still moves and shoots, and others keep away from its place. Only its controller does nothing any more.
+- The protection after a respawn ends with its time or with the first shot.
+- Damage below 0 heals. Damage of 0 by a zone still wakes a bot and makes it react.
+
+**Time [read]** (0x1411e9170, 0x1411f6ba0, 0x1411ea850). `Timelimit` is in seconds of the game, so the player has `Timelimit` / `Timescale` seconds. Each kill of him adds `TimeRefilledByKill` of his seconds
+(`GotKillCredit` of the Blueprint `FPSCharacter`). The run ends in the first frame in which none are left, so at once if there were none.
+The speed is at least 0.0001 and at most 20, also if the difficulty changes it (0x1430d6520, `BaseGame.ini`).
+
+**Times of 0 or less [read]** (0x1430496d0). The game hands most times of a bot to its timers as they are, and a timer with 0 or less never runs. So these things never happen, or never again, and AimPort does the same:
+
+- the use of an ability after damage, if the time drawn between `AIDamageReactionMinDelay` and `AIDamageReactionMaxDelay` is 0 or less (0x141054270)
+- a second try of an ability with an `AIReuseTimer` of 0 or less (0x141039790)
+- a second reaction to damage with a `DamageReactionCooldown` of 0 or less (0x14102cc10, 0x141030c40)
+- the next turn of a strafe, jump or crouch, if the drawn time is 0 or less (0x1410359f0, 0x14102c920, 0x141030280)
+- the jump of a teleporter with a `TeleportDelay` below 0, while one of exactly 0 moves the character at once (0x141074f00)
+
+Some functions look at the time first, and then it is as if it were over at once: `DelayAfterUse` (0x141054810), the damage that `DamageReactionResetTimer` forgets (0x141030a60), a respawn (0x141073330), `HealthRegenDelay` (0x14106bbf0),
+and the pause between jumping and crouching (0x141029290). Reactions of a dodge profile to damage and to walls wait for at least 0.001 s (0x14102cc10, 0x1410333f0, 0x1410390f0).
+
+**Triggers [read]** (0x141038ae0, 0x141071030). A bot lets go of its trigger in the frame in which it sees that its target is dead. A sprint with `BlockAttackWhileSprinting` does not touch the trigger when it begins. When it ends,
+the trigger is pulled or let go as the controller wants it by then.
+
+**Numbers below 0 [read]** (0x141041340, 0x141060b10, 0x1410620e0, 0x14106c440). The game does not limit the numbers of a character when it reads them, and the arena takes them as they are. Friction, `BrakingDeceleration` and both
+`Continuous` frictions below 0 count as 0, and so do `FlightAccelUp` and `FlightAccelDown` without `UseAerialVerticalFriction`. With a `CrouchAnimationSpeed` below 0, a body goes down when it stops crouching, and up when it crouches
+(0x143051fe0). With a `StepUpHeight` of 0 or less it climbs no steps (0x142b4b790). It also looks less deep for its floor, but at least 2.4 cm (0x142b36920). The arena does both (`core/physics/src/ground.rs`).
+
+**Numbers below 0 in conversions [read]** (0x1411a03e0). The game takes each number of a file as it is written, and AimPort does the same since 2026-12-28. Before, a conversion took the usual value instead of any number below 0, but for 14 settings. 503 of 2,055 installed files have
+such a number, but most of these numbers belong to bots that never shoot, or are for looks, for projectiles at the head and for the camera in the sights, which no conversion uses. 16 conversions changed: 11 through a `HealthRestore` below 0, such as Skeet Tracking and Reactive Flick, and 5 through a
+`VerticalAimOffset` below 0, with which a bot aims beside the player, such as Leapstrafes Control Medium. Where the game limits a number later, the conversion does that at the same place:
+
+- A timer with 0 or less never runs (0x1430496d0), so all such times count as 0. If only some of the times that a bot can draw are 0 or less, it stops for good at the first of them, and the report says that this is lost.
+- Hits do not start an ability if the time drawn is 0 or less (0x141054270). So the chance of each hit gets smaller by the share of such times.
+- An ability with a `ChargeTimer` below 0 loses its charges with the time instead of getting new ones, and a bot with an `AbilityUseTimer` of 0 or less never tries one (docs/logic.md, `abilities` and `wishes`).
+- A dash with an `AbilityDuration` below 0 ends one frame after it began (0x143051fe0).
+- A weapon shoots at most every 0.01 s, because the game never reads less for `TimeBetweenShots` (0x1411bb960). So a faster one of Aimbeast loses shots, and the report says so. That is `LG 10000rpm` with 167 per second in BALLSHEET and BALLSHEET - WCL, whose targets die by the first hit. With a `MagazineMax` below 0 it never has a shot, with a `ReloadTimeFromEmpty` below 0 its reload never ends, and with a `DelayBeforeShot` below 0 it never shoots (0x141089360). An `AmmoReloadedOnKill` below 0 does nothing (0x1410937a0).
+- A list with weights goes through its entries and takes their weights from a random part of the sum, until 0 or less is left (0x1410a63e0). So one with a weight below 0 never comes, unless it is the first one and the sum is below 0, and the ones behind it come less often.
+- `Timelimit` of 0 or less ends the run at once, a `Timescale` of 0 does not divide it, and the speed is at least 0.0001 (0x1411e9170, 0x1430d6520).
+- A capsule has a radius of at least 0, and half its height is at least its radius (0x142b26770).
+- A ray with a `MaxHitscanRange` below 0 ends behind the shooter (0x14108cee0), so it hits nobody in front.
+- `MapScale` below 0 mirrors the map, and 0 puts everything into one point (0x141183980).
+
+**Not looked up yet:** what the shape of a body or a head that shots hit does with a size below 0, and a hurtbox or a projectile, which take such a radius as it is (0x142bc4230). No installed scenario has any of them.
+
+**The scale of a map [read]** (0x141183980, 0x14109fdf0, 0x141111fe0, 0x1409db4e0, 0x1409d8f60 and 0x1409e2c90). The game multiplies the place and the size of each object with `MapScale`, and each corner of a cut block, and it neither limits nor checks that number.
+With 0, everything is in one point and has no size, and with less, it is on the other side of the middle and its size is below 0. A file without `MapScale` counts as one with 0.
+
+**An axis without a scale [read]** (0x142e731e0). If a block has a scale of at most 10⁻⁸ on one axis, its body gets 0.0001 there, so a `Cube` is 0.01 cm thick. A thicker one stays as thick as it is, also below 1 cm, but half of a box is never less than 0.0001 cm. AimPort plays cubes and brushes
+with flat sides like that. In conversions, a block is at least 1 cm thick.
+
+**The scale of a cut block [read]** (0x1409d8f60, 0x142b6fcc0, 0x142ea2320, 0x142e9a000). This block gets its place and its scale first (0x1409db4e0), then a part with its own mesh takes them over (0x1409d2880), and only then the game makes its triangles and its body (0x1409ffa60, 0x140a09e90). So nothing changes that body later, and other
+rules count. If no axis has a scale of more than 0.0001, each gets that. Else, one above 0 gets at least that, and one of 0 or less at most -0.0001, so a scale of 0 mirrors the block. With more than 10⁶ on an axis, there is no body. A scale that is nearly 1 stays as it is. Blocks of old maps that are no boxes go the same way (0x141118900).
+Aimbeast has the same rule (0x142b90780, 0x142eb4d50), and it counts for all blocks of its maps, because each gets its whole place as it is made (`Main_GI` 57960 and 58083). So a cube with a scale of 0 on two axes is a needle that still pushes others aside.
+AimPort does the same (`made_scale`). If such a block of an old map has no length along an axis, the game divides by 0, so its corners are no numbers there (see below).
+
+**A very small or large scale of other blocks and of props [read]** (0x142e731e0, 0x143d69634, 0x143c28a14). Convex bodies and triangles only take over a scale of 10⁻⁶ to 10⁶ on each axis. With another one on any axis, they stay as they were made, with a scale of 1 on all axes, while the boxes of the same mesh take it over. So a `Ramp` with a scale of 10⁻⁷ on one
+axis is as large as one without a scale. AimPort plays them like that (`taken_scale`). Conversions still stretch them.
+
+**Limit.** Props and convex bodies that are no cubes, such as `Ramp` and `CornerA`, are at least 1 cm thick while a scenario is played too, because AimPort finds their sides from their corners and joins those that are nearer. With the installed game, they are as thin as there (C-113).
+
+**The scale of the body of a brush with a mesh of the game, or of a prop [read]** (0x1409c0820, 0x1409c11f0, 0x1409d1d60). The game first makes a brush or a prop, which gets its body with its mesh (0x142bc4a10, 0x142b23f20), and only then sets its place and its scale (0x1409e0210, 0x142b9bc40, 0x142b707a0). So its body begins with a scale of 1, and only takes another one
+that differs from it by more than 0.0001 on any axis (0x142e8a520). An axis with a scale of at most 10⁻⁸ gets 0.0001 then (0x142e731e0). The rule by which a new body without a size has boxes with a tenth of their lengths (0x142e93180) never counts here.
+
+**A map without a size.** So with `MapScale` 0, each block and each zone is in the middle of the map, turned as before, and a cube has sides of 0.01 cm. Spawn points,
+waypoints and spawn areas are in the middle too, and a spawn area has no size.
+
+**Boxes of old maps without a size [read]** (0x141118900, 0x1411161a0, 0x1411166e0, 0x14094ba30, 0x14111a470). Here the game divides by the lengths of the edges, which are 0. The directions of a block with 8 corners and 6 faces of 4 are no numbers then, but no comparison with them fails, so it still is a box. A turn cannot be made out of such directions,
+and the game takes none instead. So it is a cube with sides of 0.01 cm in the middle of the map that is not turned, unlike a brush in a map of the newer kind. The same goes for zones that kill, jump pads and teleporters there. AimPort does the same (`Frame::least`, `bodily`).
+
+**Zones without a size on an axis [read]** (`SpawnableJumpPad`, `SpawnableTeleporter`, `SpawnableHurtKillVolume`, 0x142e731e0). They are 0.01 cm thick there, in maps of both kinds. The box of a jump pad and of a teleporter is a part of its own, whose middle is 50 cm from the place of the object on each axis
+before the scale. So without a scale, its middle is at that place. A zone that hurts or kills has the mesh of a `Cube` instead, which begins at that place. With `MapScale` 0, the middle of a jump pad is at 0, and that of a zone that kills at 0.005 cm. A scale that is nearly 1 counts as 1, and half of a box is at least 0.0001 cm, as for blocks. The mesh goes the other way from its corner on an axis with a scale below 0, and its triangles do not take over a scale below 10⁻⁶ or above 10⁶. AimPort does the same (`bodily`, `meshed`).
+
+**Cut blocks without a size [read].** With `MapScale` 0, all corners of a cut block are in one point (0x1409d8f60). The library keeps its triangles, because it does not clean up the mesh (0x1429e7fd0, 0x18000df60 in `PhysX3Cooking_x64.dll`). A triangle without an area does this, also in any other mesh that a map brings along:
+
+- A line never meets it (0x180109820 and 0x1800ef630 ask for at least 1.4·10⁻¹⁴).
+- Something round on its way does not meet it either (0x18015ac80, 0x180156000). It is only stopped at once if it touches the triangle as its way begins (0x180112500, 0x1800c1d40).
+- It pushes a ball away from its nearest place, but not a capsule (0x1800936c0, 0x18012c4a0, 0x180080150). Then the direction out of it has no length (0x142b086b0), so such a capsule cannot move away.
+
+AimPort keeps these triangles (`Layout::flats`). No scenario that the game writes lacks `MapScale`.
+
+**Cut blocks of old maps without a size [read].** Of these, the game multiplies each corner by 1 / 0 (0x141118900), so no corner is a number, and neither is the box around the block (0x1800167d0 in `PhysX3Common_x64.dll`). The tree only goes on into a box if all comparisons with it hold, and none does with one that is no number (0x1800d2380 and 0x1800d2060 in
+`PhysX3_x64.dll`). A line would not meet such a triangle either (0x180109820). So no way, no line and no ball or capsule that stays where it is ever meets these blocks (0x1800d2380, 0x1800d2a70, 0x1800d2060 and 0x1800d1cb0). But they hide others [read]:
+
+- A group of the tree gets the box around its bodies one after the other, with `minps` and `maxps`, which take the second of two numbers if one of them is none (0x1800e3aa0). So such a block makes the group forget how far all bodies before it reach, along the axes without numbers. A group in which it is the last one has no numbers there at all, and nothing of the above gets into that.
+- Zones can be hidden too, and so can the box that kills below the map, which is always the first one in the tree. Who falls into a hidden one does not notice it.
+- Only boxes that are turned and other bodies with flat sides search in another way while they stay where they are (0x1800d30e0): they leave out a group only if an axis keeps both apart, which an axis without numbers never does. These are the parts of characters that look for zones which hurt, such as the box and the pillar of `MainBB`.
+
+A mesh has a tree of its own, in which an axis without numbers keeps nothing apart either (0x18010d830). But only something that has got into the box of the block comes to that, and nothing that looks for blocks does. So its boxes never count.
+
+AimPort translates these searches (`Probe`), and only asks for them if a map has such a block. A block of an old map has it at any `MapScale` if it has no length along an axis and is no box.
+
+**Size and speed of the bots [read]** (0x14136b0b0, 0x14136a060, 0x14136b350, 0x14136bd00, 0x14136ca30). `TargetSizeBaseMultiplier` is the scale of every bot, and `TimeDilationBaseMultiplier` the speed of its time with that of its controller,
+its abilities (their charges, their dashes and their ways back) and its weapons, also if nothing changes them later. If `IsHeightLocked` is on, the height has the scale 1. With `TimeDilationType` WorldDilation, everything goes at `Timescale` times that number instead.
+With `IsTargetSizeActive` or `IsTimeDilationActive`, both go in a straight line from one value to the next one during each `AdjustmentInterval`, which is in seconds of the player and not of the game (0x14136c700, 0x142c7ec20 and 0x142d51e5b). At its end the game looks whether the player was better or worse than `PerformanceTarget` by at least
+`PerformanceThreshold`, with his hits per shot, his damage per possible damage or his kills per second. If so, the next size is smaller or bigger by `AdjustmentRate` times the interval, and the next speed higher or lower by that / (speed + 1).
+Without a shot nothing changes. Only characters that are not in the team of the player change, and with him all without a team. The arena does this.
+The scale (0x14136c7a0, 0x142b9bb20, 0x142b9a570) belongs to the capsule of a character, on which its body, its head, its eyes, the shapes for projectiles and the balls of its abilities hang. All of them grow around its middle, which stays where it is, so that its feet
+can be in the floor until it moves again. The capsule keeps the scale when the character crouches, appears again or becomes another bot. It looks for floors and for room with its scaled sizes (0x142b1b630), while its body, which moves and which others meet, has a radius of
+at least 0.1 and is never wider than high (0x142e731e0). Balls get the smaller one of both scales. The height of steps, how far it moves when it crouches, the room to appear, and the height that aiming counts with stay as they are written.
+
+**Bodies follow a size in steps [read]** (0x142b9a570, 0x142b707a0, 0x142e8a520). A size changes a little in each frame, but a body in the physics keeps its last scale until the new one differs from that by more than 0.0001 along an axis, in numbers of 32 bits. Its place follows at once.
+Each body counts for itself: the capsule and the balls of abilities with the scale of the character, the shapes of the body, of the head and for projectiles with the scale of their meshes of 100 cm times that, also while the character crouches (0x141060dd0, 0x141061940, 0x141060350), and the capsules of a model with the scale of their
+bones (0x142e9ea40). The capsule always gets the present scale when the game sets its height, which is in each frame of moving down or up and when the character becomes another bot (0x142b26770 in 0x141073510). A new life sets nothing: 0x141070a60 does that only outside of `KovaaKSandbox` (0x1410a75f0). The ball of a new ability has a scale of 1 first (0x142bc4230), and the usual rule decides as the game hangs it on its character after that (0x14103c790, 0x14103db50, 0x1429f01b0). What only reckons with the sizes, such as looking for floors and for room, has no such steps.
+A ball keeps the smallest part of its scale for all axes, and a capsule the larger one of its two widths for both (0x142e731e0). That counts as the last scale. So while a character is wider than high, or the other way around, by more than 0.0001, its balls follow each change. Bodies follow also while nobody can touch the character, because neither 0x142b707a0
+nor 0x142eb99f0 asks for that. AimPort does the same (`growth`).
+A change of the profile makes new bodies: it sets the collision of the shapes and of the model that shots hit (0x141071190, 0x142f0c0a0), and a part gets another body by that (0x142b60b40, 0x142e85810, 0x142b23f20), also while nobody can touch the character. The old body forgets its owner first (0x142e89a80), so nothing asks the character any more whether the new one may be there (0x142b78b60, 0x142e7ae30).
+Another mesh does the same (0x142b9a920). A new body has the scale that the part has at that moment (0x142b6fcc0, 0x142f8cf50), and the model only gets the one of its new profile after that (`Apply` of `DefaultSkeletalCharacterModelBP`, offset 680). At first that is the scale 1 of `CharacterMesh0`. But the player and each new bot get their first profile twice (0x14106d8b0, 0x142be3c60), so their bodies have the scale of that profile. So if both are within 0.0001 of each other, the capsules keep the scale of the last profile. The runs of Aimbeast have no such steps, because nobody has read that there.
+
+**What counts as a shot and a hit of the player there [read]** (0x14136b520, 0x14136a130, 0x14136a6c0, 0x14136a680). Only the player counts, not a bot (0x142e7f4b0). Each projectile is a shot (0x141093290), but all rays that a weapon shoots at once are one (0x14108ef50).
+The possible damage of a shot is `DamagePerShot`, times the factor for the head if there is one, or the damage in the middle of its explosion if that is more. Rays add theirs up. Distance and charge change nothing about it. A weapon that shoots others with it counts each of them as well.
+A hit is each character that a shot of rays, a projectile or an explosion hurts, also the player himself without a team, but nobody in his team (0x14106e310). Its damage is that before anything protects from it. Punches and dashes count as neither.
+A kill counts once for each character that has taken some health of the one who dies (0x14106bbf0).
+
+**The score of a run [read in 3.9.16]** (0x141297d80, 0x14106b300, `Arena::points`). The formula is the one in `kovaaks-decompiled.md` §8.3. The arena counts what goes into it, and shows it to who plays:
+
+- **Shots and hits** (0x14108ef50, 0x141093290, 0x141088cb0, 0x14108aca0, 0x141078350) are those of the weapons that the player can have in his hands, and not of those that only his abilities shoot. The accuracy is hits / shots. Without a shot it is 0, and so is the score with `ScoreMultAccuracy`.
+- **Damage** (0x141084a50) counts for all that he does to bots of other teams without `DisableScoring`, also with his abilities. Without `EnableOverDamage`, a hit counts for at most the health that the bot has then (C-069). The possible damage is the same as for the difficulty.
+- **Projectiles** (0x141077e00). `ScorePerAnyDirect` counts those that hit somebody of another team themselves, and `ScorePerMidairDirect` those of them that hit somebody who does not walk on the ground. `ScoreLossPerAnyDirected` counts those that hit the player. `ScoreLossPerMidairDirected` takes the same
+  number as `ScorePerMidairDirect`, so the hits of the player and not those on him.
+- **Reloads** count when they begin (0x141085c50, 0x14106db10). **Kills** and **deaths** make the part of the kills: kills / (kills + deaths).
+- **Time left** (0x1411ef8b0) counts in seconds of the game. A `Timescale` of 0 does not multiply it.
+- **Distance** (0x141137770, 0x141134090, 0x141131fd0). A timer looks every 0.05 s where the player is, and adds the straight way on the level since the last time. A new life begins at its place, so the way to that does not count (0x141136990). `DistanceScoreCondition` compares his keys with those of the last character that he
+  has hit and that has not died since (0x14106bbf0, 0x141134070). `LooseAntiMirror` wants the same key to a side and `LooseMirror` the other one. `StrictAntiMirror` wants the other key to a side and the other one ahead or back, and `StrictMirror` the same key to a side and the other one ahead or back. For `DistScoreCondAcceptTime`
+  seconds after the target has changed its keys, the opposite counts as well (0x1411376c0, 0x141139380). What does not fit is left out. Without a target nothing is looked at, so the next step counts from the last place that was.
+  A bot that has lost its last life stays the target with the keys that it held then, because its controller goes before it could tell that (0x141065350, `RanOutOfLives` of the Blueprint `FPSCharacter`).
+- **Strafes** (`MBS...`, 0x14107c2c0, 0x14107bb80, 0x14107a9f0, 0x14107ae60, 0x14107b100) as in C-050. The first one begins with a key above 0.75. If no bot is there any more that somebody can see, with `MBSRequireEnemyAlive`, a strafe ends and gives its time by the highest of the three factors. After that, only the other key begins the next one.
+  A strafe that still goes on gives nothing yet, also at the end of the run (0x14107c270). Its time is that of the player, which goes as fast as that of the bots if the scenario changes that and he has no team (0x14136c840, 0x142b19340).
+- **Difficulty** (0x14136c260, 0x14136c330, 0x14136bd00). The score is divided by the mean size of the bots and multiplied by the mean speed of the time, if the scenario changes these. The means are those of all changes so far and of the start, each with the number that the last change led to.
+
+- **Rounding.** All keys count as whole numbers for the distance and the strafes. In the time after a change, `LooseMirror` compares the key of the target as it is, and `LooseAntiMirror` rounds it before it takes the opposite. That only differs for keys that are held in part.
+
+**Limits.** What the player did in the countdown does not count here, as everything else before the start.
+The target without a life is a property of the engine (`LastEnemyAttacked`, +0x6c0), so it is gone as soon as the engine collects what nobody needs any more. It does that when more than 60 real seconds have passed since the last time (0x14305bfb0, 0x143064f20), and that one was when the player has started the session anew or changed the map (0x1411f4a60, 0x143063be0).
+How long before the run that was depends on the countdown, which is a setting of the user, and on him. So the arena keeps the target until he hits somebody else.
+
+**The tab "Score" of the app** (`core/simulation/src/score`) works out the same from the neutral scenario, which conversions use. Kills, damage up to the health that is left, reloads, the time left, the accuracy and the damage as factors come to the same there. It differs in these:
+
+- A weapon with several bullets has one shot and one hit there each time that it shoots. In the game, each bullet is a shot and a hit, so `ScorePerHit` and `ScoreLossPerMiss` count for each.
+- The possible damage is what a hit of the body does if somebody aims at the body. In the game, it is always that of the head, if the weapon knows heads, or that of the explosion if that is more.
+- `EndChallengeAfterDamage` ends the run there when all bots together have taken so much. In the game, one character has to take more than that, over all of its lives.
+- With a `Timescale` of 0, the time left gives nothing there.
+- Nothing says that the difficulty changes the score. Points for moving, for direct hits, for the player's own damage and deaths and for the part of the kills are left out too, but the page says that.
+
+**Shots right after a kill [read in 3.9.16]** (0x141090ec0). After a kill with a `FullyAuto` weapon, its shots do not count for `OvershotProtectionTimer` seconds. That ends early when it hits somebody (0x141088cb0, 0x141077e00), when it is ready to shoot and nobody holds its trigger (0x141085900), and when
+it is reloaded (0x141085c50). The timer goes on then, and another kill sets it anew. The bullet of a ray that hits somebody counts already.
+
+**Old files [read]** (0x1411cc4d0). `GameVersion` decides what counts as old, and a file without it has the version 0.0.0. `ScenarioVersion` decides nothing.
+
+**A factor for the speed that nothing sets [read]** (+0xdd4 of a character). It starts at 1, and 0x141072160 multiplies the highest speed with it. Only 0x141073840 writes it, and that is only called by 0x141022b30, a kind of step for behaviour trees (`SetSpeedWalkRun`, 0x14122f320). No file of the game has
+such a step in its name, and there are no behaviour trees in it [read in the list of its files; what is inside of each file was not searched]. So the arena does not have this factor.
+
+**Settings that the arena does not read [read]**. These are all names that the readers of the game know (0x1411a9180 and 0x14118dcf0 for characters, 0x1411bb960 for weapons, 0x1411873f0 and 0x1411a51a0 for abilities, 0x14118b960 and 0x1411a7500 for bots, 0x14117ba70, 0x14117f210 and 0x141183980 for
+scenarios) and the arena does not.
+
+| Settings | What the game does with them |
+|---|---|
+| `MeshHitDetection` of a character | **changes hits.** The shapes of the visible model count as well, and its bone `Rig_Neck` is the head (0x141071190, 0x141088cb0, 0x14106e330). Needs the model of the game, so the arena leaves it out |
+| `ScoreToWin` | only shown (0x1412efbe0) |
+| `BrakingFrictionFactor` | nothing. The movement only takes it with a mark (+0x1f0) that a profile clears (0x142b2fad0, 0x1410715f0, 0x1410717e0), and takes the friction itself otherwise |
+| `AIDamageReactionCooldown` | sets a mark that nothing asks for |
+| `CrouchInAirRaisesFeet`, `LeanAngle`, `LeanDisplacement` | nothing: only a function for scripts reads the first one (0x141407140), and no Blueprint calls that or listens to the keys for leaning (0x1414125d0 to 0x141412660) |
+| `PlaybackOptions.OverrideDodgeTime` | no reader was found |
+| `CooldownType`, `CooldownTimer` and `MaxCharges` of a weapon | nothing: they are only read from the file (0x1411bb960) and written back (0x1411d19d0). `MaxCharges` of an ability counts |
+| `ExplodesOnContactWithWorld` | nothing: at a wall, only `Explosive` and `DelayAfterWorldContact` count (0x141078440) |
+| `BounceOffWorld`, `ProjectileWorldHitRadius` | nothing, never read again |
+| `ProjectileEnemyHitRadius`, `ProjectileGraphic`, `VisualLifetime`, `BeamTracksCrosshair`, `HitscanVisual...`, `...OriginAtWeapon`, `ProjectileVisualOffset`, `Decal...`, `Particle...`, `...ParticleEffect`, `Weapon...`, `3rdPerson...`, `...SoundCooldown`, `ShootSound` | only looks and sound |
+| `WeaponsProfileNames`, `ShowLaser`, `LaserRgb`, `LaserAlpha` of a bot | the first one is only copied, the others are looks (0x14103ab60, 0x14103b270) |
+| `HideWeapon`, `CharacterModel`, `CharacterSkin`, `MainBBHide`, `ProjBBHide`, colours and glow | only looks (0x1410717e0, 0x141073c70, 0x14106f5f0, 0x141074120) |
+| `BlockHealthbars`, `BlockHitMarkers`, `BlockHitSounds`, `BlockMissSounds`, `BlockFCT`, `ForceParticleEffectsOn`, `LockFOVRange`, `LockedFOV...` | only looks and sound (0x141074380, 0x141074310, 0x141301610, 0x14108ecc0, 0x141089aa0, 0x1410745b0, 0x1411de8d0) |
+| `BotCharacters` | only counts outside of runs |
+| `ScenarioVersion`, `AimType...`, `...Tag`, `SearchTags`, `Description`, `DisableCharacterSkinOverrides` | only menus and looks |
+
+**Things of the map [read].** Zones that hurt only notice the parts of a body that shots hit. Teleporters, jump pads and the plane below the map also notice the capsule around the body. A zone whose damage is 0 still touches bots. A teleporter looks for a free
+spot next to its waypoint if there is no room (0x142d45350). Shots and projectiles stop at everything that stops shots, also at glass and at walls that only stop shots. The line of an explosion with `BlockedByWorld` only stops at what characters and shots both
+cannot pass (`DefaultEngine.ini`).
+A teleporter with a delay counts until it has moved the character, so the teleporter in which that arrives does nothing (0x141074f00). It gives the view of its target with its tilt (0x1410752b0). A launch with a speed of exactly 0 does nothing (0x141042fa0). A zone goes through those that it hurts in the
+order of its list (`VictimsInCooldown` of `SpawnableHurtKillVolume`): the places of those that have left it go to the next ones, the last free place first. The plane that kills is below the lowest corner of the boxes around all brushes, and these boxes are turned like their brushes (0x141110030, 0x1409cc7b0).
+While an ability takes a character back, nobody sees or touches it, so the whole step of its Blueprint is left out: no keys, no jump, no crouching, no jetpack and no highest speed (offsets 5156 to 5281 of `FPSCharacter`). It still moves on.
+
+**After a teleporter [read]** (0x142a0c050, 0x142e89a50, 0x142b3be40, 0x142b4e570). A character that stood on something goes on standing if there is a floor at the new place that carries it, at most 2.4 cm below, and its speed does not lead up. Otherwise it falls. Who falls or flies
+goes on with that. Only after that, the speed is 0, and a throw that waits for the next frame stays. The game also notes that the body was put somewhere, so that its next step does not take its way as its speed. Nothing comes of that: each step forgets it at its start (0x142b3f7f0,
+0x141044200, 0x142b3e4b0), and what a body touches on its way only acts after the whole step (0x142b3c470, 0x142b7fe90, 0x142b81740; the constructor 0x142b2c560 switches that on). Only teleporters do this. Coming back to life (0x141064600), an ability that leads back (0x14103fb80) and recordings
+put a body somewhere without telling its movement, so it stays with the way of moving and the floor that it had.
+
+**Falling, landing and stepping up in full [read].** Whoever lands always walks from then on, also with `FlightObeysPitch`: the constructor sets +0x388 to 1, and 0x141045940 only asks for the mode of its profile when that is 0. A character that flies along its view and is thrown therefore falls, and walks
+after it has landed, until it appears again. Two sides that a fall hits one after the other never lead it farther up than it wanted to go, neither one by one nor along the line between them (0x142b7a850 calls 0x142b34a30, which adds 0x142b393c0). The limit of a fall, 4,000 cm/s, only counts while something pulls,
+and only along that direction (0x142b3b650). The highest point of a jump divides a fall at most as often as the engine wants in a whole frame, not in each fall of it (+0x298, which only 0x142b3c470 sets back). A step up is refused for something that the body is already in (0x142b31240), and who flies steps up without
+looking for a floor (0x142b3e4b0, 0x142b4b790). A line that finds something makes the floor count as there, also if the capsule is already in something (0x142b33de0). A way that is too short to be moved counts as moved (0x142b6e5d0).
+
+**A fall without keys [read]** (0x141044200, 0x141041340, 0x141045dc0). When a fall hits something, the game works out the speed again without the acceleration of the keys. It only leaves out that: the direction of the keys (+0xb98) is set once in a frame and stays, so friction still turns the speed to it, and what the air
+adds up to the highest speed still counts. The same direction tells whether any key is held, not the acceleration: Whoever has none does not brake as long as a key is down (0x141041340). In Aimbeast, the acceleration itself decides that (0x1429f3161).
+
+**Out of a solid [read]** (0x141045870). It tells whether it has got a character out of something now, or already did so before in the same part of the frame, because it returns the note itself (bit 0x20). So whoever got out once in a part tries each further way again. The one of Aimbeast does the same (0x142a05dd0).
+
+**On top of others [read]** (0x142b031b0, 0x142aedc30, 0x142b39f20). Nobody can stand on another character, because its capsule forbids it (0x142ae8470, 0x142e76900). Whoever gets one as its floor jumps off at once: 0.85 of its highest speed is added in a random direction that also leads
+a bit up (0x142b37a70, 0x142b387f0), it gets no faster than that share if its level part would be, and it goes up with half the speed of its jumps. The speed that the other one has at that moment comes on top (0x141043d50, 0x142b37fb0, 0x142b7af10). Who walked there loses the rest of its frame: the jump takes its floor away (0x141043d50), 0x142b31800 tells that it may leave a floor, as everybody may (0x142b312e0), and that ends the walk (0x142b400cc in 0x142b3f7f0). A part of a walk is as long as the frame up to 0.05 s, so this only matters in longer ones. Who landed there falls for the rest of its frame (0x141043d50).
+Nobody can step up on others either (0x142b31240). Aimbeast has the same rule with the same numbers (0x142b2c3e5, 0x142e90c71, 0x1429fd420, 0x1429faff0), and the Blueprint of its bots does not change it [read in the files].
+
+**The turn of the other one [read].** The speed by which the other one turns under the place counts too (0x142af9c30, bit 0x10 at +0x38b, which 0x142b2c560 sets). A character moves its body by telling PhysX where that is after the frame (0x142e748f0, 0x142ed8de0). At its next step, PhysX takes the way and the angle to
+there, divided by the time of the step, as the speeds of the body, and none if nobody told it anything (0x18011a880 of `PhysX3_x64.dll`, asked by 0x18003c590). So somebody who jumps off gets the turn that the other one made in the frame before, times the way from the place of what it stood on to its own feet, which are its middle less half of its height in its present size (0x142b37fb0). All three axes count,
+because the capsule of a character that gets upright again turns around level ones too. A turn counts if it is faster than 0.0001 radians a second around one of them.
+
+**Its speed [read]** (0x142af9ee0). The first of three speeds counts that is not nothing: the one that the capsule of the other one has been told (+0x140), that of its movement (0x142e7d0b0), and that of its body in the physics (0x142e7cfc0). A movement tells its capsule the speed with which it ends, and a stop tells it that there is none
+(0x142b7af10, asked by 0x142b3c470 and 0x140f0f8b0). What changes the speed later in the frame, such as the limits of the Blueprint `FPSCharacter`, a bounce off somebody else or a recording, does not tell it. So somebody who stands still by now, but moved in the frame before, still passes on the speed of that.
+The physics steps after all characters have moved and before the recordings go on (group 1 of the frame, 0x142d51b00). A step is never longer than 0.033333 s (`MaxPhysicsDeltaTime` in `DefaultEngine.ini`, 0x142eda420, 0x142ede310), so in longer frames the speeds are higher than they were. A new life and a teleporter put the body
+to its place at once, which is no way and no turn for the physics (0x142e748f0, with 1 from 0x141064600 and 0x142a0c050). A recording and the way back of an ability count as ways.
+What puts a body gives the physics its place and its turn at that moment, so everything since the last step is over for it. Two more things do so: a bot that turns to aim (0x14103a9a5 in 0x14103a900 and 0x141026eb6 in 0x141026d40), unless it already was turned like that (0x142b6e5d0), and getting out of something (0x141043190, 0x142b73e10).
+The latter counts for the whole of its own frame in which that happens, because all ways of it reach the physics together (0x142b96690, 0x142b94650, 0x142b8c3c0), but not if a step up is taken back. A bot that turns to a waypoint (0x141028d70) or with a recording (0x141047da0, 0x141048c90) and a player who turns count as turning.
+Only the end of a movement and a stop tell the capsule a speed. The Blueprint `FPSCharacter` (offsets 1849 and 5329) and a new life (0x141070a60) only take the speed of the movement away, so others still find the last one that was told. A death takes the way of moving away, which is a stop (0x141043d50), and so is a teleporter (0x1410752b0).
+
+**The part on which somebody stood [read].** What counts is the very part that carried him, because a floor becomes the base with its part and its bone (0x142b460f0, 0x142b031b0). The rules above are those of the capsule. The others differ:
+
+- **A shape of the body** is never told a speed, because a movement only tells the capsule (0x142b7af10). So the speed counts that its character has at that moment, and if that is nothing, the one of its own body in the physics.
+- **A body on a bone of a model** only passes on what the physics has found out about it, because a hit on it knows its bone (0x142b03580 writes it down, and 0x142af9ee0 asks for it). It turns around the place of its bone (0x142af9da0, 0x142b8f190).
+- **Each of them has a way of its own in the physics**, for example while its character crouches or a bone moves. What puts the capsule somewhere also puts all that hangs on it (0x142b9e7b0).
+
+**All capsules on a bone are one body**, and the speed that the physics finds is that of its middle. The engine works that out as it makes the body, also for one that something else moves: each capsule counts by its volume, because all have the same density (0x142e7d7c0, 0x142e72380, 0x142ea3e40, 0x1434d6d70, 0x1434d9e30, 0x142e8be00). It keeps the
+middle that it had then when the scale of the body changes later (bit 0x40 at +0x10, which 0x14231d680 clears and 0x142e8a520 asks for).
+
+The files of a model could move that middle (`COMNudge`, +0xcc), let it follow another scale (`bUpdateMassWhenScaleChanges`, that bit) or leave a capsule out (`bContributeToMass`). None does [read in the files of 3.9.16]: of the 11 models with bones, `Pumpkin` has no bodies, and the bodies of the others set neither of the first two, while all of their capsules count.
+AimPort looks for all three as it reads a model, and does not take one that says anything else.
+
+**A shape of `MainBB` moves by the middle of its mesh too.** The library works that out as it prepares a convex mesh, and writes it down with it (0x18009d810, 0x18009dc20, 0x1434d9e30). It counts in the scale that the mesh had as the body was made, and stays there: a profile first gives each shape a new body in its last size, and one whose mesh is not the usual one gets another body as large as
+the mesh is (0x141071190, 0x141050fa0, 0x142bc4a10, 0x142b97cc0). The size of the profile only comes after that. So the middle of the body can be somewhere else than that of the shape, but that only matters for somebody who turns without any speed. Balls and boxes have it at their place.
+
+The arena does the same (`Lump`, `Sway`, `skins::core`, `Shells::cores`). **Limit:** a model that was hidden begins without a way. Without the files of the game, all shapes have their middle at their place. For a pillar, that is 0.02 cm too low if its mesh is as large as it was made.
+
+A body can be left out of the steps of the physics (flag 8), and then gets no speeds (0x142ea4340, 0x142ed8de0). That only happens to bodies that answer to queries alone, and only with the console variable `p.DisableQueryOnlyActors` (0x142ea5860, 0x142e776a0, and 0x142e7d480, which reads it). It is 0 (0x140754710), and `DefaultEngine.ini`
+does not set it. So no body here is like that.
+
+**Limit.** With `JumpVelocityMin` below `JumpVelocityMax`, the game takes the speed that it has already drawn for the next jump:
+it draws one when it gets its profile and after each jump from the ground (0x141045c40, 0x141042450, 0x14106e900), and so does the arena. Who appears on top of another one jumps off as it begins its first movement (0x141043d50).
+
+**What the ground can do [read].** Nothing else that carries a character moves in KovaaKs: the Blueprints of the objects of a map move nothing, and 0x142b3a720 and 0x142b4d280 only take a character along with something that does. The second, narrower look for a floor near an edge
+(0x142b34940, 0x142b47720) needs a width (+0x1dc, `PerchRadiusThreshold`) that the constructor sets to 0 (0x142b2c560). The Blueprint `FPSCharacter` does not name it for its movement, and nothing else sets it. So 0x142b38c00 always returns 0, and what 0x141044200 does with a width never happens. The engine lets each part of a map change the steepest slope that carries somebody (0x142b39e20, 0x142f02320), but no Blueprint of an object does. The files of
+the meshes were not all checked for that.
+
+**What else the movement of the engine has [read].** A character can also be moved by its animations or by a list of sources for that (0x142b3c470, +0x131 and +0x152 in steps of 8). Nothing that fills this list was found in the code of the game, and no Blueprint names it. An animation of the visible
+body moves somebody only if it is a montage with a sequence that has this switched on (0x142b92000, 0x142b91fc0, 0x142a3f2b0, 0x142a55490, 0x142a24ac0, 0x142a72260). The switch is off when a sequence is made (0x142a67d40), what decides which animations count is at "montages only" when an animation graph is made
+(0x142a2bff0), and no file of the game stores another value for one of them. That holds for the double jump of `ow-throwingstars` too (0x141065900, 0x14106c810), the only montage that the code plays on the visible body. So no animation ever moves anybody, and there is nothing to build.
+
+**What a body touches, in order [read]** (0x142b7b730). After a step, a body first comes to what it touched on its way, in that order. Then it leaves all that it does not touch any more, and then it comes to what is new where it is. The arena has the same order. In which order the engine finds several
+new things at one place was not read, so the arena takes them as they are in the map.
+
+**Limit.** The second, narrower look for a floor is left out in the game if the narrower body has a radius of at most 0.0001 (0x142b3415e to 0x142b34198), so for a capsule with a radius of up to about 0.15 cm. The arena still does it then.
+
+**Bodies [read in the code and the meshes].** The game moves a capsule with the radius `MainBBRadius`, which holds the head too. Shots hit other shapes: a box, a ball, or for a cylinder a pillar with eight flat sides and a ball at each end. The head is a ball, or on a box a box with three equal sides (C-114).
+If `MainBBHeight` is less than twice `MainBBRadius` while crouching, the shapes keep the last size that fits. The camera sits in the middle of the head, or of a body without one, and up by `CameraOffset`. It comes down with the body while that crouches.
+
+**Hearing.** Bots of KovaaKs never hear anything with their senses.
+
+**Reaction to shots [read in 3.9.16]** (0x141091260, 0x141038470, 0x141037de0). At the end of each shot, also of a weapon of an ability, a character tells who listens to it how long the weapon takes until its next shot. It only does that from
+0.4 s on (0x143c289cc). A profile with `TargetStrafeOverride=TargetShootingSoon` then draws `IgnoreShotChance`, and if it reacts and does not wait for another shot yet, it turns after that time without a random one between `MinTimeBeforeShot` and `MaxTimeBeforeShot`. With 0 or
+less left, it never turns, as with all timers. The bot counts that by its own time, not by that of who shoots.
+
+A bot listens to its target (0x14102ed00). A new target or a new life ends that (0x14102b3b0), but the death of the target does not: its controller then has no target any more (0x141038ae0) and forgets to stop listening. So it hears the shots of that one for good,
+also those of its next life and while it has another target, until it takes it as its target and loses it alive.
+
+**What the arena leaves out.** The tether of a character (0x1410393e0): only a script could set it, and no script of the game does, as far as we found.
+
+**Controllers outlive their bots [read in 3.9.16]** (0x14102a1f0, 0x14102f7a0, 0x14102ad60). Each entry of `AddedBots` has one, with an own place in its rotation. At a death, it takes the next bot of the rotation at once and begins the times
+of the keys for jumping and crouching, also while nobody is there. At a respawn, its path and the times to the sides begin anew. If its dodge profile names a recording, it takes the next profile then (0x14106d320). The directions,
+the time of the profile and what it knows about its abilities go on.
+
+**A pause at a waypoint** (0x1410316f0, 0x14102e090, 0x14102af60) goes on over a death too, and remembers the waypoint after it. A bot that is back before its pause is over goes to the first waypoint of its new path, and at the end of the pause to that old one **[read]**.
+How far it has got on its path does not change by that.
+
+**The aim of a dead bot** (0x14102b8b0, 0x141027920). A bot with `Mimic` or `Oppose` also answers walls and hits after its death, and then begins the time until it corrects its aim. If that ends in its next life, it corrects its aim then **[read]**.
+
+**Mimicking the keys of the target over a respawn [read in 3.9.16]** (0x14102f7a0, 0x1410270a0, 0x141035f80, 0x141036470). A respawn forgets the time after which a bot with `Mimic` or `Oppose` answers a key, but does not stop it. So the old time still
+ends, and the bot then answers the key that is held at that moment and drops the time that it has begun since. That is so for the times of all earlier lives.
+
+**Random numbers and chances [read in 3.9.16]** (0x143bd0210). A random number is one of 32,768 from 0 to 1, and can be both. These are all comparisons with a chance in the play:
+
+| What | It happens if the random number is | At a chance of 0 | At a chance of 1 |
+|---|---|---|---|
+| pressing the jump key (0x141030280) and the crouch key (0x14102c920), and wanting to use abilities (0x14103a640) | below the chance | never | but for one number of 32,768 |
+| ignoring a hit with an ability (0x141054270) | below the chance | never | but for one number of 32,768 |
+| ignoring a hit with the keys (0x14102cc10) and a shot (0x141038470) | the chance or less | for one number of 32,768 | always |
+| ignoring the sight of the player (0x141038ae0) | below the chance, or anything if the chance is exactly 1 | never | always |
+| the first direction by chance (0x14102fc20, 0x14102fcb0): to the left or back | below a half | | |
+
+Lists with weights (0x1410a63e0, 0x141068ac0) take the first entry at which the share of the sum is used up, reckoned in numbers of 32 bits. So a random number of 0 takes the first one, also with a weight of 0. If rounding leaves a rest after the last one at a random
+number of 1, a list of profiles gives none, and spawn points go on with the next class. Lists without weights take the last entry at 1 (0x141038ae0, 0x14103b710, 0x14111b910). The first look around of a bot (0x140d3fd20, 0x1414ad820) and the direction in which somebody
+jumps off another one (0x142b387f0) come from numbers of the engine that are never 1.
+
+**Unknown words [read in 3.9.16]** (0x14119d580, 0x14119f640). A `TargetStrafeOverride` or `WaypointLogic` that the game does not know counts as `Ignore`, so these have no other values than the four of the menu.
+
+**After a recording [read in 3.9.16]** (0x141044070, 0x141049250, 0x141049590, 0x142b46a60). Each time that a recording ends or is stopped, the game looks for a floor where the character is, unless it is hidden. With one, it walks, else it falls. That is so for all
+recordings, also without places, and also for characters that flew along their view, which get that back when they land. If the character already moved that way, nothing changes, and it goes on with the floor that it knew before the recording. With a change, it
+loses its speed up or down when it walks, unless `EnableQuakeJump` keeps that. Its jumps in the air only come back with its first own step on the ground (offset 2334 of the Blueprint `FPSCharacter`), because the engine only clears counters of its own then (0x142afe2c0, 0x142b01d60). Its next dodge profile then draws the crouching for the ground or the air by this. The keys for jumping, crouching, weapons and abilities go back to
+how the character wants to hold them (0x1410643f0, 0x141064420, 0x14107e8d0, 0x14107e9e0, 0x141052d50).
+
+**In which order that goes [read in 3.9.16]** (0x141049250, 0x141049300, 0x141035600). After the recording with which a bot appeared, its next dodge profile comes first and presses its keys anew, and only then the keys count as the bot wants them. If another profile ends a recording
+and begins one of its own, the keys count in between, so a jump key that the bot wanted makes it jump there. Who dies by damage has no health any more when that ends its recording, so with `RestartDodgeProfileTimerOnRespawn` it does not go on to its next profile (0x14106bbf0, 0x141065350, 0x141037730).
+
+**Pushes during a recording with places [read in 3.9.16]** (0x141045bf0, 0x141049980, 0x141047860). With `OverrideMovement`, the movement of the character does nothing. Pushes and launches wait until the recording is over, and then all count at once. A recording that
+gives up at a push does that at its next moment, but not before its first one, and not for a launch without any speed. Without `OverrideMovement` (0x141045dc0, 0x141043100), the character has no way of moving during each frame. Pushes add to its speed, but it stays in
+its place. Only a launch, or a push off the floor, lets it fall for the rest of that frame. Whether it counts as on the ground then depends on the last way of moving that any recording has set, and none has at first (0x141046430).
+
+The floor under a character can be the body of another one, as that is at the moment when the recording ends. Falling adds the speed of what carried the character before (0x141043d50, 0x142b37fb0), but that is always 0: Only parts of the map can carry somebody, and
+these do not move. Who gets another character as its floor jumps off it at once (0x142b031b0, 0x142aedc30).
+
+**Limit.** If a character falls when its recording begins and walks when it ends, the game takes the first step without a floor, while the arena looks for one first.
+
+**Turning to a waypoint [read in 3.9.16]** (0x141028d70). The view of a bot is between -180 and 180 degrees at the start of each frame. The bot turns the short way to its waypoint from there, and its view has no tilt after that.
+
+**Dead bots [read in 3.9.16]** (0x142b39c90). A character without a way of moving is not on the ground, so a bot that dies draws its next crouching with the chance for the air. The next bot of a rotation is on the ground when it loads its profile (0x1410717e0), and
+so is each bot before it appears for the first time (0x14106f7a0), unless it flies along its view.
+
+**Dodge profiles as they are in the game, also where that looks like a mistake [read in 3.9.16]** (0x141037730, 0x1410a63e0):
+
+- In order, the weights and cooldowns do nothing. A name that is twice in the list jumps back to its first place.
+- By chance with repeats, the profiles that rest are left out of the draw, but its number then counts in the whole list. So another profile can come than the one that was drawn.
+- By chance without repeats, each comes once, and then all come again. A bot of a rotation has nothing to begin again with, so it keeps the last profile until it dies.
+- Without any weight above 0, no profile ever starts.
+
+The rules are in `constants/kovaaks/pilot.json`.
+
+**What abilities do to others and to their character [read in 3.9.16]:**
+
+- A melee ability (0x14103cfc0, 0x14103cac0) has a ball ahead of the eyes while it goes on. It hits whoever begins to touch the ball with a part of his body, once per use. Whoever is behind a wall is not hit, but can be when he
+  touches it anew. The line for that goes from the eyes of the other one to its own. While a player sways after a landing, the ball and the end of that line move with his eyes, because all of this hangs on them (0x14105d270). What moves them hangs on his capsule, so the size of his body stretches that way too. It lowers the sights and ends reloading, but the trigger stays held. `BlockAttackTimer` only makes the pause until the next shot longer.
+- The ball of a dash with `Hurtbox` (0x14103db50, 0x14103e640) is around the middle of its capsule and also hits its own team and through walls. It has no flat pushes.
+- A weapon ability (0x141040d20) shoots a weapon of its own, which has its own ammunition. A character that is stunned or cannot attack does not use it, also not after a hit. As its key is let go of, that weapon lets go of its
+  trigger (0x141040af0). If it is one that charges by its trigger, it then waits for exactly `BlockAttackTimer`, if that is above 0.
+- A recall ability (0x14103f8b0, 0x1410402a0, 0x14103fb80, 0x14103f5a0) notes four times a second where its character is, where it looks and its health, up to `RecallTimer` seconds back. Then it leads it back on a curve through these places in
+  `AbilityDuration` seconds, however far that is. Meanwhile nobody sees, touches or hurts it, and at the end it has its old health. While it is hidden, its bot tries no ability (0x141039790), and no key for one works (0x141053ef0).
+- The time in which no key for an ability works is never longer than 5 s, and never below 0 (0x141053ef0).
+- `ChargesRefundedOnKill` counts for everybody who has hurt the victim (0x1410532f0), before the health for the kill.
+- A key that uses an ability is used up by that, unless the ability has `FullyAuto` (0x141054810, 0x141053b70). While a recording has the keys (`OverrideAbilities`), its own key stays held. With an `AbilityGlobalCooldown` of 0, such a key uses the ability again in each frame as long as it has charges and
+  no `DelayAfterUse`. With a longer one, the next frame lets go of the key.
+- A dash with `MainVelocitySetToMovementKeys` only follows keys that are held as a whole. With any other value, as recordings can have them, it leads where the character looks (0x14103e3d0).
+- What ends a dash with `CancelDashOnGreaterThan45Collisions` (0x14103deb0) is what the character meets by itself. Who runs into it does not end it, because the direction of that hit is turned around (0x1429f3ac0), so its angle is always above 90 degrees.
+- The player has the abilities of his character as well, and uses them by his keys (0x141053c10, 0x141053330, 0x141053ef0). The settings for bots do nothing for him, also not those for hits, because only the controller of a bot asks for them (0x14102cc10, 0x141039790).
+
+**What a controller remembers about the abilities [read in the code].** It has exactly four marks for the places of the list, which say whether it can try the ability there again (+0xc70, 0x141023ce0). A try takes one away for `AIReuseTimer` (0x141039790, 0x14102dfb0). Nothing else changes them, neither
+a death nor another bot of the rotation (0x14102a1f0, 0x14102ad60, 0x14106f7a0, 0x141032c70). A bot with fewer abilities loses none, because the game fills its list up to four (0x141053330), and each mark goes on with whatever is in its place. The marks for the keys that a player holds (+0x270)
+stay in the same way, but only the keys of a player set them (0x141053b10, 0x141053ff0). With more than four abilities, the game reads and writes behind its four marks, where nobody knows what is there. No scenario on this computer has that, and AimPort then begins with a mark for each.
+
+**The last bot of a rotation [read in the code].** When a rotation goes on to its next bot, the abilities of the last one are still there for 0.01 s of the game, each with a timer of its own among those that all share (0x141052e30, 0x142a09d50).
+As every timer that is set before the timers of a frame run, it counts from the end of that frame. Until it runs, only their character has forgotten them. Keys, tries, hits, kills, respawns, the trigger and another pace of the time
+do not reach them any more (0x141053b70, 0x14136c840). What they began goes on: a ball still hits who comes into it, with the offset of the old body (0x14103c790), a hit from right before the death can still begin one, and their charges, places
+and own weapons live on. What such an ability does then, it does to the new bot. When the timer runs, it is removed without an end of what it did (0x1429eea14, 0x142a01280, 0x1429f2780, 0x142d429e0, 0x1429f3050): its ball touches nobody any more (0x142a01bd0, 0x142b59570), its other timers do
+nothing any more, since they look first whether it is still there (0x1417d1eb0), and its weapon goes with it (0x141040bd0), which the projectiles of that notice.
+Only then their places in the queue of the engine are free (0x142a06090, 0x142a05fe0, 0x1430529e0, 0x14304cc40). So the new abilities cannot take the places of those before them, but those that something else has left. The arena does not guess these (C-109), and
+lets the old ones live before the new ones, all in the order in which they were made.
+
+An ability can take the last health of its own bot (C-048). If that happens while the bot tries its abilities (0x141039790) or uses its keys (0x141053ef0), the game goes on at the next place of the list, where the abilities of the next bot are by then. So the later ones of the new bot are tried at once, although it is still dead.
+Its keys are not held (0x141052e30).
+
+**Limits.** What the movement does on the way of a recall ability was not read. Without any noted view, AimPort leaves the view as it is, where the game reads memory that it does not own.
+
+**Chances.** The game asks the random numbers of Windows. AimPort takes numbers that are the same each time for a seed, so a run can be repeated.
+
+**Limits.** With one profile whose reaction wants yet another one at once, the game can call itself without an end and crash. AimPort stops after 16 rounds (`zones_pilot.most` of `constants/simulation.json`), which is a choice of ours.
+The random numbers are not those of the game, and neither is the length of a frame (C-106).
+
+## C-108: Whom bots of KovaaKs look at, and how they aim
+
+All of this is **[read in 3.9.16]** and built in the arena (C-107), unless it says otherwise. The rules are in `constants/kovaaks/targets.json` and `aim.json`. Nothing of it was compared with the running game yet.
+
+**Senses.** A bot looks around when it appears, then after a random time up to 0.5 s, and then every 0.5 s (0x140d3fd20, 0x1433c31f0). It sees somebody if neither of both is hidden, if the way between them is no longer than 500 m, and if nothing
+is in the way (0x1433ca4f0). It looks from 64 cm above its middle to the middle of the other one, and also to the top of the capsule if that is less than 80 m away (0x143357940). From 200 m on, it overlooks somebody by chance, more often the
+farther away that one is (0x1433bf5c0). Where the bot looks does not matter, and it never hears anything. The engine would only look for players (0x1433bda10), but
+the Blueprint `FPSCharacter` switches that off for its `PawnSensing`: `bOnlySensePlayers` and `bHearNoises` are false there, `SightRadius` is 50,000 and `PeripheralVisionAngle` 180. So 0x1433ca4f0 goes through all characters. After that, the code of the game only starts these senses, and switches them on and off (0x14102f7a0, 0x141032c70).
+
+**The order in which it looks at them** is that of the list that the engine has for their class (0x1417cc840). A new character goes to the end of it, unless places there are free, and then it gets the one that was freed last (0x1417d0450, 0x1409fab40). So in the first run after
+the start of the game, it is the order in which they were made, which the simulation takes. In a later run, it depends on when the engine cleaned up those of the run before, which no file tells **[read]**.
+The list that the run itself keeps has the order in which they were made in every run: each character goes to its end when it begins to play (0x14109eea0, offset 1533 of the Blueprint `FPSCharacter`), and only leaves it when it is removed (0x141065830, 0x14109f9a0) **[read]**.
+
+**Taking a target** (0x14102f050). Whoever it sees or is hit by can become its target. That one must be able to be a target (`Untargetable` is off), and must not be in its team. Two characters without a team are never mates. If the bot has a target of another team already and the way to it is free, it
+keeps that. Otherwise it takes the new one. The player is like anybody else here.
+
+**`SeeThroughWalls`** (0x14103b710). Every 0.5 s, a bot without a target of another team takes a random one of all that could be one, also behind walls. It does not shoot or aim through walls because of that.
+
+**Its team** (0x141038ae0). A bot of a team that has no target, and no waypoint either unless its `WaypointLogic` is `Ignore`, takes a random living character of its team that is not hidden and can be a target, which can also be the player. `Untargetable` only holds for bots (0x14106e7d0). It keeps the same distance to that one as to an enemy (0x1410391e0). When its target dies, it has none for one frame. A bot that appears has none either (0x14102b3b0).
+
+**`NoAiming`** turns off the senses, `SeeThroughWalls` and the aim, so such a bot never shoots. A hit still gives it a target.
+
+### The style `Original`
+
+A bot does not look at its target, but where it expects it.
+
+- **What it expects** (0x14103b270). It takes the places and speeds of both, and expects them to go on like that in a straight line. It does this again after a random time between `MinReactionTime` and `MaxReactionTime`, and at once when it is hit. If it changes its own direction, it corrects that
+  after `MinSelfMovementCorrectionTime` to `MaxSelfMovementCorrectionTime` of its profile at that time (0x141035ca0, 0x14102b7d0). It waits for that only once, from the change of its direction on. Then its own way is new, and its target goes on from where it was expected, with the old speed.
+- **A new target** stops its hand for half of such a reaction time (0x141033fe0).
+- **A move of the hand** (0x141028860, 0x141028aa0). If its view is off by more than `FlickFov`, the move has `FlickSpeed` and `FlickError`, and otherwise `TrackSpeed` and `TrackError`. It leads to where both are expected at its end. Each move misses by a random angle to the left or right, up to the error.
+  The error is larger if the hand is farther from the middle of its pad than `OptimalAimFov` (`OuterAimPenalty`), and never larger than the way of the move or `MaxError`.
+- **After a move** comes the next one. If it is shorter than the last one, the hand goes straight on. Otherwise it goes a little too far first and stops for 0.075 s (0x141027390, 0x1410276f0).
+- **The pad** (0x141027450, 0x141034670). If the view is farther than `MaxTurnAngleFromPadCenter` from the middle of the pad, the hand is lifted for `MinReCenterTime` to `MaxReCenterTime`, and the middle is there then. So this is no limit for how far a bot turns.
+- **Up and down** (0x14103a900) has no such errors. The view goes 5 to 20% of the way that is left with each step of a move. `VerticalAimOffset` is added to the height of the target. The heights of both count how they crouch, also of somebody who is too wide to get lower (0x141069620).
+
+**When it shoots** (0x141037270). All of this has to be true, in each frame:
+
+- `UseWeapons` is on, no recording uses the weapons, and the weapon could shoot now.
+- A move of the hand goes on.
+- It has chosen a weapon, and its target is not in its team.
+- The angle to the side between its view and the place where it expects its target is below `ShootFov`.
+- It has seen its target for a reaction time. This begins when the line from camera to camera is free, and ends as soon as it is blocked (0x14102aa00).
+- The spread of the weapon is not above a limit that is drawn anew each time that it expects something (0x14102f2a0). This is a random value between `MaxTolerableSpread` and `MinTolerableSpread`, times `TolerableSpreadDist` divided by the distance, with
+  `MaxSpreadDistFactor` as the highest factor.
+
+Otherwise it lets go of the trigger.
+
+### The style `Simple`
+
+It looks exactly at the middle of the body of its target in each frame, or at the head if the weapon of the player has `HeadLock` (0x141069740). It holds the trigger as long as it has a target of another team, also if a wall is between them.
+
+The game also gives this style to bots that cannot do anything (0x1411672d0): those without a weapon that they may use, without an ability, and without a speed or an acceleration. It looks at the weapons the wrong way around: a bot counts as one
+with weapons if `UseWeapons` is on and one of its at least 8 places for a weapon is **empty**, so only one with 8 weapons or more counts as one without. In the game, that changes the shared aim profile, so
+whoever loads the same profile later is `Simple` too, but not who has loaded it before (0x141031fb0). A bot loads its profiles before the run and at each turn of its rotation. While the player has no weapon, the game reads a value that nobody has set, so it is open where such a bot looks. AimPort takes the body.
+
+### The style `Sniper`
+
+It turns towards its target in each frame by the share `AimingSpeed` times the length of the frame (0x141039f50). While it does not see it, it swings around the way there, up to `MaxSeekPitch` and `MaxSeekYaw`. When it sees it, the angle is below `ShootFov` and the spread is
+small enough, it waits for `MinShootDelay` to `MaxShootDelay` (0x1410317d0). Then it shoots once if it still sees its target (0x141026600). No other style uses this delay.
+
+It swings by the time of the game, also if its character has a time of its own.
+
+An unknown or missing style is `Original`.
+
+### When a bot aims by which profile
+
+- **Before the first one**, it aims by the usual values of a profile (0x141023ce0, 0x141024c90).
+- **0.2 s after its profiles are loaded**, it takes one (0x141032c70, 0x141038090): that of the weapon that it draws, the usual values if it draws none, or its first profile if it uses no weapons. A turn of the rotation only loads the profiles of the next
+  bot, so that one aims by the last profile until then. A bot with `NoAiming` never takes one.
+- **What ends then.** A profile of the style `Simple` ends all moves and all that the bot expects (0x141036d80, 0x1410376b0). One of the style `Sniper` does the same, and also ends the correction that comes later, but only if it came with a weapon.
+
+### Moves and their time
+
+A move sets its beginning before it runs (0x14304b1a0). So if that is already where it has to stop, because the hand is at the edge of its pad, the move still goes on in the next frame. A move with a speed below 0 goes back to its beginning in the next
+frame and ends there (0x143051fe0).
+
+**Limits.** Characters come in the order in which they were made at the start of the run, which never changes **[read]** (0x14304a670, 0x14304bb50). How they shoot is in C-109.
+
+## C-109: Weapons of KovaaKs: shots, projectiles, explosions and effects
+
+**[Read in 3.9.16]**, all of it. The player and bots have the same weapons with the same rules.
+
+**What AimPort does.** The arena follows all of this. The rules of a weapon are in `constants/kovaaks/arms.json` and `change.json` (`core/simulation/src/arena/arms.rs`), its shots in `shots.rs` and its projectiles in `darts.rs` beside that. What is missing is under "Open". What only a player has, such as sights and recoil, is in C-112.
+
+### The weapon
+
+- **Trigger** (0x1410952d0, 0x1410954d0, 0x141085900). An automatic weapon shoots as often as its time allows, also several times in a frame. A semi-automatic one needs a new press for each shot, but bots press anew in each frame. `TimeBetweenShots` is at least 0.01 s (0x1411bb960).
+- **Charges** (0x141087370). The charge grows from 0 to 1 until `ChargeTimeToCap`. Letting go shoots, and so does `ChargeTimeToAutoRelease`. Both count in the time of the game, also if the difficulty lets the time of the character pass in another way (+0x5a0 of the world). The character moves with `ChargeMoveSpeedModifier` meanwhile. That factor belongs to
+  the character and not to the weapon (+0xdc4). So if a stun or `ADSResetsCharge` takes a charge away without a shot, the character stays slow until something charges and shoots again, also with another weapon. With `PassiveCharging`, the weapon charges by itself.
+- **Delay** (0x141089360). With `DelayBeforeShot`, the shot comes later. It does not come if the character is dead, stunned or may not shoot then. The game only asks whether the size of the delay is above 10⁻⁸ (0x143bb29a8). So a weapon with a delay below 0 never shoots, because no timer runs for such a time (0x1430496d0).
+- **What a weapon has loaded** (0x141089360, 0x141091260, 0x141094140, 0x141094550). Each weapon has two profiles in use. One is that of now, which changes as soon as its character looks through its sights or stops that. The other one is loaded: it is copied from the first when the trigger lets the weapon shoot, before `DelayBeforeShot`,
+  so a change of the sights during the delay does not count for the shot. If the sights or a change of weapons let go of a charge, the weapon shoots before its profile changes. Then each weapon in the `AlsoShoot` of the profile of now is loaded after the other and shoots, and the last one stays loaded. The later shots of a burst load nothing at their beginning, so they begin with that last one, and projectiles that hit somebody later take
+  their damage and effects from it. One with the `Type` `Ability` is loaded like the others, but nothing leaves the weapon.
+- **Without a weapon for the sights** (0x141090980). If the scenario does not have what `ADSShoot` names, the sights shoot with the weapon itself, without its `AlsoShoot`. But the list of what shoots with the sights only changes if there is such a weapon. So what shot with the sights of the last bot of a rotation in the same place goes on to do that.
+- **Ammunition.** A shot takes `AmmoPerShot` once, however many bullets it has. A `MagazineMax` of 0 is without end. A kill gives back `AmmoReloadedOnKill` and the setting `AmmoRegainedOnKill` of the victim (0x1410937a0).
+- **Reloading** (0x141085c50) begins by itself when the magazine is empty. It takes `ReloadTimeFromEmpty` or `ReloadTimePartial`, or goes step by step with `UseIncReload`. A stun and a change of the weapon end it.
+- **Weapons of a bot.** 0.1 s after a profile is loaded, it takes the first weapon with a weight above 0 (0x14102ab90). 0.2 s after that load, and then after each `WeaponSwitchTime`, it draws one by the weights, with the aim profile at the same place in its list (0x141038090). It does not change while it reloads.
+- **All weapons go on**, also those that are not in the hands.
+- **Next bot of a rotation** (0x1410717e0, 0x14107f220, 0x14107fef0, 0x14107f9b0, 0x141090980). The eight places for weapons stay the same when a bot becomes the next one at its death, and only their profiles change. The one in the hands is let go of and stops reloading, and all magazines are full. But each weapon still has to rest from its last shot,
+  and it has the same shot loaded until it shoots again, so projectiles that still fly do the damage of that one. Its `ExplodesOnNextAttack` lets those of the last bot explode too. Then the bot wants the first place that is not empty, and changes to it as soon as `WeaponSwapSpeed` allows that. An empty place stands still (0x142a09520), so its rest does not pass.
+  Coming back without a new profile only fills the weapons (0x141073910, 0x14107f950, 0x14107f2b0).
+- **Who may shoot** (0x14107f3d0, 0x14107e6f0, 0x14106dfc0, 0x1411f1750). The controller always remembers its key. The trigger follows it only while the run goes on, the character lives, no recording has its weapons and no ability blocks them. When such an ability ends, the trigger becomes what the key says (0x141071030).
+  Who dies lets go of its trigger before it loses its health (0x141065350). So if something else than damage kills it, a charged weapon still shoots.
+- **Who hears it** (the end of 0x141091260, 0x14102ed00). Bots that listen to the character hear each shot of a weapon with at least 0.4 s between two of them, also one that only lets projectiles explode.
+- **Speed.** The weapon in the hands changes the highest speed (`MaxSpeedModifier`, 0x141072160) and the acceleration (`AccelSpeedModifier`, 0x141042dc0) of its character.
+
+### Directions
+
+- **Spread** (0x14108eb30, 0x141097340). There are four numbers: how much a shot adds, how much goes away in a second, the least and the most. The letters of `Spread...` say when they count: `S` standing or `M` moving, `S` upright or `C` crouching, `A` with the sights or `H` without. Between
+  standing and moving, the numbers go over into each other by the speed. If the most is below 0 in all eight settings of the weapon itself, nothing of this happens, and its shots never spread (0x140d0d740, 0x141090980).
+- **Cone** (0x14108e280). The spread is drawn for each angle by itself, so the shots fill a square and not a circle. With `CircularSpread`, an angle and a distance from the middle are drawn, so more shots are near the middle (0x14108cb60). Recoil and moved aim are 0 for bots.
+- **Start** (0x14108dc20). A shot starts at the first person camera, moved by `OriginOffset`. Its line ends at the point that is `MaxHitscanRange` ahead of the camera (0x14108cee0). With a camera behind the character, both change (C-112).
+- **`AlsoShoot`** (0x141091260). Each further weapon in this list shoots its own bullets at the same moment. The round spread and the pattern of the bullets are always those of the main weapon, as it is at that moment (0x14108cb60, 0x14108cee0).
+- **Pattern** (0x14108cee0, 0x14108d330, 0x1411a08d0). With `UsePerBulletSpread`, each bullet has its own entry `PBS0`, `PBS1` and so on. If there are fewer entries than bullets, the game reads on behind the end of the list, in memory that it never wrote for that. What is there depends on what the game had there before, so nobody can tell it.
+  AimPort does not turn such bullets.
+- **Recoil** (0x141097810) is drawn once for each shot, first up and then to the side, before its bullets are drawn. That goes for bots too, although it does not turn them, and for weapons without any recoil.
+
+### Shots that hit at once (0x14108ef50, 0x141095ad0)
+
+- Each bullet is a ball with `HitscanRadius`. It stops at the first thing: a wall or anybody, also somebody of its own team. With `Pierces`, only walls stop it, and it hits everybody on its way once.
+- The damages of all bullets of a shot are added up for each victim. If the sum of all is 0, nothing happens at all, not even a push. Otherwise each victim gets the effects, the damage, and then the flat push. A hit of the head only counts as one for the effects if it did some damage (0x141084b80).
+- With a `HitscanRadius` of at most 10⁻⁴ cm, a bullet is a line (0x142b28520, 0x142b28ba0). With a `MaxHitscanRange` of 0 and no `OriginOffset`, such a line meets nothing, not even somebody in whom it begins. A ball still meets those (0x142b0afd0, 0x142b0c240).
+- **Damage** (0x14108cc30) falls between two distances, from the middle of the shooter to the point that was hit. If both distances are the same, it does not fall. A charge scales it from `ChargeStartDamage` on, and a head multiplies it by `HeadshotMultiplier`.
+- `HeadshotOnly` characters only take damage at the head.
+
+### Projectiles (0x141093290, 0x14107a500, 0x141077e00)
+
+- A projectile is always a ball of 1 cm. `ProjectileEnemyHitRadius` only changes how large it looks, and `ProjectileWorldHitRadius` does nothing.
+- Its speed is drawn between `MuzzleVelocityMin` and `MuzzleVelocityMax` for each axis. `InheritOwnerVelocity` adds a part of the speed of the shooter, as seen by the camera in use (0x14108d9e0, C-112). It lives for `MaxTravelTime`.
+- It moves by the rules of the engine, in at most 4 steps for each frame, or a few more at bounces (0x142b9cf00).
+- It hits the same shapes as other shots, and also the separate ones of `ProjBBType` and the settings beside it.
+- **Shapes that never got a size** (0x14105d270, 0x141072490, 0x141073510). If a body is lower than it is wide, it keeps the shapes that it had before, both those of `MainBB` and those of `ProjBB`. A ball of `MainBB` never is, because the game sets its height when it reads the file (0x141186140), but one of `ProjBB` can be. Without `ProjBBHasHead`,
+  the head for projectiles stays as it was too, and it can still be hit if the body has one. A new character has these shapes: each piece is 100 cm wide and high and in its middle, but the balls of a cylinder are 50 cm above and below it, its head is 80 cm wide and 140 cm above it, and the head of a ball of `MainBB` 450 cm. A bot that becomes the
+  next one of a rotation keeps those of the one before. The game compares numbers of 32 bits, so 64.800003 is not too low for two times 32.400002.
+- **At somebody:** damage and pushes, then the effects. Without `ExplodesOnContactWithEnemy` it is gone without an explosion. With it, it explodes at once or after `DelayAfterEnemyContact`.
+  The damage is that of what its weapon has loaded then, with the factor for the head from there. Whether its head counts, the pushes and the explosion are those of the projectile itself (0x141078a10, 0x1410786b0, 0x14108cc30). Once it has hit a head, all its later hits have the effects of one (`+0x30c`).
+- **Where it hits:** it notes the place of its middle, moved by 1 cm out of the side that stops it (0x141077e00). From there to where it started, its damage falls. A bullet that hits at once explodes 1 cm away from what it met too, but in the direction out of the body, not of the side (0x141095ad0). Both only differ at edges.
+- **At a wall:** as long as it has bounces left (`BounceCount`), it goes on. After that, it explodes at once or after `DelayAfterWorldContact`. `BounceOffWorld` is read from the file, but nothing uses it. `BounceCount` alone decides that.
+- **Following somebody** never happens. With `HomingProjectileAcceleration` above 0, a projectile looks for somebody when it is shot, and again each 0.25 s (0x141077570). But it asks for a ball with the radius 0 on a way from its place to the same place. That is a line, and one of at most 10⁻⁸ cm meets nothing (0x142d36520, 0x142b28ba0,
+  0x142b0afd0). Nothing else gives it a target, so the setting changes nothing (0x142b9c5c0, 0x142b88ce0). The conversion leaves it out as well.
+- `ProjectileAcceleration` never does anything, because the game skips it for any other number than 0. `ProjectileGraphic` 5 (0x14107a4a0) only turns the look of a projectile.
+- `DelayAfterSpawn` lets it explode after a time, and `ExplodesOnNextAttack` at the next shot, which then shoots nothing else. That is asked of what the weapon has loaded. A projectile whose `MaxTravelTime` is over is no longer there, but the weapon still has it in its list (`+0x370`). So the next shot explodes at its last place, and shoots nothing either
+  (0x141091260, 0x141077410, 0x141093940). The list only forgets it when the engine clears its memory, 61.1 s after it did so last (`gc.TimeBetweenPurgingPendingKillObjects`). When that was depends on what the game did before the run, so AimPort never lets the list forget.
+- If a projectile is in something and does not know how deep, it counts as 0.125 cm (0x142b664b0).
+- **End of the world** (0x142b88610). The engine can take away what gets below a height or farther than 1,048,576 cm. The map `KovaaKSandbox`, in which all scenarios are built, turns that off (`bEnableWorldBoundsChecks`), so projectiles fly on until their time is over.
+
+### Explosions (0x14108aca0)
+
+- They reach everybody whose hit shapes touch the ball with `Radius`. With `BlockedByWorld`, a wall between the middle of the explosion and the middle of the body protects. Without it, nothing does.
+- The one that the projectile has hit directly is left out. A shot that hits at once also leaves out the one it hit, but with `Pierces` it leaves out nobody.
+- The damage goes evenly from `DamageAtCenter` to `DamageAtEdge`. The shooter takes it times `SelfDamageMultiplier`, without the effects.
+- `HeadshotOnly` characters take nothing.
+
+### Pushes and effects
+
+- **Push by damage** (0x141063480): damage times factor times `DamageKnockbackFactor` of the victim, in cm/s. The game makes a force of 100 times that and divides it by the mass, which is 100 for everybody (0x142b2d290, C-009). A hit that gives health pushes away as well (0x14106bbf0, 0x14106c3d0). Both go to the geometric middle of the body as it is now, also while it crouches. This one goes away from the middle of the shooter for a shot that hits at once, from 50 cm below a projectile, and from 100 cm below an explosion.
+- **Flat push** (0x141063300): `FlatKnockbackVertical` up and `FlatKnockbackHorizontal` to the side, in cm/s, also after the same factor and mass. Both are drawn between the setting with `Min` and the one without.
+- **Effects** (0x141085500) only come to living characters of other teams. `StunDuration` keeps the victim from moving, turning, shooting, reloading and using abilities, and a new stun replaces the time of the old one (0x141074b30). All its weapons end reloading then, and one that charges with the key loses its charge without a shot, so the key has to go down again (0x14108aad0). The weapon of who did it ends reloading too. `TaggingDuration` slows it down to `TaggingMaxFactor` at most, and it gets back
+  to its speed evenly. Moved aim (`AimPunch...`) only turns the view of the player.
+
+**Abilities that hit** (`strikes.rs`). Like shots, they do nothing at all to who is protected after a respawn or on the way back of `Recall`, not even a push (0x141451620, 0x14106fa10). A melee ability hits everybody that touches its ball once for each use, only other teams or characters without one, and only with a free line from camera to camera (0x14103cac0). It has a damage with its own push, and then the flat push.
+A dash with a ball hits everybody once, without asking for a team or a line (0x14103e640). An ability that shoots has a weapon of its own (0x141040d20). `Recall` leads the character back along its last places, and nothing can hit it meanwhile (0x1410402a0).
+
+**Lines and balls that begin inside of something [read in the code]** (0x142b0afd0 for lines, 0x142b0c240 for balls, 0x142af0d30, and the functions of `PhysX3Common_x64.dll` in brackets). A line that is at most
+10⁻⁸ cm long meets nothing. What such a line or ball does depends on what the block is made of, which the files of its mesh say:
+
+| Block | What it is |
+|---|---|
+| `Cube`, `CornerA`, `CornerB`, blocks of old maps that are boxes along the axes, and 170 props | full bodies |
+| all 38 other meshes of brushes, and 20 props, such as `Column`, `Fence`, the landscapes and the rocks | triangles that only stop what comes from outside |
+| brushes with a mesh of their own (`procedural`), and all other blocks of old maps (0x1409fee80) | triangles that stop things from both sides |
+
+- A mesh has two kinds of shapes: simple ones, and all of its triangles (0x142ea2320, 0x142e75c20). A line or a ball asks for one kind (0x142ae8e30, 0x142ec7d00, 0x142e95d70). Shots (0x141095ad0), explosions, `CheckLOS` for Blueprints (0x141087e80), the look at what is under the crosshair, the mark where a
+  weapon points (0x14108b880) and the line for standing up (0x1410747b0) ask for simple ones, and get what the table says. The sight of bots (0x143357940), the line from camera to camera (0x1410a4b10) and the lines of aim assist (0x141132d50) ask for triangles. All meshes have some in their files, and they
+  only stop what comes from outside, because no file sets `bDoubleSidedGeometry` (0x142e8e1f0). So bots in a `Cube` see out of it, but their shots do not leave it.
+- Looking for several objects along a way never ends at one of them, because each is only touched (0x142e95d70, with the bits that 0x142b08df0, 0x142b09270, 0x142b0a7e0, 0x142b0b9c0 and 0x142b0b4b0 set). Looking for one object ends at it (0x142b09030, 0x142b0beb0 and 0x142b0c240).
+  A line that asks for one object, or only whether there is one, ends at it too (0x142b0afd0, 0x142b0ac70) [disassembled].
+- A line that begins in a full body is stopped at once, and the direction out of it leads back along the line (0x180030290). Triangles let it out, or stop it at the far side if they work
+  from both sides (0x180030350). For a line, a triangle is a little larger: beyond each edge by the height above it times 2⁻²² of the largest number among the corners of its mesh, in cm (0x180109820, and 0x1800ef630 for the other kind of mesh). For a brush of 100 cm, that is 0.0024 cm. The library computes that as it
+  prepares a mesh (0x18000dea0 in `PhysX3Cooking_x64.dll`). AimPort does the same (C-113). A block of an old map has the mesh `Cube` at first (0x141118900 with the name that 0x140627780 sets [disassembled]), and its corners are divided by the lengths of that. So they go from 0 to 100, and the block is stretched to its size. The files say the same: the mesh `Cube` begins at its corner, with a box around 50, 50, 50 that is 100 long, and triangles from 0 to 100.
+- The search for the way out of a full body or of another capsule also finds one at exactly the same distance, with a depth of 0 and a direction. The engines of both games take that as a way out (0x142b17630 and 0x142eb3d40, 0x142b5b070 and 0x142ee8060 in Aimbeast) (0x180024070, 0x180026960, 0x180027060, 0x18001f490, 0x180024300 and 0x180026f10).
+- A ball that reaches into a full body is stopped at once, and the direction leads the shortest way out of it. Triangles only stop a ball at once that touches one of them, and a ball that is all inside does not notice them
+  before it gets to one that works from both sides (0x180101720, 0x1800f8a80). Triangles that only work from outside do not count for a ball that moves away from the outside of them, even if it touches them.
+- The direction out of triangles is the one out of the triangle in which the ball is the deepest, up to four times, and only triangles in front of which its middle is push it, if they do not work from both sides. If none does, the
+  direction leads back along the way (0x180033880, 0x18012d750, 0x18012c4a0).
+- If an edge or a corner of a triangle is the nearest place, the direction leads straight away from that, but only if one of the edges there sticks out. Otherwise it is the direction out of the triangle, so that nobody gets caught on the lines between two triangles of a wall. An edge sticks out if it does not
+  belong to exactly two triangles, or if these lean back from each other by more than 0.1 radians, which is 5.7 degrees (0x180004cd0 in `PhysX3Cooking_x64.dll`). The files of all meshes of brushes say the same for each of their edges.
+- Brushes with a mesh of their own and blocks of old maps are prepared while the game runs, and the library is told not to join corners at the same place (0x1429e7fd0, 0x1429e8240, 0x18000df60). It knows edges by the numbers of their corners (0x180004430), and each face of an old block has its own.
+  So every edge between two faces sticks out there, and so does every one of a `procedural` mesh whose triangles do not share the numbers of both corners. A triangle without an area stays in the mesh and counts for its edges.
+- The corners of these triangles go into the library in the order of the file, with two of them swapped (0x1409d8f60, 0x1409ffa60, 0x140a03030, 0x142e92a90, 0x142ec7990, 0x18000df60). So they turn to the left when one looks at the front. That decides on which side somebody gets out who touches one.
+- The place at which a capsule meets a triangle is the one of the triangle that is the nearest to the whole capsule at the end of its way (0x180156000), and for a ball the nearest to its middle (0x18015b4c0). The engine only lets somebody land
+  whose place of that kind is below the lower end of the straight part of the capsule (0x142b39cd0). Until 2026-12-28, AimPort took the rule of the ball for all of them, so that tall bots of Aimbeast never landed after a fall, slid on, and could not jump.
+- Of several triangles on a way, the first one counts. Two are equally far if there is less than a thousandth of the distance between them, or 0.001 cm if it is shorter than 1 cm. Then the one counts that is more straight against the way (0x18010ebd0). The direction out leads from the nearest place of the triangle to
+  the middle of the ball, or to the line within the capsule (0x18015b4c0).
+- At the edge of a full body, the side that is most against the way counts as the one that stopped a ball or a capsule. A box only asks its sides that lead away with the direction out of it, by more than 10⁻⁴ (0x142b198e0). Any other full body asks those
+  for which a point 0.01 cm before the place of the hit is in front of them or at most 1 cm behind, and else the one of which it is the least behind (0x1423200c0, 0x142b19d80). A `Cube` of the map and the body of a character with the shape of a box are such boxes, the pillar of a cylinder is not.
+- Whether a projectile can leave a place asks for all triangles that it touches there, from both sides.
+- `EnableCollision` of a prop decides whether its mesh stops everything or nothing (0x1409d4820), but it makes no body. 17 props have no simple one in their files (`Banner`, `BannerB`, `TimmyBanner`, `N0tedBanner`, `OutlawsBanner`,
+  `IronBanner`, `Sandstorm`, `CookieStocking`, the three cobwebs, the three kinds of grass and `AnimeBambooA` to `C`). So nobody stands on them and shots pass them, but bots cannot see through them.
+
+**Sides of the blocks [measured in the game's files].** The simulation of KovaaKs takes the same sides as the game: those that the meshes `SM_…` in its archive have for the physics, which `constants/kovaaks/shells.json` describes. Their area and volume and the places of all corners were compared with the meshes. `Cylinder`, `Tube` and
+`Sphere` have 32 sides around, `Cone` 24, `Torus` 48, `Pipe` 16 and the pillar of `StairsSpiral` 12. `Dome`, `Hemisphere`, `QuarterDome` and `QuarterHemisphere` have fewer triangles there than the player sees (512, 512, 272 and 136), in no order and by no formula. What the player sees is up to 6 cm beside them. AimPort does not contain them: a scenario is played with those in the files of the installed game (C-113). Where nobody can read these, it takes regular ones with 32 by 8 sides around a ball, and says that they are only close. The corners of the game are in the middle 0.5 to 0.75% of the radius beside these, and 2% at most **[measured]**. With 64 by 16 sides, that is 0.2 to 0.6% and 1.6%, but a run takes 3.5 times as long. 111 of 2,046 installed scenarios have such a brush. Conversions never use any of them. Steps have no sides between each other, and those of `StairsB` are six wedges that only touch at lines, as in its mesh. Bodies, floors, room, lines and projectiles all meet these. The conversion still builds the same meshes of a few convex parts, because
+Aimbeast has its own blocks (`SM_Cylinder_2x2` has 8 sides), and full bodies stay as they are.
+
+**Way out of a full body [read in the code]** (0x18004beb0, 0x1800a7080 and 0x180015860 in `PhysX3Common_x64.dll`, which is the same in both games). There are two rules, one for a way that begins in the body, and one for a body that only stands in it, such as when somebody appears:
+
+- As long as the line between the middles of the round ends of a capsule is outside, the direction leads straight away from the nearest place. For a way, the edges of a box are round for that, by 0.15 of its shortest half side (0x18004e910). So the direction turns earlier there, and somebody at an edge is less deep. If that leaves no depth at all, the larger capsules below
+  tell the way.
+- If even this line is inside, the shortest way counts: out of a side, or across an edge of the body and the line at once (0x1800228b0).
+
+Both are the rules of a box. A full body that is no box (`CornerA`, `CornerB`, and most full props) has some of its own:
+
+- For a way, its edges are round by a tenth of a box inside of it (0x18003ffc0). That box is around the middle of the mass of the body and begins as a cube that reaches to the nearest side. Then it grows along each axis as far as the sides let it, and the shortest of its half sides counts (0x18001af30, 0x18001b360 and 0x18001b3e0 in
+  `PhysX3Cooking_x64.dll`). The files of the game keep that length. AimPort computes it from the corners, which gives the same number for 1,388 of 1,450 bodies in the files of brushes and props **[measured]**. The others are larger files that the comparison could not read, and near-boxes, where the last digit of a corner decides.
+- For a capsule that only stands in it, the direction is always the one in which both are the least far in each other, also if the line is outside: out of a side, or across an edge of the body and the line (0x180024560, 0x180140250). Corners do not count, so somebody who is only near a corner is moved a little too.
+- For a ball, it is the nearest side, if the middle is inside (0x180027060). That is also the rule of a box (0x180026960), where of equal ones up and down come first, then ahead and back, and of two opposite ones the second.
+
+If two bodies have the same middle, or nearly (10⁻⁶ cm² apart), one is moved ahead along the x axis (0x18001f490, 0x180024300, 0x180026f10). For a way of a character that begins like this against another one, the direction leads up (0x180038f60).
+
+Two things depend on the order in which the files of the game list the sides of such a body: where a round corner is if more than three sides meet there, and which of several equal ways out counts. AimPort takes its own order.
+
+**Way out of triangles for a body that stands in them [read in the code]** (0x18007e620, 0x180080e80 and 0x180027b90 there). It has nothing to do with the four pushes above. Each triangle in front of which the middle of the capsule is pushes it at each place where they touch: at the round ends, and where the line in the capsule crosses an edge. The direction is that of the triangle, or
+straight from an edge that sticks out. If the line itself goes through the triangle, it is the shortest way out of that (0x18007f460), and each triangle of a flat side has its own. A triangle is a little larger there, by a thousandth of its height beyond each edge (0x180080150). For the four pushes, it is only 10⁻⁷ of that (0x18012c4a0). Of all pushes, the longest one to each side of each axis of the room counts, and the middle between both if there are two. So somebody who stands in the middle of a narrow gap is not moved.
+
+A ball has its own rule there (0x1800275b0, 0x1800936c0 and 0x180092cb0). Each triangle in front of which its middle is pushes it straight away from the nearest place, or out of the triangle if the middle is in it. Triangles whose nearest place is inside of them come first, and then the others with the nearest one first. One of these
+does not push if the edge or corner that is its nearest place also belongs to a triangle that came before. All pushes together count as for a capsule.
+
+**Rounding decides that at seams [read in the code, and compared with the library]** (`obstacles/pushes.rs`). The library reckons with numbers of 32 bits. If the line in a capsule goes through a triangle, the square of the distance between both should be 0, but is up to 0.001 after rounding, and only up to 0.000001 counts as through (0x180161b30).
+Above that, the library takes the direction of the triangle, so a capsule that stands in a platform is often led up and not to the nearer side. So AimPort does the same steps with the same numbers of 32 bits, for capsules, for balls, and for the question whether one of them touches triangles at all (0x18010a5a0, 0x18010a530). What else the last bits depend on:
+- **The turn of a mesh** is normalised twice: by the engine, which keeps the quaternion that it gets (0x142bb9d40 in Aimbeast, 0x142b99990 in KovaaKs), and then by the library for each body (0x180037020, 0x18003f070). It never goes through three angles on this way.
+  In KovaaKs, a turn has a longer way before that: the game makes a quaternion of the three numbers in the file, then angles of that again, and at last the quaternion that the block gets, with its own sine, arc sine and arc tangent (0x1409db4e0, 0x1409e0210). AimPort does the same steps (`geometry::turns`, `map/turns.rs`), but only for the way out of triangles.
+  A container of Aimbeast gets its whole place with the quaternion each time (`Container` 93, 106 and 308), so it is normalised twice like a block.
+- **The turn of the body** that has the capsule. It says to which side that looks, which changes the last bits of an upright line (0x1422cb720 in Aimbeast, 0x14231e890 in KovaaKs).
+  A body that moves has the turn that the engine keeps for it, also where it only touches something (0x142b10840, 0x142b99990). The search for a free place at a teleporter takes the new turn after the one from before and the opposite of that. Rounding leaves a little of these two, and nothing is normalised after it
+  unless a scale is negative (0x142d431e0 in KovaaKs, 0x142d51200 in Aimbeast).
+- **The sum.** The ways out of several bodies are added with 32 bits (0x142d40e60).
+- **The corner at which each triangle begins**, and how the sides are cut. For the plain boxes of Aimbeast, that is in `constants/aimbeast/cuts.json`.
+- **The corners.** The five boxes among the meshes of Aimbeast are exact ones that are turned by a quarter around the axis forward, in the number of 32 bits after the one that is the nearest to a quarter. So a corner is at 99.99993 cm and not at 100. AimPort reckons that itself. Both were checked at all five meshes. Where that comes from is not known,
+  but such a turn is typical for models from Blender [inferred].
+- **Mirrored meshes.** Two corners of each triangle change places, but not the marks of its edges (0x180080c60), and for a ball not the numbers of the corners either (0x180093460). So there, the library takes the wrong edge or corner for one that sticks out or is known.
+
+**The ground below a spawn point [read in the code]** (Aimbeast, `AI_Spawn` 12 to 20, 0x142b0afd0, 0x180100db0). The game keeps the place that the library reports for a line of 100 m straight down. The library brings the line into the mesh before anything stretches that, and the place back from the triangle, so it is up to 0.00005 cm beside the point, and its height is rounded too
+(`Obstacles::place_below`). A triangle counts a little beyond its edges, but the library first asks for boxes that are only 0.0005 larger than what is in them. In KovaaKs, no place that is looked for this way comes from a line: teleporters and spawn points have theirs from the file.
+
+**Compared with the library** that comes with the games, in a program of its own and without a game:
+
+| What | Cases | Differ |
+|---|---|---|
+| each step on its own, bit by bit (0x1800a3ee0, 0x1800a36c0, 0x1800a12d0, 0x1800c2900, 0x18007f460, 0x180080e80, 0x1800c1d40) | 40,000 each | 0 |
+| the whole search for a free place, for capsules at turned, stretched and mirrored platforms | 64,000 | 0 |
+| the same at seams of two to four platforms | 20,000 | 0 |
+| both again, with the platforms as a played scenario has them | 38,000 | 0 |
+| the same for balls | 64,000 | 0 |
+| the same for containers, where the file has them and after they have moved | 30,400 | 0 |
+| the way from the three numbers of a file to the turn of a block, bit by bit, against the code of KovaaKs itself (0x1415501f0, 0x141554360, 0x141553770, 0x1414ad670) | 60,000 each | 0 |
+| a line against the triangles, three quarters of them close to an edge or a corner | 60,000 | 71 |
+
+Of these 71 lines, 52 meet the edge between two triangles exactly. Both are equally far then, and the library reports the one that its tree has last, but AimPort the first one. For a line straight down to a level platform, both are in the same plane. The other 19 pass an edge of a stretched mesh within 0.0005 of it, where it depends on which triangles
+share a box of the tree. AimPort asks for a box around each triangle.
+
+**Not the same.** While a container of Aimbeast is on its way to its next place, that place comes from our numbers of 64 bits. The blocks of Aimbeast that are no boxes know their places and turns, but not the triangles of the game. The four pushes of something that moves (0x180033880) stay in 64 bits: the library takes the direction of the triangle there whenever the nearest place is inside of it, so no rounding decides the way. Only for the line of a capsule that goes exactly through an edge that sticks out, it was not followed to the end whether rounding does. The direction in which a body looks also has 64 bits here until it becomes a turn, so the last bit of that turn can differ.
+
+**Where something touches [read in the code]** (0x142af0d30). The engine takes the place that the library reports, and without one the middle of the body as its way begins.
+
+- **Triangles on a way.** The place is the one of the triangle that is the nearest to the whole line in the capsule at the end of its way (the end of 0x180156000, 0x1800a5550), so it can be below the feet although the capsule touches a wall above them. If both ends of that line are in front of the triangle, the nearer one counts, and the second one if both are
+  equally far. A capsule that stands along an upright wall is as far from it everywhere, but its turn is rounded, so one end is some millionths of a centimetre nearer. AimPort does the same steps with 32 bits (`places.rs`).
+- **Triangles from the beginning.** The place is that of the last push (0x180033880). If nothing pushes, there is none (0x18010f090).
+- **Full bodies on a way.** If a capsule lies flat along a side of a box, the library compares both as a whole (0x18003b350): with half of the height H of the box and h of the line, the place is H / (H + h) of the way from the middle of the box to that of the capsule. A height of 80 becomes 57.1 with 100 and 40.
+- **Full bodies from the beginning.** The body is a little smaller for that and its edges are round (0x18004beb0). The place is the nearest one of what is left, moved out by what is missing.
+
+Compared with the library that comes with the games, in a program of its own and without a game: the nearest place of a triangle is the same in 60,000 of 60,000 cases bit by bit. For whole ways, it is the same in all cases for balls and wherever a capsule touches with one of its ends, for boxes and convex
+bodies as well as for triangles that both take. Only where a capsule lies flat along something, it can be another one of those that are equally near: in 0.3 to 3% of all ways against full bodies, and in 1 to 6% against triangles, because nobody knows how their sides are cut. No movement asks for
+the height there except whether a step is not above the upper end of the capsule, which holds for both.
+
+**Way out of what somebody only touches [read in the code]** (0x142b17780). It is the same for a ball, such as a projectile or a wide shot: the direction leads back along the way only as long as the library decides which body counts, and then the rule here tells it. If triangles do not push a body out, the game tries it with a capsule that is 0.25 cm larger, and then 1.75 cm (0x142b172b0). Only its radius grows, and the straight part between its round ends stays as it was. It takes their direction and what is left of their depth, and at least 10⁻⁴ cm. If they do not help either, the direction is that of the
+triangle in front of which its middle is the farthest, among those that it touches (0x142b1a550, 0x142b086b0), and it is not moved. Otherwise the direction leads away from the nearest place of the block, or from the middle of the box around it.
+
+**In which order the engine hands on what it finds [read in the code]** (0x142b17120, 0x142b10840, 0x142b0b4b0, 0x142ae6550, 0x142ae72c0). A body that moves asks once for each of its shapes, but leaves out triangles, and puts the answers one after the other. A projectile has one shape, its ball. Hits of a way are sorted by how far they are, and of two that are equally far, the one that blocks nothing comes first. A body that moves hears about all that it is in and at most one more, so the order of the library stays for these.
+
+**Which of several bodies counts [read in the code]** (0x180052110, 0x1800519b0, 0x1800e3aa0, 0x1800e44a0 and 0x1800d2380 in `PhysX3_x64.dll`, which is the same in both games). The library keeps all bodies in a tree. It divides them in two at the middle of the box around all of them, along the axis on which their middles are
+spread the most, and goes on with both halves until four or fewer are left. If all are on one side, it halves them by their number. The box of each body is 1% larger than the body, and that of a slanted block is the one around its turned mesh.
+
+- A way first asks the half that is behind in its direction. Within a group of four, the order is that in which the game added the bodies. That is the order of `objects` in a JSON map: the game goes through that list, and makes each brush or prop with all of its settings before it reads the next one (0x1411145a0, 0x1409c0820, 0x1409c0b10, 0x1409d8f60). A cut block gets its body at once too, because nothing turns on that it is prepared later (0x140a09e90, +0x479). The reader of old maps goes through the lines of the file one after the other, and makes a brush as soon as its block of lines ends (0x141116c40, 0x141118160, 0x1411187a0, 0x141118900).
+- The tree also has the zones of the map, where the list of objects has them, and before all of these what kills below the map, which belongs to the empty level. A zone that hurts or kills has two places there, one after the other, because its mesh is that of a `Cube` and also has triangles. A block or prop with full bodies has a place in the tree for each of these, and then one for its triangles (0x142ea2320): the engine marks all shapes of an object for queries in the same way (0x142e9dfe0, 0x14231e580), and the library gives each one with that mark a box of its own, in the order of the shapes (0x1800579b0, 0x1800ced50). Blocks that stop only some things are in the same tree as all others. AimPort builds one tree
+  of all that (`Ground::new`). What has no body, such as scenery, spawn points, waypoints, text labels and the sky, is not in it.
+- If the way begins in several bodies, the first one that it asks counts, whatever the depth. If it only touches them, or meets several at the same place, the last one does.
+- A character or a projectile that moves hears about all bodies that it is in, but only about one that it meets later (0x142b0b9c0, 0x142e97340). Of those that it is in, the one counts whose way out leads the most against its way (0x142b6e5d0). If two lead against it equally, the one counts of which the engine hears first. That is the order of the tree, and then that of its sort by the time (0x142ae72c0), which leaves up to 8 hits at the same time as they are and mixes more of them: it divides a list at its middle one, and takes a heap if that goes too deep (0x142ae6db0). AimPort does the same (`Pile::arrange`).
+- **What only touches a way** is in that list too, and moves the bodies in it: the sort swaps places. If a zone that is met later stands before two bodies in the list, these two change places, also in a short list. A shape touches a way if the weaker one of two answers is a touch: its own to the kind of what moves, and that of what moves to its kind (0x142e95d70). The library
+  first collects all touches up to the nearest body that it knows then. At the end it fills the gap of each one behind the last nearest one with the last one of the list, and puts that nearest body at the end (0x180052110, 0x180050b80). In the sort, what touches comes before what stops the way at the same place, and a zone in which the body stands is at its beginning. AimPort does the same (`Pile::cut`, `Solids::touched`). Which zones it are:
+
+| Zone | Kind and answers (`DefaultEngine.ini`, its Blueprint) | The capsule of a character | A projectile |
+|---|---|---|---|
+| what kills below a map (`TriggerRespawner`) | `WorldDynamic`, touches everything but looks and projectiles | touches it | -, it ignores projectiles |
+| jump pads and teleporters | `Destructible`, with the answers of any box: touches the kinds of the engine (0x142b80c70) | touches them, but with `DisableCharacterCollision` it ignores their kind, which is also its own (0x1410717e0) | -, it ignores that kind |
+| zones that hurt or kill (`SpawnableHurtKillVolume`) | `Destructible`, touch only `Pawn`, which is the kind of the parts of a body | - | - |
+
+  The capsules and the shapes of other characters are in the list too, for a capsule as well as for a projectile (C-074). AimPort sorts them together with the map (`Obstacles::halts`, `Solids::hits`). **Limit:** the library puts characters into the tree in an order that nobody can know from a scenario, so AimPort has them behind the map.
+
+Both games choose the same kind of tree for bodies that never move and for those that can (0x142ed0950 in KovaaKs, 0x142ee4eff in Aimbeast). The blocks of a map in KovaaKs belong to the second kind, like the characters: their parts can move as far as the engine knows (0x142b80af0 sets that, and nothing of the map creator changes it).
+
+**What nobody can know from the files.** Characters and projectiles are in the same tree, and everything that moves makes the library build a new one while the game runs. It does that in steps, one part in each frame, and the new tree has all boxes where they were as it began. So these three things decide how it is divided, and none of them is in the files or in the code:
+
+- how many frames the game has drawn since the level was loaded, which says when the last tree began,
+- where each character and projectile was in that frame,
+- which places in the list of all bodies are free, because somebody vanished before: the last one takes the free place (0x1800cfdd0).
+
+They only matter if two bodies are met at the same place or a way begins in several, and only if a character changes how the blocks around it are divided. AimPort builds the tree from the map alone, and asks the characters after it. The order of characters among each other depends on the same things, so the one in which an explosion hurts them is open for good. Only its owner comes first for sure (0x141081530).
+
+**The outside of meshes.** A mesh of the game has no sides between its parts. The brushes have the sides of the game's own meshes (`constants/kovaaks/shells.json`). Props are built from simpler shapes here, so AimPort takes away what is inside of other parts of the same prop. Lines and balls that meet the triangles of a prop then only meet its
+outside, and so do looks at full props, which ask for triangles too. The triangles of props are not where those of the game are. The blocks of Aimbeast follow the same rule for the parts of one shape.
+
+**Very short frames** (0x14108cd40). If the clock of the run goes on by less than 0.5 ms in a frame (`MinUndilatedFrameTime` in `BaseGame.ini`), a weapon only gets that share of the frame: at 0.25 ms, half of it. So weapons shoot and reload more slowly above 2,000 frames per second. AimPort plays 240, and does not have this rule.
+
+**Start and end of a run** (0x1411eb120, 0x1411eb6a0). The start lets the rest, the reloading, the trigger and the charge of all weapons begin anew (0x14106d980, 0x141093bc0). Here they are new then anyway. Only a run that is given up ends the timers of the weapon in the hands (0x140d40320, 0x14107f260, 0x141093a50).
+
+**Open.**
+
+- Who of two others in an explosion comes first. The shooter always does (0x141081530), and the others follow in the order of the library for the physics, which is not read.
+- `ExplodesOnNextAttack` with a rotation: AimPort drops a projectile whose time is over if no shot of its weapon can wait for one. If the bot then becomes another one whose shots can, the game would still explode it.
+- `SetSkipHandleDamage` (0x141407fb0, `+0xe95`) lets a character take no damage, but no Blueprint that was unpacked calls it. `OverrideInvulnerable` (0x1410700a0) belongs to the free play mode, which AimPort does not play. `bTheMetaInvulnerable` (`+0xe90`) does the same, but the program never writes it, and no Blueprint of the game names it.
+- What a projectile does that waits for `DelayAfterEnemyContact` while it touches the body is a rule of the engine that nobody has read.
+
+## C-110: Hits on the model of a character
+
+`MeshHitDetection` of a character profile lets shots hit the model that somebody sees, not the shapes of `MainBB` and `ProjBB`. All of this is read in KovaaKs 3.9.16 and its files, unless it says otherwise.
+
+**What is there to hit** (0x141071190). As the game loads a profile, it takes the collision of all shapes of the body away, also of those that only projectiles hit. Without `MeshHitDetection`, it gives it back to those that the profile uses.
+With it, only the model has some: its object type is `Pawn` like that of the shapes, so rays, projectiles, explosions, the balls of abilities, the objects of a map and the search for a free place meet it like them. The capsule that moves a character stays the same.
+
+**Which model.** That of `CharacterModel`, and no setting of the player replaces it then (0x141068790). `bCanUseSkeletalMeshHitDetection` of a model only decides whether the editor of the game shows the checkbox (`CharacterTabBoundingBoxes`), and nothing
+asks for it in play. So a scenario can use all models:
+
+| Model | Capsules | What its head is for rays | For projectiles |
+|---|---|---|---|
+| `Meso`, `Ecto` | 12 | `Rig_Neck` | `Rig_Neck` |
+| `Endo` | 17 | `Rig_Neck` | `Rig_Neck` |
+| `Stylized Ecto` | 11 | `Rig_Neck` | `Rig_Neck` |
+| `Anime Girl` | 12 | nothing | `neck_01` |
+| `Pigeon`, `JackOLantern` | 2 | nothing | nothing |
+| `Pill`, `Diver`, `Medusa` | 1 | nothing | nothing |
+| `Pumpkin` | 0: nothing can hit it | | |
+| those that are made of the shapes (`None`, `Ghost`, `Mummy`, `Witch`, `Stylized Shape`, C-114) | those of the hidden mesh (below) | as for that | as for that |
+
+**The hidden mesh** (`HideSkeletalMesh` and `ApplyTransforms` of `DefaultStaticCharacterModelBP`, 0x1410705b0, 0x141071190, 0x142b9b0d0). A character always has a mesh with bones. A model that is made of shapes only hides it, and that only changes the picture. `MeshHitDetection` gives this mesh its collision (one that never got a profile has it as well, see "Its mesh counts too"), whatever the
+model is. So shots hit what nobody sees. It is where the last model with bones has put it in the character, with the size and the pose that it had there. A character that never had such a model has the mesh of `Endo` (`S_Endo`, `CharacterMesh0` of the Blueprint `FPSCharacter`): in its middle, as big as in the files, in their
+pose and turned by 270 degrees. Its feet are in the middle of the character then. For projectiles it has no head, because no model has named one.
+
+**A name that the game does not know** (`SetCharMesh`, 0x14104b5b0, 0x14104bd70). The shapes get the meshes of `None`, and the mesh with bones shows itself. Then the game finds no model and does nothing else, so what the last model has left stays:
+
+- The mesh, its place and its size are those of the last model with bones, or those of `S_Endo` if there was none.
+- Its animation goes on. If the last model was made of shapes, it still stands still (`bPauseAnims`), but shows itself now. `S_Endo` has none.
+- The head for projectiles is the bone that the last model with bones has named (+0xa88, 0x141071ff0). Nothing takes that away, also not a model that is made of shapes. At first there is none (0x14105d270).
+- No table is asked for the place of a weapon, so it is where the hand is, as with a model that is made of shapes.
+
+This only matters for scenarios with a wrong name, and no installed one has any. The arena does the same (`Model::is_foreign`).
+
+**Heads** (0x141088cb0, 0x14106e330). A ray hits the head if the bone that it hits is called `Rig_Neck`. A projectile asks for the name that the model gives (`HeadShotBoneName`). So nobody can hit the head of `Anime Girl` with a ray.
+`HeadshotOnly` and the weapons that do not know heads work as with shapes.
+
+**How big it is** (`DefaultSkeletalCharacterModelBP`, `AnimeSkeletalCharacterModelBP`, 0x14106f0f0). To the sides, a model is `MainBBRadius` divided by half of its own width. Upwards, it is the height of the profile with its head divided by its own height. A ball counts
+as high as its radius there, not as twice that. `Anime Girl` takes the smaller number for all directions. The feet of a model for people are half of the height of the profile below the middle of the character. Others have a fixed place, times their scale. All of them are turned
+by -90°. Crouching changes none of this: the animation bends the legs, and the capsules follow the bones.
+
+**A capsule on a scaled bone** (0x142e93a10, 0x142e8a520). The scale of the model counts in the directions of each bone, not in those of the model. The radius gets the bigger one of its first two numbers and the length with both ends the third one,
+whichever way the capsule itself is turned. The radius is never bigger than half of that length, and nothing is smaller than 0.1 cm. If the three numbers are the same, that of the bone counts too (0x142e9ea40).
+
+**When the capsules move** (0x142eb99f0, 0x142f8efe0, 0x142b95d60). As soon as the character moves or turns, all capsules go with it, in the pose of before. A new pose comes in the same frame after the character has moved (0x142aff4a0), and the model then looks again for what it touches
+(0x142eabd70). That only happens if the game has drawn the model within the last second (0x142bc6630, 0x142bc5bf0). Otherwise the bones keep their last places, and only the clock of the animation goes on (`VisibilityBasedAnimTickOption` is `AlwaysTickPose`, 0x142ae8470). So a bot behind the player keeps its last pose.
+Neither of the two questions asks whether the character is hidden (0x142b9c470, 0x142b9c530). So after a death, its bones go on for that second too, and then only the clock.
+
+**What counts as drawn** (+0x284 of the mesh, `LastRenderTime`). It begins at -1000, so a new character keeps its first pose until it was in a picture. The renderer writes the time of the world there (0x141e51590) in two cases:
+
+- **In the picture** (0x141ee6c40). First, the frame of the model has to reach into what the camera sees (0x141ee1450). That has four sides and begins 1 cm ahead of the camera (`NearClipPlane`), without an end (0x142be00b0, 0x142f68ff0, 0x142aeeef0). The frame is a box and a ball, and both have to reach in (0x142be1800, 0x142be1ac0).
+  Only the test for what is hidden behind something takes boxes that are 1 cm larger to each side (0x141e304d0). Second, the graphics card has to have found that the model is not hidden behind something, by asking for its box in an earlier picture (0x141ef7760, 0x141ec1bb0; `r.AllowOcclusionQueries` is on).
+- **In a shadow map** (0x141f14fa0, 0x141f15640). The light of `KovaaKSandbox` moves and casts shadows in four steps of distance. A model whose shadow could fall into the picture counts too, also if it is behind the player itself.
+
+**The frame of a model** (0x142b86f00, 0x142ba9240). The game measures it when the model gets a new pose (0x142eabd70). It is around the capsules if the model has the same scale in all directions (0x142ea3960), at least 1 cm wide along each axis. Otherwise, or without capsules, it is that of its mesh with that scale, moved
+as far as the first bone is from where it is without an animation (0x142b958a0). Until the next pose, that frame only goes along with the model: The box around it grows when it turns, and the ball keeps its radius (0x141546de0).
+
+- **While nobody can see the mesh**, a new pose gets the frame of the mesh too, whatever its scale is (0x142b9c330 in 0x142ba9240): after a death, on the way back of a recall ability, and while the character shows a model that is made of shapes. So a bot comes back with the frame of its mesh, until it is drawn and gets the next pose.
+- **A new bot can be seen at its first pose.** It gets its profile while the game still makes it (0x141034450, 0x142a04270), 10,000 cm above the middle of the map, and only its Blueprint hides it after that (offset 1333). The next bot of a rotation gets its model while it is hidden.
+- **Where the mesh is at the first pose.** A new class of animations gives it one more pose, after it has got the place and the size of the model (offsets 219, 680 and 779 of `Apply`). If the class stays, as from `Meso` to `Ecto`, the frame is that of the first one, at the place and in the size of the last model (0x142b98e10).
+- **A paused animation** still gets the same pose again while the model was drawn within the last second, with a new frame around it (0x142bc6630, 0x142b9c530).
+
+**The player's own model** (`SetCharMesh` of the Blueprint `FPSCharacter`, 0x141071380). Unless `ThirdPersonCamera` is on, its owner does not see it (`SetOwnerNoSee`). The renderer then finds nothing to draw for the camera of its owner (0x142f069c0), and it casts no shadow either (0x142f06800). So it is never drawn, and keeps its first pose.
+With that camera, he sees his model, but not while he looks through sights. For that, the game hides the meshes of a list (+0xaa0 of the character, 0x14106fce0), into which a model with bones puts its mesh (`Apply` of `DefaultSkeletalCharacterModelBP`). The shadow would only stay with `bCastHiddenShadow`, which neither the constructors (0x142b54110,
+0x142ae8470, 0x14105d270) nor the Blueprint `FPSCharacter` turn on.
+
+AimPort does the first test of the first case for all models that the player can see, at the end of each frame, with the camera, the sights, the field of view and the shape of the picture of the player. The rest depends on the graphics card and on the quality of shadows that the player has chosen. A model that is hidden behind something counts as drawn here, and its shadow does not. The renderer works
+on the picture of a frame while the game already plays the next one, so the time can also arrive one frame later than here. A film without a player at the screen has a 16:9 picture with the usual field of view.
+
+**What it touches.** The objects of a map notice the whole model as one part. The ball of an ability notices each capsule on its own (0x142b513b0, 0x142b578e0).
+
+**When the bones move** (0x142aff4a0, 0x142b96a80). A pose waits for the movement of its character. So all movements and all projectiles that already fly come before the first pose, and the recordings and the projectiles that are new in the frame after the last one.
+
+**Models without an animation** (0x142b9c470, 0x142b958a0, `SetAnimationBlueprintClass`). `Pill`, `Pigeon`, `Diver`, `Medusa` and `JackOLantern` name none in their files. They always stay in the pose of these files. That also holds if the character had another model before: the game keeps the class of its animation, but only makes something of it for the skeleton that it was made for (0x142b94170), and the skeletons of these models are others.
+
+**Balls of abilities** (0x142b7b730, 0x142b578e0, 0x142b607a0). When such a ball moves, it finds each capsule of a model on its own. When the character or his bones move, his model finds the ball itself (0x142eabd70), but only once and as a whole. The ball forgets that when it moves the next
+time, and finds the capsules anew. Each find is a try to hit, so somebody behind a wall gets more tries than with shapes.
+
+**The pack of `Anime Girl`** (0x14104b5b0, 0x14104bc80). Nothing asks whether the player owns it when a scenario names that model, and its files are in the archive that everybody has. Only materials and props of maps ask for the pack (0x141012a20, called by 0x141120e40 and 0x1411215b0).
+
+**What AimPort plays.** All of this, for all models, as far as the files of the game can be read. The capsules, bones, sizes and animations are content of the game, so they are not in AimPort. The app reads them from the game that is installed on the same computer (below), and moves the bones by C-111. Without
+these files, nothing can hit such a character, and `Scene::unplayed` says so, with the reason if they could not be read. Only `Pumpkin`, which has no capsules at all, is played without them. The model does not stand in the pose of its files instead, because no character with an animation does.
+That also holds for the shots of somebody who plays in the app.
+
+**What is read from the installed game** (`platform/archive`). AimPort only reads, and keeps nothing after it ends. `constants/archive.json` has the places of the archive, of the lists of models, of the tables of weapons and of their meshes. Everything else follows from what the files name:
+
+| From | What |
+|---|---|
+| the lists of models (`Default_CharacterModelPack`, `Anime_CharacterModelPack`: `Models`) | which models there are |
+| the file of each model (`CharacterModel`) | `Name`, `MeshBodyDiameter`, `MeshFullHeight`, `ModelOffsetType`, `FixupMeshPositionalOffset`, `HeadShotBoneName`, `CharacterModelBlueprintClass`, `AnimationBlueprintClass`, and which mesh and physics asset it uses |
+| the mesh (`SkeletalMesh`) | its bones: name, parent, place, turn and scale without an animation, and which skeleton it has |
+| the physics asset (`SkeletalBodySetup`) | the capsules of each bone (`SphylElems`) |
+| the skeleton (`Skeleton`) | which bones keep the place that they have in the mesh (`TranslationRetargetingMode`), and the bone that carries the weapon (the socket `HoldRight`) |
+| the class of animations (`AnimationBlueprintClass`) | which sequences and blend spaces it uses, which hand reaches for which (`TwoBoneIK`), and which bones it moves by itself (`ModifyBone`) |
+| the blend spaces (`BlendSpace`) | both axes, the sequences with their paces, and the corners of the grid |
+| the sequences (`AnimSequence`) | length, number of frames, pace, whether it only says what changes, and the keys of each bone |
+| the tables `DT_WP_Meso` and `DT_WP_Anime`, and the meshes of the weapons | where each weapon is in the hand, and where the other hand is on it (the socket `LeftGrip`) |
+
+The archive has the format 11 of the engine. Its index says at which byte a file begins, how long it is, and whether it is compressed or encrypted. In 3.9.16, the index and all 70,297 files are neither, and no file with signatures is beside it. AimPort can also read files that are compressed with zlib. It never asks for a key: if the
+index or a file is encrypted, or compressed in another way, it says so and goes without. The same happens with each value that it does not expect, such as another version of the format, a body with other shapes than capsules, or a sequence that is packed in another way. So an update of the game can
+take these hits away, but it cannot stop the app. If only the animations cannot be read, the models without one are still played.
+
+**Checked** with the files of 3.9.16, by a program outside of this repository. The 1,377 numbers of the ten models with capsules and the 2,862 numbers of the blend spaces and weapons are the same that another reader finds (UAssetGUI). The poses of the sequences are compared with the game's own functions (C-111). Reading everything takes
+70 ms: 40 ms for the index, and 30 ms for the models with 191 sequences and 24 blend spaces. 600 damaged copies of an archive with these files each gave a sentence and never a crash.
+
+**Open.**
+
+- What only the graphics card and the settings of the player decide about "drawn" (above): what is hidden behind something, whose shadow is in the picture, and whether the picture of a frame counts in the next one already or one later.
+- Where the poses come among the own steps of the characters. The game computes them on another thread (`a.ParallelAnimEvaluation`, 0x142b8b8c0), and they count as soon as that is done. So a shot of a timer, such as a later one of a burst,
+  can meet the old pose or the new one. AimPort always takes the new one.
+
+## C-111: The poses of the models of characters
+
+The capsules of C-110 follow the bones, so they need the pose that the game shows. This section says how the game makes it out of the sequences in its files. All of it is read in KovaaKs 3.9.16. The general parts are in
+`core/simulation/src/poses`, and when the arena uses them in `core/simulation/src/arena/dance.rs`. What the two classes of animations of the characters do with them is in `core/trainers/kovaaks/src/play/poses`, with their rules in
+`constants/kovaaks/poses.json`. The sequences, the blend spaces, and where weapons are come from the installed game (C-110).
+
+**What the pose is made of.** `S_MesoFPSChar_ABP` (`Meso`, `Ecto`, `Stylized Ecto`, `Endo`) and `S_AnimeFPSChar_ABP` (`Anime Girl`) have the same graph with their own sequences. Their Blueprints are the same too, apart from how they get at the values:
+
+| State | Upright | Crouched | Added |
+|---|---|---|---|
+| standing | `Idle` | `Crouch_Idle` | the weapon, and turning on the spot (`TurnRight` or `TurnLeft`) |
+| running ahead | blend space `Run_Forward_BS` | `Crouch_Walk_Forward_BS`, 1.3 times as fast | the weapon |
+| running back | `Run_Backward_BS` | `Crouch_Run_Backward_BS`, 1.3 times as fast | the weapon |
+| in the air | `Jump`, always at the second that `JumpPoseAlpha` says | the same | `Floating`, and the weapon |
+
+- **Upright and crouched** (`TwoWayBlend`, 0x14268da20, 0x14266c3f0) are mixed by how far the character is on its way down (`CrouchAlpha`, the curve that also makes it lower). One with a share of less than 0.00001 stands still and is left out.
+- **The weapon** is a blend space over the waist (-60° to 60°) and how far up the character looks (-90° to 90°). There is one for each kind of weapon. A change takes 0.1 s. Each state has its own, and a kind that does not count stands still.
+- **Running ahead** goes by the direction and by 400 times the speed divided by the highest speed (0x141042e80), or by 0 if that is 0 (0x143176d00). Running back takes the speed itself. The least speed for running is 1 cm/s.
+- **Feet of `Anime Girl`** (`ModifyBone`, 0x14265e710). While she stands upright, both feet get a fixed place, and one is turned in addition. Her pelvis keeps the height of the mesh (above), so when she crouches, her feet go up and not her body down. The game's own function does the same with her data: the pelvis is 93.5 cm high in both `Idle` and `Crouch_Idle`.
+- **At the end**, the left hand reaches for the weapon (below). After that, the slot for montages changes nothing in scenarios (below).
+- **A state that nothing is left of** begins at the start of its sequences when it comes back (0x142a5a820, 0x14267c1d0).
+
+**The kind of weapon** comes from `3rdPersonWeaponModel` of the weapon in the hands (`GetCurrentWeaponType` of the Blueprint `FPSCharacter`), without regard to capital letters. `AK47`, `Famas`, `M4` and `SCAR` are rifles, the three snipers and the three shotguns are one kind each, and `SMG`,
+`Six Shooter`, `Minigun` and `Dual Pistols` have their own. `Pistol`, `None`, no weapon at all and all other names hold a pistol. The aim down the sights changes nothing, because the game asks for the profile from the hip.
+
+**When** (0x142b90af0, 0x141062590). A character that gets a model has its first pose at once, as in a frame without a length. After that, the pose follows in each frame after everybody has moved. It takes speed, direction and falling from that movement. The waist, how far up it looks, the pose in the air and the
+way down are those of the last step of the character before it, because that step only comes after the pose.
+While nobody can see or touch a character, as after its death or on the way back of a recall ability, its Blueprint leaves its step early (offsets 5156 to 5281 of `FPSCharacter`). So its feet, its waist, how far up it looks and how high it was stay as they were, until it is there again. Its animation goes on with these values.
+
+**The next bot of a rotation with the same model** (`SetCharMesh`, 0x1410705b0, 0x141050cb0, 0x142b9a920, 0x142b98e10). A change of the profile puts the model on again. But the engine does nothing if the mesh is the same one, and nothing if the class of its animations is the same one. So the animation goes on: its states, its sequences and where the
+left hand is. It only hears of the new weapon, whose kind changes within 0.1 s, and whose place it measures 0.1 s later unless it already waits for that. Each model has a mesh of its own. With another one, it begins anew as above.
+
+- Models that are made of shapes (`None`, `Ghost`, `Mummy`, `Witch`, `Stylized Shape`) have no bones. They only hide the last mesh and pause its animation (`HideSkeletalMesh`, `bPauseAnims`). While it is paused, nothing in it goes on (0x142b9c470), and a pose that is made again is the same one, because the arm only gets its target when the animation goes on (0x14268d7c0, 0x142658690). If a later bot has the model of before again, its animation goes on from there.
+- A paused animation still hears of each weapon, and its 0.1 s pass. The place of the weapon comes from the name of the model that the character has now, not from the mesh (`UpdateThirdPersonWeaponModel`, 0x14104bd70). Models that are made of shapes have no `GetWeaponModelOffset`, so the weapon is where the socket is, without a turn and with the scale 1 (0x1413b8930). The hidden mesh keeps the size of its own bot.
+- `MeshHitDetection` has nothing to do with this. If shots hit the shapes of a bot between two others that are hit at their model, the bones of what it shows go on as well (`Member::shown`).
+
+**A timer that only takes a place** (0x141062590, 0x141072110). Each such step of a character that shows a model, other than `None`, also sets a timer of 0.5 s anew, with or without `MeshHitDetection`. When it runs, it notes how high the character was, which nothing reads. But it is among the timers of the character (C-107), where the stopped ones of the steps before stay
+until they are the first ones. This changes which of two other timers with the same time runs first, so the arena sets it too (`Clock::Looks`). The first timer of the heap is taken out as soon as its time has come or it was stopped. So there are never more stopped ones than steps in 0.5 s, 120 at 240 frames a second, and the heap needs no more memory after that.
+
+**A sequence at some second** (0x142a6f660, 0x142a6ffa0, 0x142a300d0). Before the game unpacks a sequence, each bone has the place, the turn and the scale of the mesh. In a sequence that only says what changes, it has the place 0, no turn and the scale 0. Then each bone gets what its track says. A track without
+places, turns or scales gives the place 0, no turn and the scale 0. But if the whole sequence has no list of scales, the scales stay as they were, except that of the first bone, which is 1 (0x142a2f850). All sequences of the characters that only say what changes have such a list.
+
+- **Whose place.** The skeleton says for each bone where its place comes from. With `Animation`, it is that of the track. With `Skeleton`, it stays that of the mesh. `Meso`'s skeleton has the first for all bones, that of `Anime Girl` has the second for all but one. The game knows three other ways, which no file asks for, and AimPort takes them as an error.
+- **Which keys** (0x142a35210). Evenly spread keys go from the start to the end. Others have the number of their frame. Between two keys, places and scales go straight. Turns are added by their weights, on the shorter way, and get their length back.
+- **How keys are packed** (0x142a35210, 0x142a3a230, 0x142a37bf0). A head says the format, which of the three parts are there, and the number of keys. The parts have four bytes each, or two bytes each, or four bytes together as a share between two bounds that come first. The last part of a turn is what the others leave over. The files use only these three, and
+  a list that is packed as a whole in another way is an error. Which version of these functions runs depends on the processor (0x14041fb70, 0x14041fea0, 0x14041fcf0). AimPort rounds as that for AVX2 does. Older processors differ by up to 0.0003 in the last part of a turn when it is close to 0.
+- **Compared** with these functions of the game, which ran in a process of their own (C-027): all 191 sequences at 2,344 moments, 130,354 bones. Places differ by up to 0.00001 cm, scales and turns by up to 0.00001. 41 turns have the opposite sign, which is the same turn.
+
+**Compared: whole poses of sequences** (C-027). The function that adapts a sequence to a skeleton and a mesh (0x142a300d0) ran with the data of `Anime Girl` and `Endo` in a process of its own: 191 sequences at 6 moments each. For all bones that AimPort keeps, places differ by up to 0.000004 cm, and turns and scales by up to 0.0000002.
+
+**Compared: mixing, adding and bending** (C-027). 6,000 made-up cases ran through the functions of the game in a process of their own, and through those here: two poses together (0x1402970a0, 0x140296ff0), a pose that only says what changes (0x142a13ff0), and the arm (0x14263fa90). Places differ by up to
+0.0005 cm, turns by up to 0.00007, and scales by up to 0.0000002. The whole pose of a character was not compared with the running game. All five models with an animation were played through nine cases of 5 s: no bone jumps, arms are at most 1.2 cm longer or shorter than in the mesh, and a pose takes about 0.01 ms and no memory. Changes of state and weapon end in the same pose at 30 to 2,000 frames per second.
+
+**Two poses together** (0x142a17270, 0x1402970a0, 0x140296ff0, 0x142a9eb30). Places, turns and scales are added by their weights. A turn that points away from the sum so far counts with the other sign. Only when more than one pose was mixed do the turns
+get their length back.
+
+**A pose that only says what changes** (0x142a13f20, 0x142a13ff0, 0x140295340). It is added to each bone as that is seen from the bone that it hangs on. All such sequences of the characters are of this kind (`AAT_LocalSpaceBase`). The other kind, seen from the model, is not built.
+
+**Soft changes** (0x142a149f0, 0x142a29220, 0x142a27b50, 0x142a28f00, 0x142a25160). All shapes are built, except the one that takes a curve out of a file. No node of the two classes of animations names a curve.
+
+**Lists** (`BlendListByEnum`, `BlendListByBool`, 0x14268c960, 0x142668020, 0x142a173e0). One pose comes and the others go. The length is shorter if there is still something of the new pose.
+
+**States** (`StateMachine`, 0x142a65530, 0x142a50b40, 0x142a54b90, 0x142a63b10). Several changes can go on at once. Each new one shrinks the older ones. In a frame, the machine takes ways until none is open or a limit is reached. Both
+classes allow 3 in a frame, and the changes of the first frame are over at once (`MaxTransitionsPerFrame`, `bSkipFirstUpdateTransition`).
+
+**Standing, running and jumping.** Both classes of animations have the same four states. The game asks for the ways out in this order, and takes the first one that is open:
+
+| From | To | If |
+|---|---|---|
+| standing | back | it is faster than the bound, and goes more than 90° to a side |
+| | jump | it falls |
+| | ahead | it is faster than the bound |
+| ahead | back | it is faster than the bound, and goes more than 100° to a side |
+| | jump | it falls |
+| | standing | it is slower than the bound |
+| back | standing | it is slower than the bound |
+| | jump | it falls |
+| | ahead | it is faster than the bound, and goes less than 90° to a side |
+| jump | ahead | it does not fall, and is faster than the bound |
+| | back | it does not fall, is faster than the bound, and goes more than 90° to a side |
+| | standing | it does not fall |
+
+"Falls" means that its movement falls (0x142b399f0), which nobody without a way of moving does, such as a dead bot (0x14102a1f0), and that it has no platform of its own (`TargetPlatform`, 0x141075e70). Only the brains of training targets make such platforms (`BPBotBrainStandard`, 0x141231b50), and only the manager of the exercises gives a character one (`BPTrainingExerciseManager` with `BPTrainerSessionService`, 0x14125aef0). Seven levels have that manager: `L_Flick_template01` to `06` and `Tracking_P`. The bots of a scenario are only made in the level `KovaaKSandbox` (0x1411df3c0, 0x1410a75f0), which has none and loads no other level. So no challenge has them. Flying is not falling. A character that lands while it runs back takes the way ahead first, and from there the way back in the same frame.
+
+**Where it goes** (`CalculateDirection`, 0x142a2eda0). The angle between the level velocity and where the character looks, negative to the left. It is 0 if no part of the velocity is more than 0.0001, and 90° if it only moves up or down.
+
+**The waist** (`AnimTick`, 0x141062590, called by the Blueprint of the character in each frame). When a character stops, its feet stay where the body looks. The waist follows the camera, which is always 10° to 30° to the right of the feet: at one of these ends, the feet turn with it.
+ When the character moves, the waist goes back to 0, by 10 times the length of the frame of what is left. All characters do this, also those with a model without an animation, so it goes on when they become a bot with one. Only `None` as a model has none of this. AimPort leaves it out for characters that never get a model with an animation.
+
+**Turning on the spot.** `TurnAxis` is only written by the mouse of a player and by a function for Blueprints (0x14106dd50, called by 0x14113ab20 and 0x141405a90). The Blueprint of the character never calls that function; those of other classes were not looked at. So it should stay 0 for bots, and they never show this. The parts are built: the pace is between 0.5 and 1.5 times the turn, and the share is the turn, at most 1, minus half of the way down. `TurnAxis` is 0.07 for each step that the mouse goes to the right in a frame (`Sensitivity` of `MouseX` in `DefaultInput.ini`, without smoothing), whatever the player has chosen as his sensitivity: that is only in the scale of the controller, which comes later (0x14113bf90). In the browser, a step is what the page gets as `movementX`. Nothing changes the value while the aim assist blocks the mouse or the player is hidden.
+
+**Blend spaces** (0x142aa8640, 0x142a97350, 0x142a96940, 0x142a9ad20, 0x142a936d0, 0x142a147c0, 0x142a939b0). All of the characters have two axes. The four corners around the value count by how near they are, and the same animation in several corners counts once. All sequences move on by the
+same share of their length, and the length is the one that their weights give together. What a file can ask for but none does is left out: smooth inputs, smooth weights, and an axis that changes the pace. No file names a time for these, and a new object of the engine begins with zeros everywhere
+(0x1417d7f80), so nothing is smooth.
+
+**Where the hand goes** (`GunBaseOffset`). When the game tells the Blueprint of its animation about the weapon in the hands (0x141080710, `ReInitWeapon`), that takes its kind at once, waits for 0.1 s and then measures once where the left hand belongs on the right one. If it already waits, it does not begin anew. The weapon hangs on the socket `HoldRight` of the skeleton. A table has its place, turn and scale there for each
+kind of model (`GetWeaponModelOffset`, 0x14104bd70: `DT_WP_Meso` or `DT_WP_Anime`), and the socket `LeftGrip` of its mesh is the place for the hand. All of that has the scale of the model, and `TransformToBoneSpace` takes it away again (0x142bc6e80), so the place depends a bit on how wide and high the
+profile makes the model. Before the 0.1 s are over for the first time, the left hand goes to the right one. `None` has no mesh, so the hand goes to the beginning of the weapon. With `Dual Pistols`, the left hand reaches for nothing.
+
+**When the animation hears of the weapon [read]** (0x141080710). Nothing else changes the kind of the pose, the weapon in the hands or the place of the left hand:
+
+- With each profile, as its weapons and those of its abilities are loaded (0x14107f9b0, 0x141090980, 0x141094550), but for a bot only if the game has made what holds the weapons (+0x5b8).
+- At each new place, also with the same weapon (0x141064600, 0x14107f950, 0x14107f2b0).
+- When sights are up (0x141094140, 0x141084660), and each time that they are let go of if the weapon has some (0x141094550, 0x141089810), such as at a death of the player (0x141065350).
+- When a player changes his weapon. For a bot, 0x141080570 only tells its controller (0x1410300e0). So a bot goes on in the pose of its last weapon until one of the other three comes, while it shoots with the new one already.
+
+**A new bot hears later [read].** Its Blueprint makes what holds the weapons, which loads these at once (offsets 4243 to 4352, 0x141080050), and only then remembers it (4390). So a new bot does not hear of its weapons as they are loaded, but at its first place (0x14107f2b0). That is 0.02 s later, or whenever a place is free. The player hears at once, because
+0x14107f9b0 tells him directly (0x14107f820). A bot of a rotation hears at the start of the run too, because it gets its profile once more after that (0x1410322c0).
+
+An ability that shoots with a weapon of its own loads that as its life begins (0x141040b40, 0x141096790). That comes after 4390 (3881), and again with each profile. It does not ask whether the bot has a weapon in its hands. So a bot with such an ability hears at the start and with each profile, and then of the weapon in its hands. If that never had a profile,
+its model has an empty name (0x140d26ab0, +0x380), which counts as `Pistol`.
+
+**A bot without a weapon hears of none [read]** (0x14107f2b0, 0x14107f9b0, +0x2a8 of what holds the weapons). At a new place, the game only tells it if one of its weapons is loaded, and with a profile only if one of them or of its abilities is. So for a bot that has neither:
+
+- One that never had a weapon keeps the hand that its animation measured 0.1 s after it was made. Its `Pistol` is the one of the Blueprint: the mesh `Weapons/Pistol/Pistol` with a `LeftGrip` of its own, right at the socket, because only the event `UpdateThirdPersonWeaponModel` asks the table. (The Blueprint turns it by 0.000034°, which numbers of 32 bits do not show.)
+- In a rotation, it keeps the pose, the weapon and the hand of the last bot. With another mesh, its new animation asks for the kind by itself (`InvalidateWeaponType`). It gets that of the weapon that the last bot held, because a place without a weapon keeps its last profile (0x14107fef0, 0x141088210). The weapon stays where the last bot had it.
+- If the next bot has weapons, but none at the place of the one that the last bot held, the animation hears of the old one with the profile. It measures the hand with that while the bot is dead, and with the new one 0.1 s after its next place.
+
+**The first pose has no weapon [read].** The Blueprint only makes what holds the weapons after the profile (offset 4176 after 6819). So the first pose of a new character is that without a weapon, and the change to its own one takes the usual 0.1 s from when it hears of that. If a new bot waits for more than 0.1 s for its first place, its animation measures the hand with the `Pistol` of the Blueprint first. The arena does all of that since 2026-12-28 (`Being::hears`, `Being::hears_load`, `Being::arm_up`, `Skin::first`).
+
+**The hand at the gun** (`TwoBoneIK`, 0x142658690, 0x1426668f0, 0x142645b10, 0x14263f400, 0x14263fb80, 0x14267eb30). The left arm bends so that its hand reaches a place on the right hand, after everything else. The elbow points to the place of the model, and the hand keeps its
+turn. If the place is too far away, the arm is straight. All other bones that hang on the arm keep their places on it. Both classes have the same settings: the arm cannot become longer, it can twist, and its hand does not turn with the other one. What the node could do with other
+settings is not built.
+
+**The pose in the air** (`JumpPoseAlpha`, 0x141062590). In each frame, the game draws a line from the place of the model to a point 500 cm from the middle of the character. This point is between the axis up and the way that the character goes, or the way that it comes from if it rises.
+The line only looks for the first type of objects (`GetObjTypeForTrace` gives 0). That is `WorldStatic`, because the list of types has all channels in their order except the two for looks (0x142b201b0, 0x142b17ae0). Props that stop something have this type (0x1409d4820), and so do cut blocks (0x142b54110). Whole blocks have `WorldDynamic` (0x142ba2cc0), and clips have types of their own, so the line passes both. How things answer to a channel does not matter for a type. There is 1 of the pose minus the distance to the hit in centimetres divided by 300, and at least a half. If the line meets nothing, the hit has the middle of the world as its place (0x142b0afd0), and the game takes the
+distance to that.
+
+**Sequences that keep in step.** No node of the two classes names a group and no sequence has marks, so there is nothing to build.
+
+**The double jump shows nothing in scenarios.** The game would play `S_Meso_GenjiJump_AM` over the pose of `Meso` with the weapon `ow-throwingstars` (0x14106c810, 0x141065900). But both places ask first whether the level is `KovaaKSandbox` (0x1410a75f0), and play it only elsewhere.
+The dash with `ow-lawbringer` does the same (0x14103f120, 0x14103e930). Scenarios start in `KovaaKSandbox` (0x1411e96e0, 0x1411ee540, 0x1411f0b40, 0x1411f08d0). The other places that play montages are for the models that the weapons have themselves (0x14105b780, 0x14105b570). So the slot passes its pose on as it
+is (0x142a617a0), and AimPort has no montages.
+
+**Open.**
+
+- Which levels use the component that makes platforms.
+- Bones with a scale below 0, for which the game has a way of its own. No model of the game has one.
+
+## C-112: The player of KovaaKs: keys, view, camera, sights, recoil and help
+
+**[Read in 3.9.16]**, all of it, unless a sentence says otherwise. What bots have of this too is named. The code is in `core/simulation/src/arena/{shots,help,jolts,tale,show}.rs`, `zones/figure/{hands,rig}.rs`, `arms.json` and `help.json`. The page only sends keys and turns,
+and shows what the simulation returns.
+
+### Keys and mouse
+
+- **Order within a frame** (0x14309ead0, 0x14307bf50, 0x1411375f0, 0x14113ab20, 0x142edf750). First come the keys in the order in which they were pressed, then the movement of the mouse, then the view turns. The page sends each press and each release in that order
+  (`Turn.strokes`), with the time and the place of the mouse then, and the frame in which they were does them one after the other. Each frame also gets its part of the way of the mouse and of its steps
+  (`core/simulation/src/course.rs`), which the way back of the recoil and the poses look at. So a shot goes where the mouse is at the end of the frame of the click, at most 1/240 s later, and not where it is at the next picture of the page. The keys for walking, jumping, crouching,
+  the sights and the abilities begin and end in their frame too. If the page only names what is held and where the player looks, all of that counts from the first frame of a turn on. A key for shooting only marks the trigger (0x1410952d0, 0x1410954d0), and the weapon shoots later in the frame.
+  So the order matters for few keys that change in the same frame. A press and a release after it give no shot, and a release and a press after it give one. A shot ends reloading step by step, a sprint or a dash only if its key comes after theirs. After the key of
+  an ability that keeps from shooting, or of another weapon, the trigger of the weapon in the hand is not pulled any more. Keys that the page only names as held change in an order of AimPort: abilities, weapon, reloading, sights, help, shooting.
+- **Shooting** (0x141139150, 0x141139220). The key pulls the trigger, and it brings a dead player back (0x141070a60). Letting go of it always counts, also while a recording or a sprint keeps him from shooting (0x141080310). When that ends, a held key pulls the trigger
+  again, and one that is not held any more lets go (0x141071030, 0x14107e8d0, 0x14106dfc0). 0x141139470 is something else: it looks at the key after a menu.
+- **Others** (0x14107fe10, 0x14107e880, 0x1410809a0, 0x141080a30, 0x141053b10, 0x141053ff0). Reloading, weapons, sights and abilities only notice that a key is pressed or let go. A recording that shoots keeps weapons and reloading from the player (0x14106e8c0).
+- **While nobody can see him**, as after a death, the key for shooting only lets him come back, and letting go of it is not noticed. Neither are weapons, abilities and sights (`Hotbar` of the Blueprint `NewCharacterPlayerController`). Reloading and the help work.
+- **The mouse** (0x142e751f0, 0x142e752b0, 0x142ec1960, 0x142ec23c0, 0x142ebd620). Up and down, the view ends at 89.9°. Neither a recording nor an ability nor a stun stops the mouse by itself. Only the target of the aim assist does, with `AABlocksMouse`, a stun or an ability that keeps from turning (0x14106dbd0, 0x14106dd50).
+  A recording writes the view anew in each frame.
+
+### The camera
+
+- **When it turns** (0x142edd080, 0x142edf750, 0x141139a20, 0x142edeed0, 0x142af8400, 0x142d51b00). The camera in the eyes takes the view twice in a frame: right after the mouse has turned the view and the body in the frame of the controller, and once more after all timers. So shots, melee and dashes (0x14108e170) have the whole
+  turn of the mouse of this frame, to the side and up. What turns the view later only counts for the camera at the end of the frame: the aim assist, which comes after the first time (0x141139bb0), and teleporters (0x1410752b0). Recoil, hits and landings wait until the mouse turns the view again. If the trigger bot shoots a charged
+  weapon, the first step of its `PSR...` recoil never turns the view, because the frame of the controller ends by forgetting all that (0x142edd080). The shots go beside the view by it all the same.
+- **A new life and a teleporter** (0x141064600, 0x142b9b5b0, 0x1410752b0, 0x142a0c050). Both turn the whole body, up and to its side too, and tell the controller to look there (0x142bf0fc0, 0x142ed8cf0). Nothing turns the cameras, neither these functions nor the Blueprint
+  after them (`K2_FinishRespawn`). They hang on the body and keep their turn against it (0x142b9b950, 0x142b9b8d0). So a bot that looked 20° up as it died looks 20° higher than its spawn point until it aims, follows a waypoint or plays a recording. A player only does so until his
+  camera takes his view again. A teleporter without room for him only turns his view. The body of a player keeps the lean of the last place, because its controller only turns it to the side (0x142e79440, +0x228).
+- **A leaning body** (`core/simulation/src/zones/lean.rs`). A place that looks up or down, or to its side, leans the body of a character like that. A bot stands upright again as soon as it aims (0x141026d40, 0x14103a900), turns to a waypoint (0x141028d70) or plays a recording that turns
+  it (0x141047da0, 0x141048c90). A player only does so by such a recording or by another place. Until then:
+  - **Moving.** The capsule is swept as it leans, on the ground, up steps, along walls, in a fall and in flight (0x141043640, 0x142b4b790, 0x142b79190, 0x141044200, 0x142b3e4b0). It looks for floors as if it stood upright, with the same height (0x142b372b0 with the turn at 0x144d56240).
+    A teleporter looks for room with the turn of its target (0x142a0c050), while a new life looks for it with a ball or a pillar that is upright (0x142d36520).
+  - **Keys.** They lead along the axes of the body (0x14106ce50), and what leads up or down gets lost on the ground and in a fall (0x142b34b30). So somebody who leans 60° and goes ahead gets only half of his acceleration and of his highest speed (0x141045dc0, 0x1410423e0, 0x141041340). The highest speed stays whole as long as no more than 0.0001 of the way gets lost, and is 0 if no more than that is left. `ForwardSpeedBias` makes the key ahead longer if it is above 1, and the key to the side if it is
+    below 1 (0x14106db20, 0x14106dc80), before anything gets lost, and only what is left then is cut to a length of 1. So with a bias of 0.6, a key to the side alone still gives the whole speed to somebody who leans to that side by up to 53°. A jump in the air turns to
+    the same axes (0x14106e900), and so does what a bot notices of walls (0x1410333f0). Who flies along his view follows the axes of his camera, with its tilt.
+  - **Shots** begin and lead as the camera in use is turned, with its tilt, and the arm of the camera behind the body only asks where that begins (0x14108dc20, 0x14108d5a0, 0x14108e170, 0x14108cee0, 0x141093290, 0x142c992d0).
+  - **What hangs on the body** leans around its middle: the shapes for shots, projectiles and zones, the model, the eyes with their camera and the arm of the camera behind it, the balls of abilities, and what others move against. How high the top of a body is for a bot that looks at it does not change (0x142afa770).
+  - **Aiming.** The body of a bot stands upright before it turns its camera, and that hangs on the body. So the first aim begins as far up as the camera is turned against the body (0x14103a900, and +0x128 of the camera in 0x141039f50 and 0x141028aa0), not as far as it looks in the map.
+    With a camera behind the body these are two angles: a move of the hand and a sniper begin with the one against the arm that holds the camera (+0x128), but how far the view then goes up is reckoned from where the camera looks in the map after the body has turned (+0x1c0 in 0x14103a900). A turn to a waypoint begins with the latter too (0x141028d70).
+    Only the choice between a flick and tracking, the trigger of the style `Original` and the keys to a waypoint go by where the camera looks before that (0x141028860, 0x141037270, 0x141039c40, 0x1410393e0).
+  - **Recordings** begin from the turn of the body around the vertical axis alone (0x141048c90, 0x1415566d0). That is where it looks, unless it leans up and to its side at once.
+- **Behind the character** (`ThirdPersonCamera`, 0x141071380, 0x142c992d0, 0x142c80ee0, 0x142c6f3f0). An arm with the length `TPSArmLength` and the ends `TPSOffset.Y` and `.Z` holds a second camera. The arm begins at the eyes and turns with the body. A ball of 12 cm moves along it and stops at walls, at `WeaponClip` and
+  at the shapes and models of others, also of the own team. It ignores capsules, `Clip`, walls only for the player, the shapes only for projectiles, and everybody who is hidden or dead. `ForceFirstPersonInADS` goes back to the eyes while the sights are up.
+- **The arm of a bot is level** and one frame behind its body, because the controller of a bot only looks where its body does (0x1433648e0, 0x143362a40). What turns the bot up only turns the camera at its end (0x14103a900, 0x141026d40, 0x141028d70, recordings).
+- **Rays from there** (0x14108dc20, 0x14108cee0). They end `MaxHitscanRange` ahead of the camera in use. They begin at it if nothing is between the eyes and the point 10,000 cm ahead of it, and otherwise at the eyes.
+- **Projectiles from there** (0x14108d5a0). They begin at the eyes and fly to what the camera sees within 1,000,000 cm.
+- **Lines of sight of bots** (0x14102aa00, 0x141039790) begin at the camera in use and end at the eyes of the other one. The search and the turn of the aim assist and the lead begin at the camera in use as well.
+
+### Sights
+
+- **Moving** (0x141083fe0, 0x14108be50, 0x1410910f0, 0x14108c080, 0x14107eb30, 0x141089810). They begin after `ADSStartDelay`, and take `ADSZoomInDuration` and `ADSZoomOutDuration`. An old file with `ADSZoomDelay` has that for both. The speed of the character goes along up to `ADSMoveFactor`. What is different with sights, such as the spread and the
+  weapon of `ADSShoot`, only changes at the end of their way up, and at the start of their way down. All that they do to the view and the speed belongs to the character (+0x980, +0xdb0). So after a change of the weapon, the sights of the last one still go down before the player's eyes. `ShootingBlocksADS`, `ADSBlocksShooting` and `ADSResetsCharge` do what they say. A dead player lowers them.
+- **Bots** only look through sights in recordings, and have no arms before their eyes (`PrepWeaponViewModel` of the Blueprint `FPSCharacter`). Without these, sights with an `ADSZoomOutDuration` of 0 do not stop on their way up, but still arrive there, and others go down as fast as they came up (0x141089810).
+- **`ZoomBlockedInAir` blocks on the ground** at one of the two places that ask for it (0x14107eb30). AimPort does the same.
+- **How large** (0x141094650, 0x14112f050). The field of view goes from the one of the player to `ADSFOVOverride`, or stays as it is if that is 0. With r = tan(sights / 2) / tan(without / 2) and the part s of the way, everything is (r − 1) · s + 1 times as wide. The mouse turns by the same factor. The camera moves by `ADSCameraOffsetX`, `Y`
+  and `Z` along the same way.
+
+### Recoil, hits and landings
+
+- **`...RecoilUp` and `...RecoilHoriz`** (0x141097810, 0x141098100). Each shot draws how far the view goes up and to the side, times `FirstShotRecoilMult`, the charge or `BaseChargeRecoilFactor`, `RecoilCrouchScale` and `RecoilADSScale`. It gets there in `TimeToRecoilPeak`. With `RecoilAutoReset`, it goes back in `TimeToRecoilReset`. With `RecoilNegatable`,
+  it does not go back down if the player has turned up or down by more than the recoil himself since the last shot (0x141092540). His mouse counts before anything shoots in a frame, so a shot of the trigger bot forgets that of its own frame too. A shot while the sights go down has no `RecoilADSScale` and `PSRADSScale` any more, though it still has the settings of the sights (0x141094550).
+- **`PSR...`** (0x141084510, 0x14108a8d0, 0x14108aa20, 0x14108ab80, 0x14108e780, 0x141093e80). The shots follow the list of the weapon, and after its end again from `PSRLoopStartIndex`. The curve for the way to `PSRTimeToPeak` is that of the game. At `PSRCapUp`, `PSRCapRight` or `PSRCapLeft`, the rest of a shot is lost, and the recoil of the next 0.1 s grows from a quarter to all of it. As soon as a shot is
+  worked off, the shots go back by `PSRResetDegreesPerSec`, and with `PSRAutoReset` the view goes along. A new burst begins further back in the list, by how much of the recoil is gone. That is compared with the recoil in the frame after the trigger was let go of. A semi-automatic weapon lets go of it by its shots, which does not count for that, so it only notes this once, after its first shot (0x141081ba0, 0x1410954d0). The view only does the part `PSRViewRecoilTracking` of all this, and the shots go beside the view by the rest (0x14108d3c0).
+- **Hits** (`AimPunch...`, 0x141070350, 0x14106b720, 0x14108c400). A hit turns the view up and back again. With `AimPunchCosmeticOnly`, the shots still go where the player looked. An `AimPunchCooldown` of 0 or less lets it happen once and never again.
+  The view stays where it is while he is stunned or a recording turns him and also sets his places (0x1410741c0, 0x141048070). A recording that only presses his keys does not stop that. Both this and the sway of a landing go by his own time, which a scenario can change with that of its bots (0x142a0c4e0, 0x142b19340).
+- **Landings** (`ViewBob...`, 0x14106fd70, 0x14108e530, 0x1430424c0, 0x143051a80). The view and the eyes sway from the frame on in which his body hits something and stands, but did not as its keys last did something, or the other way round. So a landing does it, and also a jump beside a wall that he touches in the first frame. Who died on the ground
+  and lands in the first frame of the next life does not sway, because the game does not look at that while nobody can see him. Without `ViewBobAffectsShots`, his shots do not follow.
+  Both the hits and the landings only turn the shots of a character that a player leads (0x14108c400 and 0x14108e530 ask for his controller). A bot sways after a landing too, but its shots go where it looks.
+
+### Help
+
+- **When** (0x141139a20, 0x1411dedc0). Also while the player is dead, but not at all with `BlockCheats` in a challenge. That is what a file without this setting has, so most scenarios have no help, whatever their weapons say.
+- **Aim assist** (0x141132d50, 0x141139bb0, 0x141135700, 0x141135c20). It takes somebody of another team in `AAFOV` degrees whom somebody can see, the one who is least aside, or the nearest one with `AAPreferClosestPlayer`. With `AANeedsLOS`, nothing may be between them, on a line that begins at the target. It does nothing within `AADeadZone` around the place at which it aims. In each frame, it turns the part `AAAlpha` of the way, up to `AAMaxSpeed`. So it depends on the frame rate. `AAMode` says
+  whether it helps always, while the trigger is pulled, or while a key is held. `AAOffTimer` and `AABackOnTimer` give it breaks (0x1411330e0, 0x141134de0, 0x141135100, 0x14107f440, 0x14107f1a0). Two presses within `AABackOnTimer` begin it twice. That timer is among those of the player and goes by his own time, while the others are among those that all share.
+  With `DisableLockOnKill`, a kill of the player ends it until it begins anew (the function `GotKillCredit` of the Blueprint `FPSCharacter`, 1303 to 1571).
+- **Trigger bot** (0x14113a720, 0x14113a330, 0x1411372d0, 0x141132b00). It pulls the trigger when a ray would hit the target, or for a projectile when the target is in `TriggerBotFOV` and in sight.
+- **Lead** (0x141075b90, 0x141069c50, 0x141065a60). For weapons with projectiles, both aim at where the target will be. That is reckoned after everybody has moved, so they use the one of the last frame. It begins next to the camera in the eyes, turned like the view, and of the player's own speed it takes the part that leads ahead of that camera, which is level with a camera behind him. While nobody can see a character, or a recording with `OverrideMovement` puts it to its places, its place stays as it was (0x141045bf0). `BlockProjectilePredictors` turns the lead off.
+- **`HeadLock`** follows the plain settings of the weapon in the hands of the player, also for bots with simple aim (0x141069740).
+
+### What the app shows
+
+- **Accuracy** (0x14113ba30). The game shows the hits and shots of the weapon in the hand (+0x288 and +0x290). Each bullet is a shot, unless it is spared after a kill. A ray that hits counts for each victim, and an explosion once, however many it reaches. Only bots of other teams without `DisableScoring` count (0x141088cb0, 0x14108aca0, 0x141078350). Each weapon counts for itself, a death changes nothing, and the counts only begin anew with a run (0x141070480, 0x14107fe70, 0x141093b90). Its other screens add up all weapons, and the app shows what these do.
+- **During a run** (the widgets `SessionStatistics`, `ChallengeWidgets`, `ScoreProgressBar` and `MoveScoreDisplayWidget`, 0x140d363c0, 0x140d364d0, 0x140d365b0, 0x1412a10f0) the game reckons the score in each frame, but never shows it as a number. It shows the **score in a minute** ("SPM"), which is the score times 60, divided by the seconds
+  since the start, without decimals and with a half to the even number. A bar compares the score with the best one of the player, and only without points for the time left. Points for the distance and for strafes have up to three decimals and stay hidden while they are 0.
+  - **Accuracy** is hits/shots and, in brackets, the percentage with one decimal, at most 100. The damage is the same with one decimal at most. Before the first shot, the hit and the damage have "--" and no percentage, and so has everything that needs them.
+  - These numbers change every 0.33 s (`UISampleRate`, 0x1414219c0). The clock and the kills change in each frame.
+  - **The clock** shows the minutes and seconds that are left, and from 10 s on the seconds with hundredths. All of that is rounded down. At 0 it shows "--:--".
+- **At the end** (`ChallengeEndScore`, 0x141293e20) the score has two decimals and commas, with a half to the even number, or "--" without one. Next to it are hits / shots, damage / possible damage with one decimal at most, and the accuracy and the part of the damage in percent with two decimals at most. The time left is only there with more than 0.1 s.
+- **What the app shows of this.** During a run the clock, the kills, the accuracy and the score in a minute, and at the end the accuracy, the damage and the score like that. It leaves out the bar, because it does not know the best score, and the damage, the kills in a second and the points for moving during a run. Its time is that of the whole run, and its
+  runs also have a result if somebody ends them early, which the game does not show.
+- **The end of a run** comes from the simulation (`Moment.ends`). So more time for kills, `EndChallengeAfterDamage` and the last life count on the page as well.
+- **Limits of the view** (0x14112f680, 0x1411de8d0). `LockFOVRange` limits how wide the screen shows, only in a challenge and only without sights.
+
+### What is up to the player
+
+The game takes these from his settings and not from the scenario. AimPort plays with what `DefaultUserSettings.json` of the game has.
+
+| Setting | Usual value | What it does |
+|---|---|---|
+| field of view | 103, on a 16:9 screen from left to right | what the page sends takes its place (0x14134f6c0, 0x14134ace0, 0x14112ee80) |
+| `AutoScaleZoomSens` of a weapon | yes, which 0x1411310b0 sets for each weapon without settings of its own | the mouse is slower with sights (0x141094650) |
+| settings of his own for a weapon | none | sights with another field of view (0x1411310b0, 0x141136610) |
+| `ZoomSensMultiplier` of a weapon (+0x548 of it, 0x141178720) | 0.5 (0x140d2cc90, 0x143baf338) | while he holds the key for sights with a weapon that has none, the mouse turns him by this part, and by all of it again as soon as he lets go (0x14108a440, 0x141089810). For weapons with sights it only counts without `AutoScaleZoomSens` |
+| `ToggleADS` | no | sights stay until the next press, or until a jump with `ZoomBlockedInAir` (0x141064000). Without it, a jump does nothing to them |
+| "ToggleFire" | no key | shooting stays until the next press (+0x588, 0x141138c40, 0x1411384d0) |
+| `DisableManualRecoilNegation` | no | recoil goes back, whatever the player does (+0x6a0) |
+| `SubtickMouseInput` | not in that file | shots between two frames (0x1411394e0, 0x14113b4e0) |
+
+**Two marks that no scenario sets.** The aim assist asks for +0x25f of the game (0x1410a74b0). Only 0x1413a1080 writes it: 0x141326610 when the game loads its experiments, and 0x14101db10 and 0x14120e120 for the sandbox. The lead asks for +0x312 of the scenario, which says that the run counts. It is set from the end of the countdown to the end of the run
+(0x1411e9170, 0x1411eb6a0, 0x1411ec590), so it is always set in a run.
+
+**Limits.**
+
+- When the sway of a landing runs among the other steps of a frame depends on free places in a list of the engine. AimPort does it last.
+- The game has three play types (`EScenarioPlayType`, 0x143cf65b0, at +0x311): a challenge is 0, free play 1 and a benchmark 2. 0x1411dedc0 says yes for all but free play. AimPort always plays as in a challenge.
+- `BlockProjectilePredictors` and `BlockCheats` count as in a challenge, also when somebody only tries a scenario in the app.
+- The page does not show the body of the player with a camera behind it.
+- `LockFOVRange` is exact on a 16:9 screen only.
+- Nobody has compared any of this with the running game.
+
+## C-113: The prepared bodies of brushes and props
+
+The engine prepares the bodies of a mesh before the game is published, and the library of shapes only loads the result. Some of that cannot be computed again from the corners: which sides of a body come first, which three count at a corner, and in which order
+triangles are asked for. AimPort reads it from the game that is installed on the same computer, as it does with the models of characters (C-110, docs/app.md). Nothing of it is in AimPort. Conversions never use it, so their results do not depend on what is installed.
+
+**Where it is [read in 3.9.16].** `constants/archive.json` names three tables, and everything else follows from what the files name:
+
+| From | What |
+|---|---|
+| `KovaaKMapCreatorBrushMeshTable`, `KovaakMapCreatorPropTable`, `AnimeMapCreatorPropTable` | for the name of each brush or prop, the file of its mesh (`StaticMesh`) |
+| the `BodySetup` of the mesh | its boxes (`BoxElems`), how many convex bodies it has (`ConvexElems`), and `CollisionTraceFlag` |
+| the pack `PhysXPC` behind its settings (0x142ebe120) | the convex bodies, each one also mirrored, and one list of triangles |
+
+All 41 brushes and 207 props have boxes, convex bodies and triangles, and nothing else. The transform of a convex body is already in its prepared corners.
+
+**What the library loads** (`PhysX3Common_x64.dll`):
+
+- A convex body (0x18009d810, 0x18009ddd0): its corners, its sides with their corners, the three sides that count at each corner, and half of the lengths of the box within it. Those with many corners also have a list for finding the farthest corner faster (0x18009c910), which changes no result.
+- Triangles (0x1800192a0): their corners, which of their edges stick out, and how much larger they are for a line. That is 2⁻²² of the largest number among the corners of the mesh (0x18000dea0 in `PhysX3Cooking_x64.dll`), as in all 244 meshes that were compared.
+- The tree of the triangles (0x18010ccc0). It has pages of four places, of which each leads to another page or to up to 16 triangles. Along a way, the library takes the last place of a page first (0x18010e760, 0x18010e390). For something that stays where it is, it takes the triangles of a page at once, from the first place on, and then the
+  pages behind it, the last one first (0x18010d830, 0x18010da10).
+
+**How the engine places them** (0x142ea2320). It adds boxes first, then convex bodies, and then the triangles. With `CTF_UseComplexAsSimple`, everything meets the triangles and the rest is left out.
+
+- A box keeps its turn, also if the scale mirrors its mesh, and its lengths are multiplied with the scale along its own axes. Only the place of its middle gets the sign of the scale. Half of each length is at least 0.0001 cm (0x142e93180, 0x142e9a1f0, 0x142e731e0).
+- If the scale mirrors a mesh, the engine takes the mirrored convex body and turns it by half a turn where that is needed (0x142e9a410). So the order of its sides is another one.
+- Triangles are stretched with the signs of the scale, and mirrored ones change two of their corners (0x142e9a000).
+- For a ball whose middle is inside of a convex body, the library forgets the scale and compares the sides of the mesh as they were (0x180027060). If the middle is farther beyond one of these than its radius, the ball is 0 cm deep.
+- Which edges stick out and how much larger triangles are for a line is known from the mesh before it is stretched.
+
+**AimPort.** `platform/archive/src/meshes.rs` and `shapes.rs` read this, `kovaaks::prepared` hands it over, and `Obstacles::with_meshes` builds the bodies. With it, the simulation follows the game in what depends on these files: the bodies of all props, corners with more than three sides, equally short ways out, how a side with four corners is divided,
+the order of the triangles, and the limits of 64 triangles (0x142b1a550) and 64 places (0x18007e620, 0x180092cb0) at once.
+
+**Without it** (in the browser, without an installed game, or if a file has something in it that AimPort does not know), the bodies are those that AimPort builds. `Scene::unplayed` says that what props stop is only close then, and why.
+
+**Checked** with a second reader: 243 of the 248 meshes are equal in all sides, corners, marks and trees. The other 5 were not compared. 6,960 ways of a capsule and as many lines past meshes with triangles, in 3 sizes and turns, end as they do at the bodies that AimPort builds from the same triangles. Only 11 ways differ, at most by 0.5 cm outside of the mesh, where two triangles are nearly equally near.
+
+**Limit.** What the simulation has with the files is not compared with the running game.
+
+## C-114: The bodies of models that are made of the shapes
+
+`None`, `Stylized Shape`, `Ghost`, `Mummy` and `Witch` are no models with bones. They put meshes of their own on the shapes of `MainBB`, and shots hit the bodies of these meshes. `None` is the usual model, which 5,037 of the 5,215 characters in the installed scenarios have **[read in 3.9.16 and its files]**.
+
+A character with bones and without `MeshHitDetection` wears the meshes of `None` on these shapes too, although nobody sees them.
+
+**When a character gets them** (0x1410717e0, 0x141402070, `SetCharMesh` of `FPSCharacter`, `DefaultStaticCharacterModelBP`). Each time that it gets a profile, also if that is the same one again, in this order:
+
+1. The collision of all shapes goes off, and comes back for those that count (0x141071190). Each of these gets a new body in the physics by that, with the size that the shape has then (0x142b23f20, 0x142b6fcc0). With `MeshHitDetection`, none comes back, and shots hit the hidden mesh with bones that the character still has (C-110).
+2. `ResetAllBBComponents` gives each shape of `MainBB` the mesh of `None` (`DefaultCharacterModel` at +0xdf0), and puts it into the middle of the character without a turn and with the scale 1 (0x141070510, 0x141050fa0, 0x142b97cc0).
+3. Only a model that is made of the shapes goes on with its own ones: `ApplyMeshes` gives each shape its mesh. The body of a box gets `CubeHeadMesh` and its head `CubeBodyMesh`, which looks like a mistake of the game. It only matters for `Stylized Shape`. `ApplyTransforms` then turns each shape as the file of the model says (`CylinderHeadOffset` and so on).
+4. The shapes get the sizes and places of the profile (0x141073510). The turn stays. A body that is lower than it is wide gets none, so it keeps the scale 1 in the middle.
+
+Crouching and growing only do step 4 again, and the pieces then hang on the capsule as before: they turn with the character to the side, and lean with it if it leans. The shapes that only projectiles hit (`ProjBB`) keep the meshes that they have in `FPSCharacter`, whatever the model is: real balls, boxes, and a cylinder with eight sides.
+
+**When a body follows its shape** (0x142e8a520, 0x142bc4a10). A shape that gets another mesh gets a new body with the scale of that moment. With the same mesh, nothing happens. After that, a body keeps its last scale until the new one differs by more than 0.0001 on an axis. That is the scale of the mesh, so the factors of `Stylized Shape` count in it. AimPort compares
+the bodies of the meshes, not their files.
+
+**The head of a box is a box** with three equal sides, as wide as the head is written, for `MainBB` and `ProjBB` (`CubeHead` and `PCubeHead` with `/Engine/BasicShapes/Cube`, 0x141061940). Until 28 December 2026, AimPort had a ball there.
+
+**What the bodies are [read in the files].** All of them are simple bodies, which is what shots, projectiles, explosions, balls of abilities, zones and objects of a map ask for (C-113). Where the aim assist aims was not read again for this.
+
+| Model | Ball, head | Ends of a cylinder | Body of a cylinder | Box |
+|---|---|---|---|---|
+| `None` | convex, 129 corners and 254 sides | convex half balls, 134 and 130 corners | 8 sides | box |
+| `Ghost`, `Mummy`, `Witch` | the same number, but another body | the same | the same | box |
+| `Stylized Shape` | convex with 18 sides, one more for the head | the ball | 8 sides | convex with 18 sides |
+
+The sides of the ball of `None` are 48.4 to 49.6 cm away from its middle if it is 50 cm wide to a side, 48.9 cm on average. So a line that passes a ball close to its edge meets nothing there: of the lines that meet a real ball, 2.3% miss. A body with 18 sides is wider than a ball: up to 23% at its corners.
+
+**`Stylized Shape`** has meshes that are larger than the usual ones, and the program makes them smaller for that name: 0.5236 times for balls, heads and the width of a cylinder, 0.3922 times for its height (0x141060dd0, 0x141060350). Boxes stay as they are (0x141061940). The head of a ball gets the scale of the body then, not its own (0x141060671), so it is
+as large as the body.
+
+**How AimPort does it.** `platform/archive` reads the bodies out of the installed game, as in C-110. `core/simulation/src/arena/bodies/meshes.rs` puts them on the pieces of the character. Before anything else, a ball around all of the body tells whether it can be hit at all.
+Without the installed game, the shapes are as they were: balls, a box, and a cylinder with eight sides and real balls at its ends. `Scene::unplayed` says so for the four models that look different. For `None` it does not, because nearly every scenario has it.
+
+**Can the bodies be computed?** The bodies with 18 sides and the cylinder with 8 follow a rule of the engine: the nearest sides in fixed directions, 0.1 cm outside of the visible mesh. With that rule, all of their corners are within 0.05 cm of those in the files. The balls and half balls do not. Their corners are neither those of the visible
+mesh, nor on rings, nor on a grid. They look like the result of the engine's search for convex bodies, whose settings are not in the files.
+
+**What a shot asks the library of shapes** (`PhysX3Common_x64.dll` of 3.9.16). These rules hold for all parts of a character, also for real balls and for the capsules of a model (C-110):
+
+- **Blocks follow the same rules for lines** as the shapes below (`Ray`, `Body::cut`): a box as a box, and each other full body by its sides. The library moves the line to the mesh of a convex body before anything stretches that, so a side counts as one along the line by the speed there (0x18002f7d0). AimPort compares that speed too, for pillars, models and all blocks whose meshes it has read from the installed game. Shapes that it builds itself count as not stretched. The line that looks for a floor meets the capsules of others by the same exact rule as shots (0x18002f150).
+- **A shot without a radius** is a line, and has an exact place for each shape: a ball (0x18002efb0, 0x1800c3e30), something with round ends (0x18002f150, 0x1800c35b0), a box (0x18002e980, 0x1800c2e30) and a convex body (0x18002f7d0). It comes into a convex body at the last side that it reaches, and has to be there before it leaves through another
+  one. A side along which it goes only counts if it begins outside of that. A line that begins in a body meets it at once, against its own direction. It has to meet a convex body 0.00001 cm before its end, and can come into a box so much beside its side.
+- **A shot with a radius** goes towards the body until both touch (0x18003b350, 0x18004beb0, 0x180045720), with nothing added to its radius. Against something round, it is a line at something thicker (0x18003acd0, 0x18003b170).
+- **A ball that begins in a body** leaves it as if the edges of that were round (0x18004e910, 0x18003ffc0): by 0.15 of the shortest half side of a box, and by 0.1 of the shortest half side of the box within a convex body. The way leads away from the nearest place of what is left without these edges. If the middle of the ball is in that, it leads out of the nearest
+  side. The files have the box within a body. The cylinder with 8 sides that AimPort uses without them has sharp edges.
+- **Which way out of a convex body the library finds** (0x18003ffc0, 0x1800a5d20, 0x1800a7080). It is nearly the shortest one, but not always. The library first looks for the place between up to four corners that is nearest to the ball, and stops as soon as the way can only get 0.0225% shorter. If the ball is in there, it takes the triangles between these
+  corners and replaces the nearest one by others that reach to the next corner. It stops at a triangle that the body reaches beyond by at most a tenth of the radius of the ball, or of 0.05 of the shortest half side of the box within the body if that is less. It also stops if no other triangle can be nearer, after 64 corners, or if more than 64 triangles would be needed at once, and then takes
+  the triangle that it has looked at last, even if that is within the body. AimPort does the same steps with the same numbers of 32 bits (`arena/bodies/depths.rs`). Not the same: if the files have a table of neighbours for a body, the game finds its farthest corner by going from neighbour to neighbour (0x180028610), and AimPort asks all of them. The result is the same unless two are equally far.
+
+Until 28 December 2026, AimPort looked for the place of a line step by step as well. At the end, the gap was so small that its direction was only rounding, and then the line counted as a miss. So 40% of the lines that meet a box and 10% of those that meet a cylinder were lost. Balls and capsules were right.
+
+**Compared** with these functions of the library itself, which ran in a process of our own. 39,989 random lines at the four kinds of shapes: the library and AimPort always agree on whether a line meets the shape, on the place within 0.001 cm, and on the side within 0.001. 39,982 balls with a radius of 0.5 to 40 cm: one passes the edge of a box here and meets it
+there. The places differ by up to 0.02 cm, and that only for something that hardly touches a ball after 4 m, where the numbers of the library with 32 bits end. Of 4,693 balls that begin in a shape, the way out differs by at most 0.00002 cm. Before AimPort did the same steps as the library, 11 of these ways differed by up to 0.33 cm. The convex body was the ball of `None` there. With the balls of `Stylized Shape` (1,510 ways) and `Ghost` (1,123 ways), the way out differs by at most 0.00003 cm and its direction by at most 0.0001. The library had no table of neighbours in these comparisons. No scenario was played with it, and nothing is compared with the running game.
+
+**Open.**
+
+- A player can choose in the settings of the game which model he sees for each shape (0x141068790). Then shots hit the meshes of that one. AimPort plays what the scenario says (docs/app.md).
+- If the library finds no side at all, it gives up with a way without a length. AimPort takes the nearest side then. That never happened in the comparison above.
+
+## C-115: Bots that never die
+
+**KovaaKs [read, played]** (0x1411df3c0, 0x141032360). Each place in the list has its own bot, and all of them appear 0.02 s after the start of a run (C-105, C-107). If they cannot die, they stay.
+
+**Aimbeast [read, played]** (`AI_Spawner_Manager`, 1496 to 3257 and 4200 to 4331). The game chooses the next bot from one list, and then waits for a free spawn point of that bot. If that has none, the game tries again and again, and does not choose another one.
+
+**What went wrong.** AimPort let chance choose the bots of places with one bot each. If chance chose a bot twice whose only spawn point was taken, nobody could die to free it, so the bot of the other place was missing for the whole run. Besides, the game waited before each bot for the delay
+after which it would come back, although nobody ever comes back. In "Narrow Strafe Test", one of the two bots was missing in most runs, and in "Hell Tracking Static Smoothness", 5 of 7 bots were there after 20 s.
+
+**Conversion.** If there are several bots and none can die, the list has one entry for each place, in the order of the source and in turn (`SpawnInOrderBots?`), and there is no delay. A bot that loses health by itself can die. If a list by chance is at one of the places, chance still chooses, but nobody waits.
+
+**Counts.** 7 installed scenarios have several targets of which none can die. 5 of them have different bots.
+
+**Limits.** The bots appear 0.02 s after each other, or later if no spawn point is far enough from the bots that are there. If only some of the bots can die, nothing changes: one of the others can still take the place of another one.

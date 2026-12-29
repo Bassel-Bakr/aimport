@@ -16,7 +16,8 @@ conversion loses. This file is for everybody who changes the code, people and AI
 | `core/trainers/` | the reader and writer of each game, which don't know each other |
 | `core/convert/` | the list of the trainers, and the conversion |
 | `core/tests/` | tests over all of it, and recorded numbers |
-| `platform/desktop/` | what only a computer with the games has: the folders of Steam, and installing files |
+| `platform/archive/` | reading the archive of an installed game from anything that gives pieces of a file, for the program and the browser version |
+| `platform/desktop/` | what only a computer with the games has: the folders of Steam, installing files, and giving the archive to its reader |
 | `platform/window/` | the window of the app on a computer, with Tauri |
 | `apps/desk/` | what the app does with a scenario, on a computer and in a browser |
 | `apps/desktop/` | the programs: the app in its window for players, and commands with a small server for debugging |
@@ -30,6 +31,9 @@ Start with `docs/known-gaps.md` for what is missing, `docs/porting-followup.md` 
 
 ## Rules
 
+- **Matching the game is the hard rule.** It comes before speed, before tests and before what the code did until now. Read the code of the game first, then
+  do what it does, in the simulations and wherever the converter plays or counts something itself. Nothing is guessed, and nothing is
+  calculated that the game never does. The docs say for each rule whether it was confirmed, read or only inferred. Keep that up to date.
 - **Docs first.** The docs are the source of truth. Write down a feature and its limits there, then write the code.
 - **Report every loss.** Whatever a conversion leaves out or only approximates belongs into its report.
 - **The games do not know each other.** A reader never names the game that a scenario goes to, and a writer never names the
@@ -44,8 +48,6 @@ Start with `docs/known-gaps.md` for what is missing, `docs/porting-followup.md` 
 - **No numbers in the code.** What somebody chose or measured is in `constants/`, so that a change needs no compiling (docs/constants.md).
 - **No new decisions of bots in the code.** They are rules in `constants/` too, and older ones move there when they are changed (docs/logic.md).
 - **Tests are in `tests.rs` beside their module.** Those that cross features or crates are in `core/tests`.
-- **Check rules against the games, not against guesses.** The docs say for each rule whether it was confirmed, read or only
-  inferred. Keep that up to date.
 - **Doc comments** on every module, type, function, field and variant, tests included. Inside of functions, only
   `// SAFETY:` and short reasons for the maths. For anything else, split the function instead.
 - **Comments never excuse a workaround.** Fix the cause, then delete the comment. If the cause is upstream, keep one line

@@ -428,9 +428,8 @@ code adds:
   approximated by map actors/bot profiles; scenario properties alone cannot express it.
 - **Metadata-only fields.** `ScenarioType`, `Difficulty`, `GameVersion` do not affect gameplay;
   set them for catalogue consistency but do not expect engine behaviour.
-- **Diagnostics.** `TimeBudget`: `TimeBonus`/`TimePenalty` exist in the HUD but no caller among
-  the decompiled BPs was found; treat `EnableTimeCap?`/`TimeCap` as inert unless a gameplay
-  path (maybe map container/event) calls them. `DistanceTraveledLimit` only clamps in
+- **Diagnostics.** `TimeBudget`: `TimeBonus`/`TimePenalty` exist in the HUD. The acts TIME BONUS and TIME PENALTY of
+  bots call them (`AB_M_BOT` 44163 and 44537) [read], so `EnableTimeCap?` and `TimeCap` count. `DistanceTraveledLimit` only clamps in
   `DISTANCE TRAVELED` mode; it is not a session-end condition.
 
 ---
@@ -476,8 +475,8 @@ Each limit names where it comes from. Those of AimPort are its own choices, not 
    onward; not re-verified in game. `Update Bots Number` also interacts with the pool size
    (`Add Bots To Pool(false, delta)`).
 7. **`TimeBonus` / `TimePenalty`** — implemented in `T_HUD` (including `TimeCap` clipping and
-   `EndSession` at <= 0) but no caller found in the decompiled BPs; which actor/event invokes
-   them is unknown.
+   `EndSession` at <= 0) and the acts TIME BONUS and TIME PENALTY of bots call them
+   (`AB_M_BOT` 44163 and 44537) [read].
 8. **`CS_*` conditional scoring** — timer logic and `"ANY IS VALID"` path read; the mapping of
    the eight `CS_Bot*Mov` fields to player/bot relative sectors and the full `CurrentPlayerMovement`
    state machine were not traced. `CS_CheckInterval` timer is armed alongside a second timer

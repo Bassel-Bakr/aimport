@@ -11,6 +11,15 @@ New logic starts there. Logic that is still in the code moves there when it is c
 | `aimbeast/flight.json` | how a bot of Aimbeast flies up and down by its own times (`Fly System` = `V2 (LMP)`) |
 | `aimbeast/walk.json` | where a bot of Aimbeast goes by its movement profiles, its walls and its distance |
 | `aimbeast/bursts.json` | when and where to a bot of Aimbeast leaps and blinks |
+| `aimbeast/tries.json` | when a bot of Aimbeast stops, crouches and jumps several times in the air by its looping timers |
+| `kovaaks/pilot.json` | which keys a bot of KovaaKs presses: by its dodge profiles, its distances, its path, and what hits and walls do to that |
+| `kovaaks/wishes.json` | when a bot of KovaaKs tries its abilities |
+| `kovaaks/abilities.json` | when a bot of KovaaKs can use an ability, when that ends, and what hits do to it |
+| `kovaaks/targets.json` | whom a bot of KovaaKs takes as its target, and when it looks for somebody (docs/porting-followup.md, C-108) |
+| `kovaaks/aim.json` | how a bot of KovaaKs moves its aim, how far it misses, and when it pulls the trigger (C-108) |
+| `kovaaks/arms.json` | what a weapon of KovaaKs does: its trigger, charges, ammunition and reloading (C-109) |
+| `kovaaks/change.json` | when a bot of KovaaKs takes another weapon (C-109) |
+| `kovaaks/help.json` | when the aim assist and the trigger bot of a weapon of KovaaKs help the player, and when they take a break (C-112) |
 
 ## A file
 
@@ -33,9 +42,17 @@ New logic starts there. Logic that is still in the code moves there when it is c
 | `"go turn"` | runs another rule, then goes on |
 | `{ "if": "…", "then": [ … ], "else": [ … ] }` | runs one of two lists. `else` can be missing |
 | `{ "wait": "0.05", "then": "turn" }` | runs a rule later. Each rule can wait once, so a new time replaces the old one |
+| `{ "delay": "0.05", "then": "turn" }` | the same for the `Delay` of a Blueprint: each frame takes its length from the time that is left, in numbers with 24 bits, and the rule runs once nothing is left. That can be a frame later than the time says |
+| `{ "timer": "…", "then": "turn" }` | the same as the timers of the Unreal Engine: if the time is 0 or less, the rule does not wait at all, and an old time ends too |
+| `{ "every": "0.1", "then": "turn" }` | runs a rule after each such time again, and keeps to that beat. If a frame is longer, the rule runs several times. A time of 0 or less ends that |
 | `"stop turn"` | a rule does not wait any more |
-| `"wake turn look"` | runs those of these rules whose time has come: first the one that has waited for the earliest moment, and for equal moments in this order. Nothing else does that, so the order in a frame is in the file as well |
+| `"wake turn look"` | runs those of these rules whose time has come: first the one that has waited for the earliest moment, and for equal moments in this order. The program can do that too |
 | `"tell turned"` | tells the program something, which it handles after the run |
+
+## Timers that several files share
+
+In KovaaKs, the timers of all these rules are in the same heap (C-107). So a memory can write down which rules begin and stop to wait, in a list that it shares with others (`core/logic/src/ledger.rs`). The program puts them into its heap in that order,
+and then runs each rule by its number when it is its turn. Without such a list, the program runs the rule that has waited for the earliest moment. A memory can also take a waiting rule over from another one, whose timer keeps its place in the heap then.
 
 ## Values
 
@@ -46,16 +63,45 @@ The right side of `and` and `or` is only worked out if it matters, so a `chance`
 |---|---|
 | `min(a, b)`, `max(a, b)`, `abs(a)`, `sqrt(a)`, `floor(a)` | as usual |
 | `sign(a)` | -1, 0 or 1 |
+| `single(a)` | the nearest number of 32 bits, as the games have after each step |
 | `clamp(a, low, high)` | `a`, but not below `low` and else not above `high` |
 | `toward(a, b, step)` | `a`, moved towards `b` by at most `step` |
 | `either(test, a, b)` | `a` if the test is true, otherwise `b`. Only that one is worked out |
 | `random(low, high)` | a random number between both. If they are equal, it uses up none |
 | `chance(p)` | whether something with this chance happens. One of 0 uses up no random number |
+| `weighted(p)` | the same, but it also happens if the random number is `p` itself, as in the `RandomBoolWithWeight` of Aimbeast (0x142d40860) |
+| `chance(p)` | whether a random number is below this chance. One of 0 uses up no random number |
+
+Each random number is one of 32,768 from 0 to 1, and can be both 0 and 1, because both games divide `rand` by 32,767. So `<` and `<=` are not the same
+next to one. Where a game counts the chance itself too, write `random(0, 1) <= p`, or `random(0, 1) > p` for the opposite.
 
 ## Mistakes
 
 A wrong file stops the program at the start and says in which rule the mistake is: a name that nobody knows, a value that a rule tries to
 change, a word that is no step, or rules that run each other in a circle without waiting. The program also stops if a name is missing that it sets or reads.
+
+## Compiled rules
+
+The releases have the same rules as code, because that is faster. The Cargo feature `compiled-rules` turns that on. `scripts/package.py` and `scripts/web.py`
+use it for the program and for the browser version. It is off everywhere else, so rules can still be tried without compiling.
+
+- **The JSON files stay the only source.** `core/logic/build.rs` reads all files with rules in `constants` with the same parser and the same checks, and writes them as
+  Rust into the folder of Cargo. Nobody edits that code, and it is not in the repository. A mistake in a file stops the build.
+- **What is known becomes fixed.** The numbers in `values` and `early` are in the code itself, and a name is a fixed place in the memory. Everything else is the same: the memory, the timers,
+  the list that several files share, and those who run the rules. So the program must never set one of the `values`, and stops if it tries that, also without the feature.
+- **The same digits.** Both ways calculate in the same order, with the same functions (`core/logic/src/maths.rs`), and draw the same random numbers. Values that are no numbers can have another sign, which
+  nobody can see.
+- **Never other rules without a word.** When such a program reads a file with rules, it compares a number made from all of its rules, values and names with the one from the build. If anything is different, the program
+  stops at the start and names the file, like for any other mistake in it. So whoever changes a rule has to build such a program again. `AimPort.exe` carries its own files and never looks for others
+  (docs/constants.md), so a JSON file beside it has no effect at all.
+- **Releases are checked.** Only a program with the feature has the sentence that it would say then. Both scripts look for it in what they have built, and stop without it. By hand:
+
+      grep -c "these rules are not those that were compiled with the program" dist/AimPort.exe
+
+Two tests in `core/logic/src/compiled/tests.rs` only exist with the feature. One makes sure that each file is compiled. The other one runs each rule of each file in both ways, with thousands of random memories
+and also many rules one after another, and compares the whole memory, the timers, what is told, what is written down for others, and which random numbers are used, digit by digit:
+
+    cargo test --release --workspace --features compiled-rules
 
 ## Tests
 
@@ -76,4 +122,4 @@ There are two kinds, so that rules can be tried without compiling:
 
 - Lists of things, such as the solids of a map, are the work of the code. A rule only gets what the code finds in them.
 - A run does not allocate anything. The state of a bot is made when it appears.
-- It is slower than code. What that costs is measured whenever logic moves there (`docs/app.md`).
+- It is slower than code, which is why releases compile it. What it costs is measured whenever logic moves there (`docs/app.md`).

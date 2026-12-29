@@ -302,8 +302,22 @@ arbitrary Scale3D per instance (observed usage in §2.4). Pivot conventions:
 
 The bounds are AABB extents; for shaped blocks (`SM_Angle_*`, `SM_Terrain_*`,
 `SM_Sphere_2x2`, `SM_Torus_2x2`, `SM_Wall_Corner_1x4`, `SM_Platform_*_R_In/_R_Out`)
-the rendered/collision shape is not a full box [inferred from mesh names and bounds;
-exact shape geometry not extracted]. See §3.4 and §7.
+the rendered/collision shape is not a full box. See §3.4 and §7.
+
+**The names of the largest corner pieces are the other way round [confirmed].** Of the pieces with 2x2 and 4x4, `R_Out` is a quarter of a pillar and `R_In` is what is left of
+the box without it. Of those with 8x8, `R_In` is the quarter and `R_Out` the rest, as their meshes show. The shapes of all blocks but the uneven ground were compared with the
+meshes of the game at 3,000 random places around each (2026-12-28). They are the same but for the corners of round sides, except the ring, which is simplified on purpose like
+the uneven ground. `SM_Cylinder_4x4_C` is a bowl: its upper side slopes down from a height of 100 at the inner edge of its rim to 25 in its middle.
+
+**Round blocks are turned on a lathe [confirmed]** by the number and the places of the corners in all of their meshes. An outline goes around the axis in 64 even steps, and a ball has 43 steps from pole to pole. The quarters of a pillar have
+9, 18 and 36 steps with 2x2, 4x4 and 8x8, and the quarter of a cone (`SM_Angle_1x1_D`) has 25. The numbers of sides are in `constants/aimbeast/blocks.json` as those of a full circle, and `core/geometry/src/rounds.rs` reckons the corners from them.
+Played scenarios use these sides, because the games only know the triangles. Conversions still take 16, because a block of KovaaKs costs more with each side.
+All corners are where the game has them, at most 0.001 cm beside, and there are as many corners and triangles. The hollow corners have as many steps as the quarters, but the game bends them a little less than a circle: in their middle, theirs is
+up to 1% of the radius beside ours, which is 2, 4 and 8 cm with 2x2, 4x4 and 8x8.
+
+**How the flat sides are cut into triangles** is only known for the five plain boxes. For the others, AimPort begins at the axis or at the first corner of each side. In 4,000 cases each with 13 kinds of blocks, compared with the library of the game and its
+meshes (2026-12-28), that never changed what a look meets (3 of 52,000 were beside an edge). A capsule or a ball on a way stops at the same place in 93 to 99.7% of the cases, and else mostly within 1 cm: of two triangles that are almost equally far, the library takes the one that is more against the
+way, and then the first one in its tree (0x18010ebd0). The way out of a body that is already in a block differs in 2 to 15%, because that begins with the triangle in which it is the deepest.
 
 | Class | Local AABB min -> max (cm) | Base size X x Y x Z (cm) | Pivot | Def. scale | Objects n |
 |---|---|---|---|---|---:|---:|
@@ -1395,7 +1409,7 @@ KovaaKs speed/acceleration units: the native reader for `[Character Profile]` (`
 - LR (left-right) loop:
   - Schedule `KB:FUN_1411d6320`: `delay = rand(MinLRTimeChange, MaxLRTimeChange) * (RightStrafeTimeMult if LRstate == +1 else LeftStrafeTimeMult)`; sets timer slot +0x7b8 → `KB:FUN_1411d8710` [confirmed]. Whether state +1 is Right is inferred [inferred].
   - Fire `KB:FUN_1411d8710`: the swap-pause branch is taken when `TargetStrafeOverride ∈ {0,3}` OR `byte(bot+0x550) == 0` (exact enum indices and meaning of bot+0x550 are [unresolved]); in that branch `pause = rand(StrafeSwapMinPause, StrafeSwapMaxPause)`; if `pause <= 0` the strafe flips immediately via `KB:FUN_1411d65d0`, else `bot+0x7d9 = 1` and timer slot +0x7b0 is armed for `pause` with callback `KB:FUN_1411d65d0`; when the branch is not taken the flip is immediate [confirmed].
-  - Flip `KB:FUN_1411d65d0`: flips LR state, reschedules the LR timer (`KB:FUN_1411d6320`), and arms timer slot +0xad8 with delay `rand(dodge+0x828, dodge+0x82c)` calling `KB:FUN_1411cc050` [confirmed]. The purpose of `FUN_1411cc050`, the field identities of dodge+0x828/+0x82c, and their writers are [unresolved].
+  - Flip `KB:FUN_1411d65d0`: flips LR state, reschedules the LR timer (`KB:FUN_1411d6320`), and arms timer slot +0xad8 with delay `rand(dodge+0x828, dodge+0x82c)` calling `KB:FUN_1411cc050` [confirmed]. The two values are `MinSelfMovementCorrectionTime` and `MaxSelfMovementCorrectionTime` of the aim profile, and the call corrects the aim after the bot has turned [read in 3.9.16, 0x141035ca0 and 0x14102b7d0] (C-108).
 - FB (forward-back) loop: schedule `KB:FUN_1411d24c0` (timer slot +0x7c0 → `KB:FUN_1411d8620`); fire `KB:FUN_1411d8620` negates the FB state under guards; then `delay = rand(MinFBTimeChange, MaxFBTimeChange) * (ForwardTimeMult if new state == +1 else BackTimeMult)`; the first delay after a spawn or a change of the profile has no factor (`KB:FUN_1411d6cd0`); there is no pause branch on FB [confirmed].
 - Blocked / collision reactions (all end in the LR flip helper `KB:FUN_1411cc130`): blocked movement `KB:FUN_1411d9a20` → `KB:FUN_1411d1a30` → `KB:FUN_1411d3a80` → `KB:FUN_1411cc130`; counter-strafe on collision `KB:FUN_1411d3ca0` → `KB:FUN_1411d4330` → `KB:FUN_1411cc130` [C call chains; exact trigger predicates and whether FB is ever flipped by these are [unresolved]].
 

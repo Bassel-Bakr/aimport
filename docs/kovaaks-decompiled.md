@@ -451,7 +451,7 @@ if pcVar16[0] != 0: score *= fVar27                     // scenario+0x1f8
 |---|---|---|
 | `FUN_1413899f0(manager, player)` `EndChallengeAfterKills` | `FUN_1415aa730` | gets `scenario = manager[0x1b8]`; if scenario active (`FUN_14137d6c0(scenario) != 0`) and `scenario+0x312 != 0`: `f = scenario[0x1ec]`; if `0.0 < f && f <= (float)*(int*)(player+0x9c8)` → `FUN_1413844f0(manager)`. Otherwise (no scenario / inactive) calls `FUN_141247db0(manager)` → `FUN_141247c70(manager)`. |
 | `FUN_141389970(manager, player)` `EndChallengeAfterDamage` | `FUN_14120c3a0`, `FUN_1415aa6a0` | if `player != 0`, scenario active and `scenario+0x312 != 0`: `f = scenario[0x1f0]`; if `0.0 < f && f < *(float*)(player+0xa24)` → `FUN_1413844f0(manager)`. Note strict `<` on threshold, i.e. ends once `DamageTaken > EndChallengeAfterDamage`. |
-| `FUN_141389820(manager, player)` | `FUN_141205860`, `FUN_1415aa610` | requires scenario active and `scenario+0x312 != 0`; if `FUN_14120a040(player) == 0` or `*(int*)(player+0x550) != 0`: polls `FUN_1413819f0(...,5)` for `*(char*)(obj+0x528)==0` (5-try wait), and unless the wait succeeded calls `FUN_1413844f0(manager)`. **Unresolved** which condition this is (lives exhausted / death / forced end; no field read from ChallengeProfile in this function). |
+| `FUN_141389820(manager, player)` | `FUN_141205860`, `FUN_1415aa610` | requires scenario active and `scenario+0x312 != 0`; if `FUN_14120a040(player) == 0` or `*(int*)(player+0x550) != 0`: polls `FUN_1413819f0(...,5)` for `*(char*)(obj+0x528)==0` (5-try wait), and unless the wait succeeded calls `FUN_1413844f0(manager)`. In 3.9.16 (0x1411f1e60), the run ends if the player has no life left, or if no bot is left that is not being removed [read]. |
 | `FUN_14138d300(manager)` `"ScenarioManager.Tick"` | engine tick | deadline check (§4): `*(double*)(mgr+0x4e0) <= QPC*DAT_145383ed8 + DAT_143e07af8` with flags `mgr+0x4f0 != 0 && mgr+0x4f1 == 0` → `FUN_1413844f0(mgr - 0xb8)`. |
 | `FUN_1413844f0(manager)` | above + Tick | completion funnel: valid/active scenario (`FUN_14137d6c0`) & `scenario+0x312 != 0` & not paused → `FUN_141383c00(manager)` (completion broadcast, resets, `FUN_14137d8c0(scenario, 0)`); otherwise `FUN_141383960(manager)` (cancel broadcast). Details in §4. |
 
@@ -634,7 +634,7 @@ nearby evidence but a link is untraced; **unresolved** = not settled. Runtime sc
 `*(longlong*)(DAT_14532a740 + 0x1b8)` (the manager global is `DAT_14532a740`); profile base is `scenario + 0x30`.
 Runtime offsets used here (§8.6): `Timelimit` +0xd8 (profile +0xa8), `IsChallenge` byte +0xd0 (profile +0xa0),
 `PlayerMaxLives` +0x100 (profile +0xd0), `BotMaxLives` data/Num/Max +0x108/+0x110/+0x114 (profile
-+0xd8/+0xe0/+0xe4), `AddedBots` +0xf0/+0xf8, `BotTeams` +0x120/+0x128, `PlayerCharacters` +0x60/+0x68,
++0xd8/+0xe0/+0xe4), `AddedBots` +0xf0/+0xf8, `BotTeams` +0x120/+0x128, `PlayerCharacters` +0x50/+0x58, `BotCharacters` +0x60/+0x68,
 `Timescale` +0x1cc (profile +0x19c), `TimeRefilledByKill` +0x1d4 (profile +0x1a4). Raw decompiles and scans are
 in `%TEMP%/kov-timer/` (see §9.5).
 
@@ -778,7 +778,7 @@ Key functions and offsets:
     shows numeric text, else `"∞"`.
   - `FUN_14137dc60(scenario)` — **gameplay spawn-slot consumer**: returns early if `FUN_141247db0() == 0`. Reads
     `cVar1 = *(char*)(scenario + 0x311)`:
-    - if `cVar1 == 1` and `scenario+0xd0 == 0`: spawns one slot from `PlayerCharacters` (`scenario+0x60` ptr /
+    - if `cVar1 == 1` and `scenario+0xd0 == 0`: spawns one slot from `BotCharacters` (`scenario+0x60` ptr /
       `+0x68` count; when count < 1 passes an empty string) via `FUN_1411d7e20(scenario, name, 0, 0)` (team 0,
       lives 0) and returns.
     - if `cVar1 == 0` or `cVar1 == 2` (or `1` with `scenario+0xd0 != 0`): loops `i = 0 .. scenario+0xf8 - 1`
@@ -941,7 +941,7 @@ bytes of that to a sum over the scenario [inferred: the hash that tells versions
 | `MoveForward`, `MoveRight` | 2 f32 | -1, 0 or 1 |
 | `WeaponKeys` | 4 keys, i32 count, that many keys with a slot | 8 slots, one for each weapon |
 | `AbilityKeys` | i32 count, that many keys with a slot | 4 slots, one for each ability |
-| `MovementKeys` | 4 keys | the first one is the jump and the second one crouches [inferred from `What the!`] |
+| `MovementKeys` | 4 keys | the first one crouches, the second one jumps, and the other two do nothing [confirmed: `140d09680` reads a step, `140d009a0` plays the keys in this order, and they call `14106de10` and `14106de40`]. A key is only pressed as often as its press count says (`140d007f0`), so one that is held with a count of 0 does nothing |
 | place, view, speed | 3 × 3 f32 | in the map; the view is pitch, yaw and roll |
 | `MovementMode` | u8 | 1 on the ground, 3 in the air |
 
@@ -959,10 +959,11 @@ writes one for each picture, about 240 to 280 in a second. The places fit the sp
   recording, and only the choice between several profiles is random.
 - After the last step, it starts again with `LoopUponCompletion`. If not, the bot goes on with its own movement
   (`FUN_1411e9c10`). It also ends when the bot dies.
-- `OverrideDodgeTime`: while something in the character is set (`+0x590`), the bot does not change its profile. What sets
-  that, and whether it is this option, is unresolved.
-- A bot that appears chooses one of its movement profiles anew (`FUN_1411cd460`, `FUN_14120dad0`, `FUN_1411d8050`), and so its
-  recording too.
+- `OverrideDodgeTime` is never read in 3.9.16. While the recording of `PlaybackOnSpawn` plays (`+0x590`, 0x14106d320), the bot does not change
+  its profile [read].
+- A bot chooses one of its movement profiles anew (`FUN_1411cd460`, `FUN_14120dad0`, `FUN_1411d8050`), and so its recording too, when it
+  appears for the first time, with a bot rotation, when its profile has a recording and it has no `PlaybackOnSpawn`, and when the recording of its
+  spawn ends [read in 3.9.16].
 
 ### 10.3 What a recording does [confirmed]
 
@@ -972,18 +973,20 @@ writes one for each picture, about 240 to 280 in a second. The places fit the sp
   They go through the same two functions as the directions of a movement profile (`FUN_14120e290`, `FUN_14120e3f0`), which
   do nothing by themselves meanwhile. So a direction in a recording is the same as that direction in a profile: it is
   seen from the bot, and speed, acceleration, walls and pushes are those of the character. Turns at walls, distances and
-  reactions of the movement profile have no effect while it plays. The recorded view turns with the one that the bot had
+  reactions of the movement profile have no effect on its keys while it plays. A reaction still turns the side for later, and with
+  `DamageReactionTriggersProfileChange` it changes the profile and ends the recording (0x141027920 in 3.9.16) [read]. The recorded view turns with the one that the bot had
   at the start. Without `OverrideRotation`, the bot looks where it aims.
 - A dash with `MainVelocitySetToMovementKeys` reads the pressed keys that these two functions write (`FUN_1411deca0`, `+0xda4` and
   `+0xda8`), so it leads in the recorded direction.
 - With `OverrideMovement`, jumping by chance (`JumpFrequency`, `FUN_1411d0b30`) and crouching by chance (`FUN_1411cd1a0`) stop
-  meanwhile too. `AlterateJumpCrouchInput` goes on (`FUN_1411c98e0`), because it never asks whether a recording plays. So a flying
-  bot still goes up and down in turns.
+  meanwhile too. `AlterateJumpCrouchInput` goes on (`FUN_1411c98e0`), because it never asks whether a recording plays. But its
+  presses are only wanted until the recording ends (0x14106e740 in 3.9.16), so a flying bot does not go up and down meanwhile [read] (C-089).
 - **`PlaybackMode=AbsolutePosition`** puts the character at the recorded places, which are places in the map and not seen
   from its spawn point (`FUN_1411e7ee0`). Between two steps, it follows the cubic curve that fits the places and speeds of
   both. The movement physics are off (`FUN_1411e6440`), and nothing stops it at a wall [inferred: the place is set without
   a sweep]. If the first step has a time above 0, it glides there from where it is.
-- **`BreakToInputMode`** goes over from places to keys as soon as something else changes the speed, such as a push.
+- **`BreakToInputMode`** goes over from places to keys as soon as something else changes the speed, such as a push. The recording stays like that
+  for all later plays (0x141048c90 in 3.9.16) [read].
 
 `stop strafe` of the Plaza Palace scenarios has neither a direction nor a changing place. The bot stands still for as long as
 the profile lasts, and presses its second ability for the first 0.09 s.

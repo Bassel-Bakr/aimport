@@ -16,7 +16,7 @@ code, "recorded" means calculated by the game's own code.
 | `AlsoShoot`, `ADSShoot` | 84 | 1 with damage ("BB Gun"), and 3 real second weapons for the sights |
 | aim assistance | 91 | none, see below |
 | `Pierces` | 4 | 4 |
-| `BounceOffWorld` and others of projectiles | 4 | 1 that bounces (Windowmaker) |
+| `BounceOffWorld` (does nothing, only `BounceCount` counts) and others of projectiles | 4 | 1 that bounces (Windowmaker) |
 
 ## KovaaKs (read)
 

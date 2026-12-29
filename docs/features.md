@@ -55,7 +55,7 @@ row in their report. It does not say how much of the difference you will notice.
 |---|---|---|---|---|
 | `Category`, `TimeBetweenShots`, `DamagePerShot`, `HeadshotMultiplier` | `WeaponCategory`, `FireRate`, `BodyDamage`, `HeadDamage` | Same | Same | Weapons that must be charged shoot at once. Bursts are left out: not built. |
 | `ShotsPerClick` | `BulletsPerShot` | Close | Same | An automatic weapon with several bullets shoots one with all the damage. |
-| `MaxHitscanRange`, less damage far away, `Pierces`, `BounceOffWorld`, `HomingProjectileAcceleration` | – | Left out | – | No setting: bullets go on forever and do the same damage everywhere (123). A shot stops at the first bot, and projectiles neither bounce nor home in (5). |
+| `MaxHitscanRange`, less damage far away, `Pierces`, `BounceCount` | – | Left out | – | No setting: bullets go on forever and do the same damage everywhere (123). A shot stops at the first bot, and projectiles do not bounce. `BounceOffWorld` and `HomingProjectileAcceleration` do nothing in KovaaKs either. |
 | `MagazineMax`, reload time | `AmmoCount`, `ReloadTime` | Same | Close | A random reload time becomes its mean. |
 | `AmmoReloadedOnKill` | `RefillAmmoOnKill?`, `RefillAmmoOnHit?` | Close | Close | Aimbeast only puts back whole bullets, and KovaaKs only for kills. |
 | Spread and random recoil, such as `MinRecoilUp` | `Spread`, `SpreadMoving`, `MinRecoilVerticalStrength` and similar | Close | Close | The spread is always as large as after many shots, a circle instead of a square, and the same while crouching. The recoil of each shot has the same range, but the view can move at another speed. |
@@ -73,7 +73,7 @@ row in their report. It does not say how much of the difference you will notice.
 |---|---|---|---|---|
 | Body `Spheroid` | Body `SPHERE` | Same | Same | |
 | Body `Cuboid` | Body `BOX` | Same | Close | KovaaKs has one size for length and width. |
-| Body `Cylindrical` | Body `CAPSULE`, `HUMAN` | Close | Close | Round ends in Aimbeast, flat ones in KovaaKs. A human body becomes a cylinder with a ball as its head, which look about as large (C-091). (568) |
+| Body `Cylindrical` | Body `CAPSULE`, `HUMAN` | Close | Close | Both have round ends, but the sides are round in Aimbeast, and eight flat ones in KovaaKs. A human body becomes a cylinder with a ball as its head, which look about as large (C-091). (568) |
 | `MainBBHasHead` | Head of a capsule | Close | Close | Every body with a head becomes a capsule in Aimbeast. |
 | `ProjBBType` and similar | – | Left out | – | No setting: projectiles and bullets hit the same body. |
 | `MaxHealth`, `InvincibleBots`, negative `HealthRegenPerSec` | `Health`, `Invincible?`, `LifeTime` | Same | Same | Creators use health that runs out as a timer, so it becomes a life time. |
@@ -95,7 +95,7 @@ row in their report. It does not say how much of the difference you will notice.
 | `TerminalVelocity`, `DragCoefficient` | `LimitTerminalVelocity?`, `MovementSpeed` | Close | Close | In KovaaKs, they brake a bot that is too fast in any direction, and in Aimbeast there is only a limit for falls. So an Aimbeast bot gets the speeds that it reaches in KovaaKs, but keeps its speed to the sides while it jumps or falls fast. (337) |
 | `MinTargetDistance`, `MaxTargetDistance` | `DistanceFromPlayerMin`, `DistanceFromPlayerMax` | Searched | Searched | The search looks for both ends, and for the pauses in Aimbeast or the times ahead and back in KovaaKs, so that the bot is as often at each distance as before. (998) |
 | Turns at walls, `BlockedMovementPercent` | `Wall Detection Range` | Searched | Close | AimPort tries how far from a wall the bot turns around. It mostly turns just before a wall in Aimbeast, and at the wall in KovaaKs. (1,063) |
-| `BounceOffWalls` | – | Searched | – | Walls only stop the bot. AimPort tries wall ranges and more control in the air, so that it leaves walls about as fast. (122) |
+| `BounceOffWalls` | – | Searched | – | Walls only stop the bot. AimPort tries wall ranges and more control in the air, so that it leaves walls about as fast. Where slanted walls throw the bot up, it turns around as soon as it touches a wall, and its jumps and its gravity are chosen so that it gets about as high. (122) |
 | Helper bots that push a target up or down | Jetpack | Searched | – | The search looks for a jetpack that keeps the target at the same heights and speeds. The helper bots are gone. (211, with other jetpacks) A target that flies has no jetpack and loses these pushes. (14) |
 | Helper bots that push a target to the side | `Wall Detection Range` | Searched | – | The helper bots become a look for walls: AimPort tries wall ranges and higher speeds, so that the target moves about as with the pushes. Some targets move more like before without a look for walls. (53) |
 | Other bots that push bots, melee hits, shots of abilities | – | Left out | – | No setting. (123 with pushes, 9 with melee hits, 10 with shots) |
@@ -123,9 +123,9 @@ Notes about where and when bots appear are in the reports of 902 scenarios.
 | `SpawnPoint` | Spawn points of the player and the bots | Close | Close | Aimbeast uses one point for the player, and all points for bots are equally likely. Points inside a block are moved for KovaaKs. |
 | `SpawnVolume` | – | Close | – | A grid of spawn points in the same area. |
 | `PermittedCharacterProfiles` | Groups of spawn points | Same | Same | Each kind of bot keeps its own points. |
-| `MinRespawnDelay`, `MaxRespawnDelay`, `UseMinimumRespawnTime` | `CustomSpawnDelay` | Close | Close | All Aimbeast bots share one delay, wait one after the other, and always come back. |
-| `BlockedSpawnRadius`, `BlockSpawnFOV` | `SpawnOverlapProtection` settings | Close | Close | Aimbeast has one radius for all bots. New bots keep away from where the last one died, not from where the player looks. Only the narrowest side of the box of Aimbeast is kept for KovaaKs. |
-| Bot slots and `Bot Rotation Profile` | `Bots`, `BotsWeight`, `SpawnInOrderBots?` | Close | Close | Aimbeast chooses a bot for every spawn, so the number of each kind varies. |
+| `MinRespawnDelay`, `MaxRespawnDelay`, `UseMinimumRespawnTime`, `RespawnAnimationDuration` | `CustomSpawnDelay` | Close | Close | All Aimbeast bots share one delay, wait one after the other, and always come back. The time in which a bot of KovaaKs is still hidden is part of it if there is one bot at a time. |
+| `BlockedSpawnRadius`, `BlockSpawnFOV` | `SpawnOverlapProtection` settings | Close | Close | Aimbeast has one radius for all bots. New bots keep away from where the last one died, not from where the player looks. With `InvertBlockedSpawn`, bots that never die appear in front of the player as in KovaaKs, and others appear anywhere. Only the narrowest side of the box of Aimbeast is kept for KovaaKs. |
+| Bot slots and `Bot Rotation Profile` | `Bots`, `BotsWeight`, `SpawnInOrderBots?` | Close | Close | Aimbeast chooses a bot for every spawn, so the number of each kind varies. If each place has a list of targets in order, each still goes through its own list, whatever you hit first, as long as the targets stand still and only differ in size. Hidden teleporters above the map do that, so do not delete them in the editor. If you only restart a run, the lists go on where the last run ended. To begin them anew, go to the main menu and start the scenario from there. All places wait for the mean of the respawn delays. |
 | `SpawnGroup` | `Enable Spawn Bots Threshold?` | Close | Close | Bots come back together if all share one group (3), also in KovaaKs if Aimbeast waits until none is left. Several groups are left out: no setting (2). |
 
 ## Map shapes
@@ -149,7 +149,7 @@ Notes about invisible walls, walls that only stop shots, and round shapes are in
 |---|---|---|---|---|
 | Props, such as crates, columns, fences, trees and rocks | – | Close | – | Built from simple shapes (93, with bent pipes, spiral stairs and large bodies). Props that stop nothing are solid in Aimbeast. At the player and close in front of bots, they are left out (8). |
 | `TextLabel` | – | Left out | – | No equivalent. (1) |
-| – | `Image Planes` | – | Left out | Not built. They are only for decoration. |
+| Wall | `Image Planes` | – | Close | A picture becomes a plain wall, because it is solid in Aimbeast. |
 
 ## Zones and special objects
 
@@ -204,8 +204,9 @@ as large as the original at each moment. This is not a genetic search either.
 
 If a search finds nothing better, the settings from the formula stay. A bot then keeps its usual wall range or does not
 turn around at walls. A path that still does not work with launch pads becomes hops from point to point or is left out,
-and the report says so. The quick level skips the searches for jetpacks, distances and walls, and the thorough level tries
-more settings.
+and the report says so. The quick level skips the searches for jetpacks, distances and walls. The thorough level tries
+more settings, and plays both bots by all rules of their games when it chooses how a new Aimbeast bot turns around at walls and keeps
+its distance. That can take a minute or more, and was only compared with the originals in part.
 
 A search only finds what it measures. A bot can have the right speeds and distances and still feel different.
 

@@ -28,6 +28,7 @@ core/
 ├─ convert/            from one trainer to another
 └─ tests/              everything that crosses crates or features
 platform/
+├─ archive/            the archive of an installed game, from anything that gives pieces of a file
 └─ desktop/            Steam folders, installing files
 apps/
 ├─ desk/               what the program and the browser version share
@@ -47,7 +48,8 @@ Each crate may only use those above it in this table. The compiler refuses loops
 | `simulation` | all above |
 | `trainers/*` | all above, but never another trainer |
 | `convert` | all above |
-| `platform/desktop` | `contracts` |
+| `platform/archive` | all above but `convert` |
+| `platform/desktop` | `contracts`, `platform/archive` |
 | `apps/*` | everything |
 
 - **A trainer is one crate, and a feature is a folder in it.** A crate for each feature of a trainer would make dozens of tiny
