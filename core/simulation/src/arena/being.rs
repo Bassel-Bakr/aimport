@@ -666,6 +666,7 @@ impl<'a> Being<'a> {
         if !is_like {
             seen.outline = Some(self.outline());
             [seen.limbs, seen.husk] = self.shapes();
+            seen.around.set(None);
         }
         seen.end = self.end();
         seen.view = figure.mind.view();

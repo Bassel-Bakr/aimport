@@ -64,6 +64,11 @@ impl Lean {
         }
     }
 
+    /// Returns its directions ahead, to its right and from its feet to its head, if it turns along the x axis.
+    pub fn directions(&self) -> [Point; 3] {
+        self.axes
+    }
+
     /// Tells whether the body does not stand upright.
     pub fn is_aslant(&self) -> bool {
         let [_, _, up] = self.axes;

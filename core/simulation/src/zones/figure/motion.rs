@@ -95,6 +95,16 @@ impl Motion {
         self.felt(body.moving(speed))
     }
 
+    /// Tells whether something has put it somewhere, and what hangs on it does not know that yet.
+    pub fn is_put(&self) -> bool {
+        self.is_put
+    }
+
+    /// Returns how it is turned, where it is, how fast it moves and turns, and what others hear of that first.
+    pub fn numbers(&self) -> (Rotation, [Point; 4]) {
+        (self.turn, [self.place, self.drift, self.spin, self.told])
+    }
+
     /// Returns a body with the speeds that the physics has found for it (0x142e7cfc0 and 0x142e7cdb0).
     pub fn felt(&self, body: Blocker) -> Blocker {
         body.drifting(self.drift).turning(self.spin)

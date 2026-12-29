@@ -64,6 +64,12 @@ impl Swings {
         self.all.iter_mut().find(|swing| swing.skill == skill)
     }
 
+    /// Returns the ability at a place in the list, if its ball is there.
+    fn on(&self, place: usize) -> Option<usize> {
+        let swing = self.all.get(place)?;
+        swing.is_on.then_some(swing.skill)
+    }
+
     /// Tells whether that of an ability is there.
     fn is_on(&self, skill: usize) -> bool {
         self.all
@@ -183,14 +189,15 @@ impl Arena<'_> {
     /// they did not touch when they began.
     pub(super) fn clash(&mut self, index: usize) {
         for place in 0..self.all[index].swings.all.len() {
-            self.swing(index, self.all[index].swings.all[place].skill);
+            if let Some(skill) = self.all[index].swings.on(place) {
+                self.swing(index, skill);
+            }
         }
         for by in (0..self.all.len()).filter(|by| *by != index) {
             for place in 0..self.all[by].swings.all.len() {
-                self.reach(
-                    [by, self.all[by].swings.all[place].skill, index],
-                    Finder::Model,
-                );
+                if let Some(skill) = self.all[by].swings.on(place) {
+                    self.reach([by, skill, index], Finder::Model);
+                }
             }
         }
     }
@@ -212,7 +219,9 @@ impl Arena<'_> {
             return;
         };
         let bits = |(part, is_near): (usize, bool)| u32::from(is_near) << part;
-        let limbs = self.seen[index].all_limbs().enumerate();
+        let seen = &self.seen[index];
+        let is_away = seen.is_away(middle, radius);
+        let limbs = seen.all_limbs().enumerate().filter(|_| !is_away);
         let limbs = limbs.map(|(part, limb)| {
             (
                 part,

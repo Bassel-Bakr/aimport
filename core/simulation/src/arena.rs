@@ -28,6 +28,7 @@ pub mod shots;
 pub mod show;
 pub mod sight;
 pub mod skins;
+mod stamps;
 mod start;
 pub mod strikes;
 pub mod tale;
@@ -270,11 +271,23 @@ impl<'a> Arena<'a> {
 
     /// Notices how a character is now, so that others can know that.
     fn refresh(&mut self, index: usize) {
+        let stamp = self.all[index].stamp();
+        if stamp.is_none() || stamp != self.seen[index].stamp {
+            self.tell(index);
+            self.seen[index].stamp = stamp.or_else(|| self.all[index].stamp());
+        }
+    }
+
+    /// Tells others how a character is now.
+    fn tell(&mut self, index: usize) {
         self.all[index].fit(self.seen[index].outline.as_ref());
         self.all[index].show(&mut self.seen[index]);
         self.all[index].changes = Changes::NONE;
         let rest = self.seen[index].rest.take();
         self.seen[index].rest = self.all[index].rest(rest);
+        if self.seen[index].rest.is_some() {
+            self.seen[index].around.set(None);
+        }
     }
 
     /// Plays a frame of the game, in which the player wants to do something. Projectiles that a timer shoots come last, when the time may have run

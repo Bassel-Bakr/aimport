@@ -854,7 +854,7 @@ impl Part {
     }
 
     /// Returns the middle of a ball around it, and the radius of that.
-    fn ball(&self) -> (Point, f64) {
+    pub fn ball(&self) -> (Point, f64) {
         let around = |corners: &[Point]| {
             let (low, high) = bounds(corners);
             ((low + high) * 0.5, (high - low).length() / 2.0)
@@ -879,8 +879,7 @@ impl Part {
                 .max(middle[axis] - high[axis])
                 .max(0.0)
         }));
-        let numbers = &PHYSICS.obstacles_trunks;
-        step.length() > (reach + radius) * numbers.wider + numbers.spare
+        is_apart(step.length(), reach + radius)
     }
 
     /// Tells whether all of it is so far inside of a ball that no rounding decides that.
@@ -921,6 +920,12 @@ impl Part {
             Self::Mesh(mesh) => mesh.meets(way, radius),
         }
     }
+}
+
+/// Tells whether two things that reach this far out of places with a distance are so far away from each other that no rounding decides whether they touch.
+pub fn is_apart(distance: f64, reach: f64) -> bool {
+    let numbers = &PHYSICS.obstacles_trunks;
+    distance > reach * numbers.wider + numbers.spare
 }
 
 /// Returns the corners that are left of a box without its round edges, and by how much these are round (0x18004e910).

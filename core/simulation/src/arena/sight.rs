@@ -4,7 +4,8 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use super::aim::{Aim, End, Eyes};
-use super::bodies::{Limb, Limbs};
+use super::bodies::{Limb, Limbs, is_apart};
+use super::stamps::Stamp;
 use super::targets::{Company, Other, Own};
 use crate::SIMULATION;
 use crate::zones::crowd::Blocker;
@@ -12,6 +13,7 @@ use crate::zones::lean::Lean;
 use geometry::space::Point;
 use physics::heights::dice::Dice;
 use physics::obstacles::{Capsule, Obstacles};
+use std::cell::Cell;
 
 /// The shapes of a character that never got a profile, on top of those of its cylinder ([`super::bodies::Shells::rest`]).
 #[derive(Debug, Clone, Copy, Default)]
@@ -59,6 +61,10 @@ pub struct Seen {
     pub blocker: Option<Blocker>,
     /// How its parts that shots hit move, which stop others too. Those with flat sides only have their place here.
     pub lumps: [Option<Blocker>; 4],
+    /// The state of the character for which all of this is, if that contains everything.
+    pub stamp: Option<Stamp>,
+    /// A ball around the parts of its body, once somebody has asked for it since they changed.
+    pub around: Cell<Option<(Point, f64)>>,
     /// Its speed as these were found out.
     pub pace: Option<Point>,
     /// The shapes that it has besides, if it never got a profile.
@@ -108,6 +114,8 @@ impl Seen {
             husk: [None; 4],
             blocker: None,
             lumps: [None; 4],
+            stamp: None,
+            around: Cell::new(None),
             pace: None,
             rest: None,
             outline: None,
@@ -119,6 +127,21 @@ impl Seen {
         self.limbs
             .iter()
             .chain(self.rest.iter().flat_map(|rest| &rest.limbs))
+    }
+
+    /// Tells whether a ball is so far away from all parts of its body that no rounding decides whether it touches one.
+    pub fn is_away(&self, middle: Point, radius: f64) -> bool {
+        let (own, reach) = self.around.get().unwrap_or_else(|| self.ball());
+        self.around.set(Some((own, reach)));
+        is_apart((own - middle).length(), reach + radius)
+    }
+
+    /// Returns a ball around all parts of its body.
+    fn ball(&self) -> (Point, f64) {
+        let middle = self.end.middle;
+        let balls = self.all_limbs().flatten().map(|limb| limb.part.ball());
+        let reaches = balls.map(|(place, reach)| (place - middle).length() + reach);
+        (middle, reaches.fold(0.0, f64::max))
     }
 
     /// Returns all shapes of it that only projectiles hit, in the same way.

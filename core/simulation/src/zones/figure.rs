@@ -47,6 +47,10 @@ const CROUCH: usize = 0;
 /// See [`CROUCH`].
 const JUMP: usize = 1;
 
+/// How many numbers decide what others are told about a body ([`Figure::stamp`]): 6 of how it looks and crouches, 6 of its sizes, 2 points, 3 directions, and
+/// 16 of how the physics moves it.
+pub const NUMBERS: usize = 43;
+
 /// The sizes of a character that only its game knows.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Sizes {
@@ -286,7 +290,7 @@ pub struct Figure<'a> {
     pub rig: Rig,
     /// How a place or a teleporter leans its body, if nothing else has turned it since then.
     lean: Lean,
-    /// How it is turned while it does not lean.
+    /// How it was turned as somebody asked for that last.
     turned: Turned,
     /// The factors for its highest speed and its acceleration that come from its weapons and from hits.
     burden: [f64; 2],
@@ -469,14 +473,13 @@ impl<'a> Figure<'a> {
 
     /// Returns the direction on the map to which its body turns.
     fn front_way(&self) -> [f64; 2] {
-        let (y, x) = self.mind.front().to_radians().sine_cosine();
-        [x, y]
+        self.turned.at(self.mind.front()).way
     }
 
     /// Returns how its body is turned (+0x290 of the character).
     pub fn turn(&self) -> Rotation {
         if self.lean.is_aslant() {
-            Rotation::from_axes(self.lean.axes(self.front_way()))
+            self.turned.leaning(self.mind.front(), self.lean)
         } else {
             self.turned.at(self.mind.front()).body
         }
@@ -608,6 +611,77 @@ impl<'a> Figure<'a> {
     /// Returns its body if others cannot move through it. Nobody can touch it while it is away.
     pub fn blocker(&self) -> Option<Blocker> {
         (!self.is_hidden()).then(|| self.motion.of(self.body().into(), self.speed()))
+    }
+
+    /// Tells whether something has put it somewhere, and nobody has asked for that yet.
+    pub fn is_put(&self) -> bool {
+        self.motion.is_put()
+    }
+
+    /// Returns all numbers that decide what others are told about its body, and what is so about it, as bits. They do not contain what its kind says.
+    pub fn stamp(&self) -> ([f64; NUMBERS], u32) {
+        let [yaw, pitch, roll] = self.mind.view();
+        let ([wide, high], [grown, tall], [radius, half]) =
+            (self.scale, self.grown, self.strides.size);
+        let (middle, speed) = (self.middle(), self.speed());
+        let [ahead, right, up] = self.lean.directions();
+        let (turn, [place, drift, spin, told]) = self.motion.numbers();
+        let numbers = [
+            yaw,
+            pitch,
+            roll,
+            self.mind.front(),
+            self.share,
+            self.run.lower,
+            wide,
+            high,
+            grown,
+            tall,
+            radius,
+            half,
+            middle.x,
+            middle.y,
+            middle.z,
+            speed.x,
+            speed.y,
+            speed.z,
+            ahead.x,
+            ahead.y,
+            ahead.z,
+            right.x,
+            right.y,
+            right.z,
+            up.x,
+            up.y,
+            up.z,
+            turn.x,
+            turn.y,
+            turn.z,
+            turn.w,
+            place.x,
+            place.y,
+            place.z,
+            drift.x,
+            drift.y,
+            drift.z,
+            spin.x,
+            spin.y,
+            spin.z,
+            told.x,
+            told.y,
+            told.z,
+        ];
+        let facts = [
+            self.is_raw,
+            self.is_hidden(),
+            self.stands(),
+            self.movement.rules.sweeps,
+        ];
+        let facts = facts.into_iter().enumerate();
+        (
+            numbers,
+            facts.fold(0, |all, (place, is_so)| all | u32::from(is_so) << place),
+        )
     }
 
     /// Returns where something has put it since that was asked last, and how it was turned there, if something has.
