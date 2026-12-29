@@ -72,21 +72,15 @@ fn takes_last_life(zone: &Zone, lives: Option<f64>) -> bool {
         && matches!(&zone.effect, Effect::Hurt(harm) if kills(harm))
 }
 
-/// Returns a zone without its upper part in which the player arrives, because a block only notices who gets into it from outside. So the player falls onto it.
-fn below_arrivals(mut zone: Zone, map: &Map, users: &Users) -> Zone {
-    let passages = map.zones.iter().enumerate();
-    let exits = passages.filter_map(|(index, other)| match &other.effect {
-        Effect::Move(passage) => Some(users.of(index).exit(passage)),
-        _ => None,
-    });
+/// Returns a zone whose upper side goes through the middle of everybody whom a teleporter leads into it, because a block only notices who touches one of its sides. So it does as soon as they arrive.
+fn through(mut zone: Zone, arrivals: &[Point]) -> Zone {
     let [.., up] = zone.rotation.axes();
-    for exit in exits {
-        let way = zone.rotation.inverse().apply(exit - zone.position);
+    for place in arrivals {
+        let way = zone.rotation.inverse().apply(*place - zone.position);
         let mut sides = way.axes().into_iter().zip(zone.size.axes());
         let is_inside = sides.all(|(way, size)| way.abs() < size / 2.0);
-        let feet = AIMBEAST.common_bodies.half_player + AIMBEAST.common_room.gap;
-        let height = way.z - feet + zone.size.z / 2.0;
-        if is_inside && height > 0.0 {
+        if is_inside {
+            let height = way.z + zone.size.z / 2.0;
             zone.position = zone.position - up * ((zone.size.z - height) / 2.0);
             zone.size.z = height;
         }
@@ -105,21 +99,29 @@ pub(crate) fn build(
     let throwing = map.zones.iter();
     let throwing = throwing.filter(|zone| matches!(zone.effect, Effect::Throw(_)));
     let most = AIMBEAST.zone_write.most_pads / throwing.count().max(1) as f64;
-    for (index, zone) in map.zones.iter().enumerate() {
+    let users_of = |index: usize| {
         let bots = bots.iter().copied();
+        let bots = bots.filter(|(_, fate)| fate.touched.contains_key(&index));
         let users = Users {
             index,
-            bots: bots
-                .filter(|(_, fate)| fate.touched.contains_key(&index))
-                .collect(),
+            bots: bots.collect(),
             player: player.filter(|it| it.walks || it.fate.touched.contains_key(&index)),
         };
-        if users.bots.is_empty() && users.player.is_none() {
+        (!users.bots.is_empty() || users.player.is_some()).then_some(users)
+    };
+    let passages = map.zones.iter().enumerate();
+    let arrivals = passages.filter_map(|(index, zone)| match &zone.effect {
+        Effect::Move(passage) => Some(users_of(index)?.exit(passage)),
+        _ => None,
+    });
+    let arrivals: Vec<_> = arrivals.collect();
+    for (index, zone) in map.zones.iter().enumerate() {
+        let Some(users) = users_of(index) else {
             continue;
-        }
+        };
         let is_last = users.bots.is_empty() && takes_last_life(zone, lives);
         if ends_run(zone, limit) || is_last {
-            let zone = below_arrivals(users.fitted(zone), map, &users);
+            let zone = through(users.fitted(zone), &arrivals);
             things
                 .last
                 .push(LAST.fill(zone.position, zone.rotation, zone.size));

@@ -2867,7 +2867,8 @@ It is only done if a single bot is there at a time, all of them come in turn, al
 **Limits.** The player falls at the kill, while KovaaKs needs 0.1 to 0.3 s to throw him. The list begins again after its last bot, but a container only counts one number of kills, so a second round has no trapdoors.
 
 **The end of the only life [read].** A `Hurt` with `Kill` ends the run in KovaaKs if `PlayerMaxLives` is 1. A `Kill_Block` only begins the next life in Aimbeast, also with `OnPlayerDeath` `END SESSION` (docs/app.md). So such a zone becomes an `End_Game_Block`, unless bots get into it too.
-A block only notices who comes into it from outside, because its triangles have one side (0x180101720 in PhysX). If a teleporter leads the player into a zone, the block ends below the feet of the player, who falls onto it. That happened at the end of "TRACKING RITE OF AIMER".
+A block only notices who touches one of its sides, because it consists of triangles. So whoever a teleporter leads into the middle of one is only noticed on the way out, and not at all if somebody flies over it. In KovaaKs, the zone counts at once. So the upper side of such a block goes through the middle of the body where it arrives **[played: the run ends in the same frame]**.
+That is how "TRACKING RITE OF AIMER" ends for the player, and "1w1ts flick pressure" for its runner: an invisible teleporter in front of the player leads it into the zone behind.
 
 **The version of the character [read].** The capsule of the player only notices `Kill_Block`, `End_Game_Block` and the containers that do the same if the character file has `GameVersion` 1.9 or later (`AB_C_Trainer` 6640 to 6715). Only the pauses of a possessed player depend on that number too (62859). Until 0.2.0-beta.1, new characters had 1.8, so no deadly block of a converted map
 did anything to the player. They have 1.9 now.

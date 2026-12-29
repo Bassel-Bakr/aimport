@@ -446,7 +446,7 @@ fn zones_above_the_limit_end_the_run() {
     }
 }
 
-/// A zone that kills the player ends the run if that is the only life, and else the next one begins. The block ends below the feet of a player whom a teleporter leads into it, because it only notices who gets in from outside. The file of the
+/// A zone that kills the player ends the run if that is the only life, and else the next one begins. The upper side of the block goes through the middle of a player whom a teleporter leads into it, because it only notices who touches a side. The file of the
 /// character has the version from which on such blocks notice the player at all (`AB_C_Trainer` 6640).
 #[test]
 fn the_last_life_ends_the_run() {
@@ -469,7 +469,7 @@ fn the_last_life_ends_the_run() {
     let player = Point::new(-3000.0, 0.0, 200.0);
     for (lives, name, leads, top) in [
         (Some(1.0), "End_Game_Block", false, 650.0),
-        (Some(1.0), "End_Game_Block", true, 400.0 - 85.0),
+        (Some(1.0), "End_Game_Block", true, 400.0),
         (None, "Kill_Block", false, 650.0),
     ] {
         let mut scenario = room(zone(place, size, harm), player, far);

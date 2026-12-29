@@ -125,15 +125,6 @@ impl Users<'_> {
         parts.collect()
     }
 
-    /// Returns the player as the only user of the zone with another number.
-    pub(crate) fn of(&self, index: usize) -> Self {
-        Self {
-            index,
-            bots: Vec::new(),
-            player: self.player,
-        }
-    }
-
     /// Returns where the middle of the body gets that somebody moves through a passage.
     pub(crate) fn exit(&self, passage: &Passage) -> Point {
         let own = self.player.filter(|_| self.bots.is_empty());
