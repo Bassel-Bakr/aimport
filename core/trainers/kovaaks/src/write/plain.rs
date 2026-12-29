@@ -61,6 +61,8 @@ fn plain_player(name: &str) -> Player {
         weapons: vec![Sourced::unsourced(weapon)],
         clear_view: None,
         possession: None,
+        above: None,
+        rocket: None,
     }
 }
 
@@ -95,6 +97,7 @@ fn plain_bot(name: &str) -> Bot {
         approach: None,
         gun: None,
         blast: 0.0,
+        bite: 0.0,
         scores: true,
     }
 }

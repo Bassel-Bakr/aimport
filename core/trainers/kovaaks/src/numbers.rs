@@ -89,6 +89,8 @@ pub struct All {
     pub movement_pieces: MovementPieces,
     /// Those of `movement::read`.
     pub movement_read: MovementRead,
+    /// Those of `movement::recordings`.
+    pub movement_recordings: MovementRecordings,
     /// Those of `movement::slopes`.
     pub movement_slopes: MovementSlopes,
     /// Those of `movement::tilts`.
@@ -630,6 +632,14 @@ pub struct MovementPieces {
     pub spare: f64,
     /// Of how many random places the player takes the best one.
     pub hand: usize,
+}
+
+/// The numbers of `movement::recordings`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MovementRecordings {
+    /// How far up somebody looks at most who looks straight down, in degrees.
+    pub down: f64,
 }
 
 /// The numbers of `movement::read`.

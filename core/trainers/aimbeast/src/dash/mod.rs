@@ -7,4 +7,5 @@
 //! still blinks (docs/porting-followup.md, C-046).
 
 pub(crate) mod read;
+pub(crate) mod rockets;
 pub(crate) mod write;

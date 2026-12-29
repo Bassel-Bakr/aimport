@@ -7911,3 +7911,29 @@ accelerations and pushes, as well as the factors `Gravity`, `GravityScale` and `
 - A scenario stays as it is if the factor would be above 12, if it gives points for distances (`ScorePerDistance`), or if it plays a recording of places (`AbsolutePosition`), because these would not grow.
 - A setting that is not in the file keeps the default of the game, which does not grow. Files that the game has saved have all of them.
 - The report says it, and shows the numbers of the larger scenario after that.
+
+## C-118: Scenarios seen from above
+
+**KovaaKs [read in the code and the files].** `ThirdPersonCamera` puts the camera at the end of an arm with the length `TPSArmLength` behind the eyes (C-112). With a recording that turns the view (`PlaybackOptions.OverrideRotation`) and always looks straight down, it hangs above the player, and the mouse does nothing. "Worm The Eater", "Infernal Maze" and "The World's Hardest Scenario" do that. The same recording holds
+the trigger. The shots go straight down from the eyes, so they hit whoever is where the player is: food that dies, or an enemy whose damage ends the run (`EndChallengeAfterDamage`). In "Infernal Maze", the enemies also bite with a melee ability, and the player has 1 health and one life.
+
+**Aimbeast [read]** (`AB_C_Trainer`, 1161 to 1190 and 3659 to 3664). The camera behind the player is a setting of the person who plays (`DefaultCameraMode`, `TPCameraOffsetX`, `Y` and `Z` in `Config.cfg`), and a key. A scenario can only forbid it (`DisableThirdPerson?`). The mouse always turns the view, by at most 89.9° down (0x142ee9159). A start that looks down leans the whole body, so that it can hardly walk (0x1429f7220).
+
+**Conversion [chosen, since 2026-12-29]** (`core/trainers/aimbeast/src/write/overhead.rs`). The player is where the camera was:
+
+- The start, the zones, and invisible copies of all walls and floors that the player can touch are as much higher as the arm is long, minus what the eyes of both bodies differ. The copies are as much wider to each side as the old body was wider than the new one.
+- The weapon hits at once. With the mouse all the way down, it hits what is right below, which is where the player was.
+- A bot ends the run at the first hit (`ON HIT`, `END MATCH`) if a single hit does as much damage as `EndChallengeAfterDamage` allows, or if its bite kills a player who has only one life. The first of these holds for all scenarios, also without such a camera.
+
+**Limits.** Nobody has to look down or to shoot, and there is no body to see. An enemy that bites reaches farther in KovaaKs than its body. A player with a camera behind them who can turn the view, as in "DotTS Auto", looks through their eyes in Aimbeast.
+
+## C-119: Players whom their own shots push
+
+**KovaaKs [read]** (0x14108aca0, 0x141063480). An explosion also hurts and pushes whoever shot: its damage falls evenly from `DamageAtCenter` to `DamageAtEdge` up to `Radius`, by the distance to the middle of the body, times `SelfDamageMultiplier`, `KnockbackFactor` (`KnockbackFactorAir` in the air) and `DamageKnockbackFactor`. The push leads away from the explosion. In both "Frog The Escaper" scenarios, the player cannot walk or jump and only gets around like that.
+
+**Aimbeast [read]** (`AB_Projectile` 4294 to 5770, `AB_C_Trainer` 4219 to 4231 and 12557). Explosions and shots of the player only look for bots, so they never push the player. But with `EnableLeap?`, the jump key lets the player leap in the air (`AB_C_Trainer` 17870 to 18753), with a speed of `LeapDistanceMin` to `LeapDistanceMax` added on the level and one of `Leap Z Force Min` to `Leap Z Force Max` up instead of the own. Without a key
+for a direction, the leap goes where the player looks, and with a negative distance away from there.
+
+**Conversion [chosen, since 2026-12-29]** (`core/trainers/aimbeast/src/dash/rockets.rs`). The leap goes away from where the player looks, as strong and as steep as the shot at a level ground that throws the player farthest. `LeapChargeTime` is the time between two shots. A jump is as high as a shot straight down throws, because the leap only works in the air. The keys for walking still do nothing, because the speed is 0.
+
+**Limits.** The leap is always equally strong and steep, and it comes from the jump key, not from the shot. Shots at walls do nothing.

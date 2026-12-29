@@ -42,6 +42,8 @@ pub struct All {
     pub crouch_tries: CrouchTries,
     /// Those of `crouch::write`.
     pub crouch_write: CrouchWrite,
+    /// Those of `dash::rockets`.
+    pub dash_rockets: DashRockets,
     /// Those of `dash::read`.
     pub dash_read: DashRead,
     /// Those of `dash::write`.
@@ -196,6 +198,8 @@ pub struct All {
     pub write_bots: WriteBots,
     /// Those of `write::map`.
     pub write_map: WriteMap,
+    /// Those of `write::overhead`.
+    pub write_overhead: WriteOverhead,
     /// Those of `zone::parts`.
     pub zone_parts: ZoneParts,
     /// Those of `zone::read`.
@@ -416,6 +420,14 @@ pub struct CrouchWrite {
     pub delay: f64,
     /// Shortest time for which a bot can keep each of two speeds by events.
     pub shortest_turn: f64,
+}
+
+/// The numbers of `dash::rockets`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DashRockets {
+    /// How many shots at the ground are compared, from the feet to the end of their reach.
+    pub tries: u32,
 }
 
 /// The numbers of `dash::read`.
@@ -1407,6 +1419,16 @@ pub struct WeaponWrite {
 pub struct WriteBots {
     /// Delay in seconds from which a bot never comes back within a run.
     pub never: f64,
+}
+
+/// The numbers of `write::overhead`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WriteOverhead {
+    /// How much the upper side of a wall may lean, as the cosine of the angle, so that its copy gets wider.
+    pub upright: f64,
+    /// How thin a copy of a wall becomes at most, in centimetres.
+    pub thinnest: f64,
 }
 
 /// The numbers of `write::map`.

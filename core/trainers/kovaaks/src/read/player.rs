@@ -8,7 +8,7 @@ use crate::file::profiles::Profiles;
 use crate::read::{bots, characters};
 use crate::session::read as sessions;
 use crate::spawn::room::clear_view;
-use crate::weapon::backfire::{Shooter, explosion_losses};
+use crate::weapon::backfire::{Shooter, explosion_losses, rocket};
 use crate::weapon::read as weapons;
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{Player, Weapon};
@@ -41,11 +41,17 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Sourced<Player> {
             weapons.push(weapon);
         }
     }
+    let first = split_names(profile.text("WeaponProfileNames"));
+    let first = first
+        .first()
+        .and_then(|name| profiles.section(&WEAPON, name));
     let player = Player {
         character,
         weapons,
         clear_view: clear_view(profile),
         possession: None,
+        above: None,
+        rocket: rocket(first, shooter),
     };
     let keeps_away = profile.signed("BlockedSpawnRadius") > 0.0;
     let caveat = "nothing keeps other characters away from where the player appears";

@@ -52,7 +52,9 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Result<Sourced<Bots>,
         };
         if foes.player {
             let profile = profiles.section(&BOT, &kind.name);
-            bot.value.shove = pushes::shove(profiles, &BOT.read(profile), &body);
+            let profile = BOT.read(profile);
+            bot.value.shove = pushes::shove(profiles, &profile, &body);
+            bot.value.bite = pushes::bite(profiles, &profile, &body);
         }
         if !foes.bots {
             bot.value.pushes.clear();
@@ -129,6 +131,7 @@ fn bot(
         approach: None,
         gun: None,
         blast: 0.0,
+        bite: 0.0,
         scores,
     };
     let dodges = dodges(profiles, profile);

@@ -14,11 +14,16 @@ fn melee<'a>(
     bot: &'a Settings,
     body: &'a Settings,
 ) -> impl Iterator<Item = Settings<'a>> {
-    let abilities = split_names(body.text("AbilityProfileNames")).into_iter();
-    let abilities = abilities.map(|name| split_extension(name, &["abilmelee"]));
-    let melee = abilities.filter(|(_, extension)| !extension.is_empty());
-    let melee = melee.map(|(name, _)| MELEE.read(profiles.section(&MELEE, name)));
+    let melee = abilities(profiles, body);
     melee.filter(|ability| bot.signed("AbilityUseTimer") > 0.0 && !is_used_once(ability))
+}
+
+/// Returns the melee abilities of a character.
+fn abilities<'a>(profiles: &'a Profiles, body: &'a Settings) -> impl Iterator<Item = Settings<'a>> {
+    let names = split_names(body.text("AbilityProfileNames")).into_iter();
+    let names = names.map(|name| split_extension(name, &["abilmelee"]));
+    let names = names.filter(|(_, extension)| !extension.is_empty());
+    names.map(|(name, _)| MELEE.read(profiles.section(&MELEE, name)))
 }
 
 /// Reads the melee abilities of a bot with this character that push others.
@@ -57,6 +62,13 @@ pub(crate) fn shove(profiles: &Profiles, bot: &Settings, body: &Settings) -> Opt
             reach: push.reach,
         })
     })
+}
+
+/// Reads how much damage a bot with this character does to a player who touches it, with all melee abilities that it uses.
+pub(crate) fn bite(profiles: &Profiles, bot: &Settings, body: &Settings) -> f64 {
+    let uses = bot.signed("AbilityUseTimer") > 0.0;
+    let damage = abilities(profiles, body).map(|ability| ability.signed("HurtboxDamage"));
+    damage.filter(|_| uses).sum::<f64>().max(0.0)
 }
 
 /// Returns the time between two uses of an ability. A bot uses it at its first try after

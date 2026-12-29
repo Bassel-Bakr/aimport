@@ -11,9 +11,9 @@ pub(crate) const HUMAN_HEAD: Head = Head {
     offset: 8.0,
 };
 
-/// Tells whether the player cannot walk.
+/// Tells whether the player cannot get anywhere: neither by walking, nor by the push of their own shots.
 pub(crate) fn is_still(player: &Player) -> bool {
-    player.character.movement.speed == 0.0
+    player.character.movement.speed == 0.0 && player.rocket.is_none()
 }
 
 /// Returns where the eyes of the player are, if the player cannot move, so that nothing gets between them and a target.

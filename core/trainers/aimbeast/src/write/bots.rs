@@ -48,6 +48,7 @@ use crate::wall::write::Turns;
 use crate::weapon::guns;
 use crate::write::movement;
 use crate::write::movement::Influences;
+use crate::write::overhead;
 use crate::write::settled;
 use crate::write::trials::{Candidate, Trials};
 use crate::zone::write::ends_run;
@@ -140,6 +141,8 @@ pub(crate) struct Fixtures {
     height: Option<f64>,
     /// How it makes up for walls that do not throw it back, if it does.
     rebound: Option<Rebound>,
+    /// Whether a hit on it ends the run.
+    ends: bool,
     /// Records for what others do to it, and what is lost of that.
     effect: Effect,
 }
@@ -163,6 +166,7 @@ impl Fixtures {
             penalty: self.penalty,
             height: self.height,
             rebound: self.rebound,
+            ends: self.ends,
         };
         write_bot(
             name,
@@ -180,6 +184,8 @@ impl Fixtures {
 struct Cast<'a> {
     /// The scenario.
     scenario: &'a Scenario,
+    /// The scenario as it was read.
+    source: &'a Scenario,
     /// What bots do to others.
     pushes: Pushes<'a>,
     /// The bots.
@@ -236,6 +242,7 @@ impl Cast<'_> {
             penalty: penalty(scenario, ends_by_kills(scenario), bot),
             height: pushes.free_height(kind),
             rebound: self.rebounds.get(&kind.name).copied(),
+            ends: overhead::ends_run(self.source, bot),
             effect,
         }
     }
@@ -331,6 +338,7 @@ pub(crate) fn searches(scenario: &Scenario, effort: Effort) -> Vec<Search> {
     };
     let cast = Cast {
         scenario,
+        source,
         pushes: Pushes::new([scenario, source], effort, time_in_air),
         only_headshots: only_headshots(&kinds),
         kinds,
@@ -364,6 +372,7 @@ pub(crate) fn write<'a>(
     let [helpers, kinds] = without_helpers(&bots.kinds);
     let cast = Cast {
         scenario,
+        source,
         pushes: Pushes::new([scenario, source], choosing.effort, time_in_air),
         only_headshots: only_headshots(&kinds),
         kinds: kinds.clone(),

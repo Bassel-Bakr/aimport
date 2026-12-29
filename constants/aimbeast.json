@@ -84,6 +84,9 @@
     "delay": 0.05,
     "shortest_turn": 1.0
   },
+  "dash_rockets": {
+    "tries": 500
+  },
   "dash_read": {
     "drawn_time": 2.0
   },
@@ -508,6 +511,10 @@
   },
   "write_bots": {
     "never": 100.0
+  },
+  "write_overhead": {
+    "upright": 0.999,
+    "thinnest": 1.0
   },
   "write_map": {
     "deepest": 50000.0,

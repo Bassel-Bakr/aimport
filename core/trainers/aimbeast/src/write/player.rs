@@ -5,6 +5,7 @@ use std::error::Error;
 
 use crate::body::write::{is_as_big, player_losses, player_records};
 use crate::common::bodies::is_still;
+use crate::dash::rockets::Leap;
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, Parts, number, scenario_text};
 use crate::file::presets::{CHARACTER_RECORDS, WEAPON_RECORDS};
@@ -29,6 +30,8 @@ pub(crate) fn write(
         weapons,
         clear_view: _,
         possession,
+        above: _,
+        rocket,
     } = &player.value;
     let mut reasons = Vec::new();
     if !is_still(&player.value) && !is_as_big(character) {
@@ -53,6 +56,10 @@ pub(crate) fn write(
             replace(&mut changes, "JumpVelocity", character.movement.jump_speed);
         }
         changes.extend(write_possession(possession, character, parts, report)?);
+    }
+    if let Some(leap) = rocket.and_then(|rocket| Leap::new(rocket, character)) {
+        leap.change(&mut changes);
+        report.note(leap.note());
     }
     let name = parts.add(&CHARACTER, &character.name, &CHARACTER_RECORDS, changes)?;
     let mut target = format!("{name}.{}", CHARACTER.extension);

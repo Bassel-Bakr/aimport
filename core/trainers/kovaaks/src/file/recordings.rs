@@ -262,7 +262,7 @@ fn step_bytes(step: &Step) -> Vec<u8> {
     let keys = [step.crouches, step.jumps, false, false];
     let keys = keys.map(|is_held| [i32::from(is_held), 0].map(i32::to_le_bytes).concat());
     bytes.extend(keys.concat());
-    let places = [step.place, [0.0; 3], step.speed].concat();
+    let places = [step.place, step.view, step.speed].concat();
     bytes.extend(places.into_iter().flat_map(f32::to_le_bytes));
     let rises = step.speed[2].abs() >= KOVAAKS.file_recordings.rising;
     bytes.push(if rises { IN_AIR } else { ON_GROUND });

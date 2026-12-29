@@ -75,6 +75,7 @@ pub(crate) fn kind(name: &str, gravity: f64) -> BotKind {
         approach: None,
         gun: None,
         blast: 0.0,
+        bite: 0.0,
         scores: true,
     };
     BotKind {

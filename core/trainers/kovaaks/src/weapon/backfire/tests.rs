@@ -43,3 +43,30 @@ fn explosions_are_one_hit() {
     assert!(!losses(at_bots, false).contains(&EACH_BOT));
     assert!(!losses("ExplodesOnContactWithEnemy=false", true).contains(&EACH_BOT));
 }
+
+/// The push of an explosion is its damage times all factors, for somebody in the air (0x14108aca0 and 0x141063480 of KovaaKs 3.9.16).
+#[test]
+fn rockets_push_their_shooter() {
+    let read = |settings: &str| {
+        let text = format!(
+            "Name=Test\n\n[Weapon Profile]\nName=Rocket\nType=Hitscan\nRadius=500.0\nDamageAtCenter=120.0\nDamageAtEdge=20.0\nTimeBetweenShots=0.8\nKnockbackFactorAir=15.0\n{settings}\n\n[Map Data]\nreflex map version 8"
+        );
+        let document = Document::parse(&text).expect("the text is valid");
+        let profiles = Profiles::new(&document.sections);
+        let shooter = Shooter {
+            is_invincible: true,
+            knockback: 2.0,
+            scores_hits: false,
+        };
+        rocket(profiles.section(&WEAPON, "Rocket"), shooter)
+    };
+    let expected = Rocket {
+        push: [1800.0, 300.0],
+        reach: 500.0,
+        pause: 0.8,
+    };
+    let own = "SelfDamageMultiplier=0.5";
+    assert_eq!(read(&format!("Explosive=true\n{own}")), Some(expected));
+    assert_eq!(read(&format!("Explosive=false\n{own}")), None);
+    assert_eq!(read("Explosive=true\nSelfDamageMultiplier=0.0"), None);
+}

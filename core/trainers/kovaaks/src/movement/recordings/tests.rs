@@ -319,3 +319,25 @@ fn keys_of_a_recording_make_the_player_jump() {
         assert!(is_same, "{found:?} instead of {expected:?}");
     }
 }
+
+/// A camera at the end of an arm hangs above the player if the recording always looks straight down, which a file can have as 270° too. It does not if it looks elsewhere, or if the recording does not turn the view.
+#[test]
+fn cameras_hang_above_the_player() {
+    let looking = |up: f32| {
+        [0.0, 1.0].map(|time| Step {
+            time,
+            view: [up, 90.0, 0.0],
+            ..Step::default()
+        })
+    };
+    let arm = "ThirdPersonCamera=true\nTPSArmLength=1250.0\nTPSOffset=X=0.0 Y=0.0 Z=0.0";
+    let above = |settings: &str, up: f32| {
+        let more = format!("{LOOPS}\n{arm}\n{settings}");
+        possessed(&more, &looking(up)).0.value.above
+    };
+    let turns = "PlaybackOptions.OverrideRotation=true";
+    assert_eq!(above(turns, -89.9), Some(1250.0));
+    assert_eq!(above(turns, 270.1), Some(1250.0));
+    assert_eq!(above(turns, -30.0), None);
+    assert_eq!(above("", -89.9), None);
+}

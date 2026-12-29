@@ -39,6 +39,8 @@ fn scenario(bots: &[Bot]) -> Scenario {
             weapons: vec![Sourced::unsourced(gun)],
             clear_view: None,
             possession: None,
+            above: None,
+            rocket: None,
         })),
         bots: Sourced::unsourced(Bots {
             count: 1,

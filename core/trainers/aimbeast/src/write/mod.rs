@@ -8,6 +8,7 @@
 pub(crate) mod bots;
 pub(crate) mod map;
 pub(crate) mod movement;
+pub(crate) mod overhead;
 pub(crate) mod player;
 pub(crate) mod settled;
 pub(crate) mod trials;
@@ -68,6 +69,8 @@ pub(crate) fn files(
     let source = scenario;
     let trials = Trials::new(scenario, effort).filter(|_| !is_stage);
     let movement = if is_stage { Effort::Quick } else { effort };
+    let lifted = overhead::lift(scenario, report);
+    let scenario = lifted.as_ref().unwrap_or(scenario);
     let spring = springs::lay(scenario, report);
     let scenario = spring.as_ref().map_or(scenario, |it| &it.scenario);
     let shoved = shoves::lay(scenario, report);

@@ -578,6 +578,21 @@ pub struct Player {
     pub clear_view: Option<ClearView>,
     /// The recording that moves the player instead of its own keys, if one does.
     pub possession: Option<Sourced<Possession>>,
+    /// How far above the eyes the camera is, if it always looks straight down on the player from there.
+    pub above: Option<f64>,
+    /// How the player's own shots push them, if they do.
+    pub rocket: Option<Rocket>,
+}
+
+/// How an explosion pushes whoever shot, away from its middle.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Rocket {
+    /// The speed that it adds to a body whose middle is where it explodes, and to one at the end of its reach. Between these, it changes evenly.
+    pub push: [f64; 2],
+    /// How far it reaches.
+    pub reach: f64,
+    /// Seconds from one shot to the next.
+    pub pause: f64,
 }
 
 /// Recorded movement that takes the place of the player's own. Its directions are seen from where the player looks.
@@ -754,6 +769,8 @@ pub struct Bot {
     pub gun: Option<Sourced<Gun>>,
     /// Damage that the player takes when the bot loses its last health by itself.
     pub blast: f64,
+    /// Damage that the player takes from a touch of the bot.
+    pub bite: f64,
     /// Whether the bot gives points.
     pub scores: bool,
 }

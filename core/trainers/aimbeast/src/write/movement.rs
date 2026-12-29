@@ -6,7 +6,7 @@ use std::ptr;
 use std::sync::Arc;
 
 use crate::common::events;
-use crate::common::events::write::must_wait;
+use crate::common::events::write::{NewEvent, must_wait};
 use crate::common::lifts::Way;
 use crate::common::profiles::{PROFILES, longest_used};
 use crate::crouch::write::lasting_speed;
@@ -54,6 +54,14 @@ const NO_MATE: &str =
 const ONE_SPEED: &str =
     "an Aimbeast bot is equally fast in every direction, so some directions get another speed";
 
+/// The event of a bot that ends the run at the first hit.
+const OVER: NewEvent = NewEvent {
+    names: ["ON HIT", "END MATCH"],
+    chance: 1.0,
+    power: None,
+    interval: None,
+};
+
 /// What the player and the room have to do with the movement of a bot.
 #[derive(Debug)]
 pub(crate) struct Influences {
@@ -75,6 +83,8 @@ pub(crate) struct Influences {
     pub height: Option<f64>,
     /// How it makes up for walls that do not throw it back, if it does.
     pub rebound: Option<Rebound>,
+    /// Whether a hit on it ends the run.
+    pub ends: bool,
 }
 
 /// Writes the movement profiles of a bot, and returns the records of the bot for
@@ -91,6 +101,7 @@ pub(crate) fn write(
         penalty,
         height,
         rebound,
+        ends,
     }: Influences,
     body: &mut [NamedValue],
     parts: &mut Parts,
@@ -103,6 +114,7 @@ pub(crate) fn write(
     let mut events = Vec::from_iter(boosts::event(bot));
     events.extend(freezes::event(bot));
     events.extend(penalties::event(&bot.character, penalty));
+    events.extend(ends.then_some(OVER));
     let Some(main) = main.map(|pattern| &pattern.value) else {
         let mut records = events::write::records(events, reasons);
         records.push(("MovementSpeed", number(movement.speed)));

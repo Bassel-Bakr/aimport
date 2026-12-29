@@ -457,6 +457,7 @@ pub mod samples {
             team: None,
             blocks: false,
             blast: 0.0,
+            bite: 0.0,
             scores: true,
         }
     }

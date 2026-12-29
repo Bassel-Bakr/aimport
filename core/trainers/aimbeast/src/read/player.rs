@@ -50,6 +50,8 @@ pub(crate) fn read(name: &str, stances: Stances, files: &mut Files) -> Sourced<P
         weapons: vec![weapon],
         clear_view: None,
         possession,
+        above: None,
+        rocket: None,
     };
     profile.sourced(player, caveats)
 }

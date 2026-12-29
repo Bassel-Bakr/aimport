@@ -192,6 +192,8 @@ fn bots_do_not_appear_in_the_player() {
         weapons: Vec::new(),
         clear_view: None,
         possession: None,
+        above: None,
+        rocket: None,
     }));
     let mut rules = rules(&scenario);
     for (closing, expected) in [
@@ -279,6 +281,8 @@ fn led(time: f64) -> Scenario {
         weapons: Vec::new(),
         clear_view: None,
         possession: Some(Sourced::unsourced(possession)),
+        above: None,
+        rocket: None,
     }));
     scenario
 }
@@ -350,6 +354,8 @@ fn scenarios_move_the_player() {
             weapons: Vec::new(),
             clear_view: None,
             possession: None,
+            above: None,
+            rocket: None,
         }));
         stand(&mut scenario);
         let scene = watch(&scenario, 2.0, None);

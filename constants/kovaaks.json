@@ -224,6 +224,9 @@
     "slope": 0.1,
     "old_level": 0.9
   },
+  "movement_recordings": {
+    "down": -85.0
+  },
   "movement_cooldowns": {
     "changes": 20000,
     "seed": 55

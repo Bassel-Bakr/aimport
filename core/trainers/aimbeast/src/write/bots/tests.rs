@@ -97,6 +97,7 @@ fn with_bot<T>(
     let trials = Trials::new(scenario, Effort::Thorough);
     let kinds: Vec<_> = scenario.bots.value.kinds.iter().collect();
     let cast = Cast {
+        source: scenario,
         scenario,
         pushes: Pushes::new([scenario, scenario], Effort::Thorough, time_in_air),
         only_headshots: only_headshots(&kinds),

@@ -7,7 +7,7 @@ use crate::file::format::Section;
 use crate::file::kinds::WEAPON;
 use crate::file::profiles::Profiles;
 use crate::weapon::backfire;
-use contracts::scenario::profiles::{Bot, Character};
+use contracts::scenario::profiles::{Bot, Character, Rocket};
 use contracts::scenario::{Scenario, Sourced};
 use support::settings::Settings;
 
@@ -158,6 +158,21 @@ fn charge_misses(scenario: &mut Scenario, hurt: f64, sources: Vec<String>) {
 /// Tells whether a bot also hurts the player.
 fn hurts_player(bot: &Bot) -> bool {
     bot.gun.is_some() || bot.blast > 0.0
+}
+
+/// Reads how the explosions of a weapon push the player who shoots it, if they do (0x14108aca0 and 0x141063480). The factor for somebody in the air counts, because they are there most of the time.
+pub(crate) fn rocket(section: Option<&Section>, shooter: Shooter) -> Option<Rocket> {
+    let profile = WEAPON.read(Some(section?));
+    let number = |key| profile.signed(key);
+    let factor = number("SelfDamageMultiplier") * number("KnockbackFactorAir") * shooter.knockback;
+    let push = ["DamageAtCenter", "DamageAtEdge"].map(|key| number(key) * factor);
+    let reach = number("Radius");
+    let explodes = profile.flag("Explosive") && reach > 0.0;
+    (explodes && push[0] > 0.0).then(|| Rocket {
+        push,
+        reach,
+        pause: number("TimeBetweenShots"),
+    })
 }
 
 /// Lists what is lost about the explosions of a weapon. They are always there at walls, and for

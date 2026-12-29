@@ -3,11 +3,13 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KOVAAKS;
 use crate::file::format::{Document, Line, Section};
 use crate::file::kinds::{BOT, DODGE};
 use crate::file::names::weighted;
 use crate::file::profiles::Profiles;
 use crate::file::recordings::{EXTENSION, Recording, Step, read};
+use crate::file::text::parse_vector;
 use contracts::problem::Problem;
 use contracts::scenario::profiles::{self, Half, Movement, Pattern, recorded_swing};
 use contracts::scenario::{Scenario, Sourced};
@@ -218,6 +220,13 @@ pub(crate) fn possess(
         player.caveats.retain(|reason| *reason != RECORDED);
         player.value.possession = Some(found.into_possession(file.clone()));
     }
+    if let Some(player) = &mut scenario.player {
+        let character = profiles.character(&scenario.character.value);
+        player.value.above = above(&character, name, find_file);
+        if player.value.above.is_some() {
+            player.caveats.retain(|reason| *reason != RECORDED);
+        }
+    }
     let bots = scenario.bots.value.kinds.iter_mut();
     for bot in bots.filter_map(|kind| kind.profile.as_mut()) {
         let character = &bot.value.character;
@@ -227,6 +236,29 @@ pub(crate) fn possess(
         }
     }
     lost
+}
+
+/// Returns how far above the eyes the camera of a character is, if it is at the end of an arm behind them and a recording lets them look straight down all the time (docs/porting-followup.md, C-118). It can have that angle as 270° too.
+fn above(character: &Settings, name: &str, find_file: FindFile) -> Option<f64> {
+    let is_behind = character.flag("ThirdPersonCamera")
+        && character.flag("PlaybackOptions.OverrideRotation")
+        && parse_vector(character.text("TPSOffset")).length() == 0.0;
+    let wanted = character.text("PlaybackOnSpawn");
+    if !is_behind || wanted.is_empty() {
+        return None;
+    }
+    let recordings = find(name, find_file).ok()?;
+    let mut recordings = recordings.iter();
+    let found = recordings.find(|it| it.name.eq_ignore_ascii_case(wanted))?;
+    let looks_down = |step: &Step| {
+        let up = f64::from(step.view[0]);
+        (up + 180.0).rem_euclid(360.0) - 180.0 <= KOVAAKS.movement_recordings.down
+    };
+    let mut steps = found.steps.iter().skip(1).peekable();
+    let is_down = steps.peek().is_some() && steps.all(looks_down);
+    character
+        .number("TPSArmLength")
+        .filter(|arm| is_down && *arm > 0.0)
 }
 
 /// Tells whether the recording of a profile presses the keys for the movement.
