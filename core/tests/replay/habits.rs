@@ -44,14 +44,6 @@ impl Stage {
         });
         up - down
     }
-
-    /// Returns the same room without any pushes.
-    pub(super) fn without_pushes(&self) -> Self {
-        Self {
-            strength: [0.0; 2],
-            ..*self
-        }
-    }
 }
 
 /// Where a bot is over a long time, and how fast it moves.

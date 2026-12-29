@@ -1,6 +1,7 @@
 //! Judges what a player notices about a conversion, from the source to the new files as the
 //! other game reads them.
 
+use geometry::maths::Maths;
 use std::collections::BTreeMap;
 use std::fmt;
 
@@ -65,7 +66,7 @@ const EYES: Kind = Kind {
 /// Shots in a second while the button is held, or at most.
 const RATE: Kind = Kind {
     name: "shots per second",
-    words: &[],
+    words: &["at most 100 times"],
 };
 
 /// Shots until the player has to reload, which are endless without a magazine.
@@ -142,7 +143,11 @@ const MEAN_SPEED: Kind = Kind {
 /// Jumps of a target in each minute, with the timers that the files have.
 const JUMPS: Kind = Kind {
     name: "jumps of a target per minute",
-    words: &["at most 10"],
+    words: &[
+        "at most 10",
+        "jumps at the start are left out",
+        "pushes up are random in another way",
+    ],
 };
 
 /// Hits that a target survives, and the last one. They are endless if nothing kills it.
@@ -346,7 +351,9 @@ fn target(
     let distances = |eyes| map.map_or_else(Vec::new, |map| distances(&map.value, name, eyes));
     let seen = distances(eyes);
     let angle = |half: f64| {
-        let angles = seen.iter().map(|distance| 2.0 * half.atan2(*distance));
+        let angles = seen
+            .iter()
+            .map(|distance| 2.0 * half.arctangent_over(*distance));
         mean(angles).to_degrees().max(SMALLEST)
     };
     let mut facts = vec![

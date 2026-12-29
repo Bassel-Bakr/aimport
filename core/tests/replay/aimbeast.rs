@@ -6,11 +6,12 @@
 use std::collections::BTreeMap;
 
 use super::growth::Growth;
+use super::portals::Portals;
 use super::shapes::block;
 use super::space::{Turn, Vector};
 use super::tries;
-use super::world::{Dash, Heading, Person, Place, Projectile, Solid, Target, Weapon, World};
-use aimbeast::file::format::{Container, SaveObject, TagValue, Value};
+use super::world::{Dash, Heading, Led, Person, Place, Projectile, Solid, Target, Weapon, World};
+use aimbeast::file::format::{Container, SaveObject, Tag, TagValue, Value};
 use aimbeast::file::schema::{BOT, CHARACTER, Class, MAP, MOVEMENT, SCENARIO, WEAPON};
 use contracts::trainer::{FileName, FindFile};
 
@@ -22,6 +23,15 @@ pub const HALF: f64 = 85.0;
 
 /// How far the eyes of every player are above the middle of the body.
 pub const EYES: f64 = 75.0;
+
+/// Radius and half of the height in centimetres of a human bot with the scale 1.
+const HUMAN: [f64; 2] = [45.0, 90.0];
+
+/// Radius in centimetres of a ball, and half of the width and height of a box, with the size 1.
+const BALL: f64 = 25.0;
+
+/// Radius of a capsule with the size 1 in centimetres, and half of the height that its middle adds.
+const CAPSULE: [f64; 2] = [35.0, 50.0];
 
 /// Radius in centimetres at which a projectile with the scale 1 hits something.
 const PROJECTILE: f64 = 50.0;
@@ -36,14 +46,44 @@ const BLINK_END: f64 = 2.0;
 /// Life time in seconds below which a bot seems to move from one spawn point to the next.
 const LONGEST_HOP: f64 = 0.1;
 
+/// What is not known about a map with teleporters.
+const TELEPORTERS: &str = "Teleporters in the map";
+
 /// Where something is, how it is turned, and its scale.
-struct Transform {
+pub(super) struct Transform {
     /// Its place.
-    place: Vector,
+    pub(super) place: Vector,
     /// How it is turned.
-    turn: Turn,
+    pub(super) turn: Turn,
     /// Scale along each of its own axes.
-    scale: Vector,
+    pub(super) scale: Vector,
+}
+
+impl Transform {
+    /// Reads one from its fields.
+    pub(super) fn read(tags: &[Tag]) -> Self {
+        let mut found = Self {
+            place: [0.0; 3],
+            turn: Turn::NONE,
+            scale: [1.0; 3],
+        };
+        for tag in tags {
+            let name = tag.name.to_string();
+            match (&tag.value, name.split('_').next()) {
+                (TagValue::Quat(parts), _) => {
+                    found.turn = Turn::quaternion(parts.map(f64::from));
+                }
+                (TagValue::Vector(parts), Some("Translation")) => {
+                    found.place = parts.map(f64::from);
+                }
+                (TagValue::Vector(parts), Some("Scale3D")) => {
+                    found.scale = parts.map(f64::from);
+                }
+                _ => {}
+            }
+        }
+        found
+    }
 }
 
 /// The values of a file by their name.
@@ -105,40 +145,23 @@ impl Records {
         }
     }
 
+    /// Returns the fields of everything in a list.
+    pub(super) fn elements(&self, name: &str) -> &[Vec<Tag>] {
+        match self.0.get(name) {
+            Some(Value::Structs(array)) => &array.elements,
+            _ => &[],
+        }
+    }
+
     /// Returns a list of places.
     fn transforms(&self, name: &str) -> Vec<Transform> {
-        let Some(Value::Structs(array)) = self.0.get(name) else {
-            return Vec::new();
-        };
-        let elements = array.elements.iter().map(|tags| {
-            let mut found = Transform {
-                place: [0.0; 3],
-                turn: Turn::NONE,
-                scale: [1.0; 3],
-            };
-            for tag in tags {
-                let name = tag.name.to_string();
-                match (&tag.value, name.split('_').next()) {
-                    (TagValue::Quat(parts), _) => {
-                        found.turn = Turn::quaternion(parts.map(f64::from));
-                    }
-                    (TagValue::Vector(parts), Some("Translation")) => {
-                        found.place = parts.map(f64::from);
-                    }
-                    (TagValue::Vector(parts), Some("Scale3D")) => {
-                        found.scale = parts.map(f64::from);
-                    }
-                    _ => {}
-                }
-            }
-            found
-        });
-        elements.collect()
+        let elements = self.elements(name).iter();
+        elements.map(|tags| Transform::read(tags)).collect()
     }
 
     /// Tells whether a list has anything.
     fn has_any(&self, name: &str) -> bool {
-        matches!(self.0.get(name), Some(Value::Structs(array)) if !array.elements.is_empty())
+        !self.elements(name).is_empty()
     }
 }
 
@@ -293,8 +316,50 @@ fn blink(bot: &Records) -> Option<Dash> {
     })
 }
 
+/// Returns the radius and half of the height of the capsule with which a bot moves (docs/porting-profiles.md, section
+/// 2.5.2). A random size counts as its mean.
+fn mover(bot: &Records) -> [f64; 2] {
+    let size = |name: &str, is_random: &str| {
+        let [min, max] = ["Min", "Max"].map(|end| bot.number(&format!("{name}{end}"), 1.0));
+        if bot.flag(is_random) {
+            (min + max) / 2.0
+        } else {
+            min
+        }
+    };
+    match bot.text("BotType").as_str() {
+        "HUMAN" => HUMAN.map(|part| part * size("HumanBodyScale", "HumanRandomDimensions?")),
+        "SPHERE" => [BALL * size("SphereRadius", "SphereRandomRadius?"); 2],
+        "BOX" => ["BoxWidth", "BoxHeight"].map(|name| BALL * size(name, "BoxRandomDimensions?")),
+        _ => {
+            let is_random = "CapsuleRandomDimensions?";
+            let radius = CAPSULE[0] * size("CapsuleRadius", is_random);
+            [
+                radius,
+                CAPSULE[1] * size("CapsuleHeight", is_random) + radius,
+            ]
+        }
+    }
+}
+
+/// Returns where a bot appears at a spawn point, whose height stays here. If the scenario says so, blocks push it aside
+/// (docs/porting-followup.md, C-063). Its middle is only a bit above the ground then, unless it appears in the air.
+fn place(world: &World, scenario: &Records, bot: &Records, point: Vector) -> Place {
+    let rule = scenario.text("SpawnCollisionHandling");
+    if !rule.starts_with("TRY TO ADJUST LOCATION") {
+        return Place::point(point);
+    }
+    let is_free = bot.flag("KeepSpawnHeightFromGround?") || bot.flag("SpawnInAir?");
+    let ground = world.ground(point).filter(|_| !is_free);
+    let height = ground.map(|ground| ground + bot.number("CapsuleHeightMin", 1.0));
+    let middle = [point[0], point[1], height.unwrap_or(point[2])];
+    let [x, y, _] = world.beside_blocks(middle, mover(bot));
+    Place::point([x, y, point[2]])
+}
+
 /// Reads a bot. The game rounds the points for each event (T_HUD, offsets 14722 to 14952). If the
-/// body gives none, the player has to hit the head. Without gravity, the bot is always in the air.
+/// body gives none, or hits on it do no damage, the player has to hit the head. Without gravity, the bot is always in
+/// the air.
 fn target(
     scenario: &Records,
     name: &str,
@@ -314,14 +379,16 @@ fn target(
     });
     let gravity = bot.number("GravityScale", 1.0) * scenario.number("GravityMultiplier", 1.0);
     let push = if gravity == 0.0 { [push[1]; 2] } else { push };
-    let only_head = scenario.flag("OnlyHeadshot?");
+    let only_head = scenario.flag("OnlyHeadshot?") || damage[0] == 0.0;
     let body = points("ScorePerBodyHit", "BodyHitScoreMultiplier");
     let head = points("ScorePerHeadshot", "HeadshotScoreMultiplier");
     let survives = hits[usize::from(only_head)] > 1.0;
     Target {
         name: name.to_owned(),
         is_helper: false,
+        freed: Vec::new(),
         places,
+        walks: bot.flag("EnableBotMovement?") && bot.number("MovementSpeed", 0.0) > 0.0,
         push: push.map(|speed| if survives { speed } else { 0.0 }),
         hovers: gravity == 0.0
             && (!bot.flag("EnableBotMovement?") || bot.number("AirControl", 1.0) == 0.0),
@@ -330,6 +397,7 @@ fn target(
         growth: Growth::read(bot),
         climber: None,
         half: 0.0,
+        led: None,
         shoves: Vec::new(),
         hits: hits[usize::from(only_head)],
         head_hits: hits[1],
@@ -338,8 +406,8 @@ fn target(
     }
 }
 
-/// Reads the bots, which appear at the points of their group. A shot has a damage to the body and
-/// to the head, and a push on the ground and in the air.
+/// Reads the bots, which appear at the points of their group, or at all points if these come in turn. A shot has a
+/// damage to the body and to the head, and a push on the ground and in the air.
 fn add_targets(
     world: &mut World,
     scenario: &Records,
@@ -351,21 +419,34 @@ fn add_targets(
     let points = map.transforms("AISpawnPointsTransform");
     let point_groups = map.numbers("AISpawnPointsGroups");
     let factor = scenario.number("GravityMultiplier", 1.0);
+    let portals = Portals::read(map);
     for (index, name) in scenario.texts("Bots").iter().enumerate() {
         let Some(bot) = Records::find(name, &BOT, files) else {
             world.unknown.insert("bot without a file".to_owned());
             continue;
         };
-        let is_for_it = |point: usize| point_groups.get(point) == groups.get(index);
+        let is_for_it = |point: usize| {
+            scenario.flag("SpawnInOrderID?") || point_groups.get(point) == groups.get(index)
+        };
         let places = points.iter().enumerate();
         let places = places.filter(|(point, _)| is_for_it(*point));
-        let mut places: Vec<_> = places.map(|(_, at)| Place::point(at.place)).collect();
+        let places = places.map(|(_, at)| place(world, scenario, &bot, at.place));
+        let mut places: Vec<_> = places.collect();
         if hops(scenario, &bot) {
             places.extend(ways(&places));
         }
         let mut target = target(scenario, name, &bot, shot, places);
         let find = |name: &str| Records::find(name, &MOVEMENT, files);
         target.climber = tries::read(&bot, factor, find);
+        let radius = BALL * bot.number("SphereRadiusMin", 1.0);
+        let is_ball = bot.text("BotType") == "SPHERE";
+        let ends = is_ball.then(|| portals.follow(&target.places, radius));
+        if let Some((places, are_all)) = ends.flatten() {
+            target.led = Some(Led { radius, places });
+            if are_all {
+                world.unknown.remove(TELEPORTERS);
+            }
+        }
         world.add_target(target);
     }
 }
@@ -385,16 +466,10 @@ fn ways(places: &[Place]) -> Vec<Place> {
     ways.collect()
 }
 
-/// Returns how many bots there are at once. With a threshold, a new one only comes while few are left,
-/// unless all of them come back at once (docs/porting-followup.md, C-069).
+/// Returns how many bots there are at once. With a threshold, new ones only come once few are left, but then all that
+/// are missing (docs/porting-followup.md, C-069).
 fn count(scenario: &Records) -> f64 {
-    let all = scenario.number("BotNumber", 0.0);
-    let system = scenario.text("SpawningSystem");
-    if scenario.flag("Enable Spawn Bots Threshold?") && !system.eq_ignore_ascii_case("INSTANT") {
-        all.min(scenario.number("Spawn Bots Threshold", 0.0).floor() + 1.0)
-    } else {
-        all
-    }
+    scenario.number("BotNumber", 0.0)
 }
 
 /// Reads the power of the accuracy. The score has the square root of each multiplier.

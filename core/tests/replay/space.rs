@@ -1,6 +1,7 @@
 //! Points, turns, convex bodies and rays. Nothing here is from the converter, so that a mistake
 //! in its geometry cannot hide itself.
 
+use geometry::maths::Maths;
 use std::f64::consts::PI;
 
 /// A place or a step in centimetres: forward, to the right and up.
@@ -63,7 +64,7 @@ impl Turn {
     /// Reads a rotator of the engine in degrees.
     pub fn rotator([roll, pitch, yaw]: [f64; 3]) -> Self {
         let [(sr, cr), (sp, cp), (sy, cy)] =
-            [roll, pitch, yaw].map(|angle| angle.to_radians().sin_cos());
+            [roll, pitch, yaw].map(|angle| angle.to_radians().sine_cosine());
         Self([
             [cp * cy, cp * sy, sp],
             [sr * sp * cy - cr * sy, sr * sp * sy + cr * cy, -sr * cp],
@@ -108,7 +109,7 @@ impl Turn {
     /// Returns the angle in degrees of the front, seen from above.
     pub fn yaw(&self) -> f64 {
         let [front, ..] = self.0;
-        front[1].atan2(front[0]).to_degrees()
+        front[1].arctangent_over(front[0]).to_degrees()
     }
 }
 
@@ -222,6 +223,26 @@ impl Body {
         }
         (near > TINY).then_some(near)
     }
+
+    /// Returns the shortest way out of the body for an upright capsule with a radius and half of its height, or none if
+    /// it does not touch the body. If its middle is outside, only the sides count that it is in front of
+    /// (docs/porting-followup.md, "Way out of triangles").
+    pub fn way_out(&self, middle: Vector, [radius, half]: [f64; 2]) -> Option<Vector> {
+        let depths = self.sides.iter().map(|side| {
+            let reach = radius + (half - radius).max(0.0) * side.normal[2].abs();
+            let left = side.distance - dot(side.normal, middle);
+            (left + reach, side.normal, side.distance)
+        });
+        let is_in_front =
+            |(_, normal, distance): &(f64, Vector, f64)| dot(*normal, middle) > *distance;
+        let is_outside = depths.clone().any(|it| is_in_front(&it));
+        if depths.clone().any(|(depth, ..)| depth <= 0.0) {
+            return None;
+        }
+        let sides = depths.filter(|it| !is_outside || is_in_front(it));
+        let least = sides.min_by(|one, other| one.0.total_cmp(&other.0))?;
+        Some(times(least.1, least.0))
+    }
 }
 
 impl Side {
@@ -295,7 +316,7 @@ pub fn directions(count: usize) -> Vec<Vector> {
         let place = index as f64 + 0.5;
         let height = 1.0 - 2.0 * place / count as f64;
         let width = (1.0 - height * height).sqrt();
-        let (sin, cos) = (turn * place).sin_cos();
+        let (sin, cos) = (turn * place).sine_cosine();
         [width * cos, width * sin, height]
     });
     directions.collect()

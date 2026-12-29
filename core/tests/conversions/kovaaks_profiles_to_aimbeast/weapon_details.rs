@@ -2,6 +2,7 @@
 
 use super::*;
 use aimbeast::file::format::TagValue;
+use geometry::maths::Maths;
 
 /// Section of the only weapon.
 const GUN: &str = "[Weapon Profile] Gun";
@@ -53,7 +54,7 @@ fn bullets_have_their_own_places() {
             ("MaxRecoilVerticalStrength", float(0.0)),
         ];
         files.assert_records(FILE, &expected);
-        let [half, whole] = [0.5_f32, 1.0].map(|angle| 500.0 * angle.to_radians().tan());
+        let [half, whole] = [0.5_f32, 1.0].map(|angle| 500.0 * angle.to_radians().tangent());
         let expected = [[0.0, 0.0], [half, 0.0], [0.0, half], [-whole, 0.0]];
         assert_points(&points(&files), &expected);
         files.assert_section(GUN, Outcome::Converted, "");

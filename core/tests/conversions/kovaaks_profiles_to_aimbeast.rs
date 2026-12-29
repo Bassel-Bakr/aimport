@@ -9,9 +9,12 @@ use contracts::Effort;
 use contracts::scenario::Scenario;
 use contracts::scenario::profiles::{Change, Half, Held, Range};
 use contracts::trainer::{FileName, FindFile, Trainer, find_nothing};
+use geometry::maths::Maths;
+use geometry::space::{Point, Rotation};
 use kovaaks::Kovaaks;
 use physics::obstacles::Obstacles;
 
+mod below_zero;
 mod weapon_details;
 
 /// Returns the gravity in Aimbeast that is as strong as one in KovaaKs. Their worlds pull with 1350 and 800 cm/s².
@@ -32,7 +35,7 @@ const PROFILES: &str = "\
 
 /// What most tests expect of each kind of section: something simple that does nothing by itself. It
 /// comes first in each section, so that a setting of the test replaces it.
-const PLAIN: [(&str, &str); 5] = [
+const PLAIN: [(&str, &str); 6] = [
     (
         "[Character Profile]\n",
         "MainBBRadius=55\nMainBBHasHead=false\nMaxHealth=100\nDamageKnockbackFactor=0\n\
@@ -43,12 +46,15 @@ const PLAIN: [(&str, &str); 5] = [
         "[Weapon Profile]\n",
         "DamagePerShot=1\nHeadshotCapable=false\nTimeBetweenShots=0.05\nMagazineMax=0\n\
          ReloadTimeFromEmpty=0.5\nRadius=0\nCircularSpread=true\nKnockbackFactor=0\n\
-         KnockbackFactorAir=0\n",
+         KnockbackFactorAir=0\nSpreadSSA=0,0,0,0\nSpreadSCA=0,0,0,0\nSpreadMSA=0,0,0,0\n\
+         SpreadMCA=0,0,0,0\nSpreadSSH=0,0,0,0\nSpreadSCH=0,0,0,0\nSpreadMSH=0,0,0,0\n\
+         SpreadMCH=0,0,0,0\n",
     ),
     (
         "[Bot Profile]\n",
         "DodgeProfileMinChangeTime=10000\nDodgeProfileMaxChangeTime=10000\n",
     ),
+    ("[Bot Rotation Profile]\n", "Randomized=false\n"),
     (
         "[Dodge Profile]\n",
         "JumpFrequency=0\nMinTargetDistance=0\nMaxTargetDistance=100000\n\
@@ -567,6 +573,134 @@ fn bots_that_bounce_are_reported() {
     }
 }
 
+/// Returns a block with a middle and a size in cm that leans by an angle around the x axis.
+fn leaning_block(middle: [f64; 3], size: [f64; 3], angle: f64) -> String {
+    let turn = Rotation::from_degrees(angle, 0.0, 0.0);
+    let corner = Point::from(middle) - turn.apply(Point::from(size) * 0.5);
+    let [length, width, height] = size.map(|side| side / 100.0);
+    format!(
+        r#"{{"type":"brush","name":"Default","mesh":"Cube","location":"{:.3}, {:.3}, {:.3}","rotation":"{angle:.1}, 0.0, 0.0",
+        "scale":"{length:.3}, {width:.3}, {height:.3}"}}"#,
+        corner.x, corner.y, corner.z
+    )
+}
+
+/// Returns the records for what a bot does at walls: the trigger and the effect of its first event, if it has any.
+fn first_event(files: &Files) -> Option<[String; 2]> {
+    let records = &files.part("Box - A.bot").records;
+    let text = |key: &str| {
+        let record = records
+            .iter()
+            .find(|record| record.name.to_string() == key)?;
+        if let Value::Str(text) = &record.value {
+            Some(text.to_string())
+        } else {
+            None
+        }
+    };
+    let is_on = records
+        .iter()
+        .any(|record| record.name.to_string() == "EnableEvents?" && record.value == flag(true));
+    is_on
+        .then(|| Some([text("EventTrigger_1")?, text("EventTriggered_1")?]))
+        .flatten()
+}
+
+/// Returns a wall at one side of a room, which begins at a height and goes up or down from there while it leans to the middle by an angle.
+fn side_wall_from(side: f64, way: f64, angle: f64) -> String {
+    let (sine, cosine) = angle.to_radians().sine_cosine();
+    let aside = 1000.0 - 1500.0 * sine + 50.0 * cosine;
+    let height = 900.0 + way * (1500.0 * cosine + 50.0 * sine);
+    leaning_block(
+        [2000.0, side * aside, height],
+        [2000.0, 100.0, 3000.0],
+        -way * side * angle,
+    )
+}
+
+/// Returns a scenario with a closed room. The lower and the upper half of its walls to the left and right lean by two angles, so that it is widest in between. A bot jumps from
+/// one side to the other and back.
+fn bounce_text([low, high]: [f64; 2]) -> String {
+    let body = "MainBBType=Spheroid\nMainBBRadius=20\nMainBBHeight=40\nMaxSpeed=500\nAcceleration=48000\nGravity=0.2\nAirControl=1\n\
+                JumpVelocityMin=490\nJumpVelocityMax=490\nCanPogoJump=true\nAllowBufferedJumps=true\nBounceOffWalls=true\nFriction=0\n\
+                BrakingFrictionFactor=0";
+    let moves = "ToggleLeftRight=true\nMinLRTimeChange=60\nMaxLRTimeChange=60\nBlockedMovementPercent=0.5\nBlockedMovementReactionMin=0\n\
+                 BlockedMovementReactionMax=0\nJumpFrequency=1\nMinJumpTime=0.01\nMaxJumpTime=0.01\nCounterStrafeOnCollision=true";
+    let still = with(PROFILES, "Me", "MaxSpeed=0\nGravity=0");
+    let bot = with(&still, "A", "NoAiming=true\nDodgeProfileWeights=1.0");
+    let sections = with(&with(&bot, "Body", body), "Dodge", moves);
+    let ends = [1000.0, 3000.0]
+        .map(|ahead| leaning_block([ahead, 0.0, 1000.0], [100.0, 6000.0, 4000.0], 0.0));
+    let ground = leaning_block([2000.0, 0.0, -50.0], [2000.0, 4000.0, 100.0], 0.0);
+    let sides = [-1.0, 1.0].map(|side| {
+        [
+            side_wall_from(side, -1.0, low),
+            side_wall_from(side, 1.0, high),
+        ]
+    });
+    let points = [spawn_point(1, 0, 300), spawn_point(2, 2000, 300)];
+    let objects = [ends.to_vec(), vec![ground], sides.concat(), points.to_vec()]
+        .concat()
+        .join(",");
+    place_text(&sections, &objects).replace(
+        "PlayerTeam=1\n",
+        "PlayerTeam=1\nBotMaxLives=0\nMapScale=1\n",
+    )
+}
+
+/// Slanted walls of the source throw a bot up each time that it comes to them, so it gets higher than by its jumps. The new one turns around as soon as it touches a wall, and
+/// jumps stronger. Upright walls never throw a bot up, so it looks for walls as usual, and a quick conversion never tries anything else.
+#[test]
+fn bots_get_as_high_between_slanted_walls() {
+    let event = ["ON COLLISION", "SWITCH DIRECTION (L/R)"].map(str::to_owned);
+    let leaning = [18.0, 54.0];
+    for (angles, effort, touches) in [
+        (leaning, Effort::Usual, true),
+        ([0.0; 2], Effort::Usual, false),
+        (leaning, Effort::Quick, false),
+    ] {
+        let files = convert_text_with(&bounce_text(angles), effort);
+        let found = first_event(&files);
+        assert_eq!(
+            found.as_ref() == Some(&event),
+            touches,
+            "{angles:?} {effort:?}: {found:?}"
+        );
+        let reasons = reasons(&files, "[Bot Profile] A");
+        let is_told = reasons.contains("it turns around as soon as it touches one");
+        assert_eq!(is_told, touches, "{angles:?} {effort:?}: {reasons}");
+        let note = note(&files.report, "wall-pushes").map(ToString::to_string);
+        assert_eq!(note.is_some(), touches, "{angles:?} {effort:?}: {note:?}");
+        note.into_iter()
+            .for_each(|note| assert_names_values(&files, &note));
+    }
+}
+
+/// Asserts that a note about walls has the name of the bot, the values of its records, and how close it is.
+#[track_caller]
+fn assert_names_values(files: &Files, note: &str) {
+    let records = &files.part("Box - A.bot").records;
+    let number = |key: &str| {
+        let record = records.iter().find(|record| record.name.to_string() == key);
+        let Some(Value::Float(number)) = record.map(|record| &record.value) else {
+            panic!("{key} is a number")
+        };
+        number
+    };
+    let jump = format!("{} cm/s (`JumpVelocity`)", number("JumpVelocity").round());
+    let fall = format!("{:.3} (`GravityScale`)", number("GravityScale"));
+    for part in [
+        "\"A\" turns around",
+        "`EventTrigger_1` is `ON COLLISION`",
+        &jump,
+        &fall,
+        "from 8 runs of 20 s",
+        "without all this it would be",
+    ] {
+        assert!(note.contains(part), "{part} in {note}");
+    }
+}
+
 /// A bot at its whole speed that counts as slow below that turns around about twice a second, whatever
 /// its own times are. A search finds that.
 #[test]
@@ -919,7 +1053,9 @@ fn zone(
 /// Returns a scenario with these sections and objects in its map. The player is in
 /// team 1, and the bots are in team 2.
 fn place_text(sections: &str, objects: &str) -> String {
-    format!("{TOP}PlayerTeam=1\nBotTeams=2\n{sections}[Map Data]\n{{\"objects\":[{objects}]}}")
+    format!(
+        "{TOP}PlayerTeam=1\nBotTeams=2\n{sections}[Map Data]\n{{\"version\":\"1.0.0\",\"objects\":[{objects}]}}"
+    )
 }
 
 /// Converts the common profiles in a map with a place for the player, and one for
@@ -1397,6 +1533,18 @@ fn useless_crouching_changes_nothing() {
     }
 }
 
+/// The key that leads a flying bot down does not make it crouch if it cannot do that in the air, so it keeps its speed and its height.
+#[test]
+fn keys_of_flights_do_not_crouch() {
+    let flies = LOW.replace("CanCrouchInAir=true\n", "") + "\nIsFlyer=true";
+    let turns = "AlterateJumpCrouchInput=true\nToggleUpDownMinTime=0.5\nToggleUpDownMaxTime=0.5";
+    let files = convert_croucher(&flies, turns);
+    files.assert_records("Box - A.bot", &[("MovementSpeed", float(500.0))]);
+    files.assert_records("Box - Dodge.lmp", &[("CanCrouch?", flag(false))]);
+    let found = files.report.to_string();
+    assert!(!found.contains("crouch"), "{found}");
+}
+
 /// A bot that has two speeds in turns changes them by events, if its times are long and always the same.
 #[test]
 fn speeds_in_turns_become_events() {
@@ -1533,7 +1681,9 @@ fn losses_of_crouching_are_reported() {
         ),
     ] {
         let files = convert_croucher(&body, dodge);
-        let found = reasons(&files, "[Dodge Profile] Dodge");
+        let found = ["[Dodge Profile] Dodge", "[Bot Profile] A"]
+            .map(|name| reasons(&files, name))
+            .join("; ");
         assert_eq!(found.contains(reason), is_lost, "{body}, {dodge}: {found}");
     }
 }
@@ -1546,7 +1696,7 @@ fn bots_without_speed_crouch() {
     files.assert_records("Box - A.bot", &[("MovementSpeed", float(0.0))]);
     files.assert_records("Box - Dodge.lmp", &[("CanCrouch?", flag(true))]);
     let reason = "it does not move while it crouches";
-    files.assert_section("[Dodge Profile] Dodge", Outcome::Approximated, reason);
+    files.assert_section("[Bot Profile] A", Outcome::Approximated, reason);
 }
 
 /// Reading the new files gives a bot that crouches as often, as long, as fast and as low.
@@ -2410,7 +2560,8 @@ fn rare_movement_profiles_are_left_out() {
     files.assert_section("[Dodge Profile] D11", Outcome::NotConverted, reason);
 }
 
-/// The lists of several slots become one order if all have the same length and no chance.
+/// The lists of several slots become one order if none has any chance. One that ends before the others begins anew (0x14102ad60). The game draws a bot by chance unless
+/// its file says otherwise (`Randomized`).
 #[test]
 fn rotations_of_several_slots_are_converted() {
     let rotation = |name: &str, bots: &str, more: &str| {
@@ -2421,9 +2572,17 @@ fn rotations_of_several_slots_are_converted() {
         (
             "B;A",
             "",
-            Some(["Box - A", "Box - B", "Box - A", "Box - A"]),
+            Some(vec!["Box - A", "Box - B", "Box - A", "Box - A"]),
         ),
-        ("B;A;A", "", None),
+        (
+            "B;A;A",
+            "",
+            Some(
+                [["Box - A", "Box - B"], ["Box - A"; 2], ["Box - A"; 2]]
+                    .concat()
+                    .repeat(2),
+            ),
+        ),
         ("B;A", "Randomized=true", None),
     ] {
         let lists = rotation("One", "A;A", "") + &rotation("Two", second, more);
@@ -2442,6 +2601,106 @@ fn rotations_of_several_slots_are_converted() {
             );
         }
     }
+}
+
+/// Returns to which numbers each teleporter of a map leads, for those with several ways out.
+#[track_caller]
+fn ways_out(map: &SaveObject) -> Vec<Vec<i32>> {
+    let mut records = map.records.iter();
+    let record = records.find(|record| record.name.to_string() == "Teleporters");
+    let Value::Structs(portals) = &record.expect("the map has teleporters").value else {
+        panic!("the teleporters are no structs");
+    };
+    let ways = |tags: &Vec<Tag>| {
+        let mut tags = tags.iter();
+        let found = tags.find(|tag| tag.name.to_string().starts_with("OutIDs"));
+        match found.map(|tag| &tag.value) {
+            Some(TagValue::Opaque { body, .. }) => {
+                let (numbers, _) = body[4..].as_chunks::<4>();
+                numbers
+                    .iter()
+                    .map(|number| i32::from_le_bytes(*number))
+                    .collect()
+            }
+            other => panic!("{other:?} is no list"),
+        }
+    };
+    let all = portals.elements.iter().map(ways);
+    all.filter(|ways: &Vec<i32>| ways.len() > 1).collect()
+}
+
+/// Two places with still balls each go through their own list, which is as long as in the source, also if it repeats a part of itself or if the lists end at different times
+/// (0x14102ad60).
+#[test]
+fn places_keep_their_own_lists() {
+    let ball = |name: &str| {
+        format!(
+            "[Bot Profile]\nName={name}\nCharacterProfile={name}\n[Character Profile]\nName={name}\nMaxSpeed=0\nGravity=0\n\
+             MainBBType=Spheroid\nMinRespawnDelay=0.25\nMaxRespawnDelay=0.25\n"
+        )
+    };
+    let place = |(name, side): (&str, i32)| {
+        format!(
+            r#"{{"type":"gameObject","name":"SpawnPoint","location":"3000.0, {side}.0, 400.0",
+            "rotation":"0.0, 0.0, 0.0","scale":"1.0, 1.0, 1.0",
+            "properties":[{{"name":"TeamMask","value":2}},{{"name":"PermittedCharacterProfiles","value":"{name}"}}]}}"#
+        )
+    };
+    let lists = [
+        ["One", "Two", "One", "Two", "One"].as_slice(),
+        ["Three", "Four", "Three"].as_slice(),
+    ];
+    let rotation = |(name, bots): (&str, &[&str])| {
+        format!(
+            "[Bot Rotation Profile]\nName={name}\nProfileNames={}\n",
+            bots.join(";")
+        )
+    };
+    let rotations: String = ["Left", "Right"]
+        .into_iter()
+        .zip(lists)
+        .map(rotation)
+        .collect();
+    let sides = [
+        ("One", -500),
+        ("Two", -1500),
+        ("Three", 500),
+        ("Four", 1500),
+    ];
+    let sections = with(PROFILES, "Me", "MaxSpeed=0")
+        + &sides.map(|(name, _)| ball(name)).concat()
+        + &rotations;
+    let points: Vec<_> = [spawn_point(1, 0, 100)]
+        .into_iter()
+        .chain(sides.map(place))
+        .collect();
+    let text = place_text(&sections, &points.join(","))
+        .replace("AddedBots=A.bot", "AddedBots=Left.rot;Right.rot");
+    let files = convert_text(&text.replace("BotTeams=2", "BotTeams=2;2"));
+    files.assert_records(
+        "",
+        &[
+            ("BotNumber", Value::Int(2)),
+            ("SpawnOverlapProtectionTime", float(0.25)),
+        ],
+    );
+    let ways = ways_out(files.part("Box - Box.map"));
+    assert_eq!(ways.len(), lists.len(), "{ways:?}");
+    for (found, list) in ways.iter().zip(lists) {
+        let is_same =
+            |one: usize, other: usize| (found[one] == found[other]) == (list[one] == list[other]);
+        assert_eq!(found.len(), list.len(), "{}", files.report);
+        assert!(
+            (0..list.len()).all(|one| (0..list.len()).all(|other| is_same(one, other))),
+            "{found:?}"
+        );
+    }
+    assert!(
+        files
+            .report
+            .to_string()
+            .contains("Each place has its own list of targets")
+    );
 }
 
 /// Bots that take turns stay in order if the weights do not matter.
@@ -2578,7 +2837,8 @@ fn spawn_groups_come_back_together() {
 
 /// Bots that are no targets are left out with their slots, unless there are no others. These are
 /// in the player's team in all of their slots, or they give no points and cannot be hurt. It does
-/// not matter whether other bots choose them as their target.
+/// not matter whether other bots choose them as their target. If nobody can die, the list has an entry for each slot
+/// (docs/porting-followup.md, C-115).
 #[test]
 fn helpers_are_left_out() {
     let mates = "PlayerTeam=1\nBotTeams=2;1;1;2";
@@ -2599,14 +2859,17 @@ fn helpers_are_left_out() {
         let files = convert(&format!("{settings}\n{slots}"), &sections);
         let found = reasons(&files, "[Bot Profile] B").contains("this helper is left out");
         assert_eq!(found, is_helper, "{settings} {profile}");
-        let (names, count) = if is_helper {
-            (&["Box - A"][..], 2)
+        let is_final = settings == "InvincibleBots=true";
+        let mut names = if is_final {
+            vec!["Box - A", "Box - B", "Box - B", "Box - A"]
         } else {
-            (&["Box - A", "Box - B"][..], 4)
+            vec!["Box - A", "Box - B"]
         };
+        names.retain(|name| !is_helper || *name == "Box - A");
+        let count = if is_helper { 2 } else { 4 };
         files.assert_records(
             "",
-            &[("Bots", texts(names)), ("BotNumber", Value::Int(count))],
+            &[("Bots", texts(&names)), ("BotNumber", Value::Int(count))],
         );
         let only = settings.replace("2;1;1;2", "1");
         let files = convert(&format!("{only}\nAddedBots=B.bot"), &sections);
@@ -2616,7 +2879,7 @@ fn helpers_are_left_out() {
     }
 }
 
-/// Builds a bot that is a helper or a target, and that pushes others with a melee ability. Its
+/// Builds a bot that is a helper or a target, and that pushes others with a melee ability, which does no damage by itself. Its
 /// body has a radius of 10 cm.
 fn pusher(name: &str, is_helper: bool, ability: &str) -> String {
     format!(
@@ -2624,7 +2887,7 @@ fn pusher(name: &str, is_helper: bool, ability: &str) -> String {
          CharacterProfile={name} Body\n\
          [Character Profile]\nName={name} Body\nMainBBRadius=10\nInvincibleBots={is_helper}\n\
          AbilityProfileNames=;{name} Knock.abilmelee;;\n\
-         [Melee Ability Profile]\nName={name} Knock\nHurtboxRadius=100\n{ability}\n"
+         [Melee Ability Profile]\nName={name} Knock\nHurtboxRadius=100\nHurtboxDamage=0\n{ability}\n"
     )
 }
 
@@ -3089,7 +3352,7 @@ fn other_jumps_are_reported() {
 fn timers_decide_the_strength_of_pushes() {
     for (tries, [reuse, delay, duration, charge], expected) in [
         (0.01, [0.01, 0.01, 0.01, 0.01], 0.02),
-        (0.01, [0.0, 0.0, 0.0, 0.0], 0.01),
+        (0.01, [0.005, 0.0, 0.0, 0.0], 0.01),
         (0.0001, [0.001, 0.0, 0.001, 0.001], 0.01),
         (0.02, [0.05, 0.02, 0.02, 0.02], 0.06),
         (0.01, [0.05, 0.01, 0.01, 0.01], 0.06),
@@ -3139,7 +3402,8 @@ fn headshot_only_is_for_all_bots() {
     files.assert_section("[Bot Profile] A", Outcome::Approximated, reason);
 }
 
-/// All bots share the spawn delay of the most common one.
+/// All bots share the spawn delay of the most common one. A bot that is alone also stays away for the time in which it is hidden after it: 0.01 s and
+/// `RespawnAnimationDuration`, which is 0.5 s if the file does not name it (docs/porting-followup.md, C-102).
 #[test]
 fn respawn_delays_are_converted() {
     let delay = |min, max| format!("MinRespawnDelay={min}\nMaxRespawnDelay={max}");
@@ -3158,19 +3422,23 @@ fn respawn_delays_are_converted() {
         ]
     };
     let files = convert("", &sections);
-    files.assert_records("", &expected(true, 0.5, 2.0));
-    convert("", &always_shortest).assert_records("", &expected(true, 0.5, 0.5));
+    files.assert_records("", &expected(true, 1.01, 2.51));
+    convert("", &always_shortest).assert_records("", &expected(true, 1.01, 1.01));
+    let quick = with(&always_shortest, "Body", "RespawnAnimationDuration=0");
+    convert("", &quick).assert_records("", &expected(true, 0.511, 0.511));
     files.assert_section("[Bot Profile] A", Outcome::Approximated, "");
     let files = convert("AddedBots=A.bot;B.bot;B.bot", &format!("{sections}{other}"));
     files.assert_records("", &expected(true, 3.0, 3.0));
-    for reason in ["the most common one is used", "one bot after the other"] {
+    for reason in [
+        "the most common one is used",
+        "one bot after the other",
+        "nobody sees or hits them for a moment",
+    ] {
         let bots = "AddedBots=A.bot;B.bot;B.bot";
         files.assert_section(bots, Outcome::Approximated, reason);
     }
-    for (min, max) in [(0.0, 0.0), (9999.0, 9999.0)] {
-        let files = convert_with("Body", &delay(min, max));
-        files.assert_records("", &expected(false, 0.25, 0.25));
-    }
+    convert_with("Body", &delay(0.0, 0.0)).assert_records("", &expected(true, 0.51, 0.51));
+    convert_with("Body", &delay(9999.0, 9999.0)).assert_records("", &expected(false, 0.25, 0.25));
 }
 
 /// Converts some bots with this body for a number of spawn points that are 300 cm apart.
@@ -3247,7 +3515,7 @@ fn bots_do_not_appear_in_view() {
         (two, 9999, 20, delay(0.0), 322.0847, 0.1, copied),
         (two, 9999, 20, delay(0.2), 322.0847, 0.3, copied),
         (two, 9999, 20, delay(0.5), 127.5, 0.02, lost),
-        (one, 9999, 20, delay(0.5), 322.0847, 0.6, copied),
+        (one, 9999, 20, delay(0.5), 322.0847, 1.11, copied),
         (two, 9999, 60, delay(0.0), 127.5, 0.02, lost),
         (two, 60, 20, delay(0.0), 127.5, 0.02, ""),
         (
@@ -4116,7 +4384,9 @@ fn knockback_stays_the_same() {
     );
     let sections = with(PROFILES, "Gun", &gun);
     let sections = with(&sections, "Body", "DamageKnockbackFactor=8\nMaxHealth=1");
-    let text = format!("{TOP}\n{sections}[Map Data]\nreflex map version 8");
+    let text = with_plain(&format!(
+        "{TOP}\n{sections}[Map Data]\nreflex map version 8"
+    ));
     let result = convert::convert(
         &Kovaaks,
         &Kovaaks,
@@ -4803,11 +5073,6 @@ fn lost_settings_are_reported() {
         ("Gun", "IsBurstWeapon=true", "burst fire"),
         ("Gun", "TimeBetweenShots=soon", "unusable number"),
         ("Gun", "Mystery=1", "a setting that is not known"),
-        (
-            "Me",
-            "BlockSpawnDistance=20\nBlockSpawnFOV=9\nInvertBlockedSpawn=true",
-            "not only where the player looks",
-        ),
     ] {
         let files = convert_with(name, setting);
         let kind = match name {
@@ -4818,6 +5083,56 @@ fn lost_settings_are_reported() {
         };
         let section = format!("[{kind} Profile] {name}");
         files.assert_section(&section, Outcome::Approximated, reason);
+    }
+}
+
+/// Bots that only appear where the player looks do so if none of them ever dies, and else the report says that they appear anywhere (0x14111a7a0 of
+/// 3.9.16).
+#[test]
+fn bots_appear_where_the_player_looks() {
+    let sections = with(
+        PROFILES,
+        "Me",
+        "BlockSpawnDistance=9999\nBlockSpawnFOV=170\nInvertBlockedSpawn=true",
+    );
+    let reason = "not only where the player looks";
+    convert("", &sections).assert_section("[Map Data]", Outcome::Approximated, reason);
+    let files = convert("InvincibleBots=true", &sections);
+    assert!(!reasons(&files, "[Map Data]").contains(reason));
+}
+
+/// A new map without the spawn points that the player does not see at the start has a note about that, which says how many are left. It has none if all are left, or if bots can die.
+#[test]
+fn spawn_points_in_the_view_have_a_note() {
+    let sections = with(
+        PROFILES,
+        "Me",
+        "BlockSpawnDistance=9999\nBlockSpawnFOV=20\nInvertBlockedSpawn=true",
+    );
+    let points =
+        [(1, 2000), (2, 1000), (2, 3000)].map(|(team, ahead)| spawn_point(team, ahead, 100));
+    let converted = |points: &[String], is_invincible: bool| {
+        let text = place_text(&sections, &points.join(","));
+        convert_text(&text.replace(
+            "PlayerTeam=1\n",
+            &format!("PlayerTeam=1\nInvincibleBots={is_invincible}\n"),
+        ))
+    };
+    let files = converted(&points, true);
+    let text = note(&files.report, "view-at-start")
+        .expect("the map has fewer points")
+        .to_string();
+    for part in [
+        "up to 20° to each side",
+        "farther away than 9999 cm",
+        "2 places",
+        "1 of 2 spawn points",
+    ] {
+        assert!(text.contains(part), "{part} in {text}");
+    }
+    let ahead = [points[0].clone(), points[2].clone()];
+    for files in [converted(&points, false), converted(&ahead, true)] {
+        assert_eq!(note(&files.report, "view-at-start"), None);
     }
 }
 
@@ -5253,7 +5568,7 @@ fn missing_short_ways_are_told() {
 
 /// Converts the common profiles in a map with some objects.
 fn convert_map(objects: &str) -> Files {
-    let json = format!("{{\"objects\":[{objects}]}}");
+    let json = format!("{{\"version\":\"1.0.0\",\"objects\":[{objects}]}}");
     convert_text(&format!("{TOP}{PROFILES}[Map Data]\n{json}"))
 }
 
@@ -5672,9 +5987,10 @@ fn assert_unused_ability(files: &Files) {
     files.assert_section(count, Outcome::NotConverted, reason);
 }
 
-/// Settings of a dash that only hits make, and one in four of them does not.
+/// Settings of a dash that only hits make, 0.01 s after them, and one in four of them does not. Without any delay, the timer of the game never ends (0x1430496d0).
 const AT_HITS: &str = "AIUseInCombat=false\nAIUseOutOfCombat=false\nAIDamageReaction=true\n\
-                       AIDamageReactionIgnoreChance=0.25\nChargeTimer=0.1\nEndVelocityFactor=0.083333";
+                       AIDamageReactionIgnoreChance=0.25\nAIDamageReactionMinDelay=0.01\nAIDamageReactionMaxDelay=0.01\n\
+                       ChargeTimer=0.1\nEndVelocityFactor=0.083333";
 
 /// A dash that only hits make becomes a blink at each hit that leaves the bot alive, by the same
 /// chance. Hits make it whatever its limits are, also where it has no use on the ground or in the air,
@@ -6342,7 +6658,7 @@ fn convert_fuse([top, bot, body, ability, weapon]: [&str; 5]) -> Files {
     let body = format!("AbilityProfileNames=Fuse.abilwep;;\nMaxHealth=3\n{body}");
     let sections = with(&sections, "Body", &body);
     let ability = format!(
-        "[Weapon Ability Profile]\nName=Fuse\nWeaponProfile=Bomb\nChargeTimer=0.09\n\
+        "[Weapon Ability Profile]\nName=Fuse\nWeaponProfile=Bomb\nChargeTimer=0.09\nDelayAfterUse=0\n\
          AIReuseTimer=0.01\nAIUseOutOfCombat=true\nAIMaxTargDist=900000\nAIMaxTargFOV=360\n\
          {ability}\n"
     );
@@ -6936,7 +7252,7 @@ fn pushes_to_the_side_are_imitated() {
 fn helpers_become_a_look_for_walls() {
     let usual = Effort::Usual;
     for (push, effort, teams, is_replaced) in [
-        (60, usual, "2;4;8", Some(true)),
+        (240, usual, "2;4;8", Some(true)),
         (4, usual, "2;4;8", Some(false)),
         (60, Effort::Quick, "2;4;8", None),
         (60, usual, "2;2;2", None),
@@ -7001,7 +7317,8 @@ fn convert_path_with(path: &str, looping: bool, waypoints: &[String], player: &s
     let body = with(
         PROFILES,
         "Body",
-        "MaxSpeed=500\nAcceleration=500\nGravity=0\nIsFlyer=true\nFlightObeysPitch=true\nMainBBType=Spheroid",
+        "MaxSpeed=500\nAcceleration=500\nAirControl=0\nGravity=0\nIsFlyer=true\nFlightObeysPitch=true\n\
+         MainBBType=Spheroid",
     );
     let body = with(&body, "Me", player);
     let sections = with(&body, "Dodge", "WaypointLogic=FollowAimAtWaypoint");
@@ -7010,15 +7327,47 @@ fn convert_path_with(path: &str, looping: bool, waypoints: &[String], player: &s
     convert_text(&place_text(&sections, &objects.join(",")))
 }
 
+/// A bot that flies along its view and strafes at a spawn point that is rolled by 30 degrees flies along a slanted line. In the game, `AirControl` counts for nothing
+/// then, and its keys add `MaxSpeed` to `Acceleration` in each second (docs C-100). So the new bot has all of its control, and each part of the speed
+/// and of both accelerations is as big as that part of the line.
+#[test]
+fn slanted_lines_need_no_control_in_the_air() {
+    let body = "MaxSpeed=1800\nAcceleration=25600\nAirControl=0\nGravity=0\nIsFlyer=true\nFlightObeysPitch=true";
+    let sections = PROFILES.replace("MaxSpeed=500", body);
+    let sections = with(&sections, "A", "NoAiming=true");
+    let sections = with(
+        &sections,
+        "Dodge",
+        "ToggleLeftRight=true\nMinLRTimeChange=99\nMaxLRTimeChange=99",
+    );
+    let rolled = spawn_point(2, 1000, 400).replace(r#""rotation":"0.0"#, r#""rotation":"30.0"#);
+    let files = convert_text(&place_text(
+        &sections,
+        &[spawn_point(1, 0, 100), rolled].join(","),
+    ));
+    files.assert_records("Box - A.bot", &[("AirControl", float(1.0))]);
+    let level = 0.75_f32.sqrt();
+    for (key, expected) in [
+        ("MovementSpeed", 1800.0 * level),
+        ("MovementAcceleration", 27400.0 * level),
+        ("FlyUpSpeed", 900.0),
+        ("FlyDownSpeed", 900.0),
+        ("FlyUpAcceleration", 13700.0),
+        ("FlyDownAcceleration", 13700.0),
+    ] {
+        files.assert_near("Box - A.bot", key, expected, 0.01);
+    }
+}
+
 /// Aimbeast draws each spawn point equally often, so one of KovaaKs with twice the `Weight` of another one (0x141068ac0 of
-/// 3.9.16) becomes two.
+/// 3.9.16) becomes two. The game only takes a number of a property that is written with a fraction.
 #[test]
 fn weights_of_spawn_points_are_kept() {
     let place = |side: i32, weight: f64| {
         format!(
             r#"{{"type":"gameObject","name":"SpawnPoint","location":"1000.0, {side}.0, 400.0",
             "rotation":"0.0, 0.0, 0.0","scale":"1.0, 1.0, 1.0",
-            "properties":[{{"name":"TeamMask","value":2}},{{"name":"Weight","value":{weight}}}]}}"#
+            "properties":[{{"name":"TeamMask","value":2}},{{"name":"Weight","value":{weight:?}}}]}}"#
         )
     };
     let objects = [spawn_point(1, 0, 100), place(0, 1.0), place(500, 2.0)];
@@ -7057,13 +7406,15 @@ fn paths_until_a_fight_need_a_bot_that_looks_away() {
 
 /// A bot that goes to and fro between two waypoints moves sideways and up and down at once, each way for the time that it
 /// takes in KovaaKs. That is less than the 2 s for the whole way, because its reach of 110 cm lets it turn before it is there.
-/// Each part of its speed and acceleration is as big as that part of the way. It starts at the lower waypoint.
+/// Each part of its speed and acceleration is as big as that part of the way, and it needs no control in the air for them. It starts at the lower waypoint.
 #[test]
 fn paths_between_two_waypoints_become_swings() {
     let waypoints = [waypoint("a", 300, 100), waypoint("b", -300, 900)];
     let files = convert_path("a,b", true, &waypoints);
     let expected = [
         ("MovementSpeed", float(300.0)),
+        ("MovementAcceleration", float(600.0)),
+        ("AirControl", float(1.0)),
         ("Fly System", text("V2 (LMP)")),
         ("FlyUpMinTime", float(1.95)),
         ("FlyUpMaxTime", float(1.95)),
@@ -7100,6 +7451,22 @@ fn open_paths_are_reported() {
     assert!(report.contains(reason), "{report}");
 }
 
+/// A bot with several spawn points that each have a path does not follow any of them, and the report counts them. One with a single spawn point does not have this loss.
+#[test]
+fn paths_of_several_spawn_points_are_reported() {
+    let ways = [waypoint("a", 300, 100), waypoint("b", -300, 900)];
+    let others = [&ways[..], &[path_start("b,a", true)]].concat();
+    for (objects, is_lost) in [(&ways[..], false), (&others[..], true)] {
+        let report = convert_path("a,b", true, objects).report.to_string();
+        let reason = "a bot only follows a path here if it has a single spawn point";
+        assert_eq!(report.contains(reason), is_lost, "{report}");
+        assert_eq!(
+            report.contains("[Map Data] 2 x SpawnPoint with a Path"),
+            is_lost
+        );
+    }
+}
+
 /// A teleporter of 3 m around the highest waypoint of [`circle`], which moves everybody who gets into it.
 const TELEPORTER: &str = r#"{"type":"gameObject","name":"Teleporter","location":"850.0, -150.0, 600.0",
     "rotation":"0.0, 0.0, 0.0","scale":"3.0, 3.0, 3.0","properties":[{"name":"Target","value":"up"}]}"#;
@@ -7109,7 +7476,7 @@ fn circle() -> (String, Vec<String>) {
     let names = Vec::from_iter((0..12).map(|index| format!("p{index}")));
     let waypoints = names.iter().enumerate().map(|(index, name)| {
         let angle = (index as f64 * 30.0).to_radians();
-        let [side, height] = [250.0 * angle.cos(), 500.0 + 250.0 * angle.sin()];
+        let [side, height] = [250.0 * angle.cosine(), 500.0 + 250.0 * angle.sine()];
         waypoint(name, side.round() as i32, height.round() as i32)
     });
     (names.join(","), waypoints.collect())
@@ -7194,7 +7561,10 @@ fn paths_around_waypoints_become_hops() {
     let next = places.iter().cycle().skip(1);
     let hops = places.iter().zip(next).map(|(one, other)| {
         let way = [0, 1, 2].map(|axis| f64::from(other[axis] - one[axis]));
-        way.iter().map(|part| part.powi(2)).sum::<f64>().sqrt()
+        way.iter()
+            .map(|part| part.whole_power(2))
+            .sum::<f64>()
+            .sqrt()
     });
     let farthest = hops.fold(0.0, f64::max);
     assert!((19.0..20.01).contains(&farthest), "{farthest}");

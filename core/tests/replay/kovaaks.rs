@@ -2,6 +2,7 @@
 //! (docs/kovaaks-sce-format.md, sections 3 to 5). Only the text encoding is decoded with it,
 //! because a mistake there would leave no readable text.
 
+use geometry::maths::Maths;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::rules::SAME_PLACE;
@@ -27,6 +28,16 @@ pub(super) struct Source {
     /// The text of the map.
     map: String,
 }
+
+/// The props without the switch `EnableCollision`.
+const BARE_PROPS: [&str; 6] = [
+    "Banner",
+    "BannerB",
+    "TimmyBanner",
+    "N0tedBanner",
+    "Sandstorm",
+    "OutlawsBanner",
+];
 
 /// A place where characters appear, before the scale of the map.
 struct Spawn {
@@ -65,6 +76,9 @@ struct Layout {
     /// Other things that are not known.
     unknown: Vec<String>,
 }
+
+/// Height in centimetres of the objects without a place in files of old versions, after the scale of the map (0x143e0ca90).
+const OLD_PLACE: f64 = -3340.0;
 
 /// Length in centimetres of a mesh, also of the one of a volume in which characters appear.
 const LENGTH: f64 = 100.0;
@@ -171,12 +185,12 @@ fn surface(name: &str) -> Option<[bool; 3]> {
 }
 
 impl Layout {
-    /// Reads either kind of map.
-    fn read(text: &str, scale: f64) -> Self {
+    /// Reads either kind of map, from an old version of the game or not.
+    fn read(text: &str, scale: f64, is_old: bool) -> Self {
         let mut layout = Self::default();
         let head: String = text.chars().take(600).collect();
         if head.contains("reflex map version") {
-            layout.read_reflex(text, scale);
+            layout.read_reflex(text, scale, if is_old { OLD_PLACE / scale } else { 0.0 });
         } else if let Some(start) = text.find('{') {
             layout.read_json(&text[start..], scale);
         }
@@ -223,7 +237,7 @@ impl Layout {
         }
     }
 
-    /// Adds a prop, which only stops something with a switch.
+    /// Adds a prop, which stops something unless a switch is off. A few have no such switch and stop nothing.
     fn add_prop(&mut self, object: &Value, name: &str, scale: f64) {
         let Some((seen, stopping)) = prop(name) else {
             self.unknown
@@ -231,8 +245,8 @@ impl Layout {
             return;
         };
         let key = "EnableCollision";
-        let is_on = |value: &Value| value.as_bool() == Some(true);
-        let is_solid = is_on(&object[key]) || is_on(property(object, key));
+        let is_solid =
+            property(object, key).as_bool() != Some(false) && !BARE_PROPS.contains(&name);
         let stops_itself = is_solid && stopping.is_none();
         let surface = [true, stops_itself, stops_itself];
         self.add_look(object, name, seen, surface, scale);
@@ -311,15 +325,15 @@ impl Layout {
 
     /// Reads a map of Reflex, whose axes are right, up and forward. Any other line with at most one
     /// tab ends a block, so nobody reads the lines after a comment that replaced `entity`. Nothing
-    /// before `global` counts (`FUN_1412bd450`).
-    fn read_reflex(&mut self, text: &str, scale: f64) {
+    /// before `global` counts (`FUN_1412bd450`). What has no place is at a height.
+    fn read_reflex(&mut self, text: &str, scale: f64, height: f64) {
         let text = text.split_once("\nglobal").map_or("", |(_, text)| text);
         let mut block: Vec<Vec<&str>> = Vec::new();
         for line in text.lines().chain(["\tentity"]) {
             let words: Vec<_> = line.split_whitespace().collect();
             let is_inner = line.starts_with("\t\t");
             if !is_inner {
-                self.add_reflex(&block, scale);
+                self.add_reflex(&block, scale, height);
                 block.clear();
             }
             let is_block = |word: &&str| word.starts_with("entity") || word.starts_with("brush");
@@ -329,8 +343,8 @@ impl Layout {
         }
     }
 
-    /// Adds a brush or an entity of Reflex from its lines.
-    fn add_reflex(&mut self, block: &[Vec<&str>], scale: f64) {
+    /// Adds a brush or an entity of Reflex from its lines. A spawn point without a place is at a height.
+    fn add_reflex(&mut self, block: &[Vec<&str>], scale: f64, height: f64) {
         let is_brush = |words: &Vec<&str>| words[0].starts_with("brush");
         if block.first().is_some_and(is_brush) {
             let faces = block.iter().position(|words| *words == ["faces"]);
@@ -344,9 +358,17 @@ impl Layout {
                 self.add(&format!("{name} Reflex"), surface, body);
             }
         } else if block.iter().any(|words| *words == ["type", "PlayerSpawn"]) {
-            self.spawns.push(reflex_spawn(block));
+            self.spawns.push(reflex_spawn(block, height));
         }
     }
+}
+
+/// Tells whether a file is of version 2.4 at most: by the number before the second dot, which is 0 if that is none. A version without a second dot is a new one
+/// (`FUN_1411168a0`).
+fn is_old(version: &str) -> bool {
+    let end = version.match_indices('.').nth(1);
+    let number = end.map(|(end, _)| version[..end].parse().unwrap_or(0.0));
+    number.is_some_and(|number: f64| number <= 2.4)
 }
 
 /// Reads a place of Reflex.
@@ -373,8 +395,8 @@ fn brush_name(faces: &[Vec<&str>]) -> &'static str {
 }
 
 /// Reads a spawn point of Reflex, which both teams use unless a switch is off. The last one of
-/// equal lines counts.
-fn reflex_spawn(block: &[Vec<&str>]) -> Spawn {
+/// equal lines counts. One without a place is at a height.
+fn reflex_spawn(block: &[Vec<&str>], height: f64) -> Spawn {
     let line = |name: &str| block.iter().rfind(|words| words.get(1) == Some(&name));
     let is_off = |name: &str| {
         let is_it = |words: &&Vec<&str>| {
@@ -386,7 +408,7 @@ fn reflex_spawn(block: &[Vec<&str>]) -> Spawn {
     Spawn {
         middle: line("position")
             .and_then(|words| forward(words.get(2..)?))
-            .unwrap_or_default(),
+            .unwrap_or([0.0, 0.0, height]),
         turn: Turn::rotator([0.0, 0.0, yaw.unwrap_or_default()]),
         half: [0.0; 3],
         teams: 3 & !u64::from(is_off("teamA")) & !(u64::from(is_off("teamB")) << 1),
@@ -463,7 +485,7 @@ fn unit(way: Vector) -> Vector {
 
 /// Returns the angle in radians between a direction and a way, or a right angle if there is none.
 fn angle(direction: Vector, way: Vector) -> f64 {
-    dot(direction, unit(way)).clamp(-1.0, 1.0).acos()
+    dot(direction, unit(way)).clamp(-1.0, 1.0).arccosine()
 }
 
 /// Returns points from one to another one, so close together that no way starts far from one of them.
@@ -653,9 +675,9 @@ impl Build {
     fn heading(&self, before: Vector, way: Vector) -> Vector {
         let along = unit(way);
         let aside = unit(sub(before, times(along, dot(before, along))));
-        let left = (-length(way) / self.slide.max(f64::MIN_POSITIVE)).exp();
-        let half = (angle(before, way) / 2.0).tan() * left;
-        let (up, over) = (2.0 * half.atan()).sin_cos();
+        let left = (-length(way) / self.slide.max(f64::MIN_POSITIVE)).exponential();
+        let half = (angle(before, way) / 2.0).tangent() * left;
+        let (up, over) = (2.0 * half.arctangent()).sine_cosine();
         add(times(along, over), times(aside, up))
     }
 
@@ -668,9 +690,9 @@ impl Build {
         let (up, beside) = if self.flies { (up, 0.0) } else { (0.0, up) };
         let way = [x, y, up];
         let far = length(way);
-        let left = self.reach.powi(2) - beside.powi(2);
+        let left = self.reach.whole_power(2) - beside.whole_power(2);
         let reached = if left > 0.0 { far - left.sqrt() } else { far };
-        let level = far * (1.0 - self.reach / 2.0 / x.hypot(y).max(f64::MIN_POSITIVE));
+        let level = far * (1.0 - self.reach / 2.0 / x.hypotenuse(y).max(f64::MIN_POSITIVE));
         let turn = reached.min(level).clamp(0.0, far);
         add(from, times(way, turn / far.max(1.0)))
     }
@@ -680,7 +702,7 @@ impl Build {
 fn slide(character: &Settings) -> f64 {
     let [speed, acceleration] = ["MaxSpeed", "Acceleration"].map(|key| number(character, key));
     if acceleration > 0.0 {
-        speed.powi(2) / acceleration
+        speed.whole_power(2) / acceleration
     } else {
         0.0
     }
@@ -690,6 +712,11 @@ fn slide(character: &Settings) -> f64 {
 pub(super) fn floats(character: &Settings) -> bool {
     character.contains_key("Gravity") && number(character, "Gravity") == 0.0
         || flag(character, "IsFlyer")
+}
+
+/// Tells whether a bot moves by itself.
+fn moves(bot: &Settings, character: &Settings) -> bool {
+    !flag(bot, "NoDodging") && (number(character, "MaxSpeed") > 0.0 || flag(character, "IsFlyer"))
 }
 
 /// Tells whether a character that floats can move by itself. One that flies always has full control.
@@ -713,6 +740,8 @@ struct Judge<'a> {
     damage: [f64; 2],
     /// Speed that a projectile adds on the ground and in the air to a bot with the factor 1.
     push: [f64; 2],
+    /// The blocks of the map.
+    solids: &'a [Solid],
 }
 
 impl Judge<'_> {
@@ -833,6 +862,9 @@ impl Judge<'_> {
             let ways = spawn.path.ways(place.middle, &build, self.scale);
             std::iter::once(place).chain(ways)
         });
+        let places: Vec<_> = places.collect();
+        let size = [build.reach / 2.0, build.half];
+        let freed = places.iter().map(|place| self.freed(*place, size));
         let factor = number(character, "DamageKnockbackFactor");
         let push = if floats(character) {
             [self.push[1]; 2]
@@ -843,7 +875,13 @@ impl Judge<'_> {
         Some(Target {
             name: name.to_owned(),
             is_helper: is_mate || !counts && is_invincible,
-            places: places.collect(),
+            freed: if moves(bot, character) {
+                freed.collect()
+            } else {
+                places.clone()
+            },
+            places,
+            walks: true,
             push: push.map(|speed| if survives { speed * factor } else { 0.0 }),
             hovers: floats(character)
                 && (flag(bot, "StandStillUntilHurt") || !can_steer(character)),
@@ -852,12 +890,27 @@ impl Judge<'_> {
             growth: None,
             climber: keys::read(self.source, bot, character),
             half: build.half,
+            led: None,
             shoves: dashes::shoves(self.source, bot, character),
             hits: hits(damage),
             head_hits: hits(self.damage[1]),
             hit_points: points(number(top, "ScorePerHit") + per_damage * damage),
             kill_points: points(number(top, "ScorePerKill")),
         })
+    }
+
+    /// Returns a point where the first movement of a capsule with a radius and half a height puts it, which is out of all blocks in which it begins
+    /// (docs/porting-followup.md, C-063).
+    fn freed(&self, place: Place, size: [f64; 2]) -> Place {
+        if place.half != [0.0; 3] {
+            return place;
+        }
+        let walls = self.solids.iter().filter(|solid| solid.stops_bodies);
+        let ways = walls.filter_map(|solid| solid.body.way_out(place.middle, size));
+        Place {
+            middle: ways.fold(place.middle, add),
+            ..place
+        }
     }
 
     /// Reads all bots that appear, or all if none does. If all are helpers, they are targets.
@@ -1003,7 +1056,8 @@ pub fn read(file: &[u8]) -> Result<World, String> {
         .top
         .get("MapScale")
         .map_or(1.0, |_| number(&source.top, "MapScale"));
-    let layout = Layout::read(&source.map, scale);
+    let version = source.top.get("GameVersion").map(String::as_str);
+    let layout = Layout::read(&source.map, scale, is_old(version.unwrap_or_default()));
     let weapon = weapon(&source);
     let damage = weapon.map_or([1.0; 2], |(_, damage)| damage);
     let judge = Judge {
@@ -1013,6 +1067,7 @@ pub fn read(file: &[u8]) -> Result<World, String> {
         team: team(source.top.get("PlayerTeam").map_or("1", String::as_str)),
         damage,
         push: push(&source, damage[0]),
+        solids: &layout.solids,
     };
     let (targets, count) = judge.targets();
     let mut world = World {

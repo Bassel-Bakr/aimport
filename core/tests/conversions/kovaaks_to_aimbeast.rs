@@ -275,27 +275,45 @@ fn over_damage_is_reported() {
 /// All points grow by the smallest factor that makes them whole.
 #[test]
 fn fractional_points_are_scaled() {
-    for (settings, expected, factor) in [
+    for (settings, expected, factor, known) in [
         (
             "ScorePerKill=10\nScorePerHit=0.2\n",
             [100.0, 2.0, 2.0],
             "by 10 to",
+            "a kill gives 10, a hit on the body gives 0.2,",
         ),
         (
             "ScorePerKill=2\nScorePerHit=0.25\n",
             [200.0, 25.0, 25.0],
             "by 100 to",
+            "a hit on the body gives 0 instead of 0.25",
         ),
-        ("ScorePerKill=0.125\n", [125.0, 0.0, 0.0], "by 1000 to"),
+        (
+            "ScorePerKill=0.125\n",
+            [125.0, 0.0, 0.0],
+            "by 1000 to",
+            "Divide a score by 1000 ",
+        ),
     ] {
         let (scenario, report) = convert(settings);
         assert_eq!(points(&scenario), expected);
         let text = report.to_string();
         assert!(text.contains(factor), "{report}");
-        assert!(!text.contains("rounds the points"), "{report}");
+        assert!(!text.contains("rounds the points for"), "{report}");
+        let note = note(&report, "whole-points")
+            .expect("the points are others")
+            .to_string();
+        assert!(note.contains(known) && note.contains(factor), "{note}");
+        assert!(
+            report
+                .factor
+                .is_some_and(|times| factor == format!("by {times} to")),
+            "{factor}"
+        );
     }
     let (_, report) = convert("ScorePerKill=10\n");
     assert!(!report.to_string().contains("multiplied by"), "{report}");
+    assert_eq!((report.factor, note(&report, "whole-points")), (None, None));
 }
 
 /// Points that no allowed factor makes whole are rounded, with a warning.
@@ -308,6 +326,10 @@ fn unscalable_points_are_reported() {
         *outcome == Outcome::Approximated && reason.contains("rounds the points")
     };
     assert!(found.iter().any(rounded), "{report}");
+    let note = note(&report, "whole-points")
+        .expect("the points are others")
+        .to_string();
+    assert!(note.contains("Some points are not whole even so"), "{note}");
 }
 
 /// The accuracy needs both multipliers, and its square root needs one.
@@ -565,21 +587,16 @@ fn defaults_are_counted() {
     assert!(!report.to_string().contains("Timescale"), "{report}");
 }
 
-/// Numbers that the games cannot use are replaced by defaults.
+/// Texts that are no numbers are replaced by defaults.
 #[test]
 fn bad_numbers_are_replaced() {
     let (good, _) = convert("");
     for setting in [
         "Timelimit=soon",
-        "Timelimit=0",
-        "Timelimit=-5",
         "Timelimit=",
-        "Timescale=0",
         "Timescale=inf",
         "ScorePerKill=NaN",
         "ScorePerKill=1e300",
-        "ScorePerHit=-1",
-        "EndChallengeAfterKills=-3",
         "LockedFOVMin=wide",
     ] {
         let (scenario, report) = convert(&format!("{setting}\n"));
@@ -587,6 +604,34 @@ fn bad_numbers_are_replaced() {
         let reason = "not a usable number";
         assert_entry(&report, setting, Outcome::NotConverted, reason);
     }
+}
+
+/// Numbers of 0 or less count as they are written (0x1411a03e0). A run without time is over at once (0x1411e9170), a time scale of 0 does not divide
+/// its time (0x1411f6ba0), and a limit of 0 or less is none (0x1411f2030).
+#[test]
+fn numbers_below_zero_count() {
+    for setting in ["Timelimit=0", "Timelimit=-5"] {
+        let (scenario, report) = convert(&format!("{setting}\n"));
+        let limits = scenario
+            .records
+            .iter()
+            .filter(|record| record.name.to_string() == "TimeLimit");
+        assert_eq!(
+            limits.map(|record| &record.value).collect::<Vec<_>>(),
+            [&Value::Float(0.0)],
+            "{setting}"
+        );
+        assert_entry(
+            &report,
+            setting,
+            Outcome::Approximated,
+            "its time is over at once",
+        );
+    }
+    let (scenario, _) = convert("ScorePerHit=-1\n");
+    assert_eq!(points(&scenario), [0.0, -1.0, -1.0]);
+    let (scenario, _) = convert("EndChallengeAfterKills=-3\n");
+    assert_eq!(scenario, convert("").0);
 }
 
 /// The last one of repeated keys counts, whatever their case.
@@ -665,7 +710,7 @@ fn report_is_readable() {
     let expected = format!(
         "Converted:\n  ScorePerKill=5 -> ScorePerKill = 5\n  PlayerProfile=Me -> \
          CharacterProfile = File - Me\n  AddedBots=A.bot -> BotNumber = 1, Bots = File - A, \
-         CustomSpawnDelay = 1\n  MapName=Box.map -> Map = File - Box\n\
+         CustomSpawnDelay = 1.51\n  MapName=Box.map -> Map = File - Box\n\
          Approximated:\n  PlayerProfile=Me -> File - Me.char\n      \
          the file has no profile with this name, so a plain one is used\n      every Aimbeast \
          player has the same size and eye height\n      Aimbeast needs a weapon, so the player \
@@ -696,6 +741,13 @@ fn distance_points_become_distance_traveled() {
     );
     assert_eq!(points(&scenario), [0.0, 2.0, 2.0]);
     assert_eq!(float(&scenario, "DistanceTraveledLimit"), 200.0);
+    let note = note(&report, "whole-points")
+        .expect("the points are others")
+        .to_string();
+    assert!(
+        note.contains("`DISTANCE TRAVELED` always gives 20 points for each second"),
+        "{note}"
+    );
     let reason = "Aimbeast only counts the time in which the player moves at full speed";
     assert_entry(
         &report,

@@ -1,6 +1,7 @@
 //! The shapes of the blocks of both games, from the size and origin of their meshes. Round ones
 //! have flat sides.
 
+use geometry::maths::Maths;
 use std::collections::BTreeMap;
 use std::f64::consts::{FRAC_PI_2, TAU};
 use std::sync::LazyLock;
@@ -15,6 +16,9 @@ const CIRCLE: usize = 16;
 
 /// Number of the flat sides of a quarter of a circle.
 const ARC: usize = 8;
+
+/// Width in centimetres of the frame around a hole and of the rim of a platform.
+const RIM: f64 = 25.0;
 
 /// Convex bodies that are a shape together.
 type Shape = Vec<Body>;
@@ -63,13 +67,13 @@ fn prism(axis: usize, ends: [f64; 2], outline: &[[f64; 2]]) -> Corners {
 
 /// Returns a point of a circle of radius 0.5.
 fn rim(side: usize) -> [f64; 2] {
-    let (sin, cos) = (TAU * side as f64 / CIRCLE as f64).sin_cos();
+    let (sin, cos) = (TAU * side as f64 / CIRCLE as f64).sine_cosine();
     [cos / 2.0, sin / 2.0]
 }
 
 /// Returns a point of the first quarter of a circle of radius 1.
 fn arc(side: usize) -> [f64; 2] {
-    let (sin, cos) = (FRAC_PI_2 * side as f64 / ARC as f64).sin_cos();
+    let (sin, cos) = (FRAC_PI_2 * side as f64 / ARC as f64).sine_cosine();
     [cos, sin]
 }
 
@@ -115,6 +119,27 @@ fn cove() -> Corners {
     parts.collect()
 }
 
+/// Returns the corners at a height step of a half ball of radius 1 around 0, from one side of the circle to another.
+fn ring(step: usize, from: usize, to: usize) -> impl Iterator<Item = Vector> {
+    let [radius, height] = arc(step);
+    let corners = (from..=to).map(rim);
+    corners.map(move |[x, y]| [2.0 * radius * x, 2.0 * radius * y, height])
+}
+
+/// Some sides of a half ball of radius 1 on its flat side, of which a share is empty.
+fn dome(hole: f64, sides: usize) -> Corners {
+    let parts = (0..ARC).flat_map(|step| (0..sides).map(move |side| (step, side)));
+    let part = |(step, side)| {
+        let outside: Vec<_> = [step, step + 1]
+            .into_iter()
+            .flat_map(|step| ring(step, side, side + 1))
+            .collect();
+        let inside = outside.iter().map(|corner| times(*corner, hole));
+        inside.chain(outside.iter().copied()).collect()
+    };
+    parts.map(part).collect()
+}
+
 /// Puts a shape from the box between -0.5 and 0.5 into another box, with other axes.
 fn fit(shape: &Corners, [low, high]: Bounds, axes: Axes) -> Corners {
     let size = sub(high, low);
@@ -150,6 +175,9 @@ fn ball(radius: f64, scale: f64, height: f64) -> Body {
     let size = [2.0 * radius, 2.0 * radius, 2.0 * radius * scale];
     Body::ball().placed(size, &Turn::NONE, [0.0, 0.0, height])
 }
+
+/// Share of a dome of KovaaKs that is empty.
+const DOME: f64 = 0.9;
 
 /// Steps of the stairs in KovaaKs.
 const STEPS: usize = 6;
@@ -286,6 +314,9 @@ fn round_meshes() -> Vec<(&'static str, Corners)> {
             }),
         ),
         ("NarrowCapsule", round(&pillar(), 0.25, HEIGHT)),
+        ("Dome", dome(DOME, CIRCLE)),
+        ("Hemisphere", dome(0.0, CIRCLE)),
+        ("QuarterHemisphere", dome(0.0, CIRCLE / 4)),
     ]
 }
 
@@ -361,6 +392,18 @@ fn corner_box([long, wide, high]: Vector) -> Bounds {
     [[0.0, -wide, 0.0], [long, 0.0, high]]
 }
 
+/// Corners of a square frame from one height to another.
+fn frame(length: f64, [low, high]: [f64; 2]) -> Corners {
+    let inner = length - RIM;
+    let sides = [
+        [[0.0, -length, low], [RIM, 0.0, high]],
+        [[inner, -length, low], [length, 0.0, high]],
+        [[RIM, -RIM, low], [inner, 0.0, high]],
+        [[RIM, -length, low], [inner, -inner, high]],
+    ];
+    sides.into_iter().flat_map(cube).collect()
+}
+
 /// Corners of every block of Aimbeast that has one size only.
 fn single_blocks() -> Vec<(&'static str, Corners)> {
     let corner = cube(corner_box([100.0; 3]));
@@ -376,6 +419,11 @@ fn single_blocks() -> Vec<(&'static str, Corners)> {
         ("SM_Cube_1x1", corner.clone()),
         ("Invisible_Block", corner.clone()),
         ("SM_Platform_4x4", boxed([400., 400., 100.])),
+        (
+            "SM_Platform_4x4_Border",
+            [boxed([400., 400., 100.]), frame(400.0, [100.0, 125.0])].concat(),
+        ),
+        ("SM_Platform_2x2_H", frame(200.0, [0.0, 100.0])),
         ("SM_Wall_1x4", boxed([100., 100., 400.])),
         ("SM_Wall_2x4", boxed([100., 200., 400.])),
         ("SM_Wall_4x4", boxed([100., 400., 400.])),
@@ -419,11 +467,17 @@ fn single_blocks() -> Vec<(&'static str, Corners)> {
     ]
 }
 
-/// Corners of the blocks of Aimbeast with round corners or a tip, for each length.
+/// Corners of the blocks of Aimbeast with round corners or a tip, for each length. The names of the largest round ones
+/// are the other way round (docs/porting-profiles.md, section 3.3).
 fn sized_blocks() -> Vec<(String, Corners)> {
     let mut found = Vec::new();
-    for (size, length) in [("2x2", 200.0), ("4x4", 400.0), ("8x8", 800.0)] {
-        for (end, shape) in [("R_Out", quarter()), ("R_In", cove())] {
+    let usual = ["R_Out", "R_In"];
+    for (size, length, ends) in [
+        ("2x2", 200.0, usual),
+        ("4x4", 400.0, usual),
+        ("8x8", 800.0, ["R_In", "R_Out"]),
+    ] {
+        for (end, shape) in ends.into_iter().zip([quarter(), cove()]) {
             let mirrored: Vec<Vec<Vector>> = shape
                 .iter()
                 .map(|body| body.iter().map(|[x, y, z]| [*y, -*x, *z]).collect())

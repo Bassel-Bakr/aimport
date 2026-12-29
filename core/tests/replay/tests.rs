@@ -5,9 +5,10 @@ use std::collections::BTreeSet;
 use super::flights::Climber;
 use super::habits::{Habit, Stage};
 use super::known::{Known, Limits};
-use super::space::{Turn, add};
-use super::world::Place;
-use super::{Outcome, rules};
+use super::shapes::block;
+use super::space::{Body, Turn, Vector, add};
+use super::world::{Person, Place, Solid, World};
+use super::{Outcome, rules, shapes};
 use crate::common;
 use aimbeast::file::format::{Container, Record, SaveObject, TagValue, Value};
 use aimbeast::file::schema::{BOT, Class, MAP, MOVEMENT, SCENARIO, WEAPON};
@@ -72,7 +73,7 @@ fn scenario() -> String {
          [Bot Profile]\nName=Two\nCharacterProfile=Body\n\
          [Character Profile]\nName=Body\nMaxHealth=100\nMainBBHeight=100\nMainBBRadius=20\n\
          MainBBHasHead=false\nGravity=0\nMaxSpeed=0\n\
-         [Map Data]\n{{\"objects\":[{}]}}",
+         [Map Data]\n{{\"version\":\"1.0.0\",\"objects\":[{}]}}",
         objects.join(",")
     )
 }
@@ -745,6 +746,169 @@ fn walls_that_stop_nothing_are_noticed() {
     assert_mistakes(&compare("sce", [&source, &solid]), &[rules::LINES]);
 }
 
+/// Returns the small scenario with a floating player and two places, each with a list of its own. The larger balls of the first list appear beside the others.
+fn with_lists() -> String {
+    let ball = |(name, radius): (&str, u32)| {
+        format!(
+            "[Bot Profile]\nName={name}\nCharacterProfile={name}\n[Character Profile]\nName={name}\nMaxHealth=100\n\
+             MainBBType=Spheroid\nMainBBHeight={}\nMainBBRadius={radius}\nMainBBHasHead=false\nGravity=0\nMaxSpeed=0\n\
+             MinRespawnDelay=0.25\nMaxRespawnDelay=0.25\n",
+            2 * radius
+        )
+    };
+    let place = |(name, side): (&str, i32)| {
+        let place = format!("800.0, {side}.0, 200.0");
+        let more = format!(
+            r#""properties":[{{"name":"TeamMask","value":2}},{{"name":"PermittedCharacterProfiles","value":"{name}"}}]"#
+        );
+        object("gameObject", "SpawnPoint", [&place, "1.0, 1.0, 1.0"], &more) + ","
+    };
+    let balls = [("A", 20), ("B", 40), ("C", 20), ("D", 20)]
+        .map(ball)
+        .concat();
+    let places = [("A", -300), ("B", -600), ("C", 300), ("D", 600)]
+        .map(place)
+        .concat();
+    let lists = "[Bot Rotation Profile]\nName=Left\nProfileNames=A;B;A\nRandomized=false\n\
+                 [Bot Rotation Profile]\nName=Right\nProfileNames=C;D;C;D;C\nRandomized=false\n";
+    scenario()
+        .replacen("Gravity=1", "Gravity=0", 1)
+        .replacen(r#""value":2}]"#, r#""value":4}]"#, 1)
+        .replacen(
+            "AddedBots=One.bot;Two.bot",
+            "AddedBots=Left.rot;Right.rot",
+            1,
+        )
+        .replacen("[Map Data]", &format!("{balls}{lists}[Map Data]"), 1)
+        .replacen("\"objects\":[", &format!("\"objects\":[{places}"), 1)
+}
+
+/// Moves the first teleporter of a map to the side, which is a way out.
+fn move_way_out(record: &mut Record) {
+    /// How far it moves.
+    const ASIDE: f32 = 100.0;
+    let Value::Structs(portals) = &mut record.value else {
+        return;
+    };
+    if record.name.to_string() != "Teleporters" {
+        return;
+    }
+    let tags = portals.elements.first_mut().expect("there are some");
+    let place = tags.iter_mut().find_map(|tag| match &mut tag.value {
+        TagValue::Transform(place) => Some(place),
+        _ => None,
+    });
+    for tag in place.expect("it has a place") {
+        if let (TagValue::Vector([_, side, _]), true) = (
+            &mut tag.value,
+            tag.name.to_string().starts_with("Translation"),
+        ) {
+            *side += ASIDE;
+        }
+    }
+}
+
+/// Bots that appear in teleporters are where these lead, and larger ones may be closer instead. A wrong way out is noticed.
+#[test]
+fn teleporters_lead_bots_to_their_places() {
+    let [source, mut new] = with_conversion(&with_lists());
+    assert_mistakes(&compare("sce", [&source, &new]), &[]);
+    edit(part(&mut new, &MAP), &MAP, move_way_out);
+    let outcome = compare("sce", [&source, &new]);
+    assert_mistakes(&outcome, &[rules::TARGETS, rules::PLACES]);
+}
+
+/// A spawn point of an old map without a place is lower in files of version 2.4 and before.
+#[test]
+fn old_spawn_points_without_a_place_are_lower() {
+    let map = "\nreflex map version 8\nglobal\n\tentity\n\t\ttype PlayerSpawn\n";
+    let text = scenario();
+    let (settings, _) = text.split_once("[Map Data]").expect("it has a map");
+    for (version, height) in [
+        ("2.0.5.3", -3340.0),
+        ("2.4.1", -3340.0),
+        ("v2.8.2", -3340.0),
+        ("3.7.7", 0.0),
+        ("2.4", 0.0),
+    ] {
+        let text = format!("GameVersion={version}\nMapScale=2\n{settings}[Map Data]{map}");
+        let world = super::kovaaks::read(text.as_bytes()).expect("it is valid");
+        let [_, _, found] = world.starts[0].middle;
+        assert!((found - height - 170.0).abs() < 1e-6, "{version}: {found}");
+    }
+}
+
+/// Nobody falls between two blocks that touch each other.
+#[test]
+fn seams_carry_a_body() {
+    let solid = |side: f64| Solid {
+        body: Body::around(&[
+            [-50.0, side, 0.0],
+            [50.0, side, 0.0],
+            [-50.0, 50.0 * side.signum(), 0.0],
+            [50.0, 50.0 * side.signum(), 0.0],
+            [0.0, 25.0 * side.signum(), -10.0],
+        ])
+        .expect("it is not flat"),
+        block: 0,
+        name: String::new(),
+        is_seen: true,
+        stops_bodies: true,
+        stops_shots: true,
+    };
+    let world = World {
+        solids: vec![solid(-1e-6), solid(1e-6)],
+        ..World::default()
+    };
+    let ground = world.ground([0.0, 0.0, 100.0]).expect("there is one");
+    assert!(ground.abs() < 1e-6, "{ground}");
+    assert_eq!(world.ground([0.0, 60.0, 100.0]), None);
+}
+
+/// A bot of KovaaKs that moves gets out of the wall in which it begins. One of Aimbeast that only flies up and down does not, so it has to begin there, and one that never moves stays.
+#[test]
+fn bots_get_out_of_walls() {
+    let wall = with_wall("Default", 785.0);
+    let begins = |text: &str| {
+        let world = super::kovaaks::read(text.as_bytes()).expect("it is valid");
+        let one = world.targets.into_iter().find(|it| it.name == "One");
+        let one = one.expect("it is there");
+        [&one.places, &one.freed].map(|places| places[0].middle[0])
+    };
+    let body = "MainBBHasHead=false\nGravity=0\nMaxSpeed=0";
+    let flies = wall.replacen(body, &format!("{body}\nIsFlyer=true"), 1);
+    assert_eq!(begins(&wall), [800.0; 2]);
+    let [at, freed] = begins(&flies);
+    assert!(at == 800.0 && (freed - 815.0).abs() < 1e-6, "{at} {freed}");
+}
+
+/// A dome is hollow and closed at the top, half a ball is full, and a quarter of it is only on one side.
+#[test]
+fn domes_and_half_balls_are_round() {
+    let way = |name: &str, from: Vector, direction: Vector| {
+        let bodies = shapes::mesh(name).expect("it is known").iter();
+        let ways = bodies.filter_map(|body| body.enter(from, direction));
+        ways.min_by(f64::total_cmp)
+    };
+    let down = [0.0, 0.0, -1.0];
+    for (name, from, direction, expected) in [
+        ("Dome", [0.1, 0.05, 2.0], down, Some(1.0)),
+        ("Dome", [0.1, 0.05, 0.0], [0.0, 0.0, 1.0], Some(0.9)),
+        ("Dome", [0.5, 0.1, 2.0], down, Some(1.14)),
+        ("Hemisphere", [-0.5, -0.1, 2.0], down, Some(1.14)),
+        ("QuarterHemisphere", [0.5, 0.1, 2.0], down, Some(1.14)),
+        ("QuarterHemisphere", [-0.5, 0.1, 2.0], down, None),
+        ("Hemisphere", [0.5, 0.1, -1.0], [0.0, 0.0, 1.0], Some(1.0)),
+    ] {
+        let found = way(name, from, direction);
+        let is_right = match (found, expected) {
+            (Some(found), Some(expected)) => (found - expected).abs() < 0.02,
+            (found, expected) => found == expected,
+        };
+        assert!(is_right, "{name} from {from:?}: {found:?}");
+    }
+}
+
 /// A turned line and a level square allow every sum of their steps, and nothing else.
 #[test]
 fn places_are_sums_of_two_boxes() {
@@ -794,4 +958,76 @@ fn known_mistakes_have_to_stay_true() {
     let failures = EXAMPLE.judge(&all);
     assert_eq!(failures.len(), 1, "{failures:?}");
     assert!(failures[0].starts_with("Small"), "{failures:?}");
+}
+
+/// Returns a world with some boxes from their lowest to their highest corner.
+fn boxes(bounds: &[[Vector; 2]]) -> World {
+    let cube = &block("SM_Cube_1x1").expect("the block is known")[0];
+    let solids = bounds.iter().enumerate().map(|(index, [low, high])| {
+        let scale = [0, 1, 2].map(|axis| (high[axis] - low[axis]) / 100.0);
+        let place = [low[0], high[1], low[2]];
+        Solid {
+            body: cube.placed(scale, &Turn::NONE, place),
+            block: index,
+            name: "box".to_owned(),
+            is_seen: true,
+            stops_bodies: true,
+            stops_shots: true,
+        }
+    });
+    World {
+        solids: solids.collect(),
+        ..World::default()
+    }
+}
+
+/// A body that begins in the ground is moved up, and one that also begins in a wall up and aside.
+#[test]
+fn bodies_are_moved_out_of_blocks() {
+    let floor = [[-500.0, -500.0, -50.0], [400.0, 500.0, 0.0]];
+    let wall = [[400.0, -500.0, -50.0], [450.0, 500.0, 500.0]];
+    let world = boxes(&[floor, wall]);
+    let size = [35.0, 85.0];
+    for (from, to) in [
+        ([0.0, 0.0, 1.0], [0.0, 0.0, 85.0]),
+        ([380.0, 0.0, 1.0], [365.0, 0.0, 85.0]),
+        ([380.0, 0.0, 200.0], [365.0, 0.0, 200.0]),
+        ([300.0, 0.0, 200.0], [300.0, 0.0, 200.0]),
+    ] {
+        let found = world.beside_blocks(from, size);
+        let gaps = [0, 1, 2].map(|axis| (found[axis] - to[axis]).abs());
+        assert!(
+            gaps.iter().all(|gap| *gap < 0.01),
+            "{found:?} from {from:?}"
+        );
+    }
+}
+
+/// Nobody falls between two blocks that nearly touch each other.
+#[test]
+fn seams_are_no_holes() {
+    let one = [[-500.0, -500.0, -50.0], [-0.1, 500.0, 0.0]];
+    let other = [[0.1, -500.0, -50.0], [500.0, 500.0, 0.0]];
+    let person = Person {
+        middle: [0.0, 0.0, 85.0],
+        yaw: 0.0,
+        half: 85.0,
+        eyes: 75.0,
+        floats: false,
+        moves: false,
+    };
+    assert!(boxes(&[one, other]).rest(&person).fall.abs() < 0.01);
+}
+
+/// The names of the largest corner pieces are the other way round, so only `R_In` is one body there.
+#[test]
+fn largest_corner_pieces_have_the_other_names() {
+    let count = |name: &str| block(name).expect("the block is known").len();
+    let sizes = [("2x2", "R_Out"), ("4x4", "R_Out"), ("8x8", "R_In")];
+    for (size, full) in sizes {
+        for end in ["R_Out", "R_In"] {
+            let is_one = count(&format!("SM_Platform_{size}_{end}")) == 1;
+            assert_eq!(is_one, end == full, "{size} {end}");
+        }
+    }
 }

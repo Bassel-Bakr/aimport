@@ -5,6 +5,7 @@ use crate::starts::{Start, TOUCH};
 use contracts::scenario::Scenario;
 use contracts::scenario::map::{Map, Spawn};
 use contracts::scenario::profiles::{Bot, Character, Shape};
+use geometry::maths::Maths;
 use geometry::solid::{Solid, Surface};
 use geometry::space::{Face, Point, hull};
 use physics::obstacles::Obstacles;
@@ -151,7 +152,7 @@ impl<'a> Scene<'a> {
     fn is_ahead(&self, step: Point) -> bool {
         let level = |step: Point| Point::new(step.x, step.y, 0.0).unit();
         let ahead = self.spawn.rotation.apply(Point::new(1.0, 0.0, 0.0));
-        level(ahead).dot(level(step)) >= HALF_VIEW.to_radians().cos()
+        level(ahead).dot(level(step)) >= HALF_VIEW.to_radians().cosine()
     }
 
     /// Tells whether all round bodies are at least as high as wide, as the engine of both games

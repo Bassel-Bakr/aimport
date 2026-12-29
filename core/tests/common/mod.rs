@@ -205,7 +205,7 @@ fn lower(scenario: &mut Scenario, distance: f64) {
         let goal = match &mut zone.effect {
             Effect::Throw(peak) => Some(peak),
             Effect::Move(passage) => Some(&mut passage.place),
-            Effect::Hurt(_) | Effect::Launch(_) => None,
+            Effect::Hurt(_) | Effect::Launch(_) | Effect::Pad(_) | Effect::Gate(_) => None,
         };
         [Some(&mut zone.position), goal].into_iter().flatten()
     });

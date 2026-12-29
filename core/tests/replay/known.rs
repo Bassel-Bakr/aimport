@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Outcome;
-use super::rules::{CLIMB, EYES, FLIGHT, Finding, PLACES, STARTS, VIEW};
+use super::rules::{BULLETS, CLIMB, EYES, FLIGHT, Finding, PLACES, POINTS, STARTS, TARGETS, VIEW};
 
 /// What is accepted in one direction.
 pub struct Limits {
@@ -30,14 +30,9 @@ pub struct Known {
 pub static TO_AIMBEAST: Limits = Limits {
     known: &[
         Known {
-            cause: "jumps that last about as long as a movement profile are rarer in Aimbeast",
+            cause: "one speed stands for the jumps of a bot, its jumps in the air and its pushes up (C-034)",
             findings: &[CLIMB],
-            scenarios: &["LDDH Fixed", "LDDH Slow"],
-        },
-        Known {
-            cause: "a jetpack works as with the most common movement profile with all of them",
-            findings: &[CLIMB],
-            scenarios: &["Leisphere Angelic"],
+            scenarios: &["SmoothBot Perfected", "SmoothBot Perfected Easier"],
         },
         Known {
             cause: "a player in a tunnel starts beside the walls and not in them, because the body is wider (C-041)",
@@ -46,6 +41,9 @@ pub static TO_AIMBEAST: Limits = Limits {
                 "Anti-Centering",
                 "Anti-Centering Easy",
                 "Anti-Centering Trippy",
+                "AimPort Labels 1000",
+                "AimPort Labels 3000",
+                "AimPort Labels 10000",
             ],
         },
         Known {
@@ -63,13 +61,20 @@ pub static TO_AIMBEAST: Limits = Limits {
                 "TSK - Box Tracking 3D",
                 "TSK - Box Tracking Close",
                 "TSK - Box Tracking Small",
+                "World Map",
             ],
         },
         Known {
-            cause: "props that only look good are left out close to the player, because they would stop shots in \
-                    Aimbeast (C-060)",
+            cause: "a small player who starts inside of a prop is on top of it, because the body of 170 cm has no room \
+                    there (C-021)",
+            findings: &[EYES],
+            scenarios: &["1w2ts reload"],
+        },
+        Known {
+            cause: "a hollow dome is built from flat plates, which are closer to a player right beside them, and stick out \
+                    a little where the view passes them (C-060)",
             findings: &[VIEW],
-            scenarios: &["Iron - Tracking Warzone", "Night Lantern - @wa11p1per"],
+            scenarios: &["REVENGE - LinearClick", "ControlTrack"],
         },
         Known {
             cause: "a player who only glides starts in the ring, where launch pads keep the speed, and not \
@@ -105,6 +110,42 @@ pub static TO_KOVAAKS: Limits = Limits {
                 "SPHERE FRENZY BAZ 10S 1SHOT",
                 "NEVER MISS",
                 "SIXSHOT NEVERMISS",
+                "REFLEX CLICK 10 TRIES",
+            ],
+        },
+        Known {
+            cause: "only a kill puts bullets back in KovaaKs (C-019), and these bots never die, so the player has \
+                    to reload",
+            findings: &[BULLETS],
+            scenarios: &[
+                "AIR HOCKEY 360 (NORESET)",
+                "TRM APEX ARENA - MID DODGE CLICK",
+            ],
+        },
+        Known {
+            cause: "only hits on the head give points, which KovaaKs tells from others by their damage, and that is \
+                    the same here, so every run scores 0",
+            findings: &[POINTS],
+            scenarios: &["DMR", "NTEC", "OBEYA", "OBIR"],
+        },
+        Known {
+            cause: "the reader stops at 1,000 of 2,001 bots, but each waits 0.2 s, so no run of 60 s gets to the 301st",
+            findings: &[TARGETS],
+            scenarios: &["AIMBOOSTER"],
+        },
+        Known {
+            cause: "the converter looks for room with the whole body above the ground and the game with half of it in \
+                    the ground, so on slopes and at the edge of a wall Aimbeast moves bots farther or lets none \
+                    appear (C-063)",
+            findings: &[PLACES],
+            scenarios: &[
+                "AIMBOTZ_INFERNO_B SITE",
+                "COLBY 45 AP",
+                "COLBY 45 AP 2",
+                "DMR",
+                "NTEC",
+                "OBEYA",
+                "OBIR",
             ],
         },
     ],
@@ -118,7 +159,7 @@ pub type Compared = (String, Outcome);
 const OWN: [&str; 2] = ["Kov2Beast ", "Beast2Kov "];
 
 /// Tells whether the converter made a scenario with a name.
-fn is_own(name: &str) -> bool {
+pub fn is_own(name: &str) -> bool {
     OWN.iter().any(|start| name.starts_with(start))
 }
 

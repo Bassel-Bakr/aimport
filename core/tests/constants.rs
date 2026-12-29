@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// The constants with decimal numbers that the code may have, because they are maths or say how a file of a game is built.
-const ALLOWED: [&str; 6] = ["HOUR", "MINUTE", "NUMBERS", "PARTS", "POSITIVE", "VERSION"];
+const ALLOWED: [&str; 5] = ["HOUR", "MINUTE", "NUMBERS", "PARTS", "VERSION"];
 
 /// Folders with files that are no code of the program.
 const OTHERS: [&str; 4] = ["dist", "node_modules", "target", "tests"];
@@ -86,4 +86,37 @@ fn all_files_are_used() {
         let is_used = code.iter().any(|(_, code)| code.contains(&name));
         assert!(is_used, "nothing reads {name}");
     }
+}
+
+/// The functions of Rust that round in another way in a browser, for which `geometry::maths` has its own ones (docs/web.md, "The same run").
+const FOREIGN: [&str; 25] = [
+    "sin", "cos", "sin_cos", "tan", "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh",
+    "asinh", "acosh", "atanh", "hypot", "exp", "exp2", "exp_m1", "ln", "ln_1p", "log2", "log10",
+    "cbrt", "powf", "powi",
+];
+
+/// All code takes the functions for angles, powers and lengths from `geometry::maths`, so that a run is the same in the program and in a browser.
+#[test]
+fn code_has_one_set_of_functions() {
+    let is_foreign = |line: &str| {
+        FOREIGN.iter().any(|name| {
+            [".", "f64::", "f32::"]
+                .iter()
+                .any(|start| line.contains(&format!("{start}{name}(")))
+        })
+    };
+    let code = code();
+    let lines = code
+        .iter()
+        .flat_map(|(path, code)| code.lines().map(move |line| (path, line)));
+    let code = lines.filter(|(_, line)| !line.trim_start().starts_with("//"));
+    let found = Vec::from_iter(
+        code.filter(|(_, line)| is_foreign(line))
+            .map(|(path, line)| format!("{}: {}", path.display(), line.trim())),
+    );
+    assert!(
+        found.is_empty(),
+        "`geometry::maths` has these:\n{}",
+        found.join("\n")
+    );
 }

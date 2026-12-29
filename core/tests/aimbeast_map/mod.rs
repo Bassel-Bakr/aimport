@@ -2,6 +2,7 @@
 //! docs/aimbeast-sgo-format.md, section 12.5. It knows the shapes of the blocks
 //! by itself, so that it does not repeat a mistake of the writer.
 
+use geometry::maths::Maths;
 use std::collections::BTreeSet;
 
 use aimbeast::file::format::{SaveObject, Tag, TagValue, Value};
@@ -103,16 +104,16 @@ impl Block {
             return false;
         };
         let is_in_box = (0..3).all(|axis| (low[axis]..=high[axis]).contains(&[x, y, z][axis]));
-        let radius = x.hypot(y);
+        let radius = x.hypotenuse(y);
         is_in_box
             && match self.kind.as_str() {
                 "SM_Angle_1x1_A" => x - y <= 100.0,
                 "SM_Angle_1x1_D" => radius <= 100.0 - z,
                 "SM_Cylinder_2x2" => radius <= 100.0,
                 "SM_Tube_2x2" => (75.0..=100.0).contains(&radius),
-                "SM_Sphere_2x2" => radius.hypot(z) <= 100.0,
+                "SM_Sphere_2x2" => radius.hypotenuse(z) <= 100.0,
                 "SM_Platform_2x2_R_Out" => radius <= 200.0,
-                "SM_Platform_2x2_R_In" => (x - 200.0).hypot(y + 200.0) >= 200.0,
+                "SM_Platform_2x2_R_In" => (x - 200.0).hypotenuse(y + 200.0) >= 200.0,
                 _ => true,
             }
     }

@@ -2,6 +2,7 @@
 
 use super::aimbeast::Records;
 use super::world::Dash;
+use geometry::maths::Maths;
 
 /// Largest mean share by which the size may differ from how large a flying bot looks.
 const SAME_SIZE: f64 = 0.15;
@@ -72,7 +73,7 @@ impl Growth {
         let gap = |moment: i32| {
             let time = (f64::from(moment) + 0.5) / f64::from(MOMENTS) * self.life;
             let left = (contact + speed * (self.life - time)).min(distance);
-            (self.size(time) * left / distance).ln().abs()
+            (self.size(time) * left / distance).logarithm().abs()
         };
         (0..MOMENTS).map(gap).sum::<f64>() / f64::from(MOMENTS) <= SAME_SIZE
     }

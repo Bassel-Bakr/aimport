@@ -1,6 +1,7 @@
 //! Compares what a scenario is like with what is left of it after a conversion
 //! there and back.
 
+use geometry::maths::Maths;
 use std::collections::BTreeSet;
 
 use crate::starts::{self, Start};
@@ -264,7 +265,7 @@ pub fn ways(bot: &Bot, with_returns: bool) -> [bool; 5] {
 /// Lists how fast a character is in some directions, and 0 for the others.
 pub fn speeds(movement: &Movement, ways: [bool; 5]) -> Vec<Fact> {
     let directions = movement.directions;
-    let split = |factor: f64, part: f64| [part, 1.0].map(|it| factor * it / part.hypot(1.0));
+    let split = |factor: f64, part: f64| [part, 1.0].map(|it| factor * it / part.hypotenuse(1.0));
     let ahead = split(1.0, directions.ahead_part);
     let back = split(directions.back_sideways, directions.back_part);
     let facts = [

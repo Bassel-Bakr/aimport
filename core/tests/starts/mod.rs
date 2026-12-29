@@ -3,6 +3,7 @@
 use contracts::scenario::Scenario;
 use contracts::scenario::map::{Effect, Map, Spawn};
 use contracts::scenario::profiles::{self, Character, Head, Hitbox, Movement, Range};
+use geometry::maths::Maths;
 use geometry::solid::{self, Solid, Surface};
 use geometry::space::{Point, Rotation};
 use physics::obstacles::{Capsule, Obstacles};
@@ -117,7 +118,7 @@ pub fn only_looks(player: &Character) -> bool {
 fn nearest<'a>(map: &'a Map, place: &Spawn) -> Option<&'a Spawn> {
     let distance = |spawn: &&Spawn| {
         let step = spawn.position - place.position;
-        (step.x.hypot(step.y), step.z.abs())
+        (step.x.hypotenuse(step.y), step.z.abs())
     };
     let spawns = map.player_spawns.iter();
     spawns.min_by(|one, other| {

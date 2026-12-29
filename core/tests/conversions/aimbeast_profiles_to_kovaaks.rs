@@ -1,6 +1,7 @@
 //! Tests for the conversion of the player, the weapon, the bots and the map from
 //! the files of an Aimbeast scenario to KovaaKs, one rule at a time.
 
+use geometry::maths::Maths;
 use std::cell::RefCell;
 
 use super::aimbeast_to_kovaaks::{Named, convert_by, convert_with, encode, needed, text, value};
@@ -251,7 +252,7 @@ fn player_is_converted() {
     still.assert_profile("Character", "Me", &expected);
 }
 
-/// Weapons keep their damage, their rate and their magazine.
+/// Weapons keep their damage, their rate and their magazine. KovaaKs reads at least 0.01 s between two shots (0x1411bb960).
 #[test]
 fn weapons_are_converted() {
     let convert_weapon = |changes: &[Named]| {
@@ -278,6 +279,19 @@ fn weapons_are_converted() {
         ("SpreadSSA", "1.0,1.0,-1.0,0.0"),
     ];
     beam.assert_profile("Weapon", "LG", &expected);
+    for (rate, pause, outcome) in [
+        (6000.0, "0.01", Outcome::Converted),
+        (10_000.0, "0.01", Outcome::Approximated),
+    ] {
+        let fast = convert_weapon(&[("FireRate", number(rate))]);
+        fast.assert_profile("Weapon", "LG", &[("TimeBetweenShots", pause)]);
+        let reason = if outcome == Outcome::Converted {
+            ""
+        } else {
+            "at most 100 times per second"
+        };
+        fast.assert_source("LG.weap", outcome, reason);
+    }
     let launcher = convert_weapon(&[
         ("WeaponCategory", text("SEMI AUTO")),
         ("WeaponType", text("PROJECTILE")),
@@ -2288,6 +2302,34 @@ fn flight_is_converted() {
     event.assert_source(second, Outcome::NotConverted, "not converted yet");
 }
 
+/// An event that lets a bot fly less far than its shortest way takes that one (`FlyUp/Down`). One that may lead further has the mean of all of its
+/// ways, of which the shortest one comes most often.
+#[test]
+fn events_fly_the_shortest_way_at_least() {
+    for (power, shortest, speed, times) in [
+        (100.0, 450.0, 150.0, ["3.0", "3.0"]),
+        (500.0, 200.0, 250.0, ["0.8", "1.52"]),
+    ] {
+        let records = [
+            ("GravityScale", number(1.0)),
+            ("EnableEvents?", flag(true)),
+            ("EventsCount", number(1.0)),
+            ("EventChance_1", number(1.0)),
+            ("EventPowerMin_1", number(-power)),
+            ("EventPowerMax_1", number(power)),
+            ("FlyMovementSpeed", number(speed)),
+            ("MinimumDistanceThreshold", number(shortest)),
+        ];
+        let new = convert_bot(change(moving(&["Slow"]), &records));
+        let [least, most] = times;
+        let expected = [
+            ("ToggleUpDownMinTime", least),
+            ("ToggleUpDownMaxTime", most),
+        ];
+        new.assert_profile("Dodge", "Slow", &expected);
+    }
+}
+
 /// Returns the records of a movement profile that tries to crouch after each time by a chance, for
 /// a time between two ends.
 fn crouching(timer: f32, chance: f32, [min, max]: [f32; 2]) -> Vec<Named> {
@@ -2656,7 +2698,7 @@ fn crouching_speeds_are_mixed() {
 }
 
 /// The key for crouching moves a flying bot down, so it does not crouch and always has the mean
-/// of its speeds.
+/// of its speeds. KovaaKs only lets it hold that key if it can crouch (`CanCrouchByProfile`), but it does not crouch by that, because it cannot in the air.
 #[test]
 fn flying_bots_do_not_crouch() {
     let flies = [
@@ -2671,11 +2713,15 @@ fn flying_bots_do_not_crouch() {
         ("Slow.lmp", slow),
     ];
     let new = convert(&[], &files);
-    new.assert_profile("Character", "A", &[("CanCrouch", "false")]);
+    let expected = [("CanCrouch", "true"), ("CanCrouchInAir", "false")];
+    new.assert_profile("Character", "A", &expected);
     assert_numbers(&new, "Character", "A", &[("MaxSpeed", 468.75)]);
     let reason = "so it always has the mean of its speeds";
     new.assert_source("A.bot", Outcome::Approximated, reason);
-    let expected = [("CrouchInAirFrequency", "0.0")];
+    let expected = [
+        ("CrouchInAirFrequency", "0.0"),
+        ("CrouchOnGroundFrequency", "0.0"),
+    ];
     new.assert_profile("Dodge", "Slow", &expected);
 }
 
@@ -3132,7 +3178,7 @@ fn other_slopes_are_reported() {
         (30.0, 0.0, true),
     ] {
         let half = (angle / 2.0).to_radians();
-        let turn = [0.0, half.sin(), 0.0, half.cos()];
+        let turn = [0.0, half.sine(), 0.0, half.cosine()];
         let ramp = ("SM_Cube_1x1", [0.0, 0.0, 300.0], turn, [4.0, 4.0, 1.0]);
         let character = vec![
             ("MovSpeed", number(700.0)),

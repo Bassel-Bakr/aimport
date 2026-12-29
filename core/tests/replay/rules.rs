@@ -1,11 +1,12 @@
 //! What a player notices in a conversion, and which of it is fine. Nothing is fine because the
 //! report mentions it. Every reason here has its own check and its own limit.
 
+use geometry::maths::Maths;
 use std::collections::BTreeSet;
 
 use super::aimbeast;
 use super::flights::{Flight, Way};
-use super::space::{Vector, directions, length, sub, times};
+use super::space::{Vector, add, directions, length, sub, times};
 use super::world::{Dash, Heading, Person, Place, Projectile, Rest, Solid, Target, World};
 
 /// Something in which a conversion differs from its source.
@@ -97,6 +98,9 @@ pub const BULLETS: &str = "bullets do not come back";
 /// Name of the opposite difference in the bullets.
 pub const MORE: &str = "more bullets come back";
 
+/// Name of the finding that a bot gives points in only one of the games.
+pub const POINTS: &str = "another target gives points";
+
 /// Name of the difference in how shots fly.
 pub const FLIGHT: &str = "shots fly in another way";
 
@@ -149,7 +153,7 @@ pub fn judge(before: &World, after: &World) -> Vec<Finding> {
 fn judge_start(before: &World, after: &World, start: &Person) -> Vec<Finding> {
     let gap = |one: &Person| {
         let [x, y, _] = sub(one.middle, start.middle);
-        x.hypot(y)
+        x.hypotenuse(y)
     };
     let mut starts: Vec<_> = before.starts.iter().collect();
     starts.sort_by(|one, other| gap(one).total_cmp(&gap(other)));
@@ -367,9 +371,13 @@ pub(super) fn find<'a>(world: &'a World, source: &Target) -> Vec<&'a Target> {
 
 /// Compares who the targets are, how many there are, where they appear and what they survive.
 fn judge_targets(before: &World, after: &World) -> Vec<Finding> {
-    let mut found = Vec::new();
+    let led = after.targets.iter().find(|it| it.led.is_some());
+    let mut found: Vec<_> = led
+        .iter()
+        .flat_map(|led| judge_led(before, after, led))
+        .collect();
     for target in before.targets.iter().filter(|it| !it.is_helper) {
-        let others = find(after, target);
+        let others = led.map_or_else(|| find(after, target), |led| vec![led]);
         if others.iter().all(|other| other.is_helper) {
             found.push(Finding::wrong(TARGETS, target.name.clone()));
         }
@@ -399,12 +407,56 @@ fn least_gap(places: &[Place], place: &Place) -> f64 {
     near.unwrap_or_else(|| gaps().fold(f64::INFINITY, f64::min))
 }
 
+/// Compares the places of a ball that teleporters lead there. It stands for all balls of the source. One of another size has to be as much closer to the eyes of the player as it is smaller, so
+/// that both look the same.
+fn judge_led(before: &World, after: &World, led: &Target) -> Vec<Finding> {
+    let (Some(old), Some(new)) = (before.starts.first(), after.starts.first()) else {
+        return Vec::new();
+    };
+    let eyes = [before.rest(old).eyes, after.rest(new).eyes];
+    let radius = led.led.as_ref().map_or(1.0, |it| it.radius);
+    let gap = |target: &Target, place: &Place| {
+        let way = times(sub(place.middle, eyes[1]), target.half / radius);
+        let seen = add(eyes[0], way);
+        let gaps = target.places.iter();
+        let gaps = gaps.map(|own| own.gap(seen).hypotenuse(own.rise(seen)));
+        gaps.fold(f64::INFINITY, f64::min)
+    };
+    let targets: Vec<_> = before.targets.iter().filter(|it| !it.is_helper).collect();
+    let has_none = |target: &&&Target| !led.places.iter().any(|it| gap(target, it) <= SAME_PLACE);
+    let gone = targets.iter().filter(has_none);
+    let mut found: Vec<_> = gone
+        .map(|target| Finding::wrong(TARGETS, target.name.clone()))
+        .collect();
+    let gaps = led.places.iter().map(|place| {
+        let gaps = targets.iter().map(|target| gap(target, place));
+        gaps.fold(f64::INFINITY, f64::min)
+    });
+    let farthest = gaps.fold(0.0, f64::max);
+    if farthest > SAME_PLACE {
+        let detail = format!("{} {farthest:.0} cm away", led.name);
+        found.push(Finding::wrong(PLACES, detail));
+    }
+    found
+}
+
+/// Returns the places of a target to which those of another one have to be equal. In both games, the first movement of a bot puts it out of the walls in which it begins, but in Aimbeast
+/// only if that movement is level (docs/porting-followup.md, C-063).
+fn real_places<'a>(target: &'a Target, other: &Target) -> &'a [Place] {
+    if other.walks || target.freed.is_empty() {
+        &target.places
+    } else {
+        &target.freed
+    }
+}
+
 /// Compares where a target appears and the hits that it survives.
 fn judge_target(target: &Target, other: &Target) -> Vec<Finding> {
     let mut found = Vec::new();
-    let gaps = other.places.iter().map(|it| least_gap(&target.places, it));
+    let places = real_places(target, other);
+    let gaps = other.places.iter().map(|it| least_gap(places, it));
     let gap = gaps.fold(0.0, f64::max);
-    if gap > SAME_PLACE {
+    if gap > SAME_PLACE && other.led.is_none() {
         let detail = format!("{} {gap:.0} cm away", target.name);
         found.push(Finding::wrong(PLACES, detail));
     }
@@ -571,7 +623,7 @@ fn judge_points(before: &World, after: &World) -> Vec<Finding> {
             let [old, new] = [points(target), points(other)];
             let detail = format!("{}: {new} instead of {old}", target.name);
             if (old == 0.0) != (new == 0.0) {
-                found.push(Finding::wrong("another target gives points", detail));
+                found.push(Finding::wrong(POINTS, detail));
             } else if old != 0.0 && !is_same(new / old, *unit.get_or_insert(new / old)) {
                 found.push(Finding::wrong("a target is worth something else", detail));
             }

@@ -1,5 +1,6 @@
 //! What a scenario says about its map, its player and its targets, the same for both games.
 
+use geometry::maths::Maths;
 use std::collections::BTreeSet;
 
 use super::flights::Climber;
@@ -85,6 +86,10 @@ pub struct Target {
     pub is_helper: bool,
     /// Boxes in which the middle of its body appears.
     pub places: Vec<Place>,
+    /// The same after its first movement, which puts it out of the walls in which it begins. It is empty if that is not known.
+    pub freed: Vec<Place>,
+    /// Whether it also moves level, or only up and down.
+    pub walks: bool,
     /// Hits until it dies, or endless if nothing kills it.
     pub hits: f64,
     /// The same for hits on the head.
@@ -108,8 +113,19 @@ pub struct Target {
     pub climber: Option<Climber>,
     /// Half of its height.
     pub half: f64,
+    /// Where it is right after it appears, if teleporters are at its places.
+    pub led: Option<Led>,
     /// How it pushes the others up and down.
     pub shoves: Vec<Shove>,
+}
+
+/// Where teleporters lead a ball that appears in them.
+#[derive(Debug, Clone)]
+pub struct Led {
+    /// The radius of the ball.
+    pub radius: f64,
+    /// Where it gets out.
+    pub places: Vec<Place>,
 }
 
 /// How a bot pushes all others up, or down, that are near it.
@@ -186,13 +202,21 @@ impl Place {
     /// Returns all places on the straight way between two points.
     pub fn between([from, to]: [Vector; 2]) -> Self {
         let way = sub(to, from);
-        let pitch = way[2].atan2(way[0].hypot(way[1])).to_degrees();
-        let yaw = way[1].atan2(way[0]).to_degrees();
+        let pitch = way[2]
+            .arctangent_over(way[0].hypotenuse(way[1]))
+            .to_degrees();
+        let yaw = way[1].arctangent_over(way[0]).to_degrees();
         Self {
             turn: Turn::rotator([0.0, pitch, yaw]),
             half: [length(way) / 2.0, 0.0, 0.0],
             ..Self::point(add(from, times(way, 0.5)))
         }
+    }
+
+    /// Returns how far a point is above or below it, if it is not tilted.
+    pub fn rise(&self, point: Vector) -> f64 {
+        let step = (point[2] - self.middle[2]).abs();
+        (step - self.half[2] - self.spread[2]).max(0.0)
     }
 
     /// Returns how far a point is away, without looking at the height. The boxes take turns to allow
@@ -206,7 +230,7 @@ impl Place {
             let rest = add(in_box(sub(step, moved)), moved);
             let left = beyond(rest, self.spread);
             moved = sub(rest, left);
-            let closer = left[0].hypot(left[1]);
+            let closer = left[0].hypotenuse(left[1]);
             if closer >= gap {
                 break;
             }
@@ -260,11 +284,22 @@ impl World {
             return;
         };
         known.places.extend(target.places);
+        known.freed.extend(target.freed);
+        known.walks |= target.walks;
         let order = |one: &Place, other: &Place| one.middle.partial_cmp(&other.middle);
         known
             .places
             .sort_by(|one, other| order(one, other).expect("the places are numbers"));
         known.places.dedup_by_key(|place| place.middle);
+    }
+
+    /// Puts every target where teleporters lead it.
+    pub fn follow(&mut self) {
+        for target in &mut self.targets {
+            if let Some(led) = &target.led {
+                target.places.clone_from(&led.places);
+            }
+        }
     }
 
     /// Moves everything down by a distance.
@@ -292,11 +327,53 @@ impl World {
         hits.min_by(|one, other| one.0.total_cmp(&other.0))
     }
 
-    /// Returns the height of the ground below a point.
+    /// Returns the height of the ground below a point. A way down between two blocks that touch there misses both, but no body falls
+    /// through, so the ground right beside it counts, too.
     pub fn ground(&self, point: Vector) -> Option<f64> {
         let above = add(point, [0.0, 0.0, ROUNDING]);
-        let hit = self.first(above, [0.0, 0.0, -1.0], |solid| solid.stops_bodies);
-        hit.map(|(way, _)| above[2] - way)
+        let beside = [
+            [0.0; 2],
+            [ROUNDING, 0.0],
+            [-ROUNDING, 0.0],
+            [0.0, ROUNDING],
+            [0.0, -ROUNDING],
+        ];
+        let grounds = beside.into_iter().filter_map(|[x, y]| {
+            let from = add(above, [x, y, 0.0]);
+            let hit = self.first(from, [0.0, 0.0, -1.0], |solid| solid.stops_bodies);
+            hit.map(|(way, _)| above[2] - way)
+        });
+        grounds.max_by(f64::total_cmp)
+    }
+
+    /// Returns the height of the ground below the middle of a body, which is too wide to fall between two blocks that
+    /// touch each other.
+    fn floor(&self, middle: Vector) -> Option<f64> {
+        let steps = [
+            [0.0; 3],
+            [ROUNDING, 0.0, 0.0],
+            [-ROUNDING, 0.0, 0.0],
+            [0.0, ROUNDING, 0.0],
+            [0.0, -ROUNDING, 0.0],
+        ];
+        let grounds = steps.map(|step| self.ground(add(middle, step)));
+        grounds.into_iter().flatten().max_by(f64::total_cmp)
+    }
+
+    /// Returns where a body appears that would touch blocks (`FindTeleportSpot`, docs/porting-followup.md, C-063). The
+    /// shortest ways out of all of them are added up, and the body moves up or down by that, or else sideways, or else
+    /// both. It stays where it is if there is no room at any of these places.
+    pub fn beside_blocks(&self, middle: Vector, size: [f64; 2]) -> Vector {
+        let ways = |place: Vector| {
+            let solids = self.solids.iter().filter(|solid| solid.stops_bodies);
+            let ways = solids.filter_map(move |solid| solid.body.way_out(place, size));
+            ways.filter(|way| length(*way) > ROUNDING)
+        };
+        let [x, y, z] = ways(middle).fold([0.0; 3], add);
+        let steps = [[0.0; 3], [0.0, 0.0, z], [x, y, 0.0], [x, y, z]];
+        let mut places = steps.map(|step| add(middle, step)).into_iter();
+        let free = places.find(|place| ways(*place).next().is_none());
+        free.unwrap_or(middle)
     }
 
     /// Returns the height of the ceiling above a point.
@@ -347,7 +424,7 @@ impl World {
         let ground = if person.floats {
             Some(middle[2] - half)
         } else {
-            self.ground(middle)
+            self.floor(middle)
         };
         let feet = ground.unwrap_or(f64::NEG_INFINITY);
         let height = if feet.is_finite() {

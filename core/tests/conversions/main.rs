@@ -1,7 +1,7 @@
 //! Tests for the rules of the conversion between two games. What must hold
 //! between every two games is in `tests/pairs.rs`.
 
-use contracts::report::{Outcome, Report};
+use contracts::report::{Note, Outcome, Report};
 
 mod aimbeast_profiles_to_kovaaks;
 mod aimbeast_to_kovaaks;
@@ -18,6 +18,11 @@ fn entries(report: &Report, source: &str) -> Vec<(Outcome, String)> {
     found
         .map(|entry| (entry.outcome(), entry.reasons.join("; ")))
         .collect()
+}
+
+/// Returns the note with a key.
+fn note<'a>(report: &'a Report, key: &str) -> Option<&'a Note> {
+    report.notes.iter().find(|note| note.key == key)
 }
 
 /// Asserts that a source has one entry with this outcome, whose reasons

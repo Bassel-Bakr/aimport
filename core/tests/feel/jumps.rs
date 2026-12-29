@@ -284,10 +284,12 @@ pub fn per_minute(name: &str, bot: &Bot, files: Option<FindFile>) -> f64 {
     }
 }
 
-/// Returns the push of a bot by a timer that tries it again after each interval, whatever became of the last try.
-fn beat(bot: &Bot) -> Option<Boost> {
+/// Returns the push of a bot if its times do not depend on when the bot lands: it also comes in the air, or a timer tries it again after
+/// each interval, whatever became of the last try.
+fn steady_push(bot: &Bot) -> Option<Boost> {
     let boost = bot.boost.as_ref()?.value;
-    boost.beat.map(|_| boost)
+    let is_steady = boost.beat.is_some() || boost.in_air && boost.along.is_none();
+    is_steady.then_some(boost)
 }
 
 /// Returns the speed with which a bot pushes itself up from the ground, or 0 if it does not. In the
@@ -330,8 +332,9 @@ fn with_key(bot: &Bot, mut flights: Flights) -> f64 {
         rule: pattern.jumps,
     });
     let in_order = bot.patterns_in_order;
-    let push = beat(bot);
-    let mut next_push = push.map_or(f64::INFINITY, |push| push.pause.min);
+    let push = steady_push(bot);
+    let first = |push: Boost| if push.waits { push.pause.min } else { 0.0 };
+    let mut next_push = push.map_or(f64::INFINITY, first);
     let mut hand = Hand {
         due: 0.0,
         is_held: false,
@@ -354,7 +357,7 @@ fn with_key(bot: &Bot, mut flights: Flights) -> f64 {
                 }
                 if let Some(push) = push.filter(|_| next_push <= now) {
                     let stands = flights.lands() <= now;
-                    if random.happens(push.beat.unwrap_or_default()) && (push.in_air || stands) {
+                    if random.happens(push.beat.unwrap_or(1.0)) && (push.in_air || stands) {
                         flights.throw(now, push.speed);
                         hand.left = if stands { most } else { hand.left };
                     }
@@ -409,8 +412,8 @@ fn with_timers(name: &str, body: &Bot, files: FindFile, mut flights: Flights) ->
         return 0.0;
     };
     let throws = Throw::all(&bot).into_iter();
-    let has_beat = beat(body).is_some();
-    let throws = Vec::from_iter(throws.filter(|throw| has_beat || !throw.is_push(body)));
+    let has_steady = steady_push(body).is_some();
+    let throws = Vec::from_iter(throws.filter(|throw| has_steady || !throw.is_push(body)));
     if let Some(throw) = throws.iter().find(|throw| throw.interval.is_none()) {
         flights.throw(0.0, throw.powers.mean());
         return flights.fall.time().recip();

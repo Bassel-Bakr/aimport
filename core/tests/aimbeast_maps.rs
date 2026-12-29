@@ -11,6 +11,7 @@ use contracts::scenario::{Bots, Scenario, Sourced};
 use contracts::trainer::find_nothing;
 use contracts::{Effort, NewScenario};
 use convert::{convert, find};
+use geometry::maths::Maths;
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::{Point, Rotation};
 
@@ -106,24 +107,24 @@ fn shapes() -> Vec<(Shape, Depth)> {
         (Shape::Box, |p| least(p.map(|axis| 0.5 - axis.abs()))),
         (corners(), |p| least(p.map(|axis| 0.5 - axis.abs()))),
         (Shape::Cylinder, |[x, y, z]| {
-            least([0.5 - x.hypot(y), 0.5 - z.abs()])
+            least([0.5 - x.hypotenuse(y), 0.5 - z.abs()])
         }),
         (Shape::Tube(0.5), |[x, y, z]| {
-            least([0.5 - x.hypot(y), x.hypot(y) - 0.25, 0.5 - z.abs()])
+            least([0.5 - x.hypotenuse(y), x.hypotenuse(y) - 0.25, 0.5 - z.abs()])
         }),
         (Shape::Tube(0.8), |[x, y, z]| {
-            least([0.5 - x.hypot(y), x.hypot(y) - 0.4, 0.5 - z.abs()])
+            least([0.5 - x.hypotenuse(y), x.hypotenuse(y) - 0.4, 0.5 - z.abs()])
         }),
         (Shape::Cone, |[x, y, z]| {
-            least([(0.5 - z) / 2.0 - x.hypot(y), z + 0.5])
+            least([(0.5 - z) / 2.0 - x.hypotenuse(y), z + 0.5])
         }),
-        (Shape::Ball, |[x, y, z]| 0.5 - x.hypot(y).hypot(z)),
+        (Shape::Ball, |[x, y, z]| 0.5 - x.hypotenuse(y).hypotenuse(z)),
         (Shape::Quarter, |[x, y, z]| {
-            let radius = (x + 0.5).hypot(y + 0.5);
+            let radius = (x + 0.5).hypotenuse(y + 0.5);
             least([1.0 - radius, x + 0.5, y + 0.5, 0.5 - z.abs()])
         }),
         (Shape::Cove, |[x, y, z]| {
-            let radius = (0.5 - x).hypot(0.5 - y);
+            let radius = (0.5 - x).hypotenuse(0.5 - y);
             least([radius - 1.0, x + 0.5, y + 0.5, 0.5 - z.abs()])
         }),
         (ramp(), |[x, y, z]| {
@@ -306,12 +307,12 @@ fn large_cones_have_a_tip() {
     let tip = cone.position + Point::new(0.0, 0.0, 150.0);
     for (x, y) in (-15..=15).flat_map(|x| (-15..=15).map(move |y| (x, y))) {
         let [x, y] = [x, y].map(|step| f64::from(step) * 10.0 + 0.3);
-        let drop = x.hypot(y) * 300.0 / 1500.0;
+        let drop = x.hypotenuse(y) * 300.0 / 1500.0;
         let is_found = |below: f64| is_solid(&blocks, tip + Point::new(x, y, -drop - below));
         assert!(!is_found(-0.5), "something is above {x}, {y}");
         let mut depths = (0..90).map(|step| f64::from(step) / 2.0);
         let depth = depths.find(|depth| is_found(*depth));
-        let least = if x.hypot(y) < 1.0 { 3.0 } else { 45.0 };
+        let least = if x.hypotenuse(y) < 1.0 { 3.0 } else { 45.0 };
         assert!(
             depth.is_some_and(|depth| depth < least),
             "{x}, {y}: {depth:?}"
@@ -386,7 +387,7 @@ fn json_maps_are_converted() {
         object(spawn, "-200.0, 300.0, 150.0", 90, "0.2, 0.2, 0.2") + &team(1),
         object(spawn, "600.0, -100.0, 70.0", 180, "0.2, 0.2, 0.2") + &team(2),
     ];
-    let map = format!(r#"{{"objects":[{}]}}"#, objects.join(","));
+    let map = format!(r#"{{"version":"1.0.0","objects":[{}]}}"#, objects.join(","));
     let map = convert_map("Map.json", "MapScale=2", &map);
     let expected = [
         ([100.0, 900.0, 200.0], true),
@@ -426,7 +427,7 @@ fn tips_leave_room_for_the_player() {
     };
     let spawn = r#"{"type":"gameObject","name":"SpawnPoint","location":"0.0, 0.0, 0.0","rotation":"0.0, 0.0, 0.0","scale":"0.2, 0.2, 0.2"}"#;
     let objects = [cone(-50, 0), cone(550, 180), spawn.to_owned()];
-    let map = format!(r#"{{"objects":[{}]}}"#, objects.join(","));
+    let map = format!(r#"{{"version":"1.0.0","objects":[{}]}}"#, objects.join(","));
     let map = convert_map("Map.json", "MapScale=1", &map);
     assert_room(&map);
     let free = [95.0, 175.0, 255.0].map(|height| ([0.0, 0.0, height], false));
@@ -486,7 +487,7 @@ fn odd_numbers_are_harmless() {
         });
         let volume = place(r#""type":"gameObject","name":"SpawnVolume""#);
         let objects: Vec<_> = brushes.chain([volume]).collect();
-        let json = format!(r#"{{"objects":[{}]}}"#, objects.join(","));
+        let json = format!(r#"{{"version":"1.0.0","objects":[{}]}}"#, objects.join(","));
         let corners = [0, 1, 2, 3, 4, 5, 6, 7].map(|corner| {
             let axis = |bit: usize| {
                 if corner >> bit & 1 == 0 {
