@@ -5,7 +5,7 @@ use crate::common::places::{blocks, structs};
 use crate::file::files::Profile;
 use crate::file::format::{TagValue, Value};
 use crate::file::parts::NamedValue;
-use crate::file::schema::{BOT, Class, MAP};
+use crate::file::schema::{BOT, CHARACTER, Class, MAP};
 use crate::read::map;
 use crate::recorded::{NAME, file, read_weapon, scenario, with_files};
 use crate::write;
@@ -443,5 +443,59 @@ fn zones_above_the_limit_end_the_run() {
             .collect();
         assert_eq!(found.len(), usize::from(ends), "{damage}");
         assert_eq!(bot.flag("LifeTime?"), !ends, "{damage}");
+    }
+}
+
+/// A zone that kills the player ends the run if that is the only life, and else the next one begins. The block ends below the feet of a player whom a teleporter leads into it, because it only notices who gets in from outside. The file of the
+/// character has the version from which on such blocks notice the player at all (`AB_C_Trainer` 6640).
+#[test]
+fn the_last_life_ends_the_run() {
+    let (place, size) = (Point::new(0.0, 0.0, 400.0), Point::new(500.0, 500.0, 500.0));
+    let harm = Effect::Hurt(Harm {
+        damage: f64::INFINITY,
+        pause: 0.0,
+        spares_player: false,
+    });
+    let far = Area {
+        position: Point::new(3000.0, 0.0, 200.0),
+        ..Area::default()
+    };
+    let door = Effect::Move(Passage {
+        place,
+        rise: 0.0,
+        rotation: Rotation::default(),
+        delay: 0.0,
+    });
+    let player = Point::new(-3000.0, 0.0, 200.0);
+    for (lives, name, leads, top) in [
+        (Some(1.0), "End_Game_Block", false, 650.0),
+        (Some(1.0), "End_Game_Block", true, 400.0 - 85.0),
+        (None, "Kill_Block", false, 650.0),
+    ] {
+        let mut scenario = room(zone(place, size, harm), player, far);
+        let movement = &mut scenario.player.as_mut().expect("there is one").value;
+        movement.character.movement.speed = 500.0;
+        scenario.player_lives = Sourced::unsourced(lives);
+        let map = &mut scenario.geometry.as_mut().expect("there is one").value;
+        if leads {
+            let at = Point::new(-2000.0, 0.0, 200.0);
+            map.zones.push(zone(at, size, door));
+        }
+        let new = write::write(&scenario, Effort::Quick, &mut Report::default());
+        let files = new.expect("the scenario can be written").parts;
+        let load = |class: &'static Class| {
+            let file = files.iter().find(|file| file.extension == class.extension);
+            let name = file.expect("there is such a file").name.clone();
+            with_files(&files, |files| files.load(class, &[], &name))
+        };
+        let map = load(&MAP);
+        let mut found = blocks(&map, "Objects").filter(|(found, _)| *found == name);
+        let (_, block) = found.next().expect("it has the block");
+        let height = block.position.z + block.scale.z * 100.0;
+        assert!(
+            height <= top && height > top - 30.0,
+            "{lives:?} {leads}: {height}"
+        );
+        assert!(load(&CHARACTER).number("GameVersion") as f32 >= AIMBEAST.play.blocks_reach as f32);
     }
 }

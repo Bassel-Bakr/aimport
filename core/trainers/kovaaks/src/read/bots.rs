@@ -50,6 +50,9 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Result<Sourced<Bots>,
             player: !is_mate,
             bots: has_enemies(&roster, &kind.name, others.map(String::as_str)),
         };
+        if foes.player {
+            bot.value.lift = pushes::lift(&bot.value.pushes);
+        }
         if !foes.bots {
             bot.value.pushes.clear();
         }
@@ -118,6 +121,7 @@ fn bot(
         player_radius: 0.0,
         is_helper: is_mate || (!scores && invincible.value),
         pushes: pushes::pushes(profiles, profile, &body.value),
+        lift: None,
         boost: None,
         dash: None,
         freeze: None,

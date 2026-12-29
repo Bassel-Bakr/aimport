@@ -446,6 +446,7 @@ pub mod samples {
             player_radius: 0.0,
             is_helper: false,
             pushes: Vec::new(),
+            lift: None,
             boost: None,
             dash: None,
             freeze: None,

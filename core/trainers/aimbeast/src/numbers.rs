@@ -202,6 +202,8 @@ pub struct All {
     pub zone_read: ZoneRead,
     /// Those of `zone::things`.
     pub zone_things: ZoneThings,
+    /// Those of `zone::trapdoors`.
+    pub zone_trapdoors: ZoneTrapdoors,
     /// Those of `zone::users`.
     pub zone_users: ZoneUsers,
     /// Those of `zone::arrivals`.
@@ -1447,6 +1449,22 @@ pub struct ZoneRead {
 pub struct ZoneThings {
     /// Height of the middle of the box of a launch pad above its place, at scale 1.
     pub pad_middle: f64,
+}
+
+/// The numbers of `zone::trapdoors`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZoneTrapdoors {
+    /// How wide a trapdoor is in centimetres. The player has to be locked in on less than that.
+    pub width: f64,
+    /// How thick it is.
+    pub thick: f64,
+    /// Distance between it and the teleporter below, so that nobody who stands on it touches that.
+    pub gap: f64,
+    /// How high the teleporter is.
+    pub room: f64,
+    /// At how many places on the way to each side something can stop the player.
+    pub looks: u32,
 }
 
 /// The numbers of `zone::users`.

@@ -288,7 +288,8 @@ fn files_refer_to_each_other() {
     ];
     assert_eq!(files.names(), names);
     for name in names {
-        files.assert_records(name, &[("GameVersion", float(1.8))]);
+        let version = if name.ends_with(".char") { 1.9 } else { 1.8 };
+        files.assert_records(name, &[("GameVersion", float(version))]);
     }
     let expected = [
         ("CharacterProfile", text("Box - Me")),

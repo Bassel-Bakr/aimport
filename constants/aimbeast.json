@@ -528,6 +528,13 @@
   "zone_things": {
     "pad_middle": 10.0
   },
+  "zone_trapdoors": {
+    "width": 100.0,
+    "thick": 2.0,
+    "gap": 2.0,
+    "room": 5.0,
+    "looks": 10
+  },
   "zone_users": {
     "same": 0.1
   },

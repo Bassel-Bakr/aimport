@@ -29,6 +29,7 @@ use crate::spawn::{once, sides, slots};
 use crate::wall::rebounds;
 use crate::write::bots::{Choosing, NewBots};
 use crate::write::trials::Trials;
+use crate::zone::trapdoors;
 use crate::{session, spawn};
 use contracts::report::Report;
 use contracts::scenario::Scenario;
@@ -78,6 +79,9 @@ pub(crate) fn files(
     let scenario = tracked.as_ref().or(hopped.as_ref()).unwrap_or(scenario);
     let gates = gates.unwrap_or_default();
     let is_plain = tracked.is_none() && hopped.is_none();
+    let trapped = is_plain.then(|| trapdoors::lay(scenario, report)).flatten();
+    let scenario = trapped.as_ref().map_or(scenario, |it| &it.scenario);
+    let is_plain = is_plain && trapped.is_none();
     let sides = is_plain
         .then(|| sides::part(scenario, |bot| is_moved(bot, scenario, time_in_air), report))
         .flatten();
@@ -103,7 +107,12 @@ pub(crate) fn files(
     let map = map::write(
         scenario,
         &bots,
-        (&gates, sides.as_ref(), tie.as_ref()),
+        (
+            &gates,
+            sides.as_ref(),
+            tie.as_ref(),
+            trapped.as_ref().map_or(&[], |it| &it.all),
+        ),
         &mut parts,
         report,
     )?;

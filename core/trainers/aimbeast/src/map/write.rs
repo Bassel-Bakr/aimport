@@ -3,7 +3,7 @@
 use crate::AIMBEAST;
 use crate::common::blocks::{Block, INVISIBLE};
 use crate::common::bodies::half_body;
-use crate::common::places::{List, block_records, structs};
+use crate::common::places::block_records;
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, text};
 use crate::map::build::{build, tip};
@@ -14,13 +14,6 @@ use contracts::scenario::map::Map;
 use contracts::scenario::{BotKind, Sourced};
 use geometry::solid::{Solid, Surface};
 use physics::obstacles::Obstacles;
-
-/// The containers of blocks, which a new map never has.
-const CONTAINERS: List = List {
-    name: "Containers",
-    struct_name: "Container_Struct",
-    guid: 0xf59a_4723_077d_7e4e_9460_9eb5_a21c_2d4a,
-};
 
 /// Returns the map with a ground if it has nothing solid. It is so low that the player's eyes can be
 /// at the spawn point.
@@ -161,7 +154,7 @@ pub(crate) fn records(
     walls: &[Block],
     invisible: &[Block],
     spawns: Vec<NamedValue>,
-    zones: [NamedValue; 2],
+    zones: [NamedValue; 3],
 ) -> Vec<NamedValue> {
     let mut records = Vec::new();
     records.extend(block_records(["Objects", "ObjectsTransform"], walls));
@@ -171,7 +164,6 @@ pub(crate) fn records(
     ));
     records.extend(spawns);
     records.extend(zones);
-    records.push(structs(&CONTAINERS, Vec::new()));
     records.push(("LastEdited", text("01/01/2026")));
     records.push(("GameVersion", Value::Float(1.8)));
     records

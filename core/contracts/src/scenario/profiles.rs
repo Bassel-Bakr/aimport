@@ -738,6 +738,8 @@ pub struct Bot {
     pub is_helper: bool,
     /// How the bot pushes others, which can keep them in the air.
     pub pushes: Vec<Push>,
+    /// How the bot throws the player up, if it does.
+    pub lift: Option<Lift>,
     /// How the bot pushes itself up again and again, if it does.
     pub boost: Option<Sourced<Boost>>,
     /// How the bot dashes again and again, if it does.
@@ -891,6 +893,15 @@ pub struct Push {
     pub reach: f64,
     /// Radius of the ball that they fill, which hangs in front of the eyes and ends at their reach.
     pub ball: f64,
+}
+
+/// A push that throws the player up as soon as the bot appears.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Lift {
+    /// The speed upwards that it gives.
+    pub speed: f64,
+    /// How far from the eyes of the bot it reaches.
+    pub reach: f64,
 }
 
 /// A pattern of movement.

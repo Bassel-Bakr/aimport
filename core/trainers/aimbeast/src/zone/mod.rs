@@ -15,5 +15,6 @@ pub(crate) mod samples;
 #[cfg(test)]
 mod tests;
 pub(crate) mod things;
+pub(crate) mod trapdoors;
 pub(crate) mod users;
 pub(crate) mod write;

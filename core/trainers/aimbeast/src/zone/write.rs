@@ -7,8 +7,9 @@ use crate::common::places::structs;
 use crate::common::portals::{PORTAL, Portal, way_out};
 use crate::file::parts::NamedValue;
 use crate::zone::things::{Leading, PAD, PAD_SIZE, PADS, PORTALS, Pad, portal};
+use crate::zone::trapdoors::{CONTAINERS, Shaft, container};
 use crate::zone::users::{Users, Visitor};
-use contracts::scenario::map::{Effect, Map, Zone};
+use contracts::scenario::map::{Effect, Harm, Map, Zone};
 use contracts::scenario::profiles::Character;
 use geometry::space::Point;
 use simulation::zones::{Fate, Thrown};
@@ -55,6 +56,8 @@ pub(crate) struct Things {
     portals: Vec<[Block; 2]>,
     /// The teleporters in which bots appear.
     rooms: Vec<Portal>,
+    /// The trapdoors, each with the kills after which it vanishes.
+    trapdoors: Vec<(Block, i32)>,
 }
 
 /// Tells whether a zone ends the run, because it takes away more health at once than anybody may lose in it.
@@ -62,9 +65,38 @@ pub(crate) fn ends_run(zone: &Zone, limit: Option<f64>) -> bool {
     limit.is_some_and(|limit| matches!(zone.effect, Effect::Hurt(harm) if harm.damage > limit))
 }
 
-/// Builds everything for the bots and the player that get into the zones of a map, if nobody may lose more health than a limit in a run.
+/// Tells whether a zone takes the only life of the player, which ends the run.
+fn takes_last_life(zone: &Zone, lives: Option<f64>) -> bool {
+    let kills = |harm: &Harm| harm.damage.is_infinite() && !harm.spares_player;
+    lives.is_some_and(|lives| lives <= 1.0)
+        && matches!(&zone.effect, Effect::Hurt(harm) if kills(harm))
+}
+
+/// Returns a zone without its upper part in which the player arrives, because a block only notices who gets into it from outside. So the player falls onto it.
+fn below_arrivals(mut zone: Zone, map: &Map, users: &Users) -> Zone {
+    let passages = map.zones.iter().enumerate();
+    let exits = passages.filter_map(|(index, other)| match &other.effect {
+        Effect::Move(passage) => Some(users.of(index).exit(passage)),
+        _ => None,
+    });
+    let [.., up] = zone.rotation.axes();
+    for exit in exits {
+        let way = zone.rotation.inverse().apply(exit - zone.position);
+        let mut sides = way.axes().into_iter().zip(zone.size.axes());
+        let is_inside = sides.all(|(way, size)| way.abs() < size / 2.0);
+        let feet = AIMBEAST.common_bodies.half_player + AIMBEAST.common_room.gap;
+        let height = way.z - feet + zone.size.z / 2.0;
+        if is_inside && height > 0.0 {
+            zone.position = zone.position - up * ((zone.size.z - height) / 2.0);
+            zone.size.z = height;
+        }
+    }
+    zone
+}
+
+/// Builds everything for the bots and the player that get into the zones of a map, if nobody may lose more health than a limit in a run and the player has so many lives.
 pub(crate) fn build(
-    (map, limit): (&Map, Option<f64>),
+    (map, limit, lives): (&Map, Option<f64>, Option<f64>),
     bots: &[(&Character, &Fate)],
     player: Option<&Visitor>,
     reasons: &mut Vec<&'static str>,
@@ -85,8 +117,9 @@ pub(crate) fn build(
         if users.bots.is_empty() && users.player.is_none() {
             continue;
         }
-        if ends_run(zone, limit) {
-            let zone = users.fitted(zone);
+        let is_last = users.bots.is_empty() && takes_last_life(zone, lives);
+        if ends_run(zone, limit) || is_last {
+            let zone = below_arrivals(users.fitted(zone), map, &users);
             things
                 .last
                 .push(LAST.fill(zone.position, zone.rotation, zone.size));
@@ -188,12 +221,30 @@ impl Things {
         self.rooms.extend_from_slice(rooms);
     }
 
+    /// Adds a trapdoor and the teleporter below it, which leads the player to where another zone of the map does.
+    pub fn add_trapdoor(&mut self, shaft: &Shaft, map: &Map, player: Option<&Visitor>) {
+        let Some(Effect::Move(passage)) = map.zones.get(shaft.above).map(|zone| zone.effect) else {
+            return;
+        };
+        let users = Users {
+            index: shaft.above,
+            bots: Vec::new(),
+            player,
+        };
+        let hatch = &shaft.hatch;
+        let into = PORTAL.fill(hatch.position, hatch.rotation, hatch.size);
+        let out = way_out(users.exit(&passage), passage.rotation.upright());
+        self.portals.push([into, out]);
+        self.trapdoors.push((shaft.slab, shaft.kills));
+    }
+
     /// Moves everything up.
     pub fn raise(&mut self, step: f64) {
         let pads = self.pads.iter_mut().map(|pad| &mut pad.block);
         let rooms = self.rooms.iter_mut().map(|room| &mut room.block);
         let portals = self.portals.iter_mut().flatten().chain(rooms);
         let blocks = self.deadly.iter_mut().chain(&mut self.last);
+        let blocks = blocks.chain(self.trapdoors.iter_mut().map(|(block, _)| block));
         for block in blocks.chain(pads).chain(portals) {
             block.position.z += step;
         }
@@ -207,6 +258,7 @@ impl Things {
             (self.rooms.len(), "hidden teleporters in which bots appear"),
             (self.deadly.len(), "blocks that kill the player"),
             (self.last.len(), "blocks that end the run"),
+            (self.trapdoors.len(), "trapdoors that vanish at a kill"),
         ];
         let counts = counts.iter().filter(|(count, _)| *count > 0);
         counts
@@ -214,8 +266,8 @@ impl Things {
             .collect()
     }
 
-    /// Returns the lists of launch pads and teleporters.
-    pub fn records(&self) -> [NamedValue; 2] {
+    /// Returns the lists of launch pads, teleporters and containers.
+    pub fn records(&self) -> [NamedValue; 3] {
         let pads = self.pads.iter().map(Pad::fields).collect();
         let portals = self.portals.iter().zip(0..);
         let portals = portals.flat_map(|([into, out], index)| {
@@ -243,9 +295,12 @@ impl Things {
                 },
             )
         });
+        let trapdoors = self.trapdoors.iter();
+        let trapdoors = trapdoors.map(|(block, kills)| container(block, *kills));
         [
             structs(&PADS, pads),
             structs(&PORTALS, portals.chain(rooms).collect()),
+            structs(&CONTAINERS, trapdoors.collect()),
         ]
     }
 }

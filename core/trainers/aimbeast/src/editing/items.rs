@@ -422,7 +422,7 @@ impl Items<'_> {
     pub fn lay(&mut self, gates: &[TrackPad]) -> Vec<Vec<Tag>> {
         let mut things = Things::default();
         things.add_tracks(gates);
-        let [(name, value), _] = things.records();
+        let [(name, value), ..] = things.records();
         let Value::Structs(new) = &value else {
             return Vec::new();
         };

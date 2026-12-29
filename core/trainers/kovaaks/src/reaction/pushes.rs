@@ -5,7 +5,7 @@ use crate::common::ability::{is_used_once, tries_after};
 use crate::file::kinds::MELEE;
 use crate::file::names::{split_extension, split_names};
 use crate::file::profiles::Profiles;
-use contracts::scenario::profiles::{Push, Range};
+use contracts::scenario::profiles::{Lift, Push, Range};
 use support::settings::Settings;
 
 /// Reads the melee abilities of a bot with this character that push others.
@@ -36,6 +36,15 @@ pub(crate) fn push(ability: &Settings, bot: &Settings, body: &Settings) -> Optio
         ball,
     };
     (push.up != 0.0 || push.aside != Range::default()).then_some(push)
+}
+
+/// Returns how the first of some pushes that goes up throws the player. Again and again, these give at least the speed that they add in a second.
+pub(crate) fn lift(pushes: &[Push]) -> Option<Lift> {
+    let push = pushes.iter().find(|push| push.up > 0.0)?;
+    Some(Lift {
+        speed: push.up,
+        reach: push.reach,
+    })
 }
 
 /// Returns the time between two uses of an ability. A bot uses it at its first try after

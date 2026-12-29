@@ -17,6 +17,7 @@ use crate::map::domes::{Domes, round};
 use crate::map::scenery::{Changes, Starts, settle};
 use crate::map::write::{obstacles, report_surfaces, with_ground, with_tips};
 use crate::spawn::crowds::{place_bots, places};
+use crate::spawn::heights::ground;
 use crate::spawn::notes;
 use crate::spawn::once::appear_once;
 use crate::spawn::player::{is_free, place_player};
@@ -28,6 +29,7 @@ use crate::spawn::write::point_records;
 use crate::wall::slopes::with_ends;
 use crate::write::bots::NewBots;
 use crate::zone::arrivals::arrivals;
+use crate::zone::trapdoors::Trapdoor;
 use crate::zone::users::Visitor;
 use crate::{map, zone};
 use contracts::report::Report;
@@ -56,7 +58,7 @@ const ANYWHERE: &str = "new bots appear anywhere, not only where the player look
 pub(crate) fn write(
     scenario: &Scenario,
     bots: &NewBots,
-    (gates, sides, tie): (&[TrackPad], Option<&Sides>, Option<&Tie>),
+    (gates, sides, tie, trapdoors): (&[TrackPad], Option<&Sides>, Option<&Tie>, &[Trapdoor]),
     parts: &mut Parts,
     report: &mut Report,
 ) -> Result<NewMap, Box<dyn Error>> {
@@ -118,6 +120,12 @@ pub(crate) fn write(
         exits: Vec::new(),
     });
     let fates: Vec<_> = fates.collect();
+    let floor = |trapdoor: &Trapdoor| ground(trapdoor.place, &obstacles);
+    let shafts = trapdoors.iter().map(|it| it.build(floor(it)));
+    let shafts: Vec<_> = shafts.collect();
+    for shaft in &shafts {
+        invisible = shaft.clear(&invisible);
+    }
     if let Some(visitor) = &mut visitor {
         let is_shared = |index: &usize| fates.iter().any(|(_, it)| it.touched.contains_key(index));
         for arrival in arrivals([&geometry.value, &map], visitor, &obstacles, &mut reasons) {
@@ -129,13 +137,20 @@ pub(crate) fn write(
         }
     }
     let mut things = zone::write::build(
-        (&map, scenario.damage_limit.value),
+        (
+            &map,
+            scenario.damage_limit.value,
+            scenario.player_lives.value,
+        ),
         &fates,
         visitor.as_ref(),
         &mut reasons,
     );
     things.add_tracks(gates);
     things.add_rooms(sides.map_or(&[], |sides| &sides.portals));
+    for shaft in &shafts {
+        things.add_trapdoor(shaft, &map, visitor.as_ref());
+    }
     let mut player = start.spawn;
     let maps = [&map, &geometry.value];
     let (mut points, mut groups) = place_bots(maps, &bots.kinds, &obstacles, player, &mut reasons);

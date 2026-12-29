@@ -54,7 +54,7 @@ const TIME: Kind = Kind {
 /// Targets that are there at the same time.
 const COUNT: Kind = Kind {
     name: "targets at once",
-    words: &["is left out"],
+    words: &["falls through an invisible trapdoor", "is left out"],
 };
 
 /// Height of the eyes once the player no longer falls.

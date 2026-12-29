@@ -2857,6 +2857,21 @@ played with the same numbers. Who gets into which zone, and who dies when, is th
 
 Nothing of it was tried in the game. No installed map in the Reflex format has teleporters or jump pads, so these are only reported.
 
+**Bots that throw the player into a teleporter [chosen]** (`core/trainers/aimbeast/src/zone/trapdoors.rs`, since 2026-12-29). In "TRACKING RITE OF AIMER", the list has a bot after each boss that gives nothing, dies by itself after 2 s, and has a melee ability with `FlatKnockbackVertical` 100000. It appears where the player is locked in between invisible blocks,
+throws him up into the teleporter above, and that leads to the next door. Nothing in Aimbeast throws a player like that at a kill. Without it, the run got stuck after the first boss.
+
+So each such bot is left out of the list, and the player stands on an invisible trapdoor instead: a container with `KILL COUNT` and `DESTROY`. Below it is a teleporter that leads to where the one above led. A trapdoor also works if the player jumps at that moment, unlike a platform that carries him up, because a container pushes nobody away (docs/app.md).
+It lies on the floor of the new map and is only 9 cm high together with the teleporter, so that the player looks from nearly the same height. All other invisible blocks in the way of the body, which is wider than that of KovaaKs, are cut there.
+
+It is only done if a single bot is there at a time, all of them come in turn, all others only die by the player, so that the kills tell when it is time, and there is exactly one teleporter above each place within the reach of the ability at which a player can arrive.
+**Limits.** The player falls at the kill, while KovaaKs needs 0.1 to 0.3 s to throw him. The list begins again after its last bot, but a container only counts one number of kills, so a second round has no trapdoors.
+
+**The end of the only life [read].** A `Hurt` with `Kill` ends the run in KovaaKs if `PlayerMaxLives` is 1. A `Kill_Block` only begins the next life in Aimbeast, also with `OnPlayerDeath` `END SESSION` (docs/app.md). So such a zone becomes an `End_Game_Block`, unless bots get into it too.
+A block only notices who comes into it from outside, because its triangles have one side (0x180101720 in PhysX). If a teleporter leads the player into a zone, the block ends below the feet of the player, who falls onto it. That happened at the end of "TRACKING RITE OF AIMER".
+
+**The version of the character [read].** The capsule of the player only notices `Kill_Block`, `End_Game_Block` and the containers that do the same if the character file has `GameVersion` 1.9 or later (`AB_C_Trainer` 6640 to 6715). Only the pauses of a possessed player depend on that number too (62859). Until 0.2.0-beta.1, new characters had 1.8, so no deadly block of a converted map
+did anything to the player. They have 1.9 now.
+
 ## C-042: Walls that throw bots back
 
 **KovaaKs [read in the code and in the Blueprint `FPSCharacter`].** With `BounceOffWalls`, whatever a character hits while it does not stand mirrors
