@@ -245,6 +245,7 @@ fn spawning(scenario: &SaveObject, settings: &Settings) -> Spawning {
         skips_first: settings.flag("SkipFirstSpawnDelay?"),
         threshold: threshold(settings),
         is_off: false,
+        count: settings.number("BotNumber").map(|count| count as usize),
         ends_round: settings.flag("CycleBotProfiles?") && ends,
         lots: match value(scenario, "BotsWeight") {
             Some(Value::Floats(weights)) => Lots::new(weights),

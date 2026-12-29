@@ -117,6 +117,8 @@ pub(crate) struct Choosing<'a> {
     pub movement: Effort,
     /// Plays the new bots by the rules of the game, if that may take long.
     pub trials: Option<&'a Trials>,
+    /// Whether each kind of bots has places of its own.
+    pub is_tied: bool,
 }
 
 /// What a new bot gets with every way to turn around at walls and to keep its distance.
@@ -325,6 +327,7 @@ pub(crate) fn searches(scenario: &Scenario, effort: Effort) -> Vec<Search> {
         movement: effort,
         rebounds: &rebounds,
         trials: trials.as_ref(),
+        is_tied: false,
     };
     let cast = Cast {
         scenario,
@@ -394,6 +397,7 @@ pub(crate) fn write<'a>(
         reasons.extend(rounds_loss(&kinds, count));
     } else if kinds.len() > 1
         && count > 1
+        && !choosing.is_tied
         && reasons.is_empty()
         && !appear_once(kinds.iter().copied())
         && (bots.order != Order::Random || differ(&kinds))

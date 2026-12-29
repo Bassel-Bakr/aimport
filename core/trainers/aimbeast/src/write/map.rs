@@ -23,6 +23,7 @@ use crate::spawn::player::{is_free, place_player};
 use crate::spawn::points;
 use crate::spawn::points::{Blocked, Points};
 use crate::spawn::sides::Sides;
+use crate::spawn::slots::Tie;
 use crate::spawn::write::point_records;
 use crate::wall::slopes::with_ends;
 use crate::write::bots::NewBots;
@@ -55,7 +56,7 @@ const ANYWHERE: &str = "new bots appear anywhere, not only where the player look
 pub(crate) fn write(
     scenario: &Scenario,
     bots: &NewBots,
-    (gates, sides): (&[TrackPad], Option<&Sides>),
+    (gates, sides, tie): (&[TrackPad], Option<&Sides>, Option<&Tie>),
     parts: &mut Parts,
     report: &mut Report,
 ) -> Result<NewMap, Box<dyn Error>> {
@@ -137,7 +138,10 @@ pub(crate) fn write(
     things.add_rooms(sides.map_or(&[], |sides| &sides.portals));
     let mut player = start.spawn;
     let maps = [&map, &geometry.value];
-    let (mut points, groups) = place_bots(maps, &bots.kinds, &obstacles, player, &mut reasons);
+    let (mut points, mut groups) = place_bots(maps, &bots.kinds, &obstacles, player, &mut reasons);
+    if let Some(tie) = tie {
+        things.add_rooms(&tie.hide(&mut points, &mut groups, (&map, player)));
+    }
     let eyes = player.position + Point::new(0.0, 0.0, AIMBEAST.common_bodies.eye_height);
     let hidden = view.filter(|view| !view.is_inverted);
     let seen = hidden.map_or(0.0, |view| points.seen_radius(view, eyes));

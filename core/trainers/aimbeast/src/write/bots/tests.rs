@@ -110,6 +110,7 @@ fn with_bot<T>(
         movement: Effort::Thorough,
         rebounds: &rebounds,
         trials: trials.as_ref(),
+        is_tied: false,
     };
     look(&cast, (kind, bot), choosing)
 }

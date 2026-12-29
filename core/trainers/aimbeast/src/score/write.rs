@@ -1,7 +1,7 @@
 //! Writes what gives points and what multiplies the score.
 
 use crate::common::weapons::{first_weapon, merged_bullets};
-use crate::file::format::{StructArray, Value};
+use crate::file::format::{StructArray, Tag, Value};
 use crate::file::parts::{NamedValue, number, text};
 use crate::score::events;
 use crate::score::events::{EVENT_COUNT, EVENT_GUID};
@@ -178,11 +178,15 @@ impl Score {
     }
 
     /// Builds the event records and the version that ends a file. Only a miss
-    /// penalty needs an event; the other entries do nothing.
-    pub(crate) fn event_records(&self) -> Vec<NamedValue> {
+    /// penalty needs an event. More of them can come after that; the other entries do nothing.
+    pub(crate) fn event_records(&self, more: Vec<Vec<Tag>>) -> Vec<NamedValue> {
         let penalty = self.lost_per_miss.round() as i32;
         let mut events = vec![events::event("SESSION TIME", 0); EVENT_COUNT];
         events[0] = events::event("ON MISS", penalty);
+        let count = more.len() as i32;
+        for (event, new) in events.iter_mut().skip(1).zip(more) {
+            *event = new;
+        }
         let events = StructArray {
             name: "Events".into(),
             array_index: 0,
@@ -191,8 +195,8 @@ impl Score {
             elements: events,
         };
         vec![
-            ("Enable Events?", Value::Bool(penalty > 0)),
-            ("Events Amount", Value::Int(1)),
+            ("Enable Events?", Value::Bool(penalty > 0 || count > 0)),
+            ("Events Amount", Value::Int(1 + count)),
             ("Events", Value::Structs(events)),
             ("Cycle Bot Profiles Only with Events?", Value::Bool(false)),
             ("GameVersion", Value::Float(2.1)),

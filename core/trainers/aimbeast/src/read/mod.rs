@@ -10,6 +10,7 @@ pub(crate) mod list;
 pub(crate) mod map;
 pub(crate) mod movement;
 pub(crate) mod player;
+mod slots;
 
 use crate::AIMBEAST;
 use crate::crouch::player::play;
@@ -18,19 +19,20 @@ use crate::file::format;
 use crate::file::format::Value;
 use crate::flight::times;
 use crate::reaction::hits::Hits;
-use crate::read::bots::{ReadBots, Rules, read_all};
+use crate::read::bots::{Entry, ReadBots, Rules, read_all};
+use crate::read::list::EVENTS;
 use crate::score::health::apply;
 use crate::score::read::{kills_at_once, multipliers, multiply, points};
 use crate::session::read::{
     field_of_view, infinite_time, kill_limit, miss_limit, player_lives, time_limit,
 };
 use crate::spawn::blocked::Rule;
-use crate::spawn::read::{BLOCKED, Room, block_caveats, spawn_delay};
+use crate::spawn::read::{BLOCKED, Room, block_caveats, closed_for, spawn_delay};
 use crate::weapon::read::{Stances, split_knockback};
 use crate::{path, score};
 use contracts::report::Report;
 use contracts::scenario::profiles::{Bot, Player, Range};
-use contracts::scenario::{Scenario, Sourced};
+use contracts::scenario::{Bots, Order, Scenario, Sourced};
 use contracts::trainer::FindFile;
 use support::settings::{Group, MissingKey, Numbers, Settings};
 
@@ -43,7 +45,7 @@ const NUMBERS: [(&str, f64); 10] = [
     ("ScorePerKill", 0.0),
     ("ScorePerBodyHit", 0.0),
     ("ScorePerHeadshot", 0.0),
-    ("BotNumber", 1.0),
+    ("BotNumber", 0.0),
     ("HFOVRangeMin", 0.0),
     ("HFOVRangeMax", 0.0),
 ];
@@ -93,6 +95,13 @@ fn lives(scenario: &Scenario) -> Vec<f64> {
     };
     let lives = kinds.map(|kind| kind.profile.as_ref().and_then(life).unwrap_or(most));
     lives.collect()
+}
+
+/// Gives each place the bot that it always has.
+fn settle(bots: &mut Sourced<Bots>, slots: &[Entry]) {
+    let count: f64 = slots.iter().map(|slot| slot.weight).sum();
+    (bots.value.count, bots.value.order) = (count as i32, Order::Fixed);
+    bots.caveats.retain(|caveat| *caveat != EVENTS);
 }
 
 /// Reads a scenario and the files that it names into the neutral scenario, and reports what
@@ -184,11 +193,27 @@ impl Source<'_> {
         let slows = weapons.any(|weapon| weapon.value.slowdown.is_some());
         let size = self.value("SpawnOverlapProtectionBoxScale");
         let room = Room::read(&self.settings, size);
+        let is_kept = files.purpose == Purpose::Conversion
+            && player.value.possession.is_none()
+            && self.keeps_places();
+        let mut early = is_kept.then(|| map::read(&scenario.map.value, files));
+        let entries = self.entries(files.purpose);
+        let count = scenario.bots.value.count;
+        let slots = early
+            .as_ref()
+            .and_then(|map| self.slots(&entries, map, count));
+        let mut delay = spawn_delay(&self.settings);
+        if let (Some(slots), Some(map)) = (&slots, &mut early) {
+            map.lead(slots);
+            settle(&mut scenario.bots, slots);
+            let time = closed_for(&self.settings).unwrap_or_default();
+            delay = Range::new(delay.min + time, delay.max + time);
+        }
         let rules = Rules {
             player: player.value.character.movement.clone(),
             gravity,
             only_headshots: scenario.points.only_headshots.value,
-            delay: spawn_delay(&self.settings),
+            delay,
             room,
             player_radius: room.player(player.value.character.hitbox.radius),
             knockback,
@@ -202,7 +227,7 @@ impl Source<'_> {
             needs,
             factors,
             worths,
-        } = read_all(&self.entries(files.purpose), &rules, files);
+        } = read_all(&slots.unwrap_or(entries), &rules, files);
         let mut bots = kinds.iter().filter_map(|kind| kind.profile.as_ref());
         let moves = bots.any(|bot| !bot.value.patterns.is_empty());
         let meet = scenario.bots.value.count > 1;
@@ -218,7 +243,7 @@ impl Source<'_> {
         });
         apply(worths, kills, &mut scenario.points, files.report);
         let key = "RandomizeInitialPlayerSpawnPoint";
-        let map = map::read(&scenario.map.value, files);
+        let map = early.unwrap_or_else(|| map::read(&scenario.map.value, files));
         let uses_all = files.purpose == Purpose::Play || self.settings.flag(key);
         let map = map.convert(&needs, uses_all);
         scenario.geometry = Some(map.with(&self.settings.sourced((), &[key, BLOCKED])));

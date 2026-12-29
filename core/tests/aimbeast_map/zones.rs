@@ -28,11 +28,14 @@ fn things<'a>(
     things.collect()
 }
 
-/// Checks the launch pads and teleporters, and takes the blocks that kill the player out of the visible
-/// ones, because they stop nothing. Returns what is worth counting.
+/// The blocks that stop nothing: one that kills, and one that ends the run. No installed map has the second one, but the game's list of its files (`AssetRegistry.bin`) has it beside the first one.
+const OPEN: [&str; 2] = ["Kill_Block", "End_Game_Block"];
+
+/// Checks the launch pads and teleporters, and takes the blocks that stop nothing out of the visible
+/// ones. Returns what is worth counting.
 pub fn check(map: &SaveObject, blocks: &mut Vec<Block>) -> Result<Vec<String>, String> {
     let count = blocks.len();
-    blocks.retain(|block| block.kind != "Kill_Block");
+    blocks.retain(|block| !OPEN.contains(&block.kind.as_str()));
     let deadly = count - blocks.len();
     let pads = things(map, "JumpPads", FIELDS[0])?;
     for (_, values) in &pads {
@@ -53,13 +56,13 @@ pub fn check(map: &SaveObject, blocks: &mut Vec<Block>) -> Result<Vec<String>, S
     let counts = [
         (pads.len(), "launch pads"),
         (doors.len(), "teleporters"),
-        (deadly, "blocks that kill the player"),
+        (deadly, "blocks that kill the player or end the run"),
     ];
     let counts = counts.iter().filter(|(count, _)| *count > 0);
     Ok(counts.map(|(_, name)| format!("Map: {name}")).collect())
 }
 
-/// Checks that a teleporter has its own number, and that its way out is another one.
+/// Checks that a teleporter has its own number, and that all its ways out are others, each with a weight.
 fn check_teleporter(number: i32, values: &[&TagValue], count: usize) -> Result<(), String> {
     let list = |value: &TagValue| match value {
         TagValue::Opaque { body, .. } => Some(body.clone()),
@@ -67,10 +70,11 @@ fn check_teleporter(number: i32, values: &[&TagValue], count: usize) -> Result<(
     };
     let [ways, weights] = [values[5], values[6]].map(list);
     let usable = ways.zip(weights).is_some_and(|(ways, weights)| {
-        let to = ways.get(4..8).and_then(|bytes| bytes.try_into().ok());
-        let to = to.map(i32::from_le_bytes);
-        let leads = to.is_none_or(|to| to != number && (1..=count as i32).contains(&to));
-        ways.len() == weights.len() && ways.len() == 4 + 4 * usize::from(to.is_some()) && leads
+        let (all, _) = ways.as_chunks::<4>();
+        let mut all = all.iter().map(|bytes| i32::from_le_bytes(*bytes));
+        let is_whole = all.next().and_then(|size| usize::try_from(size).ok()) == Some(all.len());
+        let leads = all.all(|to| to != number && (1..=count as i32).contains(&to));
+        ways.len() == weights.len() && ways.len().is_multiple_of(4) && is_whole && leads
     });
     let is_hidden = values[0] == &TagValue::Bool(false);
     if values[4] != &TagValue::Int(number) || !usable || !is_hidden {

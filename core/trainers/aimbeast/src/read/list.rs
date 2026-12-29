@@ -4,11 +4,13 @@ use crate::AIMBEAST;
 use crate::file::files::Purpose;
 use crate::file::format;
 use crate::file::format::Value;
+use crate::play::events::events;
 use crate::read::Source;
 use crate::read::bots::Entry;
 use crate::spawn::read::{BLOCKING, THRESHOLD, spawns_at_once, threshold};
 use contracts::scenario::{Bots, Order, Sourced};
 use physics::heights::lots::Lots;
+use simulation::stage::events::Feat;
 use support::settings::{MissingKey, Settings};
 
 /// Records that decide when a bot appears if there is a delay.
@@ -26,10 +28,10 @@ const ENDS: &str =
     "the run ends in Aimbeast once each bot has appeared, but here a new round begins";
 
 /// Record that leaves the choice of the next bot to events.
-const BY_EVENTS: &str = "Cycle Bot Profiles Only with Events?";
+pub(super) const BY_EVENTS: &str = "Cycle Bot Profiles Only with Events?";
 
 /// Reason for bots that only an event changes.
-const EVENTS: &str =
+pub(super) const EVENTS: &str =
     "only events choose the next bot in Aimbeast, but here each bot that appears is the next one";
 
 /// Reason for bots that come back together before all of them are dead.
@@ -45,6 +47,17 @@ impl Source<'_> {
         }
     }
 
+    /// Returns how many bots events let in at most, if a run begins without any.
+    fn let_in(&self) -> f64 {
+        let events = events(self.scenario, &self.settings);
+        let feats = events.all.iter().flat_map(|event| &event.feats);
+        let counts = feats.map(|feat| match feat {
+            Feat::Count(count) => *count as f64,
+            _ => 0.0,
+        });
+        counts.fold(0.0, f64::max)
+    }
+
     /// Reads what the scenario says about the bots, without the bots themselves.
     /// Aimbeast chooses one for every spawn.
     pub(crate) fn bots(&self) -> Result<Sourced<Bots>, MissingKey> {
@@ -53,7 +66,10 @@ impl Source<'_> {
             return Err(MissingKey("Bots"));
         }
         let count = self.settings.number("BotNumber");
-        let count = count.ok_or(MissingKey("BotNumber"))?;
+        let count = count.map(|count| if count > 0.0 { count } else { self.let_in() });
+        let count = count
+            .filter(|count| *count > 0.0)
+            .ok_or(MissingKey("BotNumber"))?;
         let left = threshold(&self.settings).filter(|_| count > 1.0);
         let order = order(&self.settings);
         let bots = Bots {
@@ -192,7 +208,7 @@ fn with_chance(mut entries: Vec<Entry>, is_usable: impl Fn(&Entry) -> bool) -> V
 
 /// Returns what decides which bot appears next. Rounds come before turns, as in the game
 /// (docs/porting-followup.md, C-080).
-fn order(settings: &Settings) -> Order {
+pub(super) fn order(settings: &Settings) -> Order {
     if settings.flag(ROUNDS[0]) {
         Order::Rounds
     } else if settings.flag("SpawnInOrderBots?") {

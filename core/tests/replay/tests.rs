@@ -93,6 +93,13 @@ fn to_aimbeast() -> [NewScenario; 2] {
     with_conversion(&scenario())
 }
 
+/// Returns the small scenario for a player who walks, and its conversion. So no bot is tied to its place, and the list of the bots does not depend on the map.
+#[track_caller]
+fn without_ties() -> [NewScenario; 2] {
+    let still = "Gravity=1\nMaxSpeed=0\n";
+    with_conversion(&scenario().replacen(still, "Gravity=1\nMaxSpeed=500\n", 1))
+}
+
 /// Returns a scenario and its conversion to Aimbeast.
 #[track_caller]
 fn with_conversion(text: &str) -> [NewScenario; 2] {
@@ -184,7 +191,7 @@ fn right_conversions_pass() {
 /// A player who starts too high falls at the start in both games.
 #[test]
 fn high_starts_are_noticed() {
-    let [source, mut new] = to_aimbeast();
+    let [source, mut new] = without_ties();
     let back = convert("scen", &new, "sce");
     let offset = "SpawnOffsetMin=X=0.000 Y=0.000 Z=-170.000";
     let high = replace(&back, offset, "SpawnOffsetMin=X=0.000 Y=0.000 Z=170.000");
@@ -235,7 +242,7 @@ fn missing_floors_are_noticed() {
 /// A bot of the source that nobody can shoot at is missing.
 #[test]
 fn missing_targets_are_noticed() {
-    let [source, mut new] = to_aimbeast();
+    let [source, mut new] = without_ties();
     edit(&mut new.content, &SCENARIO, |record| {
         remove_first(record, "Bots")
     });
@@ -944,7 +951,7 @@ static EXAMPLE: Limits = Limits {
 /// A new mistake fails the check of all scenarios, and so does a known one that is gone.
 #[test]
 fn known_mistakes_have_to_stay_true() {
-    let [source, mut new] = to_aimbeast();
+    let [source, mut new] = without_ties();
     let fixed = ("Example".to_owned(), compare("sce", [&source, &new]));
     let failures = EXAMPLE.judge(&[fixed]);
     assert_eq!(failures.len(), 1, "{failures:?}");

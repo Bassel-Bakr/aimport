@@ -409,7 +409,7 @@ fn killed_bots_have_a_life_time() {
     }
 }
 
-/// A bot that a zone hurts more than anybody may be hurt in a run ends it there, and dies nowhere before (0x14106bbf0 and 0x1411f1fb0 of KovaaKs, `AB_M_BOT` 51258). A
+/// A bot that a zone hurts more than anybody may be hurt in a run ends it there, and dies nowhere before (0x14106bbf0 and 0x1411f1fb0 of the source, `AB_M_BOT` 51258). A
 /// weaker zone does what it did.
 #[test]
 fn zones_above_the_limit_end_the_run() {

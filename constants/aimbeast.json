@@ -437,6 +437,11 @@
     "apart": 1000.0,
     "opens": 0.12
   },
+  "spawn_slots": {
+    "most_kinds": 4,
+    "step": 0.025,
+    "least": 0.045
+  },
   "spawn_waves": {
     "noticed": 0.1
   },

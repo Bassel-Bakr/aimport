@@ -508,6 +508,7 @@ impl<'a, R: Rule> Stage<'a, R> {
     /// Tells it what the rules of the game say besides how bots move. Such a scenario can also begin without any bot (`Spawn AI` 4929).
     pub fn ruled_by(mut self, customs: &'a Customs) -> Self {
         let count = usize::try_from(self.bots.count).unwrap_or_default();
+        let count = customs.spawning.count.unwrap_or(count);
         self.most = if customs.spawning.is_off {
             0
         } else {

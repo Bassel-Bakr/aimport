@@ -73,6 +73,12 @@ fn blocking(settings: &Settings) -> Blocking {
     }
 }
 
+/// Returns for how many seconds a spawn point stays closed after the death of its bot, if it is closed as long as that lives.
+pub(crate) fn closed_for(settings: &Settings) -> Option<f64> {
+    let time = settings.number("SpawnOverlapProtectionTime");
+    (blocking(settings) == Blocking::Lifetime).then(|| time.unwrap_or_default())
+}
+
 /// The area around each bot in which a spawn point is not used (docs/porting-followup.md, C-027).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub(crate) struct Room {

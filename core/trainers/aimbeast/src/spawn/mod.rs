@@ -13,5 +13,6 @@ pub(crate) mod read;
 #[cfg(test)]
 pub(crate) mod samples;
 pub(crate) mod sides;
+pub(crate) mod slots;
 pub(crate) mod waves;
 pub(crate) mod write;

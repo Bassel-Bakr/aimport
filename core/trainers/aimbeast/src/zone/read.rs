@@ -22,6 +22,9 @@ const SEVERAL: &str = "a teleporter with several ways out always uses the first 
 /// Reason for teleporters that do not stop characters.
 const FAST: &str = "whoever leaves a teleporter stands still and looks along the way out";
 
+/// All reasons that only concern launch pads and teleporters.
+pub(crate) const REASONS: [&str; 4] = [VISIBLE, RANDOM, SEVERAL, FAST];
+
 /// Reads all zones of a map, and what differs about them. A teleporter without a way out does nothing.
 pub(crate) fn read(profile: &Profile) -> (Vec<Zone>, Vec<&'static str>) {
     let mut caveats = Vec::new();

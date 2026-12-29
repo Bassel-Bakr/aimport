@@ -166,6 +166,8 @@ pub struct All {
     pub spawn_read: SpawnRead,
     /// Those of `spawn::sides`.
     pub spawn_sides: SpawnSides,
+    /// Those of `spawn::slots`.
+    pub spawn_slots: SpawnSlots,
     /// Those of `spawn::waves`.
     pub spawn_waves: SpawnWaves,
     /// Those of `spawn::write`.
@@ -1217,6 +1219,18 @@ pub struct SpawnSides {
     pub apart: f64,
     /// The shortest time in seconds after which a bot comes back. A teleporter opens again 0.1 s after somebody has left it, and the spawner looks for bots that are missing every 0.02 s.
     pub opens: f64,
+}
+
+/// The numbers of `spawn::slots`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpawnSlots {
+    /// Most kinds of bots with places of their own. Each more lets all of them wait longer, and more were not played.
+    pub most_kinds: usize,
+    /// Seconds after which the event goes on to the next entry of the list.
+    pub step: f64,
+    /// Shortest time in seconds for which a place stays closed after its bot has died. By then, the spawner has come to an entry without a place since that bot appeared: `step`, and the 0.02 s after which it looks again.
+    pub least: f64,
 }
 
 /// The numbers of `spawn::waves`.

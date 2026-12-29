@@ -103,6 +103,8 @@ pub struct Heals {
 pub struct Spawning {
     /// Whether no bots ever appear, because the game does not know the way in which they should.
     pub is_off: bool,
+    /// How many bots are there at first, if that is another number than the scenario says.
+    pub count: Option<usize>,
     /// Whether several bots can appear at the same moment, without a delay.
     pub is_instant: bool,
     /// The time before each of them, one after the other.

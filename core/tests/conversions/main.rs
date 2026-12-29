@@ -7,6 +7,7 @@ mod aimbeast_profiles_to_kovaaks;
 mod aimbeast_to_kovaaks;
 mod kovaaks_profiles_to_aimbeast;
 mod kovaaks_to_aimbeast;
+mod ties;
 
 /// Returns the entries that have a source with this text, as outcome and
 /// reasons.

@@ -76,9 +76,12 @@ impl Portals {
         Self(elements.filter_map(|tags| Portal::read(tags)).collect())
     }
 
-    /// Returns where a ball that appears at some places is in the end, or nothing if it does not touch a teleporter at each of them. It also tells whether all teleporters of the map are on
-    /// these ways.
-    pub(super) fn follow(&self, places: &[Place], radius: f64) -> Option<(Vec<Place>, bool)> {
+    /// Returns where a ball that appears at some places is in the end, or nothing if it does not touch a teleporter at each of them, and the teleporters on these ways.
+    pub(super) fn follow(
+        &self,
+        places: &[Place],
+        radius: f64,
+    ) -> Option<(Vec<Place>, BTreeSet<usize>)> {
         let mut ends = Vec::new();
         let mut used = BTreeSet::new();
         for place in places {
@@ -90,7 +93,12 @@ impl Portals {
             used.extend(passed);
         }
         let ends: Vec<_> = ends.into_iter().map(Place::point).collect();
-        (!ends.is_empty()).then_some((ends, used.len() == self.0.len()))
+        (!ends.is_empty()).then_some((ends, used))
+    }
+
+    /// Returns how many there are.
+    pub(super) fn count(&self) -> usize {
+        self.0.len()
     }
 
     /// Returns the number in the list of a teleporter that a ball touches, but not of the one out of which it comes.

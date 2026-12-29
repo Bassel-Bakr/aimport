@@ -13,7 +13,7 @@ use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, text};
 use crate::spawn::crowds::spread;
 use contracts::report::{Chapter, Note, Report};
-use contracts::scenario::map::{Area, Map, SpawnGroup};
+use contracts::scenario::map::{Area, Map, Spawn, SpawnGroup};
 use contracts::scenario::profiles::{Bot, Range, Shape};
 use contracts::scenario::{BotKind, Order, Scenario};
 use geometry::space::{Point, Rotation};
@@ -425,8 +425,16 @@ fn nearest(ends: &[Point], owners: &[usize]) -> f64 {
     ways.fold(f64::INFINITY, f64::min)
 }
 
+/// Returns a point at which nobody is turned.
+fn level(position: Point) -> Spawn {
+    Spawn {
+        position,
+        ..Spawn::default()
+    }
+}
+
 /// The teleporters, which stand in a row high above a map.
-struct Rooms<'a> {
+pub(super) struct Rooms<'a> {
     /// The map.
     map: &'a Map,
     /// Where the next room is.
@@ -434,7 +442,7 @@ struct Rooms<'a> {
     /// The points of the turns that have one already, with the number of the way in.
     known: Vec<(Stop, usize)>,
     /// All teleporters.
-    portals: Vec<Portal>,
+    pub(super) portals: Vec<Portal>,
     /// Where bots come out in the end.
     ends: Vec<Point>,
     /// The number of the place of each of these.
@@ -443,7 +451,7 @@ struct Rooms<'a> {
 
 impl<'a> Rooms<'a> {
     /// Begins above everything in a map.
-    fn new(map: &'a Map, eyes: Point) -> Self {
+    pub(super) fn new(map: &'a Map, eyes: Point) -> Self {
         let solids = map
             .solids
             .iter()
@@ -464,7 +472,7 @@ impl<'a> Rooms<'a> {
     }
 
     /// Adds a teleporter with these ways out in a room of its own, and returns the place at which it notices each body, which is on one of its sides.
-    fn enter(&mut self, outs: Vec<usize>, is_random: bool) -> Point {
+    pub(super) fn enter(&mut self, outs: Vec<usize>, is_random: bool) -> Point {
         let [low, high] = PORTAL.ends();
         let middle = self.next;
         self.next.x += AIMBEAST.spawn_sides.apart;
@@ -476,10 +484,18 @@ impl<'a> Rooms<'a> {
         middle + Point::new((high - low).x / 2.0, 0.0, 0.0)
     }
 
-    /// Adds a way out at a point, and returns its number.
-    fn leave(&mut self, end: Point) -> usize {
+    /// Adds a teleporter for all bots of a kind above a point, higher than all others, whose ways out come by chance. Returns the place at which it notices each body.
+    pub(super) fn enter_above(&mut self, below: Point, outs: Vec<usize>) -> Point {
+        (self.next.x, self.next.y) = (below.x, below.y);
+        let place = self.enter(outs, true);
+        self.next.z += AIMBEAST.spawn_sides.apart;
+        place
+    }
+
+    /// Adds a way out at a point, which leads ahead of that, and returns its number.
+    pub(super) fn leave(&mut self, end: Spawn) -> usize {
         self.portals.push(Portal {
-            block: way_out(end, Rotation::default()),
+            block: way_out(end.position, end.rotation.upright()),
             outs: Vec::new(),
             is_random: false,
         });
@@ -515,10 +531,13 @@ impl<'a> Rooms<'a> {
             &mut Vec::new(),
         );
         self.owners.extend(vec![stop.place; ends.len()]);
-        let outs = ends.iter().map(|end| self.leave(end.position)).collect();
+        let outs = ends
+            .iter()
+            .map(|end| self.leave(level(end.position)))
+            .collect();
         self.ends.extend(ends.iter().map(|end| end.position));
         let into = self.enter(outs, true);
-        let number = self.leave(into);
+        let number = self.leave(level(into));
         self.known.push((stop, number));
         number
     }

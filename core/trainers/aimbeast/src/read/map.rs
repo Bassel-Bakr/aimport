@@ -3,12 +3,15 @@
 use crate::file::files::{Files, Purpose};
 use crate::file::schema::MAP;
 use crate::map::read::solids;
+use crate::read::bots::Entry;
 use crate::spawn::heights::{Need, groups, raise_all};
 use crate::spawn::read::{player_spawns, points};
+use crate::spawn::write::mark;
 use crate::zone;
 use contracts::scenario::Sourced;
-use contracts::scenario::map::{Exit, Map, Spawn, Zone};
+use contracts::scenario::map::{Effect, Exit, Map, Spawn, Zone};
 use geometry::solid::Solid;
+use geometry::space::Point;
 use physics::obstacles::Obstacles;
 
 /// A map before anything is known about the bots.
@@ -18,16 +21,51 @@ pub(crate) struct ReadMap {
     /// Everything solid.
     solids: Vec<Solid>,
     /// Where the player can appear.
-    player_spawns: Vec<Spawn>,
+    pub(super) player_spawns: Vec<Spawn>,
     /// Where bots can appear, with the number of those that do.
-    points: Vec<(Spawn, i32)>,
+    pub(super) points: Vec<(Spawn, i32)>,
     /// The launch pads and teleporters.
     zones: Vec<Zone>,
     /// The ways out of the teleporters, if the scenario is played.
     exits: Vec<Exit>,
+    /// The launch pads and teleporters as they are when somebody plays, with the ways out of these.
+    gates: (Vec<Zone>, Vec<Exit>),
 }
 
 impl ReadMap {
+    /// Puts the spawn points of some bots to where teleporters lead them, and takes these teleporters away.
+    pub fn lead(&mut self, slots: &[Entry]) {
+        let (zones, exits) = &self.gates;
+        let mut passed = Vec::new();
+        let mut points = Vec::new();
+        for (spawn, group) in self.points.drain(..) {
+            let is_used = slots.iter().any(|slot| slot.group == group);
+            let gate = zones
+                .iter()
+                .find(|zone| is_used && is_at(zone, spawn.position));
+            let ways = gate.and_then(|zone| match zone.effect {
+                Effect::Gate(gate) => exits.get(gate.exits[0]..gate.exits.iter().sum()),
+                _ => None,
+            });
+            let Some(ways) = ways.filter(|ways| !ways.is_empty()) else {
+                points.push((spawn, group));
+                continue;
+            };
+            passed.extend(gate.map(|zone| zone.position));
+            points.extend(ways.iter().map(|way| {
+                let rotation = way.rotation.upright();
+                let position = way.place;
+                (Spawn { position, rotation }, group)
+            }));
+        }
+        self.points = points;
+        self.zones.retain(|zone| !passed.contains(&zone.position));
+        if self.zones.is_empty() {
+            let caveats = &mut self.source.caveats;
+            caveats.retain(|caveat| !zone::read::REASONS.contains(caveat));
+        }
+    }
+
     /// Builds the map for some bots. Those with the same needs share their
     /// places, and bots without a spawn point of their own use all of them.
     pub fn convert(self, bots: &[(String, Need)], uses_all: bool) -> Sourced<Map> {
@@ -49,14 +87,22 @@ impl ReadMap {
     }
 }
 
+/// Tells whether a body in the middle of a spawn point touches a zone.
+fn is_at(zone: &Zone, place: Point) -> bool {
+    let way = zone.rotation.inverse().apply(place - zone.position);
+    let mut sides = way.axes().into_iter().zip(zone.size.axes());
+    sides.all(|(part, size)| part.abs() <= size / 2.0 + mark())
+}
+
 /// Reads a map. One that cannot be read is empty.
 pub(crate) fn read(name: &str, files: &mut Files) -> ReadMap {
     let profile = files.load(&MAP, &[], name);
     let (solids, mut caveats) = solids(&profile, files.purpose, files.report);
     let (mut zones, differences) = zone::read::read(&profile);
+    let gates = zone::read::played(&profile);
     let mut exits = Vec::new();
     if files.purpose == Purpose::Play {
-        (zones, exits) = zone::read::played(&profile);
+        (zones, exits) = gates.clone();
     }
     caveats.extend(differences);
     ReadMap {
@@ -65,6 +111,7 @@ pub(crate) fn read(name: &str, files: &mut Files) -> ReadMap {
         solids,
         zones,
         exits,
+        gates,
         source: profile.sourced((), caveats),
     }
 }

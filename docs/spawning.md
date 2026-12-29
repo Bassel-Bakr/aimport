@@ -210,7 +210,7 @@ From the simplest way to the one that needs most. All of them were built by hand
 | nothing: bots never die | the order of the slots | 7 | there is none |
 | a side for each bot, all bots alike | close each side for a life | 4 | each side waits by itself, one fixed time |
 | fewer bots after some kills | events that count kills | 25 | as before |
-| one kind of bot for each slot | tie each bot to its points | 8, and up to 28 more together with teleporters | each slot waits by itself, plus up to one round of the event |
+| one kind of bot for each slot | tie each bot to its points, built since 2026-12-29 | 20 | each slot waits by itself, plus up to one round of the event |
 | a list of places for each slot | hidden teleporters | 2 | one common wait, at least 0.15 s |
 | a list of different bots for each slot | no way known | 58 | – |
 
@@ -257,6 +257,24 @@ An example with two slots: the list is left, stop, right, stop. The left target 
   bots. In 11 of the 28, the player can move. If a slot has a list of different bots, the tie keeps the side, but the moment decides which one comes.
 - **A new run [read]** begins at the start of the list, because no teleporter is involved.
 - Whoever opens the scenario in the editor of Aimbeast sees a list with entries that make no sense at first. The notes of the conversion should explain it.
+
+**What the converter does** (`core/trainers/aimbeast/src/spawn/slots.rs`, since 2026-12-29). It takes the tie together with a hidden teleporter for each slot, so it does not matter how close the points of different bots are:
+
+1. Each slot has one point in a teleporter of its own, high above the map, which draws one of up to 48 points of its bot. So no radius has to separate anything: with `BOT LIFETIME` and a radius of 0, a bot only closes its own hidden point.
+2. The list has the bot of each kind and a stop after each. Each kind has as many hidden points as slots.
+3. **One bot more than there are slots.** The spawner only looks for points while a bot is missing. Without that, the last point that it has found would still be that of the bot that has just died, and the next kind in the list could get it: 15 of 35 new bots of "1w1ts flick pressure" were of the wrong kind.
+   With it, the spawner never stops looking, and the last point is a stop again 0.045 s after each new bot. That is the shortest wait of a slot. The extra bot has no free point, so it never appears.
+4. **A run begins without bots** (`BotNumber` 0), and a second event with a timer lets them in after 0.12 s (`UPDATE BOT AMOUNT`). A teleporter that a bot has used right before a restart is still closed then (C-080). A `CustomSpawnDelay` would do the same, but it counts before each bot, so there were never enough of them if somebody shot 5 in a second.
+5. **Where the teleporter is.** Until it chooses its first way after 0.15 s, a bot walks to where it appeared, seen from above. So the teleporter of a bot that only runs at the player is above the player: "1w1ts flick pressure" has a runner that needs 0.57 s for the first 8 m in KovaaKs, 0.73 to 0.77 s without the tie, and 0.57 s with it at 120, 240 and 960
+   frames per second (0.73 s at 60). That of any other bot is above the middle of its points.
+6. **Which points each slot has.** The slots take turns to choose from the points of their kinds, and no point may be closer to one of another slot than `BlockedSpawnRadius` and the bodies allow in KovaaKs. If one slot gets none like that, KovaaKs cannot keep the radius either and takes any point, so only the bodies must not touch. When all
+   slots of a kind drew from the same points, 11 % of the new targets of "rx Multiclick Small Pokeball" appeared inside another one. Now none do in the 16 scenarios with a tie.
+
+Measured by shooting in 16 scenarios at 60, 240 and 960 frames per second, with two orders of kills: there was never one bot too many of a kind. A bot comes back about 0.09 s later than in KovaaKs. Nobody has tried it in the game itself yet.
+
+
+It is used for 2 to 4 kinds of bots with fixed slots that can die, for a player who cannot walk and whom nothing moves. If a zone throws the player about, the stop is free at times, and the extra bot appears there ("Frog Simulator"). Bots with paths, waves, lives that end or places in zones are left out too.
+The reader knows this from the rules of the game: with `BOT LIFETIME`, a timer that goes on through the list and at least as many bots as points, each open point always has the same bot. So whoever converts such a scenario back gets the slots, their pauses and their places again.
 
 ### A list for each slot: hidden teleporters
 

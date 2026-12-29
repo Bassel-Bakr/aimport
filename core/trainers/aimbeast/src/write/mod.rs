@@ -14,6 +14,7 @@ pub(crate) mod trials;
 
 use std::error::Error;
 
+use crate::AIMBEAST;
 use crate::file::format::{FString, Value};
 use crate::file::parts::{NamedValue, Parts, encode};
 use crate::file::schema::SCENARIO;
@@ -21,9 +22,10 @@ use crate::jump::air::time_in_air;
 use crate::movement::renewals;
 use crate::path::{hops, write as tracks};
 use crate::reaction::knockback::is_moved;
+use crate::score::events::{going_on, letting_in};
 use crate::score::write::Score;
 use crate::session::write::{end_records, ends_by_kills, player_records};
-use crate::spawn::{once, sides};
+use crate::spawn::{once, sides, slots};
 use crate::wall::rebounds;
 use crate::write::bots::{Choosing, NewBots};
 use crate::write::trials::Trials;
@@ -82,6 +84,11 @@ pub(crate) fn files(
     let scenario = sides.as_ref().map_or(scenario, |sides| &sides.scenario);
     let lined = sides.is_none().then(|| once::line_up(scenario)).flatten();
     let scenario = lined.as_ref().unwrap_or(scenario);
+    let tie = (is_plain && sides.is_none() && lined.is_none())
+        .then(|| slots::tie(scenario))
+        .flatten();
+    let tied = tie.as_ref().map(|tie| tie.free(scenario));
+    let scenario = tied.as_ref().unwrap_or(scenario);
     let mut parts = Parts::new(name);
     let score = Score::new(scenario, ends_by_kills(scenario), report);
     let character = convert_character(scenario, &mut parts, report)?;
@@ -90,12 +97,13 @@ pub(crate) fn files(
         movement,
         rebounds: &rebounds,
         trials: trials.as_ref(),
+        is_tied: tie.is_some(),
     };
     let bots = bots::write([scenario, source], choosing, &mut parts, report)?;
     let map = map::write(
         scenario,
         &bots,
-        (&gates, sides.as_ref()),
+        (&gates, sides.as_ref(), tie.as_ref()),
         &mut parts,
         report,
     )?;
@@ -112,7 +120,12 @@ pub(crate) fn files(
             score.system.distance_limit(scenario),
             report,
         ),
-        score.event_records(),
+        score.event_records(tie.as_ref().map_or_else(Vec::new, |tie| {
+            vec![
+                going_on(AIMBEAST.spawn_slots.step),
+                letting_in(tie.number(), AIMBEAST.spawn_sides.opens),
+            ]
+        })),
     ];
     let mut records = records.concat();
     if hopped.is_some() {
@@ -120,6 +133,10 @@ pub(crate) fn files(
     }
     if let Some(sides) = &sides {
         replace(&mut records, sides::records(sides));
+    }
+    if let Some(tie) = &tie {
+        replace(&mut records, tie.records(&bots.names));
+        report.note(tie.note());
     }
     let kinds = bots.kinds.iter().zip(&bots.names);
     Ok(Written {

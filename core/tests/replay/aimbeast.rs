@@ -3,7 +3,7 @@
 //! stay hidden, because the names of the records are in the files and all installed files survive
 //! reading and writing.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::growth::Growth;
 use super::portals::Portals;
@@ -420,6 +420,14 @@ fn add_targets(
     let point_groups = map.numbers("AISpawnPointsGroups");
     let factor = scenario.number("GravityMultiplier", 1.0);
     let portals = Portals::read(map);
+    let mut used = BTreeSet::new();
+    let keeps = keeps_places(scenario);
+    let player = world.starts.first().map(|start| start.middle);
+    let is_taken = |at: &Transform| keeps && Some(at.place) == player;
+    if keeps {
+        let open = points.iter().filter(|at| !is_taken(at)).count();
+        world.count = world.count.min(open as f64);
+    }
     for (index, name) in scenario.texts("Bots").iter().enumerate() {
         let Some(bot) = Records::find(name, &BOT, files) else {
             world.unknown.insert("bot without a file".to_owned());
@@ -430,6 +438,9 @@ fn add_targets(
         };
         let places = points.iter().enumerate();
         let places = places.filter(|(point, _)| is_for_it(*point));
+        if keeps && places.clone().all(|(_, at)| is_taken(at)) {
+            continue;
+        }
         let places = places.map(|(_, at)| place(world, scenario, &bot, at.place));
         let mut places: Vec<_> = places.collect();
         if hops(scenario, &bot) {
@@ -440,14 +451,19 @@ fn add_targets(
         target.climber = tries::read(&bot, factor, find);
         let radius = BALL * bot.number("SphereRadiusMin", 1.0);
         let is_ball = bot.text("BotType") == "SPHERE";
-        let ends = is_ball.then(|| portals.follow(&target.places, radius));
-        if let Some((places, are_all)) = ends.flatten() {
-            target.led = Some(Led { radius, places });
-            if are_all {
-                world.unknown.remove(TELEPORTERS);
+        let ends = (is_ball || keeps).then(|| portals.follow(&target.places, radius));
+        if let Some((places, passed)) = ends.flatten() {
+            used.extend(passed);
+            if keeps {
+                target.places = places;
+            } else {
+                target.led = Some(Led { radius, places });
             }
         }
         world.add_target(target);
+    }
+    if !used.is_empty() && used.len() == portals.count() {
+        world.unknown.remove(TELEPORTERS);
     }
 }
 
@@ -469,7 +485,50 @@ fn ways(places: &[Place]) -> Vec<Place> {
 /// Returns how many bots there are at once. With a threshold, new ones only come once few are left, but then all that
 /// are missing (docs/porting-followup.md, C-069).
 fn count(scenario: &Records) -> f64 {
-    scenario.number("BotNumber", 0.0)
+    match scenario.number("BotNumber", 0.0) {
+        0.0 => let_in(scenario),
+        count => count,
+    }
+}
+
+/// Returns the value of a field, whose name has a number and an identifier behind it.
+fn field<'a>(tags: &'a [Tag], start: &str) -> Option<&'a TagValue> {
+    let mut tags = tags.iter();
+    let found = tags.find(|tag| tag.name.to_string().split('_').next() == Some(start));
+    found.map(|tag| &tag.value)
+}
+
+/// Returns how many bots an event lets in at most, for a run that begins without any (`UPDATE BOT AMOUNT`).
+fn let_in(scenario: &Records) -> f64 {
+    let is_on = scenario.flag("Enable Events?");
+    let events = scenario.elements("Events").iter().filter(|_| is_on);
+    let effects = events.flat_map(|event| match field(event, "EventsTriggered") {
+        Some(TagValue::Structs(effects)) => effects.elements.as_slice(),
+        _ => &[],
+    });
+    let counts = effects.map(|effect| {
+        match (
+            field(effect, "EventTriggered"),
+            field(effect, "NewBotAmount"),
+        ) {
+            (Some(TagValue::Str(name)), Some(TagValue::Int(count)))
+                if name.to_string() == "UPDATE BOT AMOUNT" =>
+            {
+                f64::from(*count)
+            }
+            _ => 0.0,
+        }
+    });
+    counts.fold(0.0, f64::max)
+}
+
+/// Tells whether a spawn point is closed as long as the bot lives that has appeared there, and the player always stands at the same place. Then there are never more bots than points, and none in the player (docs/spawning.md,
+/// part 5).
+fn keeps_places(scenario: &Records) -> bool {
+    scenario.text("SpawnOverlapProtectionDurationType") == "BOT LIFETIME"
+        && !scenario.flag("DisableSpawnOverlapProtection?")
+        && scenario.flag("Cycle Bot Profiles Only with Events?")
+        && scenario.flag("DisablePlayerMovement?")
 }
 
 /// Reads the power of the accuracy. The score has the square root of each multiplier.

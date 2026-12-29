@@ -242,6 +242,11 @@ fn recorded(name: &str, steps: &[(f32, f32)]) -> Vec<u8> {
     [&start, &one, &text[..], &recording, &[0; 8], &end].concat()
 }
 
+/// Lets the player walk, so that no kind of bots is tied to its places.
+fn walking(sections: &str) -> String {
+    with(sections, "Me", "MaxSpeed=500")
+}
+
 /// Adds settings to the section with a name.
 #[track_caller]
 fn with(sections: &str, name: &str, settings: &str) -> String {
@@ -2855,7 +2860,7 @@ fn helpers_are_left_out() {
         ("PlayerTeam=0\nBotTeams=2;0;0;2", "", true, false),
     ] {
         let bot = format!("[Bot Profile]\nName=B\n{profile}\nCharacterProfile=Body\n");
-        let sections = format!("{PROFILES}{bot}");
+        let sections = walking(&format!("{PROFILES}{bot}"));
         let files = convert(&format!("{settings}\n{slots}"), &sections);
         let found = reasons(&files, "[Bot Profile] B").contains("this helper is left out");
         assert_eq!(found, is_helper, "{settings} {profile}");
@@ -3427,7 +3432,8 @@ fn respawn_delays_are_converted() {
     let quick = with(&always_shortest, "Body", "RespawnAnimationDuration=0");
     convert("", &quick).assert_records("", &expected(true, 0.511, 0.511));
     files.assert_section("[Bot Profile] A", Outcome::Approximated, "");
-    let files = convert("AddedBots=A.bot;B.bot;B.bot", &format!("{sections}{other}"));
+    let sections = walking(&format!("{sections}{other}"));
+    let files = convert("AddedBots=A.bot;B.bot;B.bot", &sections);
     files.assert_records("", &expected(true, 3.0, 3.0));
     for reason in [
         "the most common one is used",
@@ -3490,7 +3496,8 @@ fn spawn_points_near_bots_are_blocked() {
     convert_points(6, three, "").assert_records("", &expected(127.5, true));
     convert_points(2, three, "").assert_records("", &expected(0.0, false));
     let mixed = "A.bot;B.bot;B.bot";
-    let files = convert_points(7, mixed, body);
+    let sections = walking(&with(PROFILES, "Body", body));
+    let files = convert_places(7, mixed, &sections);
     files.assert_records("", &expected(127.5, true));
     let reason = "share one blocked area";
     files.assert_section(&format!("AddedBots={mixed}"), Outcome::Approximated, reason);
