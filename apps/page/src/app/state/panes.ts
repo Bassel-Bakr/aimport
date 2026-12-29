@@ -5,7 +5,7 @@ import { Service, signal } from '@angular/core';
 import { type Page, pageOf, pathOf } from '../core/address';
 import { GROUPS } from '../core/pages.gen';
 import type { State } from '../core/report';
-import { byPlace, placeOf } from '../core/settings';
+import { addressOf, byPlace, placeOf } from '../core/settings';
 import { isWeb } from './link';
 
 /** All settings that the help knows. */
@@ -45,6 +45,19 @@ export class Panes {
     this.setting.set(placeOf(location.hash, KNOWN));
     this.isHelp.set(!!page || !!this.setting());
     if (page) this.page.set(page);
+  }
+
+  /** Returns the address of a setting. */
+  linkOf(place: string): string {
+    return pathOf(location.pathname, 'settings') + location.search + addressOf(place);
+  }
+
+  /** Puts a setting into the address that somebody clicked on its own page, so that nothing has to move. */
+  mark(event: MouseEvent, place: string): void {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    history.pushState(null, '', this.linkOf(place));
+    this.follow();
   }
 
   /** Opens a page of the help, or closes the help. The address changes without loading the page again, so that nothing is lost. */

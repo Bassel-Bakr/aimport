@@ -53,13 +53,18 @@ export const byPlace = (groups: Group[]): Known =>
 /** What stood before the place of a setting in older links. */
 const OLD = '#setting/';
 
-/** Returns the end of the address that opens the page of the settings at one of them. */
+/** Returns the end of the address that opens the page of the settings at one of them. A question mark can stay as it is there. */
 export const addressOf = (place: string): string =>
-  `#${place.split('/').map(encodeURIComponent).join('/')}`;
+  `#${place.split('/').map(encodeURIComponent).join('/').replaceAll('%3F', '?')}`;
 
-/** Returns the place of the setting that an address opens, or nothing. */
-export const placeOf = (hash: string, known: Known): string | null =>
-  [...known.keys()].find((place) => addressOf(place) === hash.replace(OLD, '#')) ?? null;
+/** Returns the place of the setting that an address opens, or nothing. Programs for messages leave out a question mark at the end of a link, so it is also
+ * found without that. */
+export function placeOf(hash: string, known: Known): string | null {
+  const wanted = hash.replace(OLD, '#').replaceAll('%3F', '?');
+  const places = [...known.keys()];
+  const at = (address: string) => places.find((place) => addressOf(place) === address);
+  return at(wanted) ?? at(`${wanted}?`) ?? null;
+}
 
 /** Returns the name of a setting in its game and what it does, below each other. */
 export const tipOf = ({ name, text }: Setting): string =>

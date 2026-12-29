@@ -168,7 +168,7 @@ a list of their sections on the left. "Back" above it, "About" and the Esc key g
 - "Settings" has all props, by the parts of the editors. Within a part they are sorted by their names in the game, and
   those without one come last. Settings with the same name and text are one row. The search finds a setting by its name in
   the files, by its name in the game and by what it does. `/game-settings#KovaaKs/ScorePerKill` opens it at one
-  setting, so a link can be shared, and the Back button of the browser returns to where somebody clicked.
+  setting, so a link can be shared. Each name in the list is such a link, and the Back button of the browser returns to where somebody clicked.
 - **Addresses.** The pages are at `/about`, `/features`, `/game-settings`, `/changelog` and `/credits`, so each can be shared. Opening or closing them only changes the
   address and never loads the page again, so a copy that somebody edits stays as it is, and the Back button returns to it. GitHub Pages gets a copy of the page for each.
 - "Credits" names the people who helped, with what they did and a public link, how to help, and the software in AimPort. Its links

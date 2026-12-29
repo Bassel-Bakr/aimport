@@ -209,11 +209,13 @@
           <tr>
             <td class="md:w-[34%]">
               @for (key of setting.keys; track key) { @let place = group.game + '/' + key;
-              <code
-                class="block w-fit"
+              <a
+                class="setting block w-fit"
                 [class.found]="place === panes.setting()"
                 [attr.data-part]="place"
-                >{{ key }}</code
+                [href]="panes.linkOf(place)"
+                (click)="panes.mark($event, place)"
+                >{{ key }}</a
               >
               }
             </td>
