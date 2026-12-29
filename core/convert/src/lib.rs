@@ -14,7 +14,7 @@ use rebounds::{Bounces, Played};
 use contracts::report::Report;
 use contracts::scenario::{Scenario, Sourced};
 use contracts::trainer::{FindFile, Search, Trainer, extensions};
-use contracts::{NewScenario, Options, SCENARIO};
+use contracts::{Effort, NewScenario, Options, SCENARIO};
 use geometry::GEOMETRY;
 use physics::PHYSICS;
 use simulation::SIMULATION;
@@ -108,10 +108,16 @@ impl<'a> Conversion<'a> {
         if let Some(scenario) = observing::observed(&source, &self.scenario, self.options.effort) {
             self.scenario = scenario;
         }
-        let write = |scenario: &Scenario| self.files(scenario).ok().map(|(files, _)| files);
-        if let Some(scenario) =
-            slides::settled(&source, &self.scenario, (self.target, self.options), write)
-        {
+        let quick = Options {
+            effort: Effort::Quick,
+            ..self.options
+        };
+        let write = |scenario: &Scenario| {
+            let mut unused = Report::default();
+            self.target.write(scenario, quick, &mut unused).ok()
+        };
+        let game = (self.target, self.options);
+        if let Some(scenario) = slides::settled(&source, &self.scenario, game, write) {
             self.scenario = scenario;
         }
         let write = |scenario: &Scenario| self.files(scenario).ok();

@@ -22,7 +22,7 @@ fn is_foreign(movement: &Movement) -> bool {
     movement.rules != Rules::default()
         || movement.stumble.is_some()
         || movement.pace > 0.0
-        || movement.pushes_on
+        || movement.pushes_on.is_some()
         || movement.crouch != CrouchKey::default()
         || movement.flight.is_some_and(|flight| flight.whole.is_some())
         || movement

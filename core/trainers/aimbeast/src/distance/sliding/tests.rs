@@ -19,7 +19,7 @@ fn walker(friction: f64) -> Bot {
     let mut bot = sphere();
     let movement = &mut bot.character.movement;
     (movement.speed, movement.acceleration, movement.friction) = (2200.0, 2200.0, friction);
-    (movement.flight, movement.jetpack, movement.pushes_on) = (None, None, true);
+    (movement.flight, movement.jetpack, movement.pushes_on) = (None, None, Some([0.0, 1.0]));
     let time = Range::new(1.5, 2.5);
     bot.patterns = vec![Sourced::unsourced(Pattern {
         weight: 1.0,
@@ -48,7 +48,7 @@ fn only_bots_that_slide_push_on() {
         (flying(walker(0.0)), false),
     ] {
         settle(&mut bot);
-        assert_eq!(bot.character.movement.pushes_on, expected);
+        assert_eq!(bot.character.movement.pushes_on.is_some(), expected);
         assert_eq!(is_forced(&bot.patterns[0].value), expected);
     }
 }

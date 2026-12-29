@@ -244,7 +244,7 @@ pub(crate) fn mean(all: &[f32]) -> f64 {
 }
 
 /// Returns how far the numbers of a list are from their mean on average.
-pub(crate) fn spread(all: &[f32]) -> f64 {
+fn spread(all: &[f32]) -> f64 {
     let mean = mean(all);
     all.iter()
         .map(|number| (f64::from(*number) - mean).abs())

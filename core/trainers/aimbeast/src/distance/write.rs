@@ -63,14 +63,14 @@ impl NewDistance {
             rests: None,
             delay: 0.0,
         };
-        let reason = if movement.pushes_on {
+        let reason = if movement.pushes_on.is_some() {
             PUSHES_ON
         } else if pattern.forward.is_some() {
             CROSSES
         } else {
             PUSHED
         };
-        let keeper = Keeper::new(pattern, movement).filter(|_| !movement.pushes_on);
+        let keeper = Keeper::new(pattern, movement).filter(|_| movement.pushes_on.is_none());
         let target = keeper.zip(Plan::new(effort)).map(|(keeper, plan)| Target {
             keeper,
             start,
@@ -144,7 +144,7 @@ impl NewDistance {
 }
 
 /// Returns the part of a distance that a bot reaches by its own times from the end where it starts, or
-/// all of it if it starts inside or has no such times. With its new speed, it must not cross that part before it decides
+/// all of it if it starts inside or has no such times. One that pushes on turns where somebody has found that it should. With its new speed, it must not cross that part before it decides
 /// again (docs/porting-open-questions.md, question 6).
 fn reached(
     pattern: &Pattern,
@@ -153,7 +153,11 @@ fn reached(
     new_speed: f64,
     start: Option<Range>,
 ) -> Range {
-    let Some(swing) = pattern.forward.filter(|_| !movement.pushes_on) else {
+    if let Some(shares) = movement.pushes_on {
+        let [near, far] = shares.map(|share| distance.min + share * (distance.max - distance.min));
+        return Range::new(near, far);
+    }
+    let Some(swing) = pattern.forward else {
         return distance;
     };
     let is_diagonal = pattern.sideways.is_some();

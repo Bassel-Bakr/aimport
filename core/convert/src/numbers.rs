@@ -22,8 +22,10 @@ pub struct Convert {
 pub struct Slides {
     /// For how many seconds each run is played.
     pub time: f64,
-    /// Number of runs of the source, and of each new scenario.
-    pub runs: u64,
+    /// How many ways of bots all runs of a scenario show together. If several bots are there at the same time, fewer runs show as many, but there are at least two.
+    pub ways: u64,
+    /// The shares of its distance at which a new bot may turn.
+    pub ends: Vec<f64>,
 }
 
 /// The numbers of `rebounds`.

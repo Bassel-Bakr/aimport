@@ -8,8 +8,9 @@ use contracts::scenario::profiles::{Bot, Range, Swing};
 pub(crate) fn settle(bot: &mut Bot) {
     let movement = &mut bot.character.movement;
     let slides = movement.friction < AIMBEAST.distance_write.least_friction;
-    movement.pushes_on &= slides && movement.flight.is_none();
-    if !movement.pushes_on {
+    let walks = movement.flight.is_none();
+    movement.pushes_on = movement.pushes_on.filter(|_| slides && walks);
+    if movement.pushes_on.is_none() {
         return;
     }
     let time = Range::new(

@@ -2378,10 +2378,14 @@ moves, it can still go on from there to the other one.
 **Bots that slide [both rules read, chosen by playing, 2026-12-29].** Outside of its distance, a bot of KovaaKs holds its key back all the time, and inside, it holds none (`FUN_1411d9b10`). A new bot
 that goes ahead and rests by turns only pushes half of the time, so it needs longer to come back. With friction, that hardly matters. One that walks without friction swings through its distance and out at the other
 end again and again, and half of the push makes that much slower: the bot of VT Snake Track Advanced S5 went ahead and back with 376 cm/s instead of 726 on average. With `ForcedFB?` on, weights ahead and back
-and the time of 0.05 s, it pushes all the time outside. But then it also pushes on inside, up to the other end, where the one of KovaaKs only slides. Which of both is closer depends on how
-fast it swings and how wide its distance is, and no setting tells that. So the converter plays the source and both new bots, four runs of 20 s each (`core/convert/src/slides.rs`), and compares how far
-from the player they are and how fast they go ahead, back and to the sides. The bot only pushes on if that is closer by more than chance makes. Of the 71 installed scenarios with such bots, 39 are
-at least 2 points better with it and 14 worse. With the choice, they are 79.3% like the source on average instead of 74.6%, and 80.2% would be possible. Runs of a minute choose no better. Of 93 scenarios with flying bots, 8 were better and 61 worse, and of 71 with friction, 7 and 47. So nothing is played for these. Limit: a new bot pushes on inside.
+and the time of 0.05 s, it pushes all the time outside. But then it also pushes on inside, up to the other end, where the one of KovaaKs only slides: the rule remembers the end that the bot has left (`take_any_end` in `walk.json`), and nothing
+in it pushes all the time outside and never inside. What is left are the places of the two ends, at which the push turns around. Closer together, they leave less of a way on which it pushes on inside.
+Which ends are best, and whether the bot should push on at all, depends on how fast it swings and how wide its distance is, and no setting tells that. So the converter plays the source and new bots that
+rest, and then ones with each pair of ends at 0, 1/2 and all of the distance (`core/convert/src/slides.rs`). Each is played four times for 40 s, or as often as needed to see as many ways of bots, but at least twice. It compares how far from
+the player they are, as a share of that, which tells how large they look, and how fast they go ahead, back and to the sides. A bot only pushes on if that is closer by more than chance makes. The new scenarios are written without searches for anything
+else, because they are only compared with each other. Nothing is chosen for a bot that never leaves its distance in the source, nor in the version for the browser, where that would take 10 s and more. Of the 71 installed scenarios with such bots, 39 are
+at least 2 points better with all of the distance and 14 worse, so it takes a choice. With it, they are 80.2% like the source on average instead of 74.5%, and the 19 of VT Snake Track 90.9%
+instead of 76.1%. Longer or more runs choose no better. Of 93 scenarios with flying bots, 8 were better and 61 worse, and of 71 with friction, 7 and 47. So nothing is played for these. Limit: a new bot pushes on inside.
 
 Until 0.1.0-beta.2, they got the short part of it that they reach in 0.1 s, as if they
 swept, and stayed at its far end: "Air Voltaic Bot 7 Only" was 2096 to 2701 cm away instead of 894 to 2587 cm. Now it is
