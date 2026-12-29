@@ -7777,3 +7777,25 @@ after which it would come back, although nobody ever comes back. In "Narrow Stra
 **Counts.** 7 installed scenarios have several targets of which none can die. 5 of them have different bots.
 
 **Limits.** The bots appear 0.02 s after each other, or later if no spawn point is far enough from the bots that are there. If only some of the bots can die, nothing changes: one of the others can still take the place of another one.
+
+## C-116: The factor of all points
+
+**Aimbeast [read in the code of the game of 6 December 2026]** (`T_HUD.txt`). The points of each kill and hit are rounded to a whole number before they are added (2363 to 2824 and 14287). At the
+end, the sum is multiplied by `PrimaryScoreMultiplier` and `SecondaryScoreMultiplier`, such as the accuracy, and what is not whole after that is cut off
+(`FTrunc(FinalScore)`, 9766 to 10464 and 23782).
+
+**KovaaKs** adds the points as they are.
+
+**Conversion.** All points get the same factor if some are not whole. Only how they compare with each other matters, so the factor is the one closest to 1 that makes all of them whole: a multiple of
+a power of ten that does so, divided by the greatest common divisor of the points after that. Three examples:
+
+| Points of the original | Factor | Points in Aimbeast |
+|---|---|---|
+| 0.77 for a hit | 1.299 | 1 |
+| 25.4 for a kill | 0.984 | 25 |
+| 0.5 for a hit, 0.25 lost for a miss | 4 | 2 and 1 |
+
+If something multiplies the score at the end, the points stay as large as the power of ten makes them, because a small score would lose more by the cut. The points for distance decide the factor
+themselves (C-050). If no factor up to 1,000 makes all points whole, they get that one and are rounded, which the report says.
+
+Until 2026-12-29, the factor was always 10, 100 or 1,000, so the highest score of Anti-Centering Easy was 600,600 instead of 6,006. Now it is 7,800.

@@ -1093,10 +1093,12 @@ pub struct ReadList {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ScoreFactor {
-    /// Factors that can make points whole, smallest first.
-    pub factors: [f64; 4],
-    /// Factor that is used if none of those makes all points whole.
+    /// Powers of ten that can make points whole, smallest first.
+    pub powers: [f64; 5],
+    /// The highest factor for points, which is used if no lower one makes all of them whole.
     pub most: f64,
+    /// Into how many parts a whole is divided when a factor is shown.
+    pub shown: f64,
 }
 
 /// The numbers of `score::health`.

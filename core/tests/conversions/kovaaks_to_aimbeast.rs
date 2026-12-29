@@ -272,27 +272,45 @@ fn over_damage_is_reported() {
     assert_entry(&report, source, Outcome::NotConverted, reason);
 }
 
-/// All points grow by the smallest factor that makes them whole.
+/// All points get the factor closest to 1 that makes them whole, or a power of ten if the score is multiplied at the end.
 #[test]
 fn fractional_points_are_scaled() {
     for (settings, expected, factor, known) in [
         (
             "ScorePerKill=10\nScorePerHit=0.2\n",
-            [100.0, 2.0, 2.0],
-            "by 10 to",
+            [50.0, 1.0, 1.0],
+            "by 5 to",
             "a kill gives 10, a hit on the body gives 0.2,",
         ),
         (
             "ScorePerKill=2\nScorePerHit=0.25\n",
-            [200.0, 25.0, 25.0],
-            "by 100 to",
+            [8.0, 1.0, 1.0],
+            "by 4 to",
             "a hit on the body gives 0 instead of 0.25",
         ),
         (
             "ScorePerKill=0.125\n",
-            [125.0, 0.0, 0.0],
-            "by 1000 to",
-            "Divide a score by 1000 ",
+            [1.0, 0.0, 0.0],
+            "by 8 to",
+            "Divide a score by 8 ",
+        ),
+        (
+            "ScorePerHit=0.77\n",
+            [0.0, 1.0, 1.0],
+            "by 1.299 to",
+            "Divide a score by 1.299 ",
+        ),
+        (
+            "ScorePerKill=25.4\n",
+            [25.0, 0.0, 0.0],
+            "by 0.984 to",
+            "a kill gives 25 instead of 25.4",
+        ),
+        (
+            "ScorePerHit=0.77\nScoreMultAccuracy=true\n",
+            [0.0, 77.0, 77.0],
+            "by 100 to",
+            "Divide a score by 100 ",
         ),
     ] {
         let (scenario, report) = convert(settings);
@@ -305,9 +323,9 @@ fn fractional_points_are_scaled() {
             .to_string();
         assert!(note.contains(known) && note.contains(factor), "{note}");
         assert!(
-            report
-                .factor
-                .is_some_and(|times| factor == format!("by {times} to")),
+            report.factor.is_some_and(
+                |times| factor == format!("by {} to", (times * 1000.0).round() / 1000.0)
+            ),
             "{factor}"
         );
     }
@@ -319,9 +337,9 @@ fn fractional_points_are_scaled() {
 /// Points that no allowed factor makes whole are rounded, with a warning.
 #[test]
 fn unscalable_points_are_reported() {
-    let (scenario, report) = convert("ScorePerKill=0.0625\n");
-    assert_eq!(points(&scenario), [62.5, 0.0, 0.0]);
-    let found = entries(&report, "ScorePerKill=0.0625");
+    let (scenario, report) = convert("ScorePerKill=1\nScorePerHit=0.0003\n");
+    assert_eq!(points(&scenario), [1000.0, 0.3, 0.3]);
+    let found = entries(&report, "ScorePerHit=0.0003");
     let rounded = |(outcome, reason): &(Outcome, String)| {
         *outcome == Outcome::Approximated && reason.contains("rounds the points")
     };
@@ -480,8 +498,8 @@ fn time_points_do_not_mix_with_others() {
 #[test]
 fn miss_penalty_becomes_an_event() {
     let (scenario, report) = convert("ScorePerHit=1\nScoreLossPerMiss=0.5\n");
-    assert_eq!(points(&scenario), [0.0, 10.0, 10.0]);
-    assert_eq!(first_event(&scenario), Some(("ON MISS".to_owned(), 5)));
+    assert_eq!(points(&scenario), [0.0, 2.0, 2.0]);
+    assert_eq!(first_event(&scenario), Some(("ON MISS".to_owned(), 1)));
     let reason = "never lets the score fall below zero";
     assert!(report.to_string().contains(reason), "{report}");
     let (scenario, _) = convert("ScorePerHit=1\n");
@@ -497,8 +515,8 @@ fn miss_penalty_becomes_an_event() {
 #[test]
 fn reloads_take_points() {
     let (scenario, _) = convert("ScorePerHit=1\nScoreLossPerReload=0.5\n");
-    assert_eq!(points(&scenario), [0.0, 10.0, 10.0]);
-    assert_eq!(reload_penalty(&scenario), Some(5.0));
+    assert_eq!(points(&scenario), [0.0, 2.0, 2.0]);
+    assert_eq!(reload_penalty(&scenario), Some(1.0));
     let (scenario, report) = convert("ScorePerHit=1\nScoreLossPerReload=25\n");
     assert_eq!(reload_penalty(&scenario), Some(25.0));
     let source = "ScoreLossPerReload=25";
@@ -772,14 +790,14 @@ fn strafe_points_become_movement_based() {
             value(&scenario, "ScoringSystem"),
             &Value::Str(system.into())
         );
-        assert_eq!(points(&scenario), [0.0, 100.0, 100.0]);
+        assert_eq!(points(&scenario), [0.0, 20.0, 20.0]);
         for (name, expected) in [
             ("MB_TimeRange_1", 0.5),
             ("MB_TimeRange_2", 1.0),
             ("MB_TimeRange_3", 1.5),
-            ("MB_RangeMultiplier_1", 5.0),
-            ("MB_RangeMultiplier_2", 15.0),
-            ("MB_RangeMultiplier_3", 25.0),
+            ("MB_RangeMultiplier_1", 1.0),
+            ("MB_RangeMultiplier_2", 3.0),
+            ("MB_RangeMultiplier_3", 5.0),
             ("MB_RangeMultiplier_4", 0.0),
             ("MB_MinValidTime", 0.0),
             ("MB_ValidTimeLimit", 1.5),

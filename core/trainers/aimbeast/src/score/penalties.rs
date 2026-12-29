@@ -50,7 +50,7 @@ fn blast(scenario: &Scenario, bot: &Bot) -> f64 {
 /// number of kills ends.
 pub(crate) fn penalty(scenario: &Scenario, ends_by_kills: bool, bot: &Bot) -> f64 {
     let events = event_points(scenario);
-    let factor = chosen_factor(&events, System::new(scenario)).0;
+    let (factor, _) = chosen_factor(&events, System::new(scenario), &scenario.multipliers);
     if is_race(scenario, ends_by_kills) {
         0.0
     } else {

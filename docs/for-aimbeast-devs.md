@@ -53,7 +53,7 @@ choose a second weapon. Every Aimbeast player is 170 cm high, cannot fly, is equ
 
 **8. Points (347, for rules without a setting).** In KovaaKs, the player can lose points for damage. Aimbeast scenarios have no such rule.
 Not counted in the 347: Aimbeast rounds the points of each hit, kill and miss to a whole number, so 0.2 for a hit gives nothing. AimPort
-then multiplies all points by 10 or more, so scores cannot be compared with KovaaKs.
+then multiplies all points by one number, so scores cannot be compared with KovaaKs without a calculation.
 *Proposal:* a fixed factor for the final score, such as 0.1, and points lost for damage to the player.
 *Examples:* D2 SMG Static Pressure Tracking, Close Fast Colosseum Robots (both for damage).
 

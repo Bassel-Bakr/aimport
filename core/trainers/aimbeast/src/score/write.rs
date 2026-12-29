@@ -127,7 +127,7 @@ impl Score {
         report.add_value(&points.per_second_left, None, &[reason]);
         let events = event_points(scenario);
         let system = System::new(scenario);
-        let factor = convert_factor(&events, system, report);
+        let factor = convert_factor(&events, system, &scenario.multipliers, report);
         system.report(scenario, factor, report);
         let [
             per_kill,

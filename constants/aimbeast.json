@@ -388,8 +388,9 @@
     "most_bots": 1000
   },
   "score_factor": {
-    "factors": [1.0, 10.0, 100.0, 1000.0],
-    "most": 1000.0
+    "powers": [1.0, 10.0, 100.0, 1000.0, 10000.0],
+    "most": 1000.0,
+    "shown": 1000.0
   },
   "score_health": {
     "nearly": 0.05

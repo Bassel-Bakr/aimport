@@ -6864,7 +6864,7 @@ fn bots_that_hurt_the_player_by_their_death_take_points_away() {
                 ("EventsCount", float(1.0)),
                 ("EventTrigger_1", text("ON DESPAWN")),
                 ("EventTriggered_1", text("POINTS PENALTY")),
-                ("EventPowerMin_1", float(5.0)),
+                ("EventPowerMin_1", float(1.0)),
                 ("LifeTime", float(0.45)),
             ],
         );

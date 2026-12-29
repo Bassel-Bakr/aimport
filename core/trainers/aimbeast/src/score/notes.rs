@@ -32,7 +32,7 @@ pub(crate) fn multiplied(
             .collect();
         texts.join(", ")
     };
-    let (times, one) = (shown(factor), shown(1.0 / factor));
+    let [times, one] = [factor, 1.0 / factor].map(about);
     let reason = if let System::Distance(_) = system {
         format!(
             "The scoring system `{}` always gives {} points for each second at full speed. So all other points are multiplied by {times}, which keeps their share.",
@@ -81,6 +81,12 @@ pub(crate) fn multiplied(
             .chain(lost)
             .collect(),
     }
+}
+
+/// Shows a factor with as many digits as somebody needs to compare scores.
+pub(crate) fn about(factor: f64) -> String {
+    let digits = AIMBEAST.score_factor.shown;
+    ((factor * digits).round() / digits).to_string()
 }
 
 /// Shows a number as the file stores it.
