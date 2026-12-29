@@ -55,7 +55,7 @@ pub(crate) struct Things {
     pads: Vec<Pad>,
     /// The ways into teleporters with their ways out.
     portals: Vec<[Block; 2]>,
-    /// The teleporters in which bots appear.
+    /// The teleporters in which bots appear, and those that lead a player along a way.
     rooms: Vec<Portal>,
     /// The trapdoors, each with the kills after which it vanishes.
     trapdoors: Vec<(Block, i32)>,
@@ -232,9 +232,13 @@ impl Things {
         self.pads.extend_from_slice(pads);
     }
 
-    /// Adds the teleporters in which bots appear.
+    /// Adds teleporters that belong together, which count from the first one of them.
     pub fn add_rooms(&mut self, rooms: &[Portal]) {
-        self.rooms.extend_from_slice(rooms);
+        let before = self.rooms.len();
+        self.rooms.extend(rooms.iter().map(|room| Portal {
+            outs: room.outs.iter().map(|out| before + out).collect(),
+            ..room.clone()
+        }));
     }
 
     /// Adds a trapdoor and the teleporter below it, which leads the player to where another zone of the map does.
@@ -273,7 +277,7 @@ impl Things {
         let counts = [
             (self.pads.len(), "launch pads"),
             (self.portals.len(), "teleporters"),
-            (self.rooms.len(), "hidden teleporters in which bots appear"),
+            (self.rooms.len(), "hidden teleporters"),
             (self.deadly.len(), "blocks that kill the player"),
             (self.last.len(), "blocks that end the run"),
             (self.trapdoors.len(), "trapdoors that vanish at a kill"),

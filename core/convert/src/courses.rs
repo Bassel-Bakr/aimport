@@ -67,6 +67,7 @@ fn bends(track: &[Point], rate: f64, same: f64) -> Vec<Bend> {
         .map(|pair| (pair[1] - pair[0]) * rate)
         .collect();
     let mut parts: Vec<(Point, Point)> = Vec::new();
+    let mut ends: Vec<[usize; 2]> = Vec::new();
     let mut start = 0;
     for index in 1..=speeds.len() {
         let goes_on = speeds
@@ -79,13 +80,15 @@ fn bends(track: &[Point], rate: f64, same: f64) -> Vec<Bend> {
         if count >= numbers.least {
             let speed = (track[index] - track[start]) * (rate / count as f64);
             parts.push((track[start], speed));
+            ends.push([start, index]);
         }
         start = index;
     }
     let mut found: Vec<Bend> = Vec::new();
+    let count = |index: usize| ends[index][1] - ends[index][0];
     for (index, (place, speed)) in parts.iter().enumerate() {
         let before = index.checked_sub(1).map(|index| parts[index]);
-        let place = before.map_or(*place, |before| meeting(before, (*place, *speed)));
+        let place = before.map_or(*place, |before| leaving(before, (*place, *speed)));
         let is_new = found
             .last()
             .is_none_or(|last| (last.speed - *speed).length() >= same);
@@ -96,7 +99,36 @@ fn bends(track: &[Point], rate: f64, same: f64) -> Vec<Bend> {
             });
         }
     }
-    found
+    let rest = parts
+        .first()
+        .filter(|part| part.1.length() <= numbers.still);
+    let rest = rest.map_or(0.0, |_| count(0) as f64 / rate);
+    late(found, rest)
+}
+
+/// Lets a player who rests for some seconds first set off as late. They go to the first bend so slowly that nobody sees it, and get there at the end of that time.
+fn late(mut course: Vec<Bend>, rest: f64) -> Vec<Bend> {
+    let numbers = &CONVERT.courses;
+    let Some(first) = course.first_mut().filter(|_| rest >= numbers.patience) else {
+        return course;
+    };
+    let speed = first.speed.unit() * numbers.creeping;
+    let begin = Bend {
+        place: first.place,
+        speed,
+    };
+    first.place = first.place + speed * rest;
+    course.insert(0, begin);
+    course
+}
+
+/// Returns where a straight way after another one begins. After a rest, that is the place of the rest.
+fn leaving(last: (Point, Point), next: (Point, Point)) -> Point {
+    if last.1.length() <= CONVERT.courses.still {
+        last.0
+    } else {
+        meeting(last, next)
+    }
 }
 
 /// Returns where two straight ways are nearest to each other, each by a place and a speed. If they are parallel, that is where the second one begins.

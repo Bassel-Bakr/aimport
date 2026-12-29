@@ -2,6 +2,8 @@
   "courses": {
     "seed": 1,
     "longest": 120.0,
+    "patience": 0.25,
+    "creeping": 10.0,
     "same": 30.0,
     "least": 3,
     "still": 5.0,

@@ -30,6 +30,10 @@ pub struct Courses {
     pub seed: u64,
     /// For how many seconds it is played at most.
     pub longest: f64,
+    /// A player who rests for less than so many seconds at the begin sets off at once.
+    pub patience: f64,
+    /// How fast a player goes who seems to rest, in cm/s.
+    pub creeping: f64,
     /// Speeds that differ by less than so many cm/s are the same.
     pub same: f64,
     /// How many times in a row the speed has to be the same for a straight part.

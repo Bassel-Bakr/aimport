@@ -212,6 +212,8 @@ pub struct All {
     pub zone_walls: ZoneWalls,
     /// Those of `zone::shoves`.
     pub zone_shoves: ZoneShoves,
+    /// Those of `zone::route`.
+    pub zone_route: ZoneRoute,
     /// Those of `zone::things`.
     pub zone_things: ZoneThings,
     /// Those of `zone::movers`.
@@ -1531,14 +1533,30 @@ pub struct ZoneShoves {
     pub thin: f64,
     /// How far before a wall the player turns at least, in centimetres.
     pub before: f64,
-    /// How far before a wall the launch pads begin that catch a player off the way.
-    pub behind: f64,
-    /// How far to each side the launch pad of a bend reaches.
-    pub beside: f64,
-    /// How thick the launch pads of a way and those behind them are.
-    pub thickness: f64,
-    /// Into how many parts each side of a wall is divided for those behind.
-    pub cells: usize,
+    /// Bots that die by themselves sooner than this, in seconds, are nothing to shoot at.
+    pub brief: f64,
+}
+
+/// The numbers of `zone::route`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZoneRoute {
+    /// How large the launch pads and the teleporters at a bend are, in centimetres.
+    pub spot: f64,
+    /// Up to which share two speeds are the same.
+    pub alike: f64,
+    /// How much a point of the body has to look ahead to be the first that touches something: the cosine of the angle between both.
+    pub least_ahead: f64,
+    /// How far from the middle of the body the first launch pad is, as a share of the radius of the body.
+    pub inside: f64,
+    /// After how many seconds a way that is still in no wall has none.
+    pub longest: f64,
+    /// How often the search for that wall halves this time.
+    pub halves: usize,
+    /// How many points there are around the body.
+    pub turns: usize,
+    /// The rows of these points: how high the middle of the round part is, as a share of the straight half of the body, and by how many degrees they look up.
+    pub rows: Vec<[f64; 2]>,
 }
 
 /// The numbers of `zone::things`.

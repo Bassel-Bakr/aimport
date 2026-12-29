@@ -45,3 +45,24 @@ fn bends_are_between_the_places() {
 fn still_players_have_no_course() {
     assert!(bends(&[Point::new(1.0, 2.0, 3.0); 50], 30.0, 30.0).is_empty());
 }
+
+/// A way begins where the player rests, and not where they are fast after two slower moments. After a long rest, it begins so slowly that the player gets to the first bend at its end.
+#[test]
+fn ways_begin_at_the_rest() {
+    let rest = Point::new(-896.0, 0.0, 2.0);
+    let steps = [0.0; 10].into_iter().chain([13.0, 17.0]).chain([18.0; 20]);
+    let places = steps.scan(rest, |place, step| {
+        *place = *place + Point::new(step, 0.0, 0.0);
+        Some(*place)
+    });
+    let track: Vec<_> = places.collect();
+    let found = bends(&track, 60.0, 30.0);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].place, rest);
+    let later = late(found.clone(), 1.5);
+    assert_eq!((later.len(), later[0].place), (2, rest));
+    let time = (later[1].place - rest).length() / later[0].speed.length();
+    assert!((time - 1.5).abs() < 1e-9);
+    assert_eq!(later[1].speed, found[0].speed);
+    assert!((found[0].speed.x - 1080.0).abs() < 1e-6);
+}

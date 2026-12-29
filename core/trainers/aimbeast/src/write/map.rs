@@ -179,6 +179,7 @@ pub(crate) fn write(
     );
     things.add_tracks(gates);
     things.add_pads(shoves.map_or(&[], |it| &it.pads));
+    things.add_rooms(shoves.map_or(&[], |it| &it.portals));
     things.add_pads(spring.map(|it| it.pad(start.spawn.position)).as_slice());
     let back = scenario.player.as_ref();
     let back = back.map_or_else(Vec::new, |it| walls::pads(&it.value, &map, &obstacles));

@@ -11,6 +11,7 @@ pub(crate) mod arrivals;
 pub(crate) mod movers;
 pub(crate) mod parts;
 pub(crate) mod read;
+pub(crate) mod route;
 #[cfg(test)]
 pub(crate) mod samples;
 pub(crate) mod shoves;

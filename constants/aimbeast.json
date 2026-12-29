@@ -545,10 +545,17 @@
     "thinnest": 10.0,
     "thin": 0.1,
     "before": 45.0,
-    "behind": 5.0,
-    "beside": 70.0,
-    "thickness": 40.0,
-    "cells": 5
+    "brief": 0.2
+  },
+  "zone_route": {
+    "spot": 1.0,
+    "alike": 0.01,
+    "least_ahead": 0.5,
+    "inside": 0.5,
+    "longest": 60.0,
+    "halves": 40,
+    "turns": 16,
+    "rows": [[-1.0, -90.0], [-1.0, -45.0], [-1.0, 0.0], [-0.5, 0.0], [0.0, 0.0], [0.5, 0.0], [1.0, 0.0], [1.0, 45.0], [1.0, 90.0]]
   },
   "zone_springs": {
     "soon": 0.25,
