@@ -6,6 +6,7 @@ mod cores;
 mod crates;
 mod exits;
 mod floors;
+mod groves;
 mod hollow;
 mod loose;
 mod near;
@@ -25,8 +26,8 @@ mod traces;
 mod trunks;
 
 use crate::PHYSICS;
-pub use capsules::{Capsule, sweep};
 pub(crate) use capsules::is_clear;
+pub use capsules::{Capsule, sweep};
 use contracts::SCENARIO;
 use cores::Core;
 pub use crates::{Corner, Crate, Mesh};

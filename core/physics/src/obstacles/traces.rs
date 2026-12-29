@@ -3,7 +3,7 @@
 
 use super::piles::{Kind, Pile};
 use super::shells::Contact;
-use super::{Body, Capsule, Obstacles, Probe, Ray};
+use super::{Body, Capsule, Obstacles, Probe, Ray, Room, way_to};
 use crate::PHYSICS;
 use geometry::solid::Solid;
 use geometry::space::Point;
@@ -184,13 +184,14 @@ impl Obstacles {
                     .is_some_and(|(far, _)| far <= length)
         };
         let search = self.search(|| Probe::line(from, way));
-        let mut bodies = self
-            .bodies
-            .iter()
-            .enumerate()
-            .filter(|(index, _)| self.opens((false, *index), search.as_ref()));
+        let stops = |index: usize, body: &Body| {
+            self.opens((false, index), search.as_ref()) && !body.is_veiled && is_met(body)
+        };
+        let gets_to = |room: &Room| way_to(*room, from, inverse) <= length;
+        let mut loose = (self.bodies.still.len()..).zip(self.bodies.loose());
         length > PHYSICS.obstacles_traces.least
-            && (bodies.any(|(_, body)| !body.is_veiled && is_met(&body))
+            && (self.bodies.still.any(gets_to, stops)
+                || loose.any(|(index, body)| stops(index, &body))
                 || self.veils.iter().any(is_met))
     }
 

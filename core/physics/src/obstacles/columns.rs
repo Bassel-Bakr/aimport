@@ -3,6 +3,7 @@
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
+use super::groves::Grove;
 use super::{Body, Room};
 use crate::PHYSICS;
 use geometry::space::Point;
@@ -16,6 +17,8 @@ pub(super) struct Still {
     all: Vec<Body>,
     /// Their columns, once somebody has asked for them.
     columns: OnceLock<Columns>,
+    /// The tree of their boxes, once a line has asked for it.
+    grove: OnceLock<Grove>,
 }
 
 impl From<Vec<Body>> for Still {
@@ -24,6 +27,7 @@ impl From<Vec<Body>> for Still {
         Self {
             all,
             columns: OnceLock::new(),
+            grove: OnceLock::new(),
         }
     }
 }
@@ -37,9 +41,9 @@ impl Deref for Still {
 }
 
 impl Still {
-    /// Lets somebody change them. The columns are built anew after that.
+    /// Lets somebody change them. The columns and the tree are built anew after that.
     pub fn change(&mut self) -> &mut Vec<Body> {
-        self.columns = OnceLock::new();
+        (self.columns, self.grove) = (OnceLock::new(), OnceLock::new());
         &mut self.all
     }
 
@@ -64,6 +68,16 @@ impl Still {
         let near = near.unwrap_or_default().iter();
         near.map(|index| (*index, &self.all[*index]))
             .chain(all.iter().enumerate())
+    }
+
+    /// Tells whether something is so for any of them with a box to which something gets. It gets the place of each among all.
+    pub fn any(
+        &self,
+        gets_to: impl Fn(&Room) -> bool,
+        is_so: impl Fn(usize, &Body) -> bool,
+    ) -> bool {
+        let grove = self.grove.get_or_init(|| Grove::new(self.rooms()));
+        grove.any(gets_to, |place| is_so(place, &self.all[place]))
     }
 
     /// Returns their columns.
