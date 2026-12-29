@@ -2,6 +2,68 @@
 
 What changed for players and scenario creators in each version of AimPort. The page shows this text under "What's new".
 
+## 0.2.0-beta.1 – 2026-12-29
+
+### How close
+
+- Aimbeast to KovaaKs: 87%, tested with 386 scenarios. Beta 10 gets 83% in the same test. 51% of the scenarios are at least 90% like the original,
+  instead of 44%.
+- KovaaKs to Aimbeast: 91%, tested with 1,796 scenarios. Beta 10 gets nearly the same, but 68% of the scenarios are at least 90% like the original now, instead of 66%.
+- 149 scenarios got better by more than 5 points. 19 got worse by that much, and they are listed at the end.
+- 100% is out of reach, because bots move at random. The same original played twice gets 97% for KovaaKs and 96% for Aimbeast.
+- Beta 10 has lower numbers here than in its own notes, because the simulation is stricter now: it follows the games' own code much more closely.
+- These numbers come from a simulation. Of the new conversions, only cA x-axis flick was played in Aimbeast itself so far, so please tell us when one feels wrong.
+
+### New
+
+- **Both games play by their own rules here.** AimPort's simulation now follows what we read in the code of KovaaKs and Aimbeast: how bots move, turn, jump, appear, aim and shoot, what weapons do,
+  what walls stop, and how points are counted. The same seed always gives the same run, in the program and in the browser.
+- **Real shapes of KovaaKs:** the program takes the shapes of targets, props and models from your installed game. In the browser, you can choose the game's file under "Playing". Nothing is uploaded.
+- **Good to know:** the report begins with how things work now that the other game does in another way, for everybody who goes on building the scenario. It says what the original
+  does, by which events and settings the conversion does it, how close that is, and what belongs together if you change it.
+- **Scores with another factor:** Aimbeast only counts whole points, so a hit for 0.2 points gives 2 there, and so on for all points. "Score" now says which score of the
+  original is as good as one of the conversion.
+
+### Better
+
+- **Bots that others push up and down,** as in VT Controlsphere and VT Raw Control, now go up and down as fast in Aimbeast as in KovaaKs. Until now they were 1.4 times as fast on average.
+- **Bots between slanted walls,** as in the VT Penta Bounce scenarios, turn around when they touch a wall, and the upper walls send them down. Walls of Aimbeast never lift a bot, so its jumps and its gravity
+  change instead, and it gets about as high as in KovaaKs. AimPort plays both versions to find that, so converting such a scenario takes some seconds longer. The version for the browser does not do it.
+- **Flicks between two sides,** as in cA x-axis flick and cA y-axis flick: the left and the right targets each keep their own order. A hit on the left
+  always brings the next left target and changes nothing on the right, whatever you shoot first. Each side waits by itself, as long as in KovaaKs on average. After a restart, both sides go on in their lists, because Aimbeast does
+  not put its teleporters back. Go to the main menu and start the scenario from there to begin anew.
+- **Bots appear in front of you,** as in SmoothBot Invincible Goated, if KovaaKs only lets them appear where you look and they never die. If they can die,
+  they still come back anywhere, because Aimbeast has no such rule, and the report says so.
+
+### Fixed
+
+- **Flying bots of Aimbeast stayed at the ceiling in KovaaKs:** many of them only flew up, and then went to the sides below the ceiling. KovaaKs only lets a bot fly down if it can also crouch,
+  and that was off. Now they fly up and down like in Aimbeast, as in SMOOTHBOT V3, PASU TRACK EVO, SMOOTH FLY TRACK and REVENGE - AIRTRACK.
+- **Launch pads threw too far in KovaaKs:** in Q AIM POPCORN ARENA, the targets flew off 1.4 times as fast as in Aimbeast.
+- **Jetpacks flickered in KovaaKs** if a bot of Aimbeast changes its movement profile very often. Its ways to the sides now last as long as in Aimbeast, too.
+- Bots of Aimbeast that an event lets fly up and down fly as far in KovaaKs, as in PRECISE SPHERE HARD.
+- The report says that a weapon of KovaaKs shoots at most 100 times per second, as in BALLSHEET.
+- **Smoothbot stayed at the ceiling in Aimbeast:** bots of KovaaKs that fly up and then only fall, as in all VT Smoothbot scenarios, flew up to the ceiling and stayed there for the whole run. Now they fall down again.
+- **Targets flew out of the map in Aimbeast:** the bots of TSK - SYV began inside of a wall, and flew past the ceiling. Now they begin next to the wall, where KovaaKs pushes them.
+- **A bot was missing in Aimbeast:** if several bots of KovaaKs never die, as in Narrow Strafe Test, one of them sometimes never appeared, or only after many seconds. Now all of them are there from the start.
+- **Bots came back too early in Aimbeast:** in KovaaKs, a bot can stay hidden for a moment when it comes back. If there is one bot at a time, it now comes back as late in Aimbeast.
+- Numbers below 0 are read like KovaaKs does, as in Skeet Tracking and Reactive Flick.
+- The report says when bots of KovaaKs lose their paths because each of several spawn points has one, as in 3D Switching and Fireworks Flick. Such bots still stand still in Aimbeast.
+- In the pictures, tall bots of Aimbeast jump again after they have landed. Before, they slid over the floor after their first fall and never jumped, although they did in the game.
+- In the pictures, the largest corner pieces of Aimbeast's maps (8x8) have their right shape, and the targets of FMSS RENOVATED walk, as they do in Aimbeast.
+
+### Convert again
+
+- **From Aimbeast: everything with flying bots or launch pads.** The largest gains are in REVENGE - BIRDSWITCH and its other versions (97% like the original instead of 57%), POP CLICK 180 (98% instead of 58%),
+  SMOOTHBOT V3 - WCL (97% instead of 65%) and PASU TRACK EVO (RCT) (88% instead of 57%).
+- From KovaaKs: VT Smoothbot (85 to 91% instead of 64%), TSK - SYV (88 to 96% instead of 28 to 33%), bots that others push (VT Controlsphere, VT Raw Control, Pasu),
+  bots between slanted walls (VT Penta Bounce), flicks between two sides, and scenarios with bots that never die.
+- Maps with the largest corner pieces of Aimbeast.
+- Keep your old conversion of these, which got worse by 5 to 8 points: Plaza Palace Easy, Leisphere Easy, ZigZag Tracking, VT Controlsphere Advanced S5 Level 3, cloverRawControl, Ground Plaza Voltaic, Aimerz+ VGS Easy S1,
+  REVENGE - DodgeTrack Newcomer, Air Angelic 4 Voltaic Easy 80%, AmareRawControl Easy, Controlsphere SuperbAim Easy and Controlsphere OW.
+- And of these from Aimbeast, which got worse by 5 to 14 points: PASU 5TGS SMOOTH V2 (2EZ and SMALL TS), SUMO AIR TS 180 (NOHEAD) and V2 (EZ), AIR BEGINNER, REVENGE - PRECISETRACK MAIN
+  and REVENGE - WEASELCLICK NEWCOMER.
+
 ## 0.1.0-beta.10 – 2026-12-27
 
 ### How close
