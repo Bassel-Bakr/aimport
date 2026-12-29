@@ -64,11 +64,21 @@ pub(crate) fn shove(profiles: &Profiles, bot: &Settings, body: &Settings) -> Opt
     })
 }
 
-/// Reads how much damage a bot with this character does to a player who touches it, with all melee abilities that it uses.
-pub(crate) fn bite(profiles: &Profiles, bot: &Settings, body: &Settings) -> f64 {
-    let uses = bot.signed("AbilityUseTimer") > 0.0;
-    let damage = abilities(profiles, body).map(|ability| ability.signed("HurtboxDamage"));
-    damage.filter(|_| uses).sum::<f64>().max(0.0)
+/// Reads how much damage a bot with this character does to a player who touches it, with all melee abilities that it uses, and the radius of the largest ball in which one of these does that.
+pub(crate) fn bite(profiles: &Profiles, bot: &Settings, body: &Settings) -> [f64; 2] {
+    if bot.signed("AbilityUseTimer") <= 0.0 {
+        return [0.0; 2];
+    }
+    let bites = abilities(profiles, body).map(|ability| {
+        let radius = ability.number("HurtboxRadius").unwrap_or_default();
+        [ability.signed("HurtboxDamage"), radius]
+    });
+    let [damage, radius] = bites
+        .filter(|[damage, _]| *damage != 0.0)
+        .fold([0.0_f64; 2], |sum, bite| {
+            [sum[0] + bite[0], sum[1].max(bite[1])]
+        });
+    [damage.max(0.0), radius]
 }
 
 /// Returns the time between two uses of an ability. A bot uses it at its first try after

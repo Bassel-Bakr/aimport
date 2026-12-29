@@ -17,6 +17,7 @@ use std::sync::Arc;
 
 use crate::common::events::acts::{self, has_times};
 use crate::common::lifts::Rhythm;
+use crate::common::listed::Thing;
 use crate::common::looks::HEIGHTS;
 use crate::file::files::{Files, Profile};
 use crate::file::presets::{BOT_RECORDS, CHARACTER_RECORDS, MOVEMENT_RECORDS};
@@ -32,6 +33,7 @@ use crate::spawn::blocked::Rule;
 use crate::spawn::heights::stands_below;
 use crate::wall::looking::Looking;
 use crate::wall::read::ranges;
+use crate::zone::things::{PAD_FIELDS, PADS};
 use contracts::report::Report;
 use contracts::scenario::profiles::{Bot, Pattern};
 use contracts::scenario::{BotKind, Scenario};
@@ -135,11 +137,27 @@ pub(crate) async fn play(
     };
     let mut scene = scene::perform(scenario, &customs, show, manner).await;
     scene.time_limit = customs.end.limit;
+    scene.camera = customs.camera;
+    hide_pads(&mut scene, &map);
+    let field = scenario.field_of_view.value;
+    scene.fields = field.map(|range| [range.min, range.max].map(|it| it as f32));
     scene.unplayed.extend(grounds::unplayed(&map));
     let mut names = scenario.bots.value.kinds.iter().filter_map(name);
     let is_silent = names.any(|name| customs::is_silent(&files.load(&BOT, &BOT_RECORDS, name)));
     scene.unplayed.extend(is_silent.then(|| SILENT.to_owned()));
     scene
+}
+
+/// Says of the launch pads of a scene that nobody sees them, unless the map shows some of them (`Jump_Pad_Struct`).
+fn hide_pads(scene: &mut Scene, map: &Profile) {
+    let [place, shown, ..] = PAD_FIELDS;
+    let pads = Thing::all(map, PADS.name, place);
+    if pads.iter().any(|pad| pad.is_on(shown)) {
+        return;
+    }
+    for thing in scene.zones.iter_mut().filter(|thing| thing.kind == "throw") {
+        thing.kind = "pad";
+    }
 }
 
 /// Returns the health and the weapons of all bots, in their order.

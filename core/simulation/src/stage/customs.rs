@@ -24,6 +24,8 @@ pub struct Customs {
     pub events: Events,
     /// Where bots appear.
     pub gates: Gates,
+    /// How far behind the eyes the camera can be, and how far above them the point is from which that counts, if the player may move it there.
+    pub camera: Option<[f32; 2]>,
     /// The boxes that take away whoever touches them, or that end the run.
     pub fields: Vec<Field>,
     /// The blocks that change during a run.

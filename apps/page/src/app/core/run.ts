@@ -35,6 +35,10 @@ const STROKES = new Map<string, [key: string, index: number]>([
 ]);
 const BEAM: Colour = [1, 0.35, 0.3, 1];
 const BULLET: Colour = [1, 0.9, 0.5, 1];
+const CAMERA = 'KeyT';
+const BODY: Colour = [0.3, 0.85, 0.5, 1];
+const BODY_RADIUS = 26;
+const BODY_DEPTH = 75;
 
 /** The mouse and the view of the player. */
 export interface Mouse {
@@ -254,6 +258,8 @@ export class Run {
   private dents: Dent[] = [];
   /** The sounds, from the first click on. */
   private sounds: Sounds | null = null;
+  /** Whether the camera is behind the player. */
+  private isBehind = false;
   /** Whether it has ended. */
   private isOver = false;
   /** The question that the server has to answer. */
@@ -263,7 +269,12 @@ export class Run {
 
   /** Gets a run ready. */
   constructor(private readonly setup: Setup) {
-    this.mouse = eyeOf(setup.scene.ahead);
+    const { ahead, arms, camera } = setup.scene;
+    this.mouse = eyeOf(ahead);
+    if (camera && arms?.damage.every((damage) => damage === 0)) {
+      this.isBehind = true;
+      this.mouse.pitch = -HIGHEST;
+    }
     this.base = { ...this.mouse };
     this.moments = [...setup.begin.moments];
     this.states = setup.scene.blocks.map(({ state }) => state);
@@ -313,6 +324,7 @@ export class Run {
   /** Hears that a key or a button of the mouse was pressed, and when, by the clock of the page. */
   press(key: string, when: number): void {
     if (this.isOn) this.note(key, true, when);
+    if (key === CAMERA && this.setup.scene.camera) this.isBehind = !this.isBehind;
   }
 
   /** Hears that the player let go of a key or a button of the mouse, and when. */
@@ -349,7 +361,9 @@ export class Run {
       ...bot,
       glow: (this.flashes.get(nameOf(bot.slot, bot.number)) ?? 0) > this.clock,
     }));
-    view.draw(eyes, this.eye(), { bots: shown, field: this.zoomed(), marks: this.marks(eyes) });
+    const eye = this.eye();
+    const place = this.behind(eyes, eye);
+    view.draw(place, eye, { bots: shown, field: this.zoomed(), marks: this.marks(place, eyes) });
     if (this.isOn) this.tell();
     this.count.time = this.clock;
     if (this.clock >= (newest.ends ?? (scene.time_limit || Infinity))) void this.close();
@@ -382,6 +396,19 @@ export class Run {
     };
   }
 
+  /** Returns where the camera is if the player has these eyes. */
+  private behind(eyes: Vec3, { yaw, pitch }: Eye): Vec3 {
+    const { camera } = this.setup.scene;
+    if (!this.isBehind || !camera) return eyes;
+    const [back, up] = camera;
+    const level = Math.cos(pitch) * back;
+    return plus(eyes, [
+      -Math.cos(yaw) * level,
+      -Math.sin(yaw) * level,
+      up - Math.sin(pitch) * back,
+    ]);
+  }
+
   /** Returns the field of view with the sights. */
   private zoomed(): number {
     const zoom = this.newest.view?.zoom ?? 1;
@@ -389,8 +416,8 @@ export class Run {
     return (Math.atan(Math.tan(radians(this.setup.mouse.field) / 2) * zoom) * 360) / Math.PI;
   }
 
-  /** Returns what flies through the picture, and where the shots of the player ended. */
-  private marks(eyes: Vec3): Marks {
+  /** Returns what flies through the picture of a camera, where the shots of the player ended, and the player if the camera is not in the eyes. */
+  private marks(camera: Vec3, eyes: Vec3): Marks {
     this.beams = this.beams.filter(({ until }) => until > this.clock);
     this.dents = this.dents.filter(({ until }) => until > this.clock);
     const lines: number[] = [];
@@ -402,10 +429,13 @@ export class Run {
     }));
     const dents = this.dents.map(({ place }) => ({
       place,
-      radius: DOT * length(minus(place, eyes)),
+      radius: DOT * length(minus(place, camera)),
       paint: BULLET,
     }));
-    return { lines, balls: [...balls, ...dents], top: { lines: [], balls: [] } };
+    const [x, y, z] = eyes;
+    const place: Vec3 = [x, y, z - BODY_DEPTH];
+    const body = this.isBehind ? [{ place, radius: BODY_RADIUS, paint: BODY }] : [];
+    return { lines, balls: [...balls, ...dents, ...body], top: { lines: [], balls: [] } };
   }
 
   /** Returns what the picture shows, which may be between two moments of the server. */
@@ -432,7 +462,9 @@ export class Run {
         { ...bot, slot, place, size, turn, share: health / (scene.bots[bot.kind].health || 1) },
       ];
     });
-    if (from.ahead && from.deaths > this.count.deaths) Object.assign(this.mouse, eyeOf(from.ahead));
+    if (from.ahead && from.deaths > this.count.deaths) {
+      Object.assign(this.mouse, eyeOf(from.ahead), this.isBehind ? { pitch: -HIGHEST } : {});
+    }
     this.count.deaths = from.deaths;
     this.count.health = from.health;
     this.count.score = from.score;

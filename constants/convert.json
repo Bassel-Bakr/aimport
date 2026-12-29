@@ -10,8 +10,12 @@
   "touches": {
     "seed": 1,
     "longest": 30.0,
+    "patience": 0.25,
     "near": 0.1,
-    "same": 0.03
+    "straight": 0.02,
+    "powers": 40,
+    "finer": 0.05,
+    "thinnest": 1.0
   },
   "fitting": {
     "most": 12.0

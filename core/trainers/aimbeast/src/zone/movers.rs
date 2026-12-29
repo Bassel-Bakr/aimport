@@ -23,21 +23,33 @@ pub(crate) struct Shuttle {
     pub wait: f64,
     /// Seconds for each way.
     pub time: f64,
+    /// The power of the time with which a way begins and ends.
+    pub power: f64,
 }
 
 impl Shuttle {
-    /// Builds the block for something that moves. It is so wide that the body of the player touches it where the source says.
-    pub fn new(mover: &Mover, kind: &Kind) -> Self {
-        let bodies = &AIMBEAST.common_bodies;
-        let half = mover.reach - bodies.player_radius;
-        let side = 2.0 * half.max(AIMBEAST.zone_movers.thinnest);
-        let size = Point::new(side, side, side);
+    /// Builds what moves instead of something deadly on a floor: the block that ends the run where the source does, and a plate below it if everybody sees something wider there.
+    pub fn all(mover: &Mover, kind: &Kind) -> impl Iterator<Item = Self> + use<> {
+        let numbers = &AIMBEAST.zone_movers;
+        let half = (mover.reach - width_at(numbers.high)).max(numbers.thinnest);
+        let core = Self::new(mover, kind, half, [numbers.plate, numbers.high]);
+        let plate = Self::new(mover, kind, mover.look, [0.0, numbers.plate]);
+        [Some(core), (mover.look > half).then_some(plate)]
+            .into_iter()
+            .flatten()
+    }
+
+    /// Builds a block with half a width and between two heights above the floor.
+    fn new(mover: &Mover, kind: &Kind, half: f64, [low, high]: [f64; 2]) -> Self {
+        let size = Point::new(2.0 * half, 2.0 * half, high - low);
+        let up = Point::new(0.0, 0.0, f64::midpoint(low, high));
         Self {
             blocks: mover
                 .ends
-                .map(|place| kind.fill(place, Rotation::default(), size)),
+                .map(|place| kind.fill(place + up, Rotation::default(), size)),
             wait: mover.wait,
             time: mover.time,
+            power: mover.power,
         }
     }
 
@@ -52,9 +64,22 @@ impl Shuttle {
                 every: often,
                 wait: (self.wait - often).max(0.0),
                 time: self.time,
+                power: self.power,
             },
         )
     }
+}
+
+/// Returns how wide the body of a player who walks is at a height above the floor, as a radius. Its lower end is half a ball.
+fn width_at(height: f64) -> f64 {
+    let radius = AIMBEAST.common_bodies.player_radius;
+    let below = (radius + AIMBEAST.zone_movers.floats - height).clamp(0.0, radius);
+    (radius * radius - below * below).sqrt()
+}
+
+/// Returns how high above the floor the middle of a bot with a radius has to be, so that no block touches it that ends the run.
+pub(crate) fn above(radius: f64) -> f64 {
+    AIMBEAST.zone_movers.high + AIMBEAST.zone_movers.gap + radius
 }
 
 /// Returns the records that end the run when as many bots are gone as may die in the source, if the player collects them by a touch. The game takes the next one from its list only if there are no more than these left, and an empty list ends the run (`AI_Spawner_Manager` 102 to 154).

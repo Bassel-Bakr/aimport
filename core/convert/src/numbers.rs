@@ -48,10 +48,18 @@ pub struct Touches {
     pub seed: u64,
     /// For how many seconds it is played at most.
     pub longest: f64,
-    /// How far from each other the places of a bot can be at which it turns, if they count as one, as the seconds that it needs for that way.
+    /// How many seconds of the game something may stand still at the begin.
+    pub patience: f64,
+    /// How far from its ends a bot may turn, as a part of its way.
     pub near: f64,
-    /// Which part of the highest speed two speeds differ by at most, if they are the same.
-    pub same: f64,
+    /// How far beside its line a bot may be, as a part of its way.
+    pub straight: f64,
+    /// How many powers of the time are tried for the begin and the end of a way.
+    pub powers: u32,
+    /// How far these are from each other.
+    pub finer: f64,
+    /// Half the width that something deadly has at least, in centimetres.
+    pub thinnest: f64,
 }
 
 /// The numbers of `fitting`.

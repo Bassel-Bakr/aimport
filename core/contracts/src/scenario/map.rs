@@ -40,6 +40,10 @@ pub struct Mover {
     pub time: f64,
     /// How near its middle comes to the axis of the player at a touch.
     pub reach: f64,
+    /// How far everybody sees it reach from its middle.
+    pub look: f64,
+    /// How slowly it begins and ends each way: the first half of a way grows with this power of the time, and the second half shrinks like that. With 1, it is always as fast.
+    pub power: f64,
 }
 
 /// The mesh that some solids stand for.

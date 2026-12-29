@@ -134,7 +134,7 @@ pub(crate) fn build(
         }
     }
     reasons.dedup();
-    let shuttles = map.movers.iter().map(|it| Shuttle::new(it, &LAST));
+    let shuttles = map.movers.iter().flat_map(|it| Shuttle::all(it, &LAST));
     things.shuttles = shuttles.collect();
     things
 }

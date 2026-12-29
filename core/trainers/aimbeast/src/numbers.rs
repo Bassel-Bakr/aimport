@@ -997,6 +997,8 @@ pub struct PathWrite {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Play {
+    /// How far behind the eyes the settings of the game let the camera be, and how far above them the point from which that counts (`Settings`).
+    pub camera: [f32; 2],
     /// How far a bot looks up and down that says nothing about it.
     pub usual_height: f64,
     /// How close a body may not be to a spawn point when a bot appears there (`AI_Spawn` `IsAnyBotInRange?`).
@@ -1437,6 +1439,10 @@ pub struct WriteBots {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WriteOverhead {
+    /// The widest field of view that the settings of the game allow (`FOV_Spin` in `Settings`).
+    pub widest: f64,
+    /// How far the corners of two solids may be apart that are the same wall, in centimetres.
+    pub same: f64,
     /// How much the upper side of a wall may lean, as the cosine of the angle, so that its copy gets wider.
     pub upright: f64,
     /// How thin a copy of a wall becomes at most, in centimetres.
@@ -1551,6 +1557,16 @@ pub struct ZoneMovers {
     pub thinnest: f64,
     /// How many seconds a moving block waits at most at an end before it goes back.
     pub often: f64,
+    /// How thick the plate on the floor is that shows how wide something deadly looks, in centimetres.
+    pub plate: f64,
+    /// How high the block above it reaches that ends the run.
+    pub high: f64,
+    /// How far the body of a player who walks is above the floor: the middle of what the engine allows (`MIN_FLOOR_DIST` and `MAX_FLOOR_DIST` of `UCharacterMovementComponent`).
+    pub floats: f64,
+    /// How far something else stays away from such a block.
+    pub gap: f64,
+    /// The radius that a bot has at least that the player has to touch, so that somebody sees it.
+    pub smallest: f64,
 }
 
 /// The numbers of `zone::trapdoors`.

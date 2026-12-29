@@ -199,6 +199,7 @@ pub(crate) fn describe(scenario: &Scenario, film: Film) -> Scene {
         is_fixed: player_track.is_empty() && player.is_some_and(is_fixed),
         player: player_track,
         fields: None,
+        camera: None,
         looks_back: false,
         unplayed: Vec::new(),
         frame: PHYSICS.clock.frame,

@@ -59,6 +59,7 @@ export class Playing {
     { keys: ['W', 'A', 'S', 'D'], what: 'move' },
     { keys: ['Space'], what: 'jump' },
     { keys: ['C'], what: 'crouch' },
+    { keys: ['T'], what: 'camera behind you and back, only in Aimbeast' },
     { keys: ['Shift', 'E', 'Q', 'V'], what: 'abilities one to four, and Shift blinks in Aimbeast' },
     { keys: ['R'], what: 'reload, only in KovaaKs' },
     { keys: ['1', '…', '8'], what: 'take another weapon, only in KovaaKs' },

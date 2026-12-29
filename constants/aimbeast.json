@@ -321,6 +321,7 @@
     "most_pads": 5000
   },
   "play": {
+    "camera": [500.0, 100.0],
     "usual_height": 50.0,
     "gate_room": 10.0,
     "gates_around": 1.4,
@@ -516,6 +517,8 @@
     "never": 100.0
   },
   "write_overhead": {
+    "widest": 160.0,
+    "same": 1.0,
     "upright": 0.999,
     "thinnest": 1.0
   },
@@ -563,7 +566,12 @@
   },
   "zone_movers": {
     "thinnest": 1.0,
-    "often": 0.01
+    "often": 0.01,
+    "plate": 1.0,
+    "high": 20.0,
+    "floats": 2.15,
+    "gap": 1.0,
+    "smallest": 15.0
   },
   "zone_trapdoors": {
     "width": 100.0,

@@ -86,15 +86,52 @@ fn players_who_touch_stay_on_the_ground() {
     let new = lift(&scenario, &mut report).expect("it is above");
     let [old, map] = [&scenario, &new].map(|it| &it.geometry.as_ref().expect("it has one").value);
     assert_eq!(map.player_spawns, old.player_spawns);
-    let [_, _, _, plate, copy] = map.solids.as_slice() else {
+    let [_, _, plate, _, copy] = map.solids.as_slice() else {
         panic!("there is one copy: {}", map.solids.len());
     };
     assert_eq!(plate.surface, Surface::Wall);
     assert!((plate.position.z + plate.size.z / 2.0).abs() < 1e-9);
     assert_eq!(copy.surface, Surface::CharacterClip);
-    assert_eq!(copy.position, old.solids[1].position);
+    assert_eq!(copy.position, map.solids[1].position);
     let wider = 2.0 * (46.0 - AIMBEAST.common_bodies.player_radius);
     assert!((copy.size.x - 20.0 - wider).abs() < 1e-9);
+}
+
+/// The camera of the source is 1000 cm above eyes at 50 cm, and that of the game at most 760 cm above the floor. So a wall of 200 cm gets 760 / 1050 as high, and a field of view of 90 degrees shows as much of the floor with 2 · atan(1050 / 760) = 108.2 degrees.
+#[test]
+fn lower_cameras_see_as_much() {
+    let mut scenario = seen_from_above();
+    let player = &mut scenario.player.as_mut().expect("there is one").value;
+    player.touches = true;
+    scenario.field_of_view.value = Some(Range::new(90.0, 90.0));
+    let new = lift(&scenario, &mut Report::default()).expect("it is above");
+    let map = &new.geometry.as_ref().expect("it has a map").value;
+    let share = 760.0 / 1050.0;
+    assert!((map.solids[1].size.z - 200.0 * share).abs() < 1e-9);
+    let field = new.field_of_view.value.expect("it has one");
+    let expected = 2.0 * (1.0 / share).atan().to_degrees();
+    assert!((field.min - expected).abs() < 1e-6 && field.min == field.max);
+}
+
+/// A visible wall that stops nothing and an invisible one at the same place are one wall. Another visible one, and another invisible one, stay as they are.
+#[test]
+fn twins_are_one_wall() {
+    let size = Point::new(20.0, 500.0, 200.0);
+    let [here, there] = [0.0, 300.0].map(|x| Point::new(x, 0.0, 100.0));
+    let mut solids = vec![
+        solid(here, size, Surface::Scenery),
+        solid(here, size, Surface::CharacterClip),
+        solid(there, size, Surface::Scenery),
+        solid(there, size * 2.0, Surface::CharacterClip),
+    ];
+    show_walls(&mut solids);
+    let left: Vec<_> = solids.iter().map(|it| (it.position, it.surface)).collect();
+    let expected = [
+        (here, Surface::Wall),
+        (there, Surface::Scenery),
+        (there, Surface::CharacterClip),
+    ];
+    assert_eq!(left, expected);
 }
 
 /// A hit ends the run if it does as much damage as nobody may do, or if the bot bites a player with the last life who is seen from above.

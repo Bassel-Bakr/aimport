@@ -69,9 +69,10 @@ const COLOURS: Record<ThingKind, Colour> = {
   glass: [0.6, 0.8, 0.95, 0.25],
   clip: [0.7, 0.5, 0.95, 0.18],
   shots: [0.95, 0.85, 0.4, 0.18],
-  hurt: [0.95, 0.3, 0.25, 0.3],
+  hurt: [0.95, 0.3, 0.25, 0.5],
   move: [0.35, 0.6, 1, 0.3],
   throw: [0.3, 0.9, 0.7, 0.3],
+  pad: [0.3, 0.9, 0.7, 0.18],
 };
 const BOT: Colour = [1, 0.62, 0.2, 1];
 const GLOW: Colour = [1, 0.95, 0.8, 1];
@@ -360,7 +361,7 @@ function link(gl: WebGL2RenderingContext): WebGLProgram {
 function listsOf(things: Thing[], colours = things.map(colourOf)): Record<Layer, number[]> {
   const lists: Record<Layer, number[]> = { solid: [], clear: [], hidden: [] };
   things.forEach((thing, i) => {
-    const isHidden = thing.kind === 'clip' || thing.kind === 'shots';
+    const isHidden = ['clip', 'shots', 'pad'].includes(thing.kind);
     const layer = isHidden ? 'hidden' : COLOURS[thing.kind][3] < 1 ? 'clear' : 'solid';
     addSides(lists[layer], thing.sides, colours[i]);
   });

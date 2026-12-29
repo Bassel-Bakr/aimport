@@ -54,7 +54,7 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Result<Sourced<Bots>,
             let profile = profiles.section(&BOT, &kind.name);
             let profile = BOT.read(profile);
             bot.value.shove = pushes::shove(profiles, &profile, &body);
-            bot.value.bite = pushes::bite(profiles, &profile, &body);
+            [bot.value.bite, bot.value.jaw] = pushes::bite(profiles, &profile, &body);
         }
         if !foes.bots {
             bot.value.pushes.clear();
@@ -132,6 +132,7 @@ fn bot(
         gun: None,
         blast: 0.0,
         bite: 0.0,
+        jaw: 0.0,
         touch: None,
         scores,
     };

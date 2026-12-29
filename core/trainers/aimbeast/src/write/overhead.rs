@@ -7,10 +7,12 @@ mod tests;
 
 use crate::AIMBEAST;
 use crate::common::weapons::first_weapon;
+use crate::zone::movers;
 use contracts::report::{Chapter, Note, Report};
 use contracts::scenario::map::Map;
-use contracts::scenario::profiles::{Bot, Character};
+use contracts::scenario::profiles::{Bot, Character, Range};
 use contracts::scenario::{BotKind, Scenario};
+use geometry::maths::Maths;
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::Point;
 use physics::obstacles::Obstacles;
@@ -58,12 +60,18 @@ pub(crate) fn lift(scenario: &Scenario, report: &mut Report) -> Option<Scenario>
 fn narrow(scenario: &Scenario, above: f64, report: &mut Report) -> Scenario {
     let mut new = scenario.clone();
     if let (Some(player), Some(map)) = (&mut new.player, &mut new.geometry) {
+        show_walls(&mut map.value.solids);
         let character = &player.value.character;
         let wider = character.hitbox.radius - AIMBEAST.common_bodies.player_radius;
         let start = map.value.player_spawns.first().map(|spawn| spawn.position);
         let body = start.map(|start| Body::new(character, start, &map.value));
         if let Some(body) = &body {
             body.lay_plates(&mut map.value.solids);
+            let share = share(body, above);
+            body.lower(&mut map.value.solids, share);
+            let field = &mut new.field_of_view.value;
+            *field =
+                field.map(|range| Range::new(widened(range.min, share), widened(range.max, share)));
             body.part(&mut map.value, &mut new.bots.value.kinds);
         }
         if let Some(body) = body.filter(|_| wider > AIMBEAST.write_overhead.thinnest) {
@@ -138,27 +146,45 @@ impl Body {
 }
 
 impl Body {
-    /// Puts the bots that wait for a touch on the floor, and what ends the run above them, because it would also do that when it touches a bot. The body of the player is high enough for both. A bot is as much thinner than its reach as the player is wide, but never thinner than the player.
+    /// Puts what ends the run on the floor, and the bots that wait for a touch right above it, because it would also end the run when it touches one of them. The body of the player is high enough for both.
     fn part(&self, map: &mut Map, kinds: &mut [BotKind]) {
-        let bodies = &AIMBEAST.common_bodies;
-        for mover in &mut map.movers {
-            for place in &mut mover.ends {
-                place.z = self.feet + bodies.half_player;
-            }
+        for place in map.movers.iter_mut().flat_map(|mover| &mut mover.ends) {
+            place.z = self.feet;
         }
         for kind in kinds {
             let bot = kind.profile.as_mut().map(|bot| &mut bot.value);
             let Some(bot) = bot.filter(|bot| bot.touch.is_some()) else {
                 continue;
             };
-            let hitbox = &mut bot.character.hitbox;
-            hitbox.radius = (hitbox.radius - bodies.player_radius).max(bodies.player_radius);
+            let character = &mut bot.character;
+            character.movement.gravity = 0.0;
+            let hitbox = &mut character.hitbox;
+            hitbox.radius = hitbox.radius.max(AIMBEAST.zone_movers.smallest);
             hitbox.height = 2.0 * hitbox.radius;
             let groups = map.spawn_groups.iter_mut();
             for group in groups.filter(|group| group.bots.contains(&kind.name)) {
                 for area in &mut group.areas {
-                    area.position.z = self.feet + hitbox.radius;
+                    area.position.z = self.feet + movers::above(hitbox.radius);
                 }
+            }
+        }
+    }
+
+    /// Lowers everything that stands on the floor by a factor.
+    fn lower(&self, solids: &mut [Solid], factor: f64) {
+        for solid in solids {
+            let [.., up] = solid.rotation.axes();
+            let half = solid.size.z / 2.0;
+            let [low, high] = [solid.position.z - half, solid.position.z + half];
+            let is_upright =
+                solid.shape == Shape::Box && up.z.abs() > AIMBEAST.write_overhead.upright;
+            if is_upright && high > self.feet {
+                let ends = [low, high].map(|end| {
+                    let above = end - self.feet;
+                    self.feet + above * if above > 0.0 { factor } else { 1.0 }
+                });
+                solid.position.z = f64::midpoint(ends[0], ends[1]);
+                solid.size.z = ends[1] - ends[0];
             }
         }
     }
@@ -201,8 +227,48 @@ fn raised(solid: &Solid, rise: f64, wider: f64) -> Solid {
     copy
 }
 
+/// Returns how high the camera of the game can be above the floor, as a part of how high it is in the source, but at most 1.
+fn share(body: &Body, above: f64) -> f64 {
+    let bodies = &AIMBEAST.common_bodies;
+    let [back, up] = AIMBEAST.play.camera.map(f64::from);
+    let highest = bodies.half_player + bodies.eye_height + back + up;
+    (highest / (body.eyes + above - body.feet)).min(1.0)
+}
+
+/// Returns the field of view that shows as much of the floor from a camera that is lower by a factor, in degrees, as far as the settings of the game go.
+fn widened(field: f64, share: f64) -> f64 {
+    let half = (field / 2.0).to_radians();
+    let (sin, cos) = half.sine_cosine();
+    let new = 2.0 * sin.arctangent_over(cos * share).to_degrees();
+    new.min(AIMBEAST.write_overhead.widest)
+}
+
+/// Makes one wall out of each that everybody sees but that stops nothing, and another one at the same place that nobody sees but that stops the player. Nobody shoots here, so it does not matter that the new one stops shots.
+fn show_walls(solids: &mut Vec<Solid>) {
+    let near = AIMBEAST.write_overhead.same;
+    let is_twin = |one: &Solid, other: &Solid| {
+        let [one, other] = [one, other].map(|solid| solid.bodies().concat());
+        let mut pairs = one.iter().zip(&other);
+        one.len() == other.len() && pairs.all(|(one, other)| (*one - *other).length() <= near)
+    };
+    let is_unseen = |solid: &Solid| solid.surface == Surface::CharacterClip;
+    let mut unseen: Vec<_> = solids.extract_if(.., |solid| is_unseen(solid)).collect();
+    for solid in solids
+        .iter_mut()
+        .filter(|solid| solid.surface == Surface::Scenery)
+    {
+        let count = unseen.len();
+        unseen.retain(|other| !is_twin(solid, other));
+        if unseen.len() < count {
+            solid.surface = Surface::Wall;
+        }
+    }
+    solids.append(&mut unseen);
+}
+
 /// Tells somebody who plays the new scenario what to do.
 fn touching(above: f64) -> Note {
+    let [back, up] = AIMBEAST.play.camera;
     Note {
         key: "by-touch",
         chapter: Chapter::Player,
@@ -214,7 +280,7 @@ fn touching(above: f64) -> Note {
         after: vec![
             "Deadly bots are red blocks that go back and forth, because only blocks can tell in Aimbeast that it was the player who touched them.".to_owned(),
             "All other bots give their points at a touch and are gone.".to_owned(),
-            format!("Only the person who plays can choose the camera. To see the map from above, set the camera behind the player in the settings of the game to {above:.0} cm, switch to it, and move the mouse all the way down once."),
+format!("Only the person who plays can choose the camera. To see the map from above, set the first number of Camera Offset to {back:.0} and the last one of Camera Pivot Offset to {up:.0} in the settings of the game, which is as far as it goes. In the run, press the key for the third person, which is C at first, and move the mouse all the way down."),
         ],
         differences: vec!["The mouse turns the view.".to_owned(), "The deadly blocks are cubes.".to_owned()],
         changes: vec!["The blocks are the containers of the map.".to_owned()],

@@ -15,7 +15,8 @@ export interface Line {
 }
 
 /** What a wall, a piece of scenery or a zone is. */
-export type ThingKind = 'wall' | 'scenery' | 'glass' | 'clip' | 'shots' | 'hurt' | 'move' | 'throw';
+export type ThingKind =
+  'wall' | 'scenery' | 'glass' | 'clip' | 'shots' | 'hurt' | 'move' | 'throw' | 'pad';
 
 /** Something in the map. */
 export interface Thing {
@@ -162,6 +163,8 @@ export interface Scene {
   is_fixed: boolean;
   /** The narrowest and the widest field of view that the scenario allows, if it limits that. */
   fields: [number, number] | null;
+  /** How far behind the eyes the camera can be, and how far above them the point is from which that counts, if the player may move it there. */
+  camera: [number, number] | null;
   /** Whether shots meet the bots where the picture showed them, even between two moments. Otherwise, only the last moment counts. */
   looks_back: boolean;
   /** What the scenario has and nobody plays yet. */

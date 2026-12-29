@@ -72,6 +72,8 @@ pub struct Scene {
     pub is_fixed: bool,
     /// The narrowest and the widest view that the scenario allows, as degrees from left to right on a 16:9 screen, if it limits that.
     pub fields: Option<[f32; 2]>,
+    /// How far behind the eyes the camera of the game can be, and how far above them the point is from which that counts, if somebody who plays may move it there.
+    pub camera: Option<[f32; 2]>,
     /// Whether shots of somebody who plays meet the bots where the picture showed them, even between two moments. Otherwise, only the
     /// last moment counts.
     pub looks_back: bool,
@@ -165,7 +167,7 @@ pub struct Press {
 /// Something in the map.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Thing {
-    /// What it does: `wall`, `glass`, `clip`, `shots`, `scenery`, `hurt`, `move` or `throw`.
+    /// What it does: `wall`, `glass`, `clip`, `shots`, `scenery`, `hurt`, `move`, `throw`, or `pad` for something that throws and that nobody sees.
     pub kind: &'static str,
     /// Its flat sides, each with its corners in their order.
     pub sides: Vec<Vec<[f32; 3]>>,

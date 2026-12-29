@@ -458,6 +458,7 @@ pub mod samples {
             blocks: false,
             blast: 0.0,
             bite: 0.0,
+            jaw: 0.0,
             touch: None,
             scores: true,
         }

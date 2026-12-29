@@ -40,10 +40,13 @@ pub(crate) fn read<'a>(
     Ok((scenario, report, Cow::Owned(larger)))
 }
 
-/// Returns how much larger everything has to be for a player with another body, if that has no room where the player begins, and if the player can walk. If the player only touches bots, something as wide as the new body has to touch it where a bot of the source does.
+/// Returns how much larger everything has to be for a player with another body, if that has no room where the player begins, and if the player can walk. If the player only touches bots, both bodies have to be equally wide, and something has to be able to touch the new one where a bot of the source does.
 fn factor(scenario: &Scenario, body: Figure) -> Option<f64> {
     if let Some(contact) = touches::contact(scenario) {
-        return Some(2.0 * body.radius / contact);
+        let player = scenario.player.as_ref()?;
+        let own = player.value.character.hitbox.radius;
+        let least = body.radius + CONVERT.touches.thinnest;
+        return Some((body.radius / own).max(least / contact));
     }
     let character = &scenario.player.as_ref()?.value.character;
     let map = &scenario.geometry.as_ref()?.value;

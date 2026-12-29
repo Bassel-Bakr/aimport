@@ -60,7 +60,7 @@ fn track(scene: &Scene) -> Vec<Point> {
 }
 
 /// Finds the straight parts of a way with so many places in a second, and returns where each one meets the next. Speeds that differ by less than a limit are the same. Parts that are too short to tell their speed count to the bend.
-pub(crate) fn bends(track: &[Point], rate: f64, same: f64) -> Vec<Bend> {
+fn bends(track: &[Point], rate: f64, same: f64) -> Vec<Bend> {
     let numbers = &CONVERT.courses;
     let speeds: Vec<_> = track
         .windows(2)
@@ -97,11 +97,6 @@ pub(crate) fn bends(track: &[Point], rate: f64, same: f64) -> Vec<Bend> {
         }
     }
     found
-}
-
-/// Returns how long the way from a bend to a place takes.
-pub(crate) fn straight(from: &Bend, to: Point) -> f64 {
-    (to - from.place).length() / from.speed.length()
 }
 
 /// Returns where two straight ways are nearest to each other, each by a place and a speed. If they are parallel, that is where the second one begins.

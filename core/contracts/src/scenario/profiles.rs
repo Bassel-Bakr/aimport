@@ -793,6 +793,8 @@ pub struct Bot {
     pub blast: f64,
     /// Damage that the player takes from a touch of the bot.
     pub bite: f64,
+    /// The radius of the ball right in front of the bot, where it looks, in which it bites.
+    pub jaw: f64,
     /// What happens when the player touches the bot, if the player does not have to shoot at it.
     pub touch: Option<Touch>,
     /// Whether the bot gives points.

@@ -261,6 +261,8 @@ pub(crate) struct Turning {
     pub wait: f64,
     /// Seconds for each way.
     pub time: f64,
+    /// The power of the time with which a way begins and ends.
+    pub power: f64,
 }
 
 /// Returns the fields of a container that is an invisible block and is gone after so many kills. All that other events need has the values of the editor.
@@ -291,6 +293,15 @@ pub(crate) fn container(block: &Block, turning: &Turning) -> Vec<Tag> {
         (10, list(FIELDS[10], "Vector", of(|it| vector(it.scale)))),
         (11, words("LOOP")),
         (13, TagValue::Float(turning.time as f32)),
+        (
+            19,
+            ease(if turning.power > 1.0 {
+                "EaseInOut"
+            } else {
+                "Linear"
+            }),
+        ),
+        (20, TagValue::Float(turning.power as f32)),
         (22, TagValue::Float(turning.wait as f32)),
     ];
     for (index, value) in changes {
@@ -331,7 +342,7 @@ fn plain(block: &Block) -> Vec<Tag> {
         TagValue::Float(1.0),
         TagValue::Int(1),
         TagValue::Int(30),
-        ease(),
+        ease("Linear"),
         TagValue::Float(2.0),
         TagValue::Int(2),
         TagValue::Float(0.0),
@@ -355,8 +366,8 @@ fn list(name: &'static str, kind: &'static str, values: Vec<TagValue>) -> TagVal
     })
 }
 
-/// Returns the curve of a movement that is always as fast (`EEasingFunc`).
-fn ease() -> TagValue {
+/// Returns the curve of a movement by its name (`EEasingFunc`).
+fn ease(curve: &str) -> TagValue {
     let name = |text: &str| {
         let length = (text.len() as u32 + 1).to_le_bytes();
         length.into_iter().chain(text.bytes()).chain([0]).collect()
@@ -364,6 +375,6 @@ fn ease() -> TagValue {
     TagValue::Opaque {
         type_name: "ByteProperty".into(),
         type_header: name("EEasingFunc"),
-        body: name("EEasingFunc::Linear"),
+        body: name(&format!("EEasingFunc::{curve}")),
     }
 }

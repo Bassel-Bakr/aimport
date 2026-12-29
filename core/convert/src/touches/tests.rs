@@ -1,73 +1,74 @@
 //! Tests for players who touch bots (docs/porting-followup.md, C-118).
 
 use super::*;
+use geometry::maths::Maths;
 
-/// Builds the bends of something that begins at a place and then goes back and forth between two others with 1000 cm/s.
-fn ways(begin: f64, ends: [f64; 2]) -> Vec<Bend> {
-    let turns = ends.into_iter().cycle().take(6);
-    let places: Vec<_> = [begin].into_iter().chain(turns).collect();
-    let bends = places.windows(2).map(|pair| Bend {
-        place: Point::new(pair[0], 0.0, 50.0),
-        speed: Point::new(1000.0 * (pair[1] - pair[0]).signum(), 0.0, 0.0),
-    });
-    bends.collect()
+/// How many places are written down in a second.
+const RATE: f64 = 60.0;
+
+/// Returns the places of something that goes back and forth between 0 and 1000 cm for 30 s. It takes some seconds for each way, and a curve says which part of a way is behind it after a part of the time. It has gone a part of a way already at the begin.
+fn places(time: f64, gone: f64, curve: impl Fn(f64) -> f64) -> Vec<Point> {
+    let at = |moment: i32| {
+        let ways = (f64::from(moment) / RATE / time + gone) % 2.0;
+        let part = curve(ways % 1.0);
+        let part = if ways < 1.0 { part } else { 1.0 - part };
+        Point::new(1000.0 * part, 0.0, 50.0)
+    };
+    (0..1800).map(at).collect()
 }
 
-/// Something that begins between its ends, 300 cm before the first one, waits there for the 0.3 s that it needs in the source, and then takes 2 s for each way of 2000 cm.
+/// Something even that takes 2 s for a way and has 0.6 s left of the first one turns after that time at the far end.
 #[test]
-fn movers_turn_when_the_source_does() {
-    let mover = mover(&ways(700.0, [1000.0, -1000.0]), 0.0, 52.0).expect("it goes back and forth");
+fn movers_have_the_rhythm_of_the_source() {
+    let mover = mover(&places(2.0, 0.7, |part| part), 0.0, RATE).expect("it goes back and forth");
     let [first, second] = mover.ends;
-    assert_eq!([first.x, second.x], [1000.0, -1000.0]);
-    assert!((mover.wait - 0.3).abs() < 1e-9 && (mover.time - 2.0).abs() < 1e-9);
-    assert_eq!(mover.reach, 52.0);
+    assert!(
+        (first.x - 1000.0).abs() < 10.0 && second.x.abs() < 10.0,
+        "{mover:?}"
+    );
+    assert!(
+        (mover.time - 2.0).abs() < 1e-3 && (mover.wait - 0.6).abs() < 0.02,
+        "{mover:?}"
+    );
+    assert!((mover.power - 1.0).abs() < 0.051, "{mover:?}");
 }
 
-/// What turns at a third place does not go back and forth, and neither does what turns only once.
+/// Something that begins and ends each way with the square of the time gets that power back.
+#[test]
+fn movers_begin_and_end_as_slowly() {
+    let curve = |part: f64| {
+        let half = (2.0 * part.min(1.0 - part)).power(2.0) / 2.0;
+        if part < 0.5 { half } else { 1.0 - half }
+    };
+    let mover = mover(&places(1.5, 0.2, curve), 0.0, RATE).expect("it goes back and forth");
+    assert!((mover.power - 2.0).abs() < 0.051, "{mover:?}");
+}
+
+/// What turns in the middle of its way does not go back and forth, and neither does what leaves its line.
 #[test]
 fn other_ways_are_no_movers() {
-    let mut bends = ways(700.0, [1000.0, -1000.0]);
-    bends[4].place.y = 500.0;
-    assert!(mover(&bends, 0.0, 52.0).is_none());
-    assert!(mover(&bends[..2], 0.0, 52.0).is_none());
+    let way = places(2.0, 0.0, |part| part);
+    let mut turning = way.clone();
+    let half: Vec<_> = way[..60].iter().rev().copied().collect();
+    turning.splice(60..60, half);
+    assert!(mover(&turning, 0.0, RATE).is_none());
+    let mut aside = way;
+    aside[200].y = 300.0;
+    assert!(mover(&aside, 0.0, RATE).is_none());
 }
 
-/// A block that would wait 100 cm beside a player who starts at 0 and runs 500 cm/s waits at its other end, one way of 2 s longer. If it leaves before the player can get there, it stays.
+/// A short wait stays. Who would stand still for longer begins at the other end at once.
 #[test]
-fn movers_do_not_wait_in_the_way() {
+fn everything_moves_from_the_begin() {
     let waiting = |wait: f64| Mover {
         ends: [Point::new(100.0, 0.0, 0.0), Point::new(2100.0, 0.0, 0.0)],
         wait,
         time: 2.0,
         reach: 52.0,
+        look: 26.0,
+        power: 1.0,
     };
-    let moved = aside(waiting(0.5), Point::default(), 500.0);
-    assert_eq!((moved.ends[0].x, moved.wait), (2100.0, 2.5));
-    let left = aside(waiting(0.05), Point::default(), 500.0);
-    assert_eq!(left, waiting(0.05));
-}
-
-/// A bot that begins in the middle, needs 1 s for each way and 0.2 s for each turn, has a rhythm of 1.2 s, and is in the middle of its first turn after 0.6 s.
-#[test]
-fn turns_take_time() {
-    let at = |time: f64| {
-        let part = (time + 0.6) % 2.4;
-        let way = |part: f64| ((part - 0.1) / 1.0).clamp(0.0, 1.0);
-        let place = if part < 1.2 {
-            way(part)
-        } else {
-            1.0 - way(part - 1.2)
-        };
-        Point::new(1000.0 * place, 0.0, 0.0)
-    };
-    let places: Vec<_> = (0..1200).map(|index| at(f64::from(index) / 60.0)).collect();
-    let mover = Mover {
-        ends: [Point::new(1000.0, 0.0, 0.0), Point::default()],
-        wait: 0.5,
-        time: 1.0,
-        reach: 52.0,
-    };
-    let timed = timed(mover, &places, 0.0, 60.0);
-    assert!((timed.time - 1.2).abs() < 1e-6, "{timed:?}");
-    assert!((timed.wait - 0.6).abs() < 1e-2, "{timed:?}");
+    assert_eq!(begun(waiting(0.1)), waiting(0.1));
+    let begun = begun(waiting(1.4));
+    assert_eq!((begun.ends[0].x, begun.wait), (2100.0, 0.0));
 }

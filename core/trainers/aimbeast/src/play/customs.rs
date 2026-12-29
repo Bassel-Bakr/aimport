@@ -33,6 +33,7 @@ pub(crate) fn customs(scenario: &SaveObject, settings: &Settings) -> Customs {
     let number = |key: &str| settings.number(key).unwrap_or_default();
     let on_death = settings.text("OnPlayerDeath");
     Customs {
+        camera: (!settings.flag("DisableThirdPerson?")).then_some(AIMBEAST.play.camera),
         bots: Vec::new(),
         spawning: spawning(scenario, settings),
         end: End {
