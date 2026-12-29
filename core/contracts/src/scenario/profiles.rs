@@ -176,9 +176,8 @@ pub struct Movement {
     pub bounces: bool,
     /// How it makes up for that in a game whose walls only stop it, if somebody has worked it out.
     pub rebound: Option<Rebound>,
-    /// Where it turns if it goes on pushing from one end to the other, although it has no times of its own ahead and back, in a game whose bots only push half of the time outside of their distance
-    /// otherwise. Both ends are shares of its distance, from the nearest place to the farthest. Somebody has to play it to know that this is closer.
-    pub pushes_on: Option<[f64; 2]>,
+    /// What brings it closer to its source in a game with other rules, as far as somebody has found that by playing both.
+    pub tuning: Tuning,
     /// How it flies, if it does.
     pub flight: Option<Flight>,
     /// Its jetpack, if it has one.
@@ -384,6 +383,32 @@ impl Movement {
     /// Tells whether nothing pulls the character down.
     pub fn floats(&self) -> bool {
         self.flight.is_some() || self.gravity == 0.0
+    }
+}
+
+/// What brings a bot closer to its source in a game that moves it by other rules. No setting tells that, so somebody has to play both.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Tuning {
+    /// Where it turns while it goes from one end of its distance to the other, as shares of that from the nearest place to the farthest. A bot without friction and without times of its own ahead and back
+    /// pushes on all the time then.
+    pub ends: Option<[f64; 2]>,
+    /// How many times as strong it jumps, if its own game brakes it in all directions together.
+    pub jump: f64,
+    /// How many times as much it is pulled down then.
+    pub pull: f64,
+    /// Which share of its speed a fall loses in a second then, if anything brakes it.
+    pub brake: Option<f64>,
+}
+
+impl Default for Tuning {
+    /// Changes nothing.
+    fn default() -> Self {
+        Self {
+            ends: None,
+            jump: 1.0,
+            pull: 1.0,
+            brake: None,
+        }
     }
 }
 

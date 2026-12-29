@@ -8,7 +8,8 @@ use crate::common::engine::pull;
 use crate::common::times::hidden;
 use crate::movement::{penalty, rules};
 use contracts::scenario::profiles::{
-    AirJumps, CrouchKey, Directions, Drag, Flight, Fuel, Jetpack, JumpKey, Movement, Range, Whole,
+    AirJumps, CrouchKey, Directions, Drag, Flight, Fuel, Jetpack, JumpKey, Movement, Range, Tuning,
+    Whole,
 };
 use support::settings::Settings;
 
@@ -56,7 +57,7 @@ pub(crate) fn read(profile: &Settings) -> Movement {
         steepest_slope: KOVAAKS.movement_slopes.steepest_slope,
         bounces: profile.flag("BounceOffWalls"),
         rebound: None,
-        pushes_on: None,
+        tuning: Tuning::default(),
         flight,
         jetpack: profile.flag("HasJetpack").then(|| Jetpack {
             acceleration: number("JetpackThrust"),

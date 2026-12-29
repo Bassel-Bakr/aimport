@@ -6,7 +6,7 @@ use crate::common::bodies::HUMAN_HEAD;
 use crate::common::engine::pull;
 use crate::file::files::Profile;
 use contracts::scenario::profiles::{
-    Character, CrouchKey, Directions, Head, Hitbox, Movement, Range, Rules, Shape,
+    Character, CrouchKey, Directions, Head, Hitbox, Movement, Range, Rules, Shape, Tuning,
 };
 use simulation::zones::gait::Build;
 
@@ -53,7 +53,7 @@ pub(crate) fn character(name: &str, profile: &Profile) -> Character {
                 .min(AIMBEAST.common_bodies.steepest),
             bounces: false,
             rebound: None,
-            pushes_on: None,
+            tuning: Tuning::default(),
             flight: None,
             jetpack: None,
             rules: Rules::default(),
@@ -331,7 +331,7 @@ pub(crate) fn physics(
             .min(AIMBEAST.common_bodies.steepest),
         bounces: false,
         rebound: None,
-        pushes_on: None,
+        tuning: Tuning::default(),
         flight: None,
         jetpack: None,
         rules: Rules::default(),

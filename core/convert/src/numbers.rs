@@ -12,20 +12,32 @@ pub static CONVERT: Numbers<Convert> = Numbers::new("convert");
 pub struct Convert {
     /// Those of `rebounds`.
     pub rebounds: Rebounds,
-    /// Those of `slides`.
-    pub slides: Slides,
+    /// Those of `tuning`.
+    pub tuning: Tuned,
 }
 
-/// The numbers of `slides`.
+/// The numbers of `tuning`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Slides {
+pub struct Tuned {
     /// For how many seconds each run is played.
     pub time: f64,
     /// How many ways of bots all runs of a scenario show together. If several bots are there at the same time, fewer runs show as many, but there are at least two.
     pub ways: u64,
-    /// The shares of its distance at which a new bot may turn.
-    pub ends: Vec<f64>,
+    /// How many frames the games have in each picture of 1/60 s in more runs, besides those with as many as usual. A setting has to be good with each of them.
+    pub frames: Vec<u32>,
+    /// Number of settings that are played as often as the source, after all have been played once.
+    pub finalists: usize,
+    /// The shares of its distance at which a bot with times of its own ahead and back may turn, first those of the near end.
+    pub ends: [Vec<f64>; 2],
+    /// The same for a bot that only pushes itself back.
+    pub pushed_ends: [Vec<f64>; 2],
+    /// How many times as strong a braked bot may jump.
+    pub jumps: Vec<f64>,
+    /// How many times as much it may be pulled down.
+    pub pulls: Vec<f64>,
+    /// Which shares of its speed its falls may lose in a second.
+    pub brakes: Vec<f64>,
 }
 
 /// The numbers of `rebounds`.

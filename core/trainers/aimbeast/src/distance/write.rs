@@ -19,9 +19,6 @@ use std::sync::Arc;
 /// Reason for a bot that only leaves its distance for a moment.
 const PUSHED: &str = "Aimbeast moves it back to its distance in short pushes, which takes longer";
 
-/// Reason for a bot without friction that pushes on.
-const PUSHES_ON: &str = "it also pushes ahead or back on its way through its distance, because Aimbeast would only push it half of the time outside otherwise";
-
 /// Reason for a bot that turns around at other places.
 const CROSSES: &str = "once it has left its distance, Aimbeast moves it from one end of its distance to the other, whatever its times are";
 
@@ -63,14 +60,15 @@ impl NewDistance {
             rests: None,
             delay: 0.0,
         };
-        let reason = if movement.pushes_on.is_some() {
-            PUSHES_ON
+        let ends = movement.tuning.ends.filter(|_| pattern.forward.is_some());
+        let reason = if ends.is_some() {
+            ADAPTED
         } else if pattern.forward.is_some() {
             CROSSES
         } else {
             PUSHED
         };
-        let keeper = Keeper::new(pattern, movement).filter(|_| movement.pushes_on.is_none());
+        let keeper = Keeper::new(pattern, movement).filter(|_| ends.is_none());
         let target = keeper.zip(Plan::new(effort)).map(|(keeper, plan)| Target {
             keeper,
             start,
@@ -144,7 +142,7 @@ impl NewDistance {
 }
 
 /// Returns the part of a distance that a bot reaches by its own times from the end where it starts, or
-/// all of it if it starts inside or has no such times. One that pushes on turns where somebody has found that it should. With its new speed, it must not cross that part before it decides
+/// all of it if it starts inside or has no such times. If somebody has found where it should turn, that counts. With its new speed, it must not cross that part before it decides
 /// again (docs/porting-open-questions.md, question 6).
 fn reached(
     pattern: &Pattern,
@@ -153,7 +151,7 @@ fn reached(
     new_speed: f64,
     start: Option<Range>,
 ) -> Range {
-    if let Some(shares) = movement.pushes_on {
+    if let Some(shares) = movement.tuning.ends.filter(|_| pattern.forward.is_some()) {
         let [near, far] = shares.map(|share| distance.min + share * (distance.max - distance.min));
         return Range::new(near, far);
     }

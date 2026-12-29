@@ -221,11 +221,12 @@ pub(crate) fn physics_records(movement: &Movement, steering: Steering) -> Vec<Na
             Value::Bool(!movement.keeps_direction),
         ),
     ];
-    if let Some(speed) = movement.fall_speed {
+    let limit = movement.fall_speed.map(|speed| [speed, 0.0]);
+    if let Some([speed, brake]) = movement.tuning.brake.map(|brake| [0.0, brake]).or(limit) {
         records.extend([
             ("LimitTerminalVelocity?", Value::Bool(true)),
             ("TerminalVelocity", number(speed)),
-            ("TerminalVelocityDrag", number(0.0)),
+            ("TerminalVelocityDrag", number(brake)),
         ]);
     }
     records

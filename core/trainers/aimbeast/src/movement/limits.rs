@@ -5,13 +5,16 @@
 mod tests;
 
 use contracts::scenario::Scenario;
-use contracts::scenario::profiles::{Bot, Drag, Flight, Movement};
+use contracts::scenario::profiles::{Bot, Drag, Flight, Movement, Tuning};
 use geometry::maths::Maths;
 use physics::drag::{jump_speed, reached, top_speed};
 
 /// What the report says about a bot that is too fast in several directions together.
 pub(crate) const TOGETHER: &str = "it is braked when it is too fast in all directions together, and here it keeps its speed to the \
                                    sides while it jumps or falls fast";
+
+/// What it says besides that if somebody has found jumps that make up for it.
+const TUNED: &str = "so how strong it jumps and how fast it falls is chosen to get it about as high as in the source, which changes its highest speed and how often it jumps";
 
 /// Returns a scenario without anything that brakes characters, or nothing if there is none.
 pub(crate) fn settle(scenario: &Scenario) -> Option<Scenario> {
@@ -33,14 +36,32 @@ pub(crate) fn settle(scenario: &Scenario) -> Option<Scenario> {
     }
     let kinds = scenario.bots.value.kinds.iter_mut();
     for bot in kinds.filter_map(|kind| kind.profile.as_mut()) {
-        if exceeds(&bot.value) {
-            bot.caveats.push(TOGETHER);
-        }
+        let exceeds = exceeds(&bot.value);
         let climbs = climbs(&bot.value);
         let movement = &mut bot.value.character.movement;
         *movement = settled(movement, climbs);
+        let is_tuned = exceeds && tune(movement);
+        bot.caveats.extend(exceeds.then_some(TOGETHER));
+        bot.caveats.extend(is_tuned.then_some(TUNED));
     }
     Some(scenario)
+}
+
+/// Gives a bot the jumps that somebody has found for it, and tells whether there are any.
+fn tune(movement: &mut Movement) -> bool {
+    let Tuning { jump, pull, .. } = movement.tuning;
+    for speed in [&mut movement.jump_speed.min, &mut movement.jump_speed.max] {
+        *speed *= jump;
+    }
+    if let Some(jumps) = &mut movement.air_jumps {
+        jumps.speed *= jump;
+    }
+    movement.gravity *= pull;
+    let none = Tuning {
+        ends: movement.tuning.ends,
+        ..Tuning::default()
+    };
+    movement.tuning != none
 }
 
 /// Tells whether a bot moves level with one of its patterns.

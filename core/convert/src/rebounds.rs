@@ -326,11 +326,16 @@ fn bounces(kind: &BotKind) -> bool {
 impl Played<'_> {
     /// Plays it for some seconds with a player who does nothing.
     pub fn scene(&self, seed: u64, time: f64) -> Option<Scene> {
+        self.scene_with(seed, time, None)
+    }
+
+    /// Does the same with so many frames in each picture, or as many as usual.
+    pub fn scene_with(&self, seed: u64, time: f64, frames: Option<u32>) -> Option<Scene> {
         let wish = Wish {
             time,
             life: None,
             seed,
-            frames: None,
+            frames,
         };
         finish(
             self.game

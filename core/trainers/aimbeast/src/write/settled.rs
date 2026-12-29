@@ -8,7 +8,7 @@ use crate::jump::{air, fuel};
 use crate::movement::{limits, penalty, rules};
 use contracts::scenario::Scenario;
 use contracts::scenario::map::Map;
-use contracts::scenario::profiles::{Bot, CrouchKey, Movement, Rules};
+use contracts::scenario::profiles::{Bot, CrouchKey, Movement, Rules, Tuning};
 use physics::obstacles::Obstacles;
 
 /// Returns a scenario whose characters move by rules that this game has, or nothing if they already do.
@@ -22,7 +22,7 @@ fn is_foreign(movement: &Movement) -> bool {
     movement.rules != Rules::default()
         || movement.stumble.is_some()
         || movement.pace > 0.0
-        || movement.pushes_on.is_some()
+        || movement.tuning != Tuning::default()
         || movement.crouch != CrouchKey::default()
         || movement.flight.is_some_and(|flight| flight.whole.is_some())
         || movement
@@ -85,7 +85,7 @@ fn settled(
     losses.extend(fuel::settle(bot, run, heights));
     losses.extend(air::settle(bot));
     losses.extend(penalty::settle(bot));
-    sliding::settle(bot);
+    losses.extend(sliding::settle(bot));
     bot.character.movement.pace = 0.0;
     losses
 }

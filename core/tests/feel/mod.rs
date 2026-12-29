@@ -129,6 +129,8 @@ const SPEED: Kind = Kind {
         "jetpack",
         "mean of its speeds",
         "speed and the times of its jumps",
+        "changes its highest speed",
+        "a fixed share in each direction",
         "leap",
     ],
 };
@@ -146,6 +148,7 @@ const JUMPS: Kind = Kind {
     words: &[
         "at most 10",
         "jumps at the start are left out",
+        "how often it jumps",
         "pushes up are random in another way",
     ],
 };

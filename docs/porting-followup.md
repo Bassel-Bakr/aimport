@@ -2380,12 +2380,26 @@ that goes ahead and rests by turns only pushes half of the time, so it needs lon
 end again and again, and half of the push makes that much slower: the bot of VT Snake Track Advanced S5 went ahead and back with 376 cm/s instead of 726 on average. With `ForcedFB?` on, weights ahead and back
 and the time of 0.05 s, it pushes all the time outside. But then it also pushes on inside, up to the other end, where the one of KovaaKs only slides: the rule remembers the end that the bot has left (`take_any_end` in `walk.json`), and nothing
 in it pushes all the time outside and never inside. What is left are the places of the two ends, at which the push turns around. Closer together, they leave less of a way on which it pushes on inside.
-Which ends are best, and whether the bot should push on at all, depends on how fast it swings and how wide its distance is, and no setting tells that. So the converter plays the source and new bots that
-rest, and then ones with each pair of ends at 0, 1/2 and all of the distance (`core/convert/src/slides.rs`). Each is played four times for 40 s, or as often as needed to see as many ways of bots, but at least twice. It compares how far from
-the player they are, as a share of that, which tells how large they look, and how fast they go ahead, back and to the sides. A bot only pushes on if that is closer by more than chance makes. The new scenarios are written without searches for anything
-else, because they are only compared with each other. Nothing is chosen for a bot that never leaves its distance in the source, nor in the version for the browser, where that would take 10 s and more. Of the 71 installed scenarios with such bots, 39 are
+Which ends are best, and whether the bot should push on at all, depends on how fast it swings and how wide its distance is, and no setting tells that. So the converter searches for them by playing
+("Settings that are found by playing" below), with ends at 0, 1/2 and all of the distance. Of the 71 installed scenarios with such bots, 39 are
 at least 2 points better with all of the distance and 14 worse, so it takes a choice. With it, they are 80.2% like the source on average instead of 74.5%, and the 19 of VT Snake Track 90.9%
 instead of 76.1%. Longer or more runs choose no better. Of 93 scenarios with flying bots, 8 were better and 61 worse, and of 71 with friction, 7 and 47. So nothing is played for these. Limit: a new bot pushes on inside.
+
+**Settings that are found by playing [chosen by playing, 2026-12-29]** (`core/convert/src/tuning.rs`). Where Aimbeast has no rule like the one of KovaaKs, the converter plays the source and new scenarios by all rules of both games, and takes the settings with which
+each kind of bot moves most like in its source:
+
+1. Where it turns while it keeps a distance. A bot with times of its own ahead and back is tried with a near end at 0, 1/4, 1/2 and 3/4 of its distance and a far one at 3/4, 1, 5/4 and 3/2. The search above only knows simpler rules, and chose 2458 to 2750 cm for "Smoothbot Click CRIT",
+   which has 800 to 3500 cm in KovaaKs. Played, it was 701 cm from its mean distance on average instead of 1,469 cm.
+2. How strong it jumps and how much it is pulled down, if KovaaKs brakes it in all directions together (C-103).
+3. Which share of its speed its falls lose in a second then.
+
+Each is played for 40 s, and the source four times, or as often as needed to see as many ways of bots, but at least twice. All settings of a step are played once, and only the best four as often as the source. The comparison adds up how far the distances and heights are off, as a share of the mean distance, which tells how large the bots look and where they are in the view, and the speeds ahead
+and back, to the sides and up and down, as a share of the mean speed. A setting is only taken if it is closer by more than chance makes, which is half of the difference between two halves of the same runs. All but the first new scenario are written without searches for anything else, because they are only
+compared with each other. Nothing is tried for bots that already are as close as chance lets anything be, for ends if a bot never leaves its distance, or in the browser, where that would take 10 s and more.
+
+All of this is played with 240 frames per second. Players have other rates, and both games move bots a little differently with each. So the best setting is played with 60 and 480 frames per second too (`frames` in `constants/convert.json`), next to the scenario without it. It is only taken if it is closer on average over all three rates by more than chance makes, and
+farther at none of them by more than that. Otherwise the next best one gets its turn. Played in 99 scenarios, bots moved like in the source to 80.9 % instead of 77.4 % with 60 frames per second, 85.7 % instead of 82.7 % with 240, and 85.2 % instead of 83.3 % with 960, a rate at which nothing was searched. Converting takes 6.3 s on average for
+such a scenario with four at once, and 19.2 s at most.
 
 Until 0.1.0-beta.2, they got the short part of it that they reach in 0.1 s, as if they
 swept, and stayed at its far end: "Air Voltaic Bot 7 Only" was 2096 to 2701 cm away instead of 894 to 2587 cm. Now it is
@@ -6159,7 +6173,9 @@ per second, that turns the character around, which nobody can want and AimPort d
 
 **Conversion.** Nothing brakes a bot of Aimbeast to the sides. So it gets the speeds that the drag leaves it there and in flights, both together if it uses both, and slower
 jumps that get as high. Its falls are limited to `TerminalVelocity`, or to its gravity divided by `DragCoefficient` if that is more. The report says if
-the bot is also slower to the sides in KovaaKs while it jumps or falls fast. To KovaaKs, a limit of falls becomes a `TerminalVelocity` that leaves the bot its level speed and its
+the bot is also slower to the sides in KovaaKs while it jumps or falls fast. A bot that is at its limit on the level already jumps much lower in KovaaKs, because its jump
+is braked too, before each movement (offsets 4692 to 4722, 2171 and 2190 of the Blueprint `FPSCharacter`: keys, jump, crouch, jetpack, brake). "Smoothbot Click CRIT" was 202 cm above the eyes on average and 522 cm in Aimbeast. There, `Check & Limit Terminal Velocity` only brakes falls and leaves the
+speed to the sides as it is. So the strength of its jumps, its gravity and a brake for its falls (`TerminalVelocity` 0 with a `TerminalVelocityDrag`) are found by playing (C-038). To KovaaKs, a limit of falls becomes a `TerminalVelocity` that leaves the bot its level speed and its
 jumps, and a `DragCoefficient` from 10 to 30 that holds its gravity if possible.
 
 The search for a jetpack that replaces pushes (C-010) still knows this limit, although the new bot has none. 107 of 1,798 installed scenarios have bots that can jump or use a jetpack so fast that they reach it together

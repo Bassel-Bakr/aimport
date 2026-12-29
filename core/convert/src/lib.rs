@@ -3,7 +3,7 @@
 mod numbers;
 mod observing;
 mod rebounds;
-mod slides;
+mod tuning;
 
 use std::error::Error;
 use std::sync::Arc;
@@ -112,12 +112,15 @@ impl<'a> Conversion<'a> {
             effort: Effort::Quick,
             ..self.options
         };
-        let write = |scenario: &Scenario| {
-            let mut unused = Report::default();
-            self.target.write(scenario, quick, &mut unused).ok()
+        let writers = tuning::Writers {
+            whole: |scenario: &Scenario| self.files(scenario).ok().map(|(files, _)| files),
+            quick: |scenario: &Scenario| {
+                let mut unused = Report::default();
+                self.target.write(scenario, quick, &mut unused).ok()
+            },
         };
         let game = (self.target, self.options);
-        if let Some(scenario) = slides::settled(&source, &self.scenario, game, write) {
+        if let Some(scenario) = tuning::settled(&source, &self.scenario, game, writers) {
             self.scenario = scenario;
         }
         let write = |scenario: &Scenario| self.files(scenario).ok();
