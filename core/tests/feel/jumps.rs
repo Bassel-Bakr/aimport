@@ -16,7 +16,7 @@ use physics::falls::Fall;
 /// How many times a bot takes a pattern until its jumps are counted.
 const STAYS: usize = 20_000;
 
-/// Seconds for which a bot that never changes its pattern is watched.
+/// Seconds for which a bot that never changes its pattern is watched, or one that keeps it for longer than that.
 const ALONE: f64 = 20_000.0;
 
 /// Shortest time in seconds in which a game notices a key, which is about a frame.
@@ -361,7 +361,7 @@ fn with_key(bot: &Bot, mut flights: Flights) -> f64 {
                         flights.throw(now, push.speed);
                         hand.left = if stands { most } else { hand.left };
                     }
-                    next_push = now + random.pick(push.pause);
+                    next_push = now + random.pick(push.pause).max(FRAME);
                 }
                 let next = hand.due.min(next_push).min(end);
                 hand.keep([now, next], &mut flights, random);
@@ -529,9 +529,13 @@ fn stay<T>(
             keep(&stay.rule, [0.0, ALONE], is_new, &mut random);
             return ALONE;
         };
-        let end = seconds + random.pick(time).max(FRAME);
+        let time = random.pick(time).max(FRAME);
+        let end = seconds + time.min(ALONE);
         keep(&stay.rule, [seconds, end], is_new, &mut random);
         seconds = end;
+        if time >= ALONE {
+            break;
+        }
         last = Some(next);
     }
     seconds

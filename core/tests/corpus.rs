@@ -634,8 +634,9 @@ fn usual_schema(class: &Class, file: &[u8]) -> Vec<String> {
 /// (docs/porting-open-questions.md, question 8, and docs/porting-followup.md, C-028). It reads those
 /// for the times between two jumps when it loads a movement profile (`AB_M_BOT`, `InitLMP`), and those
 /// about walls when it loads a bot (`Load Bot Config`). The longest time to reload only counts from version 2.1 on
-/// (`AB_C_Trainer`, offsets 7281 to 7436).
-const RARE: [&str; 21] = [
+/// (`AB_C_Trainer`, offsets 7281 to 7436). The longest time of a blink counts from version 2.0 on (C-031).
+const RARE: [&str; 22] = [
+    "BlinkDurationMax: Float",
     "JetpackOverrideAirControl: Bool",
     "JetpackAirControl: Float",
     "LR Swap Pause Chance: Float",
