@@ -1,0 +1,23 @@
+[package]
+name = "aimport-archive"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "archive"
+doctest = false
+
+[dependencies]
+aimport-constants.workspace = true
+aimport-geometry.workspace = true
+aimport-kovaaks.workspace = true
+aimport-simulation.workspace = true
+flate2.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+aimport-convert.workspace = true

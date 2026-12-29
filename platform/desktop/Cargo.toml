@@ -12,7 +12,9 @@ name = "platform"
 doctest = false
 
 [dependencies]
+aimport-archive.workspace = true
 aimport-contracts.workspace = true
+aimport-kovaaks.workspace = true
 serde.workspace = true
 
 [dev-dependencies]
