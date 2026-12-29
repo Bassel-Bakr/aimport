@@ -11,7 +11,12 @@ workspace = true
 crate-type = ["cdylib"]
 doc = false
 
+[features]
+# Makes the rules of the simulation into code (docs/logic.md, "Compiled rules").
+compiled-rules = ["aimport-desk/compiled-rules"]
+
 [dependencies]
+aimport-archive.workspace = true
 aimport-contracts.workspace = true
 aimport-convert.workspace = true
 aimport-desk.workspace = true

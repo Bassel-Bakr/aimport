@@ -1,8 +1,10 @@
 //! Answers the questions of the page. They have the same paths as those for the server of the program.
 
+use crate::game;
 use crate::run::Run;
 use crate::shelf::Shelf;
 use crate::zip;
+use archive::ARCHIVE;
 use contracts::run::Start;
 use desk::{self, Choice, Converted, Course, Fresh, Movement, Old, Plan, Stretch};
 use serde::Serialize;
@@ -88,6 +90,8 @@ impl App {
         let question = Question::read(question);
         match question.path {
             "/api/scenarios" => json(&Ok(self.shelf.lines())),
+            "/api/archive" => json(&Ok(&ARCHIVE.file)),
+            "/api/game" => json(&game::take(question.number("length"))),
             "/api/play" => {
                 let wish = desk::wish(|name| question.number(name));
                 let converts = desk::converts(|name| question.number(name));

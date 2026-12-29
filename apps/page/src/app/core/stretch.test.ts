@@ -33,9 +33,14 @@ test('the time goes on at the start after the end', () => {
   expect(looped(3, [10, 20])).toBe(10);
 });
 
-test('only bots that are there all the time can be chosen', () => {
+test('only bots that are there for a while can be chosen', () => {
   const tracks = [track([0, 0, 0, 0]), track([-1, 0, 0, 0]), track([1, 1, 0, 0])];
-  expect(present(scene(tracks), [0, 4])).toEqual([{ slot: 0, name: 'a' }]);
+  expect(present(scene(tracks), [0, 4])).toEqual([
+    { slot: 0, name: 'a, place 1' },
+    { slot: 1, name: 'a, place 2' },
+    { slot: 2, name: 'b' },
+  ]);
+  expect(present(scene([track([-1, -1, -1, 0])]), [0, 4])).toEqual([]);
   expect(present(scene(tracks), [2, 4]).map(({ name }) => name)).toEqual([
     'a, place 1',
     'a, place 2',
@@ -46,6 +51,6 @@ test('only bots that are there all the time can be chosen', () => {
 test('a bot that jumps to another place is not the same one', () => {
   const far = track([0, 0, 0]);
   far[13] = 5000;
-  expect(present(scene([far]), [0, 3])).toEqual([]);
-  expect(present(scene([far]), [0, 2])).toHaveLength(1);
+  expect(present(scene([far]), [1, 3])).toEqual([]);
+  expect(present(scene([far]), [0, 3])).toHaveLength(1);
 });

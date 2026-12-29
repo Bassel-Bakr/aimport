@@ -43,28 +43,27 @@ export function looped(time: number, stretch: Stretch | null): number {
   return time >= start && time < end ? time : start;
 }
 
-/** Tells whether the same bot is in a track for a whole stretch, without a jump to another place. */
-function isThere(track: number[], rate: number, [start, end]: Stretch): boolean {
+/** Returns the first moment of a stretch in which a bot is in a track, if it is there for longer than that and not somewhere else right after it. */
+function firstOf(track: number[], rate: number, [start, end]: Stretch): number | undefined {
   const last = Math.min(Math.floor(end * rate), track.length / PARTS);
-  const first = Math.floor(start * rate);
-  let before = momentOf(track, first);
-  for (let index = first; index < last; index++) {
+  for (let index = Math.floor(start * rate); index < last - 1; index++) {
     const now = momentOf(track, index);
-    const isSame = now.kind >= 0 && now.kind === before.kind;
-    if (!isSame || length(minus(now.place, before.place)) > JUMP) return false;
-    before = now;
+    if (now.kind < 0) continue;
+    const next = momentOf(track, index + 1);
+    const goesOn = next.kind === now.kind && length(minus(next.place, now.place)) <= JUMP;
+    return goesOn ? index : undefined;
   }
-  return first < last;
+  return undefined;
 }
 
-/** Lists the bots that are there for a whole stretch. Those with the same name get a number. */
+/** Lists the bots that are there at any time of a stretch. Those with the same name get a number. */
 export function present(scene: Scene, stretch: Stretch): Choice[] {
-  const first = Math.floor(stretch[0] * scene.rate);
-  const bots = scene.tracks.flatMap((track, slot) =>
-    isThere(track, scene.rate, stretch)
-      ? [{ slot, name: scene.bots[momentOf(track, first).kind].name }]
-      : [],
-  );
+  const bots = scene.tracks.flatMap((track, slot) => {
+    const first = firstOf(track, scene.rate, stretch);
+    return first === undefined
+      ? []
+      : [{ slot, name: scene.bots[momentOf(track, first).kind].name }];
+  });
   const isAlone = (name: string) => bots.filter((bot) => bot.name === name).length === 1;
   return bots.map(({ slot, name }) => ({
     slot,

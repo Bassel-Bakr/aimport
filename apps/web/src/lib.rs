@@ -4,6 +4,7 @@
 //! text and maybe the content of a file after it.
 
 mod app;
+mod game;
 mod run;
 mod shelf;
 mod zip;
@@ -44,6 +45,7 @@ pub extern "C" fn load() {
     let content = String::from_utf8(content).expect("the numbers are text");
     convert::load(content.leak());
     desk::DESK.load();
+    archive::ARCHIVE.load();
 }
 
 /// Answers the question, and returns the number of bytes of the answer.

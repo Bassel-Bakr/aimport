@@ -31,6 +31,7 @@ import { Stage } from './parts/stage';
 import { Builder } from './state/builder';
 import { Catalog } from './state/catalog';
 import { Layout } from './state/layout';
+import { Game } from './state/game';
 import { isWeb } from './state/link';
 import { Motion } from './state/motion';
 import { News } from './state/news';
@@ -47,6 +48,7 @@ const TABS: TabLook[] = [
   { tab: 'similar', name: 'Similar', icon: 'icon-[lucide--scan-search]' },
 ];
 const CLOSED = '3rem';
+const ARCHIVE = /\.pak$/iu;
 const MOST: Record<Side, string> = { left: 'max(22rem, 36vw)', right: 'max(25rem, 36vw)' };
 
 /** The list or the copy on the left, the pictures in the middle, and everything about them on the right. */
@@ -86,6 +88,8 @@ export class App {
   protected readonly builder = inject(Builder);
   /** What it says. */
   protected readonly notice = inject(Notice);
+  /** The installed game, which somebody can drop on the page. */
+  private readonly game = inject(Game);
   /** Whether there is something new. */
   protected readonly news = inject(News);
   /** What is open. */
@@ -151,10 +155,16 @@ export class App {
     if (isWeb) event.preventDefault();
   }
 
-  /** Opens dropped files. */
+  /** Opens dropped files, or looks for the installed game in a dropped folder. */
   protected drop(event: DragEvent): void {
     this.allow(event);
-    const files = event.dataTransfer?.files;
-    if (isWeb && files?.length) void this.session.open([...files]);
+    const { files, items } = event.dataTransfer ?? {};
+    if (!isWeb || !files?.length) return;
+    const entries = [...(items ?? [])].map((item) => item.webkitGetAsEntry());
+    const folder = entries.find((entry) => entry?.isDirectory);
+    const all = [...files];
+    if (folder) void this.game.enter(folder as FileSystemDirectoryEntry);
+    else if (all.some(({ name }) => ARCHIVE.test(name))) void this.game.choose(all);
+    else void this.session.open(all);
   }
 }

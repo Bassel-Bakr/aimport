@@ -12,8 +12,10 @@ import {
 } from '@angular/core';
 
 import type { Scene } from '../core/data';
+import { FIRE, type Run, SIGHTS } from '../core/run';
 import { looped } from '../core/stretch';
-import { eyesAt } from '../core/tracks';
+import { SAMPLE, clockOf, panelOf } from '../core/tally';
+import { blocksAt, eyesAt } from '../core/tracks';
 import { type Colour, type Vec3, axes, clamp, length, minus, plus } from '../core/vectors';
 import { type Marks, type Shown, View, placeAt } from '../core/view';
 import { Builder } from '../state/builder';
@@ -51,10 +53,10 @@ function works(promise: Promise<unknown>): Promise<boolean> {
   templateUrl: './stage.html',
   host: {
     '(window:keydown)': 'press($event)',
-    '(window:keyup)': 'pictures.keys.delete($event.code)',
-    '(window:blur)': 'pictures.keys.clear()',
-    '(window:contextmenu)': 'pictures.keys.clear()',
-    '(window:mouseup)': '$event.button === 0 && session.run()?.run?.hold(false)',
+    '(window:keyup)': 'free($event.code, $event.timeStamp)',
+    '(window:blur)': 'freeAll($event.timeStamp)',
+    '(window:contextmenu)': 'session.run() || pictures.keys.clear()',
+    '(window:mouseup)': 'lift($event)',
     '(window:mousemove)': 'session.run()?.run?.turn($event.movementX, $event.movementY)',
     '(document:pointerlockchange)': 'release()',
   },
@@ -84,6 +86,8 @@ export class Stage {
   private followed: Vec3 | null = null;
   /** When the last picture was drawn. */
   private before = 0;
+  /** What the screen of KovaaKs last showed about a run, and until when it stays like that. */
+  private panel: { run: Run; until: number; text: string } | null = null;
 
   /** Begins to draw as soon as the pictures are there. */
   constructor() {
@@ -126,13 +130,15 @@ export class Stage {
     const pair = session.pair();
     if (played) {
       const { run, side } = played;
-      run.frame(passed);
-      const { kills, hits, shots, health } = run.count;
-      const limit = pair?.scenes[side].time_limit;
-      const time = (limit ? Math.max(0, limit - run.clock) : run.clock).toFixed(1);
+      run.frame(passed, now);
+      const { health, score } = run.count;
+      const { ammo } = run;
+      const isKovaaks = session.games()[side] === 'KovaaKs';
       this.score.set(
-        `${time} s   ${kills} kills   ${shots ? Math.round((100 * hits) / shots) : 0}%${
-          health < 1 ? `   ${Math.ceil(100 * health)} health` : ''
+        `${isKovaaks ? this.kovaaks(run, now) : this.aimbeast(run)}${
+          ammo ? `   ${ammo[0]} of ${ammo[1]} bullets` : ''
+        }${health < 1 ? `   ${Math.ceil(100 * health)} health` : ''}${
+          score === null || isKovaaks ? '' : `   ${Math.round(score)} points`
         }`,
       );
       return;
@@ -142,6 +148,20 @@ export class Stage {
     const next = (time: number) => looped(time + passed * session.speed(), session.stretch());
     if (session.plays()) session.time.update(next);
     pair.scenes.forEach((scene, side) => this.draw(scene, side));
+  }
+
+  /** Writes the time that is left or has passed, the kills and the accuracy of a run of Aimbeast. Bots can bring and take time. */
+  private aimbeast({ clock, left, count }: Run): string {
+    const { kills, hits, shots } = count;
+    const time = (left ?? clock).toFixed(1);
+    return `${time} s   ${kills} kills   ${shots ? Math.round((100 * hits) / shots) : 0}%`;
+  }
+
+  /** Writes what the screen of KovaaKs shows: the clock and the kills as they are, and the rest as it was a moment ago. */
+  private kovaaks(run: Run, now: number): string {
+    if (this.panel?.run !== run || now >= this.panel.until)
+      this.panel = { run, until: now + 1000 * SAMPLE, text: panelOf(run.count) };
+    return `${clockOf(run.left ?? 0)}   ${run.count.kills} kills   ${this.panel.text}`;
   }
 
   /** Draws a version. */
@@ -154,6 +174,7 @@ export class Stage {
       .filter((bot): bot is Shown => bot !== null);
     const eyes = eyesAt(scene, time);
     const place = plus(this.base(scene, bots, eyes), camera.offset);
+    pictures.views[side].move(blocksAt(scene, time));
     pictures.views[side].draw(place, camera, {
       bots,
       field: clamp(session.mouse().field, 40, 150),
@@ -205,7 +226,7 @@ export class Stage {
     if (played) {
       event.preventDefault();
       if (event.code === 'Escape') played.run.end();
-      else pictures.keys.add(event.code);
+      else if (!event.repeat) this.hold(event.code, event.timeStamp);
       return;
     }
     if (isTyping(event) || this.edit(event)) return;
@@ -256,12 +277,37 @@ export class Stage {
     if (!side && !this.session.run()) this.grip.up(event);
   }
 
-  /** Shoots, or begins the run with the first click. */
+  /** Shoots, holds the sights, or begins the run with the first click. */
   protected shoot(side: number, event: MouseEvent): void {
     const played = this.session.run();
-    if (played?.side !== side || event.button !== 0) return;
-    if (played.run.isOn) played.run.hold(true);
+    if (played?.side !== side) return;
+    if (event.button === 2) this.hold(SIGHTS, event.timeStamp);
+    if (event.button !== 0) return;
+    if (played.run.isOn) this.hold(FIRE, event.timeStamp);
     else void this.begin(side);
+  }
+
+  /** Holds a key or a button of the mouse in the run, from some time on. */
+  private hold(key: string, when: number): void {
+    this.pictures.keys.add(key);
+    this.session.run()?.run.press(key, when);
+  }
+
+  /** Lets go of a button of the mouse. */
+  protected lift(event: MouseEvent): void {
+    if (event.button === 2) this.free(SIGHTS, event.timeStamp);
+    if (event.button === 0) this.free(FIRE, event.timeStamp);
+  }
+
+  /** Lets go of a key or a button of the mouse at some time. */
+  protected free(key: string, when: number): void {
+    this.pictures.keys.delete(key);
+    this.session.run()?.run.release(key, when);
+  }
+
+  /** Lets go of everything at some time. */
+  protected freeAll(when: number): void {
+    for (const key of this.pictures.keys) this.free(key, when);
   }
 
   /** Lets the user play a version. */

@@ -11,6 +11,10 @@ workspace = true
 name = "desk"
 doctest = false
 
+[features]
+# Makes the rules of the simulation into code (docs/logic.md, "Compiled rules").
+compiled-rules = ["aimport-simulation/compiled-rules"]
+
 [dependencies]
 aimport-constants.workspace = true
 aimport-contracts.workspace = true

@@ -50,8 +50,8 @@ enum Command {
         #[arg(long, value_name = "FOLDER")]
         files: Option<PathBuf>,
         /// Search longer for settings with which some targets move even more like in
-        /// the source. This takes some seconds for each target that needs it, such as
-        /// those of VT Controlsphere, and nothing more for all others.
+        /// the source, and play them by all rules of both games. This can take a minute or
+        /// more for a scenario. How much closer it gets was only measured in part.
         #[arg(long)]
         thorough: bool,
         /// Let bots of KovaaKs repeat the recorded movement of Aimbeast's bots, which else move at random with

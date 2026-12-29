@@ -11,7 +11,7 @@ pub use numbers::DESK;
 pub use movement::{Course, Movement, Preview, Stretch};
 
 use contracts::draft::{Change, Order, Sheet};
-use contracts::report::Report;
+use contracts::report::{Note, Report};
 use contracts::run::Talk;
 use contracts::scene::{Scene, Show, Traits, Wish};
 use contracts::trainer::{FileName, FindFile, Trainer};
@@ -69,6 +69,10 @@ pub struct Pair {
     pub names: Vec<String>,
     /// Each version, after it has been played.
     pub scenes: Vec<Scene>,
+    /// How something works in the conversion that works in another way in its game.
+    pub notes: Vec<Note>,
+    /// What the conversion multiplies all points by, if it does.
+    pub factor: Option<f64>,
     /// What the conversion lost.
     pub report: String,
     /// Whether recordings bring the conversion closer.
@@ -155,6 +159,7 @@ impl Old<'_> {
             ..Options::default()
         };
         let conversion = Conversion::new(scenario, report, target, &name, options);
+        let conversion = conversion.watch(source, self.content, self.name, self.find);
         let can_record = conversion.can_record();
         let (files, report) = conversion.write().map_err(describe)?;
         let fresh = Fresh {
@@ -199,6 +204,8 @@ impl Old<'_> {
             games: [self.game.name(), self.target()?.name()],
             names: vec![self.name.to_owned()],
             scenes: vec![self.watch(wish)?],
+            notes: Vec::new(),
+            factor: None,
             report: String::new(),
             can_record: false,
         };
@@ -214,7 +221,10 @@ impl Old<'_> {
         let scene = new.fresh.with(self, |fresh| fresh.watch(wish))?;
         pair.scenes.push(scene);
         pair.names.push(new.fresh.name);
-        pair.report = new.report.to_string();
+        let mut report = new.report;
+        pair.notes = std::mem::take(&mut report.notes);
+        pair.factor = report.factor;
+        pair.report = report.to_string();
         pair.can_record = new.can_record;
         Ok(())
     }

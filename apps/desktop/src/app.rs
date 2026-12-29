@@ -20,6 +20,7 @@ use contracts::scene::{Traits, Wish};
 use contracts::trainer::Trainer;
 use desk::{self, Built, Choice, Old, Pair, Plan};
 use likes::{Likes, Look};
+use platform::archive;
 use platform::install::{self, Outcome};
 use platform::library::Library;
 use platform::steam::Steam;
@@ -121,6 +122,7 @@ impl App {
                 "{steam}: there are no scenarios of KovaaKs or Aimbeast; name the folder of Steam with --steam <FOLDER>"
             ));
         }
+        archive::hand_over(&steam);
         Ok(Self {
             steam,
             scenarios: RwLock::new(scenarios.into_iter().map(Arc::new).collect()),

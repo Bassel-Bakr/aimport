@@ -19,6 +19,36 @@
     (change)="session.setRecordings(recordings.checked)"
   />
 </label>
+} @if (notes().length) { @let newer = pair.games.toReversed();
+<section class="mb-4" aria-labelledby="notes">
+  <h2 id="notes" class="mb-2 flex items-center gap-2 text-sm font-semibold">
+    <span class="icon icon-[lucide--lightbulb] text-muted-foreground"></span>
+    Good to know
+  </h2>
+  <ul class="flex flex-col gap-2">
+    @for (note of notes(); track note.key) {
+    <li class="rounded-lg border p-3 text-sm">
+      <h3 class="font-semibold wrap-anywhere">{{ note.title }}</h3>
+      <p class="text-soft mt-0.5 wrap-anywhere" [appNames]="note.summary" [games]="newer"></p>
+      @if (note.parts.length) {
+      <details class="fold mt-1 -ms-1.5">
+        <summary class="text-muted-foreground">How it works, and what to look out for</summary>
+        <div>
+          @for (part of note.parts; track part.heading) {
+          <h4 class="mt-2 font-semibold">{{ part.heading }}</h4>
+          <ul class="points text-soft mt-1 wrap-anywhere">
+            @for (text of part.texts; track $index) {
+            <li [appNames]="text" [games]="part.isOld ? pair.games : newer"></li>
+            }
+          </ul>
+          }
+        </div>
+      </details>
+      }
+    </li>
+    }
+  </ul>
+</section>
 }
 <div class="grid grid-cols-4 gap-1.5" role="group" aria-label="What is listed">
   @for (group of groups(); track group.state) {

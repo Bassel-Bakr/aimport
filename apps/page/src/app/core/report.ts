@@ -1,5 +1,7 @@
 // Reads the report of a conversion.
 
+import type { Note } from './data';
+
 /** What became of something. Something with no effect is left out, but changes nothing about how the scenario plays. */
 export type State = 'left' | 'close' | 'same' | 'none';
 
@@ -62,6 +64,27 @@ const ENDINGS: Record<string, string> = {
   map: 'Map',
 };
 const ARROW = ' -> ';
+
+/** A part of a note with its heading. */
+export interface Part {
+  /** The heading. */
+  heading: string;
+  /** What it says. */
+  texts: string[];
+  /** Whether it is about the original, so that its settings are those of that game. */
+  isOld: boolean;
+}
+
+/** Returns the parts of a note that say something, in the order in which somebody reads them. */
+export function partsOf({ before, after, differences, changes }: Note): Part[] {
+  const parts = [
+    { heading: 'In the original', texts: before, isOld: true },
+    { heading: 'After the conversion', texts: after, isOld: false },
+    { heading: 'What to expect', texts: differences, isOld: false },
+    { heading: 'If you change it', texts: changes, isOld: false },
+  ];
+  return parts.filter(({ texts }) => texts.length);
+}
 
 /** Makes a sentence of a reason. */
 const sentence = (text: string): string => `${text[0].toUpperCase()}${text.slice(1)}.`;

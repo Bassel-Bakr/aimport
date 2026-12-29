@@ -12,6 +12,8 @@ export interface Eye {
   yaw: number;
   /** Turn up. */
   pitch: number;
+  /** Turn to its right side, if there is any. */
+  roll?: number;
 }
 
 /** A line from a point into one direction. */
@@ -66,22 +68,34 @@ export const clamp = (value: number, low: number, high: number): number =>
   Math.max(low, Math.min(high, value));
 
 /** Returns where a camera looks, what is on its right and what is above it. */
-export function axes({ yaw, pitch }: Eye): [Vec3, Vec3, Vec3] {
+export function axes({ yaw, pitch, roll = 0 }: Eye): [Vec3, Vec3, Vec3] {
   const ahead: Vec3 = [
     Math.cos(pitch) * Math.cos(yaw),
     Math.cos(pitch) * Math.sin(yaw),
     Math.sin(pitch),
   ];
   const right: Vec3 = [-Math.sin(yaw), Math.cos(yaw), 0];
-  return [ahead, right, cross(ahead, right)];
+  const up = cross(ahead, right);
+  if (!roll) return [ahead, right, up];
+  const [level, tilt] = [Math.cos(roll), Math.sin(roll)];
+  return [ahead, plus(scale(right, level), up, -tilt), plus(scale(up, level), right, tilt)];
 }
 
 /** Returns the axes of something with a turn in degrees: roll, pitch and yaw. */
 export function axesOf(turn: Vec3): [Vec3, Vec3, Vec3] {
   const [roll, pitch, yaw] = turn.map((degrees) => (degrees * Math.PI) / 180);
-  const [ahead, right, up] = axes({ yaw, pitch });
-  const [level, tilt] = [Math.cos(roll), Math.sin(roll)];
-  return [ahead, plus(scale(right, level), up, -tilt), plus(scale(up, level), right, tilt)];
+  return axes({ yaw, pitch, roll });
+}
+
+/** Returns the axes of something that a quaternion has turned, whose part without an axis is the last one. It can have any length but 0. */
+export function axesBy([x, y, z, w]: readonly number[]): [Vec3, Vec3, Vec3] {
+  const axis: Vec3 = [x, y, z];
+  const twice = 2 / (dot(axis, axis) + w * w);
+  const turn = (way: Vec3): Vec3 => {
+    const side = cross(axis, way);
+    return plus(plus(way, side, twice * w), cross(axis, side), twice);
+  };
+  return [turn([1, 0, 0]), turn([0, 1, 0]), turn([0, 0, 1])];
 }
 
 /** Returns the turn in degrees of something with these axes: roll, pitch and yaw. */

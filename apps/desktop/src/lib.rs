@@ -7,6 +7,7 @@ pub mod convert_all;
 pub mod game_file;
 pub mod numbers;
 
+use archive::ARCHIVE;
 use desk::DESK;
 pub use numbers::DESKTOP;
 
@@ -17,5 +18,6 @@ const CONSTANTS: &str = include_str!(concat!(env!("OUT_DIR"), "/constants.json")
 pub fn load() {
     ::convert::load(CONSTANTS);
     DESK.load();
+    ARCHIVE.load();
     DESKTOP.load();
 }

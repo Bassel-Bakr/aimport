@@ -1,0 +1,74 @@
+<ng-template #choice let-name>
+  <label
+    class="btn btn-outline btn-sm has-[:focus-visible]:ring-ring/50 has-[:focus-visible]:ring-3"
+  >
+    @if (game.isReading()) {
+    <span class="icon icon-[lucide--loader-circle] animate-spin"></span>
+    } @else { <span class="icon icon-[lucide--file-archive]"></span> }{{ name }}
+    <input
+      #archive
+      class="sr-only"
+      type="file"
+      accept=".pak"
+      [disabled]="isBusy()"
+      (change)="choose(archive)"
+    />
+  </label>
+</ng-template>
+@if (game.isRead()) {
+<p class="text-soft mb-2 flex items-start gap-2 text-sm">
+  <span class="icon icon-[lucide--check] mt-0.5"></span>
+  <span class="min-w-0 flex-1">
+    The shapes of targets, models and props come from your KovaaKs until you close this page. Choose
+    the archive again after an update of the game.
+  </span>
+</p>
+<ng-container
+  [ngTemplateOutlet]="choice"
+  [ngTemplateOutletContext]="{ $implicit: 'Choose again' }"
+/>
+} @else {
+<p class="text-muted-foreground mb-2 text-sm">
+  Is KovaaKs on this computer? Show this page its archive, and shots hit the real shapes of the
+  game: targets, props, and the visible models of bots. Without it, AimPort uses simple shapes that
+  are close. Nothing leaves this computer, even if your browser calls it an “upload”.
+</p>
+<div class="flex flex-wrap gap-2" [class.opacity-50]="isBusy()">
+  <ng-container
+    [ngTemplateOutlet]="choice"
+    [ngTemplateOutletContext]="{ $implicit: 'Choose the archive' }"
+  />
+  <label class="btn btn-sm has-[:focus-visible]:ring-ring/50 has-[:focus-visible]:ring-3">
+    <span class="icon icon-[lucide--folder-search]"></span>Choose the whole folder
+    <input
+      #folder
+      class="sr-only"
+      type="file"
+      webkitdirectory
+      [disabled]="isBusy()"
+      (change)="choose(folder)"
+    />
+  </label>
+</div>
+<details class="fold mt-1 -ms-1.5 text-sm">
+  <summary>Where it is, and what happens with it</summary>
+  <ul class="text-soft mt-1 list-disc pl-6">
+    <li>
+      In Steam, right-click KovaaKs, then “Manage” and “Browse local files”. That is the folder. The
+      archive is “FPSAimTrainer-WindowsNoEditor.pak” in “FPSAimTrainer/Content/Paks” inside.
+    </li>
+    <li>
+      The archive is all that this page needs. The whole folder does the same, but your browser
+      first looks at each file in it, which takes a while after many runs.
+    </li>
+    <li>You can also drop the archive or the folder on this page.</li>
+    <li>This page only reads the shapes that a scenario needs, and changes nothing.</li>
+    <li>After you load the page again, choose it again.</li>
+  </ul>
+</details>
+} @if (game.trouble()) {
+<p class="text-destructive mt-2 flex items-start gap-2 text-sm" role="alert">
+  <span class="icon icon-[lucide--triangle-alert] mt-0.5"></span>
+  <span class="min-w-0 flex-1 wrap-anywhere">{{ game.trouble() }}</span>
+</p>
+}

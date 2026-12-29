@@ -1,37 +1,38 @@
-// Lets somebody play a scenario. The server moves everything, and this file turns the view, shoots and counts.
+// Lets somebody play a scenario. The server moves everything and decides what shots hit, and this file turns the view and counts.
 
-import { type Target, aimedAt } from './aim';
-import type { Arms, Begin, Living, Moment, Scene, Shot } from './data';
-import { type Flying, fly, launch } from './flight';
-import { between } from './tracks';
-import {
-  type Colour,
-  type Eye,
-  type Vec3,
-  axes,
-  clamp,
-  eyeOf,
-  length,
-  minus,
-  plus,
-  scale,
-} from './vectors';
+import type { Begin, BlockState, Living, Moment, Scene, Shot, Sums } from './data';
+import { JUMP, between, turning } from './tracks';
+import { type Colour, type Eye, type Vec3, clamp, eyeOf, length, minus, plus } from './vectors';
 import { type Marks, type View, addLine } from './view';
 
-const LEAD = 0.035;
+const BEHIND = 1 / 60;
+const STALL = 0.1;
+const HIGHEST = 1.57;
 const FLASH = 0.07;
 const TICK = 0.05;
-const QUICKEST = 0.005;
-const HANDS: Arms = {
-  name: '',
-  damage: [1, 1],
-  bullets: 1,
-  interval: 0.1,
-  is_automatic: false,
-  spread: 0,
-  reach: null,
-  projectile: null,
-};
+const DOT = 0.002;
+
+/** The name of the left mouse button among the keys that are held. */
+export const FIRE = 'Mouse0';
+
+/** The name of the right mouse button among the keys that are held. */
+export const SIGHTS = 'Mouse2';
+
+const CROUCH = 'KeyC';
+const WAYS = ['KeyW', 'KeyS', 'KeyA', 'KeyD'];
+const SKILLS = ['ShiftLeft', 'KeyE', 'KeyQ', 'KeyV'];
+const WEAPONS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8'];
+const STROKES = new Map<string, [key: string, index: number]>([
+  ['Space', ['jump', 0]],
+  [CROUCH, ['crouch', 0]],
+  [SIGHTS, ['sights', 0]],
+  [FIRE, ['fire', 0]],
+  ['KeyR', ['reload', 0]],
+  ['KeyX', ['help', 0]],
+  ...WEAPONS.map((code, index): [string, [string, number]] => [code, ['weapon', index]]),
+  ...SKILLS.map((code, index): [string, [string, number]] => [code, ['skill', index]]),
+  ...WAYS.map((code, index): [string, [string, number]] => [code, ['way', index]]),
+]);
 const BEAM: Colour = [1, 0.35, 0.3, 1];
 const BULLET: Colour = [1, 0.9, 0.5, 1];
 
@@ -49,9 +50,9 @@ export interface Mouse {
 export interface Count {
   /** Bots that died. */
   kills: number;
-  /** Shots of the player. */
+  /** Shots of the player that count for the accuracy. */
   shots: number;
-  /** Shots that met something. */
+  /** How many of them were hits. */
   hits: number;
   /** Health that they took. */
   damage: number;
@@ -61,6 +62,76 @@ export interface Count {
   health: number;
   /** Seconds since the start. */
   time: number;
+  /** The score, if something counts it. */
+  score: number | null;
+  /** What the shots of all weapons have done, if the game shows that. */
+  sums: Sums | null;
+}
+
+/** What the player held at the time of a picture. */
+interface Held {
+  /** How far the keys lead ahead and to the right, from -1 to 1. */
+  keys: [number, number];
+  /** Whether the keys are held that lead ahead, back, to the left and to the right. */
+  held: boolean[];
+  /** Whether the jump key is held. */
+  jumps: boolean;
+  /** Whether the crouch key is held. */
+  crouches: boolean;
+  /** Whether the key for a blink is held. */
+  blinks: boolean;
+  /** Whether the player aims down the sights. */
+  aims: boolean;
+  /** Whether the key for shooting is held. Like those after it, it does not count any more once the player has let go of it. */
+  fires: boolean;
+  /** Whether the key for reloading is held. */
+  reloads: boolean;
+  /** The place of the weapon whose key was pressed last, while it is held. */
+  weapon: number | null;
+  /** Whether the key that lets the weapon help to aim is held. */
+  helps: boolean;
+  /** The keys of the abilities, with a bit for each that is held. */
+  skills: number;
+}
+
+/** What the player saw and where the mouse looked at the time of a picture. */
+interface Look {
+  /** When it was. */
+  until: number;
+  /** When what the picture showed was. */
+  seen: number;
+  /** How far the mouse has turned the view to the right. */
+  yaw: number;
+  /** How far the mouse has turned the view up. */
+  pitch: number;
+  /** The field of view without sights. */
+  field: number;
+  /** How many times as wide as high the picture is. */
+  wide: number;
+  /** How many steps the mouse has gone to the right since the start. */
+  steps: number;
+}
+
+/** A key that the player pressed or let go of. */
+interface Stroke {
+  /** What the key is for. */
+  key: string;
+  /** Which weapon, ability or direction it is for. */
+  index: number;
+  /** Whether the player pressed it. */
+  is_down: boolean;
+  /** When that was, and where the mouse was then, by the same counts as in a picture. */
+  at: { time: number; yaw: number; pitch: number; steps: number };
+}
+
+/** What the server should know about a picture. */
+interface Wish {
+  /** What the player held. */
+  held: Held;
+  /** What the player pressed or let go of since the last picture, in that order. */
+  strokes: Stroke[];
+  /** What the player saw. */
+  look: Look;
 }
 
 /** A shot of a bot that the picture still shows. */
@@ -69,19 +140,15 @@ interface Beam extends Shot {
   until: number;
 }
 
-/** A hit that the server should know. */
-interface Hit {
-  /** The place of the bot in the list. */
-  slot: number;
-  /** The number of the bot. */
-  number: number;
-  /** The damage. */
-  damage: number;
-  /** When it was. */
-  time: number;
+/** The end of a shot of the player that the picture still shows. */
+interface Dent {
+  /** Where it is. */
+  place: Vec3;
+  /** Until when. */
+  until: number;
 }
 
-/** A bot between two moments of the server. */
+/** A bot as the picture shows it. */
 interface Now extends Living {
   /** Its place in the list. */
   slot: number;
@@ -106,6 +173,15 @@ export interface Setup {
   /** What to do at the end, with what the run has brought if it had begun, and with what went wrong. */
   done: (count: Count | null, message?: string) => void;
 }
+
+/** Returns the name of a bot, which no other one of the run has. */
+const nameOf = (slot: number, number: number): string => `${slot} ${number}`;
+
+/** Returns where the picture of a moment is taken from, if the player is there. */
+const eyesOf = ({ view, eyes }: Moment): Moment['eyes'] => view?.place ?? eyes;
+
+/** Returns an angle in radians. */
+const radians = (degrees: number): number => (degrees * Math.PI) / 180;
 
 /** Short sounds for hits and kills. */
 class Sounds {
@@ -133,49 +209,87 @@ class Sounds {
 /** A run that somebody plays. */
 export class Run {
   /** What it has brought so far. */
-  readonly count: Count = { kills: 0, shots: 0, hits: 0, damage: 0, deaths: 0, health: 1, time: 0 };
+  readonly count: Count = {
+    kills: 0,
+    shots: 0,
+    hits: 0,
+    damage: 0,
+    deaths: 0,
+    health: 1,
+    time: 0,
+    score: null,
+    sums: null,
+  };
   /** Whether the time counts. */
   isOn = false;
   /** Seconds since the start. */
   clock = 0;
-  /** Where the player looks. */
-  private readonly camera: Eye;
-  /** What the server has said, from now on. */
+  /** When the last picture was drawn, by the clock of the page in milliseconds. */
+  private drawn = 0;
+  /** When what the picture shows was. */
+  private shown = 0;
+  /** How far the mouse has turned the view. */
+  private readonly mouse: Eye;
+  /** How far it had done so in what the last answer of the server is about. */
+  private base: Eye;
+  /** How many steps the mouse has gone to the right since the start. */
+  private steps = 0;
+  /** What the server has said, from what the picture shows on. */
   private readonly moments: Moment[];
-  /** Bots that are dead, though the server may not know it yet. */
-  private readonly dead = new Set<number>();
+  /** How the blocks are now that change during a run. */
+  private readonly states: BlockState[];
+  /** What the server has not heard yet, with a wish for each change of the keys. */
+  private readonly wishes: Wish[] = [];
+  /** What the player pressed or let go of since the last picture, in that order. */
+  private strokes: Stroke[] = [];
+  /** The place of the weapon whose key was pressed last, while it is held. */
+  private weapon: number | null = null;
+  /** Bots that are dead, though the picture may still show them. */
+  private readonly dead = new Set<string>();
   /** Until when each bot glows. */
-  private readonly flashes = new Map<number, number>();
-  /** The projectiles in the air. */
-  private flying: Flying[] = [];
+  private readonly flashes = new Map<string, number>();
   /** The shots of bots that the picture shows. */
   private beams: Beam[] = [];
-  /** Hits that the server does not know. */
-  private fresh: Hit[] = [];
-  /** Hits that are on their way to it. */
-  private sent: Hit[] = [];
+  /** The ends of the shots of the player that it shows. */
+  private dents: Dent[] = [];
   /** The sounds, from the first click on. */
   private sounds: Sounds | null = null;
-  /** When the next shot is possible. */
-  private nextShot = 0;
   /** Whether it has ended. */
   private isOver = false;
-  /** Whether the button is held. */
-  private isHeld = false;
-  /** Whether the button was pressed and nothing came of it yet. */
-  private isPressed = false;
-  /** Whether the server has a question to answer. */
-  private isAsking = false;
+  /** The question that the server has to answer. */
+  private asking: Promise<void> | null = null;
+  /** Whether only the last question to the server is left. */
+  private isClosing = false;
 
   /** Gets a run ready. */
   constructor(private readonly setup: Setup) {
-    this.camera = eyeOf(setup.scene.ahead);
+    this.mouse = eyeOf(setup.scene.ahead);
+    this.base = { ...this.mouse };
     this.moments = [...setup.begin.moments];
+    this.states = setup.scene.blocks.map(({ state }) => state);
+    this.change(this.moments[0]);
+  }
+
+  /** The bullets that are left in the magazine and how many it holds, if it ever gets empty. */
+  get ammo(): [number, number] | null {
+    return this.newest.ammo;
+  }
+
+  /** The seconds that are left, if the game decides that while the run goes on. */
+  get left(): number | null {
+    const { ends } = this.newest;
+    return typeof ends === 'number' ? Math.max(0, ends - this.clock) : null;
   }
 
   /** The last moment that the server has sent. */
   private get newest(): Moment {
     return this.moments[this.moments.length - 1];
+  }
+
+  /** The field of view without sights, as far as the scenario allows it. */
+  private get field(): number {
+    const [low, high] = this.setup.scene.fields ?? [0, 180];
+    return clamp(this.setup.mouse.field, low, high);
   }
 
   /** Begins to count the time. */
@@ -184,225 +298,240 @@ export class Run {
     this.isOn = true;
   }
 
-  /** Turns the view by a movement of the mouse. */
+  /** Turns the view by a movement of the mouse. Where the game decides the view, only the game limits it. */
   turn(x: number, y: number): void {
     if (!this.isOn) return;
     const { dpi, cm } = this.setup.mouse;
-    const step = (2 * Math.PI) / ((cm / 2.54) * dpi);
-    this.camera.yaw += x * step;
-    this.camera.pitch = clamp(this.camera.pitch - y * step, -1.55, 1.55);
+    const { view } = this.newest;
+    const step = ((2 * Math.PI) / ((cm / 2.54) * dpi)) * (view?.pace ?? 1);
+    this.steps += x;
+    this.mouse.yaw += x * step;
+    this.mouse.pitch -= y * step;
+    if (!view) this.mouse.pitch = clamp(this.mouse.pitch, -HIGHEST, HIGHEST);
   }
 
-  /** Holds the button or lets it go. */
-  hold(isHeld: boolean): void {
-    this.isHeld = isHeld;
-    this.isPressed ||= isHeld;
+  /** Hears that a key or a button of the mouse was pressed, and when, by the clock of the page. */
+  press(key: string, when: number): void {
+    if (this.isOn) this.note(key, true, when);
   }
 
-  /** Lets some time pass, and draws the picture. */
-  frame(passed: number): void {
-    if (this.isOver) return;
-    const { view, scene, mouse } = this.setup;
-    if (this.isOn) this.clock = Math.min(this.clock + passed, this.newest.time);
-    while (this.moments.length > 2 && this.moments[1].time <= this.clock) this.pass();
+  /** Hears that the player let go of a key or a button of the mouse, and when. */
+  release(key: string, when: number): void {
+    if (this.isOn) this.note(key, false, when);
+  }
+
+  /** Remembers what the player did with a key until the next picture, with the place of the mouse. The browser tells of all its moves before that first. */
+  private note(code: string, is_down: boolean, when: number): void {
+    const stroke = STROKES.get(code);
+    if (!stroke) return;
+    const [key, index] = stroke;
+    const { yaw, pitch } = this.mouse;
+    const time = this.clock + Math.max(0, when - this.drawn) / 1000;
+    this.strokes.push({ key, index, is_down, at: { time, yaw, pitch, steps: this.steps } });
+    if (key === 'weapon' && is_down) this.weapon = index;
+    else if (key === 'weapon' && this.weapon === index) this.weapon = null;
+  }
+
+  /** Lets some time pass, and draws the picture of a time by the clock of the page. */
+  frame(passed: number, when: number): void {
+    if (this.isOver || this.isClosing) return;
+    this.drawn = when;
+    const { view, scene } = this.setup;
+    const { newest } = this;
+    if (this.isOn) this.clock = Math.min(this.clock + passed, newest.time + STALL);
+    this.shown = scene.looks_back
+      ? clamp(this.clock - BEHIND, this.shown, newest.time)
+      : newest.time;
+    while (this.moments.length > 1 && this.moments[1].time <= this.shown) this.pass();
     const { eyes, bots } = this.now();
-    if (this.isOn) {
-      this.shoot(eyes, bots);
-      this.fly(passed, bots);
-      void this.tell();
-    }
-    const alive = bots.filter((bot) => !this.dead.has(bot.number));
+    const alive = bots.filter(({ slot, number }) => !this.dead.has(nameOf(slot, number)));
     const shown = alive.map((bot) => ({
       ...bot,
-      glow: (this.flashes.get(bot.number) ?? 0) > this.clock,
+      glow: (this.flashes.get(nameOf(bot.slot, bot.number)) ?? 0) > this.clock,
     }));
-    view.draw(eyes, this.camera, { bots: shown, field: mouse.field, marks: this.marks() });
+    view.draw(eyes, this.eye(), { bots: shown, field: this.zoomed(), marks: this.marks(eyes) });
+    if (this.isOn) this.tell();
     this.count.time = this.clock;
-    const isLate = scene.time_limit && this.clock >= scene.time_limit;
-    if (isLate || (scene.kill_limit && this.count.kills >= scene.kill_limit)) this.end();
+    if (this.clock >= (newest.ends ?? (scene.time_limit || Infinity))) void this.close();
+  }
+
+  /** Shows the blocks as they are at a moment. */
+  private change({ blocks }: Moment): void {
+    for (const { number, state } of blocks) this.states[number] = state;
+    this.setup.view.move(this.states);
   }
 
   /** Goes on to the next moment of the server, and shows the shots of the bots until then. */
   private pass(): void {
     this.moments.shift();
+    if (this.moments[0].blocks.length) this.change(this.moments[0]);
     const until = this.clock + FLASH;
     this.beams.push(...this.moments[0].shots.map((shot) => ({ ...shot, until })));
   }
 
-  /** Returns what flies through the picture. */
-  private marks(): Marks {
-    this.beams = this.beams.filter(({ until }) => until > this.clock);
-    const lines: number[] = [];
-    for (const { from, to } of this.beams) addLine(lines, from, to, BEAM);
-    const radius = Math.max(this.setup.scene.arms?.projectile?.radius ?? 0, 2);
-    const balls = this.flying.map(({ place }) => ({ place, radius, paint: BULLET }));
-    return { lines, balls, top: { lines: [], balls: [] } };
+  /** Returns where the player looks: what the game says, and what the mouse has done since then. */
+  private eye(): Eye {
+    const { yaw, pitch } = this.mouse;
+    const { view } = this.newest;
+    if (!view) return { yaw, pitch };
+    const [right, up, roll] = view.turns.map(radians);
+    return {
+      yaw: right + yaw - this.base.yaw,
+      pitch: clamp(up + pitch - this.base.pitch, -HIGHEST, HIGHEST),
+      roll,
+    };
   }
 
-  /** Returns where everything is now, between two moments of the server. */
+  /** Returns the field of view with the sights. */
+  private zoomed(): number {
+    const zoom = this.newest.view?.zoom ?? 1;
+    if (zoom === 1) return this.field;
+    return (Math.atan(Math.tan(radians(this.setup.mouse.field) / 2) * zoom) * 360) / Math.PI;
+  }
+
+  /** Returns what flies through the picture, and where the shots of the player ended. */
+  private marks(eyes: Vec3): Marks {
+    this.beams = this.beams.filter(({ until }) => until > this.clock);
+    this.dents = this.dents.filter(({ until }) => until > this.clock);
+    const lines: number[] = [];
+    for (const { from, to } of this.beams) addLine(lines, from, to, BEAM);
+    const balls = this.moments[0].balls.map(([x, y, z, radius]) => ({
+      place: [x, y, z] as Vec3,
+      radius: Math.max(radius, 2),
+      paint: BULLET,
+    }));
+    const dents = this.dents.map(({ place }) => ({
+      place,
+      radius: DOT * length(minus(place, eyes)),
+      paint: BULLET,
+    }));
+    return { lines, balls: [...balls, ...dents], top: { lines: [], balls: [] } };
+  }
+
+  /** Returns what the picture shows, which may be between two moments of the server. */
   private now(): { eyes: Vec3; bots: Now[] } {
     const { scene } = this.setup;
     const from = this.moments[0];
     const to = this.moments[1] ?? from;
     const span = to.time - from.time;
-    const part = span > 0 ? clamp((this.clock - from.time) / span, 0, 1) : 0;
+    const part = span > 0 ? clamp((this.shown - from.time) / span, 0, 1) : 0;
     const mix = (a: Vec3, b: Vec3) => {
       const way = minus(b, a);
-      return length(way) > 300 ? a : plus(a, way, part);
+      return length(way) > JUMP ? a : plus(a, way, part);
     };
     const bots = from.bots.flatMap((bot, slot): Now[] => {
       if (!bot) return [];
       const next = to.bots[slot];
       const goal = next?.number === bot.number ? next : bot;
+      const last = this.newest.bots[slot];
+      const health = last?.number === bot.number ? last.health : bot.health;
       const place = mix(bot.place, goal.place);
       const size = between(bot.size, goal.size, part);
-      const share = this.health(bot, slot) / (scene.bots[bot.kind].health || 1);
-      return [{ ...bot, slot, place, size, share }];
+      const turn = turning(bot.turn, goal.turn, part);
+      return [
+        { ...bot, slot, place, size, turn, share: health / (scene.bots[bot.kind].health || 1) },
+      ];
     });
+    if (from.ahead && from.deaths > this.count.deaths) Object.assign(this.mouse, eyeOf(from.ahead));
     this.count.deaths = from.deaths;
     this.count.health = from.health;
-    return { eyes: from.eyes ? mix(from.eyes, to.eyes ?? from.eyes) : scene.eyes, bots };
+    this.count.score = from.score;
+    this.count.sums = from.sums ?? null;
+    const eyes = eyesOf(from);
+    return { eyes: eyes ? mix(eyes, eyesOf(to) ?? eyes) : scene.eyes, bots };
   }
 
-  /** Returns the health of a bot after all hits, also those that the server does not know yet. */
-  private health(bot: Living, slot: number): number {
-    const last = this.newest.bots[slot];
-    const known = last?.number === bot.number ? last.health : bot.health;
-    const open = [...this.sent, ...this.fresh].filter((hit) => hit.number === bot.number);
-    return open.reduce((left, hit) => left - hit.damage, known);
+  /** Tells the server what the player does, once it has answered all before. Of pictures with the same keys, it only hears of the last one. */
+  private tell(): void {
+    const wish = this.wish();
+    const last = this.wishes.at(-1);
+    const isSame = !wish.strokes.length && JSON.stringify(last?.held) === JSON.stringify(wish.held);
+    if (last && isSame) wish.strokes = this.wishes.pop()?.strokes ?? [];
+    this.wishes.push(wish);
+    this.asking ??= this.ask().finally(() => {
+      this.asking = null;
+    });
   }
 
-  /** Shoots as often as the weapon does. */
-  private shoot(eyes: Vec3, bots: Now[]): void {
-    const arms = this.setup.scene.arms ?? HANDS;
-    const goesOn = arms.is_automatic && this.isHeld;
-    if ((this.isPressed || goesOn) && this.nextShot <= this.clock) {
-      this.nextShot = Math.max(this.nextShot, this.clock - 0.05);
-      const last = goesOn ? this.clock : this.nextShot;
-      while (this.nextShot <= last) {
-        this.fire(arms, eyes, bots);
-        this.nextShot += Math.max(arms.interval, QUICKEST);
-      }
-      this.isPressed = false;
-    }
-    if (!this.isHeld && !arms.is_automatic) this.isPressed = false;
-  }
-
-  /** Fires one shot. */
-  private fire(arms: Arms, eyes: Vec3, bots: Now[]): void {
-    const { projectile, reach, spread } = arms;
-    const ways = Array.from({ length: Math.max(1, Math.round(arms.bullets)) }, () =>
-      this.way(spread),
-    );
-    this.count.shots++;
-    if (projectile) {
-      this.flying.push(...ways.map((way) => launch(projectile, eyes, way)));
-      return;
-    }
-    const met = ways.map((way) => this.meet(bots, eyes, way, reach ?? Infinity));
-    this.land(
-      arms,
-      met.filter((target) => target !== null && target !== 'wall'),
-    );
-  }
-
-  /** Lets the projectiles in the air fly on, and what they meet takes the damage. */
-  private fly(passed: number, bots: Now[]): void {
-    const { arms } = this.setup.scene;
-    const kind = arms?.projectile;
-    if (!arms || !kind || !this.flying.length) return;
-    const { left, ended } = fly(kind, this.flying, passed, (from, way, far) =>
-      this.meet(bots, from, way, far, kind.radius),
-    );
-    this.flying = left;
-    for (const { place, target } of ended) {
-      if (target) this.land(arms, [target, ...this.shaken(kind.blast, place, target.bot, bots)]);
-    }
-  }
-
-  /** Returns all bots that an explosion hits besides the one that was met. */
-  private shaken(blast: number, place: Vec3, first: Now, bots: Now[]): Target<Now>[] {
-    if (!blast) return [];
-    const { scene } = this.setup;
-    const others = bots.filter((bot) => bot !== first && !scene.bots[bot.kind].is_helper);
-    const all = others.map((bot) => ({ bot, isHead: false, far: length(minus(bot.place, place)) }));
-    return all.filter(({ bot, far }) => far - scene.bots[bot.kind].radius * bot.size[0] <= blast);
-  }
-
-  /** Lets one shot hit some bots. */
-  private land(arms: Arms, targets: Target<Now>[]): void {
-    const { scene } = this.setup;
-    const counts = ({ bot, isHead }: Target<Now>) => isHead || !scene.bots[bot.kind].only_headshots;
-    const hits = targets
-      .filter((target) => counts(target) && !this.dead.has(target.bot.number))
-      .map((target) => this.hit(arms, target));
-    if (!hits.length) return;
-    this.count.hits++;
-    this.sounds?.play(hits.includes(true));
-  }
-
-  /** Returns what a bullet with a radius meets on a way: a bot, a wall or nothing. */
-  private meet(
-    bots: Now[],
-    from: Vec3,
-    way: Vec3,
-    far: number,
-    ball = 0,
-  ): Target<Now> | 'wall' | null {
-    const { scene, view } = this.setup;
-    const alive = bots.filter((bot) => !this.dead.has(bot.number));
-    const target = aimedAt(from, way, alive, scene.bots, ball);
-    const isNear = target !== null && target.far <= far;
-    if (view.blocks(from, way, isNear ? target.far : far)) return 'wall';
-    return isNear ? target : null;
-  }
-
-  /** Takes the health of a bot. Returns whether that kills it. */
-  private hit(arms: Arms, { bot, isHead }: Target<Now>): boolean {
-    const damage = arms.damage[isHead ? 1 : 0];
-    const left = this.health(bot, bot.slot);
-    this.fresh.push({ slot: bot.slot, number: bot.number, damage, time: this.clock });
-    this.flashes.set(bot.number, this.clock + FLASH);
-    if (this.setup.scene.bots[bot.kind].is_invincible) return false;
-    this.count.damage += Math.min(damage, Math.max(left, 0));
-    if (left - damage > 0) return false;
-    this.dead.add(bot.number);
-    this.count.kills++;
-    return true;
-  }
-
-  /** Returns where a bullet flies, at most so many degrees beside the crosshair. */
-  private way(spread: number): Vec3 {
-    const [ahead, right, up] = axes(this.camera);
-    if (!spread) return ahead;
-    const far = Math.tan(((spread * Math.PI) / 180) * Math.sqrt(Math.random()));
-    const angle = 2 * Math.PI * Math.random();
-    const way = plus(plus(ahead, right, far * Math.cos(angle)), up, far * Math.sin(angle));
-    return scale(way, 1 / length(way));
-  }
-
-  /** Tells the server what the player does, and takes what happens then. */
-  private async tell(): Promise<void> {
-    if (this.isAsking || this.newest.time > this.clock + LEAD) return;
-    this.isAsking = true;
-    this.sent = this.fresh;
-    this.fresh = [];
-    const { keys, tell, begin } = this.setup;
-    const way = (ahead: string, back: string) => Number(keys.has(ahead)) - Number(keys.has(back));
-    const turn = {
-      until: this.clock + 1.5 * LEAD,
-      yaw: this.camera.yaw,
-      keys: [way('KeyW', 'KeyS'), way('KeyD', 'KeyA')],
-      jumps: keys.has('Space'),
-      hits: this.sent,
+  /** Returns what the player does at the time of this picture. */
+  private wish(): Wish {
+    const { clock, shown, mouse, field, steps, strokes, weapon } = this;
+    const { wide } = this.setup.view;
+    const { keys } = this.setup;
+    this.strokes = [];
+    const held = WAYS.map((key) => keys.has(key));
+    const [ahead, back, left, right] = held.map(Number);
+    return {
+      held: {
+        keys: [ahead - back, right - left],
+        held,
+        jumps: keys.has('Space'),
+        crouches: keys.has(CROUCH),
+        blinks: keys.has(SKILLS[0]),
+        aims: keys.has(SIGHTS),
+        fires: keys.has(FIRE),
+        reloads: keys.has('KeyR'),
+        weapon,
+        helps: keys.has('KeyX'),
+        skills: SKILLS.reduce((all, key, bit) => all + Number(keys.has(key)) * 2 ** bit, 0),
+      },
+      strokes,
+      look: { until: clock, seen: shown, yaw: mouse.yaw, pitch: mouse.pitch, field, wide, steps },
     };
+  }
+
+  /** Asks the server what happens next, one wish after the other until it knows all. */
+  private async ask(): Promise<void> {
+    const wish = this.wishes.shift();
+    if (!wish) return;
+    const { tell, begin } = this.setup;
     try {
-      this.moments.push(...(await tell(begin.number, turn)));
-      this.sent = [];
+      const turn = { ...wish.held, ...wish.look, strokes: wish.strokes, glides: true };
+      this.learn(wish, await tell(begin.number, turn));
     } catch (error) {
       this.end(error instanceof Error ? error.message : String(error));
+      return;
     }
-    this.isAsking = false;
+    await this.ask();
+  }
+
+  /** Takes what the server has answered to a wish. */
+  private learn({ look }: Wish, moments: Moment[]): void {
+    if (!moments.length) return;
+    for (const moment of moments) {
+      this.strike(this.newest, moment);
+      this.moments.push(moment);
+    }
+    this.base = { yaw: look.yaw, pitch: look.pitch };
+  }
+
+  /** Counts and shows what the shots of the player did until a moment, from the one before it. */
+  private strike(last: Moment, { strikes, counted, volleys }: Moment): void {
+    const until = this.clock + FLASH;
+    this.dents.push(...volleys.map(({ to }) => ({ place: to, until })));
+    [this.count.shots, this.count.hits] = counted;
+    const left = new Map(last.bots.map((bot, slot) => [slot, bot?.health ?? 0]));
+    for (const { slot, number, damage, is_kill } of strikes) {
+      const kind = last.bots[slot]?.kind;
+      const isHurt = kind === undefined || !this.setup.scene.bots[kind].is_invincible;
+      const health = left.get(slot) ?? 0;
+      if (isHurt) this.count.damage += is_kill ? Math.min(damage, health) : damage;
+      left.set(slot, health - damage);
+      this.flashes.set(nameOf(slot, number), until);
+      if (!is_kill) continue;
+      this.dead.add(nameOf(slot, number));
+      this.count.kills++;
+    }
+    if (strikes.length) this.sounds?.play(strikes.some(({ is_kill }) => is_kill));
+  }
+
+  /** Ends the run once the server has answered everything, and has said what the score is. */
+  private async close(): Promise<void> {
+    this.isClosing = true;
+    await this.asking;
+    this.count.score = this.newest.score;
+    this.count.sums = this.newest.sums ?? null;
+    this.end();
   }
 
   /** Ends the run. */

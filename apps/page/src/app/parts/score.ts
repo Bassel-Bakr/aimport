@@ -4,6 +4,7 @@ import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 
 import type { Fact } from '../core/data';
+import { alike } from '../core/scoring';
 import { Builder } from '../state/builder';
 import { Session } from '../state/session';
 import { Scoring } from './scoring';
@@ -42,6 +43,12 @@ export class ScorePage {
       score,
       side,
     }));
+  });
+  /** What a conversion with other points says about its scores. */
+  protected readonly alike = computed(() => {
+    const factor = this.session.pair()?.factor;
+    const best = this.versions()[1]?.score?.best?.points ?? factor;
+    return factor && best ? alike(factor, best, this.session.games()) : null;
   });
   /** Whether both versions are known and say different things. */
   protected readonly differs = computed(() => {

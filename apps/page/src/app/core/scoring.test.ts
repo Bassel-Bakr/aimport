@@ -3,7 +3,7 @@
 import { expect, test } from 'bun:test';
 
 import type { Duel, Field, Sheet } from './data';
-import { gains, knobs, presets, scale, turn, verdict } from './scoring';
+import { alike, gains, knobs, presets, scale, turn, verdict } from './scoring';
 
 /** Returns a copy with a kill, a hit, a miss and the accuracy, with these values. */
 function sheet(values: string[]): Sheet {
@@ -66,6 +66,14 @@ test('the slider reaches the value', () => {
   const all = knobs(sheet(['1', '0', '0', 'NONE']));
   expect(scale(all, 0)).toEqual({ max: 3, step: 0.05 });
   expect(scale(all, 40).max).toBe(40);
+});
+
+test('a score of a conversion with other points is compared with the original', () => {
+  const games = ['KovaaKs', 'Aimbeast'];
+  expect(alike(10, 12000, games)).toBe(
+    'All points are multiplied by 10 in Aimbeast, so 12,000 there is as good as 1,200 in KovaaKs.',
+  );
+  expect(alike(0.25, 100, games)).toContain('by 0.25 in Aimbeast, so 100 there is as good as 400 ');
 });
 
 test('the better player wins', () => {

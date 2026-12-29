@@ -3,7 +3,8 @@
 import { expect, test } from 'bun:test';
 import { Glob } from 'bun';
 
-import { HARMLESS, read } from './report';
+import type { Note } from './data';
+import { HARMLESS, partsOf, read } from './report';
 
 const ROOT = `${import.meta.dir}/../../../../..`;
 
@@ -42,6 +43,23 @@ test('what is always left out has its own name', () => {
     name: 'Looks and sounds',
     texts: ['They are not converted yet.'],
   });
+});
+
+test('a note only has the parts that say something, in their order', () => {
+  const note: Note = {
+    key: 'wall-pushes',
+    chapter: 'bots',
+    title: 'Walls that throw bots up',
+    summary: 'Events do that now.',
+    before: ['The walls lean.'],
+    after: [],
+    differences: ['Chance decides.'],
+    changes: [],
+  };
+  expect(partsOf(note)).toEqual([
+    { heading: 'In the original', texts: ['The walls lean.'], isOld: true },
+    { heading: 'What to expect', texts: ['Chance decides.'], isOld: false },
+  ]);
 });
 
 test('an empty report has nothing', () => {

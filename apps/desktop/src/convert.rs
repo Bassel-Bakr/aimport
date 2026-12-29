@@ -58,11 +58,12 @@ pub fn read(
     let new_name = output.file_stem().unwrap_or_default().to_string_lossy();
     let found = file.game.read(&file.content, &name, &find_file);
     let (scenario, report) = found.map_err(|error| format!("{}: {error}", input.display()))?;
+    let conversion = Conversion::new(scenario, report, target, &new_name, options);
     Ok(Unwritten {
         input: input.to_owned(),
         output: output.to_owned(),
         warnings: file.warning_lines(input),
-        conversion: Conversion::new(scenario, report, target, &new_name, options),
+        conversion: conversion.watch(file.game, &file.content, &name, &find_file),
     })
 }
 

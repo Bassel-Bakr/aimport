@@ -86,12 +86,58 @@ export interface Cast {
 /** How wide and how high something is, as multiples of what it usually is. */
 export type Size = [number, number];
 
+/**
+ * How a bot is turned: the quaternion of its turn with the part without an axis last, and how wide a box is from its left to its right side, as a multiple of
+ * its mean width. From its front to its back, it is as much narrower or wider.
+ */
+export type Turned = [number, number, number, number, number];
+
+/** A block of a map that changes during a run. */
+export interface Block {
+  /** What it consists of where nothing has moved, turned or stretched it, and what it does. */
+  things: Thing[];
+  /** How it is at first. */
+  state: BlockState;
+  /** How it changes while somebody watches. */
+  changes: BlockChange[];
+}
+
+/** A change of a block of a map while somebody watches. */
+export interface BlockChange {
+  /** The number of the moment from which on it is so. */
+  moment: number;
+  /** How it is then. */
+  state: BlockState;
+}
+
+/** A block of a map that has changed during a run. */
+export interface BlockNews {
+  /** Its number among the blocks that can. */
+  number: number;
+  /** How it is now. */
+  state: BlockState;
+}
+
+/** How a block of a map is that changes during a run. */
+export interface BlockState {
+  /** Where its origin is. */
+  place: Vec3;
+  /** Where its own axes lead, and how long a unit of each is. */
+  axes: [Vec3, Vec3, Vec3];
+  /** Whether somebody sees it. */
+  is_seen: boolean;
+  /** Whether it stops shots and does something. */
+  is_solid: boolean;
+}
+
 /** A version of a scenario, as it plays. */
 export interface Scene {
   /** What stands in the map. */
   solids: Thing[];
   /** Zones that do something. */
   zones: Thing[];
+  /** The blocks that change during a run. */
+  blocks: Block[];
   /** Eyes of the player. */
   eyes: Vec3;
   /** Where the player looks. */
@@ -108,10 +154,18 @@ export interface Scene {
   rate: number;
   /** For each place of a bot, six numbers for each moment: the kind or a negative number, the point, and the size. */
   tracks: number[][];
+  /** For each place of a bot, the five numbers of `Turned` for each moment, or none if all bots there always look the same from all sides. */
+  turns: number[][];
   /** The eyes of the player, three numbers for each moment, if the scenario moves the player. */
   player: number[];
   /** Whether the player always stays at the same place. */
   is_fixed: boolean;
+  /** The narrowest and the widest field of view that the scenario allows, if it limits that. */
+  fields: [number, number] | null;
+  /** Whether shots meet the bots where the picture showed them, even between two moments. Otherwise, only the last moment counts. */
+  looks_back: boolean;
+  /** What the scenario has and nobody plays yet. */
+  unplayed: string[];
   /** What the points of a run come to, if that is known. */
   score: Score | null;
 }
@@ -348,6 +402,26 @@ export interface Dial {
   states: [string, string] | null;
 }
 
+/** How something works in a conversion that works in another way in its game. */
+export interface Note {
+  /** A short name that stays the same. */
+  key: string;
+  /** The part of the scenario that it is about. */
+  chapter: 'map' | 'player' | 'bots' | 'spawning' | 'score';
+  /** What it is about. */
+  title: string;
+  /** The whole of it in one sentence. */
+  summary: string;
+  /** What the original does. */
+  before: string[];
+  /** What there is instead. */
+  after: string[];
+  /** Where it plays differently. */
+  differences: string[];
+  /** What belongs together, and what may be changed. */
+  changes: string[];
+}
+
 /** A scenario and its conversion. */
 export interface Pair {
   /** The names of both games, also without a conversion. */
@@ -356,6 +430,10 @@ export interface Pair {
   names: string[];
   /** How each version plays. */
   scenes: Scene[];
+  /** How the conversion does what its game does in another way. */
+  notes: Note[];
+  /** What the conversion multiplies all points by, if it does. */
+  factor: number | null;
   /** The report of the conversion. */
   report: string;
   /** Whether recordings bring the conversion closer. */
@@ -459,8 +537,8 @@ export interface Plan {
 
 /** Something that the page sends. */
 export interface Post {
-  /** The content, if there is any. */
-  content?: string | ArrayBuffer;
+  /** The content, if there is any. Only the browser version keeps a file instead of its bytes. */
+  content?: string | ArrayBuffer | File;
 }
 
 /** What came back. */
@@ -487,6 +565,8 @@ export interface Course {
   change: Change;
   /** How far in centimetres the bot of the copy is beside it at most. */
   beside: number;
+  /** What is different about the stretch, because the bot is not always there. */
+  parts: string[];
   /** Whether the map is in an old format, so that it has to be updated first. */
   is_old: boolean;
 }
@@ -509,11 +589,13 @@ export interface Living {
   place: Vec3;
   /** How wide and how high it is, as multiples of what its kind is. */
   size: Size;
+  /** How it is turned, if somebody can see that. */
+  turn?: Turned;
   /** Its health. */
   health: number;
 }
 
-/** A shot of a bot. */
+/** A shot. */
 export interface Shot {
   /** Where it began. */
   from: Vec3;
@@ -521,20 +603,80 @@ export interface Shot {
   to: Vec3;
 }
 
+/** Something of the player that has hit a bot. */
+export interface Strike {
+  /** The place of the bot in the list. */
+  slot: number;
+  /** The number of the bot. */
+  number: number;
+  /** The health that it takes away. */
+  damage: number;
+  /** Whether it hit the head. */
+  is_head: boolean;
+  /** Whether the bot died of it. */
+  is_kill: boolean;
+}
+
+/** What the camera of a player shows, if the game decides more of that than the mouse. */
+export interface Sight {
+  /** Where the camera is. */
+  place: Vec3;
+  /** How far it is turned to the right of the x axis, up, and to its right side, in degrees. */
+  turns: Vec3;
+  /** How large it shows things because of the sights: the tangent of half of its angle over the tangent without sights. */
+  zoom: number;
+  /** How far the mouse turns it because of the sights, as a part of what it does without them. */
+  pace: number;
+}
+
 /** Where everything is at a moment of a run. */
 export interface Moment {
   /** Seconds since the start. */
   time: number;
+  /** The blocks that have changed since the moment before. */
+  blocks: BlockNews[];
   /** Eyes of the player. */
   eyes: Vec3 | null;
   /** The bot at each place, or nothing. */
   bots: (Living | null)[];
+  /** When the run ends in seconds since the start, if the rules of the game decide that while it goes on. */
+  ends?: number | null;
+  /** Where the player looked as this life began, if the game decides that. */
+  ahead?: Vec3 | null;
   /** How often the player has died. */
   deaths: number;
   /** The part of the player's health that is left. */
   health: number;
+  /** The score so far, if something counts it. */
+  score: number | null;
   /** What the bots have shot since the moment before. */
   shots: Shot[];
+  /** What the player sees, if the game decides more of that than the mouse. */
+  view: Sight | null;
+  /** The rays that the player has shot since the moment before. */
+  volleys: Shot[];
+  /** What the shots of the player have hit since then. */
+  strikes: Strike[];
+  /** How many shots of the player have counted since the begin for the accuracy that the game shows, and how many of them as hits. */
+  counted: [number, number];
+  /** What the shots of all weapons of the player have done since the begin, if the game shows that. */
+  sums?: Sums | null;
+  /** The bullets that are left in the magazine and how many it holds, if it ever gets empty. */
+  ammo: [number, number] | null;
+  /** Where the things are that the player has shot and that still fly, and their radius. */
+  balls: [number, number, number, number][];
+}
+
+/** What the shots of all weapons of a player have done. */
+export interface Sums {
+  /** How many of them count. */
+  shots: number;
+  /** How many of them were hits. */
+  hits: number;
+  /** Their damage. */
+  damage: number;
+  /** The damage that they could have done. */
+  possible: number;
 }
 
 /** The begin of a run. */

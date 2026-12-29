@@ -148,6 +148,10 @@
             It gets up to {{ course.beside | number: '1.1-1' }} m away from the stretch, because
             fast bots cannot follow waypoints closely. “Places” keeps it exactly.
           </span>
+          } @for (part of course.parts; track part) {
+          <span class="mt-1.5 block text-xs leading-relaxed text-close first-letter:uppercase">
+            {{ part }}.
+          </span>
           }
         </span>
       </p>
@@ -175,10 +179,7 @@
       }
     </div>
     } @else {
-    <p class="text-muted-foreground">
-      No bot is there for the whole stretch. Choose a shorter one, or one in which no bot dies or
-      appears.
-    </p>
+    <p class="text-muted-foreground">No bot is there in this stretch. Choose another one.</p>
     } @if (problem()) {
     <p class="text-destructive flex gap-2 wrap-anywhere" role="alert">
       <span class="icon icon-[lucide--triangle-alert] mt-0.5"></span>

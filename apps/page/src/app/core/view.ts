@@ -1,13 +1,14 @@
 // Draws a scene with WebGL.
 
-import type { Cast, Scene, Size, Thing, ThingKind } from './data';
-import { JUMP, PARTS, between, momentOf, sized } from './tracks';
+import type { Block, BlockState, Cast, Scene, Size, Thing, ThingKind, Turned } from './data';
+import { JUMP, PARTS, between, momentOf, sized, turnAt, turning } from './tracks';
 import {
   type Colour,
   type Eye,
   type Ray,
   type Vec3,
   axes,
+  axesBy,
   clamp,
   cross,
   dot,
@@ -25,12 +26,13 @@ in vec4 colour;
 uniform mat4 view;
 uniform vec3 move;
 uniform vec3 size;
+uniform mat3 turn;
 out vec3 at;
 out vec3 up;
 out vec4 tint;
 void main() {
-  at = place * size + move;
-  up = normal / size;
+  at = turn * (place * size) + move;
+  up = turn * (normal / size);
   tint = colour;
   gl_Position = view * vec4(at, 1.0);
 }`;
@@ -77,6 +79,12 @@ const HEAD: Colour = [1, 0.36, 0.3, 1];
 const HELPER: Colour = [0.4, 0.65, 1, 0.45];
 const TRAIL_COLOUR: Colour = [1, 0.85, 0.5, 1];
 const WHITE: Colour = [1, 1, 1, 1];
+/** The axes of what is not turned. */
+const UPRIGHT: [Vec3, Vec3, Vec3] = [
+  [1, 0, 0],
+  [0, 1, 0],
+  [0, 0, 1],
+];
 /** The opacity of what has the same colour in any light. */
 const GLOWS = 2;
 const FAR = 200000;
@@ -96,12 +104,18 @@ interface Mesh {
   count: number;
 }
 
+/** What is drawn at the same time: what is solid, what somebody sees through, and what only shows if somebody wants that. */
+const LAYERS = ['solid', 'clear', 'hidden'] as const;
+type Layer = (typeof LAYERS)[number];
+
 /** How a mesh is drawn. */
 interface Look {
   /** Where it is. */
   move?: Vec3;
-  /** By how much it is stretched. */
+  /** By how much it is stretched, along its own axes. */
   size?: Vec3;
+  /** Where these lead. */
+  turn?: [Vec3, Vec3, Vec3];
   /** The colour by which its own ones are multiplied. */
   paint?: Colour;
   /** Whether it has the lines of the grid: 0 or 1. */
@@ -120,6 +134,8 @@ export interface Shown {
   place: Vec3;
   /** How wide and how high it is, as multiples of what its kind is. */
   size: Size;
+  /** How it is turned, if somebody can see that. */
+  turn?: Turned;
   /** The share of its health that is left. */
   share?: number;
   /** Whether it has just been hit. */
@@ -185,6 +201,7 @@ function places(gl: WebGL2RenderingContext, program: WebGLProgram) {
     view: at('view'),
     move: at('move'),
     size: at('size'),
+    turn: at('turn'),
     paint: at('paint'),
     eye: at('eye'),
     highest: at('highest'),
@@ -304,7 +321,11 @@ export function placeAt(scene: Scene, slot: number, time: number): Shown | null 
   const to = track[PARTS * next] === track[PARTS * index] ? read(next) : from;
   const way = minus(to.place, from.place);
   const part = length(way) > JUMP ? 0 : exact - index;
-  return { ...from, place: plus(from.place, way, part), size: between(from.size, to.size, part) };
+  const turns = scene.turns[slot];
+  const own = turnAt(turns, index);
+  const turn = turning(own, to === from ? own : turnAt(turns, next), part);
+  const size = between(from.size, to.size, part);
+  return { ...from, place: plus(from.place, way, part), size, turn };
 }
 
 /** Returns something that the browser should have made. */
@@ -335,6 +356,24 @@ function link(gl: WebGL2RenderingContext): WebGLProgram {
   return program;
 }
 
+/** Returns the numbers of the meshes of some things with their colours. */
+function listsOf(things: Thing[], colours = things.map(colourOf)): Record<Layer, number[]> {
+  const lists: Record<Layer, number[]> = { solid: [], clear: [], hidden: [] };
+  things.forEach((thing, i) => {
+    const isHidden = thing.kind === 'clip' || thing.kind === 'shots';
+    const layer = isHidden ? 'hidden' : COLOURS[thing.kind][3] < 1 ? 'clear' : 'solid';
+    addSides(lists[layer], thing.sides, colours[i]);
+  });
+  return lists;
+}
+
+/** Returns what a block consists of where it is. */
+function placed({ things }: Block, { place, axes: [x, y, z] }: BlockState): Thing[] {
+  const put = (corner: Vec3): Vec3 =>
+    [x, y, z].reduce((sum, axis, i) => plus(sum, scale(axis, corner[i])), place);
+  return things.map((thing) => ({ ...thing, sides: thing.sides.map((side) => side.map(put)) }));
+}
+
 /** A canvas that shows a scene. */
 export class View {
   /** What draws. */
@@ -346,9 +385,13 @@ export class View {
   /** Lines that change with each picture. */
   private readonly lines: Mesh;
   /** The map. */
-  private map: Record<'solid' | 'clear' | 'hidden', Mesh> | null = null;
-  /** The triangles that stop shots, each as a corner and two edges. */
-  private walls: [Vec3, Vec3, Vec3][] = [];
+  private map: Record<Layer, Mesh> | null = null;
+  /** The blocks of the map that change during a run. */
+  private moving: Record<Layer, Mesh> | null = null;
+  /** How these are, if they have been drawn. */
+  private states: BlockState[] | null = null;
+  /** Their colours, which they keep with any size. */
+  private colours: Colour[][] = [];
   /** The scene. */
   private scene: Scene | null = null;
   /** The camera of the last picture. */
@@ -408,51 +451,40 @@ export class View {
 
   /** Takes a scene. */
   load(scene: Scene): void {
-    for (const { array, buffer } of Object.values(this.map ?? {})) {
+    const old = [this.map, this.moving].flatMap((meshes) => Object.values(meshes ?? {}));
+    for (const { array, buffer } of old) {
       this.gl.deleteBuffer(buffer);
       this.gl.deleteVertexArray(array);
     }
     this.scene = scene;
-    const stopping = scene.solids.filter(({ kind }) => ['wall', 'glass', 'shots'].includes(kind));
-    this.walls = stopping
-      .flatMap(({ sides }) => sides)
-      .flatMap((side) =>
-        side
-          .slice(2)
-          .map((corner, i): [Vec3, Vec3, Vec3] => [
-            side[0],
-            minus(side[i + 1], side[0]),
-            minus(corner, side[0]),
-          ]),
-      );
-    const lists = { solid: [] as number[], clear: [] as number[], hidden: [] as number[] };
-    for (const thing of [...scene.solids, ...scene.zones]) {
-      const isHidden = thing.kind === 'clip' || thing.kind === 'shots';
-      const list = isHidden ? lists.hidden : COLOURS[thing.kind][3] < 1 ? lists.clear : lists.solid;
-      addSides(list, thing.sides, colourOf(thing));
-    }
-    this.map = {
-      solid: this.mesh(lists.solid),
-      clear: this.mesh(lists.clear),
-      hidden: this.mesh(lists.hidden),
-    };
+    const { solid, clear, hidden } = listsOf([...scene.solids, ...scene.zones]);
+    this.map = { solid: this.mesh(solid), clear: this.mesh(clear), hidden: this.mesh(hidden) };
+    this.moving = { solid: this.mesh([]), clear: this.mesh([]), hidden: this.mesh([]) };
+    this.colours = scene.blocks.map((block) => placed(block, block.state).map(colourOf));
+    this.states = null;
+    this.move([]);
   }
 
-  /** Tells whether a wall stops a shot before it has flown so far. */
-  blocks(from: Vec3, way: Vec3, far: number): boolean {
-    return this.walls.some(([corner, one, other]) => {
-      const p = cross(way, other);
-      const size = dot(one, p);
-      if (Math.abs(size) < 1e-9) return false;
-      const to = minus(from, corner);
-      const u = dot(to, p) / size;
-      if (u < 0 || u > 1) return false;
-      const q = cross(to, one);
-      const v = dot(way, q) / size;
-      if (v < 0 || u + v > 1) return false;
-      const reach = dot(other, q) / size;
-      return reach > 0.01 && reach < far;
+  /** Changes the blocks that change during a run. Those without a state are as they are at first. */
+  move(states: BlockState[]): void {
+    const { scene, moving, colours, states: old } = this;
+    if (!scene || !moving) return;
+    const now = scene.blocks.map(({ state }, i) => states[i] ?? state);
+    if (old && now.every((state, i) => state === old[i])) return;
+    this.states = now;
+    const all = scene.blocks.map((block, i) => {
+      const state = now[i];
+      const things = placed(block, state).map((thing, j) => ({ thing, colour: colours[i][j] }));
+      return { state, things };
     });
+    const shown = all.flatMap(({ state, things }) =>
+      things.filter(({ thing }) => (thing.kind === 'hurt' ? state.is_solid : state.is_seen)),
+    );
+    const lists = listsOf(
+      shown.map(({ thing }) => thing),
+      shown.map(({ colour }) => colour),
+    );
+    for (const layer of LAYERS) this.refill(moving[layer], lists[layer]);
   }
 
   /** Draws a mesh somewhere. */
@@ -461,6 +493,7 @@ export class View {
     const { gl, at } = this;
     gl.uniform3fv(at.move, look.move ?? [0, 0, 0]);
     gl.uniform3fv(at.size, look.size ?? [1, 1, 1]);
+    gl.uniformMatrix3fv(at.turn, false, (look.turn ?? UPRIGHT).flat());
     gl.uniform4fv(at.paint, look.paint ?? WHITE);
     gl.uniform1f(at.grid, look.grid ?? 0);
     gl.uniform1f(at.light, look.light ?? 1);
@@ -486,9 +519,15 @@ export class View {
     return { from: place, way: scale(way, 1 / length(way)) };
   }
 
+  /** How many times as wide as high its picture is. */
+  get wide(): number {
+    const { clientWidth, clientHeight } = this.canvas;
+    return clientWidth && clientHeight ? clientWidth / clientHeight : 16 / 9;
+  }
+
   /** Draws everything with some bots. The camera is at a place of this scene. */
   draw(place: Vec3, camera: Eye, picture: Picture): void {
-    const { gl, canvas, scene, at, map } = this;
+    const { gl, canvas, scene, at, map, moving } = this;
     const { bots, field, clips, trails, highest = null, marks } = picture;
     this.last = { place, camera: { ...camera }, field, highest };
     const sharp = Math.min(window.devicePixelRatio || 1, 2);
@@ -506,6 +545,7 @@ export class View {
     gl.disable(gl.BLEND);
     gl.depthMask(true);
     this.put(map.solid, { grid: 1 });
+    if (moving) this.put(moving.solid, { grid: 1 });
     const isHelper = (bot: Shown) => scene.bots[bot.kind].is_helper;
     for (const bot of bots) {
       if (!isHelper(bot)) this.putBot(scene, bot, bot.glow ? GLOW : tired(bot.share ?? 1));
@@ -516,7 +556,9 @@ export class View {
     gl.depthMask(false);
     bots.filter(isHelper).forEach((bot) => this.putBot(scene, bot, HELPER));
     this.put(map.clear);
+    if (moving) this.put(moving.clear);
     if (clips) this.put(map.hidden);
+    if (clips && moving) this.put(moving.hidden);
     gl.depthMask(true);
     if (marks) this.putMarks(marks.top, true);
   }
@@ -533,20 +575,24 @@ export class View {
     gl.enable(gl.DEPTH_TEST);
   }
 
-  /** Draws a bot. */
-  private putBot(scene: Scene, { kind, place, size }: Shown, paint: Colour): void {
-    const { shape, radius, height, head } = sized(scene.bots[kind], size);
-    const wide = Math.max(radius, 3);
+  /** Draws a bot, with its head at the end of its body. */
+  private putBot(scene: Scene, bot: Shown, paint: Colour): void {
+    const { shape, radius, height, head } = sized(scene.bots[bot.kind], bot.size);
+    const aside = bot.turn?.[4] ?? 1;
+    const turn = bot.turn ? axesBy(bot.turn) : UPRIGHT;
+    const wide = (part: number) => Math.max(radius * part, 3);
     this.put(this.shapes[shape], {
-      move: place,
-      size: [wide, wide, Math.max(height / 2, 3)],
+      move: bot.place,
+      size: [wide(2 - aside), wide(aside), Math.max(height / 2, 3)],
+      turn,
       paint,
     });
     if (!head) return;
-    const [ball, above] = head;
-    this.put(this.shapes.sphere, {
-      move: plus(place, [0, 0, above]),
-      size: [ball, ball, ball],
+    const [half, above] = head;
+    this.put(this.shapes[shape === 'box' ? 'box' : 'sphere'], {
+      move: plus(bot.place, turn[2], above),
+      size: [half, half, half],
+      turn,
       paint: HEAD,
     });
   }

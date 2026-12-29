@@ -3,8 +3,9 @@
 use super::*;
 use serde_json::Value;
 
-/// A scenario with a bot in front of the player.
-const TEXT: &str = "Name=Old\nTimelimit=60\nPlayerProfile=Me\nAddedBots=a.bot\nMapName=m.json\n\
+/// A scenario with a bot in front of the player. It has a team, a number of lives and the scale of its map, because KovaaKs makes no bot without the first two
+/// (0x1411df3c0), and a map without a size without the last one (0x140d214d0).
+const TEXT: &str = "Name=Old\nTimelimit=60\nPlayerProfile=Me\nAddedBots=a.bot\nBotTeams=0\nBotMaxLives=0\nMapName=m.json\nMapScale=1\n\
     [Bot Profile]\nName=a\nCharacterProfile=body\nDodgeProfileNames=d\nDodgeProfileWeights=1.0\n\
     [Dodge Profile]\nName=d\nToggleLeftRight=true\nMinLRTimeChange=0.3\nMaxLRTimeChange=0.9\n\
     [Character Profile]\nName=Me\nMaxHealth=1\n\
@@ -17,8 +18,8 @@ const TEXT: &str = "Name=Old\nTimelimit=60\nPlayerProfile=Me\nAddedBots=a.bot\nM
     {\"type\":\"gameObject\",\"name\":\"SpawnPoint\",\"location\":\"900.0, 0.0, 200.0\",\
     \"rotation\":\"0.0, 0.0, 0.0\",\"scale\":\"1.0, 1.0, 1.0\",\
     \"properties\":[{\"name\":\"PermittedCharacterProfiles\",\"value\":\"body\"}]},\
-    {\"type\":\"brush\",\"name\":\"Default\",\"mesh\":\"Cube\",\"location\":\"-500.0, -500.0, 0.0\",\
-    \"rotation\":\"0.0, 0.0, 0.0\",\"scale\":\"20.0, 10.0, 1.0\"}]}";
+    {\"type\":\"brush\",\"name\":\"Default\",\"mesh\":\"Cube\",\"location\":\"-5000.0, -5000.0, 0.0\",\
+    \"rotation\":\"0.0, 0.0, 0.0\",\"scale\":\"200.0, 100.0, 1.0\"}]}";
 
 /// Returns an app with an opened scenario.
 fn app() -> App {
@@ -72,13 +73,14 @@ fn scenarios_are_shown_alone() {
     }
 }
 
-/// Movement can be looked at first, and is downloaded with all its files.
+/// Movement can be looked at first, and is downloaded with all its files. The first bots of KovaaKs only appear by a timer that starts with the run (offset 2036
+/// of the Blueprint `FPSCharacter`), so nobody is there right at its start.
 #[test]
 fn movement_is_downloaded() {
     let mut app = app();
-    let about = "id=0&from=0&to=2&slot=0";
+    let about = "id=0&from=1&to=3&slot=0";
     let preview = ask(&mut app, &format!("/api/movement?{about}&game=1"));
-    assert_eq!(preview["files"][0], "Old 0-2 s bot 1.tds", "{preview}");
+    assert_eq!(preview["files"][0], "Old 1-3 s bot 1.tds", "{preview}");
     let (line, _) = fetch(&mut app, &format!("/api/export?{about}&game=1"));
     assert_eq!(line["folder"], "common/Aimbeast/Aimbeast/Trainer/Bots/TDS");
     let (line, _) = fetch(&mut app, &format!("/api/export?{about}&game=0"));

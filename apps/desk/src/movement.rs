@@ -21,7 +21,7 @@ const PARTS: usize = 6;
 const STILL: &str = "this bot does not move here, so there is no path";
 
 /// Reason for a stretch without a bot.
-const GONE: &str = "this bot is not there for the whole stretch";
+const GONE: &str = "this bot is not there in this stretch";
 
 /// Reason for a stretch without keys.
 const KEYLESS: &str = "this bot presses no keys here, so only its places can be saved";
@@ -33,6 +33,8 @@ pub struct Course {
     pub change: Change,
     /// How far in centimetres the bot of the copy is beside it at most.
     pub beside: f64,
+    /// What is different about the stretch, because the bot is not always there.
+    pub parts: Vec<String>,
     /// Whether the map is in an old format, so that it has to be updated first.
     pub is_old: bool,
 }
@@ -52,9 +54,11 @@ pub struct Stretch {
     turns_back: bool,
     /// The real second at which it begins.
     start: f64,
+    /// The real second at which it ends.
+    end: f64,
     /// How many different ones are wanted.
     count: usize,
-    /// How the scenario is played, until the end of the stretch.
+    /// How the scenario is played, at least until the end of the stretch.
     wish: Wish,
 }
 
@@ -66,6 +70,8 @@ pub struct Movement {
     parts: Vec<Part>,
     /// What they cannot hold.
     losses: Vec<&'static str>,
+    /// What is different about the stretch, because the bot is not always there.
+    limits: Vec<String>,
 }
 
 /// What somebody would get.
@@ -73,8 +79,8 @@ pub struct Movement {
 pub struct Preview {
     /// The names of the files.
     files: Vec<String>,
-    /// What they cannot hold.
-    losses: Vec<&'static str>,
+    /// What is different about the stretch, and what the files cannot hold.
+    losses: Vec<String>,
 }
 
 impl Stretch {
@@ -92,6 +98,7 @@ impl Stretch {
             turns_back: is_on("back"),
             slot: number("slot").unwrap_or_default().max(0.0) as usize,
             start,
+            end,
             count: number("count")
                 .unwrap_or(1.0)
                 .clamp(1.0, DESK.movement.most) as usize,
@@ -100,6 +107,45 @@ impl Stretch {
                 ..wish(&number)
             },
         })
+    }
+
+    /// Returns the part of the stretch in which the bot is there: from the moment in which it appears until it dies or is moved somewhere else. A single moment is
+    /// no movement.
+    fn fitted(&self, scene: &Scene) -> Option<Self> {
+        let moments = self.moments(scene)?;
+        let late = moments.iter().position(|[kind, ..]| *kind >= 0.0)?;
+        let mut steps = moments[late..].windows(2);
+        let left = steps.position(|pair| !goes_on(&pair[0], &pair[1]));
+        let count = left.unwrap_or(moments.len() - late);
+        let all = scene.tracks[self.slot].as_chunks::<PARTS>().0.len();
+        let first = all - moments.len() + late;
+        let time = |moment: f64| moment * self.wish.time / all as f64;
+        (count > 1).then(|| Self {
+            start: if late > 0 {
+                time(first as f64 + 0.5)
+            } else {
+                self.start
+            },
+            end: left.map_or(self.end, |left| time((first + left) as f64)),
+            ..*self
+        })
+    }
+
+    /// Says what is different from the stretch that somebody wanted.
+    fn limits(&self, wanted: &Self) -> Vec<String> {
+        let late = (self.start != wanted.start).then(|| {
+            format!(
+                "the bot only appears after {:.1} s, so the movement begins there",
+                self.start
+            )
+        });
+        let short = (self.end != wanted.end).then(|| {
+            format!(
+                "the bot dies or is somewhere else after {:.1} s, so the movement ends there",
+                self.end
+            )
+        });
+        late.into_iter().chain(short).collect()
     }
 
     /// Returns what the bot did during the stretch, if it was there all the time and pressed keys if they are wanted.
@@ -115,8 +161,9 @@ impl Stretch {
 
     /// Returns the part of a list with something for each moment or frame that is within the stretch.
     fn part<'a, T>(&self, all: &'a [T]) -> &'a [T] {
-        let first = (all.len() as f64 * self.start / self.wish.time) as usize;
-        all.get(first..).unwrap_or_default()
+        let at = |time: f64| all.len() as f64 * time / self.wish.time;
+        let last = (at(self.end).ceil() as usize).min(all.len());
+        all.get(at(self.start) as usize..last).unwrap_or_default()
     }
 
     /// Returns the numbers of the track of the bot for each moment of the stretch.
@@ -157,15 +204,9 @@ impl Stretch {
     fn points(&self, scene: &Scene) -> Option<Vec<Point>> {
         let moments = self.moments(scene)?;
         let [kind, ..] = moments.first()?;
-        let is_same = *kind >= 0.0 && moments.iter().all(|moment| moment[0] == *kind);
-        let points = moments.iter().map(|[_, x, y, z, ..]| {
-            let [x, y, z] = [x, y, z].map(|part| f64::from(*part));
-            Point::new(x, y, z)
-        });
-        let points: Vec<_> = points.collect();
-        let mut steps = points.windows(2);
-        (is_same && steps.all(|pair| (pair[1] - pair[0]).length() <= DESK.movement.jump))
-            .then_some(points)
+        let mut steps = moments.windows(2);
+        let is_there = *kind >= 0.0 && steps.all(|pair| goes_on(&pair[0], &pair[1]));
+        is_there.then(|| moments.iter().map(place_of).collect())
     }
 
     /// Returns what the bot pressed, if it always had keys and used them.
@@ -178,7 +219,7 @@ impl Stretch {
 
     /// Returns the name for the files of a scenario.
     fn name(&self, scenario: &str) -> String {
-        let [start, end] = [self.start, self.wish.time].map(|time| (time * 10.0).round() / 10.0);
+        let [start, end] = [self.start, self.end].map(|time| (time * 10.0).round() / 10.0);
         let name = format!("{} {start}-{end} s bot {}", scenario.trim(), self.slot + 1);
         let letters = name.chars();
         letters
@@ -187,10 +228,20 @@ impl Stretch {
     }
 }
 
+/// Returns where a bot is at a moment.
+fn place_of([_, x, y, z, ..]: &[f32; PARTS]) -> Point {
+    Point::from([x, y, z].map(|part| f64::from(*part)))
+}
+
+/// Tells whether the same bot is there at the next moment, without a jump to another place.
+fn goes_on(now: &[f32; PARTS], next: &[f32; PARTS]) -> bool {
+    now[0] == next[0] && (place_of(next) - place_of(now)).length() <= DESK.movement.jump
+}
+
 impl Old<'_> {
     /// Saves the movement of a bot in the scenario, in a copy of it, or in the conversion of either.
     pub fn movement(&self, plan: Option<&Plan>, stretch: &Stretch) -> Result<Movement, String> {
-        let takes = match self.version(plan, stretch.is_new)? {
+        let (takes, limits) = match self.version(plan, stretch.is_new)? {
             Some(fresh) => fresh.with(self, |new| new.takes(stretch))?,
             None => self.takes(stretch)?,
         };
@@ -203,6 +254,7 @@ impl Old<'_> {
             game,
             parts: Vec::new(),
             losses: Vec::new(),
+            limits,
         };
         for take in &takes {
             let saved = game.save(take).map_err(|error| error.to_string())?;
@@ -217,9 +269,12 @@ impl Old<'_> {
     /// Returns the change of the scenario, or of a copy of it, that lets a bot repeat a stretch of its way, and how well it
     /// does.
     pub fn path(&self, plan: Option<&Plan>, stretch: &Stretch) -> Result<Course, String> {
-        let find =
-            |old: &Old| -> Result<Change, String> { Ok(stretch.path(&old.watch(stretch.wish)?)?) };
-        let change = match self.version(plan, false)? {
+        let find = |old: &Old| -> Result<(Change, Vec<String>), String> {
+            let scene = old.watch(stretch.wish)?;
+            let fitted = stretch.fitted(&scene).ok_or(GONE)?;
+            Ok((fitted.path(&scene)?, fitted.limits(stretch)))
+        };
+        let (change, parts) = match self.version(plan, false)? {
             Some(fresh) => fresh.with(self, find)?,
             None => find(self)?,
         };
@@ -235,27 +290,35 @@ impl Old<'_> {
         Ok(Course {
             change,
             beside,
+            parts,
             is_old,
         })
     }
 
     /// Plays it with one seed after the other until there are as many different movements as somebody wants. The first
-    /// one has to be there, because it is the one that somebody saw.
-    fn takes(&self, stretch: &Stretch) -> Result<Vec<Take>, String> {
-        let mut all: Vec<Moves> = Vec::new();
-        for seed in (stretch.wish.seed..).take(stretch.count * DESK.movement.tries) {
+    /// one has to be there, because it is the one that somebody saw. It decides from when and until when the others count too, and also returns what
+    /// is different about that.
+    fn takes(&self, wanted: &Stretch) -> Result<(Vec<Take>, Vec<String>), String> {
+        let seen = self.watch(wanted.wish)?;
+        let stretch = &wanted.fitted(&seen).ok_or(GONE)?;
+        let mut all = vec![stretch.cut(&seen)?];
+        for seed in (stretch.wish.seed..)
+            .take(stretch.count * DESK.movement.tries)
+            .skip(1)
+        {
+            if all.len() == stretch.count {
+                break;
+            }
             let scene = self.watch(Wish {
                 seed,
                 ..stretch.wish
             })?;
-            match stretch.cut(&scene) {
-                Err(reason) if all.is_empty() => return Err(reason.to_owned()),
-                Ok(moves) if !all.contains(&moves) => all.push(moves),
-                _ => {}
-            }
-            if all.len() == stretch.count {
-                break;
-            }
+            all.extend(
+                stretch
+                    .cut(&scene)
+                    .ok()
+                    .filter(|moves| !all.contains(moves)),
+            );
         }
         let name = stretch.name(self.name);
         let is_single = all.len() == 1;
@@ -267,7 +330,7 @@ impl Old<'_> {
             },
             moves,
         });
-        Ok(takes.collect())
+        Ok((takes.collect(), stretch.limits(wanted)))
     }
 }
 
@@ -276,7 +339,12 @@ impl Movement {
     pub fn preview(&self) -> Preview {
         Preview {
             files: self.parts.iter().map(Part::file_name).collect(),
-            losses: self.losses.clone(),
+            losses: self
+                .limits
+                .iter()
+                .cloned()
+                .chain(self.losses.iter().map(|&loss| loss.to_owned()))
+                .collect(),
         }
     }
 

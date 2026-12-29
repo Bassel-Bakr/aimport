@@ -3,8 +3,9 @@
 use super::*;
 use contracts::trainer::FileName;
 
-/// A scenario with a bot that turns around every half second.
-const TEXT: &str = "Name=Old\nTimelimit=60\nPlayerProfile=Me\nAddedBots=a.bot\nMapName=m.json\n\
+/// A scenario with a bot that turns around every half second. It has a team and a number of lives, because KovaaKs makes no bot for which one of these lists has
+/// no entry (0x1411df3c0), and the scale of its map, without which that is 0 (0x140d214d0).
+const TEXT: &str = "Name=Old\nTimelimit=60\nPlayerProfile=Me\nAddedBots=a.bot\nBotTeams=0\nBotMaxLives=0\nMapName=m.json\nMapScale=1\n\
     [Bot Profile]\nName=a\nCharacterProfile=body\nDodgeProfileNames=d\nDodgeProfileWeights=1.0\n\
     [Dodge Profile]\nName=d\nToggleLeftRight=true\nMinLRTimeChange=0.3\nMaxLRTimeChange=0.9\n\
     [Character Profile]\nName=Me\nMaxHealth=1\n\
@@ -19,6 +20,12 @@ const TEXT: &str = "Name=Old\nTimelimit=60\nPlayerProfile=Me\nAddedBots=a.bot\nM
     \"properties\":[{\"name\":\"PermittedCharacterProfiles\",\"value\":\"body\"}]},\
     {\"type\":\"brush\",\"name\":\"Default\",\"mesh\":\"Cube\",\"location\":\"-5000.0, -5000.0, 0.0\",\
     \"rotation\":\"0.0, 0.0, 0.0\",\"scale\":\"200.0, 100.0, 1.0\"}]}";
+
+/// Returns the scenario with a bot that never presses a key. Without a movement profile, it would have the usual one of the game, which moves it to all sides.
+fn idle() -> String {
+    let still = "ToggleLeftRight=false\nToggleForwardBack=false\nMinTargetDistance=0\nMaxTargetDistance=100000\n";
+    TEXT.replace("ToggleLeftRight=true\n", still)
+}
 
 /// Saves a movement of the usual scenario with some numbers of the page.
 fn save(numbers: &[(&str, f64)]) -> Result<Movement, String> {
@@ -90,7 +97,7 @@ fn places_are_saved_for_one_game() {
 /// A bot that never presses a key only has places.
 #[test]
 fn keys_need_a_press() {
-    let text = TEXT.replace("DodgeProfileNames=d\nDodgeProfileWeights=1.0\n", "");
+    let text = idle();
     let stretch = [("from", 1.0), ("to", 4.0)];
     let error = save_from(&text, &stretch).err();
     assert_eq!(error.as_deref(), Some(KEYLESS));
@@ -112,16 +119,62 @@ fn files_have_their_places() {
     assert_eq!(paths, expected);
 }
 
-/// A bot that dies within the stretch, one that is not there, and a stretch without a length are refused.
+/// A bot that is not there and a stretch without a length are refused.
 #[test]
 fn stretches_need_a_bot() {
     for numbers in [
-        [("from", 1.0), ("to", 4.0), ("life", 2.0)],
         [("from", 1.0), ("to", 4.0), ("slot", 1.0)],
         [("from", 4.0), ("to", 4.0), ("slot", 0.0)],
     ] {
         assert!(save(&numbers).is_err(), "{numbers:?}");
     }
+}
+
+/// The first bot only appears a moment after the start (offset 2036 of the Blueprint `FPSCharacter`), so its movement begins there. With a life, it also ends when the
+/// bot dies. The names of the files and what somebody reads first say so.
+#[test]
+fn stretches_begin_and_end_with_the_bot() {
+    let begins = "the bot only appears after ";
+    let ends = "the bot dies or is somewhere else after ";
+    for (life, reasons) in [(None, &[begins][..]), (Some(2.0), &[begins, ends])] {
+        let life = life.map(|life| ("life", life));
+        let numbers: Vec<_> = [("from", 0.0), ("to", 4.0)]
+            .into_iter()
+            .chain(life)
+            .collect();
+        let preview = save(&numbers).expect("the bot is there").preview();
+        let times: Vec<_> = preview
+            .losses
+            .iter()
+            .zip(reasons)
+            .map(|(found, reason)| {
+                let time = found
+                    .strip_prefix(reason)
+                    .and_then(|rest| rest.split_once(" s,"));
+                time.expect("the reason has a time").0.to_owned()
+            })
+            .collect();
+        assert_eq!(times.len(), reasons.len(), "{:?}", preview.losses);
+        let end = times
+            .get(1)
+            .map_or("4", String::as_str)
+            .trim_end_matches(".0");
+        let name = format!("Old {}-{end} s bot 1.", times[0].trim_end_matches(".0"));
+        assert!(
+            preview.files.iter().all(|file| file.starts_with(&name)),
+            "{name} {:?}",
+            preview.files
+        );
+        let path =
+            with(TEXT, &numbers, |old, stretch| old.path(None, stretch)).expect("the bot moves");
+        assert_eq!(path.parts.len(), reasons.len());
+    }
+    assert!(
+        save(&[("from", 1.0), ("to", 4.0)])
+            .expect("the bot is there")
+            .limits
+            .is_empty()
+    );
 }
 
 /// How far a bot may be beside its path, in cm. In 40 stretches, that was 16 to 49, and 29 in the middle.
@@ -136,8 +189,10 @@ fn stretches_become_paths() {
     let Course {
         change: path,
         beside,
+        parts,
         is_old,
     } = path.expect("the bot moves");
+    assert!(parts.is_empty(), "{parts:?}");
     assert!(beside < BESIDE && !is_old, "{beside}");
     let Change::Path { bot, points, speed } = &path else {
         panic!("{path:?}");
@@ -171,7 +226,7 @@ fn stretches_become_paths() {
 /// A bot that stands still has no path.
 #[test]
 fn paths_need_a_way() {
-    let text = TEXT.replace("DodgeProfileNames=d\nDodgeProfileWeights=1.0\n", "");
+    let text = idle();
     let stretch = [("from", 1.0), ("to", 4.0)];
     let error = with(&text, &stretch, |old, stretch| old.path(None, stretch)).err();
     assert_eq!(error.as_deref(), Some(STILL));
@@ -187,13 +242,23 @@ fn old_maps_are_updated_for_paths() {
         )
     };
     let [player, bots] = [spawn(0, "teamB"), spawn(900, "teamA")];
-    let settings = settings.replace("m.json", "m.map\nPlayerTeam=1\nBotTeams=2");
+    let settings = settings
+        .replace("BotTeams=0", "BotTeams=2")
+        .replace("m.json", "m.map\nPlayerTeam=1");
     let corners = [-50, 0].map(|y| {
         [[-9000, -9000], [9000, -9000], [-9000, 9000], [9000, 9000]]
             .map(|[x, z]| format!("\t\t\t{x} {y} {z}\n"))
             .concat()
     });
-    let floor = format!("\tbrush\n\t\tvertices\n{}\t\tfaces\n", corners.concat());
+    let faces = [
+        "0 1 3 2", "4 6 7 5", "0 4 5 1", "1 5 7 3", "3 7 6 2", "2 6 4 0",
+    ];
+    let faces = faces.map(|corners| format!("\t\t\t0.0 0.0 1.0 1.0 0.0 {corners} 0x00000000 \n"));
+    let floor = format!(
+        "\tbrush\n\t\tvertices\n{}\t\tfaces\n{}",
+        corners.concat(),
+        faces.concat()
+    );
     let old = format!("{settings}[Map Data]\nreflex map version 8\nglobal\n{floor}{player}{bots}");
     let numbers = [("from", 1.0), ("to", 4.0), ("back", 1.0)];
     let path = with(&old, &numbers, |old, stretch| old.path(None, stretch));

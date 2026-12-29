@@ -110,7 +110,7 @@ export class Export {
   protected readonly origin = signal(0);
   /** The version of the bot. A path is always that of the scenario itself. */
   protected readonly side = computed(() => (this.isPath() ? 0 : this.origin()));
-  /** The bots of that version that are there for the whole stretch. */
+  /** The bots of that version that are there at any time of the stretch. */
   protected readonly bots = computed(() => {
     const scene = this.session.pair()?.scenes[this.side()];
     return scene ? present(scene, this.stretch()) : [];
@@ -180,7 +180,15 @@ export class Export {
     const { bot, points, speed } = path.change;
     const count = this.bots().filter(({ name }) => name.startsWith(`${bot}, place `)).length;
     const beside = path.beside > NOTICED ? path.beside / 100 : 0;
-    return { bot, turns: points.length, speed, count, beside, isOld: path.is_old };
+    return {
+      bot,
+      turns: points.length,
+      speed,
+      count,
+      beside,
+      parts: path.parts,
+      isOld: path.is_old,
+    };
   });
   /** The files that somebody gets. */
   protected readonly files = computed(() => {

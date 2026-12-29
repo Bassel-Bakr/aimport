@@ -10,6 +10,7 @@ const MOST = 64 << 20;
 
 /** Says why the program has not answered. It ends the connection if it gets too much. */
 function reason(error: unknown, content: Post['content'] = ''): unknown {
+  if (content instanceof File) return error;
   const size = typeof content === 'string' ? content.length : content.byteLength;
   if (size <= MOST) return error;
   const [all, most] = [size, MOST].map((bytes) => Math.ceil(bytes / 2 ** 20));

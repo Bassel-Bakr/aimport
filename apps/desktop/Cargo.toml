@@ -19,11 +19,16 @@ path = "src/main.rs"
 name = "aimport-window"
 path = "src/window.rs"
 
+[features]
+# Makes the rules of the simulation into code (docs/logic.md, "Compiled rules").
+compiled-rules = ["aimport-desk/compiled-rules"]
+
 [dependencies]
 aimport-constants.workspace = true
 aimport-contracts.workspace = true
 aimport-convert.workspace = true
 aimport-desk.workspace = true
+aimport-archive.workspace = true
 aimport-platform.workspace = true
 aimport-simulation.workspace = true
 aimport-support.workspace = true

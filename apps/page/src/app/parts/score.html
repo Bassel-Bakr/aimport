@@ -34,7 +34,9 @@
       </div>
       }
     </dl>
-    @if (differs()) {
+    @if (alike(); as text) {
+    <p class="text-soft mb-3 text-sm">{{ text }}</p>
+    } @if (differs()) {
     <div class="segments mb-3 w-full" role="group" aria-label="Version">
       @for (it of versions(); track it.side) {
       <button

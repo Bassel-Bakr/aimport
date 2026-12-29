@@ -74,11 +74,11 @@ export class Server {
   /** Asks for something. */
   private async ask<T>(path: string, post?: Post): Promise<T> {
     const answer = await ask(path, post);
-    const data = answer.data as T & { error?: string };
-    if (data.error) throw new Error(data.error);
-    const { name } = data as Partial<Download>;
+    const data = answer.data as (T & { error?: string }) | null;
+    if (data?.error) throw new Error(data.error);
+    const name = (data as Partial<Download> | null)?.name;
     if (answer.file && name) save(name, answer.file);
-    return data;
+    return data as T;
   }
 
   /** Sends something. */
@@ -89,6 +89,16 @@ export class Server {
   /** Opens a file, and lists all scenarios then. */
   async open(file: File): Promise<Line[]> {
     return this.ask(`/api/open?name=${file.name}`, { content: await file.arrayBuffer() });
+  }
+
+  /** Returns where the archive of KovaaKs is in the folder of Steam. Only the browser version needs that. */
+  archive(): Promise<string> {
+    return this.ask('/api/archive');
+  }
+
+  /** Lets the browser version read the archive, piece by piece and without a copy of it. */
+  async show(file: File): Promise<void> {
+    await this.ask(`/api/game?length=${file.size}`, { content: file });
   }
 
   /** Lists all scenarios. */

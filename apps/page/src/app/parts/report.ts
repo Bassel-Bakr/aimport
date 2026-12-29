@@ -4,7 +4,7 @@ import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 
 import { LOOKS } from '../core/looks';
-import { ORDER, read } from '../core/report';
+import { ORDER, partsOf, read } from '../core/report';
 import { Panes } from '../state/panes';
 import { Session } from '../state/session';
 import { Names } from './names';
@@ -15,7 +15,7 @@ const FIRST_TEXTS = 3;
 /** Marks names that are all settings. */
 const mark = (names: string): string => `\`${names.replaceAll(', ', '`, `')}\``;
 
-/** Shows what the conversion lost, in groups that somebody can show and hide. */
+/** Shows how the conversion works where it had to go another way, and what it lost, in groups that somebody can show and hide. */
 @Component({
   selector: 'app-report',
   imports: [DecimalPipe, Names],
@@ -26,6 +26,10 @@ export class Report {
   protected readonly session = inject(Session);
   /** What is open. */
   protected readonly panes = inject(Panes);
+  /** How the conversion does what its game does in another way. */
+  protected readonly notes = computed(() =>
+    (this.session.pair()?.notes ?? []).map((note) => ({ ...note, parts: partsOf(note) })),
+  );
   /** Everything in the report. Long lists of reasons are split. */
   private readonly all = computed(() =>
     read(this.session.pair()?.report ?? '').map((remark) => {

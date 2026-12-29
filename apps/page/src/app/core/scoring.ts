@@ -68,3 +68,13 @@ export function verdict({ fast, careful, level }: Duel, miss: number): string {
   if (level === null) return `${wins}, whatever a miss costs.`;
   return `${wins}. If a miss cost ${level} ${level === 1 ? 'point' : 'points'}, both would get about the same.`;
 }
+
+/** Shows a number with some decimals at most. */
+const shown = (number: number, digits: number): string =>
+  number.toLocaleString('en-US', { maximumFractionDigits: digits });
+
+/** Says which score of the original is as good as one of a conversion that multiplies all points. */
+export function alike(factor: number, best: number, [old, fresh]: readonly string[]): string {
+  const [here, there] = [best, best / factor].map((points) => shown(points, points < 10 ? 2 : 0));
+  return `All points are multiplied by ${shown(factor, 3)} in ${fresh}, so ${here} there is as good as ${there} in ${old}.`;
+}

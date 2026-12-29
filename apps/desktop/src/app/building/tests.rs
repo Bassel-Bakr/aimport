@@ -8,10 +8,13 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
 
-/// A scenario with a bot in front of the player.
-const TEXT: &str = "Name=Old\nTimelimit=60\nPlayerProfile=Me\nAddedBots=a.bot\nMapName=m.json\n\
-    [Bot Profile]\nName=a\nCharacterProfile=body\n[Character Profile]\nName=Me\nMaxHealth=1\n\
-    [Character Profile]\nName=body\nMaxHealth=5\nMainBBRadius=30\nMainBBHeight=60\n\
+/// A scenario with a bot that slowly walks from side to side in front of the player. It has a team, a number of lives and the scale of its map, because KovaaKs makes no bot without the
+/// first two (0x1411df3c0), and a map of size 0 without the last one (0x140d214d0). The player only gets a place by `PlayerCharacters`, and a bot
+/// without a movement profile would have the usual one of the game.
+const TEXT: &str = "Name=Old\nTimelimit=60\nPlayerProfile=Me\nPlayerCharacters=Me\nAddedBots=a.bot\nBotTeams=0\nBotMaxLives=0\nMapName=m.json\nMapScale=1\n\
+    [Dodge Profile]\nName=d\nToggleLeftRight=true\nToggleForwardBack=false\nMinLRTimeChange=0.5\nMaxLRTimeChange=0.5\nMinTargetDistance=0\nMaxTargetDistance=100000\n\
+    [Bot Profile]\nName=a\nCharacterProfile=body\nDodgeProfileNames=d\nDodgeProfileWeights=1.0\n[Character Profile]\nName=Me\nMaxHealth=1\n\
+    [Character Profile]\nName=body\nMaxHealth=5\nMaxSpeed=100\nMainBBRadius=30\nMainBBHeight=60\n\
     [Map Data]\n{\"version\":\"1.0.0\",\"objects\":[\
     {\"type\":\"gameObject\",\"name\":\"SpawnPoint\",\"location\":\"0.0, 0.0, 200.0\",\
     \"rotation\":\"0.0, 0.0, 0.0\",\"scale\":\"1.0, 1.0, 1.0\",\
@@ -87,17 +90,21 @@ fn scenarios_are_compared() {
     fs::remove_dir_all(folder("similar")).expect("only this test uses the folder");
 }
 
-/// Movement goes into the folders of the player, and is replaced only if somebody wants that.
+/// Movement goes into the folders of the player, and is replaced only if somebody wants that. Its files say from when on the bot was there, which is a moment
+/// after the start of a run.
 #[test]
 fn movement_is_saved() {
     let app = app("movement");
     let ask = |more: &str| app.export(&request(&format!("from=0&to=2&slot=0&places=1{more}"), ""));
     assert!(ask("").expect("the bot is there").is_done());
     let saved = folder("movement").join("common/FPSAimTrainer/FPSAimTrainer/Saved/SaveGames");
-    let recording = saved.join("Playbacks/Old 0-2 s bot 1.plbck");
+    let recording = saved.join("Playbacks/Old 0.1-2 s bot 1.plbck");
+    let files = fs::read_dir(saved.join("Playbacks")).expect("it was written");
+    let files: Vec<_> = files.flatten().map(|file| file.path()).collect();
+    assert!(files.contains(&recording), "{files:?}");
     let read = || fs::read(&recording).expect("it was written");
     let first = read();
-    assert!(saved.join("Dodge/Old 0-2 s bot 1.dodge").is_file());
+    assert!(saved.join("Dodge/Old 0.1-2 s bot 1.dodge").is_file());
     assert!(!ask("&back=1").expect("the bot is there").is_done());
     assert_eq!(read(), first);
     fs::remove_dir_all(folder("movement")).expect("only this test uses the folder");

@@ -53,6 +53,41 @@
     </p>
     }
   </section>
+  @if (gaps().length) {
+  <section>
+    <h2 class="mb-2 font-semibold">Not played yet</h2>
+    @for (gap of gaps(); track gap.side) {
+    <h3 class="flex items-center gap-2 text-sm wrap-anywhere">
+      <span class="game" [attr.data-game]="games()[gap.side]"></span>{{ session.names()[gap.side] }}
+    </h3>
+    <ul class="text-soft mb-2 list-disc pl-5 text-sm">
+      @for (text of gap.unplayed; track text) {
+      <li>{{ text }}</li>
+      }
+    </ul>
+    }
+  </section>
+  } @if (offersGame()) {
+  <section>
+    <h2 class="mb-2 font-semibold">Your KovaaKs</h2>
+    <app-game />
+  </section>
+  }
+  <section>
+    <h2 class="mb-2 font-semibold">Keys in a run</h2>
+    <dl class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2 text-sm">
+      <dt>Left button</dt>
+      <dd class="text-soft">shoot</dd>
+      <dt>Right button</dt>
+      <dd class="text-soft">hold the sights</dd>
+      @for (row of held; track row.what) {
+      <dt class="flex gap-1">
+        @for (key of row.keys; track key) { <kbd class="kbd">{{ key }}</kbd> }
+      </dt>
+      <dd class="text-soft">{{ row.what }}</dd>
+      }
+    </dl>
+  </section>
   <section>
     <h2 class="mb-2 font-semibold">Keys</h2>
     <dl class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2 text-sm">
