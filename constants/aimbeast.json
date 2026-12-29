@@ -436,6 +436,9 @@
   "spawn_read": {
     "frame": 0.02
   },
+  "spawn_level": {
+    "vertical": 0.999999
+  },
   "spawn_sides": {
     "most_points": 48,
     "apart": 1000.0,

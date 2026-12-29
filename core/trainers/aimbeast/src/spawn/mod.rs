@@ -4,6 +4,7 @@ pub(crate) mod blocked;
 pub(crate) mod corners;
 pub(crate) mod crowds;
 pub(crate) mod heights;
+pub(crate) mod level;
 pub(crate) mod lives;
 pub(crate) mod notes;
 pub(crate) mod once;

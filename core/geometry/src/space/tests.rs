@@ -109,6 +109,19 @@ fn directions_can_be_upright() {
     assert!(upright.apply(Y).z.abs() < 1e-9);
 }
 
+/// A level direction has the same right side, however far up it looked. Where it looks up straight, a roll turns it like a yaw.
+#[test]
+fn directions_can_be_level() {
+    let turn = Rotation::from_degrees(0.0, 40.0, 130.0);
+    let level = Rotation::from_degrees(0.0, 0.0, 130.0);
+    assert_near(turn.level().apply(X), level.apply(X));
+    for (roll, yaw, expected) in [(0.0, 0.0, 0.0), (-90.0, 0.0, 90.0), (104.0, 14.0, -90.0)] {
+        let up = Rotation::from_degrees(roll, 90.0, yaw).level();
+        let expected = Rotation::from_degrees(0.0, 0.0, expected);
+        assert!((up.apply(X) - expected.apply(X)).length() < 1e-6, "{roll}");
+    }
+}
+
 /// A wedge has five sides that face away from it, with ordered corners.
 #[test]
 fn wedges_have_five_sides() {

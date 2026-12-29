@@ -242,6 +242,16 @@ impl Rotation {
         Self::from_degrees(0.0, pitch, front.y.arctangent_over(front.x).to_degrees())
     }
 
+    /// Returns the level direction whose right side leads the same way, also if this one looks straight up or down.
+    pub fn level(self) -> Self {
+        let [_, right, _] = self.axes();
+        if right.x == 0.0 && right.y == 0.0 {
+            return self.upright();
+        }
+        let side = right.y.arctangent_over(right.x).to_degrees();
+        Self::from_degrees(0.0, 0.0, side - 90.0)
+    }
+
     /// Returns the roll, the pitch and the yaw in degrees that build this turn.
     pub fn degrees(self) -> [f64; 3] {
         let [front, right, _] = self.axes();

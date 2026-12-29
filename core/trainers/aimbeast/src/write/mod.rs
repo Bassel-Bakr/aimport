@@ -26,7 +26,7 @@ use crate::reaction::knockback::is_moved;
 use crate::score::events::{going_on, letting_in};
 use crate::score::write::Score;
 use crate::session::write::{end_records, ends_by_kills, player_records};
-use crate::spawn::{once, sides, slots};
+use crate::spawn::{level, once, sides, slots};
 use crate::wall::rebounds;
 use crate::write::bots::{Choosing, NewBots};
 use crate::write::map::Helpers;
@@ -69,6 +69,8 @@ pub(crate) fn files(
     let source = scenario;
     let trials = Trials::new(scenario, effort).filter(|_| !is_stage);
     let movement = if is_stage { Effort::Quick } else { effort };
+    let upright = level::settle(scenario);
+    let scenario = upright.as_ref().unwrap_or(scenario);
     let lifted = overhead::lift(scenario, report);
     let scenario = lifted.as_ref().unwrap_or(scenario);
     let spring = springs::lay(scenario, report);

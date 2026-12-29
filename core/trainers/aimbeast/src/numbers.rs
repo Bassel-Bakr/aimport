@@ -166,6 +166,8 @@ pub struct All {
     pub spawn_points: SpawnPoints,
     /// Those of `spawn::read`.
     pub spawn_read: SpawnRead,
+    /// Those of `spawn::level`.
+    pub spawn_level: SpawnLevel,
     /// Those of `spawn::sides`.
     pub spawn_sides: SpawnSides,
     /// Those of `spawn::slots`.
@@ -1229,6 +1231,14 @@ pub struct SpawnRead {
     /// Time in seconds that nobody notices. A spawn point that is blocked for no
     /// longer is always free.
     pub frame: f64,
+}
+
+/// The numbers of `spawn::level`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpawnLevel {
+    /// From when on a spawn point looks straight up or down, as the sine of the angle. The engine draws the same line for its angles.
+    pub vertical: f64,
 }
 
 /// The numbers of `spawn::sides`.

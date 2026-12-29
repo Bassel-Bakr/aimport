@@ -1208,6 +1208,10 @@ long times the scale. So bots also appeared next to where they should, and outsi
 the conversion. Played for 8 s, bots were outside of the map in 60 of the 137 converted scenarios with volumes, and are
 in 7 now, in which they also are in the original **[simulated]**.
 
+**Tilted spawn points [read, since 2026-12-29]** (`core/trainers/aimbeast/src/spawn/level.rs`). In KovaaKs, a body takes the whole rotation of its spawn point (C-073), and the keys lead along the axes of that body (0x14106ce50), of which the engine only takes the level part (0x142b34b30). So a bot whose spawn point looks straight up still strafes at its whole speed. In Aimbeast, a spawn point that looks up or down
+leans its bot or the player for the whole life, the roll gets lost, and the body hardly walks (0x1429f7220): the enemies of "Infernal Maze" crept with 25 instead of 946 cm/s. So all spawn points become level, but for those of bots that fly. A bot that only strafes keeps the direction of its right side, and all others that of their front. Now these enemies run with 937 cm/s. **Limit:** a tilt below 90° makes a bot slower in KovaaKs, by the part that
+leads up or down. That is lost.
+
 ## C-019: Hits that put bullets back
 
 **Aimbeast [confirmed]**. `RefillAmmoOnHit?` fills the whole magazine at each hit, and

@@ -5683,13 +5683,17 @@ fn unusable_maps_are_replaced() {
 }
 
 /// The random distance from a spawn point goes along the axes of the map. The spawn point only turns
-/// the bot, also one that is tilted.
+/// the bot, also one that is tilted. This one only strafes, so its right side leads the same way as in the source, whose keys
+/// lead along the axes of the tilted body (0x14106ce50 of KovaaKs 3.9.16).
 #[test]
 fn random_distances_are_not_turned() {
     let offsets =
         "Gravity=0\nSpawnOffsetMin=X=-200.0 Y=0.0 Z=0.0\nSpawnOffsetMax=X=200.0 Y=0.0 Z=0.0";
     let body = with(PROFILES, "Body", offsets);
-    for rotation in ["0.0, 0.0, 45.0", "20.0, 30.0, 45.0"] {
+    for (rotation, [roll, pitch, yaw]) in [
+        ("0.0, 0.0, 45.0", [0.0, 0.0, 45.0]),
+        ("20.0, 30.0, 45.0", [20.0, 30.0, 45.0]),
+    ] {
         let point = spawn_point(2, 500, 100).replace("0.0, 0.0, 0.0", rotation);
         let points = [spawn_point(1, 0, 100), point].join(",");
         let found = read_back(&place_text(&body, &points));
@@ -5701,8 +5705,10 @@ fn random_distances_are_not_turned() {
             let is_near = place.y.abs() < 1e-3 && (place.x - 500.0).abs() < 200.0;
             assert!(is_near, "{rotation}: {place:?}");
         }
-        let front = map.spawn_groups[0].areas[0].rotation.axes()[0];
-        assert!((front.x - front.y).abs() < 1e-3, "{rotation}: {front:?}");
+        let [_, right, _] = map.spawn_groups[0].areas[0].rotation.axes();
+        let [_, source, _] = Rotation::from_degrees(roll, pitch, yaw).axes();
+        let source = Point::new(source.x, source.y, 0.0).unit();
+        assert!((right - source).length() < 1e-3, "{rotation}: {right:?}");
     }
 }
 
