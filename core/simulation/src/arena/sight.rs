@@ -4,7 +4,7 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use super::aim::{Aim, End, Eyes};
-use super::bodies::{Limb, Limbs, Shells};
+use super::bodies::{Limb, Limbs};
 use super::targets::{Company, Other, Own};
 use crate::SIMULATION;
 use crate::zones::crowd::Blocker;
@@ -59,6 +59,8 @@ pub struct Seen {
     pub blocker: Option<Blocker>,
     /// How its parts that shots hit move, which stop others too. Those with flat sides only have their place here.
     pub lumps: [Option<Blocker>; 4],
+    /// Its speed as these were found out.
+    pub pace: Option<Point>,
     /// The shapes that it has besides, if it never got a profile.
     pub rest: Option<Box<Spare>>,
     /// What its parts and shapes depended on when others saw it last, if they did.
@@ -84,8 +86,6 @@ pub struct Outline {
     pub scale: [f64; 2],
     /// The share of its height to which it crouches, if it has a size.
     pub share: Option<f64>,
-    /// The pieces that everything hits, and those that only projectiles hit.
-    pub shells: [Shells; 2],
 }
 
 impl Seen {
@@ -108,6 +108,7 @@ impl Seen {
             husk: [None; 4],
             blocker: None,
             lumps: [None; 4],
+            pace: None,
             rest: None,
             outline: None,
         }

@@ -8,6 +8,7 @@ pub mod arms;
 pub mod being;
 pub mod bodies;
 pub mod cells;
+mod changes;
 pub mod dance;
 pub mod darts;
 pub mod fate;
@@ -49,6 +50,7 @@ use arms::{Arming, Changing};
 use being::Being;
 use bodies::Mold;
 use cells::Ball;
+use changes::Changes;
 use contracts::run::{Stroke, Sums};
 use contracts::scenario::map::Zone;
 use dance::Notice;
@@ -270,6 +272,7 @@ impl<'a> Arena<'a> {
     fn refresh(&mut self, index: usize) {
         self.all[index].fit(self.seen[index].outline.as_ref());
         self.all[index].show(&mut self.seen[index]);
+        self.all[index].changes = Changes::NONE;
         let rest = self.seen[index].rest.take();
         self.seen[index].rest = self.all[index].rest(rest);
     }

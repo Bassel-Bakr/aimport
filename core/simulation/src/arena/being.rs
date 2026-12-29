@@ -6,6 +6,7 @@ use super::Stage;
 use super::aim::{Aim, End, Eyes};
 use super::arms::{Arms, Changer};
 use super::bodies::{Husk, Limbs, Part, Shells, resized, tilted};
+use super::changes::Changes;
 use super::health::Health;
 use super::help::Help;
 use super::jolts::Jolts;
@@ -96,6 +97,8 @@ pub struct Being<'a> {
     pub timers: Timers,
     /// Where its parts write these down.
     pub ledger: Ledger,
+    /// What of it has changed since others have been told how it is.
+    pub changes: Changes,
     /// The pieces of it that everything hits.
     flesh: Shells,
     /// Those that only projectiles hit.
@@ -224,6 +227,7 @@ impl<'a> Being<'a> {
             has_left: brain.is_some(),
             timers: Timers::default(),
             ledger,
+            changes: Changes::ALL,
             flesh: Shells::flesh(),
             shells: Shells::default(),
             skin: Skin::new(),
@@ -316,6 +320,7 @@ impl<'a> Being<'a> {
         if self.member.keeps {
             self.spare = None;
             let scale = self.figure.scale();
+            self.changes.add(Changes::PIECES);
             self.flesh.renew(scale);
             self.shells.renew(scale);
         } else {
@@ -444,6 +449,7 @@ impl<'a> Being<'a> {
 
     /// Returns how all of its shapes move that stop others.
     fn lumps(&mut self) -> impl Iterator<Item = &mut Lump> {
+        self.changes.add(Changes::HULLS);
         self.hulls.iter_mut().chain(self.spare.iter_mut().flatten())
     }
 
@@ -470,6 +476,7 @@ impl<'a> Being<'a> {
     fn lay(&mut self) {
         let (build, share) = (&self.member.build, self.figure.fitted());
         let size = (self.figure.scale(), self.figure.follows_all());
+        self.changes.add(Changes::ALL);
         self.flesh.renew(size.0);
         self.refit();
         self.shells.renew(size.0);
@@ -481,6 +488,7 @@ impl<'a> Being<'a> {
     fn refit(&mut self) {
         let (build, share) = (&self.member.build, self.figure.fitted());
         let size = (self.figure.scale(), self.figure.follows_all());
+        self.changes.add(Changes::ALL);
         self.flesh.lay(&build.flesh, size);
         for (hull, core) in self.hulls.iter_mut().zip(self.flesh.cores(&build.flesh)) {
             hull.core = core;
@@ -502,12 +510,16 @@ impl<'a> Being<'a> {
         let (build, share) = (&self.member.build, self.figure.fitted());
         let size = (self.figure.scale(), self.figure.follows_all());
         if !last.is_some_and(|last| self.is_sized(last)) {
+            self.changes.add(Changes::PIECES);
             self.flesh.fit(&build.flesh, share, size, false);
             self.shells.fit(&build.husk, share, size, true);
         }
         let ([_, high], _) = size;
         for (hull, lift) in self.hulls.iter_mut().zip(self.flesh.lifts(&build.flesh)) {
-            hull.lift = lift * high;
+            if hull.lift.total_cmp(&(lift * high)).is_ne() {
+                hull.lift = lift * high;
+                self.changes.add(Changes::HULLS);
+            }
         }
         for (hull, lift) in self
             .spare
@@ -601,7 +613,6 @@ impl<'a> Being<'a> {
             lean: figure.lean(),
             scale: figure.scale(),
             share: figure.fitted(),
-            shells: [self.flesh, self.shells],
         }
     }
 
@@ -638,8 +649,7 @@ impl<'a> Being<'a> {
             && last.follows_all == figure.follows_all()
             && last.scale == figure.scale()
             && last.share == figure.fitted()
-            && last.shells[0] == self.flesh
-            && last.shells[1] == self.shells
+            && !self.changes.has(Changes::PIECES)
     }
 
     /// Returns what others can know about it.
@@ -652,7 +662,8 @@ impl<'a> Being<'a> {
     /// Lets others know how it is now, instead of what they knew last. Its shapes only change if something has changed on which they depend.
     pub fn show(&self, seen: &mut Seen) {
         let figure = &self.figure;
-        if !seen.outline.as_ref().is_some_and(|last| self.is_like(last)) {
+        let is_like = seen.outline.as_ref().is_some_and(|last| self.is_like(last));
+        if !is_like {
             seen.outline = Some(self.outline());
             [seen.limbs, seen.husk] = self.shapes();
         }
@@ -673,7 +684,11 @@ impl<'a> Being<'a> {
         [_, seen.aside] = figure.mind.held().ways;
         seen.capsule = figure.capsule();
         seen.blocker = figure.blocker().filter(|_| !self.member.room.is_loose);
-        seen.lumps = self.moving(&seen.limbs, &self.hulls);
+        let pace = Some(figure.speed());
+        if !is_like || self.changes.has(Changes::HULLS) || seen.pace != pace {
+            seen.lumps = self.moving(&seen.limbs, &self.hulls);
+            seen.pace = pace;
+        }
     }
 
     /// Returns with which of its parts it touches the objects of a map, after what others knew about it last.
