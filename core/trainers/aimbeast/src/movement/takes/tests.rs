@@ -122,6 +122,7 @@ fn possession(count: usize, run: usize, turns: bool) -> Possession {
             run,
         },
         turns,
+        stands: None,
         whims: None,
     }
 }
@@ -157,4 +158,24 @@ fn pauses_of_recordings_are_reported() {
     assert!(super::possession(&possession, false).1.is_empty());
     possession.recording.steps[4].sideways = None;
     assert_eq!(super::possession(&possession, false).1, [PAUSES]);
+}
+
+/// Chance asks every 0.2 s whether the player jumps, so the first question after a landing comes 0.1 s later on average. Who stands longer jumps with a lower chance, and who jumps at once always does.
+#[test]
+fn recorded_players_jump_by_chance() {
+    for (stands, expected) in [
+        (None, 0.0),
+        (Some(0.0), 1.0),
+        (Some(0.1), 1.0),
+        (Some(0.9), 0.2),
+    ] {
+        let mut possession = possession(9, AIMBEAST.movement_recordings.run, true);
+        possession.stands = stands;
+        let (records, reasons) = super::possession(&possession, true);
+        let mut records = records.iter();
+        let found = records.find(|(name, _)| *name == "JumpChance");
+        assert_eq!(found, Some(&("JumpChance", number(expected))), "{stands:?}");
+        let reason = if stands.is_some() { JUMPS } else { NO_JUMPS };
+        assert_eq!(reasons, [reason], "{stands:?}");
+    }
 }

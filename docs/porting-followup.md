@@ -5603,7 +5603,11 @@ meanwhile, as they go through the same two functions as the directions of a bot,
 
 **To Aimbeast.** The directions become a `.tds`, and equal ones in a row become one step. Aimbeast plays its parts in a random
 order, so the player no longer moves the same way in each run, and the report says so. What else a recording has is left
-out: its view, shots, abilities, jumps and places (`AbsolutePosition`). A recording that plays only once repeats.
+out: its view, shots, abilities and places (`AbsolutePosition`). A recording that plays only once repeats.
+
+*Jumps [read in the code, since 2026-12-29].* A possessed player asks every 0.2 s by `JumpChance` of the `.tds` whether to jump, and jumps if they stand (`AB_C_Trainer` 63160 to 63279). So the reader of KovaaKs follows the jump key of the recording: when it makes the player jump by the rules of C-011 (`CanPogoJump`, `AllowBufferedJumps`), with flights as long as those of a mean jump.
+That gives the mean time on the ground before each jump, `t`. The first question after a landing comes 0.1 s later on average, and each other one 0.2 s after that, so the chance is `0.2 / (t + 0.1)`, at most 1. `JumpVelocity` is the one with the mean height of all jumps between `JumpVelocityMin` and `JumpVelocityMax`: Aimbeast has a single one.
+Until then, the player of "Bouncy Castle [EASY]" stayed on the floor, whose recording holds the key to get up to 9 m high at each landing. **Limits.** The jumps come at other moments than in the recording, all are equally high, and walls do not throw the player back.
 
 **To KovaaKs.** Each place of the recording is used once, one after another in one long recording, about 9 minutes for those that
 are installed. Of 8 random places, the next one is the one that ends nearest to the start, because nothing turns the player around at

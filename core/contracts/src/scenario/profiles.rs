@@ -587,6 +587,8 @@ pub struct Possession {
     pub recording: Recording,
     /// Whether it leads away from walls that are near.
     pub turns: bool,
+    /// For how many seconds the player stands on the ground before each jump on average, if the recording has jumps.
+    pub stands: Option<f64>,
     /// What else it does, if it goes on over a death.
     pub whims: Option<Whims>,
 }

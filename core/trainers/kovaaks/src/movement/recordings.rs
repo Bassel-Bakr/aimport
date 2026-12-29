@@ -9,7 +9,7 @@ use crate::file::names::weighted;
 use crate::file::profiles::Profiles;
 use crate::file::recordings::{EXTENSION, Recording, Step, read};
 use contracts::problem::Problem;
-use contracts::scenario::profiles::{self, Half, Pattern, recorded_swing};
+use contracts::scenario::profiles::{self, Half, Movement, Pattern, recorded_swing};
 use contracts::scenario::{Scenario, Sourced};
 use contracts::trainer::{FileName, FindFile};
 use support::settings::Settings;
@@ -26,6 +26,10 @@ const RECORDED: &str = "recorded movement is not converted yet";
 
 /// Reason for a recording that starts when a character appears, and has more than directions.
 const ONLY_WAYS: &str = "only the directions of the recording are converted, but not its view, its shots, its abilities, jumping and \
+     crouching";
+
+/// The same for a player, who also jumps.
+const WAYS_AND_JUMPS: &str = "only the directions of the recording and how often it jumps are converted, but not its view, its shots, its abilities and \
      crouching";
 
 /// Reason for a recording that starts when a character appears, and ends.
@@ -106,6 +110,8 @@ struct Played {
     name: String,
     /// What it does again and again.
     recording: profiles::Recording,
+    /// For how long somebody who plays it stands before each jump, if it has jumps.
+    stands: Option<f64>,
     /// What it has that is not converted.
     caveats: Vec<&'static str>,
 }
@@ -113,7 +119,7 @@ struct Played {
 impl Played {
     /// Returns the recording that a character plays when it appears, if that moves it, or why it does not help.
     fn find(
-        character: &Settings,
+        (character, movement): (&Settings, &Movement),
         name: &str,
         find_file: FindFile,
     ) -> Result<Option<Self>, &'static str> {
@@ -124,7 +130,13 @@ impl Played {
         let recordings = find(name, find_file)?;
         let mut recordings = recordings.iter();
         let found = recordings.find(|it| it.name.eq_ignore_ascii_case(wanted));
-        Ok(found.and_then(|found| Self::new(character, found)))
+        Ok(found.and_then(|found| {
+            let played = Self::new(character, found)?;
+            Some(Self {
+                stands: stands(found, movement),
+                ..played
+            })
+        }))
     }
 
     /// Returns what a recording does to a character, if it moves it at all.
@@ -139,6 +151,7 @@ impl Played {
         (run > 0).then(|| Self {
             name: found.name.clone(),
             recording: profiles::Recording { steps, run },
+            stands: None,
             caveats: caveats.collect(),
         })
     }
@@ -161,12 +174,17 @@ impl Played {
     }
 
     /// Returns how it moves the player.
-    fn into_possession(self, file: String) -> Sourced<profiles::Possession> {
+    fn into_possession(mut self, file: String) -> Sourced<profiles::Possession> {
+        if self.stands.is_some() {
+            let ways = self.caveats.iter_mut().filter(|it| **it == ONLY_WAYS);
+            ways.for_each(|caveat| *caveat = WAYS_AND_JUMPS);
+        }
         Sourced {
             value: profiles::Possession {
                 name: self.name,
                 recording: self.recording,
                 turns: false,
+                stands: self.stands,
                 whims: None,
             },
             sources: vec![file],
@@ -186,23 +204,24 @@ pub(crate) fn possess(
     let profiles = Profiles::new(&document.sections);
     let file = format!("{name}.{EXTENSION}");
     let mut lost = None;
-    let mut played = |character: &str| {
+    let mut played = |character: &str, movement: &Movement| {
         let character = profiles.character(character);
-        let found = Played::find(&character, name, find_file);
+        let found = Played::find((&character, movement), name, find_file);
         found.unwrap_or_else(|reason| {
             lost = Some((file.clone(), reason));
             None
         })
     };
     if let Some(player) = &mut scenario.player
-        && let Some(found) = played(&scenario.character.value)
+        && let Some(found) = played(&scenario.character.value, &player.value.character.movement)
     {
         player.caveats.retain(|reason| *reason != RECORDED);
         player.value.possession = Some(found.into_possession(file.clone()));
     }
     let bots = scenario.bots.value.kinds.iter_mut();
     for bot in bots.filter_map(|kind| kind.profile.as_mut()) {
-        if let Some(found) = played(&bot.value.character.name) {
+        let character = &bot.value.character;
+        if let Some(found) = played(&character.name, &character.movement) {
             bot.caveats.retain(|reason| *reason != RECORDED);
             bot.value.patterns = vec![found.into_pattern(file.clone())];
         }
@@ -226,6 +245,28 @@ fn directions(recording: &Recording) -> Vec<profiles::Step> {
         time: f64::from(end.time - step.time),
     });
     steps.filter(|step| step.time > 0.0).collect()
+}
+
+/// Returns for how many seconds a character with some movement stands on average before each jump while it plays a recording, if it jumps at all. Each jump takes as long as a mean one, and the key counts by the rules of the game
+/// (docs/porting-followup.md, C-011).
+fn stands(recording: &Recording, movement: &Movement) -> Option<f64> {
+    let flight = 2.0 * movement.jump_speed.mean() / movement.gravity;
+    let remembers = movement.jump_key.is_some_and(|key| key.remembers);
+    let (mut lands, mut waits, mut jumps) = (0.0, 0.0, 0_u32);
+    let (mut was_held, mut is_new) = (false, false);
+    for step in &recording.steps {
+        let time = f64::from(step.time);
+        let is_down = step.jumps && !was_held;
+        is_new = step.jumps && (is_new || is_down && (remembers || time >= lands));
+        was_held = step.jumps;
+        if time >= lands && step.jumps && (is_new || movement.keeps_jumping) {
+            waits += time - lands;
+            jumps += 1;
+            lands = time + flight;
+            is_new = false;
+        }
+    }
+    (jumps > 0 && flight > 0.0 && flight.is_finite()).then(|| waits / f64::from(jumps))
 }
 
 /// Returns the half of a movement to which a key leads, if it is held.

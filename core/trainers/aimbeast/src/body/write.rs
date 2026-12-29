@@ -42,10 +42,11 @@ pub(crate) fn player_losses(player: &Player) -> Vec<&'static str> {
     if jumps && movement.air_jumps.is_some() {
         reasons.push("an Aimbeast player cannot jump in the air");
     }
-    if jumps && movement.keeps_jumping {
+    let is_led = player.possession.is_some();
+    if jumps && movement.keeps_jumping && !is_led {
         reasons.push("the player has to press the key again for each jump");
     }
-    if jumps && movement.jump_speed.min < movement.jump_speed.max {
+    if jumps && movement.jump_speed.min < movement.jump_speed.max && !is_led {
         reasons.push("all jumps of an Aimbeast player are as high as the highest one");
     }
     let is_in_air = movement.floats() || movement.jump_speed.max > 0.0;

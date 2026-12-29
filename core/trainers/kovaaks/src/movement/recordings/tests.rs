@@ -4,7 +4,7 @@ use super::*;
 use crate::file::recordings::write;
 use crate::read;
 use contracts::scenario::Sourced;
-use contracts::scenario::profiles::{Player, Possession, Range};
+use contracts::scenario::profiles::{JumpKey, Player, Possession, Range};
 
 /// Returns a scenario with a bot whose movement profile plays the recording `Taped`, with some more settings
 /// of the profile, and an ability of the bot.
@@ -178,11 +178,12 @@ fn recordings_move_the_player() {
         name,
         recording,
         turns,
+        stands,
         whims,
     } = possession.value;
     assert_eq!(
-        (name.as_str(), recording.run, turns, whims),
-        ("Taped", 2, false, None)
+        (name.as_str(), recording.run, turns, stands, whims),
+        ("Taped", 2, false, None, None)
     );
     let found = recording
         .steps
@@ -200,7 +201,7 @@ fn recordings_move_the_player() {
         .value
         .possession
         .expect("a recording moves the player");
-    assert_eq!(possession.caveats, [ONLY_WAYS, ONCE]);
+    assert_eq!(possession.caveats, [WAYS_AND_JUMPS, ONCE]);
 }
 
 /// A recording that starts when a bot appears is all that moves it, even if it does not dodge. Without the file, the bot
@@ -260,4 +261,61 @@ fn other_recordings_leave_the_player() {
     );
     assert_eq!(player.value.possession, None);
     assert_eq!(player.caveats, [RECORDED]);
+}
+
+/// A key that is held makes the player jump at each landing with `CanPogoJump`, and only once without it. A key that is pressed in the air counts at the landing with `AllowBufferedJumps`, and else it has to be pressed again on the ground. Here, each flight takes 1 s.
+#[test]
+fn keys_of_a_recording_make_the_player_jump() {
+    let recording = |presses: &[(f32, bool)]| Recording {
+        name: String::new(),
+        steps: presses
+            .iter()
+            .map(|(time, jumps)| Step {
+                time: *time,
+                jumps: *jumps,
+                ..Step::default()
+            })
+            .collect(),
+    };
+    let movement = |keeps_jumping, remembers| Movement {
+        gravity: 800.0,
+        jump_speed: Range::new(300.0, 500.0),
+        keeps_jumping,
+        jump_key: Some(JumpKey {
+            remembers,
+            blocked: [0.0; 2],
+            counts: 0.0,
+        }),
+        ..Movement::default()
+    };
+    let held: Vec<_> = (0..40).map(|step| (step as f32 * 0.1, true)).collect();
+    let late = [
+        (0.0, false),
+        (0.5, true),
+        (0.6, false),
+        (1.7, true),
+        (1.8, false),
+    ];
+    let early = [
+        (0.0, true),
+        (0.1, false),
+        (0.8, true),
+        (1.2, true),
+        (1.3, false),
+    ];
+    for (presses, keeps_jumping, remembers, expected) in [
+        (held.as_slice(), true, false, Some(0.0)),
+        (&held[..], false, false, Some(0.0)),
+        (&late[..], false, false, Some(0.35)),
+        (&early[..], false, true, Some(0.1)),
+        (&early[..], false, false, Some(0.0)),
+        (&late[..1], true, true, None),
+    ] {
+        let found = stands(&recording(presses), &movement(keeps_jumping, remembers));
+        let is_same = match (found, expected) {
+            (Some(found), Some(expected)) => (found - expected).abs() < 0.06,
+            (found, expected) => found == expected,
+        };
+        assert!(is_same, "{found:?} instead of {expected:?}");
+    }
 }

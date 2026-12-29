@@ -40,6 +40,9 @@ const TURNS: &str =
 /// Reason for a player whom a recording moves, and who could jump.
 const NO_JUMPS: &str = "the player cannot jump or crouch while the recording plays";
 
+/// Reason for a player whom a recording moves, and who jumps.
+const JUMPS: &str = "every 0.2 s, chance decides whether the player jumps, so the jumps come at other moments than in the recording, and all are equally high";
+
 /// Reason for places, which no recording has.
 const PLACES: &str = "a recording of this game only has directions, but no places";
 
@@ -95,12 +98,20 @@ pub(crate) fn possession(
     possession: &Possession,
     can_jump: bool,
 ) -> (Vec<NamedValue>, Vec<&'static str>) {
-    let (records, mixed) = profile(&possession.recording);
+    let (mut records, mixed) = profile(&possession.recording);
+    if let Some(stands) = possession.stands {
+        let numbers = &AIMBEAST.movement_recordings;
+        let chance = numbers.jump_try / (stands + numbers.jump_try / 2.0);
+        let jumps = records.iter_mut().filter(|(name, _)| *name == BEFORE[0]);
+        jumps.for_each(|(_, value)| *value = number(chance.min(1.0)));
+    }
+    let jumps = possession.stands.is_some();
     let mut steps = possession.recording.steps.iter();
     let pauses = steps.any(|step| step.forward.is_none() && step.sideways.is_none());
     let reasons = [
         (!possession.turns, TURNS),
-        (can_jump, NO_JUMPS),
+        (can_jump && !jumps, NO_JUMPS),
+        (jumps, JUMPS),
         (pauses, PAUSES),
     ]
     .into_iter();

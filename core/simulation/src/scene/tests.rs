@@ -269,6 +269,7 @@ fn led(time: f64) -> Scenario {
             run: 5,
         },
         turns: true,
+        stands: None,
         whims: Some(whims),
     };
     let mut character = runner().character;

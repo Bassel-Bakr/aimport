@@ -831,6 +831,8 @@ pub struct MovementRead {
 pub struct MovementRecordings {
     /// Number of steps that the game plays in a row from a random place.
     pub run: usize,
+    /// Seconds from one question whether a player jumps whom a recording moves to the next (`AB_C_Trainer` 51437).
+    pub jump_try: f64,
 }
 
 /// The numbers of `movement::restarts`.

@@ -6,7 +6,7 @@ use std::error::Error;
 use crate::body::write::{is_as_big, player_losses, player_records};
 use crate::common::bodies::is_still;
 use crate::file::format::Value;
-use crate::file::parts::{NamedValue, Parts, scenario_text};
+use crate::file::parts::{NamedValue, Parts, number, scenario_text};
 use crate::file::presets::{CHARACTER_RECORDS, WEAPON_RECORDS};
 use crate::file::schema::{CHARACTER, RECORDING, WEAPON};
 use crate::jump::air::time_in_air;
@@ -14,7 +14,7 @@ use crate::movement::takes;
 use crate::reaction::{knockback, slowing};
 use crate::weapon;
 use contracts::report::Report;
-use contracts::scenario::profiles::{Character, Player, Possession, Weapon};
+use contracts::scenario::profiles::{Character, Player, Possession, Range, Weapon};
 use contracts::scenario::{Scenario, Sourced};
 
 /// Writes the player of a scenario and the first weapon, and returns the character's name.
@@ -49,6 +49,9 @@ pub(crate) fn write(
     let in_sights = weapon_in_hand.map_or(1.0, |weapon| weapon.aiming.sights.speed);
     let mut changes = player_records(character, in_sights, &weapon);
     if let Some(possession) = possession {
+        if possession.value.stands.is_some() {
+            replace(&mut changes, "JumpVelocity", character.movement.jump_speed);
+        }
         changes.extend(write_possession(possession, character, parts, report)?);
     }
     let name = parts.add(&CHARACTER, &character.name, &CHARACTER_RECORDS, changes)?;
@@ -91,6 +94,13 @@ fn held(scenario: &Scenario, weapon: &Weapon) -> Weapon {
         weapon.spread.moving = weapon.spread.standing;
     }
     weapon
+}
+
+/// Sets a speed of jumps to the one that gets as high as others between two ends do on average.
+fn replace(changes: &mut [NamedValue], name: &str, Range { min, max }: Range) {
+    let speed = ((min * min + min * max + max * max) / 3.0).sqrt();
+    let found = changes.iter_mut().filter(|(found, _)| *found == name);
+    found.for_each(|(_, value)| *value = number(speed));
 }
 
 /// Writes the recording that moves the player, and returns the records of the character for it.

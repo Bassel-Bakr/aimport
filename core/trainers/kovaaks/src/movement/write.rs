@@ -224,6 +224,7 @@ pub(crate) fn possess(
         name,
         recording,
         turns,
+        stands: _,
         whims: _,
     } = &possession.value;
     let is_random = recording.places() > 1;

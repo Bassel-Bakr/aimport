@@ -260,7 +260,8 @@
     "two_factors": 1.6
   },
   "movement_recordings": {
-    "run": 6
+    "run": 6,
+    "jump_try": 0.2
   },
   "movement_restarts": {
     "endless": 99999.0,

@@ -78,6 +78,7 @@ fn possession(profile: &Profile, files: &mut Files) -> Option<Sourced<Possession
         name,
         recording,
         turns: true,
+        stands: None,
         whims: plays.then(|| whims(profile, &file)),
     };
     Some(Sourced {
