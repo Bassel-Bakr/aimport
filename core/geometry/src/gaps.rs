@@ -74,20 +74,29 @@ impl Between {
 
     /// Returns the shares of the point nearest to nothing on the line, plane or space through the corners. Some may be below 0.
     fn ideal(&self) -> [f64; MOST] {
-        let [first, others @ ..] = self.corners;
-        let edges: [Point; MOST - 1] = std::array::from_fn(|index| {
-            if index + 1 < self.count {
-                others[index] - first
-            } else {
-                Point::default()
+        let [one, two, three] = match self.count {
+            0 | 1 => [0.0; MOST - 1],
+            2 => {
+                let [one] = self.parts();
+                [one, 0.0, 0.0]
             }
-        });
-        let parts = solve(
+            3 => {
+                let [one, two] = self.parts();
+                [one, two, 0.0]
+            }
+            _ => self.parts(),
+        };
+        [1.0 - one - two - three, one, two, three]
+    }
+
+    /// Returns how much of each edge from the first corner to one of the next ones leads to that point.
+    fn parts<const EDGES: usize>(&self) -> [f64; EDGES] {
+        let [first, others @ ..] = self.corners;
+        let edges: [Point; EDGES] = std::array::from_fn(|index| others[index] - first);
+        solve(
             edges.map(|edge| edges.map(|other| edge.dot(other))),
             edges.map(|edge| -edge.dot(first)),
-        );
-        let [one, two, three] = parts;
-        [1.0 - one - two - three, one, two, three]
+        )
     }
 
     /// Forgets the corners without a share.

@@ -2,9 +2,10 @@
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
+use super::capsules::sweep_on;
 use super::piles::{Kind, Pile};
 use super::shells::Contact;
-use super::{Body, Capsule, Obstacles, Probe, Ray, Trunk, sweep};
+use super::{Body, Capsule, Obstacles, Probe, Ray, Trunk, is_clear, sweep};
 use crate::PHYSICS;
 use crate::ground::{Ground, Hit, Meeting, Way};
 use geometry::gaps::{gap, gap_to};
@@ -87,8 +88,13 @@ fn inside(capsule: &Capsule, point: Point, out: Point, other: Option<usize>) -> 
 /// side or an edge with the same length everywhere in its direction, all of it is equally near. The library compares both as a whole then, and the place is as far from the middle
 /// of the side towards that of the line as the length of the side is a part of both lengths (0x18003b350).
 pub(super) fn place_at(corners: &[Point], ends: [Point; 2], out: Point) -> Point {
-    let near = PHYSICS.obstacles_solids.level;
     let (_, place) = gap_to(&ends, corners);
+    place_along(corners, ends, out, place)
+}
+
+/// Returns the same if the place of the body that is the nearest one to the line is known already.
+fn place_along(corners: &[Point], ends: [Point; 2], out: Point, place: Point) -> Point {
+    let near = PHYSICS.obstacles_solids.level;
     let line = ends[1] - ends[0];
     let along = line.unit();
     let highest = corners
@@ -149,15 +155,15 @@ impl Body {
                 .graze(capsule, way)
                 .map(|contact| self.on_side(capsule, way, &contact));
         }
-        let step = gap(&capsule.ends(Point::default()), &self.corners);
-        if step.length() < capsule.radius {
+        let first = gap_to(&capsule.ends(Point::default()), &self.corners);
+        if first.0.length() < capsule.radius {
             return self
                 .exit(capsule)
                 .map(|(out, depth, point)| inside(capsule, point, out * depth, None));
         }
         let ends = |step| capsule.ends(step);
-        let (time, normal) = sweep(ends, &self.corners, capsule.radius, way)?;
-        let point = place_at(&self.corners, capsule.ends(way * time), normal);
+        let (time, normal, place) = sweep_on(ends, &self.corners, capsule.radius, way, first)?;
+        let point = place_along(&self.corners, capsule.ends(way * time), normal, place);
         let side = self.side(way, normal, point);
         Some(Hit {
             is_inside: false,
@@ -282,8 +288,12 @@ impl Capsule {
     /// have the same middle, the way out is up (0x180038f60).
     fn stop(&self, place: usize, other: &Self, way: Point) -> Option<Hit> {
         let (ends, radius) = (self.ends(Point::default()), self.radius + other.radius);
-        let step = gap(&other.ends(Point::default()), &ends);
-        let far = step.length();
+        let start = other.ends(Point::default());
+        if is_clear([&start, &other.ends(way)], &ends, radius) {
+            return None;
+        }
+        let first = gap_to(&start, &ends);
+        let (step, far) = (first.0, first.0.length());
         if far < radius {
             let is_apart = far > PHYSICS.obstacles_exits.apart;
             let away = if is_apart {
@@ -295,8 +305,7 @@ impl Capsule {
             let (_, point) = gap_to(&other.ends(out), &ends);
             return Some(inside(other, point + away * self.radius, out, Some(place)));
         }
-        let (time, normal) = sweep(|step| other.ends(step), &ends, radius, way)?;
-        let (_, point) = gap_to(&other.ends(way * time), &ends);
+        let (time, normal, point) = sweep_on(|step| other.ends(step), &ends, radius, way, first)?;
         Some(Hit {
             is_inside: false,
             time,

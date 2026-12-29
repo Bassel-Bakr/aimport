@@ -2,7 +2,7 @@
 
 use super::{Body, Obstacles};
 use crate::PHYSICS;
-use geometry::gaps::gap;
+use geometry::gaps::{gap, gap_to};
 use geometry::space::{Point, Rotation, bounds};
 
 /// The axis of an upright capsule.
@@ -204,12 +204,30 @@ pub fn sweep<const ENDS: usize>(
     radius: f64,
     way: Point,
 ) -> Option<(f64, Point)> {
-    if is_clear([&ends(Point::default()), &ends(way)], corners, radius) {
+    let start = ends(Point::default());
+    if is_clear([&start, &ends(way)], corners, radius) {
         return None;
     }
+    let first = gap_to(&start, corners);
+    let (part, out, _) = sweep_on(ends, corners, radius, way, first)?;
+    Some((part, out))
+}
+
+/// Returns the same as [`sweep`] and the place of the body that is the nearest one then, for something whose gap to the body at the start of the way is
+/// known already, with where that ends.
+pub(super) fn sweep_on<const ENDS: usize>(
+    ends: impl Fn(Point) -> [Point; ENDS],
+    corners: &[Point],
+    radius: f64,
+    way: Point,
+    first: (Point, Point),
+) -> Option<(f64, Point, Point)> {
     let (mut part, mut into) = (0.0, Point::default());
+    let (mut gap, mut place) = first;
     for round in 0..PHYSICS.obstacles_capsules.rounds {
-        let gap = gap(&ends(way * part), corners);
+        if round > 0 {
+            (gap, place) = gap_to(&ends(way * part), corners);
+        }
         let left = gap.length() - radius;
         into = if gap.length() > PHYSICS.obstacles_capsules.touch {
             gap.unit()
@@ -221,14 +239,15 @@ pub fn sweep<const ENDS: usize>(
             return None;
         }
         if left <= PHYSICS.obstacles_capsules.touch {
-            break;
+            return Some((part, into * -1.0, place));
         }
         part += left / speed;
         if part > 1.0 {
             return None;
         }
     }
-    Some((part, into * -1.0))
+    let (_, place) = gap_to(&ends(way * part), corners);
+    Some((part, into * -1.0, place))
 }
 
 impl Body {
