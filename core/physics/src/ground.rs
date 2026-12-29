@@ -9,7 +9,7 @@ mod legs;
 mod tests;
 
 use crate::PHYSICS;
-use crate::obstacles::{Capsule, sweep};
+use crate::obstacles::{Capsule, is_clear, sweep};
 pub use air::Air;
 use geometry::gaps::gap;
 use geometry::maths::Maths;
@@ -127,6 +127,14 @@ impl Way {
     /// Returns the part of the way after which the capsule touches a convex body, if it does. That is nothing if it touches it from the start.
     pub fn touches(&self, corners: &[Point]) -> Option<f64> {
         let (capsule, step) = (&self.capsule, self.step);
+        let nowhere = Point::default();
+        if is_clear(
+            [&capsule.ends(nowhere), &capsule.ends(step)],
+            corners,
+            capsule.radius,
+        ) {
+            return None;
+        }
         if gap(&capsule.ends(Point::default()), corners).length() <= capsule.radius {
             return Some(0.0);
         }

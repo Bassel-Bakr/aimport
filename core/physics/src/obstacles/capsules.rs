@@ -3,7 +3,7 @@
 use super::{Body, Obstacles};
 use crate::PHYSICS;
 use geometry::gaps::gap;
-use geometry::space::{Point, Rotation};
+use geometry::space::{Point, Rotation, bounds};
 
 /// The axis of an upright capsule.
 const UP: Point = Point::new(0.0, 0.0, 1.0);
@@ -179,6 +179,21 @@ impl Capsule {
     }
 }
 
+/// Tells whether something round is so far away from a convex body on all of a way that no rounding decides whether both touch. Only the boxes around both count, so it often does not know that.
+/// The middles of its round ends are given at the start and at the end of the way.
+pub(crate) fn is_clear([start, end]: [&[Point]; 2], corners: &[Point], radius: f64) -> bool {
+    let numbers = &PHYSICS.obstacles_trunks;
+    let far = radius * numbers.wider + numbers.spare;
+    let [(low, high), (lower, higher), (least, most)] = [start, end, corners].map(|points| {
+        let (low, high) = bounds(points);
+        (low.axes(), high.axes())
+    });
+    (0..3).any(|axis| {
+        least[axis] - high[axis].max(higher[axis]) > far
+            || low[axis].min(lower[axis]) - most[axis] > far
+    })
+}
+
 /// Returns the part of a way after which something round meets a convex body, and the direction out of that body there, if it does and is
 /// not in it before. The middles of its round ends are given after any step. The gap between both tells how far it can go at least, again
 /// and again. A gap that is almost nothing has no direction of its own any more, so that of the last one counts then, which matters for something
@@ -189,6 +204,9 @@ pub fn sweep<const ENDS: usize>(
     radius: f64,
     way: Point,
 ) -> Option<(f64, Point)> {
+    if is_clear([&ends(Point::default()), &ends(way)], corners, radius) {
+        return None;
+    }
     let (mut part, mut into) = (0.0, Point::default());
     for round in 0..PHYSICS.obstacles_capsules.rounds {
         let gap = gap(&ends(way * part), corners);

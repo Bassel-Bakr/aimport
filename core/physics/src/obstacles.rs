@@ -26,6 +26,7 @@ mod trunks;
 
 use crate::PHYSICS;
 pub use capsules::{Capsule, sweep};
+pub(crate) use capsules::is_clear;
 use contracts::SCENARIO;
 use cores::Core;
 pub use crates::{Corner, Crate, Mesh};
