@@ -77,6 +77,32 @@ pub(crate) fn load() {
 /// What the searches have found so far.
 static FOUND: Memory<Option<Settings>> = Memory::new();
 
+/// How bots move with their pushes, by all that this depends on.
+static SEEN: Memory<Option<(Look, Scales)>> = Memory::new();
+
+/// Plays a bot with its pushes, and returns what its pattern looks like and the highest values in that. There is nothing to see if it does not move.
+fn watch(pushed: &Pushed) -> Option<(Look, Scales)> {
+    let mut dice = Dice(AIMBEAST.reaction_tuning.source_seed);
+    let mut pattern =
+        Vec::with_capacity(AIMBEAST.reaction_tuning.source_runs * PHYSICS.clock.length);
+    for _ in 0..AIMBEAST.reaction_tuning.source_runs {
+        pushed.play(&mut dice, &mut pattern);
+    }
+    let [speed, time] = AIMBEAST.reaction_tuning.first_scales;
+    let room = pushed.room;
+    let first = Look::new(&pattern, pushed.bounds(), &Scales { room, speed, time });
+    let [speed, way, time] = first.means;
+    if speed <= 0.0 || way <= 0.0 {
+        return None;
+    }
+    let scales = Scales {
+        room,
+        speed: AIMBEAST.reaction_tuning.scales[0] * speed,
+        time: AIMBEAST.reaction_tuning.scales[1] * time,
+    };
+    Some((Look::new(&pattern, pushed.bounds(), &scales), scales))
+}
+
 /// A bot, and how it moves with its pushes. This is all that a search depends on.
 #[derive(Debug)]
 struct Target {
@@ -101,33 +127,16 @@ struct Target {
 }
 
 impl Target {
-    /// Plays a bot with its pushes. There is nothing to compare if it does not move.
+    /// Takes a bot with how it moves with its pushes, which is only played once. There is nothing to compare if it does not move.
     fn new(pushed: &Pushed, formula: Settings, keeps_fall: bool) -> Option<Self> {
-        let mut dice = Dice(AIMBEAST.reaction_tuning.source_seed);
-        let mut pattern =
-            Vec::with_capacity(AIMBEAST.reaction_tuning.source_runs * PHYSICS.clock.length);
-        for _ in 0..AIMBEAST.reaction_tuning.source_runs {
-            pushed.play(&mut dice, &mut pattern);
-        }
-        let [speed, time] = AIMBEAST.reaction_tuning.first_scales;
-        let room = pushed.room;
-        let first = Look::new(&pattern, pushed.bounds(), &Scales { room, speed, time });
-        let [speed, way, time] = first.means;
-        if speed <= 0.0 || way <= 0.0 {
-            return None;
-        }
-        let scales = Scales {
-            room,
-            speed: AIMBEAST.reaction_tuning.scales[0] * speed,
-            time: AIMBEAST.reaction_tuning.scales[1] * time,
-        };
+        let (look, scales) = SEEN.get(format!("{pushed:?}"), || watch(pushed))?;
         Some(Self {
             bounds: pushed.bounds(),
             start: pushed.start,
-            room,
+            room: pushed.room,
             gravity: pushed.gravity,
             lift: pushed.lift,
-            look: Look::new(&pattern, pushed.bounds(), &scales),
+            look,
             scales,
             formula,
             keeps_fall,
