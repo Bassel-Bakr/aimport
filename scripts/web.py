@@ -12,7 +12,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from package import ROOT, build_page, constants, licenses, names_user, private_folders
+from package import ROOT, build_page, constants, has_rules, licenses, names_user, private_folders
 
 TARGET = ROOT / "target" / "web"
 """The folder for the build of the converter."""
@@ -39,7 +39,7 @@ def build_converter():
     flags = [f"--remap-path-prefix={folder}={name}" for folder, name in private_folders().items()]
     environment = {**os.environ, "CARGO_ENCODED_RUSTFLAGS": "\x1f".join(flags)}
     place = ["--target", KIND, "--target-dir", str(TARGET)]
-    run("cargo", "build", "-q", "--profile", "web", "-p", "aimport-web", *place, env=environment)
+    run("cargo", "build", "-q", "--profile", "web", "-p", "aimport-web", "--features", "compiled-rules", *place, env=environment)
     return (TARGET / KIND / "web" / "aimport_web.wasm").read_bytes()
 
 
@@ -63,6 +63,8 @@ def main():
     parser.add_argument("--serve", type=int, metavar="PORT", help="show it at this port afterwards")
     port = parser.parse_args().serve
     converter = build_converter()
+    if not has_rules(converter):
+        sys.exit("the converter has no compiled rules")
     made = TARGET / "page"
     scripts = build_page(made, "--configuration", "web")
     shutil.rmtree(SITE, ignore_errors=True)

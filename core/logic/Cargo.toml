@@ -11,8 +11,16 @@ workspace = true
 name = "logic"
 doctest = false
 
+[features]
+# Makes the rules in `constants` into code when a release is built (docs/logic.md, "Compiled rules").
+compiled-rules = ["dep:serde", "dep:serde_json"]
+
 [dependencies]
 serde.workspace = true
+
+[build-dependencies]
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
 
 [dev-dependencies]
 serde_json.workspace = true

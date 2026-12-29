@@ -32,6 +32,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "aimport-archive"
+version = "0.1.0-beta.10"
+dependencies = [
+ "aimport-constants",
+ "aimport-convert",
+ "aimport-geometry",
+ "aimport-kovaaks",
+ "aimport-simulation",
+ "flate2",
+ "serde",
+]
+
+[[package]]
 name = "aimport-constants"
 version = "0.1.0-beta.10"
 dependencies = [
@@ -60,6 +73,7 @@ dependencies = [
  "aimport-physics",
  "aimport-simulation",
  "aimport-support",
+ "serde",
 ]
 
 [[package]]
@@ -80,6 +94,7 @@ name = "aimport-desktop"
 version = "0.1.0-beta.10"
 dependencies = [
  "aimport-aimbeast",
+ "aimport-archive",
  "aimport-constants",
  "aimport-contracts",
  "aimport-convert",
@@ -99,6 +114,7 @@ name = "aimport-geometry"
 version = "0.1.0-beta.10"
 dependencies = [
  "aimport-constants",
+ "libm",
  "serde",
 ]
 
@@ -140,8 +156,10 @@ dependencies = [
 name = "aimport-platform"
 version = "0.1.0-beta.10"
 dependencies = [
+ "aimport-archive",
  "aimport-contracts",
  "aimport-convert",
+ "aimport-kovaaks",
  "serde",
 ]
 
@@ -189,6 +207,7 @@ dependencies = [
 name = "aimport-web"
 version = "0.1.0-beta.10"
 dependencies = [
+ "aimport-archive",
  "aimport-contracts",
  "aimport-convert",
  "aimport-desk",
@@ -1718,6 +1737,12 @@ name = "libc"
 version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
+
+[[package]]
+name = "libm"
+version = "0.2.16"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
 
 [[package]]
 name = "libredox"

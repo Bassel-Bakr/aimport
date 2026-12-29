@@ -20,8 +20,10 @@ pub(crate) struct Script {
     /// The names of what the program sets.
     inputs: Vec<String>,
     /// The numbers with names.
+    #[serde(default)]
     values: BTreeMap<String, f64>,
     /// What the rules remember, and what it is at the start.
+    #[serde(default)]
     state: BTreeMap<String, f64>,
     /// The names of what the rules can tell the program.
     #[serde(default)]
@@ -40,6 +42,12 @@ enum Line {
     If(If),
     /// A rule for later.
     Wait(Wait),
+    /// A rule for later, after a time that each frame takes something from.
+    Delay(Delay),
+    /// A rule for later, if there is a time until then.
+    Timer(Timer),
+    /// A rule that comes again and again.
+    Every(Every),
 }
 
 /// Steps that depend on a test.
@@ -62,6 +70,36 @@ struct If {
 struct Wait {
     /// How many seconds later.
     wait: String,
+    /// The name of the rule.
+    then: String,
+}
+
+/// A rule that runs once enough frames have gone by, which take their lengths from the time one by one, rounded like in a game.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Delay {
+    /// How many seconds are left at first.
+    delay: String,
+    /// The name of the rule.
+    then: String,
+}
+
+/// A rule that runs later, or never if there is no time until then.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Timer {
+    /// How many seconds later.
+    timer: String,
+    /// The name of the rule.
+    then: String,
+}
+
+/// A rule that runs again and again, or never if there is no time between.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Every {
+    /// How many seconds are between.
+    every: String,
     /// The name of the rule.
     then: String,
 }
@@ -95,9 +133,10 @@ impl TryFrom<Script> for Program {
             tells,
             rules,
         } = script;
-        let mut start = vec![0.0; 1 + inputs.len()];
+        let count = 1 + inputs.len();
+        let mut start = vec![0.0; count];
         start.extend(values.values().chain(state.values()));
-        let first = 1 + inputs.len() + values.len();
+        let first = count + values.len();
         let mut places = vec![NOW.to_owned()];
         places.extend(inputs.into_iter().chain(values.into_keys()));
         places.extend(state.into_keys());
@@ -124,14 +163,23 @@ impl TryFrom<Script> for Program {
             let name = &names[rule];
             return Err(format!("rule \"{name}\" runs itself without waiting"));
         }
-        Ok(Self {
+        let program = Self {
             early,
             places,
             names,
             tells,
             start: start.into(),
+            values: count..first,
             rules,
-        })
+            #[cfg(feature = "compiled-rules")]
+            compiled: None,
+        };
+        #[cfg(feature = "compiled-rules")]
+        let program = Self {
+            compiled: crate::compiled::find(program.mark())?,
+            ..program
+        };
+        Ok(program)
     }
 }
 
@@ -155,6 +203,9 @@ impl Names<'_> {
                 otherwise: self.steps(otherwise)?,
             },
             Line::Wait(Wait { wait, then }) => Step::Wait(self.rule(then)?, self.value(wait)?),
+            Line::Delay(Delay { delay, then }) => Step::Delay(self.rule(then)?, self.value(delay)?),
+            Line::Timer(Timer { timer, then }) => Step::Timer(self.rule(then)?, self.value(timer)?),
+            Line::Every(Every { every, then }) => Step::Every(self.rule(then)?, self.value(every)?),
         })
     }
 

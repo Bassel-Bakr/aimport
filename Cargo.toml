@@ -12,6 +12,7 @@ members = [
     "core/trainers/aimbeast",
     "core/convert",
     "apps/desk",
+    "platform/archive",
     "platform/desktop",
     "platform/window",
     "apps/desktop",
@@ -24,6 +25,9 @@ inherits = "release"
 lto = true
 codegen-units = 1
 strip = true
+
+[profile.desktop]
+inherits = "web"
 
 [workspace.package]
 version = "0.1.0-beta.10"
@@ -51,6 +55,7 @@ aimport-kovaaks = { path = "core/trainers/kovaaks" }
 aimport-aimbeast = { path = "core/trainers/aimbeast" }
 aimport-convert = { path = "core/convert" }
 aimport-desk = { path = "apps/desk" }
+aimport-archive = { path = "platform/archive" }
 aimport-platform = { path = "platform/desktop" }
 aimport-window = { path = "platform/window" }
 clap = { version = "4", features = ["derive"] }

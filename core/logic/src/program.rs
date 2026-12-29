@@ -1,8 +1,13 @@
 //! Rules that are ready to run, and what they remember.
 
+use crate::beats::Delay;
 use crate::expression::Expression;
+use crate::ledger::Ledger;
 use crate::script::{Script, find};
 use serde::Deserialize;
+#[cfg(feature = "compiled-rules")]
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::ops::Range;
 
 /// The rules of a file.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -18,8 +23,13 @@ pub struct Program {
     pub(crate) tells: Vec<String>,
     /// What the memory is at the start.
     pub(crate) start: Box<[f64]>,
+    /// Where the numbers with names are in it. Nothing changes them.
+    pub(crate) values: Range<usize>,
     /// The steps of the rules.
     pub(crate) rules: Box<[Box<[Step]>]>,
+    /// The number of the compiled file with these rules. Only the small rules in the tests of this crate have none.
+    #[cfg(feature = "compiled-rules")]
+    pub(crate) compiled: Option<usize>,
 }
 
 /// One of the rules of a file.
@@ -44,6 +54,12 @@ pub(crate) enum Step {
     },
     /// Runs a rule after a time.
     Wait(Rule, Expression),
+    /// Runs a rule once enough frames have gone by.
+    Delay(Rule, Expression),
+    /// Runs a rule after a time, or never if there is none.
+    Timer(Rule, Expression),
+    /// Runs a rule after each time again, or never if there is none.
+    Every(Rule, Expression),
     /// Lets a rule wait no more.
     Stop(Rule),
     /// Runs those rules whose time has come, the earliest first.
@@ -53,17 +69,44 @@ pub(crate) enum Step {
 }
 
 /// What the rules remember of one bot.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub struct Memory {
     /// The time, the inputs, the values and the state.
     pub(crate) places: Box<[f64]>,
     /// When each rule runs that waits. It never comes for the others.
     pub(crate) waits: Box<[f64]>,
+    /// After which time each rule runs again, or 0 if it only runs once.
+    pub(crate) repeats: Box<[f64]>,
+    /// The delay of each rule.
+    pub(crate) left: Box<[Delay]>,
     /// What the last run told, one bit for each.
     pub(crate) told: u64,
+    /// Where the numbers with names are, which nothing changes.
+    pub(crate) values: Range<usize>,
+    /// Where it writes down which of its rules begin or stop to wait.
+    pub(crate) ledger: Ledger,
 }
 
 impl Program {
+    /// Returns a number that only programs with the same rules, numbers and names have.
+    #[cfg(feature = "compiled-rules")]
+    pub(crate) fn mark(&self) -> u64 {
+        let Self {
+            early,
+            places,
+            names,
+            tells,
+            start,
+            values,
+            rules,
+            compiled: _,
+        } = self;
+        let all = (early, places, names, tells, start, values, rules);
+        let mut hasher = DefaultHasher::new();
+        format!("{all:?}").hash(&mut hasher);
+        hasher.finish()
+    }
+
     /// Returns where something with a name is in a memory.
     pub fn place(&self, name: &str) -> Result<usize, String> {
         find(&self.places, name).ok_or_else(|| format!("\"{name}\" is missing"))
@@ -85,20 +128,165 @@ impl Program {
         Memory {
             places: self.start.clone(),
             waits: vec![f64::INFINITY; self.rules.len()].into(),
+            repeats: vec![0.0; self.rules.len()].into(),
+            left: vec![Delay::default(); self.rules.len()].into(),
             told: 0,
+            values: self.values.clone(),
+            ledger: Ledger::default(),
         }
     }
 }
 
 impl Memory {
+    /// Writes down from now on which of its rules begin or stop to wait. The number of each rule is that of its timer.
+    pub fn write_to(&mut self, ledger: Ledger) {
+        self.ledger = ledger;
+    }
+
+    /// Lets no rule wait any more, except for one.
+    pub fn rest(&mut self, kept: Option<Rule>) {
+        for rule in 0..self.waits.len() {
+            if self.waits[rule] < f64::INFINITY && kept != Some(Rule(rule)) {
+                self.plan(Rule(rule), f64::INFINITY, 0.0);
+            }
+        }
+    }
+
+    /// Lets a rule not wait any more, and returns when it would have run.
+    pub fn give_up(&mut self, Rule(rule): Rule) -> f64 {
+        let due = self.waits[rule];
+        self.plan(Rule(rule), f64::INFINITY, 0.0);
+        due
+    }
+
     /// Returns what is at a place.
     pub fn get(&self, place: usize) -> f64 {
         self.places[place]
     }
 
-    /// Changes what is at a place.
+    /// Changes what is at a place. Numbers with names never change, because compiled rules do not read them here.
     pub fn set(&mut self, place: usize, value: f64) {
+        assert!(!self.values.contains(&place), "nothing sets a value");
         self.places[place] = value;
+    }
+
+    /// Lets a time pass at once, so that every waiting rule runs that much sooner.
+    pub fn pass(&mut self, time: f64) {
+        self.waits.iter_mut().for_each(|wait| *wait -= time);
+        for (left, wait) in self
+            .left
+            .iter_mut()
+            .zip(&self.waits)
+            .filter(|it| it.0.waits())
+        {
+            left.begin_anew(*wait);
+        }
+    }
+
+    /// Lets a frame pass for the delays of some rules, and tells which of them are over. These wait no more, but do not run yet.
+    pub fn count_down<const COUNT: usize>(
+        &mut self,
+        rules: &[Rule; COUNT],
+        frame: f64,
+    ) -> [bool; COUNT] {
+        rules.map(|Rule(rule)| {
+            let is_over = self.left[rule].pass(frame);
+            if is_over {
+                self.waits[rule] = f64::INFINITY;
+            }
+            is_over
+        })
+    }
+
+    /// Forgets the delays of some of these rules, as if they had never begun.
+    pub fn halt<const COUNT: usize>(&mut self, rules: &[Rule; COUNT], which: [bool; COUNT]) {
+        for (Rule(rule), _) in rules.iter().zip(which).filter(|it| it.1) {
+            self.left[*rule] = Delay::default();
+            self.waits[*rule] = f64::INFINITY;
+        }
+    }
+
+    /// Lets a rule run after a delay. The moment of its end is only used while nobody counts the frames.
+    pub(crate) fn delay(&mut self, rule: Rule, now: f64, time: f64) {
+        self.plan(rule, now + time, 0.0);
+        self.left[rule.0].begin_anew(time);
+    }
+
+    /// Takes one value and the time of one waiting rule from another memory of the same rules.
+    pub fn take(&mut self, other: &Self, place: usize, Rule(rule): Rule) {
+        self.set(place, other.places[place]);
+        self.waits[rule] = other.waits[rule];
+        self.left[rule] = other.left[rule];
+        self.repeats[rule] = other.repeats[rule];
+    }
+
+    /// Takes one value and one waiting rule over from another memory of the same rules, which does not wait for that any more.
+    pub fn take_over(&mut self, other: &mut Self, place: usize, rule: Rule) {
+        self.take(other, place, rule);
+        other.ledger.pass(rule.0, &self.ledger);
+        other.waits[rule.0] = f64::INFINITY;
+        other.left[rule.0] = Delay::default();
+        other.repeats[rule.0] = 0.0;
+    }
+
+    /// Lets a rule run at a moment, and then after each time again if that is more than 0.
+    pub(crate) fn plan(&mut self, Rule(rule): Rule, moment: f64, time: f64) {
+        self.waits[rule] = moment;
+        self.left[rule] = Delay::default();
+        self.repeats[rule] = time;
+        self.ledger.set(rule, moment);
+    }
+
+    /// Lets a rule run after a time and then again if it repeats, or never if there is no time.
+    pub(crate) fn begin(&mut self, rule: Rule, now: f64, time: f64, repeats: bool) {
+        if time > 0.0 {
+            let next = if repeats { time } else { 0.0 };
+            self.plan(rule, now + time, next);
+        } else {
+            self.plan(rule, f64::INFINITY, 0.0);
+        }
+    }
+
+    /// Notices that a rule runs now, which waits for the next time if it repeats.
+    pub(crate) fn wakes(&mut self, Rule(rule): Rule) {
+        let time = self.repeats[rule];
+        self.left[rule] = Delay::default();
+        self.waits[rule] += if time > 0.0 { time } else { f64::INFINITY };
+        if time > 0.0 {
+            self.ledger.again(rule, self.waits[rule]);
+        }
+    }
+
+    /// Returns the one of some rules that has waited for the earliest moment, if its time has come until a moment. It does not
+    /// wait for that time any more.
+    pub(crate) fn due(&mut self, rules: &[Rule], until: f64) -> Option<Rule> {
+        let earlier = |a: &&Rule, b: &&Rule| self.waits[a.0].total_cmp(&self.waits[b.0]);
+        let rule = *rules.iter().min_by(earlier)?;
+        if until < self.waits[rule.0] {
+            return None;
+        }
+        self.wakes(rule);
+        Some(rule)
+    }
+
+    /// Returns when the first of its waiting rules runs. That time never comes if none waits.
+    pub fn next(&self) -> f64 {
+        self.waits.iter().copied().fold(f64::INFINITY, f64::min)
+    }
+
+    /// Returns when each of some rules runs. That time never comes for those that do not wait.
+    pub fn ends<const COUNT: usize>(&self, rules: &[Rule; COUNT]) -> [f64; COUNT] {
+        rules.map(|Rule(rule)| self.waits[rule])
+    }
+
+    /// Tells which of some rules wait for a delay.
+    pub fn delayed<const COUNT: usize>(&self, rules: &[Rule; COUNT]) -> [bool; COUNT] {
+        rules.map(|Rule(rule)| self.left[rule].waits())
+    }
+
+    /// Notes that the time of a rule has come before that runs. One that repeats waits for its next time.
+    pub fn end(&mut self, rule: Rule) {
+        self.wakes(rule);
     }
 
     /// Tells whether the last run told something.

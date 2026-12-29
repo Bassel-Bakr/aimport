@@ -88,8 +88,8 @@ def build(texts, numbers):
     flags += ["-Ctarget-feature=+crt-static"]
     files = {"AIMPORT_LICENSES": str(texts), "AIMPORT_CONSTANTS": str(numbers)}
     environment = {**os.environ, "CARGO_ENCODED_RUSTFLAGS": "\x1f".join(flags), **files}
-    run("cargo", "build", "-q", "--release", "-p", "aimport-desktop", "--target-dir", str(TARGET), env=environment)
-    return (TARGET / "release" / "aimport-window.exe").read_bytes()
+    run("cargo", "build", "-q", "--profile", "desktop", "-p", "aimport-desktop", "--features", "compiled-rules", "--target-dir", str(TARGET), env=environment)
+    return (TARGET / "desktop" / "aimport-window.exe").read_bytes()
 
 
 def crates(own):
@@ -126,6 +126,11 @@ def licenses(scripts, own):
     return join(texts, crates(own))
 
 
+def has_rules(program):
+    """Tells whether a program runs compiled rules, and stops if it finds others (docs/logic.md). Only such a program has this text."""
+    return b"these rules are not those that were compiled with the program" in program
+
+
 def names_user(content):
     """Tells whether a file has the name of the user, which can also be a part of another word."""
     name = re.escape(Path.home().name.encode())
@@ -138,6 +143,8 @@ def check(program):
         sys.exit("the program has the name of the user")
     if LUCIDE.encode() not in program:
         sys.exit("the program lacks the licenses")
+    if not has_rules(program):
+        sys.exit("the program has no compiled rules")
     if b"vcruntime" in program.lower():
         sys.exit("the program needs the runtime of Visual C++")
 

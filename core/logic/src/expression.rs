@@ -2,6 +2,8 @@
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
+use crate::maths;
+
 /// Something that has a value.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Expression {
@@ -61,6 +63,8 @@ pub(crate) enum Function {
     Sqrt,
     /// The next whole number below.
     Floor,
+    /// The nearest number of 32 bits.
+    Single,
     /// -1, 0 or 1.
     Sign,
     /// A value between two others.
@@ -73,6 +77,8 @@ pub(crate) enum Function {
     Random,
     /// Whether something with a chance happens.
     Chance,
+    /// Whether something with a chance happens, also if the random number is the chance itself.
+    Weighted,
 }
 
 impl Function {
@@ -84,12 +90,14 @@ impl Function {
             "abs" => (Self::Abs, 1),
             "sqrt" => (Self::Sqrt, 1),
             "floor" => (Self::Floor, 1),
+            "single" => (Self::Single, 1),
             "sign" => (Self::Sign, 1),
             "clamp" => (Self::Clamp, 3),
             "toward" => (Self::Toward, 3),
             "either" => (Self::Either, 3),
             "random" => (Self::Random, 2),
             "chance" => (Self::Chance, 1),
+            "weighted" => (Self::Weighted, 1),
             _ => return None,
         })
     }
@@ -158,20 +166,18 @@ impl Function {
         }
         let [first, second, third] = all;
         match self {
-            Self::Min => first.min(second),
-            Self::Max => first.max(second),
+            Self::Min => maths::smaller(first, second),
+            Self::Max => maths::larger(first, second),
             Self::Abs => first.abs(),
             Self::Sqrt => first.sqrt(),
             Self::Floor => first.floor(),
-            Self::Sign if first == 0.0 => 0.0,
-            Self::Sign => first.signum(),
-            Self::Clamp if first < second => second,
-            Self::Clamp => first.min(third),
-            Self::Toward => first + (second - first).max(-third).min(third),
-            Self::Random if first == second => first,
-            Self::Random => first + (second - first) * roll(),
-            Self::Chance if first <= 0.0 => 0.0,
-            Self::Chance => f64::from(roll() < first),
+            Self::Single => maths::single(first),
+            Self::Sign => maths::sign(first),
+            Self::Clamp => maths::clamp(first, second, third),
+            Self::Toward => maths::toward(first, second, third),
+            Self::Random => maths::random(first, second, roll),
+            Self::Weighted => f64::from(maths::weighted(first, roll)),
+            Self::Chance => f64::from(maths::chance(first, roll)),
             Self::Either => first,
         }
     }
