@@ -20,3 +20,4 @@ aimport-kovaaks.workspace = true
 aimport-physics.workspace = true
 aimport-simulation.workspace = true
 aimport-support.workspace = true
+serde.workspace = true

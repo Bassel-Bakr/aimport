@@ -1,0 +1,69 @@
+//! The numbers of this crate, which are in `constants/convert.json` (docs/constants.md).
+
+use constants::Numbers;
+use serde::Deserialize;
+
+/// All numbers of this crate.
+pub static CONVERT: Numbers<Convert> = Numbers::new("convert");
+
+/// All numbers of this crate, by the module that uses them.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Convert {
+    /// Those of `rebounds`.
+    pub rebounds: Rebounds,
+}
+
+/// The numbers of `rebounds`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rebounds {
+    /// The angles in degrees between which a side of a solid leans. The lower one is that of the ground, and the upper one that of a wall.
+    pub leaning: [f64; 2],
+    /// For how many seconds each run is played.
+    pub time: f64,
+    /// How many times as many runs a thorough search has.
+    pub thorough: u64,
+    /// Number of runs of the source.
+    pub source_runs: u64,
+    /// How many times its own speed up a jump gives a bot in the first choice, and how many times its own gravity pulls it down.
+    pub start: [f64; 2],
+    /// The jumps that are tried next.
+    pub jumps: Vec<f64>,
+    /// The gravities that are tried with each of these jumps.
+    pub falls: Vec<f64>,
+    /// The seed of the first run with a choice. The source has the ones from 0 on.
+    pub tried_seed: u64,
+    /// Number of runs that decide whether a bot turns back at a landing, with it, without it, and with none at all.
+    pub landing_runs: u64,
+    /// The rounds that decide how strong it jumps and falls.
+    pub rounds: Vec<Round>,
+    /// The seed of the first of the last runs.
+    pub last_seed: u64,
+    /// Number of other runs in each of two halves, in which the best choice is compared with none.
+    pub last_runs: u64,
+    /// By how many cm/s a bot of the source that goes up has to be faster after a turn. Less can come from rounding.
+    pub gain: f64,
+    /// How many cm/s a bot has to fall, and to go up right after that, so that this counts as a jump off the ground.
+    pub landing: f32,
+    /// The longest way of a bot from one moment that is written down to the next in cm. A longer one leads to its next life.
+    pub farthest: f32,
+    /// How fast it has to go to a side in cm/s so that this counts as a direction.
+    pub slowest: f32,
+    /// How many seconds after a turn another one is a quick one. A turn that comes so soon after the bot has appeared does not count for that, because something may still push the bot about.
+    pub quick: f64,
+    /// Into how many parts of the same size the heights are divided to compare them.
+    pub parts: usize,
+    /// The parts of the time for which the report says how high the bots are.
+    pub told: [f64; 2],
+}
+
+/// A round in which choices are played. Each one after the first goes on with the best ones of the last.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Round {
+    /// Number of choices at most.
+    pub choices: usize,
+    /// Number of runs with each of them.
+    pub runs: u64,
+}

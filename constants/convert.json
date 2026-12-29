@@ -1,0 +1,26 @@
+{
+  "rebounds": {
+    "leaning": [0.01, 89.99],
+    "time": 20.0,
+    "thorough": 4,
+    "source_runs": 8,
+    "start": [1.1, 0.9],
+    "jumps": [1.0, 1.1, 1.2],
+    "falls": [0.7, 0.9, 1.1],
+    "tried_seed": 1000,
+    "landing_runs": 3,
+    "rounds": [
+      { "choices": 9, "runs": 3 },
+      { "choices": 4, "runs": 6 }
+    ],
+    "last_seed": 2000,
+    "last_runs": 4,
+    "gain": 6.0,
+    "landing": 100.0,
+    "farthest": 100.0,
+    "slowest": 40.0,
+    "quick": 0.6,
+    "parts": 100,
+    "told": [0.5, 0.9]
+  }
+}

@@ -1,6 +1,14 @@
 //! Conversion between any two games, through the neutral scenario.
 
+mod numbers;
+mod observing;
+mod rebounds;
+
 use std::error::Error;
+use std::sync::Arc;
+
+use numbers::CONVERT;
+use rebounds::{Bounces, Played};
 
 use contracts::report::Report;
 use contracts::scenario::{Scenario, Sourced};
@@ -18,6 +26,7 @@ const RENAMED: &str = "the scenario is named after the new file";
 /// what the program carries, or from the folder if that is empty.
 pub fn load(carried: &'static str) {
     constants::carry(carried);
+    CONVERT.load();
     GEOMETRY.load();
     SCENARIO.load();
     SUPPORT.load();
@@ -44,7 +53,8 @@ pub fn convert(
     options: impl Into<Options>,
 ) -> Result<(NewScenario, Report), Box<dyn Error>> {
     let (scenario, report) = source.read(file, name, find_file)?;
-    Conversion::new(scenario, report, target, new_name, options).write()
+    let conversion = Conversion::new(scenario, report, target, new_name, options);
+    conversion.watch(source, file, name, find_file).write()
 }
 
 /// A scenario that has been read, and is to be written for another game.
@@ -57,6 +67,8 @@ pub struct Conversion<'a> {
     target: &'a dyn Trainer,
     /// What somebody wants of it.
     options: Options,
+    /// How its bots move between walls that throw them back, if they do and somebody has played it.
+    bounces: Option<Arc<Bounces>>,
 }
 
 impl<'a> Conversion<'a> {
@@ -74,7 +86,30 @@ impl<'a> Conversion<'a> {
             report,
             target,
             options: options.into(),
+            bounces: None,
         }
+    }
+
+    /// Plays the source, so that the new bots can be compared with what is seen of those in their own game. That takes some seconds.
+    pub fn watch(
+        mut self,
+        game: &dyn Trainer,
+        file: &[u8],
+        name: &str,
+        find_file: FindFile,
+    ) -> Self {
+        let source = Played {
+            game,
+            file,
+            name,
+            find_file,
+        };
+        if let Some(scenario) = observing::observed(&source, &self.scenario, self.options.effort) {
+            self.scenario = scenario;
+        }
+        let write = |scenario: &Scenario| self.files(scenario).ok();
+        self.bounces = Bounces::of(source, &self.scenario, self.options.effort, write);
+        self
     }
 
     /// Returns what takes long to find for it.
@@ -89,10 +124,18 @@ impl<'a> Conversion<'a> {
 
     /// Writes the files.
     pub fn write(&self) -> Result<(NewScenario, Report), Box<dyn Error>> {
+        let bounces = self.bounces.as_ref();
+        let settled = bounces.and_then(|bounces| {
+            let write = |scenario: &Scenario| self.files(scenario).ok().map(|(files, _)| files);
+            bounces.settle(&self.scenario, (self.target, self.options), write)
+        });
+        self.files(settled.as_ref().unwrap_or(&self.scenario))
+    }
+
+    /// Writes the files of a scenario like this one.
+    fn files(&self, scenario: &Scenario) -> Result<(NewScenario, Report), Box<dyn Error>> {
         let mut report = self.report.clone();
-        let files = self
-            .target
-            .write(&self.scenario, self.options, &mut report)?;
+        let files = self.target.write(scenario, self.options, &mut report)?;
         report.finish();
         Ok((files, report))
     }
