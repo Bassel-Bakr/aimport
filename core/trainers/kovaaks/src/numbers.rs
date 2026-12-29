@@ -793,6 +793,8 @@ pub struct PlayPoses {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Play {
+    /// The radius in centimetres of the ball that shows a projectile with a `ProjectileEnemyHitRadius` of 1 (docs/porting-followup.md, C-109).
+    pub ball: f64,
     /// Length of a frame of the game in seconds, with which its bots are played.
     pub beat: f64,
     /// Part of the whole that 1 percent is.

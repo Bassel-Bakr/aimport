@@ -314,6 +314,7 @@ fn dart(weapon: &Settings) -> Dart {
         },
         ends: !weapon.flag("ExplodesOnContactWithEnemy"),
         rests: ["DelayAfterEnemyContact", "DelayAfterWorldContact"].map(number),
+        look: number("ProjectileEnemyHitRadius") * KOVAAKS.play.ball,
     }
 }
 

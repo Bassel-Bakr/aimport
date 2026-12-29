@@ -3,7 +3,6 @@
 //! Whoever asks for a moment keeps it, so its lists are new each time and belong to it. That is once for each picture, and not in each frame of the game.
 //! So this is no part of the arena, whose files do not allocate.
 
-use crate::SIMULATION;
 use crate::arena::Arena;
 use crate::arena::being::Being;
 use crate::stage::numbers;
@@ -22,7 +21,6 @@ impl Arena<'_> {
         let index = self.player;
         let player = index.map(|player| &self.all[player]);
         let rays = self.tale.rays.iter().map(|ray| ray.map(numbers));
-        let radius = SIMULATION.arena_darts.radius as f32;
         let darts = self
             .darts
             .iter()
@@ -55,8 +53,8 @@ impl Arena<'_> {
                 .and_then(|player| player.arms.bullets())
                 .map(|bullets| bullets.map(|count| count as i32)),
             balls: darts
-                .map(|dart| numbers(dart.place))
-                .map(|[x, y, z]| [x, y, z, radius])
+                .map(|dart| (numbers(dart.place), dart.dart().look as f32))
+                .map(|([x, y, z], radius)| [x, y, z, radius])
                 .collect(),
         }
     }

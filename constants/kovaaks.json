@@ -302,6 +302,7 @@
     "path_acceleration": 1000000.0
   },
   "play": {
+    "ball": 16.0,
     "beat": 0.004166666666666667,
     "percent": 0.01,
     "least_scale": 0.0001,

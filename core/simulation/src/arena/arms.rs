@@ -382,6 +382,8 @@ pub struct Dart {
     pub ends: bool,
     /// After which time it ends when it has hit somebody, and when it has hit a wall.
     pub rests: [f64; 2],
+    /// The radius of the ball that everybody sees, which hits nobody.
+    pub look: f64,
 }
 
 /// How a shot gets to where it leads.

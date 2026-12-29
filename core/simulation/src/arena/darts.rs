@@ -79,7 +79,7 @@ impl Flight {
     }
 
     /// Returns how it flies.
-    fn dart(&self) -> Dart {
+    pub fn dart(&self) -> Dart {
         match self.arm.shots[self.shot].path {
             Path::Dart(dart) => dart,
             Path::Ray { .. } | Path::Nowhere => Dart::default(),
