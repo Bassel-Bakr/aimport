@@ -34,6 +34,7 @@ What changed for players and scenario creators in each version of AimPort. The p
   not put its teleporters back. Go to the main menu and start the scenario from there to begin anew.
 - **Bots appear in front of you,** as in SmoothBot Invincible Goated, if KovaaKs only lets them appear where you look and they never die. If they can die,
   they still come back anywhere, because Aimbeast has no such rule, and the report says so.
+- The file of the program has its version in its name now, such as `AimPort-0.2.0-beta.1.exe`.
 
 ### Fixed
 

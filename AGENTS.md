@@ -90,5 +90,5 @@ before a commit that changes conversions.
 | Command | Result |
 |---|---|
 | `cargo build --release` | the program |
-| `python scripts/package.py` | `AimPort.exe` for others, in `dist` |
+| `python scripts/package.py` | `AimPort-<version>.exe` for others, in `dist` |
 | `python scripts/web.py --serve 4748` | the browser version in `dist/web`, shown on this computer |

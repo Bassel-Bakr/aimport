@@ -7,14 +7,15 @@ This is a beta. Few conversions have been played in the real games so far, so pl
 
 ## Start
 
-1. Download `AimPort.exe` from the newest [release](https://github.com/Bassel-Bakr/aimport/releases).
+1. Download the program from the newest [release](https://github.com/Bassel-Bakr/aimport/releases). Its name has the version,
+   such as `AimPort-0.2.0-beta.1.exe`.
 2. Double-click it. Windows warns you the first time, because the program is not signed.
 3. The app opens in a window. Closing it stops the program.
 
 The program finds both games by itself, on any drive. If it does not, open a terminal in its folder and name the folder of
 Steam:
 
-    .\AimPort.exe --steam "E:\Steam"
+    .\AimPort-0.2.0-beta.1.exe --steam "E:\Steam"
 
 ## Convert a scenario
 

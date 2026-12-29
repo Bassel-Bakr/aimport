@@ -1230,8 +1230,9 @@ fills the screen and gets its old size back, and refuses other addresses. Not ch
 
 ## Handing it to others
 
-`python scripts/package.py` builds `dist/AimPort.exe`. A release on GitHub has this file and nothing else. Its version is the one in
-`Cargo.toml`, which follows [Semantic Versioning](https://semver.org), and the tag is the same with a `v` before it.
+`python scripts/package.py` builds `dist/AimPort-<version>.exe`, such as `AimPort-0.2.0-beta.1.exe`. A release on GitHub has this file and nothing else. Its version is the
+one in `Cargo.toml`, which follows [Semantic Versioning](https://semver.org), and the tag is the same with a `v` before it. The rest of the docs says `AimPort.exe` for it.
+The settings do not depend on the name, so a new version finds those of the one before.
 
 - The program needs no other files, not even the runtime of Visual C++ that many computers lack.
 - It is built with the profile `desktop` of `Cargo.toml`, which has the settings of the browser version: the compiler sees all crates as one (`lto`), which takes longer. The rules of the simulation are

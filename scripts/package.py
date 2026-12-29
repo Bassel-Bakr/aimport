@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -149,6 +150,11 @@ def check(program):
         sys.exit("the program needs the runtime of Visual C++")
 
 
+def version():
+    """Returns the version of the program, which is the one in `Cargo.toml`."""
+    return tomllib.loads((ROOT / "Cargo.toml").read_text("utf-8"))["workspace"]["package"]["version"]
+
+
 def main():
     """Builds, checks and writes the program."""
     texts = TARGET / "LICENSES.txt"
@@ -158,7 +164,7 @@ def main():
     numbers.write_text(constants(), "utf-8")
     program = build(texts, numbers)
     check(program)
-    path = ROOT / "dist" / "AimPort.exe"
+    path = ROOT / "dist" / f"AimPort-{version()}.exe"
     path.parent.mkdir(exist_ok=True)
     path.write_bytes(program)
     print(f"{path}: {path.stat().st_size / 1e6:.1f} MB")

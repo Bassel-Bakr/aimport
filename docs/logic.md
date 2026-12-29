@@ -96,7 +96,7 @@ use it for the program and for the browser version. It is off everywhere else, s
   (docs/constants.md), so a JSON file beside it has no effect at all.
 - **Releases are checked.** Only a program with the feature has the sentence that it would say then. Both scripts look for it in what they have built, and stop without it. By hand:
 
-      grep -c "these rules are not those that were compiled with the program" dist/AimPort.exe
+      grep -c "these rules are not those that were compiled with the program" dist/AimPort-<version>.exe
 
 Two tests in `core/logic/src/compiled/tests.rs` only exist with the feature. One makes sure that each file is compiled. The other one runs each rule of each file in both ways, with thousands of random memories
 and also many rules one after another, and compares the whole memory, the timers, what is told, what is written down for others, and which random numbers are used, digit by digit:
