@@ -193,6 +193,38 @@ fn speeds_out_of_reach_do_not_count() {
     assert_eq!(found(&records, "FlyPauseTimeMin"), 0.0);
 }
 
+/// A bot that friction stops from the speed that it reaches in a short way rests in its pauses, even if it could be much faster. One that keeps most of its speed goes on.
+#[test]
+fn pauses_go_by_the_speed_that_a_bot_reaches() {
+    let swing = |way: f64, pause: f64| Swing {
+        there: Range { min: way, max: way },
+        back: Range { min: way, max: way },
+        pause: Range {
+            min: pause,
+            max: pause,
+        },
+        ..Swing::default()
+    };
+    let movement = Movement {
+        air_friction: 0.24,
+        flight: Some(Flight {
+            stopping: None,
+            ..even(3000.0, 1350.0, 0.0)
+        }),
+        ..Movement::default()
+    };
+    let rest = |way: f64, pause: f64| {
+        let pattern = Pattern {
+            upward: Some(swing(way, pause)),
+            ..Pattern::default()
+        };
+        let records = records(&pattern, &movement, None, &mut Vec::new());
+        found(&records, "FlyPauseTimeMin")
+    };
+    assert_eq!(rest(0.4, 2.5), 2.5);
+    assert_eq!(rest(2.0, 0.1), 0.0);
+}
+
 /// The pause in which a bot stops never takes all the time of its way, because a timer without a time never ends.
 #[test]
 fn short_ways_keep_some_time() {

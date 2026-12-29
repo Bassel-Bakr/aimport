@@ -6088,6 +6088,9 @@ walking one (0x1410715f0), and so it falls in the air **[read]**. A key that is 
 `c100_movement.tsv` has both. 21 installed scenarios do, such as VT Smoothbot Novice, Intermediate and Advanced, whose targets go on with their speed up in
 their pauses of 0.1 to 0.2 s and lose 1960 cm/s of it in a second.
 
+**Pauses in Aimbeast [chosen].** If a bot keeps more than half of its speed until the end of a pause, the pause becomes a part of the way before it, and if not, `FlyPauseSwap` makes it rest. What counts is the speed that it reaches on its ways, not the highest one of its file. Until 2026-12-29, it was the latter: in "Aimerz+ PreciseTrack S1 Modified", the target may fly with 3,000 cm/s but only gets to 540 in the 0.4 s of a way,
+and then rests for 2 to 3 s. AimPort let it go on with that speed, so it got 1,121 cm away from its middle height instead of 455.
+
 The movement of the engine also has a setting to fly as a cheat, `bCheatFlying` (+0x38c, bit 8), which 0x142b3e4b0, 0x142b4c360 and 0x141045dc0 ask for. No function that was decompiled sets it, and the Blueprint `FPSCharacter` does not name it, so it is always off.
 
 **The keys of a flight [run, 2026-12-27].** Up is the jump key and down the crouch key, and both at once cancel each other out:
