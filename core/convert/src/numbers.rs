@@ -48,6 +48,8 @@ pub struct Courses {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Touches {
+    /// Up to which share of the speed of the player a bot is slow enough to stand still.
+    pub slow: f64,
     /// From where the chances of the run come.
     pub seed: u64,
     /// For how many seconds it is played at most.

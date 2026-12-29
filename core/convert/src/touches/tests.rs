@@ -72,3 +72,37 @@ fn everything_moves_from_the_begin() {
     let begun = begun(waiting(1.4));
     assert_eq!((begun.ends[0].x, begun.wait), (2100.0, 0.0));
 }
+
+/// Reads a scenario whose player sees themselves from above and walks with 750 cm/s, with two bots of a kind that move with some speed.
+fn arena(speed: f64, lives: &str) -> Scenario {
+    let text = format!(
+        "PlayerProfile=Me\nAddedBots=A.bot;A.bot\nBotMaxLives={lives}\nMapName=Box.map\nPlayerTeam=1\nBotTeams=2;2\nScorePerKill=1\n\
+         [Bot Profile]\nName=A\nCharacterProfile=Food\nDodgeProfileNames=D\n[Dodge Profile]\nName=D\nToggleLeftRight=true\n\
+         [Character Profile]\nName=Food\nMaxHealth=1\nMaxSpeed={speed}\nAcceleration=250\n\
+         [Character Profile]\nName=Me\nMaxHealth=100\nMaxSpeed=750\nAcceleration=3000\nWeaponProfileNames=Gun\n\
+         [Weapon Profile]\nName=Gun\nType=Hitscan\nDamagePerShot=1\n[Map Data]\nreflex map version 8"
+    );
+    let game = crate::find("sce").expect("it is known");
+    let read = game.read(text.as_bytes(), "File", &|_| None);
+    let mut scenario = read.expect("the scenario is valid").0;
+    scenario.player.as_mut().expect("there is one").value.above = Some(3000.0);
+    scenario
+}
+
+/// Bots that are much slower than the player stand still and wait for a touch, and the report says so. If they come back in the source, their order stays the same as there. Faster ones are nothing to collect.
+#[test]
+fn slow_bots_are_collected() {
+    CONVERT.load();
+    for (lives, order, kinds) in [("0;0", Order::Fixed, 1), ("1;1", Order::Rounds, 2)] {
+        let mut scenario = arena(100.0, lives);
+        assert!(is_by_touch(&scenario));
+        change(&mut scenario, Vec::new());
+        let bots = &scenario.bots.value;
+        assert_eq!((bots.order, bots.kinds.len()), (order, kinds), "{lives}");
+        let bot = bots.kinds[0].profile.as_ref().expect("it has one");
+        let points = bot.value.touch.map(|touch| (touch.points, touch.ends));
+        assert_eq!(points, Some((1.0, false)));
+        assert!(bot.value.patterns.is_empty() && bot.caveats.contains(&STILL));
+    }
+    assert!(!is_by_touch(&arena(400.0, "0;0")));
+}

@@ -10,6 +10,7 @@
     "parallel": 1e-6
   },
   "touches": {
+    "slow": 0.2,
     "seed": 1,
     "longest": 30.0,
     "patience": 0.25,

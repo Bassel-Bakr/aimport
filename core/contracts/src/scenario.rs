@@ -110,6 +110,11 @@ pub struct Scenario {
 }
 
 impl Scenario {
+    /// Returns after how many kills the run ends or nobody is left, if either ever happens.
+    pub fn kills_to_end(&self) -> Option<f64> {
+        self.kill_limit.value.or_else(|| self.total_bot_lives())
+    }
+
     /// Returns the lives of all bots together, if every slot has a limit.
     pub fn total_bot_lives(&self) -> Option<f64> {
         let lives = &self.bot_lives.value;

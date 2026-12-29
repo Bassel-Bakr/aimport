@@ -16,6 +16,9 @@ use geometry::space::{Point, Rotation};
 use physics::obstacles::Obstacles;
 use simulation::session::finish;
 
+/// Reason for a bot that moves slowly in the source and stands still.
+const STILL: &str = "it stands still, because it is gone as soon as it touches anything, and that could be a wall as well";
+
 /// Returns how near the axis of the player comes to the middle of a bot that ends the run at a touch, if the player only touches bots.
 pub(crate) fn contact(scenario: &Scenario) -> Option<f64> {
     if !is_by_touch(scenario) {
@@ -34,7 +37,7 @@ pub(crate) fn contact(scenario: &Scenario) -> Option<f64> {
 
 /// Changes a scenario in which the player only touches bots: those that end the run become things that go back and forth, and all others wait for a touch. Nothing changes if one of them moves in another way in a run of the source.
 pub(crate) fn settle(source: Played, scenario: &mut Scenario) {
-    if contact(scenario).is_none() {
+    if !is_by_touch(scenario) {
         return;
     }
     let Some(scene) = play(source, scenario) else {
@@ -46,7 +49,7 @@ pub(crate) fn settle(source: Played, scenario: &mut Scenario) {
     change(scenario, movers);
 }
 
-/// Tells whether the player walks below a camera that looks straight down, and whether each bot stands still or ends the run.
+/// Tells whether the player walks below a camera that looks straight down, and whether each bot stands still, is much slower than the player or ends the run.
 fn is_by_touch(scenario: &Scenario) -> bool {
     let walks = scenario.player.as_ref().is_some_and(|player| {
         let player = &player.value;
@@ -58,7 +61,10 @@ fn is_by_touch(scenario: &Scenario) -> bool {
         .kinds
         .iter()
         .all(|it| it.profile.is_some());
-    let fits = |bot: &Bot| !moves(bot) || is_deadly(scenario, bot);
+    let player = scenario.player.as_ref();
+    let speed = player.map_or(0.0, |it| it.value.character.movement.speed);
+    let is_slow = |bot: &Bot| bot.character.movement.speed <= speed * CONVERT.touches.slow;
+    let fits = |bot: &Bot| !moves(bot) || is_deadly(scenario, bot) || is_slow(bot);
     walks && is_known && scenario.geometry.is_some() && bots(scenario).all(fits)
 }
 
@@ -315,6 +321,7 @@ fn begun(mover: Mover) -> Mover {
 /// Puts the movers into the map and lets all other bots wait for a touch. The run ends when as many of them are gone as may die in the source.
 fn change(scenario: &mut Scenario, movers: Vec<Mover>) {
     let is_over = ends_run(scenario);
+    let has_end = !is_over && scenario.kills_to_end().is_some();
     let points = scenario.points.per_kill.value;
     let deadly: Vec<_> = bots(scenario)
         .map(|bot| moves(bot) && is_deadly(scenario, bot))
@@ -326,6 +333,9 @@ fn change(scenario: &mut Scenario, movers: Vec<Mover>) {
     for (mut kind, _) in kinds.filter(|(_, is_deadly)| !is_deadly) {
         kind.places = Vec::new();
         if let Some(bot) = &mut kind.profile {
+            if moves(&bot.value) {
+                bot.caveats.push(STILL);
+            }
             bot.value.touch = Some(Touch {
                 points,
                 ends: is_over,
@@ -334,7 +344,7 @@ fn change(scenario: &mut Scenario, movers: Vec<Mover>) {
         }
         left.push(kind);
     }
-    if let ([only], false) = (left.as_slice(), is_over) {
+    if let ([only], true) = (left.as_slice(), has_end) {
         left = vec![only.clone(); bots.count.max(1) as usize];
         bots.order = Order::Rounds;
     }

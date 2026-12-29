@@ -82,7 +82,7 @@ pub(crate) fn above(radius: f64) -> f64 {
     AIMBEAST.zone_movers.high + AIMBEAST.zone_movers.gap + radius
 }
 
-/// Returns the records that end the run when as many bots are gone as may die in the source, if the player collects them by a touch. The game takes the next one from its list only if there are no more than these left, and an empty list ends the run (`AI_Spawner_Manager` 102 to 154).
+/// Returns the records that end the run when as many bots are gone as may die in the source, if the player collects them by a touch and they do not come back. The game takes the next one from its list only if there are no more than these left, and an empty list ends the run (`AI_Spawner_Manager` 102 to 154).
 pub(crate) fn records(scenario: &Scenario) -> Vec<NamedValue> {
     let bots = &scenario.bots.value;
     let touches = bots
@@ -94,8 +94,10 @@ pub(crate) fn records(scenario: &Scenario) -> Vec<NamedValue> {
     if !has_bots || !touches.all(|touch| touch.is_some_and(|touch| !touch.ends)) {
         return Vec::new();
     }
-    let count = f64::from(bots.count);
-    let left = scenario.kill_limit.value.map_or(0.0, |kills| count - kills);
+    let Some(kills) = scenario.kills_to_end() else {
+        return Vec::new();
+    };
+    let left = f64::from(bots.count) - kills;
     vec![
         ("SpawningSystem", text("INSTANT")),
         ("Enable Spawn Bots Threshold?", Value::Bool(true)),
