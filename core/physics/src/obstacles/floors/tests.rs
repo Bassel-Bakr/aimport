@@ -1,6 +1,7 @@
 //! Tests for floors below the round end of a capsule.
 
 use super::*;
+use geometry::maths::Maths;
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::Rotation;
 
@@ -18,9 +19,9 @@ fn block(position: [f64; 3], size: [f64; 3], turn: f64) -> Solid {
         position: Point::from(position),
         rotation: Rotation {
             x: 0.0,
-            y: half.sin(),
+            y: half.sine(),
             z: 0.0,
-            w: half.cos(),
+            w: half.cosine(),
         },
         size: Point::from(size),
         surface: Surface::Wall,
@@ -29,11 +30,7 @@ fn block(position: [f64; 3], size: [f64; 3], turn: f64) -> Solid {
 
 /// Returns how high the lower end of a body with a radius of 15 cm rests that is at a height over a place.
 fn rest(solids: &[Solid], place: [f64; 2], height: f64) -> Option<f64> {
-    let capsule = Capsule {
-        middle: Point::new(place[0], place[1], height + 50.0),
-        radius: 15.0,
-        half: 50.0,
-    };
+    let capsule = Capsule::upright(Point::new(place[0], place[1], height + 50.0), [15.0, 50.0]);
     let found = Obstacles::new(solids).floor(&capsule, FOOTING);
     found.map(|(way, _)| capsule.middle.z - way)
 }
@@ -43,7 +40,7 @@ fn rest(solids: &[Solid], place: [f64; 2], height: f64) -> Option<f64> {
 fn gaps_carry_wider_bodies() {
     let sides = |gap: f64| [1.0, -1.0].map(|side| [side * (50.0 + gap / 2.0), 0.0, -5.0]);
     let floor = |gap: f64| sides(gap).map(|place| block(place, [100.0, 100.0, 10.0], 0.0));
-    let deep = 15.0 - (15.0_f64.powi(2) - 4.0_f64.powi(2)).sqrt();
+    let deep = 15.0 - (15.0_f64.whole_power(2) - 4.0_f64.whole_power(2)).sqrt();
     let found = rest(&floor(8.0), [0.0; 2], 1.0).expect("the edges carry it");
     assert!((found + deep).abs() < 1e-3, "{found}");
     assert_eq!(rest(&floor(31.0), [0.0; 2], 1.0), None);
@@ -70,10 +67,10 @@ fn edges_carry_bodies() {
 fn slopes_carry_bodies_beside_their_middle() {
     let height = |turn: f64| {
         let slope = [block([0.0; 3], [400.0, 400.0, 10.0], turn)];
-        let floor = 5.0 / turn.to_radians().cos();
+        let floor = 5.0 / turn.to_radians().cosine();
         rest(&slope, [0.0; 2], floor).expect("it is above the slope") - floor
     };
-    let expected = 15.0 * (1.0 / 30.0_f64.to_radians().cos() - 1.0);
+    let expected = 15.0 * (1.0 / 30.0_f64.to_radians().cosine() - 1.0);
     assert!((height(30.0) - expected).abs() < 1e-3, "{}", height(30.0));
     assert!(height(60.0).abs() < 1e-9);
 }

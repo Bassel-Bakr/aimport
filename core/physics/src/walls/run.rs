@@ -5,6 +5,7 @@
 use super::rules::{Rule, Side, View, end_time, leads_away, obey};
 use super::{Leg, Tape, Walker};
 use crate::PHYSICS;
+use geometry::maths::Maths;
 
 use crate::heights::dice::Dice;
 use crate::obstacles::Outline;
@@ -115,8 +116,9 @@ impl<'a, R: Rule> Run<'a, R> {
         if !self.walker.pushers.is_empty() && frame.is_multiple_of(PHYSICS.walls.push) {
             self.push = self.pushes();
         }
-        self.pass(now);
-        self.step(now);
+        let front = self.walker.front(self.body.place);
+        self.pass(front, now);
+        self.step(front, now);
     }
 
     /// Returns the way from the player to the bot.
@@ -139,7 +141,7 @@ impl<'a, R: Rule> Run<'a, R> {
         let [x, y] = moved(self.body.place, self.center, -1.0);
         let layer = self.walker.layer(self.climb.height);
         let stride = PHYSICS.walking.stride;
-        if x.hypot(y) < stride / 2.0 && layer == self.layer {
+        if x.hypotenuse(y) < stride / 2.0 && layer == self.layer {
             return;
         }
         self.center = self.body.place;
@@ -158,9 +160,9 @@ impl<'a, R: Rule> Run<'a, R> {
         self.rules.iter().map(Rule::reach).fold(0.0, f64::max)
     }
 
-    /// Lets it decide about its keys.
-    fn pass(&mut self, now: f64) {
-        let leads_away = self.leads_away(self.walker.front(self.body.place), now);
+    /// Lets it decide about its keys while it is turned like this.
+    fn pass(&mut self, front: [[f64; 2]; 2], now: f64) {
+        let leads_away = self.leads_away(front, now);
         let [at_sides, at_ends] = &mut self.rules;
         at_sides.feel(leads_away, now - self.body.ago, &mut self.dice);
         end_time(&mut self.sides, at_sides, now, &mut self.dice);
@@ -171,12 +173,11 @@ impl<'a, R: Rule> Run<'a, R> {
         self.climb
             .step(self.movement, *jumps, lift, *heights, now, &mut self.dice);
         let [x, y] = self.body.speed;
-        let front = self.walker.front(self.body.place);
         let view = |own: &Own, right| View {
             now,
             rests: own.rests,
             side: Side::of(own),
-            speed: x.hypot(y).hypot(rise),
+            speed: x.hypotenuse(y).hypotenuse(rise),
             pace: 1.0,
             body: &self.body,
             right,
@@ -202,13 +203,15 @@ impl<'a, R: Rule> Run<'a, R> {
     /// Returns how far the middle of the bot is from that of the player, also in height.
     fn away(&self) -> f64 {
         let [x, y] = self.seen();
-        x.hypot(y).hypot(self.walker.above + self.climb.height)
+        x.hypotenuse(y)
+            .hypotenuse(self.walker.above + self.climb.height)
     }
 
-    /// Moves it for a frame.
-    fn step(&mut self, now: f64) {
-        let far = self.away();
+    /// Moves it for a frame while it is turned like this.
+    fn step(&mut self, front: [[f64; 2]; 2], now: f64) {
         let Range { min, max } = self.walker.distance;
+        let is_anywhere = min <= 0.0 && max == f64::INFINITY;
+        let far = if is_anywhere { 0.0 } else { self.away() };
         let ahead = if far > max {
             1.0
         } else if far < min {
@@ -217,7 +220,6 @@ impl<'a, R: Rule> Run<'a, R> {
             self.ahead.way(now)
         };
         let keys = [ahead, -self.sides.way(now)];
-        let front = self.walker.front(self.body.place);
         let walls = Walls {
             near: &self.near,
             others: &[],

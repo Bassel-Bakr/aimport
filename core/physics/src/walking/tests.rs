@@ -150,7 +150,8 @@ fn fast_bodies_do_not_pass_thin_walls() {
             radius: 20.0,
             reach: 0.0,
         };
-        body.step(walls, mirrored);
+        let taken = body.speed;
+        body.step(&walls, mirrored, taken, PHYSICS.clock.frame);
         assert!(body.place[0] <= 80.0, "{:?}", body.place);
         assert_eq!(body.speed[0], expected);
         assert!(body.touches[0].is_some());
@@ -177,7 +178,8 @@ fn corners_have_two_walls() {
             radius: 20.0,
             reach: 0.0,
         };
-        body.step(walls, None);
+        let taken = body.speed;
+        body.step(&walls, None, taken, PHYSICS.clock.frame);
         assert_eq!((body.place, body.speed), ([80.0; 2], [0.0; 2]));
         assert!(body.touches.iter().all(Option::is_some));
         assert_eq!(leads_away(&body, [&own, &still], front, 1.0), Some(-1.0));
@@ -309,7 +311,7 @@ fn bots_are_lifted() {
     }
 }
 
-/// Returns whether a jetpack is on in each frame, like in 0x14106c440 of the game (3.9.16) without `JetpackFuelRegensInAir`.
+/// Returns whether a jetpack is on in each frame, like in 0x14106c440 of the game. Its fuel never gets below -1 by a refill below 0.
 fn burning(fuel: Fuel, frames: &[[bool; 2]]) -> Vec<bool> {
     let frame = PHYSICS.clock.frame;
     let (mut left, mut blocked) = (fuel.size, 0.0);
@@ -321,15 +323,15 @@ fn burning(fuel: Fuel, frames: &[[bool; 2]]) -> Vec<bool> {
             if left <= 0.0 {
                 (left, blocked) = (-0.25, now + 0.25);
             }
-        } else if *stands {
-            left = (left + frame * fuel.refill).min(fuel.size);
+        } else if *stands || fuel.refills_in_air {
+            left = (left + frame * fuel.refill).clamp(-1.0, fuel.size);
         }
         is_on
     };
     frames.iter().enumerate().map(pass).collect()
 }
 
-/// Fuel lasts for its time, and only comes back on the ground, like in the game.
+/// Fuel lasts for its time, and comes back on the ground, like in the game. In the air it only does so if the jetpack says that.
 #[test]
 fn fuel_comes_back_on_the_ground() {
     let phases = [
@@ -341,35 +343,46 @@ fn fuel_comes_back_on_the_ground() {
         ([true, true], 200),
     ];
     let frames: Vec<_> = phases.map(|(keys, count)| vec![keys; count]).concat();
-    for refill in [0.0, 0.47, 1.93] {
+    let refills = [-0.7, 0.0, 0.47, 1.93]
+        .into_iter()
+        .flat_map(|refill| [(refill, false), (refill, true)]);
+    for (refill, refills_in_air) in refills {
         let fuel = Fuel {
             size: 0.99,
             refill,
             debt: 0.25,
             block: 0.25,
+            deepest: 1.0,
+            refills_in_air,
         };
         let mut tank = Tank::default();
         let found = frames.iter().enumerate().map(|(index, keys)| {
             let now = index as f64 * PHYSICS.clock.frame;
-            tank.pass(Some(fuel), *keys, now)
+            tank.pass(
+                Some(fuel),
+                [keys[0] && now >= tank.ready, keys[1]],
+                now,
+                PHYSICS.clock.frame,
+            )
         });
         let found: Vec<_> = found.collect();
-        assert_eq!(found, burning(fuel, &frames), "{refill}");
-        assert!(found[0] && !found[70], "{refill}");
+        assert_eq!(found, burning(fuel, &frames), "{refill} {refills_in_air}");
+        assert!(found[0] && !found[70], "{refill} {refills_in_air}");
     }
 }
 
 /// A jump switches a jetpack off for its delay, which may have no end. Before the first jump, it works in any case.
 #[test]
 fn jumps_switch_jetpacks_off() {
-    for (delay, jumped, is_on) in [
-        (0.0, 0.0, true),
-        (0.5, 0.0, false),
-        (0.5, -0.5, true),
-        (f64::INFINITY, 0.0, false),
-        (f64::INFINITY, f64::NEG_INFINITY, true),
+    for (delay, jumps, later, is_on) in [
+        (0.0, true, 0.0, true),
+        (0.5, true, 0.0, false),
+        (0.5, true, 0.5, true),
+        (f64::INFINITY, true, 10.0, false),
+        (f64::INFINITY, false, 0.0, true),
     ] {
         let movement = Movement {
+            can_jump: true,
             jetpack: Some(Jetpack {
                 acceleration: 1500.0,
                 speed: 200.0,
@@ -379,10 +392,12 @@ fn jumps_switch_jetpacks_off() {
             }),
             ..Movement::default()
         };
-        let mut climb = Climb::new(None, &mut Dice(1));
-        (climb.key.is_down, climb.jumped) = (true, jumped);
-        climb.fall(&movement, 0.0, 0.0);
-        assert_eq!(climb.speed > 0.0, is_on, "{delay} {jumped}");
+        let mut dice = Dice(1);
+        let mut climb = Climb::new(None, &mut dice);
+        (climb.key.is_down, climb.stands) = (true, true);
+        assert_eq!(jumps && climb.jump(&movement, true, 0.0, &mut dice), jumps);
+        let gained = climb.burn(&movement, false, later);
+        assert_eq!(gained > 0.0, is_on, "{delay} {jumps} {later}");
     }
 }
 
@@ -393,6 +408,7 @@ fn jumps(remembers: bool, life: usize, is_held: impl Fn(f64) -> bool) -> Vec<f64
     let speed = gravity / 2.0;
     let movement = Movement {
         gravity,
+        can_jump: true,
         jump_speed: Range::new(speed, speed),
         jump_key: Some(JumpKey {
             remembers,
@@ -409,12 +425,11 @@ fn jumps(remembers: bool, life: usize, is_held: impl Fn(f64) -> bool) -> Vec<f64
     let mut found = Vec::new();
     for frame in 0..180 {
         let now = f64::from(frame) * PHYSICS.clock.frame;
-        climb.hold(&movement, is_held(now), now, &mut dice);
+        climb.hold(is_held(now));
+        climb.step(&movement, None, None, [0.0, 10_000.0], now, &mut dice);
         if climb.jumped == now {
             found.push(now);
         }
-        let room = [0.0, 10_000.0];
-        climb.step(&movement, None, None, room, now, &mut dice);
     }
     found
 }

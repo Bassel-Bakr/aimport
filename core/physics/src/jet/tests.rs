@@ -18,6 +18,7 @@ fn jet() -> Jet {
         clearances: [0.0; 2],
         grounded: false,
         jump: None,
+        control: None,
     }
 }
 
@@ -31,20 +32,32 @@ fn hop(room: f64, delay: f64) -> Hop {
     }
 }
 
-/// Returns how much a jetpack changes the speed of a bot in each half second, always with the same room
-/// below and above and without gravity. The bot falls with 600 cm/s before each frame.
-fn gains(jet: &Jet, room: [f64; 2]) -> Vec<f64> {
-    let mut dice = Dice(1);
+/// Returns the speed with which the movement after each frame begins, without gravity. The bot has the same speed before each frame, and some room below and
+/// above it in each of them. It stands without any below.
+fn speeds(jet: &Jet, count: usize, speed: f64, room: impl Fn(usize) -> [f64; 2]) -> Vec<f64> {
+    let (mut dice, frame) = (Dice(1), PHYSICS.clock.frame);
     let mut burner = Burner::new(jet, 0.0, &mut dice);
-    let mut gain = |now: f64| burner.step(jet, room, -600.0, now, &mut dice) + 600.0;
+    let mut next = |index: usize| {
+        let (room, now) = (room(index), (index + 1) as f64 * frame);
+        let stands = room[0] <= 0.0;
+        burner.lead(jet, frame);
+        let boost = burner.push(jet, (room, stands), speed, [now, frame], &mut dice);
+        let jumps = burner.wake(jet, stands, (now, frame), &mut dice) || boost.jumps;
+        burner.grow(jet, frame);
+        let hop = jet.jump.filter(|hop| jumps && room[1] >= hop.room);
+        hop.map_or(boost.launch.unwrap_or(boost.speed), |hop| hop.speed)
+    };
+    (0..count).map(&mut next).collect()
+}
+
+/// Returns how much a jetpack changes the speed of a bot in each half second, always with the same room
+/// below and above. The bot falls with 600 cm/s before each frame.
+fn gains(jet: &Jet, room: [f64; 2]) -> Vec<f64> {
     let half = (0.5 / PHYSICS.clock.frame).round() as usize;
-    let mut all = (0..6).map(|part| {
-        let frames = (part * half + 1)..(part * half + half);
-        frames
-            .map(|frame| gain(frame as f64 * PHYSICS.clock.frame))
-            .sum()
-    });
-    all.by_ref().collect()
+    let all = speeds(jet, 6 * half, -600.0, |_| room);
+    all.chunks(half)
+        .map(|part| part[1..].iter().map(|speed| speed + 600.0).sum())
+        .collect()
 }
 
 /// A jetpack waits first, and is then on and off in turns.
@@ -77,14 +90,8 @@ fn jets_jump_again_close_to_the_floor() {
         jump: Some(hop(0.0, 0.0)),
         ..jet()
     };
-    let mut dice = Dice(1);
-    let mut burner = Burner::new(&jumps, 0.0, &mut dice);
-    let mut speed = |frame: u32| {
-        let now = f64::from(frame) * PHYSICS.clock.frame;
-        burner.step(&jumps, [100.0, 500.0], 0.0, now, &mut dice)
-    };
-    let jumps = (0..200).filter(|frame| speed(*frame) == 700.0).count();
-    assert_eq!(jumps, 4);
+    let speeds = speeds(&jumps, 200, 0.0, |_| [100.0, 500.0]);
+    assert_eq!(speeds.iter().filter(|speed| **speed == 700.0).count(), 4);
 }
 
 /// The force of a jetpack grows evenly after each start.
@@ -92,11 +99,11 @@ fn jets_jump_again_close_to_the_floor() {
 fn jets_need_time_for_their_force() {
     let slow = Jet { ramp: 0.5, ..jet() };
     let [quick, slow] = [jet(), slow].map(|jet| gains(&jet, [500.0; 2]));
-    assert!((slow[2] / quick[2] - 0.5).abs() < 0.05, "{slow:?}");
+    assert!((slow[2] / quick[2] - 0.55).abs() < 0.05, "{slow:?}");
     assert!((slow[3] / quick[3] - 1.0).abs() < 0.03, "{slow:?}");
 }
 
-/// A jetpack starts some time after its jump. It also starts if there is no room for that.
+/// A jetpack starts some time after its jump, and pushes from the next frame on. It also starts if there is no room for that.
 #[test]
 fn jets_start_after_a_jump() {
     for (room, first) in [(400.0, 700.0), (600.0, -600.0)] {
@@ -104,11 +111,12 @@ fn jets_start_after_a_jump() {
             jump: Some(hop(room, 0.5)),
             ..jet()
         };
-        let mut dice = Dice(1);
-        let mut burner = Burner::new(&jumps, 0.0, &mut dice);
-        let mut speed = |now: f64| burner.step(&jumps, [500.0; 2], -600.0, now, &mut dice);
-        assert_eq!([0.9, 1.0, 1.4].map(&mut speed), [-600.0, first, -600.0]);
-        assert!(speed(1.5) > -600.0);
+        let speeds = speeds(&jumps, 100, -600.0, |_| [500.0; 2]);
+        assert_eq!(
+            [58, 59, 60, 89].map(|index: usize| speeds[index]),
+            [-600.0, first, -600.0, -600.0]
+        );
+        assert!(speeds[91] > -600.0);
     }
 }
 
@@ -122,12 +130,14 @@ fn jets_wait_for_the_ground() {
         }),
         ..jet()
     };
-    let mut dice = Dice(1);
-    let mut burner = Burner::new(&jumps, 0.0, &mut dice);
-    let mut speed = |below, now| burner.step(&jumps, [below, 500.0], 0.0, now, &mut dice);
-    assert_eq!([1.0, 1.9].map(|now| speed(500.0, now)), [0.0; 2]);
-    assert_eq!([2.0, 2.4].map(|now| speed(0.0, now)), [700.0, 0.0]);
-    assert!(speed(500.0, 2.5) > 0.0);
+    let speeds = speeds(&jumps, 160, 0.0, |index| {
+        [if index < 100 { 500.0 } else { 0.0 }, 500.0]
+    });
+    assert_eq!(
+        [59, 118, 119, 149].map(|index: usize| speeds[index]),
+        [0.0, 0.0, 700.0, 0.0]
+    );
+    assert!(speeds[151] > 0.0);
 }
 
 /// A jetpack can start whenever the bot stands. A time of 0 never ends.
@@ -154,11 +164,12 @@ fn jets_brake_and_limit() {
         ..jet()
     };
     let after = |jet: &Jet, speed: f64| {
-        let mut dice = Dice(1);
-        let mut burner = Burner::new(jet, 0.0, &mut dice);
-        let started = burner.step(jet, [500.0; 2], speed, 0.0, &mut dice);
-        assert_eq!(started, speed, "it only gives force from the next frame on");
-        burner.step(jet, [500.0; 2], speed, 0.0, &mut dice)
+        let speeds = speeds(jet, 2, speed, |_| [500.0; 2]);
+        assert_eq!(
+            speeds[0], speed,
+            "it only gives force from the next frame on"
+        );
+        speeds[1]
     };
     let gain = 1200.0 * PHYSICS.clock.frame;
     assert!((after(&on, -600.0) - (gain - 600.0)).abs() < 1e-9);
@@ -177,21 +188,12 @@ fn jets_switch_like_in_the_game() {
         braking: 6.0,
         ..jet()
     };
-    let mut dice = Dice(1);
-    let mut burner = Burner::new(&minds, 0.0, &mut dice);
     let frame = PHYSICS.clock.frame;
     let braked = -600.0 * (1.0 - 6.0 * frame);
-    for (index, (room, expected)) in [
-        ([150.0, 500.0], -600.0),
-        ([150.0, 500.0], braked + 1200.0 * frame),
-        ([500.0, 50.0], braked),
-        ([500.0, 50.0], -600.0),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let now = index as f64 * frame;
-        let found = burner.step(&minds, room, -600.0, now, &mut dice);
-        assert!((found - expected).abs() < 1e-9, "{index}: {found}");
+    let rooms = [[150.0, 500.0], [150.0, 500.0], [500.0, 50.0], [500.0, 50.0]];
+    let found = speeds(&minds, 4, -600.0, |index| rooms[index]);
+    let expected = [-600.0, braked + 1200.0 * frame, braked, -600.0];
+    for (found, expected) in found.iter().zip(expected) {
+        assert!((found - expected).abs() < 1e-9, "{found}, {expected}");
     }
 }

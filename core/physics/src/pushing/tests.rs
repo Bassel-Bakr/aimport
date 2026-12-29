@@ -8,11 +8,11 @@ use contracts::scenario::profiles::Range;
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::Rotation;
 
-/// Returns how one or more bots push another one at a place. They appear at some places behind a wall
-/// that is 100 cm thick and 1000 cm to the right, and the player stands at one of them.
+/// Returns how one or more bots push another one at a place. They appear at some places 100 cm behind a wall
+/// that is 100 cm thick and 1000 cm to the right, and the player stands at one of them. Their bodies have a radius of 31 cm.
 fn push(surface: Surface, [speed, count]: [f64; 2], places: &[f64], target: [f64; 2]) -> [f64; 3] {
     let areas = places.iter().map(|x| Area {
-        position: Point::new(*x, 1100.0, 0.0),
+        position: Point::new(*x, 1200.0, 0.0),
         ..Area::default()
     });
     let map = Map {
@@ -24,7 +24,7 @@ fn push(surface: Surface, [speed, count]: [f64; 2], places: &[f64], target: [f64
             surface,
         }],
         player_spawns: vec![Spawn {
-            position: Point::new(5000.0, 1100.0, 0.0),
+            position: Point::new(5000.0, 1200.0, 0.0),
             ..Spawn::default()
         }],
         spawn_groups: vec![SpawnGroup {
@@ -68,18 +68,19 @@ fn pushers_follow_their_target_along_walls() {
     );
     assert_eq!(
         push(clip, [0.0, 1.0], &[0.0], [300.0, 800.0]),
-        [141.0, -141.0, 50.0]
+        [120.0, -160.0, 50.0]
     );
 }
 
-/// A push ends at its reach from the surface of the target, and at walls. Brushes that only stop characters or shots
-/// have types of their own (`DefaultEngine.ini` of KovaaKs), which its line does not look for (0x1410a4b10).
+/// A push ends at its reach from the surface of the target, and at walls. A bot at a wall is as far away from it as its radius, so its eyes are never in the
+/// wall, which then stops its line (0x14103cac0). Brushes that only stop characters or shots have types of their own (`DefaultEngine.ini` of KovaaKs), which
+/// that line does not look for (0x1410a4b10).
 #[test]
 fn pushes_have_an_end() {
     let clip = Surface::CharacterClip;
     let moving = [1000.0, 1.0];
-    assert_eq!(push(clip, moving, &[0.0], [0.0, 590.0])[1], -200.0);
-    assert_eq!(push(clip, moving, &[0.0], [0.0, 570.0])[1], 0.0);
+    assert_eq!(push(clip, moving, &[0.0], [0.0, 621.0])[1], -200.0);
+    assert_eq!(push(clip, moving, &[0.0], [0.0, 601.0])[1], 0.0);
     for (surface, expected) in [
         (Surface::Wall, 0.0),
         (Surface::Glass, 0.0),

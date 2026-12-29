@@ -4,9 +4,10 @@
 use super::body::{Body, Drive};
 use super::bounds;
 use super::dice::Dice;
+use super::pace::Pace;
 use crate::PHYSICS;
 use crate::walking::Used;
-use contracts::scenario::profiles::{Bot, Held, Jetpack, Pattern, Range};
+use contracts::scenario::profiles::{Bot, Drag, Held, Jetpack, Movement, Pattern, Range};
 
 /// The zone in which a bot is pushed away from the floor or from the ceiling.
 #[derive(Debug, Clone, Copy)]
@@ -84,6 +85,20 @@ pub struct Pushed<'a> {
     /// The zones above the floor and below the ceiling. It is pushed as long as any part of it is
     /// inside.
     pub zones: [Zone; 2],
+    /// How it moves in its own game, if something brakes it there once it is too fast in all directions together.
+    pub braked: Option<Braked<'a>>,
+}
+
+/// How a bot moves in a game that brakes it once it is too fast in all directions together. Its level speed uses up a part of that, so
+/// it has to be played frame by frame (docs/porting-followup.md, C-103).
+#[derive(Debug, Clone, Copy)]
+pub struct Braked<'a> {
+    /// What brakes it.
+    pub drag: Drag,
+    /// How it moves there.
+    pub movement: &'a Movement,
+    /// What lifts it there.
+    pub lift: Lift,
 }
 
 impl Pushed<'_> {
@@ -92,9 +107,20 @@ impl Pushed<'_> {
         bounds(self.room, self.bot.character.hitbox.height)
     }
 
+    /// Returns how it moves in its own game.
+    fn movement(&self) -> &Movement {
+        self.braked
+            .map_or(&self.bot.character.movement, |braked| braked.movement)
+    }
+
+    /// Returns what lifts it in its own game.
+    fn lifted(&self) -> Lift {
+        self.braked.map_or(self.lift, |braked| braked.lift)
+    }
+
     /// Returns its highest speed down.
     pub fn terminal(&self) -> f64 {
-        let limit = self.bot.character.movement.fall_speed;
+        let limit = self.movement().fall_speed;
         limit.map_or(PHYSICS.heights.fastest_fall, |limit| {
             limit.min(PHYSICS.heights.fastest_fall)
         })
@@ -111,6 +137,9 @@ impl Pushed<'_> {
         ];
         let mut key = Key::new(self.bot, dice);
         let mut legs = Legs::new(self);
+        let braked = self.braked;
+        let mut pace = braked.map(|braked| Pace::new(braked, key.now(), dice));
+        let longest = braked.map_or(f64::INFINITY, |_| PHYSICS.clock.frame);
         legs.jump(&mut body, [key.is_held; 2], dice);
         while body.time_left() > PHYSICS.heights.soon {
             let drive = self.drive(
@@ -119,10 +148,20 @@ impl Pushed<'_> {
                 key.is_held && legs.wait <= PHYSICS.heights.soon,
             );
             let most = key.time_left().min(legs.time_left()).min(body.time_left());
+            let most = most.min(longest);
             let time = body.advance(&drive, edges, most.max(PHYSICS.heights.soon));
             let is_pressed = key.pass(time, dice);
             legs.wait -= time;
             legs.age += time;
+            if let Some(pace) = &mut pace {
+                pace.follow((key.taken, key.now()), dice);
+                body.slow(pace.pass(
+                    (time, body.speed()),
+                    drive.thrust > 0.0,
+                    body.stands(),
+                    dice,
+                ));
+            }
             legs.jump(&mut body, [is_pressed, key.is_held], dice);
         }
     }
@@ -132,7 +171,7 @@ impl Pushed<'_> {
         let [below, above] = self.zones.map(|zone| zone.acceleration);
         let up = if height < low { below } else { 0.0 };
         let down = if height > high { above } else { 0.0 };
-        let [thrust, fastest] = match self.lift {
+        let [thrust, fastest] = match self.lifted() {
             Lift::Jetpack(jetpack)
             | Lift::Jumps {
                 jetpack: Some(jetpack),
@@ -177,9 +216,7 @@ impl<'a> Legs<'a> {
 
     /// Returns the time until its jetpack works again or its jump key counts, if they do not now.
     fn time_left(&self) -> f64 {
-        let key = self
-            .used
-            .time_left(&self.pushed.bot.character.movement, self.age);
+        let key = self.used.time_left(self.pushed.movement(), self.age);
         if self.wait > PHYSICS.heights.soon {
             self.wait.min(key)
         } else {
@@ -190,8 +227,8 @@ impl<'a> Legs<'a> {
     /// Lets the bot jump if its key, which it may just have pressed or hold, makes it jump.
     fn jump(&mut self, body: &mut Body, key: [bool; 2], dice: &mut Dice) {
         self.has_landed |= body.stands();
-        let movement = &self.pushed.bot.character.movement;
-        let (own, delay) = match self.pushed.lift {
+        let movement = self.pushed.movement();
+        let (own, delay) = match self.pushed.lifted() {
             Lift::Jetpack(_) => (0.0, 0.0),
             Lift::Jumps { speed, jetpack } => (speed, jetpack.map_or(0.0, |it| it.delay)),
         };
@@ -218,6 +255,8 @@ struct Key<'a> {
     bot: &'a Bot,
     /// Place of the pattern that it has.
     pattern: usize,
+    /// How many patterns it has taken since the first one.
+    taken: usize,
     /// Time until it takes the next one.
     change: f64,
     /// Time until it holds its key or lets go of it anew.
@@ -236,6 +275,7 @@ impl<'a> Key<'a> {
         let mut key = Self {
             bot,
             pattern: 0,
+            taken: 0,
             change: 0.0,
             left: 0.0,
             is_held: false,
@@ -294,6 +334,7 @@ impl<'a> Key<'a> {
     /// but not if the patterns follow each other in their order, unless it does not use its key yet.
     fn change_pattern(&mut self, dice: &mut Dice) -> bool {
         let last = self.pattern;
+        self.taken += 1;
         self.pattern = if self.bot.patterns_in_order {
             (last + 1) % self.bot.patterns.len().max(1)
         } else {
@@ -398,6 +439,7 @@ pub mod samples {
             pattern_time: Range::new(3.0, 5.0),
             waits: false,
             respawn_delay: Range::default(),
+            hidden: 0.0,
             group: None,
             free_radius: 0.0,
             free_box: None,
@@ -452,6 +494,7 @@ pub mod samples {
             room: 2176.0,
             start: 1088.0,
             zones: [zone; 2],
+            braked: None,
         }
     }
 

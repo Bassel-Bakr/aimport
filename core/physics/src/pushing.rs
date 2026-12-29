@@ -1,6 +1,6 @@
 //! How bots push another one that is near them.
 //!
-//! A bot that moves only follows the one that it pushes, until something stops it. So it is always at the
+//! A bot that moves only follows the one that it pushes, until something stops its body. So it is always at the
 //! place nearest to it that it can get to. One that does not move stays where it appears.
 
 use crate::PHYSICS;
@@ -8,12 +8,13 @@ use crate::obstacles::Obstacles;
 use contracts::scenario::BotKind;
 use contracts::scenario::map::{Area, Map};
 use contracts::scenario::profiles::{Bot, Push};
+use geometry::maths::Maths;
 use geometry::space::{Point, Rotation};
 
 /// A bot that pushes others, or its share if it has several places.
 #[derive(Debug, Clone)]
 struct Pusher {
-    /// The corners of the box in which it can be.
+    /// The corners of the box in which its middle can be.
     corners: [Point; 2],
     /// Its pushes.
     push: Push,
@@ -32,17 +33,21 @@ impl Pusher {
         let movement = &bot.character.movement;
         let follows = movement.speed > 0.0;
         let reaches = [follows, follows, follows && movement.flight.is_some()];
+        let body = &bot.character.hitbox;
+        let sizes = [body.radius, body.radius, body.height / 2.0];
         let free = |way: [f64; 3]| {
-            let way = Point::from(way);
-            let found = obstacles.way(start - way * PHYSICS.pushing.behind, way);
-            found.map_or(PHYSICS.pushing.far, |free| {
-                (free - PHYSICS.pushing.behind).max(0.0)
-            })
+            let far = PHYSICS.pushing.far;
+            let found = obstacles.reach(start, Point::from(way) * far);
+            found.map_or(far, |(part, _)| part * far)
         };
         let end = |sign: f64| {
             Point::from([0, 1, 2].map(|axis| {
                 let way = [0, 1, 2].map(|other| if other == axis { sign } else { 0.0 });
-                let far = if reaches[axis] { free(way) } else { 0.0 };
+                let far = if reaches[axis] {
+                    (free(way) - sizes[axis]).max(0.0)
+                } else {
+                    0.0
+                };
                 start.axes()[axis] + sign * far
             }))
         };
@@ -127,19 +132,14 @@ impl Pushers {
             if !pusher.touches(eyes[0], place, radius) || !self.is_free(eyes) {
                 return sum;
             }
-            let aside = pusher.push.aside.mean() / away.x.hypot(away.y).max(f64::EPSILON);
+            let aside = pusher.push.aside.mean() / away.x.hypotenuse(away.y).max(f64::EPSILON);
             sum + Point::new(away.x * aside, away.y * aside, pusher.push.up) * pusher.share
         })
     }
 
-    /// Tells whether nothing is in the way from one place to another.
+    /// Tells whether nothing is in the way from one place to another, for a line that asks for triangles (0x1410a4b10).
     fn is_free(&self, [from, to]: [Point; 2]) -> bool {
-        let away = to - from;
-        let ahead = away.unit();
-        let blocked = self
-            .screens
-            .way(from - ahead * PHYSICS.pushing.behind, ahead);
-        blocked.is_none_or(|blocked| blocked >= away.length() + PHYSICS.pushing.behind)
+        !self.screens.stops_look(from, to - from)
     }
 }
 
@@ -162,7 +162,7 @@ fn pushers(kind: &BotKind, map: &Map, obstacles: &Obstacles) -> Vec<Pusher> {
     };
     let is_free = |area: &&Area| {
         let mut spawns = map.player_spawns.iter();
-        spawns.all(|spawn| (spawn.position - area.position).length() > PHYSICS.pushing.behind)
+        spawns.all(|spawn| (spawn.position - area.position).length() > PHYSICS.pushing.apart)
     };
     let areas = map.areas(&kind.name);
     let free: Vec<_> = areas.iter().filter(is_free).collect();

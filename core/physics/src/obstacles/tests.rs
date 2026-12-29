@@ -1,6 +1,7 @@
 //! Tests for obstacles.
 
 use super::*;
+use geometry::mesh::Placement;
 use geometry::solid::Surface;
 use geometry::space::Rotation;
 
@@ -18,6 +19,82 @@ fn balls_touch_corners_late() {
     let touches = |x, y| walls.touch(Point::new(x, y, 0.0), 10.0);
     assert!(touches(19.0, 0.0) && touches(0.0, 0.0) && !touches(21.0, 0.0));
     assert!(touches(16.5, 16.5) && !touches(17.5, 17.5));
+}
+
+/// A body that is in a ball moves out of it by the shortest way, and not by the sum of the ways out of the slices into which the ball is cut here.
+#[test]
+fn balls_have_one_way_out() {
+    let solid = Solid {
+        shape: Shape::Ball,
+        position: Point::default(),
+        rotation: Rotation::default(),
+        size: Point::new(30.0, 40.0, 40.0),
+        surface: Surface::Wall,
+    };
+    let walls = Obstacles::new([&solid]).joined();
+    for half in [75.0, 100.0] {
+        let body = Capsule::upright(Point::new(-50.0, 0.0, 0.0), [75.0, half]);
+        let step = walls.free_step(&body, (&[], &[]), false);
+        let miss = step.expect("there is room") - Point::new(-40.0, 0.0, 0.0);
+        assert!(miss.length() < 0.01, "{step:?} for {half}");
+    }
+}
+
+/// A block pushes a ball away once, also if it consists of several pieces here and the ball touches some of them.
+#[test]
+fn blocks_push_once() {
+    let map = map(Shape::Tube(0.5), Rotation::default());
+    let mesh = Mesh {
+        block: 0,
+        at: Placement {
+            position: Point::new(1000.0, 0.0, 0.0),
+            rotation: Rotation::default(),
+            scale: Point::new(1.0, 1.0, 1.0),
+        },
+        turn: [0.0, 0.0, 0.0, 1.0],
+        cuboid: None,
+        round: None,
+    };
+    let walls = Obstacles::of(&map).emptied(&map, Surface::stops_characters, [&[Some(mesh)], &[]]);
+    let ways = walls.ways_out(&Capsule::upright(Point::new(1075.0, 0.0, 41.0), [12.0; 2]));
+    assert_eq!(ways.len(), 1);
+    assert!(
+        (ways[0] - Point::new(0.0, 0.0, 11.0)).length() < 0.001,
+        "{ways:?}"
+    );
+}
+
+/// A tall body touches a floor right below its feet, whether that is full or only consists of triangles. If it stands in triangles that do not push it, the
+/// place is its middle.
+#[test]
+fn feet_touch_the_floor() {
+    let map = map(Shape::Box, Rotation::default());
+    let [full, hollow] = [
+        Obstacles::of(&map),
+        Obstacles::of(&map).emptied(&map, Surface::stops_characters, [&[], &[]]),
+    ];
+    let body = |x, z| Capsule::upright(Point::new(x, 10.0, z), [20.0, 80.0]);
+    for walls in [&full, &hollow] {
+        let hit = walls.bodies.still[0]
+            .hit(&body(1000.0, 200.0), Point::new(0.0, 0.0, -100.0))
+            .expect("there is a floor");
+        assert!(
+            (hit.point - Point::new(1000.0, 10.0, 40.0)).length() < 0.001,
+            "{hit:?}"
+        );
+        let hit = walls.bodies.still[0]
+            .hit(&body(850.0, 0.0), Point::new(100.0, 0.0, 0.0))
+            .expect("there is a wall");
+        assert!(
+            (hit.point.x - 900.0).abs() < 0.001 && (0.0..=40.0).contains(&hit.point.z),
+            "{hit:?}"
+        );
+    }
+    let stuck = body(1000.0, 30.0);
+    let hit = hollow.bodies.still[0]
+        .hit(&stuck, Point::new(0.0, 0.0, 10.0))
+        .expect("it is in the floor");
+    assert!(hit.is_inside && hit.point == stuck.middle, "{hit:?}");
 }
 
 /// Builds a map with one solid that is 200 long, 100 wide and 40 high.

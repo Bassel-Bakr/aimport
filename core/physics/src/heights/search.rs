@@ -120,10 +120,10 @@ fn founder<const N: usize>(
     }
     std::array::from_fn(|gene| {
         if index >= starts.len() + PHYSICS.heights_search.relatives {
-            return dice.span(limits[gene]);
+            return dice.between(limits[gene]);
         }
         let [low, high] = limits[gene];
-        (starts[0][gene] * dice.span(PHYSICS.heights_search.near)).clamp(low, high)
+        (starts[0][gene] * dice.between(PHYSICS.heights_search.near)).clamp(low, high)
     })
 }
 
@@ -137,14 +137,14 @@ fn child<const N: usize>(
     dice: &mut Dice,
 ) -> Genes<N> {
     let [strength, share] = [
-        dice.span(PHYSICS.heights_search.strength),
-        dice.span(PHYSICS.heights_search.changes),
+        dice.between(PHYSICS.heights_search.strength),
+        dice.between(PHYSICS.heights_search.changes),
     ];
     let [one, two] = [0; 2].map(|_| people[dice.pick(people.len())].genes);
     let model = people[ranking[dice.pick(PHYSICS.heights_search.models.min(ranking.len()))]].genes;
     let old = people[parent].genes;
     std::array::from_fn(|gene| {
-        if dice.roll() >= share {
+        if dice.fine() >= share {
             return old[gene];
         }
         let [low, high] = limits[gene];

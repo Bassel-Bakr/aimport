@@ -7,6 +7,7 @@
 //! everything here gives the same result each time and on each computer.
 
 use crate::PHYSICS;
+use geometry::maths::Maths;
 use std::f64::consts::{PI, TAU};
 use std::ops;
 
@@ -199,7 +200,7 @@ fn reached(
     if movement.gravity <= 0.0 {
         return [0.0; 2];
     }
-    let rise = |speed: f64| speed.powi(2) / (2.0 * movement.gravity);
+    let rise = |speed: f64| speed.whole_power(2) / (2.0 * movement.gravity);
     let in_air = movement
         .air_jumps
         .map_or(0.0, |jumps| f64::from(jumps.count) * rise(jumps.speed));
@@ -275,7 +276,8 @@ impl Tape {
             .zip(sides.chunks(PHYSICS.clock.length));
         let turns = runs.map(|(depths, sides)| {
             let places = depths.iter().zip(sides);
-            let angles = places.map(|(depth, side)| f64::from(*side).atan2(f64::from(*depth)));
+            let angles =
+                places.map(|(depth, side)| f64::from(*side).arctangent_over(f64::from(*depth)));
             turns_of(&angles.collect::<Vec<_>>())
         });
         turns.sum::<usize>() as f64
@@ -443,7 +445,7 @@ impl<'a> Course<'a> {
 fn spread(times: &[f64]) -> Range {
     let count = times.len() as f64;
     let mean = times.iter().sum::<f64>() / count;
-    let squares = times.iter().map(|time| (time - mean).powi(2));
+    let squares = times.iter().map(|time| (time - mean).whole_power(2));
     let reach = (3.0 * squares.sum::<f64>() / count).sqrt().min(mean);
     Range::new(mean - reach, mean + reach)
 }

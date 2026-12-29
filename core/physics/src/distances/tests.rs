@@ -1,7 +1,7 @@
 //! Tests for distances.
 
 use super::walkers::Walkers;
-use super::{Body, Course, Keeper, LANES, Returning, Tape, Way, Yardstick, sides};
+use super::{Body, Course, Falling, Keeper, LANES, Returning, Tape, Way, Yardstick, sides};
 use crate::PHYSICS;
 use contracts::scenario::profiles::{Directions, Movement, Range, Swing};
 
@@ -30,6 +30,11 @@ const BODY: Body = Body {
     deceleration: 100.0,
     speeds: [500.0, 400.0, 300.0],
     parts: [1.0, 1.0],
+    falling: Falling {
+        acceleration: 250.0,
+        slow: 500.0,
+        braking: 0.0,
+    },
 };
 
 /// A bot in the air has the friction and the control there, but its speeds depend on the direction as on the ground.
@@ -72,7 +77,7 @@ fn bodies_float() {
 /// Moves bodies for some seconds, and returns their distance and how far they moved to the side.
 fn moved(walkers: &mut Walkers, way: Way, side: i8, seconds: usize) -> [f32; 2] {
     for _ in 0..60 * seconds {
-        walkers.step([way; LANES], [side; LANES]);
+        walkers.step([way; LANES], [side; LANES], [true; LANES]);
     }
     [walkers.away[0], walkers.ways_aside[0]]
 }

@@ -384,6 +384,7 @@ fn jumping_bots_stay_at_walls() {
     bot.movement.jump_speed = Range::new(1200.0, 1200.0);
     bot.movement.air_control = 1.0;
     bot.movement.keeps_jumping = true;
+    bot.movement.can_jump = true;
     bot.heights[1] = PHYSICS.walls.open;
     bot.jumps = Some(Jumps {
         held: Held::ByChance(1.0),
@@ -433,6 +434,7 @@ fn gaps_are_there_only_for_other_bots() {
 fn wobbling_bots_are_compared() {
     let mut bot = walker(50.0, at(Some(1.0)));
     bot.movement.gravity = 0.0;
+    bot.heights[0] = -1000.0;
     bot.movement.air_control = 0.02;
     let time = real_time(&bot);
     assert!((0.3..0.8).contains(&time), "{time}");
@@ -444,6 +446,7 @@ fn wobbling_bots_are_compared() {
 fn bouncing_bots_leave_walls_at_once() {
     let mut bot = walker(50.0, at(None));
     bot.movement.gravity = 0.0;
+    bot.heights[0] = -1000.0;
     bot.movement.air_control = 0.01;
     bot.movement.bounces = true;
     let course = Course::new(&bot, 0..4).expect("the bot moves");
@@ -462,6 +465,7 @@ fn bots_without_turns_bounce() {
     let mut bot = walker(5.0, at(None));
     bot.walls = None;
     bot.movement.gravity = 0.0;
+    bot.heights[0] = -1000.0;
     bot.movement.air_control = 1.0;
     let course = Course::new(&bot, 0..4).expect("the bot moves");
     let thrown = Movement {

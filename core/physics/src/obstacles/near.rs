@@ -39,6 +39,23 @@ impl Obstacles {
     }
 }
 
+impl Obstacles {
+    /// Adds the outlines of what somebody has around among the solids that can change.
+    pub fn collect_loose(&self, around: &Around, found: &mut Near) {
+        let [low, high] = around.ends;
+        for body in self
+            .bodies
+            .loose()
+            .filter(|body| body.low.z < high && body.high.z > low)
+        {
+            let outline = body.outline(around.height, around.walkable);
+            if around.is_near(outline.clone()) {
+                found.add(outline);
+            }
+        }
+    }
+}
+
 /// The outlines near somebody. Those that are no longer near stay in memory for the next ones, so that it only grows
 /// until it has held the most that are near at once.
 #[derive(Debug, Default)]

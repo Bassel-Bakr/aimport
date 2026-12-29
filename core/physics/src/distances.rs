@@ -58,6 +58,53 @@ pub struct Body {
     pub speeds: [f64; 3],
     /// How far it moves ahead and back for each part sideways, if it does both at once.
     pub parts: [f64; 2],
+    /// How its speed changes while it falls.
+    pub falling: Falling,
+}
+
+/// How the level speed of a body changes while it jumps and falls, as in the Unreal Engine.
+#[derive(Debug, Clone, Copy)]
+pub struct Falling {
+    /// Acceleration by its keys.
+    pub acceleration: f64,
+    /// The same while it is slow.
+    pub slow: f64,
+    /// Friction. It only brakes a body that is faster than its keys make it.
+    pub braking: f64,
+}
+
+impl Falling {
+    /// Returns how a character falls.
+    fn new(movement: &Movement) -> Self {
+        let control = movement.air_control;
+        let boosted = if movement.rules.keeps_control {
+            control
+        } else {
+            (control * PHYSICS.walking.boost).clamp(control, 1.0_f64.max(control))
+        };
+        Self {
+            acceleration: movement.acceleration * control,
+            slow: movement.acceleration * boosted,
+            braking: movement.air_friction * movement.braking_friction,
+        }
+    }
+}
+
+/// Where a bot is in a frame of a run while it jumps and falls.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Rise {
+    /// How far its middle is above that of the player.
+    pub above: f32,
+    /// Whether it stands.
+    pub stands: bool,
+}
+
+impl Rise {
+    /// Where a bot is that never jumps.
+    const NONE: Self = Self {
+        above: 0.0,
+        stands: true,
+    };
 }
 
 impl Body {
@@ -87,6 +134,7 @@ impl Body {
             deceleration: movement.braking_deceleration,
             speeds,
             parts,
+            falling: Falling::new(movement),
         }
     }
 
@@ -100,6 +148,7 @@ impl Body {
             deceleration: 0.0,
             speeds,
             parts,
+            falling: Falling::new(movement),
         }
     }
 }
@@ -221,6 +270,8 @@ pub struct Course {
     runs: Vec<(u64, f64)>,
     /// Which way to the side the bot moves in each frame of each group of runs: -1, 0 or 1.
     sides: Vec<Lanes<i8>>,
+    /// Where the bot is in each frame of each group of runs while it jumps, if it does.
+    rises: Vec<Lanes<Rise>>,
     /// How distances are looked at.
     gauge: Gauge,
     /// What the runs look like with the rule of the bot in the source.
@@ -232,14 +283,16 @@ impl Course {
     /// one that it keeps. There is nothing to compare if it never turns around.
     pub fn new(keeper: &Keeper, start: Option<Range>, runs: ops::Range<u64>) -> Option<Self> {
         let rule = |dice| Returning::new(keeper.distance, keeper.swing, dice);
-        Self::with(keeper, start, runs, rule)
+        Self::with(keeper, start, runs, &[], rule)
     }
 
-    /// Does the same for a bot that moves ahead and back by another rule.
+    /// Does the same for a bot that moves ahead and back by another rule. If it jumps, it does so like in some other runs,
+    /// which have where it is in each frame and are used in turns.
     pub fn with<R: Rule>(
         keeper: &Keeper,
         start: Option<Range>,
         runs: ops::Range<u64>,
+        jumps: &[Vec<Rise>],
         rule: impl Fn(Dice) -> R,
     ) -> Option<Self> {
         let Range { min, max } = keeper.distance;
@@ -256,6 +309,7 @@ impl Course {
         });
         let mut course = Self {
             sides: sides.collect(),
+            rises: rises(jumps, runs.len()),
             runs,
             gauge: Gauge::new(keeper.distance),
             goal: View::default(),
@@ -400,6 +454,17 @@ impl Tape {
     fn aside(&self) -> f64 {
         self.ways_aside / (self.distances.len() as f64 * PHYSICS.clock.step)
     }
+}
+
+/// Returns where a bot is in each frame of each group of this many runs if it jumps like in some others.
+fn rises(jumps: &[Vec<Rise>], runs: usize) -> Vec<Lanes<Rise>> {
+    let groups = if jumps.is_empty() { 0 } else { runs / LANES };
+    let frames = (0..groups).flat_map(|group| {
+        let runs: Lanes<_> = array::from_fn(|lane| &jumps[(group * LANES + lane) % jumps.len()]);
+        (0..PHYSICS.clock.frames)
+            .map(move |frame| runs.map(|run| run.get(frame).copied().unwrap_or(Rise::NONE)))
+    });
+    frames.collect()
 }
 
 /// Returns which way to the side a bot moves in each frame of a run.

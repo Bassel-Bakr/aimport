@@ -4,9 +4,10 @@
 
 use crate::PHYSICS;
 use crate::numbers::Clock;
+use geometry::maths::Maths;
 use std::{array, ops};
 
-use super::{Body, Course, LANES, Lanes, Rule, Tape, Way};
+use super::{Body, Course, LANES, Lanes, Rise, Rule, Tape, Way};
 
 use crate::heights::dice::Dice;
 
@@ -40,11 +41,13 @@ impl Course {
                 }
                 for (frame, sides) in (index * sample..).zip(sides) {
                     let now = frame as f64 * time;
+                    let rises = self.rises.get(group * frames + frame);
+                    let rises = rises.copied().unwrap_or([Rise::NONE; LANES]);
                     let ways = array::from_fn(|lane| {
-                        let away = f64::from(walkers.away[lane]);
-                        rules[lane].way(frame, now, away)
+                        let away = walkers.away[lane].hypotenuse(rises[lane].above);
+                        rules[lane].way(frame, now, f64::from(away))
                     });
-                    walkers.step(ways, *sides);
+                    walkers.step(ways, *sides, rises.map(|rise| rise.stands));
                 }
             }
             tape.ways_aside += walkers
@@ -79,6 +82,12 @@ pub(super) struct Walkers {
     kept: f32,
     /// The speed that they lose besides in such a frame.
     lost: f32,
+    /// The speed that they gain in a frame while they fall, and that while they are slow.
+    falling_gains: [f32; 2],
+    /// The share of their speed that is left after a frame in which they fall and are too fast.
+    falling_kept: f32,
+    /// The speed below which they are slow.
+    slow: f32,
     /// Seconds of a frame.
     frame: f32,
     /// Square of the shortest length.
@@ -92,7 +101,7 @@ impl Walkers {
         let [ahead, back] = body.parts;
         let keys = [(-1.0, ahead), (0.0, 1.0), (1.0, back)].map(|(way, part)| {
             let part = way * part;
-            let length = part.hypot(1.0);
+            let length = part.hypotenuse(1.0);
             let keys = [
                 [part / length, -1.0 / length],
                 [way, 0.0],
@@ -110,14 +119,18 @@ impl Walkers {
             turned: (body.friction * frame).min(1.0) as f32,
             kept: (1.0 - body.braking * frame).max(0.0) as f32,
             lost: (body.deceleration * frame) as f32,
+            falling_gains: [body.falling.acceleration, body.falling.slow]
+                .map(|gain| (gain * frame) as f32),
+            falling_kept: (1.0 - body.falling.braking * frame).max(0.0) as f32,
+            slow: PHYSICS.walking.slow as f32,
             frame: frame as f32,
             least: PHYSICS.distances.shortest * PHYSICS.distances.shortest,
         }
     }
 
-    /// Moves for a frame. Each step is worked out for all runs, so the compiler can do that at once.
+    /// Moves for a frame, in which each stands or falls. Each step is worked out for all runs, so the compiler can do that at once.
     #[inline]
-    pub(super) fn step(&mut self, ways: Lanes<Way>, sides: Lanes<i8>) {
+    pub(super) fn step(&mut self, ways: Lanes<Way>, sides: Lanes<i8>, stands: Lanes<bool>) {
         let Self { frame, least, .. } = *self;
         let lengths = |one: &Lanes<f32>, other: &Lanes<f32>| lengths(one, other, least);
         let keys = each(|lane| self.keys[ways[lane] as usize][(sides[lane] + 1) as usize]);
@@ -125,11 +138,46 @@ impl Walkers {
         let [along, aside] = [0, 1].map(|part| each(|lane| keys[lane][part]));
         let [out, round] = self.speed;
         let old = lengths(&out, &round);
-        let slowed = each(|lane| (old[lane] * self.kept - self.lost).max(0.0) / old[lane]);
+        let too_fast = PHYSICS.walking.too_fast as f32;
+        let is_too_fast = |speed: f32, most: f32| speed * speed > most * most * too_fast;
+        let braked = each(|lane| {
+            let leads_on = along[lane] * out[lane] + aside[lane] * round[lane] > 0.0;
+            let least = if leads_on { most[lane] } else { 0.0 };
+            if is_too_fast(old[lane], most[lane]) {
+                (old[lane] * self.falling_kept).max(least)
+            } else {
+                old[lane]
+            }
+        });
+        let most = each(|lane| {
+            if !stands[lane] && is_too_fast(braked[lane], most[lane]) {
+                braked[lane]
+            } else {
+                most[lane]
+            }
+        });
+        let slowed = each(|lane| {
+            if stands[lane] {
+                (old[lane] * self.kept - self.lost).max(0.0) / old[lane]
+            } else {
+                braked[lane] / old[lane]
+            }
+        });
+        let [gain, gain_if_slow] = self.falling_gains;
+        let gain = each(|lane| match stands[lane] {
+            true => self.gain,
+            false if old[lane] < self.slow => gain_if_slow,
+            false => gain,
+        });
         let pull = |speed: &Lanes<f32>, key: &Lanes<f32>| {
             each(|lane| {
                 let turned = (speed[lane] - key[lane] * old[lane]) * self.turned;
-                speed[lane] - turned + key[lane] * self.gain
+                let kept = if stands[lane] {
+                    speed[lane] - turned
+                } else {
+                    speed[lane] * (braked[lane] / old[lane])
+                };
+                kept + key[lane] * gain[lane]
             })
         };
         let rests = each(|lane| along[lane] == 0.0 && aside[lane] == 0.0);

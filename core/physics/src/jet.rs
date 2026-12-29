@@ -3,7 +3,6 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use crate::PHYSICS;
-
 use crate::distances::draw;
 use crate::heights::dice::Dice;
 use contracts::scenario::profiles::Range;
@@ -21,7 +20,7 @@ pub struct Jet {
     pub stops: f64,
     /// Its acceleration, of which each start draws one.
     pub force: Range,
-    /// Time after each start until that is there in full. It grows evenly.
+    /// Time after each start until that is there in full, in the time of the bot. It grows evenly.
     pub ramp: f64,
     /// Highest speed up while it is on, whatever led to it.
     pub speed: f64,
@@ -33,6 +32,8 @@ pub struct Jet {
     pub grounded: bool,
     /// The jump before each start, if there is one.
     pub jump: Option<Hop>,
+    /// How much of its acceleration the bot has in the air while it is on, if that is not the usual part.
+    pub control: Option<f64>,
 }
 
 /// A jump that comes before the start of a jetpack.
@@ -50,114 +51,295 @@ pub struct Hop {
 
 /// Whether a jetpack is on. It has a timer for each, and the one for the next stop also goes on after the
 /// ceiling has stopped it.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Burner {
     /// Its full acceleration since its last start, if it is on.
     force: Option<f64>,
-    /// When it has that.
-    full: f64,
+    /// Which part of that is there.
+    share: f64,
+    /// Whether that part still grows (`Jetpack_Acceleration_TL` in `AB_M_BOT`).
+    grows: bool,
+    /// Whether it has already grown in this frame.
+    has_grown: bool,
     /// When it tries to start.
     start: f64,
     /// When it tries to stop.
     stop: f64,
-    /// When it starts after a jump.
-    follows: f64,
+    /// How much is left until it starts after a jump, which is endless without one. Each frame takes its length from that (0x1408416d0).
+    follows: f32,
+    /// Whether the last try to start it could jump. This decides at the end of the time after the first jump.
+    could_jump: bool,
+}
+
+/// What a jetpack does with a bot at the end of its movement.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Boost {
+    /// The speed up of the bot, of which it may have lost some in a fall.
+    pub speed: f64,
+    /// The speed up with which its next movement begins instead, if there is force.
+    pub launch: Option<f64>,
+    /// Whether it tries to jump, because the floor lets it start.
+    pub jumps: bool,
 }
 
 impl Burner {
+    /// Tells whether it is on.
+    pub fn is_on(&self) -> bool {
+        self.force.is_some()
+    }
+
     /// Returns a jetpack that is off and waits for its first start.
     pub fn new(jet: &Jet, now: f64, dice: &mut Dice) -> Self {
         Self {
             force: None,
-            full: now,
+            share: 0.0,
+            grows: false,
+            has_grown: false,
             start: now + ending(draw(jet.interval, dice)),
             stop: f64::INFINITY,
-            follows: f64::INFINITY,
+            follows: f32::INFINITY,
+            could_jump: true,
         }
     }
 
-    /// Returns the speed up of a bot after a frame with its jetpack, before gravity changes it. The bot has
-    /// some room below and above it, and stands on the ground without any below. A start close to the floor gives force from the next frame
-    /// on, and the frame in which the ceiling stops the jetpack still brakes a fall (`Jetpack Apply Force`, `AB_M_BOT.txt` L4437-4526).
-    pub fn step(
+    /// Returns it for the next life of the bot, which begins after a pause since now. What has begun after its death goes on until then, so the timer that stops it
+    /// can begin the wait for a start (`TryStopJetpack` and `InitFlySystem` in `AB_M_BOT`). Also tells after which time it last tried to jump meanwhile. The second jetpack is
+    /// that of the next life, whose settings the game has read before its first wait (8622, 8671 and 104475).
+    pub fn rest(
+        &self,
+        [jet, own]: [&Jet; 2],
+        stands: bool,
+        pause: f64,
+        dice: &mut Dice,
+    ) -> (Self, Option<f64>) {
+        let mut next = Self {
+            force: None,
+            start: f64::INFINITY,
+            follows: f32::INFINITY,
+            ..self.clone()
+        };
+        let (mut last, mut jumped) = (0.0, None);
+        loop {
+            let due = next
+                .start
+                .min(next.stop)
+                .min(last + f64::from(next.follows));
+            if due >= pause {
+                break;
+            }
+            if next.wake(jet, stands, (due, due - last), dice) {
+                jumped = Some(due);
+            }
+            last = due;
+        }
+        let next = Self {
+            force: None,
+            start: ending(draw(own.interval, dice)),
+            stop: next.stop - pause,
+            follows: next.follows - (pause - last) as f32,
+            ..next
+        };
+        (next, jumped)
+    }
+
+    /// Forgets the delay until it starts after a jump, as if that had never begun.
+    pub fn halt(&mut self) {
+        self.follows = f32::INFINITY;
+    }
+
+    /// Returns it after a death, which ends all its times and its force (`Disable Bot` 636 and 1031 in `AB_M_BOT`).
+    pub fn cleared(self) -> Self {
+        Self {
+            force: None,
+            start: f64::INFINITY,
+            stop: f64::INFINITY,
+            follows: f32::INFINITY,
+            ..self
+        }
+    }
+
+    /// Returns it for a life that begins without any settings: it is off, and only the timer goes on that stops it (`InitFlySystem` in `AB_M_BOT`).
+    pub fn idle(self) -> Self {
+        Self {
+            force: None,
+            start: f64::INFINITY,
+            follows: f32::INFINITY,
+            ..self
+        }
+    }
+
+    /// Returns it with all its times counted from a moment on.
+    pub fn since(&self, now: f64) -> Self {
+        Self {
+            start: self.start - now,
+            stop: self.stop - now,
+            ..self.clone()
+        }
+    }
+
+    /// Lets its force grow for a frame with a length before the bot moves, if it does so already.
+    pub fn lead(&mut self, jet: &Jet, frame: f64) {
+        self.has_grown = false;
+        self.grow(jet, frame);
+    }
+
+    /// Lets its force grow for a frame with a length, if it has not done so in this one. A start in a frame counts for all of that.
+    pub fn grow(&mut self, jet: &Jet, frame: f64) {
+        if !self.grows || self.has_grown {
+            return;
+        }
+        self.has_grown = true;
+        self.share += frame / jet.ramp;
+        self.grows = self.share <= 1.0;
+        self.share = self.share.min(1.0);
+    }
+
+    /// Pushes a bot at the end of its movement, which has some room below and above it and may stand on the ground. A start close to the floor gives force
+    /// from the next frame on, and the frame in which the ceiling stops the jetpack still brakes a fall (`Jetpack Apply Force`, 104793 in `AB_M_BOT`). The
+    /// delay of a start after a jump already loses this frame, and the other times count from its end, which is now (0x143079612).
+    pub fn push(
         &mut self,
         jet: &Jet,
-        [below, above]: [f64; 2],
+        ([below, above], stands): ([f64; 2], bool),
         speed: f64,
-        now: f64,
+        [now, frame]: [f64; 2],
         dice: &mut Dice,
-    ) -> f64 {
-        let stands = below <= 0.0;
-        if now >= self.follows {
-            self.turn_on(jet, now, dice);
-        }
-        let mut starts = self.switch(jet, now, dice);
-        if starts {
-            self.begin(jet, stands, now, dice);
-        }
+    ) -> Boost {
         let [floor, ceiling] = jet.clearances;
-        let force = self.force;
-        if force.is_none() && !starts && (below < floor || jet.grounded && stands) {
-            starts = true;
-            self.begin(jet, stands, now, dice);
-        }
-        let can_jump = |hop: &Hop| (hop.in_air || stands) && above >= hop.room;
-        let hop = jet.jump.filter(|hop| starts && can_jump(hop));
-        let speed = hop.map_or(speed, |hop| hop.speed);
-        let Some(force) = force else {
-            return speed;
+        let still = Boost {
+            speed,
+            launch: None,
+            jumps: false,
         };
-        let kept = 1.0 - (jet.braking * PHYSICS.clock.frame).min(1.0);
-        let braked = if speed < 0.0 { speed * kept } else { speed };
+        let Some(force) = self.force else {
+            let starts = below < floor || jet.grounded && stands;
+            let jumps = starts && self.begin(jet, stands, now, dice);
+            return Boost { jumps, ..still };
+        };
+        let kept = 1.0 - (jet.braking * frame).min(1.0);
+        let speed = if speed < 0.0 { speed * kept } else { speed };
         if above < ceiling {
             self.turn_off(jet, now, dice);
-            return braked;
+            return Boost { speed, ..still };
         }
-        let missing = ((self.full - now) / jet.ramp.max(PHYSICS.clock.frame)).clamp(0.0, 1.0);
-        let force = force * (1.0 - missing);
-        (braked + force * PHYSICS.clock.frame).min(jet.speed)
+        let launch = (speed + force * self.share * frame).min(jet.speed);
+        Boost {
+            speed,
+            launch: Some(launch),
+            ..still
+        }
     }
 
-    /// Does what the timers want if they are over, and tells whether it is time to start.
-    fn switch(&mut self, jet: &Jet, now: f64, dice: &mut Dice) -> bool {
-        if now >= self.stop {
+    /// Does all that it is time for at the end of a frame of the game with a length, and tells whether it tries to jump.
+    pub fn wake(
+        &mut self,
+        jet: &Jet,
+        stands: bool,
+        (now, frame): (f64, f64),
+        dice: &mut Dice,
+    ) -> bool {
+        let late = now + PHYSICS.heights.soon;
+        if self.count_down(frame) {
+            self.follow(jet, now, dice);
+        }
+        let mut jumps = false;
+        for _ in 0..2 {
+            if late < self.stop.min(self.start) {
+                break;
+            }
+            if self.stop <= self.start {
+                self.try_to_stop(jet, now, dice);
+            } else {
+                jumps |= self.try_to_start(jet, stands, now, dice);
+            }
+        }
+        jumps
+    }
+
+    /// Returns when its timers end: that for its next start, and that for its next stop.
+    pub fn ends(&self) -> [f64; 2] {
+        [self.start, self.stop]
+    }
+
+    /// Tells whether it waits for the end of the delay between a jump and its start.
+    pub fn is_delayed(&self) -> bool {
+        self.follows < f32::INFINITY
+    }
+
+    /// Lets a frame pass for that delay, and tells whether it is over (0x1408416d0).
+    pub fn count_down(&mut self, frame: f64) -> bool {
+        self.follows -= frame as f32;
+        let is_over = self.follows <= 0.0;
+        if is_over {
+            self.follows = f32::INFINITY;
+        }
+        is_over
+    }
+
+    /// Starts some time after a jump, unless the last try to start could not jump (4899 in `AB_M_BOT`).
+    pub fn follow(&mut self, jet: &Jet, now: f64, dice: &mut Dice) {
+        if self.could_jump {
+            self.turn_on(jet, now, dice);
+        } else {
+            self.turn_off(jet, now, dice);
+        }
+    }
+
+    /// Stops it by chance, or waits for the next try (`TryStopJetpack`, 105512 in `AB_M_BOT`).
+    pub fn try_to_stop(&mut self, jet: &Jet, now: f64, dice: &mut Dice) {
+        self.stop = f64::INFINITY;
+        if dice.chance(jet.stops) {
+            self.turn_off(jet, now, dice);
+        } else {
             self.stop = now + ending(draw(jet.duration, dice));
-            if dice.roll() < jet.stops {
-                self.stop = f64::INFINITY;
-                self.turn_off(jet, now, dice);
-            }
-        }
-        let is_due = now >= self.start;
-        if is_due {
-            self.start = now + ending(draw(jet.interval, dice));
-        }
-        is_due && dice.roll() < jet.starts
-    }
-
-    /// Starts it at once, or some time after a jump. It waits anew if the bot cannot jump because it is in the air. A jump
-    /// before the end of that time does not change it.
-    fn begin(&mut self, jet: &Jet, stands: bool, now: f64, dice: &mut Dice) {
-        match jet.jump {
-            None => self.turn_on(jet, now, dice),
-            Some(hop) if !hop.in_air && !stands => {
-                self.follows = f64::INFINITY;
-                self.turn_off(jet, now, dice);
-            }
-            Some(hop) if self.follows == f64::INFINITY => {
-                self.start = f64::INFINITY;
-                self.follows = now + draw(hop.delay, dice);
-            }
-            Some(_) => self.start = f64::INFINITY,
         }
     }
 
-    /// Starts it.
-    fn turn_on(&mut self, jet: &Jet, now: f64, dice: &mut Dice) {
-        self.follows = f64::INFINITY;
-        self.force = Some(draw(jet.force, dice));
-        self.full = now + jet.ramp;
+    /// Starts it by chance, or waits for the next try, and tells whether it tries to jump (`TryActivateJetpack`, 104634 in `AB_M_BOT`).
+    pub fn try_to_start(&mut self, jet: &Jet, stands: bool, now: f64, dice: &mut Dice) -> bool {
         self.start = f64::INFINITY;
+        if dice.chance(jet.starts) {
+            return self.begin(jet, stands, now, dice);
+        }
+        self.start = now + ending(draw(jet.interval, dice));
+        false
+    }
+
+    /// Starts it at once, or some time after a jump, and tells whether it tries to jump. It waits anew if the bot cannot jump because it is in the air. A jump
+    /// before the end of that time does not change it, and neither does a try that cannot jump, but whether it starts then depends on the
+    /// last try (105722 in `AB_M_BOT`).
+    fn begin(&mut self, jet: &Jet, stands: bool, now: f64, dice: &mut Dice) -> bool {
+        self.start = f64::INFINITY;
+        match jet.jump {
+            None => {
+                self.could_jump = true;
+                self.turn_on(jet, now, dice);
+                false
+            }
+            Some(hop) if !hop.in_air && !stands => {
+                self.could_jump = false;
+                self.turn_off(jet, now, dice);
+                false
+            }
+            Some(hop) => {
+                self.could_jump = true;
+                let delay = draw(hop.delay, dice) as f32;
+                self.follows = if self.follows == f32::INFINITY {
+                    delay
+                } else {
+                    self.follows
+                };
+                true
+            }
+        }
+    }
+
+    /// Starts it (4959 to 5075 in `AB_M_BOT`).
+    fn turn_on(&mut self, jet: &Jet, now: f64, dice: &mut Dice) {
+        self.force = Some(draw(jet.force, dice));
         self.stop = now + ending(draw(jet.duration, dice));
+        self.grows = jet.ramp > 0.0;
+        self.share = if self.grows { 0.0 } else { 1.0 };
     }
 
     /// Stops it. It waits for its next start from now on.

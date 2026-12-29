@@ -6,6 +6,7 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 use crate::PHYSICS;
 use crate::numbers::{Clock, HeightsBody};
+use geometry::maths::Maths;
 
 /// What moves a body until the next event. All numbers are accelerations upwards but for the speed.
 #[derive(Debug, Clone, Copy)]
@@ -109,7 +110,7 @@ impl Motion {
         }
         let last = self.last_speed();
         let extra = self.speed - last;
-        let lost = -(-self.braking * time).exp_m1();
+        let lost = -(-self.braking * time).exponential_less_one();
         (
             last * time + extra * lost / self.braking,
             self.speed - extra * lost,
@@ -122,7 +123,7 @@ impl Motion {
             (speed - self.speed) / self.force
         } else {
             let last = self.last_speed();
-            ((self.speed - last) / (speed - last)).ln() / self.braking
+            ((self.speed - last) / (speed - last)).logarithm() / self.braking
         };
         if time >= 0.0 { time } else { f64::INFINITY }
     }
@@ -201,6 +202,16 @@ impl<'a> Body<'a> {
     pub fn jump(&mut self, speed: f64) {
         self.speed = speed;
         self.height += PHYSICS.heights_body.past;
+    }
+
+    /// Returns its speed up.
+    pub fn speed(&self) -> f64 {
+        self.speed
+    }
+
+    /// Leaves it only a share of its speed.
+    pub fn slow(&mut self, share: f64) {
+        self.speed *= share;
     }
 
     /// Returns how much time of its run is left.

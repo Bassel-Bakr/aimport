@@ -1,5 +1,6 @@
 //! Tests for search.
 
+use geometry::maths::Maths;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::{Genes, Size, search};
@@ -22,7 +23,7 @@ const START: Genes<4> = [9.0, -4.0, 0.1, 3.0];
 fn cost(genes: &Genes<4>) -> f64 {
     let best = [2.0, 1.0, 7.0, 0.0];
     let gaps = genes.iter().zip(best);
-    gaps.map(|(gene, best)| (gene - best).powi(2)).sum()
+    gaps.map(|(gene, best)| (gene - best).whole_power(2)).sum()
 }
 
 /// The search finds the best numbers inside the limits, keeps the fixed one, and does the same

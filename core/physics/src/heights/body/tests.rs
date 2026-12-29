@@ -2,6 +2,7 @@
 
 use super::{Body, Drive};
 use crate::PHYSICS;
+use geometry::maths::Maths;
 
 /// Edges that are never reached.
 const NO_EDGES: [f64; 2] = [f64::NEG_INFINITY, f64::INFINITY];
@@ -165,7 +166,7 @@ const WEAK: Drive = Drive {
 /// Returns the way of a fall from rest that a jetpack brakes: the speed comes closer and closer to
 /// 120 cm/s.
 fn braked_way(time: f64) -> f64 {
-    120.0 * time - 240.0 * (1.0 - (-0.5 * time).exp())
+    120.0 * time - 240.0 * (1.0 - (-0.5 * time).exponential())
 }
 
 /// A jetpack takes away the same share of the speed of a fall at any moment.
@@ -178,8 +179,8 @@ fn braked_falls_lose_a_share_of_their_speed() {
         ..WEAK
     };
     let found = play([0.0, 9e6], f64::INFINITY, [5000.0, -300.0], &strong);
-    let fall = |time: f64| 5000.0 + 200.0 * time - 1000.0 * (1.0 - (-0.5 * time).exp());
-    let stop = 2.0 * 2.5_f64.ln();
+    let fall = |time: f64| 5000.0 + 200.0 * time - 1000.0 * (1.0 - (-0.5 * time).exponential());
+    let stop = 2.0 * 2.5_f64.logarithm();
     assert_way(&found, |time| {
         let rest = (time - stop).max(0.0);
         fall(time.min(stop)) + 50.0 * rest * rest
@@ -200,7 +201,7 @@ fn braking_begins_with_the_fall() {
 #[test]
 fn braked_falls_have_a_highest_speed() {
     let found = play([0.0, 9000.0], 90.0, [8000.0, 0.0], &WEAK);
-    let until = 2.0 * 4.0_f64.ln();
+    let until = 2.0 * 4.0_f64.logarithm();
     assert_way(&found, |time| {
         let rest = (time - until).max(0.0);
         8000.0 - braked_way(time.min(until)) - 90.0 * rest
