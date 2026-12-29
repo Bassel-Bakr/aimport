@@ -38,6 +38,8 @@ fn bends_are_between_the_places() {
         assert!((bend.place - *from).length() < 1.0, "{bend:?}");
         assert!((bend.speed - *speed).length() < 1.0, "{bend:?}");
     }
+    let time = found[2].time - found[1].time;
+    assert!((time - legs[1].2).abs() < 0.01, "{time}");
 }
 
 /// Nobody who stands still has a bend.

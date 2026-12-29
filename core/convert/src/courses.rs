@@ -88,7 +88,9 @@ fn bends(track: &[Point], rate: f64, same: f64) -> Vec<Bend> {
     let count = |index: usize| ends[index][1] - ends[index][0];
     for (index, (place, speed)) in parts.iter().enumerate() {
         let before = index.checked_sub(1).map(|index| parts[index]);
-        let place = before.map_or(*place, |before| leaving(before, (*place, *speed)));
+        let from = *place;
+        let place = before.map_or(from, |before| leaving(before, (from, *speed)));
+        let late = (from - place).dot(speed.unit()) / speed.length();
         let is_new = found
             .last()
             .is_none_or(|last| (last.speed - *speed).length() >= same);
@@ -96,6 +98,7 @@ fn bends(track: &[Point], rate: f64, same: f64) -> Vec<Bend> {
             found.push(Bend {
                 place,
                 speed: *speed,
+                time: ends[index][0] as f64 / rate - late,
             });
         }
     }
@@ -116,6 +119,7 @@ fn late(mut course: Vec<Bend>, rest: f64) -> Vec<Bend> {
     let begin = Bend {
         place: first.place,
         speed,
+        time: 0.0,
     };
     first.place = first.place + speed * rest;
     course.insert(0, begin);

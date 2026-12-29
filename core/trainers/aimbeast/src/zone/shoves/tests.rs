@@ -169,12 +169,13 @@ fn other_rooms_keep_their_bots() {
     }
 }
 
-/// A run of the source with two bounces gives one launch pad where it begins and two teleporters at each bounce and at the wall behind the last one, and nothing else at the walls. A bot that dies by itself at once is left out as well, but only then.
+/// A run of the source with two bounces gives one launch pad where it begins, two teleporters at each bounce and at the wall behind the last one, no launch pad behind these, because the player turns back sharply at each, and nothing else at the walls. A bot that dies by itself at once is left out as well, but only then.
 #[test]
 fn a_run_leads_the_player() {
     let bend = |place: [f64; 3], speed: [f64; 3]| Bend {
         place: Point::from(place),
         speed: Point::from(speed).unit() * 1100.0,
+        time: 0.0,
     };
     let mut scenario = house();
     let mut brief = kind("Brief", 0.0);

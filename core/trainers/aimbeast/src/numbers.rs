@@ -1546,10 +1546,18 @@ pub struct ZoneShoves {
 pub struct ZoneRoute {
     /// How large the launch pads and the teleporters at a bend are, in centimetres.
     pub spot: f64,
-    /// Up to which share two speeds are the same.
-    pub alike: f64,
+    /// A player who is slower than this, in cm/s, gets no teleporter at a bend, because it would take them too long to the launch pad behind it.
+    pub slowest: f64,
+    /// How far behind a teleporter that launch pad is, in centimetres.
+    pub behind: f64,
+    /// By which share a player may be faster or slower than in the source to be at the next bend in time.
+    pub faster: f64,
+    /// How far a launch pad behind a teleporter is from all other parts of the way at least, in centimetres.
+    pub clear: f64,
     /// How much a point of the body has to look ahead to be the first that touches something: the cosine of the angle between both.
     pub least_ahead: f64,
+    /// The same for a launch pad behind a teleporter, for the way before it and the one after it. The body is round, so with less it would slide past the pad.
+    pub least_between: f64,
     /// How far from the middle of the body the first launch pad is, as a share of the radius of the body.
     pub inside: f64,
     /// After how many seconds a way that is still in no wall has none.

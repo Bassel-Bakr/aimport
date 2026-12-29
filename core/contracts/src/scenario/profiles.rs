@@ -607,6 +607,8 @@ pub struct Bend {
     pub place: Point,
     /// The speed from there on.
     pub speed: Point,
+    /// Seconds of the game from the begin of the run until then.
+    pub time: f64,
 }
 
 /// How an explosion pushes whoever shot, away from its middle.

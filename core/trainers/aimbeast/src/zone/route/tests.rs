@@ -4,11 +4,12 @@ use super::*;
 use crate::common::blocks::Block;
 use crate::common::portals::{EXIT, SOCKET};
 
-/// Builds a bend with the speed in a direction.
+/// Builds a bend with the speed in a direction, whose time nobody knows.
 fn bend(place: [f64; 3], way: [f64; 3], speed: f64) -> Bend {
     Bend {
         place: Point::from(place),
         speed: Point::from(way).unit() * speed,
+        time: 0.0,
     }
 }
 
@@ -21,7 +22,7 @@ fn teleporters_turn_the_player_at_the_bends() {
         bend([-800.0, 400.0, 300.0], [0.0, 0.0, 1.0], 1100.0),
     ];
     let route = Route::along(&course, |eyes| eyes);
-    assert_eq!((route.pads.len(), route.portals.len()), (1, 4));
+    assert_eq!((route.pads.len(), route.portals.len()), (2, 4));
     assert!((route.pads[0].speed - course[0].speed).length() < 1e-6);
     let bodies = &AIMBEAST.common_bodies;
     let straight = Point::new(0.0, 0.0, bodies.half_player - bodies.player_radius);
@@ -54,7 +55,7 @@ fn teleporters_turn_the_player_at_the_bends() {
     }
 }
 
-/// Behind its last bend, a way goes on to the wall and from there back to its second bend, so that it never ends.
+/// Behind its last bend, a way goes on to the wall and from there back to its second bend, so that it never ends. It comes back by the same way, so there is no room for a launch pad.
 #[test]
 fn ways_begin_again_at_the_next_wall() {
     let course = [
@@ -67,6 +68,35 @@ fn ways_begin_again_at_the_next_wall() {
     assert!((last.speed - Point::new(0.0, -900.0, 0.0)).length() < 1e-6);
     let route = Route::along(&course, room);
     assert_eq!((route.pads.len(), route.portals.len()), (1, 4));
+}
+
+/// Behind a teleporter, a launch pad gives the player the speed with which they get to the next bend in time. The body does not touch it before it gets to the bend, and touches it soon after that.
+#[test]
+fn launch_pads_keep_the_player_in_time() {
+    let mut course = [
+        bend([0.0, 0.0, 0.0], [1.0, 0.0, 0.0], 1000.0),
+        bend([1000.0, 0.0, 0.0], [0.0, 1.0, 0.0], 1000.0),
+        bend([1000.0, 1000.0, 0.0], [1.0, 0.0, 0.0], 1000.0),
+    ];
+    (course[1].time, course[2].time) = (1.05, 2.0);
+    let route = Route::along(&course, |eyes| eyes);
+    let speeds: Vec<_> = route.pads.iter().map(|pad| pad.speed.length()).collect();
+    assert!((speeds[0] - 1000.0 / 1.05).abs() < 1e-6, "{speeds:?}");
+    assert!((speeds[1] - 1000.0 / 0.95).abs() < 1e-6, "{speeds:?}");
+    let numbers = &AIMBEAST.zone_route;
+    let bodies = &AIMBEAST.common_bodies;
+    let straight = Point::new(0.0, 0.0, bodies.half_player - bodies.player_radius);
+    let place = course[1].place - Point::new(0.0, 0.0, bodies.eye_height);
+    let far = |middle: Point| {
+        let body = [middle - straight, middle + straight];
+        let pad = &route.pads[1].block;
+        let up = AIMBEAST.zone_things.pad_middle * pad.scale.z;
+        let spot = pad.position + Point::new(0.0, 0.0, up);
+        gap(&[spot], &body).length() - bodies.player_radius - numbers.spot / 2.0
+    };
+    assert!(far(place) > 0.0);
+    let ways = (0..20).map(|way| far(place + Point::new(0.0, f64::from(way), 0.0)));
+    assert!(ways.reduce(f64::min).is_some_and(|nearest| nearest < 0.0));
 }
 
 /// Where the source changes the speed, a launch pad does that, because a teleporter keeps it.
