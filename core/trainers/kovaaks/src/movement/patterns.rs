@@ -7,6 +7,7 @@ use crate::common::times::{counted, is_mixed, times};
 use crate::common::turns::turns;
 use crate::file::kinds::DODGE;
 use crate::file::profiles::Profiles;
+use crate::movement::keys::crossed;
 use contracts::SCENARIO;
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{
@@ -213,12 +214,11 @@ fn lifts(profile: &Settings) -> [Option<Jumps>; 2] {
 fn upward(profile: &Settings) -> Option<Swing> {
     let inputs = ["JumpFrequency", "CrouchInAirFrequency"];
     let does_both = inputs.iter().all(|key| profile.signed(key) > 0.0);
-    let by_chance = does_both.then(|| Swing {
-        there: times(profile, "MinJumpTime", "MaxJumpTime"),
-        back: times(profile, "MinCrouchTime", "MaxCrouchTime"),
-        ..Swing::default()
-    });
-    turns(profile).or(by_chance)
+    let by_chance = || {
+        let [up, down] = lifts(profile);
+        crossed([up?, down?])
+    };
+    turns(profile).or_else(|| does_both.then(by_chance).flatten())
 }
 
 /// Tells whether a bot stops turning, jumping or crouching at some time, because its next time to do that never comes (0x1410359f0, 0x14102c920 and

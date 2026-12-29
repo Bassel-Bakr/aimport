@@ -279,6 +279,10 @@ pub(crate) fn records(
         ("FlyUpDeceleration", number(slows[0])),
         ("FlyDownDeceleration", number(slows[1])),
         ("FlySpeedScaledAccelerationDeceleration", Value::Bool(true)),
+        (
+            "FlyNormalizeMovementSpeed",
+            Value::Bool(flight.resting.is_some()),
+        ),
     ];
     records.extend(floors::records(own, height));
     if swing.pause.max > 0.0 {

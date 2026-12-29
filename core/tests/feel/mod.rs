@@ -12,6 +12,7 @@ use contracts::scenario::profiles::{Bot, Pattern};
 use contracts::scenario::{BotKind, Scenario};
 use contracts::trainer::FindFile;
 use geometry::space::Point;
+use physics::walking::weighed;
 
 mod jumps;
 
@@ -349,6 +350,7 @@ fn target(
     bot: &Bot,
     ways: [bool; 5],
 ) -> Vec<Fact> {
+    let bot = &shared(bot);
     let hitbox = &bot.character.hitbox;
     let map = scenario.geometry.as_ref();
     let distances = |eyes| map.map_or_else(Vec::new, |map| distances(&map.value, name, eyes));
@@ -384,6 +386,36 @@ fn target(
     let speeds = speeds.chain([(MEAN_SPEED, mean_speed(bot) * moves)]);
     facts.extend(speeds.map(|(kind, speed)| (kind, speed * scenario.time_scale.value)));
     facts
+}
+
+/// Returns a bot that flies along its view by one speed for all directions as one with a speed for each of them. Its game adds up all keys that it holds, as it weighs them, and cuts the sum to length 1 (0x14106db20, 0x14106dc80 and
+/// 0x14106ce50 in KovaaKs). So it has its whole speed on the level while it holds no key for up or down, and only a part of it otherwise.
+fn shared(bot: &Bot) -> Bot {
+    let mut bot = bot.clone();
+    let uses = |pattern: &Pattern| {
+        [pattern.forward, pattern.sideways, pattern.upward].map(|swing| swing.is_some())
+    };
+    let patterns = bot.patterns.iter().map(|pattern| &pattern.value);
+    let fullest = patterns.max_by_key(|it| uses(it).iter().filter(|is_used| **is_used).count());
+    let Some((keys, swing)) = fullest.map(|it| (uses(it), it.upward)) else {
+        return bot;
+    };
+    let movement = &mut bot.character.movement;
+    let factors = movement.directions;
+    let Some(flight) = movement.flight.as_mut().filter(|it| it.whole.is_some()) else {
+        return bot;
+    };
+    let [ahead, right, up] = weighed(&factors, keys.map(|is_used| f64::from(u8::from(is_used))));
+    let length = ahead.hypotenuse(right).hypotenuse(up).max(1.0);
+    let rest = swing.map_or(1.0, |swing| {
+        let rests = 2.0 * swing.pause.mean();
+        rests / (swing.there.mean() + swing.back.mean() + rests).max(f64::MIN_POSITIVE)
+    });
+    let level = ahead.hypotenuse(right) / length;
+    (flight.up_speed, flight.down_speed) =
+        (movement.speed * up / length, movement.speed * up / length);
+    movement.speed *= level + (1.0 - level) * rest;
+    bot
 }
 
 /// Returns the mean speed of a bot in the directions that its patterns take, by how long it does.

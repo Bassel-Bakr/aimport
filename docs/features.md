@@ -46,7 +46,7 @@ row in their report. It does not say how much of the difference you will notice.
 | Movement rules of older games, such as `EnableQuakeMovement`, and gliding by explosions | – | Close | – | The rules become a steady acceleration (2). Gliding becomes a steady speed that launch pads along the way give (2). |
 | Steepest slope, always 44.8° | `MaxWalkableAngle` | Same | Left out | KovaaKs has no setting for it. |
 | `MaxHealth`, `InvinciblePlayer` | `Health`, `Invincible?` | Same | Same | Health that comes back by itself or for hits and kills is left out: no setting. (1) |
-| Recorded movement of the player, `PlaybackOnSpawn` | Possession, `EnablePossession?` | Close | Close | Aimbeast plays parts of the recording in a random order, and KovaaKs plays it the same way in each run. Walls only turn the player around in Aimbeast. (2 and 5) |
+| Recorded movement of the player, `PlaybackOnSpawn` | Possession, `EnablePossession?` | Close | Close | Aimbeast plays parts of the recording in a random order, and KovaaKs plays it the same way in each run. Walls only turn the player around in Aimbeast. Jumps come as often as in the recording, but at other moments, and all are equally high. (6 and 5) |
 | – | `EnableLeap?` | – | Left out | Not built. |
 
 ## Weapons
@@ -100,7 +100,7 @@ row in their report. It does not say how much of the difference you will notice.
 | Helper bots that push a target to the side | `Wall Detection Range` | Searched | – | The helper bots become a look for walls: AimPort tries wall ranges and higher speeds, so that the target moves about as with the pushes. Some targets move more like before without a look for walls. (53) |
 | Other bots that push bots, melee hits, shots of abilities | – | Left out | – | No setting. (123 with pushes, 9 with melee hits, 10 with shots) |
 | Jumps, `JumpFrequency` | `JumpTimer`, `JumpChance` | Close | Close | About as many jumps, but at other moments. They are as high as before, also if each has a random height. An Aimbeast bot has either jumps in the air or a jetpack, but it can also jump off the ground beside a jetpack. Several jumps in a row are not built for KovaaKs. (111) |
-| Jetpack, flight up and down, also along a slope | Jetpack, flight up and down | Close | Close | A jetpack is as strong and as fast, and it is on and off for as long on average, but at other times (211, with pushed targets). It never runs out of fuel in Aimbeast, so the jetpack of a target that nothing kills is on less often instead (21). Other targets can still fly higher than in KovaaKs. A jetpack without fuel is left out. In flight, an Aimbeast bot turns around before it reaches the floor or the ceiling. |
+| Jetpack, flight up and down, also along a slope | Jetpack, flight up and down | Close | Close | A flying bot rests between up and down for as long as in KovaaKs on average, and has its whole speed to the sides then. A jetpack is as strong and as fast, and it is on and off for as long on average, but at other times (211, with pushed targets). It never runs out of fuel in Aimbeast, so the jetpack of a target that nothing kills is on less often instead (21). Other targets can still fly higher than in KovaaKs. A jetpack without fuel is left out. In flight, an Aimbeast bot turns around before it reaches the floor or the ceiling. |
 | Crouching, `CrouchOnGroundFrequency` | `CrouchChance` | Close | Close | As often and as long on average. Some bots get the mean of both speeds instead. (489) |
 | Dashes, also at hits | `EnableBlink?`, `BlinkOnHit?` | Close | Close | All dashes are equally long and fast. At hits, they come at once and without a cooldown. (82, and 10 at hits) A second kind of dash is left out: no setting. (5) |
 | Pushes up by a timer, pushes of a floating bot at hits | Event for a jump, or a leap | Close | Close | About as many pushes, at other moments. A floating bot drifts to the sides at hits, but not up or down (3). Other single pushes (about 6 play differently) and leaps of Aimbeast bots are left out: not built. |
@@ -158,7 +158,8 @@ Notes about invisible walls, walls that only stop shots, and round shapes are in
 | `JumpPad` | Launch pads | Close | Close | An Aimbeast pad cannot aim at a point, so several smaller ones share the place. A KovaaKs pad has no random speed and must throw up. |
 | `Teleporter` without a delay | Teleporters | Same | Close | In KovaaKs, only the first way out is used, and whoever leaves it stands still. |
 | `Teleporter` with a delay, `Hurt` that only takes some health of the player | – | Left out | – | No setting. (11, with shared launch pads) |
-| `Hurt` that kills the player | `Kill_Block` | Close | Left out | The zone is visible in Aimbeast. The way back is not built. |
+| `Hurt` that kills the player | `Kill_Block`, `End_Game_Block` | Close | Left out | The zone is visible in Aimbeast. If the player only has one life, it ends the run. The way back is not built. |
+| Bots that throw the player into a teleporter | A container that is gone at a number of kills | Close | – | The player stands on an invisible trapdoor above a teleporter, and falls at the kill before. It only works if a single bot is there at a time, all come in order, and the player is locked in at that place. (1) |
 | `Hurt` that kills bots | – | Close | – | The bots die after the time in which the zone would kill them on average, wherever they are. |
 | `Water` | – | Close | – | A block without waves. (4) |
 

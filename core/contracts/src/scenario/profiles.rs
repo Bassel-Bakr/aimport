@@ -503,6 +503,8 @@ pub struct Flight {
     pub start: f64,
     /// Whether a key takes away at once what it has above the highest speed of its way.
     pub is_cut: bool,
+    /// How many times its mean speed on the level a bot has while it flies neither up nor down, if each of these ways takes its part of one speed for all.
+    pub resting: Option<f64>,
 }
 
 /// A flight with one speed for all directions together, which its view leads up and down too.

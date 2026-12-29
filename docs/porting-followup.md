@@ -6061,13 +6061,22 @@ Until then, the simulation began by chance with up or down, let the two keys by 
 flew down, and let nobody land. With all of that, whole flights were compared like in C-039, 800 bots for 20 s: half of all moments of the simulation are within 11 cm of the game at 240 frames per second,
 and 18 cm of the game at 60. With a floor and 960 frames per second, 373 of 400 bots are never over 1 m apart in 12 s, and 371 of the game at 480.
 
-**Conversion.** It still turns keys by chance into ways in turns, and leaves out the only key of a bot that has one, which the report says. Aimbeast has no landing of a flying bot. The
+**Conversion.** It turns keys by chance into ways in turns, and leaves out the only key of a bot that has one, which the report says. While a bot holds neither key or both, it rests at its height. So the reader draws both keys for 20,000 intervals (`core/trainers/kovaaks/src/movement/keys.rs`) and takes the times of the ways up, of those down and of the rests between them.
+Until 2026-12-29, such a bot always flew up or down: "Night Lantern" holds each key for a quarter of the time, so it only does for 38 % of the time in KovaaKs. Aimbeast has no landing of a flying bot. The
 first way up counts for bots that never die, because Aimbeast takes it again in each life.
 
 **In AimPort.** The neutral flight has both frictions. A bot with `FlightObeysPitch` that uses two or three of the directions at once gets a share of the speed
 and the acceleration in each. It is the one that the game gives these keys when they are held together (0x14106db20, 0x14106dc80 and 0x14106ce50): they count alike, but `ForwardSpeedBias` below 1 makes the key to the
 side longer by `1 / ForwardSpeedBias`, and one above 1 makes the key ahead longer. So with 0.37, as in VT Aether, a bot has 94% of its speed to the side and 35% up and down. Until 0.2.0-beta.1, each had `1/√n`, whatever
-`ForwardSpeedBias` was (20 scenarios have one). This is right on average but not in each moment (43 scenarios, 5.9% off, and 0.6% with one speed for all). With `FlightObeysPitch`, the engine also takes 15% of the
+`ForwardSpeedBias` was (20 scenarios have one).
+
+*Rests, since 2026-12-29.* While such a bot flies neither up nor down, KovaaKs gives it its whole speed on the level. Aimbeast does the same with `FlyNormalizeMovementSpeed`: the speed on the level is `sqrt(MovementSpeed² - v²)` in each frame (C-076). So a bot that rests gets that switch, its whole speed as `MovementSpeed` and `FlyPauseSwap` for its rests. A bot without rests keeps the fixed share, because KovaaKs goes from
+up to down without a change on the level, and Aimbeast would make it faster there each time.
+A way up does not end with its key. The keys for the level go on to speed the bot up, and the game cuts the whole speed to its highest one, so it takes the share `acceleration · level / speed` of each direction in a second. That only happens at the highest speed, and not while the bot turns to the other side, which takes `2 · speed / acceleration`. The deceleration of Aimbeast takes away half of the speed in the same time.
+
+Played for 2 minutes in 14 scenarios, the speed on the level was 1.9 % off on average, after 12.9 % before, and that up and down 13.7 %, after 59 %. **Limits.** A bot of KovaaKs also climbs or sinks along its view while it flies ahead, and stays at a floor or a ceiling as long as it holds its key, where one of Aimbeast turns around. "VT Aether Advanced S5 bot 3", with rests of 0.4 to 0.8 s, still goes 25 % too slowly up and down.
+
+With one speed for all, a whole flight was 0.6% off, and 5.9% with a share for each. With `FlightObeysPitch`, the engine also takes 15% of the
 speed in each second and turns 15% of it to the keys. AimPort leaves that out, which costs up to 5% of the highest speed.
 
 **Pauses with gravity.** A flight of Aimbeast has none, and slows down in its pauses in the same way after both directions. So after its way up, a bot slows down by

@@ -4,6 +4,7 @@
 pub(crate) mod changes;
 pub(crate) mod cooldowns;
 pub(crate) mod directions;
+pub(crate) mod keys;
 pub(crate) mod patterns;
 pub(crate) mod penalty;
 pub(crate) mod pieces;

@@ -174,6 +174,7 @@ fn own_flight(profile: &Settings) -> Flight {
         restarts: !has_friction,
         start: KOVAAKS.movement_read.leaving,
         is_cut: true,
+        resting: None,
     }
 }
 

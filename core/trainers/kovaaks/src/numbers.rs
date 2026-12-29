@@ -83,6 +83,8 @@ pub struct All {
     pub movement_changes: MovementChanges,
     /// Those of `movement::cooldowns`.
     pub movement_cooldowns: MovementCooldowns,
+    /// Those of `movement::keys`.
+    pub movement_keys: MovementKeys,
     /// Those of `movement::pieces`.
     pub movement_pieces: MovementPieces,
     /// Those of `movement::read`.
@@ -602,6 +604,16 @@ pub struct MovementCooldowns {
     /// Number of changes that are played.
     pub changes: usize,
     /// Seed of the dice.
+    pub seed: u64,
+}
+
+/// The numbers of `movement::keys`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MovementKeys {
+    /// How many intervals of both keys are drawn. Then the times are less than 1 % off.
+    pub draws: u32,
+    /// Where the random numbers begin, so that every conversion finds the same times.
     pub seed: u64,
 }
 

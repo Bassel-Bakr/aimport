@@ -228,6 +228,10 @@
     "changes": 20000,
     "seed": 55
   },
+  "movement_keys": {
+    "draws": 20000,
+    "seed": 1
+  },
   "movement_pieces": {
     "seed": 89,
     "turns": 10.0,

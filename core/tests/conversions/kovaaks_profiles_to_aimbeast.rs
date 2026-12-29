@@ -135,6 +135,20 @@ impl Files {
         places.elements.iter().map(place).collect()
     }
 
+    /// Returns the middle between two numbers of a file.
+    #[track_caller]
+    fn mean(&self, name: &str, keys: [&str; 2]) -> f32 {
+        let numbers = keys.map(|key| {
+            let mut records = self.part(name).records.iter();
+            let record = records.find(|record| record.name.to_string() == key);
+            match &record.expect("the record is there").value {
+                Value::Float(number) => *number,
+                other => panic!("{key} is {other:?}"),
+            }
+        });
+        f32::midpoint(numbers[0], numbers[1])
+    }
+
     /// Asserts that a record of a file is close to a number.
     #[track_caller]
     fn assert_near(&self, name: &str, key: &str, expected: f32, limit: f32) {
@@ -2058,7 +2072,7 @@ fn flight_has_the_acceleration_of_the_game() {
 }
 
 /// A flying bot has no weight, and swings up and down in turns if it does both. It stops at once like in KovaaKs, in a
-/// short pause if it has no other one.
+/// short pause if it has no other one. With a key for each way that is held half of the time, it holds neither or both for half of the time too, and rests then.
 #[test]
 fn flight_is_converted() {
     let body = "IsFlyer=true\nFlightVelocityUp=300\nFlightVelocityDown=400\n\
@@ -2101,15 +2115,21 @@ fn flight_is_converted() {
     let files = convert("", &with(&flyer, "Dodge", both));
     let expected = [
         ("Fly System", text("V2 (LMP)")),
-        ("FlyUpMaxTime", float(1.999)),
-        ("FlyDownMaxTime", float(3.999)),
         ("FlyUpDeceleration", float(300_000.0)),
         ("FlyDownDeceleration", float(400_000.0)),
         ("FlyPauseSwap", flag(true)),
-        ("FlyPauseTimeMin", float(0.001)),
-        ("FlyPauseTimeMax", float(0.001)),
     ];
     files.assert_records("Box - A.bot", &expected);
+    let [up, down, rest] = [
+        ["FlyUpMinTime", "FlyUpMaxTime"],
+        ["FlyDownMinTime", "FlyDownMaxTime"],
+        ["FlyPauseTimeMin", "FlyPauseTimeMax"],
+    ]
+    .map(|keys| files.mean("Box - A.bot", keys));
+    assert!(
+        (2.0 * rest / (up + down) - 1.0).abs() < 0.05,
+        "{up} {down} {rest}"
+    );
     let reason = "in turn instead of by chance";
     files.assert_section("[Dodge Profile] Dodge", Outcome::Approximated, reason);
     let blind = with(

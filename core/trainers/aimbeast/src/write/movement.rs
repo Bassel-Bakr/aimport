@@ -108,7 +108,8 @@ pub(crate) fn write(
         records.push(("MovementSpeed", number(movement.speed)));
         return Ok(records);
     };
-    let speed = only_speed(&patterns, bot, life, reasons) * turns.speed();
+    let resting = movement.flight.and_then(|flight| flight.resting);
+    let speed = only_speed(&patterns, bot, life, reasons) * turns.speed() * resting.unwrap_or(1.0);
     let mut records = flight::write::records(main, movement, height, reasons);
     if patterns.iter().any(|it| it.value.jumps.is_some()) {
         let jumps = bot_records(main.jumps, bot, turns.strength(), &mut events, reasons);
