@@ -11,7 +11,7 @@ use serde::Deserialize;
 pub type Forms = BTreeMap<String, Vec<Form>>;
 
 /// The lowest and the highest corner of a part.
-type Ends = [[f64; 3]; 2];
+pub(crate) type Ends = [[f64; 3]; 2];
 
 /// A simple part of a block. Its lengths are in any unit, of which a placement says how long it is.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -25,6 +25,13 @@ pub enum Form {
     Cylinder(Ends),
     /// A cone that stands on its base.
     Cone(Ends),
+    /// A pillar whose upper side slopes down to its middle.
+    Bowl {
+        /// Share of its height that is left in its middle.
+        left: f64,
+        /// Its corners.
+        ends: Ends,
+    },
     /// A round wall that stands upright.
     Tube {
         /// Share of its width that is empty.
@@ -47,6 +54,16 @@ pub enum Form {
         /// The distances of its corners along the two other axes.
         outline: Vec<[f64; 2]>,
     },
+    /// A round part, of which somebody knows how many flat sides the game gives it.
+    Round {
+        /// How many a full circle has.
+        sides: usize,
+        /// How many rings a ball has from pole to pole.
+        #[serde(default)]
+        rings: Option<usize>,
+        /// The part.
+        form: Box<Self>,
+    },
     /// A part whose shape is turned in the same box.
     Turned {
         /// Where its own axes are.
@@ -65,6 +82,7 @@ impl Form {
             Self::Ball(ends) => filled(Shape::Ball, *ends),
             Self::Cylinder(ends) => filled(Shape::Cylinder, *ends),
             Self::Cone(ends) => filled(Shape::Cone, *ends),
+            Self::Bowl { left, ends } => filled(Shape::Bowl(*left), *ends),
             Self::Tube { hole, ends } => filled(Shape::Tube(*hole), *ends),
             Self::Quarter(ends) => filled(Shape::Quarter, *ends),
             Self::Cove(ends) => filled(Shape::Cove, *ends),
@@ -77,6 +95,7 @@ impl Form {
                 ends,
                 outline,
             } => Part::extruded(*axis, *ends, outline),
+            Self::Round { form, .. } => form.part(),
             Self::Turned { axes, form } => form.part().turned(*axes),
         }
     }

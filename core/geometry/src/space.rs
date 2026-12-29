@@ -1,6 +1,7 @@
 //! Points, turns and convex bodies in the space of a map.
 
 use crate::GEOMETRY;
+use crate::maths::Maths;
 use std::ops::{Add, Mul, Sub};
 
 /// A point, or a step from one to another.
@@ -16,26 +17,31 @@ pub struct Point {
 
 impl Point {
     /// Builds a point.
+    #[inline]
     pub const fn new(x: f64, y: f64, z: f64) -> Self {
         Self { x, y, z }
     }
 
     /// Returns the distances forward, to the right and up.
+    #[inline]
     pub fn axes(self) -> [f64; 3] {
         [self.x, self.y, self.z]
     }
 
     /// Multiplies each distance by that of another point.
+    #[inline]
     pub fn scaled(self, by: Self) -> Self {
         Self::new(self.x * by.x, self.y * by.y, self.z * by.z)
     }
 
     /// Returns the dot product.
+    #[inline]
     pub fn dot(self, other: Self) -> f64 {
         self.scaled(other).axes().iter().sum()
     }
 
     /// Returns the cross product.
+    #[inline]
     pub fn cross(self, other: Self) -> Self {
         Self::new(
             self.y * other.z - self.z * other.y,
@@ -45,12 +51,14 @@ impl Point {
     }
 
     /// Returns the length.
+    #[inline]
     pub fn length(self) -> f64 {
         self.dot(self).sqrt()
     }
 
     /// Returns the step of length 1 in the same direction. Nothing stays
     /// nothing.
+    #[inline]
     pub fn unit(self) -> Self {
         let length = self.length();
         if length > 0.0 {
@@ -63,6 +71,7 @@ impl Point {
 
 impl From<[f64; 3]> for Point {
     /// Takes the distances forward, to the right and up.
+    #[inline]
     fn from([x, y, z]: [f64; 3]) -> Self {
         Self::new(x, y, z)
     }
@@ -72,6 +81,7 @@ impl Add for Point {
     type Output = Self;
 
     /// Adds each distance.
+    #[inline]
     fn add(self, other: Self) -> Self {
         Self::new(self.x + other.x, self.y + other.y, self.z + other.z)
     }
@@ -81,6 +91,7 @@ impl Sub for Point {
     type Output = Self;
 
     /// Returns the step from another point to this one.
+    #[inline]
     fn sub(self, other: Self) -> Self {
         self + other * -1.0
     }
@@ -90,6 +101,7 @@ impl Mul<f64> for Point {
     type Output = Self;
 
     /// Multiplies each distance.
+    #[inline]
     fn mul(self, factor: f64) -> Self {
         Self::new(self.x * factor, self.y * factor, self.z * factor)
     }
@@ -126,7 +138,7 @@ impl Rotation {
     /// from forward to the right.
     pub fn from_degrees(roll: f64, pitch: f64, yaw: f64) -> Self {
         let [roll, pitch, yaw] =
-            [roll, pitch, yaw].map(|angle| (angle.to_radians() / 2.0).sin_cos());
+            [roll, pitch, yaw].map(|angle| (angle.to_radians() / 2.0).sine_cosine());
         let (sr, cr) = roll;
         let (sp, cp) = pitch;
         let (sy, cy) = yaw;
@@ -150,7 +162,7 @@ impl Rotation {
 
     /// Builds the turn that moves the axes forward, to the right and up to
     /// three others of length 1. The third one is the cross product of the first two.
-    pub(crate) fn from_axes([x, y, z]: [Point; 3]) -> Self {
+    pub fn from_axes([x, y, z]: [Point; 3]) -> Self {
         let trace = [
             x.x + y.y + z.z,
             x.x - y.y - z.z,
@@ -171,6 +183,7 @@ impl Rotation {
     }
 
     /// Turns a point about the origin.
+    #[inline]
     pub fn apply(self, point: Point) -> Point {
         let axis = Point::new(self.x, self.y, self.z);
         let side = axis.cross(point);
@@ -178,6 +191,7 @@ impl Rotation {
     }
 
     /// Returns where the axes forward, to the right and up are after the turn.
+    #[inline]
     pub fn axes(self) -> [Point; 3] {
         let axes = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
         axes.map(|axis| self.apply(axis.into()))
@@ -198,20 +212,45 @@ impl Rotation {
         }
     }
 
+    /// Returns a turn that is some share of the shortest way from this one to another (0x141555880 and 0x142d2f790 in KovaaKs).
+    pub fn toward(self, other: Self, share: f64) -> Self {
+        let alike = self.x * other.x + self.y * other.y + self.z * other.z + self.w * other.w;
+        let near = alike.abs().min(1.0);
+        let [own, its] = if near >= GEOMETRY.space.alike {
+            [1.0 - share, share]
+        } else {
+            let angle = near.arccosine();
+            [(1.0 - share) * angle, share * angle].map(|part| part.sine() / angle.sine())
+        };
+        let its = if alike < 0.0 { -its } else { its };
+        let mix = |own_part: f64, its_part: f64| own_part * own + its_part * its;
+        let [x, y, z, w] = [
+            mix(self.x, other.x),
+            mix(self.y, other.y),
+            mix(self.z, other.z),
+            mix(self.w, other.w),
+        ];
+        let length = (x * x + y * y + z * z + w * w).sqrt();
+        let [x, y, z, w] = [x, y, z, w].map(|part| part / length);
+        Self { x, y, z, w }
+    }
+
     /// Returns the same direction to look in, without a tilt to a side.
     pub fn upright(self) -> Self {
         let [front, ..] = self.axes();
-        let pitch = front.z.clamp(-1.0, 1.0).asin().to_degrees();
-        Self::from_degrees(0.0, pitch, front.y.atan2(front.x).to_degrees())
+        let pitch = front.z.clamp(-1.0, 1.0).arcsine().to_degrees();
+        Self::from_degrees(0.0, pitch, front.y.arctangent_over(front.x).to_degrees())
     }
 
     /// Returns the roll, the pitch and the yaw in degrees that build this turn.
     pub fn degrees(self) -> [f64; 3] {
         let [front, right, _] = self.axes();
-        let pitch = front.z.clamp(-1.0, 1.0).asin().to_degrees();
-        let yaw = front.y.atan2(front.x).to_degrees();
+        let pitch = front.z.clamp(-1.0, 1.0).arcsine().to_degrees();
+        let yaw = front.y.arctangent_over(front.x).to_degrees();
         let [_, level, up] = Self::from_degrees(0.0, pitch, yaw).axes();
-        let roll = (-right.dot(up)).atan2(right.dot(level)).to_degrees();
+        let roll = (-right.dot(up))
+            .arctangent_over(right.dot(level))
+            .to_degrees();
         [roll, pitch, yaw]
     }
 }
@@ -357,7 +396,7 @@ fn face(normal: Point, points: &[Point]) -> Option<Face> {
     let up = normal.cross(right);
     let angle = |point: &Point| {
         let step = *point - centre;
-        step.dot(up).atan2(step.dot(right))
+        step.dot(up).arctangent_over(step.dot(right))
     };
     let mut corners = points.to_vec();
     corners.sort_by(|a, b| angle(a).total_cmp(&angle(b)));

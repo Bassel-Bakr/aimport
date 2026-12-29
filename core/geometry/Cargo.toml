@@ -13,4 +13,5 @@ doctest = false
 
 [dependencies]
 aimport-constants.workspace = true
+libm = "0.2.16"
 serde.workspace = true

@@ -73,6 +73,11 @@ impl Part {
         [self.low, self.high]
     }
 
+    /// Returns its shape.
+    pub fn shape(&self) -> &Shape {
+        &self.shape
+    }
+
     /// Builds a round part that stands in the middle between two heights.
     pub fn round(shape: Shape, radius: f64, bottom: f64, top: f64) -> Self {
         Self::new(shape, [-radius, -radius, bottom], [radius, radius, top])
@@ -126,24 +131,53 @@ impl Part {
         Point::from(self.axes.map(|axis| axis.step().dot(lengths).abs()))
     }
 
-    /// Tells whether its shape stays the same if the block is mirrored. Only then a placement can have lengths below 0.
+    /// Tells whether its shape stays the same if the block is mirrored, or only stands on its head then. Only then a placement can have lengths below 0.
     pub fn is_even(&self) -> bool {
         self.shape.is_even()
     }
 
-    /// Places the part in a map.
+    /// Returns how long it is along each axis of its shape.
+    pub fn lengths(&self) -> Point {
+        self.along_shape(self.high - self.low)
+    }
+
+    /// Places the part in a map. It is at least as thick as conversions need.
     pub fn place(&self, block: &Placement, surface: Surface) -> Solid {
+        let solid = self.fill(block, surface);
+        let lengths = solid
+            .size
+            .axes()
+            .map(|length| length.max(GEOMETRY.mesh.thinnest));
+        Solid {
+            size: lengths.into(),
+            ..solid
+        }
+    }
+
+    /// Returns how the shape is turned in the mesh of a block with this scale, which can let it stand on its head.
+    fn turn_in(&self, scale: Point) -> Rotation {
+        let up = self.axes[2].step();
+        let is_down = self.shape.stands() && up.scaled(up).dot(scale) < 0.0;
+        if is_down {
+            self.turn().after(Rotation {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+                w: 0.0,
+            })
+        } else {
+            self.turn()
+        }
+    }
+
+    /// Places the part in a map, as thin as it is.
+    pub fn fill(&self, block: &Placement, surface: Surface) -> Solid {
         let middle = (self.low + self.high) * 0.5;
-        let lengths = self.along_shape((self.high - self.low).scaled(block.scale));
         Solid {
             shape: self.shape.clone(),
             position: block.position + block.rotation.apply(middle.scaled(block.scale)),
-            rotation: block.rotation.after(self.turn()),
-            size: Point::from(
-                lengths
-                    .axes()
-                    .map(|length| length.max(GEOMETRY.mesh.thinnest)),
-            ),
+            rotation: block.rotation.after(self.turn_in(block.scale)),
+            size: self.along_shape((self.high - self.low).scaled(block.scale)),
             surface,
         }
     }

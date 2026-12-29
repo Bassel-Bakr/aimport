@@ -1,6 +1,7 @@
 //! Something solid or visible, and its shape.
 
 use crate::GEOMETRY;
+use crate::maths::Maths;
 use std::f64::consts::{FRAC_PI_2, TAU};
 
 use super::space::{Point, Rotation};
@@ -37,6 +38,8 @@ pub enum Shape {
     Dome(f64),
     /// A cone that stands on its base.
     Cone,
+    /// A round pillar whose upper side slopes down from its edge to its middle, with the share of its height that is left there.
+    Bowl(f64),
     /// A ball.
     Ball,
     /// A quarter of an upright pillar of radius 1, with its axis at the lowest
@@ -63,19 +66,25 @@ pub enum Surface {
 }
 
 impl Shape {
-    /// Tells whether the shape stays the same if it is mirrored along any of its directions.
+    /// Tells whether the shape stays the same if it is mirrored along any of its directions, or only stands on its head then.
     pub(crate) fn is_even(&self) -> bool {
-        matches!(
-            self,
-            Self::Box | Self::Cylinder | Self::Tube(_) | Self::Ball
-        )
+        self.stands()
+            || matches!(
+                self,
+                Self::Box | Self::Cylinder | Self::Tube(_) | Self::Ball
+            )
+    }
+
+    /// Tells whether it is another one if something mirrors it in its height, but the same one along both other directions.
+    pub(crate) fn stands(&self) -> bool {
+        matches!(self, Self::Bowl(_))
     }
 
     /// Returns the corners of convex bodies that fill the shape together. Round
     /// sides are flat between points on the circle.
     fn bodies(&self) -> Vec<Vec<Point>> {
         let circle = |radius: f64, side: usize| {
-            let (sin, cos) = (TAU * side as f64 / GEOMETRY.solid.circle_sides as f64).sin_cos();
+            let (sin, cos) = (TAU * side as f64 / GEOMETRY.solid.circle_sides as f64).sine_cosine();
             (radius * cos, radius * sin)
         };
         match self {
@@ -110,36 +119,46 @@ impl Shape {
                 let base = base.map(|(x, y)| Point::new(x, y, -0.5));
                 vec![base.chain([Point::new(0.0, 0.0, 0.5)]).collect()]
             }
-            Self::Ball => ball(),
-            Self::Quarter => {
-                let arc = (0..=GEOMETRY.solid.quarter_sides).map(arc);
-                let arc = arc.map(|(x, y)| (x - 0.5, y - 0.5));
-                vec![prism(&arc.chain([(-0.5, -0.5)]).collect::<Vec<_>>())]
-            }
-            Self::Cove => (0..GEOMETRY.solid.quarter_sides)
+            Self::Bowl(left) => (0..GEOMETRY.solid.circle_sides)
                 .map(|side| {
-                    let [one, other] = [side, side + 1].map(|side| {
-                        let (x, y) = arc(side);
-                        (0.5 - x, 0.5 - y)
-                    });
-                    prism(&[(-0.5, -0.5), one, other])
+                    let [one, other] = [side, side + 1].map(|side| circle(0.5, side));
+                    let edge = [one, other]
+                        .into_iter()
+                        .flat_map(|(x, y)| [-0.5, 0.5].map(|z| Point::new(x, y, z)));
+                    edge.chain([-0.5, left - 0.5].map(|z| Point::new(0.0, 0.0, z)))
+                        .collect()
                 })
                 .collect(),
+            Self::Ball => ball(),
+            Self::Quarter => {
+                let arc = quarter(GEOMETRY.solid.quarter_sides).map(|(x, y)| (x - 0.5, y - 0.5));
+                vec![prism(&arc.chain([(-0.5, -0.5)]).collect::<Vec<_>>())]
+            }
+            Self::Cove => {
+                let arc: Vec<_> = quarter(GEOMETRY.solid.quarter_sides)
+                    .map(|(x, y)| (0.5 - x, 0.5 - y))
+                    .collect();
+                arc.windows(2)
+                    .map(|ends| prism(&[(-0.5, -0.5), ends[0], ends[1]]))
+                    .collect()
+            }
         }
     }
 }
 
-/// Returns a point on the first quarter of a circle of radius 1.
-fn arc(side: usize) -> (f64, f64) {
-    let (sin, cos) = (FRAC_PI_2 * side as f64 / GEOMETRY.solid.quarter_sides as f64).sin_cos();
-    (cos, sin)
+/// Returns the corners of the first quarter of a circle of radius 1 that has so many sides.
+pub(crate) fn quarter(sides: usize) -> impl DoubleEndedIterator<Item = (f64, f64)> {
+    (0..=sides).map(move |side| {
+        let (sin, cos) = (FRAC_PI_2 * side as f64 / sides as f64).sine_cosine();
+        (cos, sin)
+    })
 }
 
 /// Returns a corner of a hollow half ball with a radius from 0 to 1. The rings are counted from the flat side to the top.
 fn on_dome(radius: f64, ring: usize, side: usize) -> Point {
     let [rings, sides] = [GEOMETRY.solid.dome_rings, GEOMETRY.solid.circle_sides];
-    let (up, out) = (FRAC_PI_2 * ring as f64 / rings as f64).sin_cos();
-    let (sin, cos) = (TAU * side as f64 / sides as f64).sin_cos();
+    let (up, out) = (FRAC_PI_2 * ring as f64 / rings as f64).sine_cosine();
+    let (sin, cos) = (TAU * side as f64 / sides as f64).sine_cosine();
     let out = radius * out / 2.0;
     Point::new(out * cos, out * sin, radius * up - 0.5)
 }
@@ -187,7 +206,7 @@ fn prism(outline: &[(f64, f64)]) -> Vec<Point> {
 fn ball() -> Vec<Vec<Point>> {
     let [rings, sides] = [GEOMETRY.solid.dome_rings, GEOMETRY.solid.circle_sides];
     let level = |ring: usize| {
-        let (up, out) = (FRAC_PI_2 * (ring as f64 / rings as f64 - 1.0)).sin_cos();
+        let (up, out) = (FRAC_PI_2 * (ring as f64 / rings as f64 - 1.0)).sine_cosine();
         let is_pole = ring.is_multiple_of(2 * rings);
         let (count, out) = if is_pole {
             (1, 0.0)
@@ -195,7 +214,7 @@ fn ball() -> Vec<Vec<Point>> {
             (sides, out / 2.0)
         };
         (0..count).map(move |side| {
-            let (sin, cos) = (TAU * side as f64 / sides as f64).sin_cos();
+            let (sin, cos) = (TAU * side as f64 / sides as f64).sine_cosine();
             Point::new(out * cos, out * sin, up / 2.0)
         })
     };
