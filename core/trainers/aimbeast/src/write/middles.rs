@@ -28,7 +28,7 @@ pub(crate) fn settle(scenario: &Scenario) -> Option<Scenario> {
         };
         let lead = map.and_then(|map| {
             let walls = walls.get_or_init(|| Obstacles::of(map));
-            Lead::of(bot, map.areas(&kind.name), map, walls)
+            Lead::of(bot, map.areas(&kind.name), walls)
         });
         let is_led = lead.is_some_and(|lead| lead.part == Part::Upright);
         is_changed |= if first <= AIMBEAST.play_gaits.first {

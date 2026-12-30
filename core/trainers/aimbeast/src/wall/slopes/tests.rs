@@ -5,6 +5,7 @@ use contracts::scenario::Sourced;
 use contracts::scenario::map::SpawnGroup;
 use contracts::scenario::profiles::{First, Flight, Start, WallTurn};
 use geometry::maths::Maths;
+use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::Rotation;
 use physics::heights::pushed::samples::sphere;
 
@@ -53,14 +54,14 @@ fn climber(angle: f64, acceleration: f64) -> Bot {
     bot
 }
 
-/// Returns a map with a small invisible wall across the slope at each end, 18 m from the bot.
-fn small_walls(angle: f64) -> Map {
+/// Returns a map with an invisible wall across the slope at each end, 18 m from the bot and as wide as its way.
+fn walls(angle: f64) -> Map {
     let [rise, level] = [angle.to_radians().sine(), angle.to_radians().cosine()];
     let wall = |side: f64| Solid {
         shape: Shape::Box,
         position: Point::new(0.0, level, rise) * (1800.0 * side),
         rotation: Rotation::from_degrees(-angle, 0.0, 0.0),
-        size: Point::new(200.0, 10.0, 200.0),
+        size: Point::new(3600.0, 10.0, 3600.0),
         surface: Surface::CharacterClip,
     };
     Map {
@@ -89,7 +90,7 @@ fn look(wall: &Solid, from: Point, way: Point) -> Option<f64> {
 
 /// Returns how a bot keeps its parts together on a map.
 fn lead(bot: &Bot, map: &Map) -> Option<Lead> {
-    Lead::of(bot, map.areas("A"), map, &Obstacles::of(map))
+    Lead::of(bot, map.areas("A"), &Obstacles::of(map))
 }
 
 /// The part leads that sees the walls more directly. A bot that waits for a hit is led by its flight.
@@ -104,7 +105,7 @@ fn the_part_that_sees_the_walls_leads() {
     ] {
         let mut bot = climber(angle, 25_600.0);
         bot.waits = waits;
-        let found = lead(&bot, &small_walls(angle)).map(|lead| lead.part);
+        let found = lead(&bot, &walls(angle)).map(|lead| lead.part);
         assert_eq!(found, Some(part), "{angle} {waits}");
     }
 }
@@ -115,11 +116,7 @@ fn looks_end_where_the_bot_has_to_turn() {
     for angle in [5.0, 20.0, 45.0, 70.0, 85.0] {
         for acceleration in [25_600.0, 5_000.0] {
             let bot = climber(angle, acceleration);
-            let kind = BotKind {
-                profile: Some(Sourced::unsourced(bot.clone())),
-                ..crate::spawn::samples::kind("A", 0.0)
-            };
-            let map = with_ends(small_walls(angle), &[&kind], &mut Vec::new());
+            let map = walls(angle);
             let own = lead(&bot, &map).expect("it sees both walls");
             let slope = Slope::of(&bot).expect("it flies along one");
             for way in slope.ways(&Area::default()) {
@@ -153,11 +150,11 @@ fn looks_end_where_the_bot_has_to_turn() {
     }
 }
 
-/// With a level floor at one end and an upright wall at the other one, no single look sees both. The map stays as it is, and the report says that the bot leaves its slope.
+/// With a level floor at one end and an upright wall at the other one, no single look sees both. The report says that the bot leaves its slope.
 #[test]
 fn a_floor_and_a_wall_lead_nobody() {
     let bot = climber(45.0, 25_600.0);
-    let mut map = small_walls(45.0);
+    let mut map = walls(45.0);
     for (solid, place) in map.solids.iter_mut().zip([
         Point::new(0.0, 1000.0, 1000.0),
         Point::new(0.0, -1000.0, -1000.0),
@@ -173,15 +170,13 @@ fn a_floor_and_a_wall_lead_nobody() {
         profile: Some(Sourced::unsourced(bot)),
         ..crate::spawn::samples::kind("A", 0.0)
     };
-    let mut reasons = Vec::new();
-    assert_eq!(with_ends(map.clone(), &[&kind], &mut reasons), map);
-    assert_eq!(reasons, [LEAVES]);
+    assert_eq!(loss(&map, &[&kind]), Some(LEAVES));
 }
 
 /// A flight that follows is sent nowhere, so that its turns up and down take equally long.
 #[test]
 fn flights_that_follow_are_sent_nowhere() {
-    let own = lead(&climber(5.0, 25_600.0), &small_walls(5.0)).expect("it is led");
+    let own = lead(&climber(5.0, 25_600.0), &walls(5.0)).expect("it is led");
     let event = own.event();
     assert_eq!(event.names, ["ON DIRECTION CHANGED (L/R)", "FLY UP/DOWN"]);
     assert_eq!(event.power, Some(Range::new(0.0, 0.0)));

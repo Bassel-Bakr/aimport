@@ -248,7 +248,7 @@ impl Cast<'_> {
             is_free: pushes.is_free(kind),
             lead: pushes
                 .solids()
-                .and_then(|(map, obstacles)| Lead::of(bot, map.areas(&kind.name), map, obstacles)),
+                .and_then(|(map, obstacles)| Lead::of(bot, map.areas(&kind.name), obstacles)),
             rebound: self.rebounds.get(&kind.name).copied(),
             ends: overhead::ends_run(self.source, bot),
             effect,

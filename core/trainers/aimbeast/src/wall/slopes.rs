@@ -29,7 +29,6 @@ use contracts::scenario::map::{Area, Map};
 use contracts::scenario::profiles::{Bot, Half, Pattern, Range, Swing};
 use contracts::scenario::{BotKind, Scenario};
 use geometry::maths::Maths;
-use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::Point;
 use physics::obstacles::{Capsule, Obstacles};
 
@@ -58,7 +57,7 @@ pub(crate) struct Lead {
 
 impl Lead {
     /// Returns how a bot keeps its parts together from each of its places, if it flies along a slope and that is possible.
-    pub fn of(bot: &Bot, areas: &[Area], map: &Map, obstacles: &Obstacles) -> Option<Self> {
+    pub fn of(bot: &Bot, areas: &[Area], obstacles: &Obstacles) -> Option<Self> {
         let slope = Slope::of(bot)?;
         let is_open = is_free(bot, areas, obstacles);
         let turns = bot.patterns.iter().all(|own| own.value.walls.is_some());
@@ -67,11 +66,9 @@ impl Lead {
         }
         let ways: Vec<_> = areas.iter().flat_map(|area| slope.ways(area)).collect();
         let ways = if is_open { Vec::new() } else { ways };
-        let ends = ways.iter().map(|way| slope.end(way, obstacles, map));
+        let ends = ways.iter().map(|way| slope.end(way, obstacles));
         let ends = ends.collect::<Option<Vec<_>>>()?;
         let ends: Vec<_> = ends.into_iter().flatten().collect();
-        let edges = ways.iter().flat_map(|way| slope.edges(way, obstacles));
-        let edges: Vec<_> = ends.iter().copied().chain(edges).collect();
         let least = |part: fn(&End) -> f64| ends.iter().map(part).fold(f64::INFINITY, f64::min);
         let [level, upright] = [least(|end| end.level), least(|end| end.upright)];
         let part = match bot.waits {
@@ -82,7 +79,7 @@ impl Lead {
         (level.max(upright) > 0.0).then(|| Self {
             part,
             is_ahead: slope.is_ahead,
-            ranges: slope.ranges(part, &edges),
+            ranges: slope.ranges(part, &ends),
         })
     }
 
@@ -211,7 +208,7 @@ impl Slope {
             is_ahead: first.forward.is_some(),
             is_rising: half == Half::There,
             longest: speed * longest,
-            stop: (speed * speed / (2.0 * force)).min(AIMBEAST.wall_slopes.longest_stop),
+            stop: speed * speed / (2.0 * force),
             size: [hitbox.radius, half_body(hitbox)],
         })
     }
@@ -253,17 +250,16 @@ impl Slope {
     }
 
     /// Returns what is at the end of a way, with only the looks that see it. There is nothing outside if no look does, and nothing inside if the bot turns around before.
-    fn end(&self, way: &Way, obstacles: &Obstacles, map: &Map) -> Option<Option<End>> {
+    fn end(&self, way: &Way, obstacles: &Obstacles) -> Option<Option<End>> {
         let Some((far, end)) = self.turn(way, obstacles) else {
             return Some(None);
         };
         let place = way.from + way.along * far;
-        let grows = wall_across(map, way, self).is_some();
         let up = Point::new(0.0, 0.0, way.along.z.signum());
         let sees = |look: Point, part: f64| {
             let far = (end.far / part) as f32;
             let found = obstacles.way(place, look);
-            part > 0.0 && (grows || found.is_some_and(|found| found as f32 <= far.next_up()))
+            part > 0.0 && found.is_some_and(|found| found as f32 <= far.next_up())
         };
         let end = End {
             level: if sees(way.level, end.level) {
@@ -281,23 +277,6 @@ impl Slope {
         (end.level > 0.0 || end.upright > 0.0).then_some(Some(end))
     }
 
-    /// Returns what stops the bot at the same end of a way if it is beside its line by as much as its own radius, above or below.
-    fn edges(&self, way: &Way, obstacles: &Obstacles) -> impl Iterator<Item = End> {
-        let [radius, _] = self.size;
-        let up = way.level * -way.along.z + Point::new(0.0, 0.0, self.level);
-        let own = self.turn(way, obstacles).map(|(far, _)| far);
-        let beside = [radius, -radius].map(|aside| {
-            let way = Way {
-                from: way.from + up * aside,
-                ..*way
-            };
-            let (far, end) = self.turn(&way, obstacles)?;
-            let is_same = own.is_some_and(|own| (own - far).abs() <= radius);
-            is_same.then_some(end)
-        });
-        beside.into_iter().flatten()
-    }
-
     /// Returns how far a part has to look in both of its directions, so that it sees each end in time.
     fn ranges(&self, part: Part, ends: &[End]) -> [f64; 2] {
         let [radius, half] = self.size;
@@ -311,48 +290,11 @@ impl Slope {
             ranges.fold(0.0, f64::max)
         })
     }
-
-    /// Returns the size that a wall across a way needs, so that the leading look hits it.
-    fn size(&self, part: Part, way: &Way, solid: &Solid) -> Point {
-        let look = match part {
-            Part::Level => way.level * (1.0 / self.level),
-            Part::Upright => Point::new(0.0, 0.0, 1.0 / self.rise),
-        };
-        let gap = self.size[0] + self.stop;
-        let from = way.from - solid.position;
-        let sizes = solid.size.axes();
-        let mut needed = [0.0; 3];
-        for ((needed, axis), size) in needed.iter_mut().zip(solid.rotation.axes()).zip(sizes) {
-            let reach = axis.dot(look).abs() * gap + axis.dot(from).abs() + gap;
-            let is_thickness = axis.dot(way.along).abs() > AIMBEAST.wall_slopes.same;
-            *needed = if is_thickness {
-                size
-            } else {
-                size.max(2.0 * reach)
-            };
-        }
-        Point::from(needed)
-    }
 }
 
 /// Returns the level movement of a pattern along a slope.
 fn level(pattern: &Pattern) -> Option<Swing> {
     pattern.sideways.or(pattern.forward)
-}
-
-/// Returns the number of the nearest invisible box across a way, if there is one.
-fn wall_across(map: &Map, way: &Way, slope: &Slope) -> Option<usize> {
-    let solids = map.solids.iter().enumerate();
-    let walls = solids.filter_map(|(index, solid)| {
-        let is_box = solid.shape == Shape::Box && solid.surface == Surface::CharacterClip;
-        let mut axes = solid.rotation.axes().into_iter();
-        let is_across =
-            is_box && axes.any(|axis| axis.dot(way.along).abs() > AIMBEAST.wall_slopes.same);
-        let far = (solid.position - way.from).dot(way.along);
-        (is_across && far > slope.size[0] + slope.stop).then_some((index, far))
-    });
-    let nearest = walls.min_by(|(_, one), (_, other)| one.total_cmp(other));
-    nearest.map(|(index, _)| index)
 }
 
 /// Returns a scenario in which each bot that flies to its side and up in the same even times counts as one on a slope, because nothing ever
@@ -382,44 +324,16 @@ pub(crate) fn join(scenario: &Scenario) -> Option<Scenario> {
     Some(new)
 }
 
-/// Returns the map with walls that are large enough at the ends of the slopes along which bots fly.
-pub(crate) fn with_ends(mut map: Map, kinds: &[&BotKind], reasons: &mut Vec<&'static str>) -> Map {
+/// Returns the reason for bots that fly along slopes, if one of them cannot stay on its own.
+pub(crate) fn loss(map: &Map, kinds: &[&BotKind]) -> Option<&'static str> {
     let bots = kinds
         .iter()
         .filter_map(|kind| Some((&kind.name, &kind.profile.as_ref()?.value)));
-    let slopes: Vec<_> = bots
+    let mut slopes = bots
         .filter(|(_, bot)| bot.patterns.iter().any(|own| own.value.slope.is_some()))
-        .collect();
-    if slopes.is_empty() {
-        return map;
-    }
-    let obstacles = Obstacles::of(&map);
-    let mut sizes = Vec::new();
-    for (name, bot) in slopes {
-        let areas = map.areas(name);
-        let Some(lead) = Lead::of(bot, areas, &map, &obstacles) else {
-            reasons.push(LEAVES);
-            continue;
-        };
-        let slope = Slope::of(bot).filter(|_| lead.ranges != [0.0; 2]);
-        let ways = slope.map(|slope| {
-            areas
-                .iter()
-                .flat_map(move |area| slope.ways(area).map(|way| (slope, way)))
-        });
-        for (slope, way) in ways.into_iter().flatten() {
-            let wall = wall_across(&map, &way, &slope);
-            sizes
-                .extend(wall.map(|index| (index, slope.size(lead.part, &way, &map.solids[index]))));
-        }
-    }
-    for (index, needed) in sizes {
-        let size = &mut map.solids[index].size;
-        *size = Point::new(
-            size.x.max(needed.x),
-            size.y.max(needed.y),
-            size.z.max(needed.z),
-        );
-    }
-    map
+        .peekable();
+    slopes.peek()?;
+    let obstacles = Obstacles::of(map);
+    let leaves = slopes.any(|(name, bot)| Lead::of(bot, map.areas(name), &obstacles).is_none());
+    leaves.then_some(LEAVES)
 }

@@ -4629,7 +4629,7 @@ other walls. So only one part does that, and an event hands each of its turns on
 - **Which one.** Where nothing is in its way, the level part. At walls, the one whose look meets them more directly: a level look never sees a floor, and one up or down never sees an upright wall. A bot that waits for its first hit is led by its flight if that sees
   its walls, because a flight that is sent nowhere while the bot rests never ends (78202).
 - **How far it looks.** As far as to the wall from where the bot still has the way that it needs to slow down. The share of the ranges is 1, because any other one delays a turn by 0.05 s (L2850). The bot has the version 1.9, because the looks of older
-  ones have a fixed end (L8508). If an invisible wall across the slope is too small for that look, it gets larger. Only characters notice that.
+  ones have a fixed end (L8508). If that look misses the wall, the part cannot lead.
 
 Before, each part looked for walls by itself, and only walls straight across a slope worked. So the bots of 12 installed files left their lines by about 6 to 37 m within a minute, such as those of "tamAngleSmoothness", "Multi Angle Smoothness" and "REVENGE - LinearClick".
 

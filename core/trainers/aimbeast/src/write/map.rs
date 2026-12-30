@@ -27,7 +27,7 @@ use crate::spawn::points::{Blocked, Points};
 use crate::spawn::sides::Sides;
 use crate::spawn::slots::Tie;
 use crate::spawn::write::point_records;
-use crate::wall::slopes::with_ends;
+use crate::wall::slopes;
 use crate::write::bots::NewBots;
 use crate::zone::arrivals::arrivals;
 use crate::zone::shoves::Shoves;
@@ -137,8 +137,8 @@ pub(crate) fn write(
         sides.map_or(&[], |sides| &sides.ends),
         digs,
     );
-    let map = with_ground(map, &bots.kinds, &mut reasons);
-    let mut map = with_ends(map, &bots.kinds, &mut reasons);
+    let mut map = with_ground(map, &bots.kinds, &mut reasons);
+    reasons.extend(slopes::loss(&map, &bots.kinds));
     let (mut walls, mut invisible, mut obstacles) = built(&map, player);
     let mut start = place_player(player, &map, &obstacles, digs, &mut reasons);
     if start.can_dig {
