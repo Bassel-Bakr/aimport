@@ -3,6 +3,8 @@
 //! The report cannot tell that. A bot that stands still instead of flying around had some reason in it in every case that somebody found, so the check of the report was content.
 //! `core/tests/sight/looks.tsv` lists the scenarios whose targets still look much different, each with what is different and why.
 
+/// How straight a bot goes that glides.
+pub mod lines;
 /// How a player who stands still sees a played run.
 mod look;
 

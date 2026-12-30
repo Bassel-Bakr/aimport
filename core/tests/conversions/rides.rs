@@ -1,12 +1,12 @@
 //! Plays a bot that rides along its path on an invisible block, next to the one of the source (docs/porting-followup.md, C-051).
 
+use crate::lines::strays;
 use aimbeast::Aimbeast;
 use contracts::report::Report;
 use contracts::scene::{Scene, Show, Wish};
 use contracts::trainer::{FileName, FindFile, Trainer};
 use contracts::{Effort, NewScenario};
 use geometry::maths::Maths;
-use geometry::space::Point;
 use kovaaks::Kovaaks;
 use physics::PHYSICS;
 use simulation::session::finish;
@@ -187,35 +187,6 @@ fn bots_stay_on_their_paths() {
     }
 }
 
-/// Returns how far a bot of a scene gets at most from the straight line between its two places that are farthest apart.
-fn strays(scene: &Scene) -> f64 {
-    let far = scene.tracks.iter().map(|track| {
-        let there = track.as_chunks::<6>().0.iter().filter(|it| it[0] >= 0.0);
-        let places = there.map(|it| {
-            let [x, y, z] = [it[1], it[2], it[3]].map(f64::from);
-            Point::new(x, y, z)
-        });
-        let places: Vec<_> = places.collect();
-        let pairs = places
-            .iter()
-            .flat_map(|one| places.iter().map(move |other| (*one, *other)));
-        let ends = pairs.max_by(|(one, other), (first, last)| {
-            let lengths = [*other - *one, *last - *first].map(Point::length);
-            lengths[0].total_cmp(&lengths[1])
-        });
-        let Some((one, other)) = ends else {
-            return 0.0;
-        };
-        let along = (other - one).unit();
-        let beside = places.iter().map(|place| {
-            let way = *place - one;
-            (way - along * way.dot(along)).length()
-        });
-        beside.fold(0.0, f64::max)
-    });
-    far.fold(0.0, f64::max)
-}
-
 /// Such a bot flies along the straight line between its waypoints and back, so its movements to the side and up turn around at the same moment. The first ways begin and end with a frame, so each of the two can be one off, and each later way
 /// another one. Until 30 December 2026, only the movement to the side had its shorter first way, and such bots flew ovals.
 #[test]
@@ -231,10 +202,11 @@ fn bots_fly_straight_lines() {
         part.map(|part| part.content.clone())
     };
     for frames in [1, 4, 16] {
-        let old = strays(&play(&Kovaaks, source.as_bytes(), &nothing, Some(frames)));
+        let old = play(&Kovaaks, source.as_bytes(), &nothing, Some(frames));
+        let (old, _) = strays(&old, false);
         let new = play(&Aimbeast, &new.content, &parts, Some(frames));
         let may = may_miss(&new, frames);
-        let new = strays(&new);
+        let (new, _) = strays(&new, false);
         assert!(
             new <= old + may,
             "BLOCKED: a bot is {new:.0} cm beside its line instead of {old:.0} at {} frames per second.\nFIX: its flight and its movement to the side must turn around together (`shorter` in core/trainers/aimbeast/src/flight/write.rs).\n{report}",
@@ -315,19 +287,25 @@ fn targets_come_back_beside_bodies_that_stay() {
     );
 }
 
-/// Returns the heights at which a bot turns around, and the first one of its path, with how long it took to get to each.
+/// Returns the heights at which a bot turns around, and the first one of its path, with the moment of each. It may rest there for a while, and the middle of that counts.
 fn turns(scene: &Scene) -> Vec<[f64; 2]> {
     let there = scene.tracks[0].as_chunks::<6>().0.iter();
     let heights: Vec<_> = there
         .filter(|it| it[0] >= 0.0)
         .map(|it| f64::from(it[3]))
         .collect();
-    let ends = heights.windows(3).enumerate().filter(|(_, it)| {
-        let [before, after] = [it[1] - it[0], it[2] - it[1]];
-        before * after < 0.0
-    });
+    let ways = heights.windows(2).enumerate();
+    let ways = ways.map(|(index, it)| (index + 1, it[1] - it[0]));
+    let ways: Vec<_> = ways.filter(|(_, way)| *way != 0.0).collect();
+    let ends = ways.windows(2).filter(|it| it[0].1 * it[1].1 < 0.0);
     let start = [0.0, heights[0]];
-    let ends = ends.map(|(index, it)| [(index + 1) as f64 / scene.rate, it[1]]);
+    let ends = ends.map(|it| {
+        let [gets_there, leaves] = [it[0].0, it[1].0 - 1];
+        [
+            f64::midpoint(gets_there as f64, leaves as f64) / scene.rate,
+            heights[gets_there],
+        ]
+    });
     [start].into_iter().chain(ends).collect()
 }
 
@@ -400,7 +378,7 @@ fn begins_at_its_spawn_point(source: &str, way: f64) {
         run(&Kovaaks, source.as_bytes(), &nothing),
         run(&Aimbeast, &new.content, &parts),
     ];
-    let straight = strays(&new);
+    let (straight, _) = strays(&new, false);
     let picture = 1.0 / new.rate;
     let first = [&old, &new].map(first_way);
     let [old, new] = [old, new].map(|scene| turns(&scene));
@@ -412,7 +390,7 @@ fn begins_at_its_spawn_point(source: &str, way: f64) {
             (old - new).abs()
         });
         assert!(
-            times <= 2.0 * picture && ways <= 1800.0 * looks,
+            times <= looks && ways <= 1800.0 * looks,
             "BLOCKED: a way lasts {times:.2} s longer or is {ways:.0} cm longer than in the source.\nFIX: straight paths belong to core/trainers/kovaaks/src/path/several.rs, also those of a single spawn point.\n{report}"
         );
     }
@@ -466,4 +444,50 @@ fn fast_bots_turn_around_elsewhere_now_and_then() {
     );
     assert_eq!(run(3, true), run(3, true));
     assert_eq!(run(1, false), run(2, false));
+}
+
+/// Returns a scenario whose ball flies between two waypoints as in "VAI 1", up or down first.
+fn steep_ways() -> [String; 2] {
+    let up = steep();
+    let down = up.replace("\"value\":\"b,d\"", "\"value\":\"d,b\"");
+    assert_ne!(up, down);
+    [up, down]
+}
+
+/// A bot that goes to and fro and that nobody can kill has a single movement: after its first way, on which the source gets to its line, it never leaves that by more than a walker moves up and down on its block. So its turns are no curves and its line does not wander, at any frame rate. The
+/// sides and the flight of a bot would turn around up to 19 ms after each other (docs/porting-followup.md, C-051). Until 30 December 2026, that was a curve of 15 to 45 cm.
+#[test]
+fn bots_glide_along_lines() {
+    for source in steep_ways() {
+        let (new, report) = converted(&source);
+        let parts = |name: &FileName| {
+            let mut parts = new.parts.iter();
+            let part = parts.find(|part| part.file_name().eq_ignore_ascii_case(&name.to_string()));
+            part.map(|part| part.content.clone())
+        };
+        let [least, _, most] = PHYSICS.ground.heights;
+        for frames in [1, 2, 4, 16] {
+            let scene = play(&Aimbeast, &new.content, &parts, Some(frames));
+            let (beside, count) = strays(&scene, true);
+            assert!(
+                beside <= most - least && count > 4,
+                "BLOCKED: a bot is {beside:.1} cm beside its line after {count} turns at {} frames per second.\nFIX: it has to stand on a block that glides (core/trainers/aimbeast/src/path/shuttles.rs), because two movements never turn around together.\n{report}",
+                60 * frames
+            );
+        }
+    }
+}
+
+/// The blocks do not wait for a bot that comes back, so a bot that somebody can kill keeps its own movement.
+#[test]
+fn bots_that_die_do_not_glide() {
+    let glides = |source: &str| {
+        converted(source)
+            .1
+            .to_string()
+            .contains("blocks that glide")
+    };
+    let [up, _] = steep_ways();
+    let mortal = up.replace("InvincibleBots=true", "InvincibleBots=false");
+    assert_eq!([up, mortal].map(|source| glides(&source)), [true, false]);
 }

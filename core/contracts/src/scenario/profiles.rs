@@ -939,6 +939,23 @@ pub struct Shove {
     pub reach: f64,
 }
 
+/// A straight line on which a bot goes to and fro during a whole run.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Line {
+    /// Where the middle of its body appears.
+    pub start: Point,
+    /// Where it turns around, first at the end to which it gets first.
+    pub ends: [Point; 2],
+    /// Seconds of the game from the begin of the run to its first turn.
+    pub first: f64,
+    /// Seconds of the game from one turn to the next one.
+    pub time: f64,
+    /// Its speed between them.
+    pub speed: f64,
+    /// How many seconds of the game earlier or later than usual it may turn around.
+    pub loose: f64,
+}
+
 /// A pattern of movement.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Pattern {
@@ -964,6 +981,8 @@ pub struct Pattern {
     /// Half of its movement up and down that comes with the first half of its level one, if both are parts of
     /// one movement along a slope. Then they always turn around together, also at a floor or a ceiling.
     pub slope: Option<Half>,
+    /// The line that it went along such a slope in a run of the source, if somebody has played it.
+    pub line: Option<Line>,
     /// Where it first moves when it appears.
     pub first: First,
     /// How long the bot goes to the other side before its first direction to the sides, if it does.

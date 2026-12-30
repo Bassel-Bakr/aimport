@@ -7,6 +7,7 @@ pub(crate) mod read;
 pub(crate) mod rides;
 #[cfg(test)]
 pub(crate) mod samples;
+pub(crate) mod shuttles;
 pub(crate) mod track;
 pub(crate) mod ways;
 pub(crate) mod write;

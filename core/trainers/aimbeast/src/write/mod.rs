@@ -23,7 +23,7 @@ use crate::file::parts::{NamedValue, Parts, encode};
 use crate::file::schema::SCENARIO;
 use crate::jump::air::time_in_air;
 use crate::movement::{drifts, renewals};
-use crate::path::{rides, write as tracks};
+use crate::path::{rides, shuttles, write as tracks};
 use crate::reaction::knockback::is_moved;
 use crate::score::events::{going_on, letting_in};
 use crate::score::write::Score;
@@ -38,6 +38,7 @@ use crate::{session, spawn};
 use contracts::choices::{Choice, Choices};
 use contracts::report::Report;
 use contracts::scenario::Scenario;
+use contracts::scenario::profiles::Bot;
 use contracts::{Effort, NewScenario, Options};
 
 /// Writes a scenario with the files that it needs, and reports what each value
@@ -93,14 +94,17 @@ pub(crate) fn files(
     let scenario = limited.as_ref().unwrap_or(scenario);
     let renewed = renewals::settle(scenario);
     let scenario = renewed.as_ref().unwrap_or(scenario);
-    let (ridden, rides) = rides::lay(scenario, |bot| life(scenario, bot).can_end, report).unzip();
+    let can_die = |bot: &Bot| life(scenario, bot).can_end;
+    let (ridden, rides) = rides::lay(scenario, can_die, report)
+        .or_else(|| shuttles::lay(scenario, can_die, report))
+        .unzip();
     let (tracked, gates) = ridden
         .is_none()
         .then(|| tracks::lay(scenario, report))
         .flatten()
         .unzip();
     let (rounded, rounds) = (ridden.is_none() && tracked.is_none())
-        .then(|| rides::go_round(scenario, |bot| life(scenario, bot).can_end, report))
+        .then(|| rides::go_round(scenario, can_die, report))
         .flatten()
         .unzip();
     let scenario = ridden

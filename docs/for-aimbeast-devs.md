@@ -123,7 +123,8 @@ These workarounds are in the converted files. Somebody who opens one in the edit
 | Flying bots with one speed for all directions | `FlyNormalizeMovementSpeed` with `FlyPauseSwap` for the time in which the bot holds neither the key for up nor that for down, or both | 1.9 % off to the sides and 13.7 % up and down on average in 14 played scenarios. Up and down come in turns, not by chance |
 | Invisible bots push targets up, down or to a side | A jetpack, or a range in which the bot looks for walls, both found by playing both games | Heights and speeds are only alike on average |
 | `BounceOffWalls` | Wall ranges, more control in the air, an event that turns the bot at a touch, and stronger jumps | Walls take the speed away that KovaaKs gives back |
-| Paths along waypoints | Invisible launch pads at the bends, or a bot that appears again and again along the way | The bot can drift off in bends |
+| Paths along waypoints | An invisible container that moves along the way and carries the bot, or invisible launch pads at the bends | A bot that somebody can kill has to wait for the container |
+| Targets that go to and fro along a slope, such as all "VAI" scenarios | An invisible container that glides from end to end and carries the bot | Only works for bots that nobody can kill |
 | Volumes in which bots appear | A grid of up to 1,936 spawn points | Bots only appear at these points |
 | Maps below height 0 | The whole map is lifted | Nothing that a player notices |
 
@@ -155,6 +156,7 @@ Some of this may be on purpose. "Not tried" means that it follows from the rules
 | After a restart, a bot whose last life ended close to a wall can begin in the wrong direction. AimPort works around it in 24 scenarios | A restart forgets the last run | Wrong start seen in the game (Hewchy's VAI 45), cause not tried |
 | After a restart, a teleporter with several exits in order goes on with the next one. So a scenario whose targets follow a fixed order begins at another place of that order in each run, and runs cannot be compared | It begins with the first exit, as after loading the scenario | Seen in the game (cA x-axis flick, converted) |
 | With `DO NOT SPAWN`, a bot without `SpawnInAir?` never appears above any ground, because the game looks for room while the bot is halfway in the ground | It looks where the bot will stand | Not tried |
+| **Bots turn around to the side some frames later than up or down.** The direction to the side only gets to the movement by a timer of three frames (`UpdateNextMovementPosition`, `Delta * 3.0`), which rings in every fourth one, but `FlyNextMovementUD` counts at once. So a bot that goes to and fro along a slope makes a curve at each end, 15 to 45 cm wide at 240 frames per second, and its line wanders. | Both directions change in the same frame, or `SWITCH DIRECTION (L/R)` sets `NextMovementPosition` at once | Read in the code of `AB_M_BOT` and simulated |
 | The frame rate changes how bots keep a distance. One that keeps 5 to 10 m was beyond 9.9 m for half of the time at 60 frames per second, and beyond about 8 m from 120 on | The same at each frame rate | Simulated |
 | A bot with a 0 in `BotsWeight` takes the chance of the next one in the list. A container with a `HideWeight` of 0 always hides | 0 means never | Not tried |
 | `SpawnInOrderID?` ignores the spawn groups. Without a free point in its group, a bot can appear at one of another group | Bots stay in their group | Not tried |

@@ -257,11 +257,11 @@ pub(crate) fn vanishing(block: &Block, kills: i32) -> Vec<Tag> {
     fields
 }
 
-/// Returns the fields of a container that is an invisible block and moves on in each step. Its timer ends twice in a step, and does nothing while the block moves. So a way that comes too late in a
-/// long frame only costs half a step.
+/// Returns the fields of a container that is an invisible block and moves on in each step.
 pub(crate) fn moving(ride: &Ride) -> Vec<Tag> {
     let mut fields = plain(&ride.first);
-    let half = TagValue::Float((ride.step / 2.0) as f32);
+    let [beat, delay] =
+        [ride.beat, ride.begins - ride.beat].map(|time| TagValue::Float(time as f32));
     let of = |value: fn(&Block) -> Point| {
         let points = ride.places.iter().map(value);
         points.map(|point| TagValue::Vector(point.axes().map(|axis| axis as f32)))
@@ -269,14 +269,23 @@ pub(crate) fn moving(ride: &Ride) -> Vec<Tag> {
     let turns = vec![TagValue::Rotator([0.0; 3]); ride.places.len()];
     let changes = [
         (3, words("TIMER")),
-        (5, half.clone()),
+        (5, beat),
         (6, words("CHANGE TRANSFORM (CYCLE)")),
         (7, TagValue::Int(ride.places.len() as i32)),
         (8, list(FIELDS[8], "Vector", of(|it| it.position).collect())),
         (9, list(FIELDS[9], "Rotator", turns)),
         (10, list(FIELDS[10], "Vector", of(|it| it.scale).collect())),
         (13, TagValue::Float(ride.way as f32)),
-        (22, half),
+        (22, delay),
+        (
+            19,
+            ease(if ride.power > 1.0 {
+                "EaseInOut"
+            } else {
+                "Linear"
+            }),
+        ),
+        (20, TagValue::Float(ride.power as f32)),
         (11, words(if ride.goes_round { "LOOP" } else { "NONE" })),
     ];
     for (index, value) in changes {

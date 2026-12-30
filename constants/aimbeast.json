@@ -301,6 +301,9 @@
     "slowest": 30.0,
     "step": 0.1
   },
+  "path_shuttles": {
+    "lowest": 60.0
+  },
   "path_track": {
     "frames": [60.0, 144.0, 240.0],
     "most_rounds": 10.0,

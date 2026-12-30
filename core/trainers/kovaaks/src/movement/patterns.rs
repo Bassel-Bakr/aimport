@@ -67,6 +67,7 @@ pub(crate) fn pattern(
             .and_then(|flight| upward(profile).or_else(|| falling(profile, flight))),
         lifts: movement.flight.map_or([None; 2], |_| lifts(profile)),
         slope: None,
+        line: None,
         first: First {
             upward: movement.flight.and_then(|_| first_height(profile)),
             ..first(profile)

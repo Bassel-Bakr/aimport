@@ -26,8 +26,8 @@ const GUESSES: [&str; 3] = ["chosen", "decided", "inferred"];
 const GUESSED: usize = 38;
 
 /// Rules from before 2026-12-30 that no test names. This list only gets shorter.
-const UNTESTED: [u32; 23] = [
-    1, 4, 6, 15, 17, 24, 25, 26, 30, 32, 33, 35, 36, 43, 44, 59, 72, 86, 88, 92, 95, 105, 112,
+const UNTESTED: [u32; 22] = [
+    1, 4, 6, 15, 17, 24, 25, 26, 30, 32, 33, 35, 36, 43, 44, 59, 72, 86, 88, 92, 95, 112,
 ];
 
 /// A rule of the docs.

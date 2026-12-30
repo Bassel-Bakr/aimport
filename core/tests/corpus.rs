@@ -36,6 +36,7 @@ mod common;
 mod drafts;
 mod drift;
 mod feel;
+mod lines;
 mod memory;
 mod replay;
 mod sense;
@@ -871,6 +872,17 @@ fn targets_look_alike() {
     check_corpus(&KOVAAKS_PATHS, "sce", |path, file| {
         let find = |name: &FileName| find_part(games[0], path, name);
         sight::check(&memory, games, path, file, &find)
+    });
+}
+
+/// Every installed scenario whose bot glides along a line in its conversion is played for a whole run. The bot has to stay on that line and to turn around as often as in the source, or a run that is a bit shorter or longer.
+#[test]
+#[ignore = "plays the installed scenarios of KovaaKs"]
+fn bots_stay_on_their_lines() {
+    let games = ["sce", "scen"].map(|extension| find(extension).expect("the game is known"));
+    check_corpus(&KOVAAKS_PATHS, "sce", |path, file| {
+        let find = |name: &FileName| find_part(games[0], path, name);
+        sight::lines::check(games, file, &find)
     });
 }
 

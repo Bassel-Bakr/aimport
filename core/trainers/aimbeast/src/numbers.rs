@@ -126,6 +126,8 @@ pub struct All {
     pub path_read: PathRead,
     /// Those of `path::rides`.
     pub path_rides: PathRides,
+    /// Those of `path::shuttles`.
+    pub path_shuttles: PathShuttles,
     /// Those of `path::track`.
     pub path_track: PathTrack,
     /// Those of `path::ways`.
@@ -943,6 +945,14 @@ pub struct PathRides {
     pub slowest: f64,
     /// Seconds of the game in a step of a block that goes round. A bot with a path in the game that has these chooses its direction as often.
     pub step: f64,
+}
+
+/// The numbers of `path::shuttles`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PathShuttles {
+    /// The lowest limit for the frame rate that the settings of the game allow while somebody plays (`FPS_Limit_Spin` in `Settings`).
+    pub lowest: f64,
 }
 
 /// The numbers of `path::track`.

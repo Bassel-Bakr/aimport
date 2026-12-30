@@ -2,20 +2,23 @@
 //!
 //! A reader can only guess it: walls keep a bot from a waypoint, it begins at its spawn point and not on its round, and it slows down in sharp corners. The rules of the game know all that.
 
+/// Lines on which bots go to and fro.
+mod lines;
 #[cfg(test)]
 mod tests;
 
 use crate::numbers::CONVERT;
 use crate::rebounds::Played;
-use contracts::scenario::Scenario;
 use contracts::scenario::map::Trip;
+use contracts::scenario::profiles::Pattern;
+use contracts::scenario::{BotKind, Scenario};
 use contracts::scene::{Scene, Show, Wish};
 use geometry::space::Point;
 use physics::PHYSICS;
 use simulation::SIMULATION;
 use simulation::session::finish;
 
-/// Gives the only path of a scenario the way of its only bot in a whole run, if it lives that long and its runs end.
+/// Gives the only path of a scenario the way of its only bot in a whole run, if it lives that long and its runs end. If the bot goes to and fro along a slope instead, it gets the line of that.
 pub(crate) fn settle(source: Played, scenario: &mut Scenario) {
     let Some(time) = lasting(scenario) else {
         return;
@@ -34,6 +37,18 @@ pub(crate) fn settle(source: Played, scenario: &mut Scenario) {
         }
         path.value.trip.clone_from(&trip);
     }
+    let line = trip.as_ref().and_then(lines::line);
+    for pattern in slants(&mut scenario.bots.value.kinds) {
+        pattern.line = line;
+    }
+}
+
+/// Returns the movements of some bots that lead along a slope.
+fn slants(kinds: &mut [BotKind]) -> impl Iterator<Item = &mut Pattern> {
+    let bots = kinds.iter_mut().filter_map(|kind| kind.profile.as_mut());
+    let patterns = bots.flat_map(|bot| &mut bot.value.patterns);
+    let patterns = patterns.map(|pattern| &mut pattern.value);
+    patterns.filter(|pattern| pattern.slope.is_some())
 }
 
 /// Returns how many seconds a whole run lasts, or as many as all other runs that are played if it never ends.
@@ -100,12 +115,20 @@ fn round(trip: &Trip) -> Option<Vec<Point>> {
     Some(round)
 }
 
-/// Returns how many seconds a run lasts, if the scenario has a single bot at a time, which follows the only path.
+/// Returns how many seconds a run lasts, if the scenario has a single bot at a time, which follows the only path, or goes along a slope from its only place.
 fn lasting(scenario: &Scenario) -> Option<f64> {
     let map = &scenario.geometry.as_ref()?.value;
     let bots = &scenario.bots.value;
     let paths = map.spawn_groups.iter().filter(|group| group.path.is_some());
-    let is_alone = bots.count == 1 && bots.kinds.len() == 1 && paths.count() == 1;
+    let profiles = bots.kinds.iter().filter_map(|kind| kind.profile.as_ref());
+    let mut patterns = profiles.flat_map(|bot| &bot.value.patterns);
+    let mut areas = map.spawn_groups.iter().flat_map(|group| &group.areas);
+    let is_at_point = areas
+        .next()
+        .is_some_and(|area| area.size == Point::default());
+    let is_slanted = patterns.any(|pattern| pattern.value.slope.is_some());
+    let leads = paths.count() == 1 || (is_slanted && is_at_point && areas.next().is_none());
+    let is_alone = bots.count == 1 && bots.kinds.len() == 1 && leads;
     let time = scenario.time_limit.value;
     let ends = !scenario.infinite_time.value && time > 0.0;
     (is_alone && ends).then_some(time)

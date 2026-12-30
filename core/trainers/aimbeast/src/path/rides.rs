@@ -99,8 +99,11 @@ fn ride(places: &[Point], bot: &Bot, [step, scale]: [f64; 2]) -> Option<Ride> {
         start: *places.first()?,
         first: blocks.next()?,
         places: blocks.collect(),
+        begins: step,
+        beat: step / 2.0,
         step,
         way: step - scale / AIMBEAST.path_rides.slowest,
+        power: 1.0,
         goes_round: false,
         waits: None,
     })
@@ -134,7 +137,7 @@ fn above(middle: Point, bot: &Bot, walls: &Obstacles) -> Point {
 }
 
 /// Returns the body of a bot with its middle somewhere.
-fn body(middle: Point, bot: &Bot) -> Capsule {
+pub(super) fn body(middle: Point, bot: &Bot) -> Capsule {
     let hitbox = &bot.character.hitbox;
     Capsule::upright(middle, [hitbox.radius, hitbox.height / 2.0])
 }
@@ -159,7 +162,7 @@ fn clear(places: &mut [Point], bot: &Bot, walls: &Obstacles) {
 }
 
 /// Tells whether a bot still stands on its block at each place, and never on something else that is closer than a walker usually floats.
-fn is_carried(places: &[Point], bot: &Bot, walls: &Obstacles) -> bool {
+pub(super) fn is_carried(places: &[Point], bot: &Bot, walls: &Obstacles) -> bool {
     let [_, floats, _] = PHYSICS.ground.heights;
     let mut downs = [0.0, floats].into_iter();
     downs.all(|down| {
@@ -193,7 +196,7 @@ fn keeps_up(body: Capsule, places: &[Point], walls: &Obstacles) -> bool {
 }
 
 /// Returns the block below the feet of a bot whose middle is somewhere: a cube as wide as its body.
-fn under(middle: Point, bot: &Bot) -> Block {
+pub(super) fn under(middle: Point, bot: &Bot) -> Block {
     let hitbox = &bot.character.hitbox;
     let wide = 2.0 * hitbox.radius;
     let [_, floats, _] = PHYSICS.ground.heights;
@@ -309,7 +312,7 @@ fn board(
 }
 
 /// Lets the bot of a spawn group appear above its block, and stand there without any movement of its own.
-fn seat(group: &mut SpawnGroup, bot: &mut Bot, ride: &Ride) {
+pub(super) fn seat(group: &mut SpawnGroup, bot: &mut Bot, ride: &Ride) {
     let first = group.areas.first().copied().unwrap_or_default();
     group.areas = vec![Area {
         position: ride.start,
