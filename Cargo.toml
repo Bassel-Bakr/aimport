@@ -20,6 +20,10 @@ members = [
     "core/tests",
 ]
 
+[profile.quick]
+inherits = "release"
+incremental = true
+
 [profile.web]
 inherits = "release"
 lto = true

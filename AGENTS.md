@@ -82,6 +82,7 @@ Some tests need the installed games or take minutes, and only run with `-- --inc
 `AIMPORT_ONLY` so that they only use the scenarios that a change can affect (`core/tests/corpus.rs`). Run all of them once
 before a commit that changes conversions.
 
+- While working, `cargo test --profile quick` is ready much sooner than `--release`. The comparison of all scenarios remembers what it has played (docs/tests.md).
 - Add dependencies with `cargo add`, and only if they save a lot of work.
 - Commit messages follow Conventional Commits, such as `fix: keep the pauses of bots`.
 

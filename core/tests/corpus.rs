@@ -25,6 +25,7 @@ use contracts::trainer::{FileName, FindFile, Trainer, find_nothing};
 use contracts::{Effort, NewScenario, Options};
 use convert::{TRAINERS, convert, find};
 use kovaaks::file::format::{Document, Line, Map, Section, decode_text};
+use memory::Memory;
 use physics::obstacles::Obstacles;
 use replay::known::{TO_AIMBEAST, TO_KOVAAKS};
 use simulation::session::finish;
@@ -35,6 +36,7 @@ mod common;
 mod drafts;
 mod drift;
 mod feel;
+mod memory;
 mod replay;
 mod sense;
 mod sight;
@@ -865,8 +867,10 @@ fn corpora_convert() {
 #[ignore = "plays the installed scenarios of KovaaKs"]
 fn targets_look_alike() {
     let games = ["sce", "scen"].map(|extension| find(extension).expect("the game is known"));
+    let memory = Memory::open("looks");
     check_corpus(&KOVAAKS_PATHS, "sce", |path, file| {
-        sight::check(games, path, file, &|name| find_part(games[0], path, name))
+        let find = |name: &FileName| find_part(games[0], path, name);
+        sight::check(&memory, games, path, file, &find)
     });
 }
 
