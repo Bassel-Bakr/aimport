@@ -20,11 +20,6 @@ impl Delay {
         self.0 = Some(time as f32);
     }
 
-    /// Loses a time at once, without ending because of that.
-    pub fn lose(&mut self, time: f64) {
-        self.0 = self.0.map(|left| left - time as f32);
-    }
-
     /// Tells whether it waits.
     pub fn waits(&self) -> bool {
         self.0.is_some()

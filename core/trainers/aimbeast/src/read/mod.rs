@@ -50,15 +50,42 @@ const NUMBERS: [(&str, f64); 10] = [
     ("HFOVRangeMax", 0.0),
 ];
 
+/// Those of them that need such a value also in a run. The game limits how fast its time goes, and nobody knows between which numbers.
+const RUN_NUMBERS: [&str; 1] = ["TimeScale"];
+
 /// Records that change how the player moves.
 const PLAYER_MOVEMENT: [&str; 2] = ["GravityMultiplier", "DisablePlayerMovement?"];
 
 /// Every known record.
 static GROUPS: constants::Numbers<Vec<Group>> = constants::Numbers::new("aimbeast/scenario");
 
-/// Reads the table of the records.
+/// The first values of the class of a scenario, which the game takes for each record that a file lacks. All others are 0, false or empty.
+static FIRSTS: constants::Numbers<Vec<(&'static str, &'static str)>> =
+    constants::Numbers::new("aimbeast/firsts/scenario");
+
+/// Reads the tables of the records.
 pub(crate) fn load() {
     GROUPS.load();
+    FIRSTS.load();
+}
+
+/// Returns the settings of a scenario from its records as text, for some purpose. In a run, a record that is missing has the first value of its class, and all numbers stay as they are.
+fn settings<'a>(pairs: Vec<(&'a str, &'a str)>, purpose: Purpose) -> Settings<'a> {
+    if purpose != Purpose::Play {
+        return Settings::new(pairs, &GROUPS, &Numbers::new(NUMBERS));
+    }
+    let numbers = NUMBERS.map(|(key, lowest)| {
+        let is_limited = RUN_NUMBERS.contains(&key);
+        (
+            key,
+            if is_limited {
+                lowest
+            } else {
+                f64::NEG_INFINITY
+            },
+        )
+    });
+    Settings::new(pairs, &GROUPS, &Numbers::new(numbers)).with_firsts(&FIRSTS)
 }
 
 /// Joins the items of a list like a report shows them.
@@ -118,7 +145,7 @@ pub(crate) fn read(
     let pairs = texts.iter().map(|(key, value)| (&**key, &**value));
     let source = Source {
         scenario,
-        settings: Settings::new(pairs.collect(), &GROUPS, &Numbers::new(NUMBERS)),
+        settings: settings(pairs.collect(), purpose),
     };
     let mut report = Report::default();
     source.settings.account_for_all(&mut report);
@@ -126,17 +153,17 @@ pub(crate) fn read(
     Ok((source.read(file_name, files)?, report))
 }
 
-/// Reads something from the settings of a scenario alone.
-pub(crate) fn settled<T>(scenario: &format::SaveObject, read: impl FnOnce(&Settings) -> T) -> T {
+/// Reads something from the settings of a scenario alone, for some purpose.
+pub(crate) fn settled<T>(
+    scenario: &format::SaveObject,
+    purpose: Purpose,
+    read: impl FnOnce(&Settings) -> T,
+) -> T {
     let records = scenario.records.iter();
     let texts = records.map(|record| (record.name.to_string(), text_of(&record.value)));
     let texts: Vec<_> = texts.collect();
     let pairs = texts.iter().map(|(key, value)| (&**key, &**value));
-    read(&Settings::new(
-        pairs.collect(),
-        &GROUPS,
-        &Numbers::new(NUMBERS),
-    ))
+    read(&settings(pairs.collect(), purpose))
 }
 
 /// An Aimbeast scenario that is being read.
@@ -150,7 +177,8 @@ pub(crate) struct Source<'a> {
 impl Source<'_> {
     /// Reads the records that the neutral scenario has, and the files that they name.
     fn read(&self, file_name: &str, mut files: Files) -> Result<Scenario, MissingKey> {
-        for key in ["TimeLimit", "TimeScale"] {
+        let first = usize::from(files.purpose == Purpose::Play);
+        for key in &["TimeLimit", "TimeScale"][first..] {
             self.value(key).ok_or(MissingKey(key))?;
         }
         let mut scenario = Scenario {
@@ -178,7 +206,7 @@ impl Source<'_> {
             files.report,
         );
         self.read_files(&mut scenario, &mut files);
-        if files.purpose == Purpose::Conversion {
+        if !files.purpose.runs() {
             path::read::read(&self.settings, &mut scenario, files.report);
         }
         Ok(scenario)
@@ -193,7 +221,7 @@ impl Source<'_> {
         let slows = weapons.any(|weapon| weapon.value.slowdown.is_some());
         let size = self.value("SpawnOverlapProtectionBoxScale");
         let room = Room::read(&self.settings, size);
-        let is_kept = files.purpose == Purpose::Conversion
+        let is_kept = !files.purpose.runs()
             && player.value.possession.is_none()
             && self.keeps_places(&player.value);
         let mut early = is_kept.then(|| map::read(&scenario.map.value, files));
@@ -244,10 +272,10 @@ impl Source<'_> {
         apply(worths, kills, &mut scenario.points, files.report);
         let key = "RandomizeInitialPlayerSpawnPoint";
         let map = early.unwrap_or_else(|| map::read(&scenario.map.value, files));
-        let uses_all = files.purpose == Purpose::Play || self.settings.flag(key);
+        let uses_all = files.purpose.runs() || self.settings.flag(key);
         let map = map.convert(&needs, uses_all);
         scenario.geometry = Some(map.with(&self.settings.sourced((), &[key, BLOCKED])));
-        if files.purpose == Purpose::Conversion {
+        if !files.purpose.runs() {
             let lives = lives(scenario);
             times::settle(scenario, &lives, files);
         }
@@ -270,7 +298,7 @@ impl Source<'_> {
         movement.gravity *= gravity;
         let is_possessed = player.possession.is_some();
         let is_stopped = self.settings.flag("DisablePlayerMovement?");
-        if purpose == Purpose::Play {
+        if purpose.runs() {
             play(movement, !is_stopped && !is_possessed);
             return;
         }

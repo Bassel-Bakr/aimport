@@ -19,7 +19,7 @@ use crate::common::events::acts::{self, has_times, only_turns};
 use crate::common::lifts::Rhythm;
 use crate::common::listed::Thing;
 use crate::common::looks::HEIGHTS;
-use crate::file::files::{Files, Profile};
+use crate::file::files::{Files, Profile, Purpose};
 use crate::file::presets::{BOT_RECORDS, CHARACTER_RECORDS, MOVEMENT_RECORDS};
 use crate::file::schema::{BOT, CHARACTER, MAP, MOVEMENT, RECORDING};
 use crate::flight::wings;
@@ -95,11 +95,11 @@ const SILENT: &str = "Bots with the model HUMAN do not shoot, because the place 
 pub(crate) async fn play(
     scenario: &Scenario,
     (mut customs, rule): (Customs, Option<Rule>),
-    find_file: FindFile<'_>,
+    (find_file, purpose): (FindFile<'_>, Purpose),
     show: Show<'_>,
 ) -> Scene {
     let mut unused = Report::default();
-    let mut files = Files::new(find_file, &mut unused);
+    let mut files = Files::new(find_file, &mut unused).with(purpose);
     let beat = scene::beat(&show, SIMULATION.play.beat);
     let owns = owns(scenario, rule, &mut files);
     let kinds = scenario.bots.value.kinds.iter();
@@ -200,7 +200,7 @@ fn own(bot: &Bot, file: &Profile, rule: Option<Rule>, files: &mut Files) -> Own 
     let has_wings = has_times(file) || only_turns(file);
     let wings = has_wings.then(|| Arc::new(wings::wings(file, &bot.character.hitbox)));
     let mut bound = acts.iter().filter(|act| act.cue != Cue::Never);
-    let glides = bound.any(|act| matches!(act.deed, Deed::Glide(_)));
+    let glides = bound.any(|act| matches!(act.deed, Deed::Glide(_))) && can_glide(file);
     let height = jet(file).filter(|_| !has_wings).map(Height::Lifted);
     Own {
         ranges: ranges(file),
@@ -331,6 +331,23 @@ fn curve(name: &str, power: f64) -> Option<Curve> {
     })
 }
 
+/// Tells whether events let the target of a bot fly, which has no times of its own for that. The game only knows two flights there, whose names it takes in any letters. With another one,
+/// nothing happens (`FlyUp/Down` 73905 to 74005 in `AB_M_BOT`).
+fn can_glide(bot: &Profile) -> bool {
+    !bot.is_exact() || bot.text("Fly System").eq_ignore_ascii_case("V1")
+}
+
+/// The curves of the game that are none of the 13 of its program, by the names that it takes in any letters (`OnRep_ForcingFlying?` 7300 to 7516 in `AB_M_BOT`).
+const CURVES: [&str; 4] = ["", "LINEAR", "SMOOTH 1", "SMOOTH 2"];
+
+/// Tells whether a time line begins for the ways of a target. That is so for all of these curves and for the 13 others, but only if their names have their spaces. For `STEP` and for all other
+/// names, no time line begins, so nothing moves the target, and its way never ends (8144 to 8204).
+fn begins(name: &str) -> bool {
+    let is_even = |part: &str| ["IN", "OUT", "IN OUT"].contains(&part);
+    let mut forms = ["SINUSOIDAL ", "EASE ", "EXPO ", "CIRCULAR "].into_iter();
+    CURVES.contains(&name) || forms.any(|form| name.strip_prefix(form).is_some_and(is_even))
+}
+
 /// Tells whether a floor and a ceiling turn around the ways that events give to the target of a bot. They do not if the name of its flight is "V1" in a small letter, which still
 /// lets it fly (`ForceNextFlyMovement` 74334 and `FlyUp/Down` 73905 in `AB_M_BOT`).
 fn turns_around(bot: &Profile) -> bool {
@@ -338,15 +355,21 @@ fn turns_around(bot: &Profile) -> bool {
     system == "V1" || !system.eq_ignore_ascii_case("V1")
 }
 
-/// Reads how the target of a bot flies the ways that its events give it.
+/// Reads how the target of a bot flies the ways that its events give it. Without any speed, a way never ends.
 fn glider(bot: &Profile) -> Glider {
     let speed = bot.number("FlyMovementSpeed");
     let curves = &AIMBEAST.play.curves;
     let name = bot.text("FlyInterpType").to_ascii_uppercase();
     let ends = curves.get(name.as_str());
     let is_blind = wings::is_blind(bot) || !turns_around(bot);
+    let stays = bot.is_exact() && !begins(&name);
+    let speed = if stays {
+        Some(0.0)
+    } else {
+        (!bot.flag("FlyIndipendedSpeed?")).then_some(speed)
+    };
     Glider {
-        speed: (!bot.flag("FlyIndipendedSpeed?")).then_some(speed),
+        speed,
         shortest: bot.number("MinimumDistanceThreshold"),
         ends: ends.copied().unwrap_or(AIMBEAST.play.usual_curve),
         curve: curve(&name, bot.number("FlyEaseBlendExp")),

@@ -247,7 +247,7 @@ fn spawning(scenario: &SaveObject, settings: &Settings) -> Spawning {
         skips_first: settings.flag("SkipFirstSpawnDelay?"),
         threshold: threshold(settings),
         is_off: false,
-        count: settings.number("BotNumber").map(|count| count as usize),
+        count: settings.number("BotNumber").map(|count| count as i64),
         ends_round: settings.flag("CycleBotProfiles?") && ends,
         lots: match value(scenario, "BotsWeight") {
             Some(Value::Floats(weights)) => Lots::new(weights),
@@ -346,8 +346,8 @@ fn toss(bot: &Profile, weapon: &Profile) -> Toss {
 /// Reads how the shots of a weapon fly. Those of the player always fall by the number in the file, however old that is (`AB_Projectile` 603 to 772).
 pub(super) fn thrown(weapon: &Profile) -> Toss {
     let gravity = weapon.signed("ProjectileGravityScale") * pull();
-    let radius =
-        AIMBEAST.weapon_read.projectile_radius * weapon.number("ProjectileBulletRenderScale");
+    let size = weapon.number("ProjectileBulletRenderScale").max(0.0);
+    let radius = AIMBEAST.weapon_read.projectile_radius * size;
     Toss {
         speed: weapon.number("ProjectileVelocity"),
         gravity,

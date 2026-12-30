@@ -197,3 +197,19 @@ fn jets_switch_like_in_the_game() {
         assert!((found - expected).abs() < 1e-9, "{found}, {expected}");
     }
 }
+
+/// A jetpack with a brake below 0 brakes no fall (`Jetpack Braking` 0 to 34 in `AB_M_BOT`).
+#[test]
+fn jets_without_a_brake_do_not_brake() {
+    let fall = |braking: f64| {
+        let jet = Jet {
+            braking,
+            force: Range::new(0.0, 0.0),
+            jump: None,
+            ..jet()
+        };
+        speeds(&jet, 480, -500.0, |_| [1000.0; 2])
+    };
+    assert_eq!(fall(-3.0), fall(0.0));
+    assert_ne!(fall(3.0), fall(0.0));
+}

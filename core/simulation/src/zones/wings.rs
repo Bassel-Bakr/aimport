@@ -52,6 +52,8 @@ pub struct Flying {
     marks: [usize; 2],
     /// Where it says that, and how far these looks lead.
     ends: Ends,
+    /// Where it says how far down and up it looks, which can be below 0.
+    sights: [usize; 2],
     /// Where the part is by which a way along a body that leans leads up.
     lean: usize,
     /// Where the factor for its speed is.
@@ -114,6 +116,10 @@ impl TryFrom<Program> for Flying {
             ],
             marks: [program.place("down.mark")?, program.place("up.mark")?],
             ends: Ends::of(&program)?,
+            sights: [
+                program.place("floor.sight")?,
+                program.place("ceiling.sight")?,
+            ],
             lean: program.place("lean")?,
             lift: program.place("lift")?,
             asked: program.place("asked")?,
@@ -239,9 +245,9 @@ impl Wings {
         self.memory.next()
     }
 
-    /// Lets the times begin anew after a time, of which no frame has counted a part.
-    pub fn pass(&mut self, [time, uncounted]: [f64; 2]) {
-        self.memory.pass(time, uncounted);
+    /// Lets the times begin anew after a time.
+    pub fn pass(&mut self, time: f64) {
+        self.memory.pass(time);
     }
 
     /// Begins to fly.
@@ -270,13 +276,20 @@ impl Wings {
             self.search(obstacles, middle, starts);
         }
         for (((place, seen), start), way) in
-            surfaces.iter().zip(self.seen).zip(starts).zip([-1.0, 1.0])
+            surfaces.iter().zip(self.seen).zip(starts).zip(self.ways())
         {
             let start = Point::new(middle.x, middle.y, start);
             let guest = guest.and_then(|guest| guest.way(start, Point::new(0.0, 0.0, way)));
             let height = guest.map_or(seen, |far| way * (way * seen).min(way * start.z + far));
             self.memory.set(*place, height);
         }
+    }
+
+    /// Returns in which directions it looks for a floor and a ceiling: down and up, but the other way with a range below 0 (`Get Wall Detection Vectors New` 3116 and 3665 in `AB_M_BOT`).
+    fn ways(&self) -> [f64; 2] {
+        let sights = self.flying.sights.map(|place| self.memory.get(place));
+        let turns = sights.map(|sight| if sight < 0.0 { -1.0 } else { 1.0 });
+        [-turns[0], turns[1]]
     }
 
     /// Looks for them along a body that leans in this direction. Its own ways count then, but its game only takes their height (`AB_M_BOT` 52989 and
@@ -296,9 +309,10 @@ impl Wings {
         } = self.flying;
         self.looked = None;
         self.memory.set(*lean, up.z);
-        for ((place, mark), way) in surfaces.iter().zip(marks).zip([-1.0, 1.0]) {
-            let (mark, way) = (self.memory.get(*mark), up * way);
-            let start = middle + way * mark;
+        let looks = self.ways();
+        for (((place, mark), out), way) in surfaces.iter().zip(marks).zip([-1.0, 1.0]).zip(looks) {
+            let (mark, out, way) = (self.memory.get(*mark), up * out, up * way);
+            let start = middle + out * mark;
             let far = if obstacles.contains(start) {
                 Some(0.0)
             } else {
@@ -310,14 +324,15 @@ impl Wings {
                 .chain(guest)
                 .fold(SIMULATION.zones.endless, f64::min);
             self.memory
-                .set(*place, middle.z + mark.copysign(way.z) + way.z * far);
+                .set(*place, middle.z + mark.copysign(out.z) + way.z * far);
         }
     }
 
     /// Looks for the floor and the ceiling around a place, from two heights.
     fn search(&mut self, obstacles: &Obstacles, middle: Point, starts: [f64; 2]) {
         self.looked = Some([middle.x, middle.y]);
-        for ((seen, start), way) in self.seen.iter_mut().zip(starts).zip([-1.0, 1.0]) {
+        let ways = self.ways();
+        for ((seen, start), way) in self.seen.iter_mut().zip(starts).zip(ways) {
             let start = Point::new(middle.x, middle.y, start);
             let far = if obstacles.contains(start) {
                 self.looked = None;

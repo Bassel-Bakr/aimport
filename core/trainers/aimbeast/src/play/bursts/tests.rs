@@ -2,10 +2,12 @@
 //! `core/tests/recorded/aimbeast/bursts.json`, which is read once.
 
 use super::*;
-use crate::file::parts::NamedValue;
+use crate::file::files::Purpose;
+use crate::file::format::Value;
+use crate::file::parts::{NamedValue, number, text};
 use crate::file::presets::BOT_RECORDS;
 use crate::file::schema::BOT;
-use crate::recorded::{NAME, file, record, with_files};
+use crate::recorded::{NAME, file, record, with_files, with_files_for};
 use contracts::scenario::profiles::Shape;
 use geometry::solid::{Shape as Form, Solid, Surface};
 use geometry::space::{Point, Rotation};
@@ -253,4 +255,46 @@ fn bots_leap_and_blink_like_in_the_game() {
         wrong.len(),
         wrong.join("\n")
     );
+}
+
+/// Returns a bot that blinks at a hit with these weights, as a run reads its file.
+fn blinker(weights: &[f64; 8], others: Vec<NamedValue>) -> Bursts {
+    let mut records = vec![
+        ("MovementProfilesType", text("LEGACY")),
+        ("GameVersion", number(2.0)),
+        ("EnableBlink?", Value::Bool(true)),
+        ("BlinkOnHit?", Value::Bool(true)),
+        ("BlinkChance", number(1.0)),
+        ("BlinkDistanceMin", number(100.0)),
+        ("BlinkDistanceMax", number(100.0)),
+        ("BlinkDuration", number(1.0)),
+        ("BlinkDurationMax", number(1.0)),
+    ];
+    let names = WAYS.map(|(_, name)| &*format!("Blink{name}Weight").leak());
+    records.extend(names.into_iter().zip(weights.map(number)));
+    records.extend(others);
+    let hitbox = Hitbox {
+        shape: Shape::Sphere,
+        radius: RADIUS,
+        height: 2.0 * RADIUS,
+        head: None,
+        only_headshots: false,
+    };
+    with_files_for(Purpose::Play, &[file(&BOT, records)], |files| {
+        let bot = files.load(&BOT, &BOT_RECORDS, NAME);
+        bursts(&bot, &hitbox).expect("it blinks")
+    })
+}
+
+/// The game compares the whole name of how evenly a blink goes with its letters (`EqualEqual_StrStr`, 84043 to 84085 in `AB_M_BOT`), so one that only begins like `EASE IN`, or that has small letters, is an
+/// even blink.
+#[test]
+fn blinks_know_the_whole_names_of_the_game() {
+    let blink = |name: &'static str| {
+        let others = vec![("BlinkInterpolationType", text(name))];
+        format!("{:?}", blinker(&[1.0; 8], others))
+    };
+    assert_eq!(blink("EASE INWARDS"), blink("LINEAR"));
+    assert_eq!(blink("ease in"), blink("LINEAR"));
+    assert_ne!(blink("EASE IN"), blink("LINEAR"));
 }

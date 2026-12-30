@@ -2,8 +2,8 @@
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
-use super::Stage;
 use super::chain::Task;
+use super::{Stage, amount};
 use crate::zones::acts::Ask;
 use contracts::scenario::profiles::Range;
 use logic::beats::ending;
@@ -214,11 +214,12 @@ impl<'a, R: Rule> Stage<'a, R> {
 
     /// Lets so many bots be there at the same time. The last ones go away without a death if there are more, and then those that have
     /// been dead for the shortest time. All of them close spawn points as if they died, also the dead ones. New ones take their places when there
-    /// are more again (`Update Bots Number` L1178 to L1241).
-    fn limit(&mut self, count: i64, now: f64) {
-        let count = usize::try_from(count).unwrap_or_default();
+    /// are more again. A number below 0 lets no bot be there, and stays as it is: the next larger one brings as many new bots as the difference to it (`Update Bots Number` L1178 to L1241).
+    fn limit(&mut self, asked: i64, now: f64) {
+        let last = std::mem::replace(&mut self.asked, asked);
+        let count = amount(asked);
         let there = self.spawned.len();
-        if count < self.most {
+        if asked < last {
             for place in count..there {
                 self.shut(self.spawned[place], now);
             }
@@ -231,7 +232,7 @@ impl<'a, R: Rule> Stage<'a, R> {
             self.spawned.truncate(count);
             self.pool.retain(|index| !self.slots[*index].is_out);
         } else {
-            self.enlist(count - self.most);
+            self.enlist(amount(asked - last));
         }
         self.most = count;
     }

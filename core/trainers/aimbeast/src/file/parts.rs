@@ -49,7 +49,10 @@ pub(crate) fn encode(class: &Class, records: Vec<NamedValue>) -> Result<Vec<u8>,
 
 /// Returns the records of a table with some of the values replaced, and others
 /// that are only in files that need them.
-fn fill(presets: &'static [(&'static str, Preset)], changes: Vec<NamedValue>) -> Vec<NamedValue> {
+pub(crate) fn fill(
+    presets: &'static [(&'static str, Preset)],
+    changes: Vec<NamedValue>,
+) -> Vec<NamedValue> {
     let value = |preset: &Preset| match *preset {
         Preset::Flag(flag) => Value::Bool(flag),
         Preset::Whole(number) => Value::Int(number),

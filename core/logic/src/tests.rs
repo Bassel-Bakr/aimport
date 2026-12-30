@@ -223,3 +223,39 @@ fn rules_know_what_is_left() {
     assert!(memory.finish(end));
     assert_eq!(left(&mut memory, 4.0), -1.0);
 }
+
+/// A value goes towards another one by a step, and away from it with a step below 0, line by line as `FInterpTo_Constant` in Aimbeast (0x14129464e to 0x141294664).
+#[test]
+fn steps_below_zero_lead_away() {
+    let rules = json!({ "move": ["value = toward(value, goal, step)"] });
+    let state = json!({ "value": 0.0, "goal": 0.0, "step": 0.0 });
+    let program = read(json!([]), state, rules).expect("it is right");
+    let moved = |[value, goal, step]: [f64; 3]| {
+        let mut memory = program.memory();
+        for (name, number) in [("value", value), ("goal", goal), ("step", step)] {
+            memory.set(program.place(name).expect("it is there"), number);
+        }
+        run(&program, "move", &mut memory, 0.0, &mut Vec::new());
+        memory.get(program.place("value").expect("it is there"))
+    };
+    let game = |[value, goal, step]: [f64; 3]| {
+        let way = goal - value;
+        value + if way < -step { -step } else { step.min(way) }
+    };
+    for (goal, step) in [
+        (10.0, 3.0),
+        (-10.0, 3.0),
+        (2.0, 3.0),
+        (10.0, -3.0),
+        (2.0, -3.0),
+        (-10.0, -3.0),
+    ] {
+        assert_eq!(
+            moved([1.0, goal, step]),
+            game([1.0, goal, step]),
+            "{goal} {step}"
+        );
+    }
+    assert_eq!(moved([1.0, 10.0, -3.0]), -2.0);
+    assert_eq!(moved([1.0, 2.0, -3.0]), 4.0);
+}

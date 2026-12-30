@@ -38,12 +38,12 @@ pub(crate) fn recorded(profile: &Profile, bot: &Profile) -> Hops {
 /// Returns the times between two tries to jump from the ground and in the air. A time of 0 never ends.
 pub(crate) fn pauses(profile: &Profile) -> [Range; 2] {
     let first = profile.number("JumpTimer");
-    let pause = if is_from(profile, AIMBEAST.jump_boosts.drawn_timer) {
+    let pause = if profile.is_from(AIMBEAST.jump_boosts.drawn_timer) {
         between(first, profile.number("JumpTimerMax"))
     } else {
         Range::new(first, first)
     };
-    let air_pause = if is_from(profile, AIMBEAST.jump_boosts.two_timers) {
+    let air_pause = if profile.is_from(AIMBEAST.jump_boosts.two_timers) {
         between(
             profile.number("InAirJumpTimer"),
             profile.number("InAirJumpTimerMax"),
@@ -56,12 +56,7 @@ pub(crate) fn pauses(profile: &Profile) -> [Range; 2] {
 
 /// Tells whether each landing starts the timer of a movement profile anew.
 pub(crate) fn restarts(profile: &Profile) -> bool {
-    is_from(profile, AIMBEAST.jump_boosts.two_timers)
-}
-
-/// Tells whether a movement profile has some version of the game or a later one.
-fn is_from(profile: &Profile, version: f64) -> bool {
-    profile.number("GameVersion") + AIMBEAST.common_lifts.rounding >= version
+    profile.is_from(AIMBEAST.jump_boosts.two_timers)
 }
 
 /// Returns all times between two ends in any order.

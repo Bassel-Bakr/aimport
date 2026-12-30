@@ -231,11 +231,10 @@ impl Tries {
         self.memory.next()
     }
 
-    /// Begins a new life after a time, of which no frame has counted a part, and in which the timers go on that have begun since its death
-    /// (`Reset Bot Variables` in `AB_M_BOT`).
-    pub fn appear(&mut self, [time, uncounted]: [f64; 2], dice: &mut Dice) {
+    /// Begins a new life after a time, in which the timers go on that have begun since its death (`Reset Bot Variables` in `AB_M_BOT`).
+    pub fn appear(&mut self, time: f64, dice: &mut Dice) {
         self.run(self.trying.lives[1], time, dice);
-        self.memory.pass(time, uncounted);
+        self.memory.pass(time);
     }
 
     /// Returns what its rules remember, which knows the clock of its timers.

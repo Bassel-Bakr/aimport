@@ -444,9 +444,9 @@ impl Legs {
         self.memory.next()
     }
 
-    /// Lets the times begin anew after a time, of which no frame has counted a part.
-    pub fn pass(&mut self, [time, uncounted]: [f64; 2]) {
-        self.memory.pass(time, uncounted);
+    /// Lets the times begin anew after a time.
+    pub fn pass(&mut self, time: f64) {
+        self.memory.pass(time);
     }
 
     /// Takes the settings of another movement profile.

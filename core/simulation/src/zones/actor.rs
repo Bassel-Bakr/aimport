@@ -496,7 +496,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             is_alone: false,
             stood: true,
             links: Links::new(),
-            queue: Queue::default(),
+            queue: carried.map(|it| it.queue.clone()).unwrap_or_default(),
             sleeps,
             fate: Fate::default(),
             turn: place.or(past.map(|past| past.turn)).unwrap_or_default(),
@@ -752,6 +752,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             tries: self.tries.clone(),
             bursts: self.bursts.as_ref().and_then(|bursts| bursts.left(age)),
             take: self.take.filter(|take| take.delayed().contains(&true)),
+            queue: self.queue.clone(),
             heard: self.acts.heard(),
             lives: self.acts.lives(),
         })
@@ -1948,10 +1949,10 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.put_on(scale);
     }
 
-    /// Takes a multiple of the size that it has drawn last.
+    /// Takes a multiple of the size that it has drawn last. One below 0 mirrors its shape, which is as large then as with the same one above 0 (0x142eb4d50).
     fn put_on(&mut self, scale: f64) {
         self.scale = scale;
-        self.trunk = self.build.map(|part| part * scale);
+        self.trunk = self.build.map(|part| part * scale.abs());
         self.ends = self.trunk[0];
     }
 
@@ -2045,7 +2046,8 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
     }
 
-    /// Takes the size that it has after a time, also with the body that moves. That keeps its middle in games with looping timers.
+    /// Takes the size that it has after a time, also with the body that moves. That keeps its middle in games with looping timers, and has no size at all if that is below 0
+    /// (`SetCapsuleSize` 0x142b6a0f0).
     fn fit(&mut self, now: f64) {
         let [wide, tall] = [self.trunk[0], self.tall()];
         self.size = [
@@ -2055,8 +2057,10 @@ impl<'a, R: Rule> Actor<'a, R> {
         if self.manner.gait.is_some() {
             let hitbox = self.hitbox();
             self.run.fit(hitbox.height * (1.0 - self.size[1]));
+            let is_mirrored = self.scale < 0.0;
             if let Some(feet) = &mut self.run.feet {
-                feet.fit([hitbox.radius * wide, hitbox.height / 2.0 * self.size[1]]);
+                let size = [hitbox.radius * wide, hitbox.height / 2.0 * self.size[1]];
+                feet.fit(size.map(|side| if is_mirrored { -side } else { side }));
             }
         }
     }
@@ -2167,6 +2171,14 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Notices that the timers of the frame begin to run (0x143078f43 to 0x143078f58).
     pub(crate) fn move_clock(&mut self) {
         self.memories().for_each(Memory::move_clock);
+        self.leave_list();
+    }
+
+    /// Forgets the list of its delays if none waits, as the world does before the timers of a frame run (0x142d57a77 to 0x142d57a86).
+    fn leave_list(&mut self) {
+        if self.queue.is_left() && !self.delayed().contains(&true) {
+            self.queue = Queue::default();
+        }
     }
 
     /// Lives for a frame of its game, and tells whether it is dead then.

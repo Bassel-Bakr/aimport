@@ -1,8 +1,11 @@
 //! Tests of bots that shoot, from the files of the game to a run.
 
+mod exact;
+
 use crate::Aimbeast;
 use crate::file::format::{StructArray, Tag, TagValue, Value};
-use crate::file::parts::{NamedValue, encode, number, text};
+use crate::file::parts::{NamedValue, encode, fill, number, text};
+use crate::file::presets::{BOT_RECORDS, CHARACTER_RECORDS, MOVEMENT_RECORDS, WEAPON_RECORDS};
 use crate::file::schema::{BOT, CHARACTER, Class, MAP, MOVEMENT, SCENARIO, WEAPON};
 use contracts::run::{Later, Moment, Shot, Turn};
 use contracts::scene::{Scene, Show};
@@ -29,6 +32,16 @@ struct Duel {
     bot: Vec<NamedValue>,
     /// Its weapon.
     weapon: Vec<NamedValue>,
+    /// Its movement profile.
+    movement: Vec<NamedValue>,
+    /// The player.
+    player: Vec<NamedValue>,
+    /// The scenario itself.
+    scenario: Vec<NamedValue>,
+    /// The map.
+    map: Vec<NamedValue>,
+    /// Which records are in none of the files.
+    lacks: Vec<&'static str>,
     /// Whether a wall is between both.
     is_walled: bool,
     /// How the round block is turned that is 100 cm below the bot, if one is there.
@@ -61,7 +74,7 @@ fn things(list: &'static str, places: &[([f32; 3], [f32; 3])]) -> NamedValue {
 }
 
 impl Duel {
-    /// Returns the content of a file that the scenario names.
+    /// Returns the content of a file that the scenario names, with all records of a new one.
     fn part(&self, name: &FileName) -> Option<Vec<u8>> {
         let (class, records): (&Class, Vec<NamedValue>) = match name.to_string().as_str() {
             "Me.char" => {
@@ -70,7 +83,10 @@ impl Duel {
                     ("Invincible?", Value::Bool(false)),
                     ("GravityScale", number(0.0)),
                 ];
-                (&CHARACTER, own)
+                (
+                    &CHARACTER,
+                    fill(&CHARACTER_RECORDS, changed(own, &self.player)),
+                )
             }
             "Foe.bot" => {
                 let own = vec![
@@ -84,7 +100,7 @@ impl Duel {
                     ("SpawnInAir?", Value::Bool(true)),
                     ("Health", number(100.0)),
                 ];
-                (&BOT, changed(own, &self.bot))
+                (&BOT, fill(&BOT_RECORDS, changed(own, &self.bot)))
             }
             "gun.weap" => {
                 let own = vec![
@@ -98,7 +114,7 @@ impl Duel {
                     ("GroundKnockback", number(0.0)),
                     ("AirKnockback", number(0.0)),
                 ];
-                (&WEAPON, changed(own, &self.weapon))
+                (&WEAPON, fill(&WEAPON_RECORDS, changed(own, &self.weapon)))
             }
             "Go.lmp" => {
                 let own = vec![
@@ -108,7 +124,10 @@ impl Duel {
                     ("LeftMinTime", number(9.0)),
                     ("LeftMaxTime", number(9.0)),
                 ];
-                (&MOVEMENT, own)
+                (
+                    &MOVEMENT,
+                    fill(&MOVEMENT_RECORDS, changed(own, &self.movement)),
+                )
             }
             "Room.map" => {
                 let wall: &[_] = if self.is_walled {
@@ -148,11 +167,17 @@ impl Duel {
                     ("PSpawnPoints", Value::Strs(vec!["p".into()])),
                     things("PSpawnPointsTransform", &[(PLAYER, one)]),
                 ];
-                (&MAP, records)
+                (&MAP, changed(records, &self.map))
             }
             _ => return None,
         };
-        Some(encode(class, records).expect("the records are small"))
+        Some(self.written(class, records))
+    }
+
+    /// Writes a file without the records that it lacks.
+    fn written(&self, class: &Class, mut records: Vec<NamedValue>) -> Vec<u8> {
+        records.retain(|(name, _)| !self.lacks.contains(name));
+        encode(class, records).expect("the records are small")
     }
 
     /// Plays it for some pictures, and returns what each of them tells, and the scene.
@@ -163,11 +188,12 @@ impl Duel {
             ("Bots", Value::Strs(vec!["Foe".into()])),
             ("BotsGroups", Value::Ints(vec![1])),
             ("BotNumber", Value::Int(1)),
+            ("SpawningSystem", text("NORMAL")),
             ("TimeLimit", number(60.0)),
             ("TimeScale", number(1.0)),
             ("BotsWeight", Value::Floats(vec![1.0])),
         ];
-        let file = encode(&SCENARIO, records).expect("the records are small");
+        let file = self.written(&SCENARIO, changed(records, &self.scenario));
         let frames = SIMULATION.play.frames();
         let mut turns = (1..=pictures).map(|picture| Turn {
             until: (picture * frames) as f64 * SIMULATION.play.beat,

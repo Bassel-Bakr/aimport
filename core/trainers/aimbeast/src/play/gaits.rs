@@ -77,7 +77,7 @@ pub(crate) fn gait(bot: &Bot, file: &Profile, way: Way<'_>) -> Gait {
         },
         shrinking: shrinking(file),
         build: body::read::build(file, &body.hitbox),
-        haste: file.number("TimeScale"),
+        haste: file.number("TimeScale").max(0.0),
         is_flat: file.flag("UseFlatBaseForFloorsChecks?"),
         takes: match way {
             Way::Recorded(profile) => Some(recordings::takes(profile)),
@@ -86,8 +86,7 @@ pub(crate) fn gait(bot: &Bot, file: &Profile, way: Way<'_>) -> Gait {
         profiles: profiles(file),
         is_still: !moves,
         leftover: Leftover {
-            draws_from_rest: file.number("GameVersion") + AIMBEAST.common_lifts.rounding
-                >= AIMBEAST.play_legs.draws_from_rest,
+            draws_from_rest: file.is_from(AIMBEAST.play_legs.draws_from_rest),
             cools: file.flag("EnableMovement/FlyDodgeCooldown"),
             cooldown: file.range(
                 "Movement/FlyDodgeCooldownMin",

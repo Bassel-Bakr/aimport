@@ -53,12 +53,12 @@ impl Dice {
         low + (high - low) * self.fine()
     }
 
-    /// Returns a value of a range. One with a single value uses up no number.
+    /// Returns a value of a range, whose first end can also be the larger one. One with a single value uses up no number.
     pub fn within(&mut self, Range { min, max }: Range) -> f64 {
-        if min < max {
-            self.span([min, max])
-        } else {
+        if min == max {
             max
+        } else {
+            self.span([min, max])
         }
     }
 

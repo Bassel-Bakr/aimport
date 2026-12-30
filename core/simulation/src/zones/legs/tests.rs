@@ -138,7 +138,7 @@ fn delays_go_on_into_the_next_life() {
         for _ in 0..dead {
             assert_eq!(last.count_down(beat), [false; DELAYS.len()]);
         }
-        last.pass([born + dead as f64 * beat, 0.0]);
+        last.pass(born + dead as f64 * beat);
         let mut next = walled();
         next.keep(&last);
         begin_delays(&mut next, 0.0);

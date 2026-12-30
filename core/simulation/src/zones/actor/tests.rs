@@ -2,14 +2,14 @@
 
 use super::*;
 use crate::samples::{customs, map, runner};
-use crate::stage::Stage;
+use crate::stage::{Living, Stage};
 use crate::zones::acts::{Axis, Deed};
 use crate::zones::bursts::Bursting;
 use crate::zones::gait::{Build, Gait, Leftover, Low, Markers, Profiles};
 use crate::zones::growth::End;
 use crate::zones::hops::Hops;
 use crate::zones::legs::Walking;
-use crate::zones::tries::Trying;
+use crate::zones::tries::{Tries, Trying};
 use crate::zones::wings::Flying;
 use constants::Numbers;
 use contracts::scenario::Sourced;
@@ -2006,5 +2006,132 @@ fn delayed_directions_have_the_frames_of_the_game() {
         let found: Vec<_> = turns.into_iter().flatten().collect();
         assert_eq!(found.len(), 1, "{delay} s at {rate}: {turns:?}");
         assert_eq!(found[0][0], found[0][1], "{delay} s at {rate}");
+    }
+}
+
+/// Lets a bot of Aimbeast that walks to its sides for good die by a hit, with two events at its death and one at each spawn that turn it around. It appears again after so many frames
+/// If the last one turns it away from the same side as the first one, this returns after how many frames since its death it does that, and after how many more ones it can turn away
+/// from there again.
+fn locked_after_death(pause: usize) -> Option<[usize; 2]> {
+    let mut bot = strafer();
+    bot.character.health = 100.0;
+    let kind = BotKind {
+        name: "Bot".to_owned(),
+        weight: 1.0,
+        places: Vec::new(),
+        profile: Some(Sourced::unsourced(bot)),
+    };
+    let map = map(&[]);
+    let obstacles = Obstacles::of(&map);
+    let bots = Bots {
+        count: 1,
+        kinds: vec![kind],
+        ..Bots::default()
+    };
+    let roles = [Role::new(&bots.kinds[0], &bots.kinds, &map, &obstacles)];
+    let beat = SIMULATION.play.beat;
+    let acts = [Cue::Death, Cue::Death, Cue::Spawn].map(|cue| act(cue, Deed::Turn(Axis::Aside))[0]);
+    let acts: Arc<[Act]> = Arc::new(acts);
+    let manners = |bot: &Bot, _: Option<&Pattern>| {
+        let mut manner = calm(Turning::pair(None, bot.character.movement.speed));
+        play(&mut manner);
+        (manner.legs, manner.acts) = (walk(&striding(100.0, 100.0)), Arc::clone(&acts));
+        manner
+    };
+    let rules = customs(&map, 1, pause as f64 * beat);
+    let mut stage = Stage::new(&bots, &roles, &manners, (1, beat), false).ruled_by(&rules);
+    stage.fill(0.0, &mut ());
+    let (mut death, mut turn) = (None, None);
+    for frame in 1.. {
+        let [now, until] = [frame - 1, frame].map(|frame| frame as f64 * beat);
+        stage.open(until);
+        let living = stage.slots[0].bot.as_ref();
+        let first = living.filter(|_| death.is_none() && now > 1.0);
+        let first = first.map(|living| (living.number, side(living)));
+        if let Some((number, from)) = first {
+            death = Some((frame, number, from));
+            stage.hit(0, number, 1000.0, now);
+        }
+        stage.step(now, None, &mut ());
+        stage.fill(until, &mut ());
+        let Some((died, number, from)) = death else {
+            continue;
+        };
+        let living = stage.slots[0].bot.as_ref();
+        let next = living.filter(|living| living.number != number);
+        let Some(living) = next.filter(|it| !it.actor.acts.delayed().1.contains(&true)) else {
+            continue;
+        };
+        if side(living) == from {
+            return None;
+        }
+        let turned = *turn.get_or_insert(frame);
+        let mut legs = living.actor.legs.clone().expect("it walks");
+        legs.take(from, None);
+        legs.switch(Axis::Aside, 0.0, &mut Dice(1));
+        if legs.halves()[0] != from {
+            return Some([turned - died, frame - turned]);
+        }
+    }
+    unreachable!("it appears again")
+}
+
+/// Returns to which side a bot walks.
+fn side(living: &Living<Turning>) -> Option<Half> {
+    living.actor.legs.as_ref()?.halves()[0]
+}
+
+/// The delay that a turn at the death of a bot has begun goes on in its next life, at its place in the same list. If it ends in the frame of the event for the next spawn, it comes first
+/// and opens nothing. So the bot cannot turn away from the same side again before the delay of its own turn is over (AB_M_BOT 47127, 0x142d60a50, 0x142d57a77).
+#[test]
+fn delays_keep_their_places_over_a_death() {
+    let beat = SIMULATION.play.beat;
+    let mut lock = logic::beats::Delay::default();
+    lock.begin(0.05);
+    let whole = (1..).find(|_| lock.pass(beat)).expect("it ends");
+    let ends = whole - 1;
+    let found: Vec<_> = (1..=whole + 2).filter_map(locked_after_death).collect();
+    assert!(found.iter().any(|[frame, _]| *frame == ends), "{found:?}");
+    for [frame, locked] in found {
+        let left = if frame < ends { ends - frame } else { whole };
+        assert_eq!(locked, left, "{frame} of {ends}");
+    }
+}
+
+/// A bot whose timer lets it stop or crouch again before the time of the last one is over begins that time anew, because these are `RetriggerableDelay`s (AB_M_BOT 73846 and 87412). So it
+/// stays like that, and once its timer is longer, it does not.
+#[test]
+fn short_timers_begin_their_rests_anew() {
+    let names = [("stops", "stop"), ("crouches", "crouch")];
+    for ((name, part), (timer, goes_on)) in names
+        .into_iter()
+        .flat_map(|name| [(0.2, false), (0.8, true)].map(|case| (name, case)))
+    {
+        let settings = [
+            ("timer", timer),
+            ("chance", 1.0),
+            ("time.min", 0.5),
+            ("time.max", 0.5),
+        ];
+        let settings = settings.map(|(end, value)| (format!("{part}.{end}"), value));
+        let settings: Vec<_> = settings
+            .iter()
+            .map(|(name, value)| (name.as_str(), *value))
+            .chain([(name, 1.0)])
+            .collect();
+        let change = |manner: &mut Manner<Turning>| {
+            manner.gait = Some(Arc::new(Gait {
+                tries: TRIES.tries(&settings),
+                ..gait()
+            }));
+        };
+        let rests = beast(resting(), &map(&[]), change, 3.0, |actor| {
+            let is_low = actor.tries.as_ref().is_some_and(Tries::is_low);
+            is_low || actor.acts.paced() == Some(0.0)
+        });
+        let first = rests.iter().position(|rests| *rests);
+        let first = first.expect("it rests");
+        let ends = rests[first..].iter().any(|rests| !rests);
+        assert_eq!(ends, goes_on, "{name} each {timer} s");
     }
 }

@@ -103,7 +103,7 @@ impl Trigger {
     /// Gives back some shots after a kill (`OnBotKilledPlayer` 96328).
     fn refill(&mut self, rifle: &Rifle) {
         if rifle.refill > 0.0 {
-            self.ammo = (self.ammo + rifle.refill).clamp(0.0, rifle.ammo);
+            self.ammo = (self.ammo + rifle.refill).min(rifle.ammo).max(0.0);
         }
     }
 }

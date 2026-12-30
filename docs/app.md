@@ -284,13 +284,33 @@ Bots can change their size, and hits count for the size that you see:
 - **Crouching.** The body gets lower and keeps its width. On the ground its feet stay where they are, and in the air it
   shrinks around its middle (C-022). It does so at once, because the time that it takes in KovaaKs is not known.
 
+**What a file says for a run (Aimbeast) [read].** The game takes its files as they are, and so does a run here (`Purpose::Play` in `core/trainers/aimbeast/src/file/files.rs`). One place decides each of these:
+
+- **A record that a file lacks** has the first value of the class of the file, because the game makes a new object of that class and then only fills in what the file has (`RamaSave_LoadStaticDataFromFile`). Most of these values are 0, off or empty, but not all: `Fly System` is
+  `V1`, and the jetpack has a force of 4000. They are in `constants/aimbeast/firsts/`, and all that is not in there is 0, off or empty. A file that is not there at all still counts as a new one from the editor.
+- **Numbers stay as they are**, also below 0 and with a larger minimum than maximum. So two weights below 0 of a walk or a flight share like two above it, a time of 0 or less begins no timer, a gravity below 0 lets a bot fall up, a distance below 0 leads a leap or a blink backwards, and a range
+  of 0 or less turns the look for a floor or a ceiling around (`Get Wall Detection Vectors New` 3116 and 3665). A player with a health below 0 dies of each hit that leaves him at 0 or less. An event can ask for less than no bots, and the next larger number then brings as many new ones into
+  the pool as the difference (`Update Bots Number` 858 to 980).
+- **Versions** are compared in 32 bits, without any margin.
+- **Names** that the game does not know do what the game does then. Nothing moves the target of a flight with a curve of an unknown name or `STEP` (8144 to 8204). A blink is even unless its name is one of the three that the game compares letter by letter (84043). A bot with an unknown
+  `MovementProfilesType` gets nothing but its body from its file (`Load Bot Config` 48 to 191), so it stands still without gravity and dies of its first hit. Protection of spawn points with an unknown shape closes nothing (`Get Spawns In Disable Range` 0 to 82).
+- **Some numbers are cut here because the game or its engine cuts them**: the frictions and the braking (0x1429f2e6f, 0x1429f22a3 to 0x1429f22bb), the steepest slope (0x142a0a530), the size of the body that moves (0x142b6a0f0) and the brake of a jetpack, which only
+  works above 0 (`Jetpack Braking` 0). A multiple of a size below 0 mirrors the shape, which is as large as with the same one above 0.
+
+**A conversion reads the files as before**, with the values of a new file for what is missing, no numbers below 0 and a small margin for versions. So do the runs on which a conversion depends (`Purpose::Trial`). So a conversion of a file that lacks something can speak of another bot than a run of it.
+
+**Limits [not followed].** The weights of the directions of a leap or a blink only count above 0. In the game (`GetDirectionFromMap`), only those of exactly 0 are left out, and those below it count for the sum and for the ranges. A size in a file below 0 counts as 0. The `TimeScale` of a bot below 0 counts as 0, and a scenario without a `TimeScale` is refused, because the limits of the game for that were not found. A bot with an unknown `BotType` is played as before, not like in the game.
+A bot with an unknown `MovementProfilesType` falls in the game from its second life on (`Respawn Bot At Location & Initiate` 2005), and keeps what another kind has set before it. Neither happens here. The class of a scenario has ten events of its own for a file without the list `Events`, which are not played.
+
 **The letters of `Fly System` (Aimbeast) [read].** The game compares this name in two ways. Small letters do not matter for `FLY UP/DOWN` (73905), for how a bot looks for a floor and a ceiling (48356, 52103, 53296, and
 `Get Wall Detection Vectors New` 2248), at the begin of a life (102184) and for the jetpack (104404, 104634, 104793). They do where a flight chooses its next direction (`UpdateNextMovementUD` 101098, `ForceNextFlyMovement` 74334), and in
 `Add Movement Dodge Cooldowns` (523) and `Update Movement Speed` (27). All files that docs/aimbeast-sgo-format.md counts have it in capitals:
 
 - **`v1`** flies the ways of its events, but a floor or a ceiling does not turn it around.
-- **`v2 (lmp)`** never flies. Only its first own direction begins the time line that moves it (50398 and 52072), and it never takes one. An event `FLY UP/DOWN` still gives it a direction: `ON DIRECTION CHANGED (U/D)` hears of that from the second
+- **`v2 (lmp)`** does not fly in a scenario whose bots all have it. Only its first own direction begins the time line that moves it (50398 and 52072), and it never takes one. The exception is a bot that was another one before, with the flight `V2 (LMP)`: a pause between
+  two directions that has begun after its death goes on into the next life (50863), and its end takes the direction and begins the time line (23650 to 24061, 51988 to 52072). An event `FLY UP/DOWN` still gives it a direction: `ON DIRECTION CHANGED (U/D)` hears of that from the second
   time in a life on (24117 to 24214), and it delays the other axes. With `ForceFullMovement?`, only the first one counts until a floor or a ceiling is close (102834, 24061), because its way never ends. `FlyNormalizeMovementSpeed` does nothing. A conversion says that the event moves nothing.
+- **Any other name**, such as `DISABLED`, `JETPACK` or one that nobody knows, does nothing for `FLY UP/DOWN` (73905 to 74005): the target gets no way, and `ON DIRECTION CHANGED (U/D)` hears of nothing.
 
 **Flights by own times (Aimbeast).** A bot with `Fly System` = `V2 (LMP)` flies up and down by its own times. The rules for that are in
 `constants/aimbeast/flight.json` (docs/logic.md), step by step as in the game **[run in the interpreter]**. `flights.tsv` has 21 flights of the
@@ -405,7 +425,8 @@ direction in all, and a test compares them. In short:
   bot its weapon, its health, its events and all timers of its own movement, in the order of `InitializeBot` (72674) for a new one: events, jetpack, place, ahead and back, sides, stop, crouch, jump, several jumps. A timer that comes several
   times in one frame does so in a row, before the next one (0x143079265).
 - **Delays of a bot.** Those that are over in the same frame all leave the list of the bot first, and then do what they have waited for in the order of their places there. The place that became free last is the next one to be filled
-  (0x142d60a50, `core/simulation/src/zones/agenda.rs`). All of them are in that list: the pause between two shots of a burst (341), a new magazine (4052), the events of a spawn, which come after a delay of 0 s (89248), the flight, `LifeTime`
+  (0x142d60a50, `core/simulation/src/zones/agenda.rs`). The next life of a bot goes on with the same list, so a delay that still waits keeps its place before all that this life begins **[read]**. The engine only throws the list away if nothing waits in it as the world
+  ends its delays, before the timers of the frame (0x142d57a77 to 0x142d57a86). Then the places are filled from the first one on again. All of them are in that list: the pause between two shots of a burst (341), a new magazine (4052), the events of a spawn, which come after a delay of 0 s (89248), the flight, `LifeTime`
   (62699), blinks and leaps, the lists of recorded movement, the walk, the time in which an event does not answer to a touch again (28830), the time after a hit (48044), and the one until the player is as fast as before (96705). So a bot whose
   `LifeTime` ends in the frame of a shot still shoots if that delay has the place before.
 - **Bursts over a death [read]** (`AB_M_BOT` 80 to 341, 29592 to 29668). A bot counts the shots of a burst over all its lives, and a new life only lets it pull the trigger again (`Reset Shooting` 103926), so it does not begin that count anew.

@@ -221,7 +221,8 @@ impl Burner {
             return Boost { jumps, ..still };
         };
         let kept = 1.0 - (jet.braking * frame).min(1.0);
-        let speed = if speed < 0.0 { speed * kept } else { speed };
+        let brakes = jet.braking > 0.0 && speed < 0.0;
+        let speed = if brakes { speed * kept } else { speed };
         if above < ceiling {
             self.turn_off(jet, now, dice);
             return Boost { speed, ..still };

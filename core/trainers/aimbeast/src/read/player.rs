@@ -5,7 +5,7 @@ use crate::body::read::character;
 use crate::common::engine::pull;
 use crate::crouch::player::read as read_keys;
 use crate::file::files::Profile;
-use crate::file::files::{Files, Losses, Purpose};
+use crate::file::files::{Files, Losses};
 use crate::file::presets::{CHARACTER_RECORDS, MOVEMENT_RECORDS};
 use crate::file::schema::{CHARACTER, RECORDING};
 use crate::movement::recordings;
@@ -41,7 +41,7 @@ pub(crate) fn read(name: &str, stances: Stances, files: &mut Files) -> Sourced<P
         weapon.value.spread.standing = weapon.value.spread.moving;
     }
     let mut character = character(name, &profile);
-    if files.purpose == Purpose::Play {
+    if files.purpose.runs() {
         read_keys(&mut character.movement, &profile);
         character.movement.gravity = profile.signed("GravityScale") * pull();
     }
@@ -66,7 +66,7 @@ fn possession(profile: &Profile, files: &mut Files) -> Option<Sourced<Possession
     let name = profile.text("PossessionMovProfile");
     let file = files.load(&RECORDING, &MOVEMENT_RECORDS, &name);
     let pattern = recordings::read(&file);
-    let plays = files.purpose == Purpose::Play && !file.is_plain();
+    let plays = files.purpose.runs() && !file.is_plain();
     let recording = pattern.value.recording;
     let Some(recording) = recording.or_else(|| {
         plays.then(|| Recording {

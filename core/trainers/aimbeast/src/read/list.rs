@@ -58,18 +58,26 @@ impl Source<'_> {
         counts.fold(0.0, f64::max)
     }
 
+    /// Returns how many bots a run begins with, or how many events let in. Without any, there is nothing to convert, but the game plays such a scenario all the same (`Spawn AI` 4929).
+    fn count(&self, names: &[String]) -> Result<f64, MissingKey> {
+        let count = self.settings.number("BotNumber");
+        if self.settings.is_exact() {
+            return Ok(count.unwrap_or_default().max(0.0));
+        }
+        if names.iter().all(String::is_empty) {
+            return Err(MissingKey("Bots"));
+        }
+        let count = count.map(|count| if count > 0.0 { count } else { self.let_in() });
+        count
+            .filter(|count| *count > 0.0)
+            .ok_or(MissingKey("BotNumber"))
+    }
+
     /// Reads what the scenario says about the bots, without the bots themselves.
     /// Aimbeast chooses one for every spawn.
     pub(crate) fn bots(&self) -> Result<Sourced<Bots>, MissingKey> {
         let names = self.bot_names();
-        if names.iter().all(String::is_empty) {
-            return Err(MissingKey("Bots"));
-        }
-        let count = self.settings.number("BotNumber");
-        let count = count.map(|count| if count > 0.0 { count } else { self.let_in() });
-        let count = count
-            .filter(|count| *count > 0.0)
-            .ok_or(MissingKey("BotNumber"))?;
+        let count = self.count(&names)?;
         let left = threshold(&self.settings).filter(|_| count > 1.0);
         let order = order(&self.settings);
         let bots = Bots {
@@ -150,7 +158,9 @@ impl Source<'_> {
             Some(Value::Floats(weights)) if weights.len() > 1 => weights,
             _ => &[],
         };
-        let shares = (purpose == Purpose::Play).then(|| Lots::new(weights).shares(weights.len()));
+        let shares = purpose
+            .runs()
+            .then(|| Lots::new(weights).shares(weights.len()));
         let weight = |index: usize| match &shares {
             Some(shares) => shares.get(index).copied(),
             None => weights.get(index).copied().map(f64::from),
@@ -174,7 +184,7 @@ impl Source<'_> {
             group: groups.get(index).copied().unwrap_or_default(),
         });
         let is_usable = |entry: &Entry| entry.weight > 0.0 && entry.weight.is_finite();
-        if purpose == Purpose::Play {
+        if purpose.runs() {
             return with_chance(entries.collect(), is_usable);
         }
         let mut entries: Vec<_> = entries.filter(|entry| !entry.name.is_empty()).collect();

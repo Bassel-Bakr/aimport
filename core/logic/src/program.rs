@@ -200,12 +200,10 @@ impl Memory {
         self.places[place] = value;
     }
 
-    /// Lets a time pass at once, so that every waiting rule runs that much sooner. Delays only lose that part of it which no frame has taken off them, so
-    /// that they keep the rounding of all frames before.
-    pub fn pass(&mut self, time: f64, uncounted: f64) {
+    /// Lets a time pass at once, so that every waiting rule runs that much sooner. What delays have left stays as it is, because only frames take something off that.
+    pub fn pass(&mut self, time: f64) {
         self.clock.iter_mut().for_each(|clock| clock.shift(time));
         self.waits.iter_mut().for_each(|wait| *wait -= time);
-        self.left.iter_mut().for_each(|left| left.lose(uncounted));
     }
 
     /// Lets a frame pass for the delays of some rules, and tells which of them are over. These wait no more, but do not run yet.

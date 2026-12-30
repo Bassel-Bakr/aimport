@@ -1644,7 +1644,7 @@ something, unless the row says more. The simulation moves the bots and the playe
 | `1429fd1b0` | +0x8f0 | IsValidLandingSpot | `142b39cd0` | 1.00 |
 | `142a0a680` | +0x8f8 | whether it looks for a floor at an edge | `142b475f0` | 0.91 |
 | `1429fc8a0` | +0x8b0 | a slide does not lead farther up | `142b393c0` | 0.97 |
-| `142b6a0e0` | - | SetCapsuleSize: the half height is at least the radius, and only what notices the body hears about it | - | - |
+| `142b6a0e0` | - | SetCapsuleSize: neither size is below 0, the half height is at least the radius, and only what notices the body hears about it | - | - |
 | `142ea4c10`, `142e8d6d0` | - | gives the shape of a body its size: the radius of a capsule is at least 0.1 cm but at most half of its height, and nothing is below 0.0001 cm | - | - |
 | `1429ef140` | - | first values | `142b2c560` | 0.86 |
 
@@ -1762,8 +1762,14 @@ something, unless the row says more. The simulation moves the bots and the playe
 | `AB_M_BOT` `FlyUp/Down` 73905, `Force Fly Up/Down V2` 102834, `Force Next Fly Movement V2` 102038, `UpdateNextMovementUD` 101098 | an event sends a target up or down, a surface ends that, and the bot chooses its next direction | `Glide::begin`, `Wings::send`, and `send`, `surface_is_close` and `choose` in `constants/aimbeast/flight.json` |
 | `AB_M_BOT` `ForceNextFlyMovement` 74334, `Fly_TL_Linear__UpdateFunc` 105766 | the ways of a target with `V1` over its lives | `Glide::look`, `Glide::after` |
 | `AB_M_BOT` `UpdateNextMovementLR` 62758, `UpdateNextMovementTimeLR` 2655, `InitLMP` 73548 | what is left of a walk for a bot without a movement of its own | `Legs::left`, `Actor::go_on_still` |
+| `141294620`, `141294680` | `FInterpTo_Constant` and `FInterpTo`: the first one goes away from its goal with a step below 0, and the second one is at its goal at once if its speed is not above 0 | `toward` of the rules (docs/logic.md), `FallBrake::slow` |
+| `142eb4d50` | makes the shape of a body for the engine: a size below 0 mirrors it. Read up to `142eb4de4` | `Actor::put_on` |
 | `142a180e0`, `14306d5e0` | whether a timer counts as active: also while its function runs | `Legs::end_time`, `Wings::end_time` |
 | `AB_M_BOT` `Jetpack Braking` 8043 | slows down a fall | `Burner::push` |
+| `AB_M_BOT` `GetDirectionFromMap` 6880, `CheckIfOnlyOneDirectionIs >0` 7169 | draws the direction of a leap or a blink by its weights | `draw_way` and `find_way` in `constants/aimbeast/bursts.json`, but only for weights from 0 up |
+| `AB_M_BOT` `Load Bot Config` 0 to 191 and 16799 to 18334 | takes nothing from a file whose kind of movement profiles it does not know, and draws the first profile by the weights | `is_unread` in `file/files.rs`, `Profiles::drawn` |
+| `AI_Spawner_Manager` `Update Bots Number` 0 to 1913 | another number of bots by an event: a larger one brings as many new bots into the pool as the difference, also from a number below 0 | `stage/events.rs`, `Stage::asked` |
+| `AI_Spawn` `Get Spawns In Disable Range` 0 to 82 | knows two shapes around a bot, and closes nothing for any other | `reach` in `play/gates.rs` |
 | `AB_M_BOT` `Unbind All Events Bindings` 7827 | a bot that goes away stops hearing most of its events | `Heard` in `zones/carried.rs` |
 | `AB_M_BOT` `Get Bot Horizontal & Vertical Velocity` 8056 | numbers for `DebugBot` | only shown |
 | `AB_M_BOT` `Update Debug` 8104 | shows or hides the help for `DebugBot` at the bot, at each spawn and when the player switches it | only shown |

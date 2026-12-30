@@ -30,3 +30,18 @@ fn single_values_use_no_dice() {
     assert!(speeds.iter().all(|speed| (3.0..=5.0).contains(speed)));
     assert!(speeds.windows(2).all(|pair| pair[0] != pair[1]));
 }
+
+/// A range whose first end is the larger one has all of its values too, as `random` of the rules does it (docs/logic.md).
+#[test]
+fn ranges_can_go_down() {
+    let values: Vec<_> = (0..1000)
+        .map(|seed| {
+            Dice(seed).within(Range {
+                min: 3.0,
+                max: -1.0,
+            })
+        })
+        .collect();
+    assert!(values.iter().all(|value| (-1.0..=3.0).contains(value)));
+    assert!(values.iter().any(|value| *value > 2.5) && values.iter().any(|value| *value < -0.5));
+}

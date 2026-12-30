@@ -3,6 +3,9 @@
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
+#[cfg(test)]
+mod tests;
+
 use super::takes::Takes;
 use super::tries::Tries;
 use contracts::scenario::profiles::Range;
@@ -198,10 +201,10 @@ impl Shrinking {
 }
 
 impl FallBrake {
-    /// Returns the speed up after a frame.
+    /// Returns the speed up after a frame. Only a fall brakes, also towards a limit below 0, which leads up (`Check & Limit Terminal Velocity` 82 to 392).
     pub fn slow(self, speed: f64, frame: f64) -> f64 {
         let above = speed + self.speed;
-        if above >= 0.0 {
+        if speed >= 0.0 || above >= 0.0 {
             speed
         } else if self.share <= 0.0 {
             -self.speed
@@ -481,24 +484,21 @@ impl Profiles {
     }
 
     /// Draws a pattern. The game looks its end up by its start, so one after a weight of 0 has the end of that and is hardly ever
-    /// found, and then the last one stays.
+    /// found, and then the last one stays. The same holds for each one that begins where another one before it does, because some weights are below 0.
     fn drawn(&self, last: usize, dice: &mut Dice) -> usize {
         if self.weights.len() < 2 {
             return 0;
         }
-        let drawn = dice.roll() * self.weights.iter().sum::<f64>();
-        let (mut found, mut start, mut first) = (last, 0.0, 0);
-        for (number, weight) in self.weights.iter().enumerate() {
-            let before = number.checked_sub(1).map(|before| self.weights[before]);
-            if before.is_some_and(|before| before != 0.0) {
-                first = number;
-            }
-            if start <= drawn && drawn <= start + self.weights[first] {
-                found = number;
-            }
-            start += weight;
-        }
-        found
+        let start = |number: usize| self.weights[..number].iter().sum::<f64>();
+        let drawn = dice.roll() * start(self.weights.len());
+        let first = |begin: f64| (0..self.weights.len()).find(|other| start(*other) == begin);
+        let is_found = |number: &usize| {
+            let begin = start(*number);
+            let end = first(begin).map_or(begin, |first| start(first + 1));
+            begin <= drawn && drawn <= end
+        };
+        let found = (0..self.weights.len()).rfind(is_found);
+        found.unwrap_or(last)
     }
 }
 

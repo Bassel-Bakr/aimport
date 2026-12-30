@@ -55,7 +55,7 @@ pub(crate) fn solids(
     let mut left_out = BTreeMap::new();
     for (objects, surface) in LISTS {
         for (kind, place) in places::blocks(profile, objects) {
-            let is_shown = purpose == Purpose::Play && is_known(&kind);
+            let is_shown = purpose.runs() && is_known(&kind);
             let surface = if is_shown {
                 Surface::Scenery
             } else {

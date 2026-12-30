@@ -5,7 +5,7 @@
 //! Each row becomes a file with its settings. Tests compare what AimPort reads from that, or what it
 //! writes, with what the game does.
 
-use crate::file::files::{Files, Profile};
+use crate::file::files::{Files, Profile, Purpose};
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, encode, number, scenario_text, text};
 use crate::file::presets::Preset;
@@ -70,13 +70,22 @@ pub(crate) fn file(class: &Class, records: Vec<NamedValue>) -> Part {
 
 /// Gives a function the files of a scenario.
 pub(crate) fn with_files<T>(files: &[Part], read: impl FnOnce(&mut Files) -> T) -> T {
+    with_files_for(Purpose::Conversion, files, read)
+}
+
+/// Gives a function the files of a scenario that is read for some purpose.
+pub(crate) fn with_files_for<T>(
+    purpose: Purpose,
+    files: &[Part],
+    read: impl FnOnce(&mut Files) -> T,
+) -> T {
     let find = |name: &FileName| {
         let mut files = files.iter();
         let found =
             files.find(|file| format!("{}.{}", file.name, file.extension) == name.to_string());
         found.map(|file| file.content.clone())
     };
-    read(&mut Files::new(&find, &mut Report::default()))
+    read(&mut Files::new(&find, &mut Report::default()).with(purpose))
 }
 
 /// Reads a bot with these records whose movement profiles all have some others.

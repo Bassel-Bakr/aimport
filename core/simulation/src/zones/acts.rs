@@ -585,7 +585,9 @@ impl Acts {
     pub fn always_ends(&self) -> bool {
         self.mourners().any(|due| match due.act.deed {
             Deed::Ask(Ask::End, _) => due.act.chance >= 1.0,
-            Deed::Ask(Ask::Penalty, power) => due.act.chance >= 1.0 && power.min >= 0.0,
+            Deed::Ask(Ask::Penalty, power) => {
+                due.act.chance >= 1.0 && power.min.min(power.max) >= 0.0
+            }
             _ => false,
         })
     }

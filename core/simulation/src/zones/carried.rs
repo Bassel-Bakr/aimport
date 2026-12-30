@@ -3,6 +3,7 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use super::acts::{Heard, MOST};
+use super::agenda::Queue;
 use super::bursts::Bursts;
 use super::hops::{Hopper, Hops};
 use super::legs::Legs;
@@ -82,6 +83,8 @@ pub struct Carried {
     pub bursts: Option<Bursts>,
     /// Its place in a recorded movement, if a delay of that still waits.
     pub take: Option<Take>,
+    /// The list of its delays, in which those that still wait keep their places.
+    pub(crate) queue: Queue,
     /// What its events have answered to in its lives, and answer to in the next one too.
     pub heard: Heard,
     /// How many lives it has had.
@@ -121,13 +124,13 @@ impl Carried {
             squat.rest();
         }
         if let Some(legs) = &mut self.legs {
-            legs.pass([over, time]);
+            legs.pass(over);
         }
         if let Some(wings) = &mut self.wings {
-            wings.pass([over, time]);
+            wings.pass(over);
         }
         if let Some(tries) = &mut self.tries {
-            tries.appear([over, time], dice);
+            tries.appear(over, dice);
         }
         self.hops = self.hops.map(|(hops, hopper)| (hops, hopper.since(over)));
         self.resumes = self.resumes.map(|it| it - over);

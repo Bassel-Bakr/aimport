@@ -180,7 +180,7 @@ impl Trainer for Aimbeast {
         let file = parse(file, &SCENARIO)?;
         let (mut scenario, report) = read::read(&file, name, find_file, Purpose::Conversion)?;
         if trails::are_needed(&scenario) {
-            let (played, _) = read::read(&file, name, find_file, Purpose::Play)?;
+            let (played, _) = read::read(&file, name, find_file, Purpose::Trial)?;
             trails::settle(&mut scenario, &played, find_file);
         }
         Ok((scenario, report))
@@ -196,14 +196,18 @@ impl Trainer for Aimbeast {
     ) -> Playing<'a> {
         Box::pin(async move {
             let file = parse(file, &SCENARIO)?;
-            let (scenario, _) = read::read(&file, name, find_file, Purpose::Play)?;
-            let customs = read::settled(&file, |settings| {
+            let purpose = match &show {
+                Show::Watch(wish) if wish.is_plain => Purpose::Trial,
+                _ => Purpose::Play,
+            };
+            let (scenario, _) = read::read(&file, name, find_file, purpose)?;
+            let customs = read::settled(&file, purpose, |settings| {
                 (
                     play::customs::customs(&file, settings),
                     play::gates::rule(settings),
                 )
             });
-            Ok(play::play(&scenario, customs, find_file, show).await)
+            Ok(play::play(&scenario, customs, (find_file, purpose), show).await)
         })
     }
 

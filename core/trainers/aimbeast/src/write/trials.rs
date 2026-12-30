@@ -155,7 +155,7 @@ impl Trials {
         let written = files(&self.scenario, (self.effort, true), "", &mut unused).ok()?;
         let settings = parse(&written.new.content, &SCENARIO).ok()?;
         let parts = written.new.parts;
-        let read = read::read(&settings, "", &|it| found(parts.iter(), it), Purpose::Play);
+        let read = read::read(&settings, "", &|it| found(parts.iter(), it), Purpose::Trial);
         let map = read.ok()?.0.geometry?.value;
         let is_player =
             |part: &Part| [CHARACTER.extension, WEAPON.extension].contains(&part.extension);
@@ -203,7 +203,7 @@ impl Trials {
             }
             found(files.iter().chain(&stage.player), wanted)
         };
-        let (scenario, _) = read::read(&stage.settings, "", &find, Purpose::Play).ok()?;
+        let (scenario, _) = read::read(&stage.settings, "", &find, Purpose::Trial).ok()?;
         let mut kinds = scenario.bots.value.kinds.iter();
         let kind = kinds.find(|kind| {
             let bot = kind.profile.as_ref();
@@ -234,7 +234,11 @@ impl Trials {
             }
             found(files.iter(), wanted)
         };
-        let owns = owns_of([bot], None, &mut Files::new(&find, &mut unused));
+        let owns = owns_of(
+            [bot],
+            None,
+            &mut Files::new(&find, &mut unused).with(Purpose::Trial),
+        );
         let stage = self.stage()?;
         let place = candidate.place.get_or_init(|| {
             let kinds = &scenario.bots.value.kinds;

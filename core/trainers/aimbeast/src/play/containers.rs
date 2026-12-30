@@ -1,5 +1,8 @@
 //! Reads how the containers of a map change while a scenario is played (`LoadContainerSettings` of `Container`).
 
+#[cfg(test)]
+mod tests;
+
 use super::curve;
 use crate::common::blocks::CUBE;
 use crate::common::listed::Thing;
@@ -31,7 +34,7 @@ pub(super) fn containers(map: &Profile, spares_player: bool) -> Vec<Container> {
         shape: solids(container, &STILL),
         touch: touch(container.whole(NUMBER), spares_player),
         cue: cue(container),
-        change: change(container),
+        change: change(container, map.is_exact()),
     });
     all.collect()
 }
@@ -92,7 +95,7 @@ fn cue(container: &Thing) -> Option<Cue> {
 }
 
 /// Reads how it changes (`PlayEvent` 3507).
-fn change(container: &Thing) -> Option<Change> {
+fn change(container: &Thing, is_exact: bool) -> Option<Change> {
     let stays = !container.is_on("DisableCollisionsOnHide?_60_B4E5AF8F4E0D001F09908E9B2DE96847");
     match name(
         container,
@@ -101,7 +104,7 @@ fn change(container: &Thing) -> Option<Change> {
     .as_str()
     {
         "CHANGE TRANSFORM (CYCLE)" => Some(Change::Cycle(Cycle {
-            places: places(container),
+            places: places(container, is_exact),
             is_random: container
                 .is_on("RandomizeTransformsCycle?_54_2649443E48ADA992D797559904614F13"),
             repeats: name(
@@ -125,14 +128,19 @@ fn change(container: &Thing) -> Option<Change> {
     }
 }
 
-/// Reads the places to which it moves, each with its turn and its size.
-fn places(container: &Thing) -> Vec<Placement> {
-    let list = |name| container.triples(name).into_iter();
-    let turns = list("Rotations_86_526E963E4B905EA05E347DAA37A46ECC");
-    let sizes = list("Scales_83_8E8FD2844124E81E70BCD5B61D6E3105");
-    let places = list("Locations_84_DD51EB474C3F82414D3F6780FB8B71C3")
-        .zip(turns)
-        .zip(sizes);
+/// Reads the places to which it moves, each with its turn and its size. The list of the places counts, and what the others lack for it is 0 (`Container` 4225 to 4595 and 5039 to 5466).
+fn places(container: &Thing, is_exact: bool) -> Vec<Placement> {
+    let list = |name| container.triples(name);
+    let places = list("Locations_84_DD51EB474C3F82414D3F6780FB8B71C3");
+    let count = if is_exact { places.len() } else { 0 };
+    let filled = |name| {
+        let mut list = list(name);
+        list.resize(list.len().max(count), [0.0; 3]);
+        list
+    };
+    let turns = filled("Rotations_86_526E963E4B905EA05E347DAA37A46ECC");
+    let sizes = filled("Scales_83_8E8FD2844124E81E70BCD5B61D6E3105");
+    let places = places.into_iter().zip(turns).zip(sizes);
     let places = places.map(|((place, [pitch, yaw, roll]), size)| Placement {
         position: Point::from(place),
         rotation: Rotation::from_degrees(roll, pitch, yaw),

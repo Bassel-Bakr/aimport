@@ -5,7 +5,8 @@ use crate::editing::edit;
 use crate::editing::tests::things;
 use crate::file::files::parse;
 use crate::file::format::Value;
-use crate::file::parts::{NamedValue, encode, number, text};
+use crate::file::parts::{NamedValue, encode, fill, number, text};
+use crate::file::presets::{BOT_RECORDS, CHARACTER_RECORDS};
 use crate::file::schema::{BOT, CHARACTER, Class, MAP, SCENARIO};
 use contracts::draft::{Change, Draft, Order};
 use contracts::scene::{Show, Wish};
@@ -24,22 +25,28 @@ const SQUARE: [[f64; 3]; 4] = [
 /// Count of numbers for each moment of a bot.
 const PARTS: usize = 6;
 
-/// Returns the content of a file that the scenario names.
+/// Returns the content of a file that the scenario names, with all records of a new one.
 fn part(name: &FileName) -> Option<Vec<u8>> {
     let (class, records): (&Class, Vec<NamedValue>) = match name.to_string().as_str() {
-        "Me.char" => (&CHARACTER, vec![("MovSpeed", number(500.0))]),
+        "Me.char" => (
+            &CHARACTER,
+            fill(&CHARACTER_RECORDS, vec![("MovSpeed", number(500.0))]),
+        ),
         "One.bot" | "Two.bot" => (
             &BOT,
-            vec![
-                ("Health", number(100.0)),
-                ("GravityScale", number(1.0)),
-                ("LifeTime?", Value::Bool(true)),
-                ("LifeTime", number(0.5)),
-                ("EventTriggered_1", text("FLY UP/DOWN")),
-                ("EventChance_1", number(1.0)),
-                ("EventTriggered_2", text("TIME BONUS")),
-                ("EventChance_2", number(1.0)),
-            ],
+            fill(
+                &BOT_RECORDS,
+                vec![
+                    ("Health", number(100.0)),
+                    ("GravityScale", number(1.0)),
+                    ("LifeTime?", Value::Bool(true)),
+                    ("LifeTime", number(0.5)),
+                    ("EventTriggered_1", text("FLY UP/DOWN")),
+                    ("EventChance_1", number(1.0)),
+                    ("EventTriggered_2", text("TIME BONUS")),
+                    ("EventChance_2", number(1.0)),
+                ],
+            ),
         ),
         "Room.map" => (
             &MAP,
@@ -69,6 +76,7 @@ fn change(
         ("Map", text("Room")),
         ("Bots", Value::Strs(bots.collect())),
         ("BotNumber", Value::Int(1)),
+        ("SpawningSystem", text("NORMAL")),
         ("TimeLimit", number(60.0)),
         ("TimeScale", number(1.0)),
     ];

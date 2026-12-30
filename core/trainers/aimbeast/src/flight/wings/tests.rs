@@ -1,11 +1,12 @@
 //! Compares flights by the own times of a bot with recordings of the game.
 
 use super::*;
+use crate::file::files::Purpose;
 use crate::file::format::Value;
-use crate::file::parts::{number, text};
+use crate::file::parts::{NamedValue, number, text};
 use crate::file::presets::BOT_RECORDS;
 use crate::file::schema::BOT;
-use crate::recorded::{NAME, Records, both, file, with_files};
+use crate::recorded::{NAME, Records, both, file, with_files, with_files_for};
 use contracts::scenario::profiles::Head;
 use geometry::solid::{Shape as Form, Solid, Surface};
 use geometry::space::{Point, Rotation};
@@ -359,4 +360,72 @@ fn flights_in_small_letters_move_nothing() {
         ["V2 (LMP)", "v2 (lmp)"].map(flown),
         [(true, vec![true; 2]), (false, vec![false, true])]
     );
+}
+
+/// A bot whose flight is written in small letters keeps its own speed also with `FlyNormalizeMovementSpeed`, because the game compares the name in these letters there (AB_M_BOT `Update Movement
+/// Speed` 27). With the name of the game, a speed below 0 loses its sign.
+#[test]
+fn flights_in_small_letters_take_no_part_of_the_speed() {
+    let level = |system: &'static str| {
+        let records = vec![
+            ("Fly System", text(system)),
+            ("FlyNormalizeMovementSpeed", Value::Bool(true)),
+        ];
+        let wings = with_files(&[file(&BOT, records)], |files| {
+            wings(&files.load(&BOT, &BOT_RECORDS, NAME), &BALL)
+        });
+        wings.level(-450.0)
+    };
+    assert_eq!(["V2 (LMP)", "v2 (lmp)"].map(level), [450.0, -450.0]);
+}
+
+/// Returns a ball that flies by its own times, as a run reads its file.
+fn flying(records: Vec<NamedValue>) -> Wings {
+    let own = vec![
+        ("MovementProfilesType", text("LEGACY")),
+        ("Fly System", text("V2 (LMP)")),
+        ("GameVersion", number(2.0)),
+        ("EnableBotMovement?", Value::Bool(true)),
+        ("FlyForcedUD?", Value::Bool(false)),
+        ("FlyUpMinTime", number(0.5)),
+        ("FlyUpMaxTime", number(0.5)),
+        ("FlyDownMinTime", number(0.5)),
+        ("FlyDownMaxTime", number(0.5)),
+    ];
+    let bot = [file(&BOT, [own, records].concat())];
+    with_files_for(Purpose::Play, &bot, |files| {
+        wings(&files.load(&BOT, &BOT_RECORDS, NAME), &BALL)
+    })
+}
+
+/// The chance of a direction is its weight divided by the sum of both, so two below 0 are as good as two above it (AB_M_BOT 101425 to 101630).
+#[test]
+fn flights_take_weights_below_zero() {
+    let fly = |[up, down]: [f64; 2]| {
+        let weights = vec![("FlyUpWeight", number(up)), ("FlyDownWeight", number(down))];
+        heights(flying(weights), &room([-10_000.0, 10_000.0]), 3, 40)
+    };
+    assert_eq!(fly([-1.0, -3.0]), fly([1.0, 3.0]));
+    assert_ne!(fly([-1.0, -3.0]), fly([0.0, 0.0]));
+}
+
+/// With a range below 0, a bot looks for its ceiling below the highest point of its body, so the floor is one. As soon as it flies, it is below that (`Get Wall Detection Vectors New` 3003 to 3263,
+/// AB_M_BOT 52204 to 52989 and `Resolve Next Fly Location`).
+#[test]
+fn flights_look_the_other_way_with_a_range_below_zero() {
+    let first = |range: f64| {
+        let mut wings = flying(vec![
+            ("Up Wall Detection Range", number(range)),
+            ("FlyDownWeight", number(0.0)),
+        ]);
+        let (room, mut dice) = (room([-100.0, 10_000.0]), Dice(3));
+        wings.begin(0.0, &mut dice);
+        let mut heights = (1..).map(|number| {
+            let now = f64::from(number) * SIMULATION.play.beat;
+            wings.step(&room, Point::default(), now, &mut dice)
+        });
+        heights.find(|height| *height != 0.0)
+    };
+    assert!(first(200.0).is_some_and(|height| height > 0.0));
+    assert_eq!(first(-200.0), Some(-100.0 - BALL.radius - 2.0));
 }

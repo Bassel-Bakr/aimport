@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use crate::body::read::{decay_caveat, hitbox, physics, regeneration};
 
 use crate::dash;
-use crate::file::files::{Files, Losses, Profile, Purpose};
+use crate::file::files::{Files, Losses, Profile};
 use crate::file::presets::BOT_RECORDS;
 use crate::file::schema::BOT;
 use crate::flight::level;
@@ -174,7 +174,7 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
     let profile = files.load(&BOT, &BOT_RECORDS, name);
     let mut caveats = profile.losses(LOSSES);
     caveats.extend(decay_caveat(&profile));
-    let walks = files.purpose == Purpose::Play && stands_below(&profile);
+    let walks = files.purpose.runs() && stands_below(&profile);
     let floats = stays_up(&profile) && !walks;
     let mut movement = physics(&profile, &rules.player, rules.gravity, floats);
     let hitbox = hitbox(&profile, &mut caveats);
@@ -183,10 +183,10 @@ fn read(name: &str, rules: &Rules, files: &mut Files) -> ReadBot {
     if !moves.patterns.is_empty() {
         caveats.extend(profile.losses(MOVING_LOSSES));
     }
-    if files.purpose != Purpose::Play {
+    if !files.purpose.runs() {
         caveats.extend(level::share(&profile, &moves.patterns, &mut movement));
     }
-    if files.purpose == Purpose::Play {
+    if files.purpose.runs() {
         movement = played(&profile, rules);
     }
     let factors = SCORE_MULTIPLIERS.map(|key| profile.number(key));

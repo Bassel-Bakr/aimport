@@ -168,6 +168,8 @@ pub struct Settings<'a> {
     unusable: Vec<(&'a str, &'a str)>,
     /// Every known setting. It is empty for a block that is not reported.
     groups: &'static [Group],
+    /// What settings have that are missing, if that is not their default.
+    firsts: Option<&'static [(&'static str, &'static str)]>,
 }
 
 impl<'a> Settings<'a> {
@@ -181,6 +183,15 @@ impl<'a> Settings<'a> {
             pairs,
             unusable,
             groups,
+            firsts: None,
+        }
+    }
+
+    /// Lets the settings that are missing have some first values, and all others of them none, instead of their defaults. A setting with a bad number still has its default.
+    pub fn with_firsts(self, firsts: &'static [(&'static str, &'static str)]) -> Self {
+        Self {
+            firsts: Some(firsts),
+            ..self
         }
     }
 
@@ -200,9 +211,27 @@ impl<'a> Settings<'a> {
             .map(|(_, default)| *default)
     }
 
+    /// Tells whether missing settings have such first values, because everything counts exactly as in the game.
+    pub fn is_exact(&self) -> bool {
+        self.firsts.is_some()
+    }
+
+    /// Returns what a setting has that is missing.
+    fn missing(&self, key: &str) -> Option<&'static str> {
+        let is_it = |other: &str| other.eq_ignore_ascii_case(key);
+        let is_unusable = self.unusable.iter().any(|(other, _)| is_it(other));
+        match self.firsts.filter(|_| !is_unusable) {
+            Some(firsts) => firsts
+                .iter()
+                .find(|(other, _)| is_it(other))
+                .map(|(_, first)| *first),
+            None => self.default_of(key),
+        }
+    }
+
     /// Returns the value of a key or its default.
     pub fn text(&self, key: &str) -> &'a str {
-        self.get(key).or(self.default_of(key)).unwrap_or_default()
+        self.get(key).or(self.missing(key)).unwrap_or_default()
     }
 
     /// Returns a number as it is written, if it is one.

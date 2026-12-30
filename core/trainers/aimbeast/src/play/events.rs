@@ -22,11 +22,14 @@ pub(crate) fn events(scenario: &SaveObject, settings: &Settings) -> Events {
         _ => Vec::new(),
     };
     let has_rounds = settings.flag("CycleBotProfiles?");
+    let least = if settings.is_exact() { i64::MIN } else { 0 };
     let all = active(scenario, settings).iter();
     Events {
         all: all
             .zip(1..)
-            .filter_map(|(event, number)| read((event, number), [&bots, &arms], has_rounds))
+            .filter_map(|(event, number)| {
+                read((event, number), [&bots, &arms], (has_rounds, least))
+            })
             .collect(),
         is_ruling: settings.flag("Cycle Bot Profiles Only with Events?"),
         begins_in_order: settings.flag("SpawnInOrderBots?"),
@@ -84,7 +87,11 @@ pub(crate) fn value<'a>(scenario: &'a SaveObject, name: &str) -> Option<&'a Valu
 /// Reads the event with a number, unless nothing starts it. The game knows the texts of a begin and of a timer in any case, but the others
 /// only as they are written here. Only the first ten events have a timer, whose time is any between both numbers, whichever is larger
 /// (`Event_Timer_1` 8110 to `Event_Timer_10` 9343, `Get Event Timer Duration`).
-fn read((event, place): (&[Tag], usize), names: [&[String]; 2], has_rounds: bool) -> Option<Event> {
+fn read(
+    (event, place): (&[Tag], usize),
+    names: [&[String]; 2],
+    rules: (bool, i64),
+) -> Option<Event> {
     let number = |name: &str| number_field(event, name);
     let trigger = text_field(event, "EventTrigger");
     let cue = match trigger.as_str() {
@@ -106,13 +113,17 @@ fn read((event, place): (&[Tag], usize), names: [&[String]; 2], has_rounds: bool
         cue,
         chance: number("EventChance"),
         feats: effects(event)
-            .filter_map(|tags| feat(tags, names, has_rounds))
+            .filter_map(|tags| feat(tags, names, rules))
             .collect(),
     })
 }
 
-/// Reads what an event does, whose name the game knows in any case.
-fn feat(tags: &[Tag], [bots, arms]: [&[String]; 2], has_rounds: bool) -> Option<Feat> {
+/// Reads what an event does, whose name the game knows in any case. The bots may come in rounds, and an event asks for so many of them at least.
+fn feat(
+    tags: &[Tag],
+    [bots, arms]: [&[String]; 2],
+    (has_rounds, least): (bool, i64),
+) -> Option<Feat> {
     let number = |name: &str| number_field(tags, name);
     let text = |name: &str| text_field(tags, name).to_ascii_uppercase();
     match text("EventTriggered").as_str() {
@@ -133,7 +144,7 @@ fn feat(tags: &[Tag], [bots, arms]: [&[String]; 2], has_rounds: bool) -> Option<
             let place = others.position(|other| other.eq_ignore_ascii_case(&name));
             place.map(|place| Feat::Arm(place + 1))
         }
-        "UPDATE BOT AMOUNT" => Some(Feat::Count(number("NewBotAmount") as i64)),
+        "UPDATE BOT AMOUNT" => Some(Feat::Count((number("NewBotAmount") as i64).max(least))),
         "POINTS BONUS" => Some(Feat::Points(number("PointsBonusAmount").round())),
         "POINTS PENALTY" => Some(Feat::Fine(number("PointsPenaltyAmount").round())),
         _ => None,

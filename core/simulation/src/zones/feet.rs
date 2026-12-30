@@ -98,7 +98,7 @@ impl Feet {
     /// Takes another size around its middle. It is never lower than it is wide, and nothing moves it out of what it is in then but its next
     /// movement (`SetCapsuleSize`, 0x142b6a0e0).
     pub(super) fn fit(&mut self, [radius, half]: [f64; 2]) {
-        self.size = [radius, half.max(radius)];
+        self.size = [radius.max(0.0), half.max(0.0).max(radius)];
     }
 
     /// Returns its capsule around a point.

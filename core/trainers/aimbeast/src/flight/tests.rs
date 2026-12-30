@@ -1,9 +1,12 @@
 //! Compares how bots fly with a recording of the game.
 
+use crate::common::events::read::events;
 use crate::file::format::Value;
 use crate::file::parts::{number, text};
+use crate::file::presets::BOT_RECORDS;
 use crate::file::schema::BOT;
-use crate::recorded::{Records, STEP, moving, read_bot};
+use crate::flight::lost::reason;
+use crate::recorded::{NAME, Records, STEP, file, moving, read_bot, with_files};
 use contracts::scenario::profiles::Flight;
 use support::recorded::{Table, compare_within};
 
@@ -106,4 +109,25 @@ fn flights_have_the_letters_of_the_game() {
     };
     let systems = ["V1", "v1", "V2 (LMP)", "v2 (lmp)"];
     assert_eq!(systems.map(flies), [true, true, true, false]);
+}
+
+/// The report says of a bot with "v2 (lmp)" why its events do not let it fly, and not of others.
+#[test]
+fn reports_name_the_letters_of_a_flight() {
+    let why = |system: &'static str| {
+        let records = vec![
+            ("Fly System", text(system)),
+            ("EnableEvents?", Value::Bool(true)),
+            ("EventsCount", number(1.0)),
+            ("EventTrigger_1", text("TIMER")),
+            ("EventTriggered_1", text("FLY UP/DOWN")),
+        ];
+        with_files(&[file(&BOT, records)], |files| {
+            let bot = files.load(&BOT, &BOT_RECORDS, NAME);
+            reason(&events(&bot)[0], &bot)
+        })
+    };
+    let words = "not written in capitals";
+    let found = ["V1", "V2 (LMP)", "v2 (lmp)"].map(|system| why(system).contains(words));
+    assert_eq!(found, [false, false, true]);
 }

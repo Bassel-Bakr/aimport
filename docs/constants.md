@@ -30,6 +30,7 @@ The folders `kovaaks` and `aimbeast` have the tables of each game:
 | `aimbeast/cuts.json` | which corners each triangle of a side has in the five blocks of Aimbeast that are plain boxes, 180 in all, in the order of the game's mesh. The library of shapes rounds in 32 bits, and at the seam of two blocks the corner at which a triangle begins decides that. They were read from the game's meshes, with the OK of the user on 28 December 2026 for exactly these numbers |
 | `aimbeast/grounds.json` | the heights of the uneven blocks and how their cells are cut, which are empty on purpose (docs/app.md) |
 | `kovaaks/settings/…`, `aimbeast/scenario.json` | the settings that a file can have, with their usual values |
+| `aimbeast/firsts/…` | the first values of the classes of the files of Aimbeast, which a run takes for a record that a file lacks. They come from the defaults of the classes, and what is not in there is 0, off or empty (docs/app.md, "What a file says for a run") |
 | `kovaaks/templates/…`, `aimbeast/presets/…` | what new files say if the scenario does not decide it |
 | `aimbeast/distances.json`, `aimbeast/solved.json` | where the searches for the settings of a bot begin |
 

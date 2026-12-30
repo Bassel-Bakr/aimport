@@ -46,10 +46,12 @@ impl Event {
                 &key("IntervalMax"),
             ),
             chance: bot.number(&key("Chance")).min(1.0),
-            power: if is_random {
-                Range::new(power, bot.signed(&key("PowerMax")))
-            } else {
+            power: if !is_random {
                 Range::new(power, power)
+            } else if bot.is_exact() {
+                bot.signed_range(&key("PowerMin"), &key("PowerMax"))
+            } else {
+                Range::new(power, bot.signed(&key("PowerMax")))
             },
         }
     }

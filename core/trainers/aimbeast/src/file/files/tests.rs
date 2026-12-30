@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::file::parts::{encode, number, text};
-use crate::file::presets::WEAPON_RECORDS;
+use crate::file::presets::{BOT_RECORDS, WEAPON_RECORDS};
 use crate::file::schema::WEAPON;
 
 /// Looks for a weapon among a good and a damaged one.
@@ -52,4 +52,60 @@ fn unusable_files_are_plain() {
         assert_eq!(sourced.sources, [format!("{name}.weap")]);
         assert_eq!(sourced.caveats, [reason, "c"]);
     }
+}
+
+/// Reads a file of a bot for some purpose.
+fn bot(purpose: Purpose, records: &[(&'static str, Value)]) -> Profile {
+    let find_file = |_: &FileName| encode(&BOT, records.to_vec()).ok();
+    let mut report = Report::default();
+    let mut files = Files::new(&find_file, &mut report).with(purpose);
+    files.load(&BOT, &BOT_RECORDS, "Bot")
+}
+
+/// Only a run takes the first values of the class for records that a file lacks, and numbers below 0. A conversion, and all runs on which one depends, take those of a new file and cut the numbers, so that no
+/// conversion changes. A file that is not there is a new one for all of them.
+#[test]
+fn only_runs_are_exact() {
+    let records = [
+        ("MovementProfilesType", text("LEGACY")),
+        ("JumpVelocity", number(-300.0)),
+        ("JetpackForceMin", number(2000.0)),
+        ("JetpackForceMax", number(-1000.0)),
+    ];
+    let read = |purpose| {
+        let bot = bot(purpose, &records);
+        let force = bot.range("JetpackForceMin", "JetpackForceMax");
+        (
+            bot.text("Fly System"),
+            bot.number("SwapProfileTimeMax"),
+            bot.number("JumpVelocity"),
+            [force.min, force.max],
+        )
+    };
+    let plain = ("DISABLED".to_owned(), 15.0, 0.0, [0.0, 2000.0]);
+    assert_eq!(read(Purpose::Conversion), plain);
+    assert_eq!(read(Purpose::Trial), plain);
+    let exact = ("V1".to_owned(), 0.0, -300.0, [2000.0, -1000.0]);
+    assert_eq!(read(Purpose::Play), exact);
+    let mut report = Report::default();
+    let mut files = Files::new(&|_| None, &mut report).with(Purpose::Play);
+    let lost = files.load(&BOT, &BOT_RECORDS, "Bot");
+    assert_eq!(lost.text("Fly System"), "DISABLED");
+}
+
+/// The game compares versions with numbers of 32 bits, so the number just below one is an older version in a run. A conversion takes it for the same.
+#[test]
+fn runs_compare_versions_exactly() {
+    let version = 1.5_f32;
+    let is_from = |purpose, own: f32| {
+        let records = [
+            ("MovementProfilesType", text("LEGACY")),
+            ("GameVersion", Value::Float(own)),
+        ];
+        bot(purpose, &records).is_from(f64::from(version))
+    };
+    let below = version.next_down();
+    let found = [Purpose::Conversion, Purpose::Trial, Purpose::Play]
+        .map(|purpose| [below, version].map(|own| is_from(purpose, own)));
+    assert_eq!(found, [[true, true], [true, true], [false, true]]);
 }

@@ -44,10 +44,17 @@ pub(crate) fn clamp(value: f64, low: f64, high: f64) -> f64 {
     }
 }
 
-/// Moves a value towards another one by at most a step.
+/// Moves a value towards another one by at most a step. With one below 0, it goes away from it by that much: down if the other one is at least that far above it, and else up
+/// (0x14129464e to 0x141294664 in Aimbeast).
 #[inline(always)]
 pub(crate) fn toward(value: f64, goal: f64, step: f64) -> f64 {
-    value + smaller(larger(goal - value, -step), step)
+    let way = goal - value;
+    value
+        + if way < -step {
+            -step
+        } else {
+            smaller(way, step)
+        }
 }
 
 /// Returns a random number between two others.

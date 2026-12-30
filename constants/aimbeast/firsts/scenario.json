@@ -1,0 +1,4 @@
+[
+  ["SpawnOverlapProtectionDurationType", "TIME"],
+  ["OnPlayerDeath", "Respawn"]
+]

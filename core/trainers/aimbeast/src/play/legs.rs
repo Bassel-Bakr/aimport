@@ -52,7 +52,6 @@ fn walking(profile: &Profile, bot: &Profile, hitbox: &Hitbox, is_recorded: bool)
     }
     let is = |value: bool| f64::from(u8::from(value));
     let get = |key: &str, usual: f64| bot.value(key).map_or(usual, |_| bot.number(key));
-    let version = bot.number("GameVersion") + AIMBEAST.common_lifts.rounding;
     let share = share(bot);
     let settings = [
         ("sides.mark", hitbox.radius),
@@ -68,7 +67,7 @@ fn walking(profile: &Profile, bot: &Profile, hitbox: &Hitbox, is_recorded: bool)
         ("is_recorded", is(is_recorded)),
         (
             "draws_from_rest",
-            is(version >= AIMBEAST.play_legs.draws_from_rest),
+            is(bot.is_from(AIMBEAST.play_legs.draws_from_rest)),
         ),
     ];
     let mut named: Vec<(String, f64)> = settings

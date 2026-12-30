@@ -4,9 +4,10 @@
 #[cfg(test)]
 mod tests;
 
+use crate::AIMBEAST;
 use crate::file::format::{Container, Record, SaveObject, Value};
-use crate::file::presets::Preset;
-use crate::file::schema::Class;
+use crate::file::presets::{MODEL, Preset, UNREAD, firsts};
+use crate::file::schema::{BOT, Class};
 use contracts::problem::Problem;
 use contracts::report::Report;
 use contracts::scenario::Sourced;
@@ -45,8 +46,18 @@ pub(crate) struct Files<'a> {
 pub(crate) enum Purpose {
     /// Another file.
     Conversion,
-    /// A run of it, in which events come like in the game. So the bots are without them.
+    /// A run on which a conversion depends. It has the events of a run, but the files are read like for the conversion itself, so that both speak of the same bots.
+    Trial,
+    /// A run of it, in which events come like in the game. So the bots are without them. All files are read exactly like in the game: what one lacks has the first value of its class, and
+    /// all numbers stay as they are (docs/app.md, "What a file says for a run").
     Play,
+}
+
+impl Purpose {
+    /// Tells whether the scenario is run.
+    pub fn runs(self) -> bool {
+        self != Self::Conversion
+    }
 }
 
 impl<'a> Files<'a> {
@@ -65,7 +76,7 @@ impl<'a> Files<'a> {
     }
 
     /// Reads a file of a class by its name without the extension. The records that
-    /// it lacks have the values of a new file.
+    /// it lacks have the values of a new file, but in a run those of its class. A file that is not there is a new one in both.
     pub fn load(
         &mut self,
         class: &'static Class,
@@ -74,15 +85,24 @@ impl<'a> Files<'a> {
     ) -> Profile {
         let source = format!("{}.{}", shorten(name), class.extension);
         self.report.expect(vec![source.clone()]);
-        let (records, problem) = match self.find(class, name) {
+        let (mut records, problem) = match self.find(class, name) {
             Ok(object) => (object.records, None),
             Err(problem) => (Vec::new(), Some(problem)),
         };
+        let mut presets = match (self.purpose, problem) {
+            (Purpose::Play, None) => firsts(class),
+            _ => presets,
+        };
+        if self.purpose == Purpose::Play && problem.is_none() && is_unread(class, &records) {
+            records.retain(|record| MODEL.iter().any(|key| record.name.is(key)));
+            presets = &UNREAD;
+        }
         Profile {
             source,
             records,
             problem,
             presets,
+            is_exact: self.purpose == Purpose::Play,
         }
     }
 
@@ -94,6 +114,21 @@ impl<'a> Files<'a> {
     }
 }
 
+/// Tells whether a file is one of a bot of which the game only reads the body, because it does not know the kind of its movement profiles (`Load Bot Config` 48 to 191 in `AB_M_BOT`).
+fn is_unread(class: &Class, records: &[Record]) -> bool {
+    let kinds = records
+        .iter()
+        .rev()
+        .find(|record| record.name.is("MovementProfilesType"));
+    let is_known = kinds.is_some_and(|record| match &record.value {
+        Value::Str(kind) => ["TDS", "LEGACY"]
+            .iter()
+            .any(|known| kind.to_string().eq_ignore_ascii_case(known)),
+        _ => false,
+    });
+    class.extension == BOT.extension && !is_known
+}
+
 /// The records of a file that a scenario names.
 pub(crate) struct Profile {
     /// Name of the file, as the report shows it.
@@ -102,8 +137,10 @@ pub(crate) struct Profile {
     records: Vec<Record>,
     /// Why the file could not be read, if so.
     problem: Option<&'static str>,
-    /// The records of a new file.
+    /// What records have that the file lacks.
     presets: &'static [(&'static str, Preset)],
+    /// Whether everything counts exactly as in the game.
+    is_exact: bool,
 }
 
 impl Profile {
@@ -119,7 +156,22 @@ impl Profile {
         record.map(|record| &record.value)
     }
 
-    /// Returns what a new file has for a record.
+    /// Tells whether everything counts exactly as in the game, because the scenario is run.
+    pub fn is_exact(&self) -> bool {
+        self.is_exact
+    }
+
+    /// Tells whether the file has some version of the game or a later one. The game compares numbers of 32 bits, and a conversion lets some rounding pass.
+    pub fn is_from(&self, version: f64) -> bool {
+        let own = self.signed("GameVersion");
+        if self.is_exact {
+            own as f32 >= version as f32
+        } else {
+            own.max(0.0) + AIMBEAST.common_lifts.rounding >= version
+        }
+    }
+
+    /// Returns what a record has that the file lacks.
     fn preset(&self, key: &str) -> Option<Preset> {
         let mut presets = self.presets.iter();
         let preset = presets.find(|(name, _)| name.eq_ignore_ascii_case(key));
@@ -150,9 +202,14 @@ impl Profile {
         }
     }
 
-    /// Returns a number that cannot be negative.
+    /// Returns a number that cannot be negative, but in a run the number as it is.
     pub fn number(&self, key: &str) -> f64 {
-        self.signed(key).max(0.0)
+        let number = self.signed(key);
+        if self.is_exact {
+            number
+        } else {
+            number.max(0.0)
+        }
     }
 
     /// Returns the range between two numbers as they are, which a game that is played takes without a look at them (`RamaSave_LoadStaticDataFromFile` and the
@@ -162,9 +219,13 @@ impl Profile {
         Range { min, max }
     }
 
-    /// Returns the range between two numbers that cannot be negative.
+    /// Returns the range between two numbers that cannot be negative, but in a run from one to the other as they are.
     pub fn range(&self, min: &str, max: &str) -> Range {
-        Range::new(self.number(min), self.number(max))
+        if self.is_exact {
+            self.signed_range(min, max)
+        } else {
+            Range::new(self.number(min), self.number(max))
+        }
     }
 
     /// Returns the range between two numbers if a switch is on, and else only the

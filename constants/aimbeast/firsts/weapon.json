@@ -1,0 +1,9 @@
+[
+  ["RecoilInterpolationType", "EEasingFunc::EaseOut"],
+  ["RecoilInterpolationEaseExp", 2.0],
+  ["RecoilInterpolationSteps", 5],
+  ["RecoilResetDelay", 0.10000000149011612],
+  ["RecoilResetInterpolation", "EEasingFunc::EaseInOut"],
+  ["RecoilResetInterpolationEaseExp", 2.0],
+  ["RecoilResetInterpolationSteps", 5]
+]

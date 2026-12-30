@@ -121,8 +121,8 @@ pub(crate) fn read(
         hovers,
         turns,
     } = match files.purpose {
-        Purpose::Play => begun(unplayed(bot), movement.speed),
-        _ => started(bot, movement.speed),
+        Purpose::Conversion => started(bot, movement.speed),
+        Purpose::Trial | Purpose::Play => begun(unplayed(bot), movement.speed),
     };
     speeds::read(&mut events, movement, caveats);
     let (mut found, tries, in_game) = profiles(bot, hitbox, movement, files, caveats);
@@ -214,7 +214,7 @@ fn profiles(
 ) -> (Read, Vec<Option<Tries>>, Stays) {
     let count = bot.number("MovementProfilesCount").round() as usize;
     let is_recorded = bot.text("MovementProfilesType").eq_ignore_ascii_case("TDS");
-    let is_played = files.purpose == Purpose::Play;
+    let is_played = files.purpose.runs();
     let mut read = |index: usize| {
         let name = bot.text(PROFILES[index][0]);
         pattern(&name, None, is_recorded, bot, hitbox, movement, files).0
@@ -313,7 +313,7 @@ fn pattern(
         let caveat = crouch::read::caveat(crouching);
         let found = chosen(&profile, bot, stay, (crouching, caveat));
         let found = match files.purpose {
-            Purpose::Play => found,
+            Purpose::Trial | Purpose::Play => found,
             Purpose::Conversion => coupled::turn(found, &profile, &events::read::events(bot)),
         };
         (found, tries)

@@ -1,6 +1,6 @@
 //! Reads the map of a scenario with everything that is in it: blocks, spawn points, launch pads and teleporters.
 
-use crate::file::files::{Files, Purpose};
+use crate::file::files::Files;
 use crate::file::schema::MAP;
 use crate::map::read::solids;
 use crate::read::bots::Entry;
@@ -101,7 +101,7 @@ pub(crate) fn read(name: &str, files: &mut Files) -> ReadMap {
     let (mut zones, differences) = zone::read::read(&profile);
     let gates = zone::read::played(&profile);
     let mut exits = Vec::new();
-    if files.purpose == Purpose::Play {
+    if files.purpose.runs() {
         (zones, exits) = gates.clone();
     }
     caveats.extend(differences);

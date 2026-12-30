@@ -82,9 +82,9 @@ The right side of `and` and `or` is only worked out if it matters, so a `chance`
 | `sign(a)` | -1, 0 or 1 |
 | `single(a)` | the nearest number of 32 bits, as the games have after each step |
 | `clamp(a, low, high)` | `a`, but not below `low` and else not above `high` |
-| `toward(a, b, step)` | `a`, moved towards `b` by at most `step` |
+| `toward(a, b, step)` | `a`, moved towards `b` by at most `step`. With a step below 0, it goes away from `b` by that much, as in Aimbeast (0x141294620) |
 | `either(test, a, b)` | `a` if the test is true, otherwise `b`. Only that one is worked out |
-| `random(low, high)` | a random number between both. If they are equal, it uses up none |
+| `random(low, high)` | a random number between both, whichever is larger. If they are equal, it uses up none |
 | `chance(p)` | whether something with this chance happens. One of 0 uses up no random number |
 | `weighted(p)` | the same, but it also happens if the random number is `p` itself, as in the `RandomBoolWithWeight` of Aimbeast (0x142d40860) |
 | `chance(p)` | whether a random number is below this chance. One of 0 uses up no random number |

@@ -1,5 +1,8 @@
 //! Reads where bots appear in a scenario that is played, and what closes these spawn points (`AI_Spawner_Manager`, `AI_Spawn`).
 
+#[cfg(test)]
+mod tests;
+
 use crate::AIMBEAST;
 use crate::body::read::build;
 use crate::common::bodies::mover;
@@ -37,15 +40,23 @@ pub(crate) fn gates(scenario: &SaveObject, settings: &Settings) -> Gates {
         groups,
         is_in_turn: settings.flag("SpawnInOrderID?"),
         closing: closing(settings),
-        reach: if blocks_a_box(settings) {
-            Reach::Box(sides(size))
-        } else {
-            Reach::Ball(number("SpawnOverlapProtectionRadius"))
-        },
+        reach: reach(settings, sides(size)),
         time: number("SpawnOverlapProtectionTime"),
         mark: mark(),
         room: AIMBEAST.play.gate_room,
         ..Gates::default()
+    }
+}
+
+/// Reads how far around a bot spawn points are closed, in a ball or in a box with such sides. No others are for any other shape (`Get Spawns In Disable Range` 0 to 82 in `AI_Spawn`).
+fn reach(settings: &Settings, sides: [f64; 3]) -> Reach {
+    let number = |key: &str| settings.number(key).unwrap_or_default();
+    if blocks_a_box(settings) {
+        Reach::Box(sides)
+    } else if settings.is_exact() && number("SpawnOverlapProtectionShape") != 0.0 {
+        Reach::Ball(f64::NEG_INFINITY)
+    } else {
+        Reach::Ball(number("SpawnOverlapProtectionRadius"))
     }
 }
 

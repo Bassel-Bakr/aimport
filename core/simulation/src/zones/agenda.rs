@@ -1,7 +1,8 @@
 //! In which order the timers and the delays of a bot of Aimbeast end (docs/app.md).
 //!
 //! All timers of the game are in one heap (0x143071620 and 0x143078ec0), which is in `core/simulation/src/stage/alarms.rs`. The delays of a bot are in a list whose free places are filled first, the last one that became free before
-//! the others, and those that end in the same frame end in the order of their places (0x142d60a50).
+//! the others, and those that end in the same frame end in the order of their places (0x142d60a50). The next life of a bot goes on with the same list. Only once nothing waits in it as the
+//! world ends its delays, before the timers of a frame, the engine throws it away (0x142d57a77 to 0x142d57a86).
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
@@ -247,7 +248,7 @@ pub(super) const DELAYED: [Delay; DELAYS] = [
 
 /// The delays of a bot in their list.
 #[derive(Debug, Clone)]
-pub(super) struct Queue {
+pub(crate) struct Queue {
     /// The number of the delay at each place.
     places: [Option<usize>; DELAYS],
     /// The place of each delay.
@@ -276,18 +277,27 @@ impl Default for Queue {
 }
 
 impl Queue {
-    /// Learns which of all delays wait. Those that have begun get a place, and those that somebody has stopped lose theirs.
+    /// Learns which of all delays wait. Those that have begun get a place, and then those that somebody has stopped lose theirs, because the engine only takes these out with its
+    /// next step (0x142d573f0).
     pub fn note(&mut self, waits: [bool; DELAYS]) {
         if waits == self.waits {
             return;
         }
-        for (number, waits) in waits.into_iter().enumerate() {
-            match self.seats[number] {
-                Some(place) if !waits => self.leave(place),
-                None if waits => self.enter(number),
-                _ => {}
+        for number in 0..DELAYS {
+            if waits[number] && self.seats[number].is_none() {
+                self.enter(number);
             }
         }
+        for (number, waits) in waits.into_iter().enumerate() {
+            if let Some(place) = self.seats[number].filter(|_| !waits) {
+                self.leave(place);
+            }
+        }
+    }
+
+    /// Tells whether nothing waits in the list, although something has.
+    pub fn is_left(&self) -> bool {
+        self.used > 0 && self.free == self.used
     }
 
     /// Gives a delay the place that became free last, or a new one.

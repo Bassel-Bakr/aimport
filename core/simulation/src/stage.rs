@@ -130,6 +130,11 @@ fn rounds(bots: &Bots) -> Vec<f64> {
     places.flat_map(weights).collect()
 }
 
+/// Returns how many bots are there if a scenario asks for so many. For a number below 0, that is none.
+fn amount(asked: i64) -> usize {
+    usize::try_from(asked).unwrap_or_default()
+}
+
 /// Draws the number of one of these weights. None that is 0 is drawn.
 fn draw(weights: impl Iterator<Item = f64> + Clone, dice: &mut Dice) -> usize {
     let total: f64 = weights.clone().sum();
@@ -302,6 +307,8 @@ pub struct Stage<'a, R> {
     pub tally: Tally,
     /// How many bots are there at the same time at most.
     most: usize,
+    /// The number of bots for which the scenario or its last event has asked, which can be below 0 (`BotNumber` in `AI_Spawner_Manager`).
+    asked: i64,
     /// When the timer of each event of the scenario ends.
     timers: Vec<f64>,
     /// How many bots the player has killed.
@@ -482,6 +489,7 @@ impl<'a, R: Rule> Stage<'a, R> {
             clock: None,
             tally: Tally::default(),
             most: count as usize,
+            asked: i64::from(count),
             timers: Vec::new(),
             kills: 0,
             mark: None,
@@ -514,20 +522,20 @@ impl<'a, R: Rule> Stage<'a, R> {
 
     /// Tells it what the rules of the game say besides how bots move. Such a scenario can also begin without any bot (`Spawn AI` 4929).
     pub fn ruled_by(mut self, customs: &'a Customs) -> Self {
-        let count = usize::try_from(self.bots.count).unwrap_or_default();
-        let count = customs.spawning.count.unwrap_or(count);
-        self.most = if customs.spawning.is_off {
-            0
-        } else {
-            self.most.min(count)
-        };
+        let count = customs.spawning.count.unwrap_or(i64::from(self.bots.count));
+        self.asked = if customs.spawning.is_off { 0 } else { count };
+        self.most = self.most.min(amount(self.asked));
         let events = &customs.events.all;
         let feats = events.iter().flat_map(|event| &event.feats);
         let counts = feats.filter_map(|feat| match feat {
-            Feat::Count(count) => usize::try_from(*count).ok(),
+            Feat::Count(count) => Some(*count),
             _ => None,
         });
-        let most = counts.fold(self.most, usize::max);
+        let counts = counts.chain([self.asked]);
+        let [least, most] = counts.fold([0; 2], |[least, most], count| {
+            [least.min(count), most.max(count)]
+        });
+        let most = self.most.max(amount(most - least));
         let points = customs.gates.points.len();
         self.slots.resize_with(most, Slot::default);
         self.slots

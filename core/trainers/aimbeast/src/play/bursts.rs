@@ -33,14 +33,16 @@ pub(crate) fn bursts(bot: &Profile, hitbox: &Hitbox) -> Option<Bursts> {
         return None;
     }
     let numbers = &AIMBEAST.play_bursts;
-    let version = bot.number("GameVersion") + AIMBEAST.common_lifts.rounding;
     let mut settings = looks(bot, hitbox);
-    settings.push(("keeps_own_way".into(), is(version >= numbers.keeps_own_way)));
+    settings.push((
+        "keeps_own_way".into(),
+        is(bot.is_from(numbers.keeps_own_way)),
+    ));
     settings.push(("looks_up_and_down".into(), is(looks_up_and_down(bot))));
     settings.extend(common(bot, "leap", "Leap"));
     settings.extend(common(bot, "blink", "Blink"));
     settings.extend(leap(bot));
-    settings.extend(blink(bot, version));
+    settings.extend(blink(bot));
     let settings = settings.iter().map(|(name, value)| (name.as_str(), *value));
     let settings = settings.collect::<Vec<_>>();
     Some(BURSTS.bursts(&settings, bot.number("JumpVelocity")))
@@ -106,19 +108,25 @@ fn leap(bot: &Profile) -> impl Iterator<Item = (String, f64)> {
     speed.chain(ends("leap.up", up))
 }
 
-/// Reads the ways and the times of blinks for a version of the game.
-fn blink(bot: &Profile, version: f64) -> Vec<(String, f64)> {
+/// Reads the ways and the times of blinks. The game compares the whole name of how evenly they go (84043 to 84123 in `AB_M_BOT`), and only lets them lead a bot that moves by itself (13400).
+fn blink(bot: &Profile) -> Vec<(String, f64)> {
     let numbers = &AIMBEAST.play_bursts;
     let tilt = Range {
         min: bot.signed("BlinkAngleMin"),
         max: bot.signed("BlinkAngleMax"),
     };
-    let longest = if version >= numbers.drawn_time {
+    let longest = if bot.is_from(numbers.drawn_time) {
         "BlinkDurationMax"
     } else {
         "BlinkDuration"
     };
     let kind = bot.text("BlinkInterpolationType");
+    let starts_slowly = if bot.is_exact() {
+        kind == "EASE IN" || kind == "EASE IN OUT"
+    } else {
+        kind.starts_with("EASE IN")
+    };
+    let can_steer = !bot.is_exact() || bot.flag("EnableBotMovement?");
     let part = |key: &str| match bot.value(key) {
         Some(_) => bot.number(key),
         None => numbers.usual_part,
@@ -126,7 +134,7 @@ fn blink(bot: &Profile, version: f64) -> Vec<(String, f64)> {
     let has_speed = bot.text("BlinkDurationType") == "SPEED";
     let named = [
         ("blink.has_speed", is(has_speed)),
-        ("blink.starts_slowly", is(kind.starts_with("EASE IN"))),
+        ("blink.starts_slowly", is(starts_slowly)),
         (
             "blink.ends_slowly",
             is(kind == "EASE OUT" || kind == "EASE IN OUT"),
@@ -134,13 +142,13 @@ fn blink(bot: &Profile, version: f64) -> Vec<(String, f64)> {
         ("blink.is_open", is(bot.flag("OverrideActiveBlink?"))),
         (
             "blink.steers",
-            is(bot.flag("Override Movement Dir To Blink Dir?")),
+            is(bot.flag("Override Movement Dir To Blink Dir?") && can_steer),
         ),
         ("blink.ahead.part", part("BlinkForwardAngleMultiplier")),
         ("blink.back.part", part("BlinkBackAngleMultiplier")),
-        ("blink.is_even", is(version >= numbers.is_even)),
-        ("blink.tilts_first", is(version >= numbers.tilts_first)),
-        ("blink.is_shortened", is(version >= numbers.is_shortened)),
+        ("blink.is_even", is(bot.is_from(numbers.is_even))),
+        ("blink.tilts_first", is(bot.is_from(numbers.tilts_first))),
+        ("blink.is_shortened", is(bot.is_from(numbers.is_shortened))),
     ];
     let mut settings = Vec::from(named.map(|(name, value)| (name.to_owned(), value)));
     settings.extend(ends(

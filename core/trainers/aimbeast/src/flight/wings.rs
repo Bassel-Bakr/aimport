@@ -86,8 +86,7 @@ pub(crate) fn cooldown(bot: &Profile) -> [(String, f64); 4] {
 /// Returns how far an old bot looks around, as a multiple of the size of the part of its body from which it does. Newer ones look as far as their ranges say
 /// (`Get Wall Detection Vectors New` 8514 to 8582 in `AB_M_BOT`).
 pub(crate) fn share(bot: &Profile) -> Option<f64> {
-    let is_exact = bot.number("GameVersion") + AIMBEAST.common_lifts.rounding
-        >= AIMBEAST.flight_floors.exact_looks;
+    let is_exact = bot.is_from(AIMBEAST.flight_floors.exact_looks);
     let kind = bot.text("BotType");
     let is_other = ["SPHERE", "BOX"]
         .iter()

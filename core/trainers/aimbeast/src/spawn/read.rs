@@ -219,7 +219,7 @@ pub(crate) fn player_spawns(profile: &Profile, purpose: Purpose) -> Vec<Spawn> {
     };
     places
         .map(|place| {
-            if purpose == Purpose::Play {
+            if purpose.runs() {
                 leans(&place)
             } else {
                 spawn(&place)

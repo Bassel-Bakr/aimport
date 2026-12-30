@@ -647,9 +647,9 @@ impl Skills {
 
     /// Lets a time pass at once.
     pub fn pass(&mut self, time: f64) {
-        self.wishes.pass(time, time);
+        self.wishes.pass(time);
         for skill in &mut self.all {
-            skill.memory.pass(time, time);
+            skill.memory.pass(time);
         }
     }
 

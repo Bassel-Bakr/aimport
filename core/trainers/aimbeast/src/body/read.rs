@@ -10,6 +10,12 @@ use contracts::scenario::profiles::{
 };
 use simulation::zones::gait::Build;
 
+/// Reads a number that counts as 0 below that also in a run, because the game or its engine cuts it there: the frictions and the braking (`CalcVelocity` 0x1429f2e6f and `ApplyVelocityBraking`
+/// 0x1429f22a3 to 0x1429f22bb). Sizes of a body below 0 are not followed, so they count as 0 too.
+fn least(profile: &Profile, key: &str) -> f64 {
+    profile.number(key).max(0.0)
+}
+
 /// Reads the player's body. All players have the same size.
 pub(crate) fn character(name: &str, profile: &Profile) -> Character {
     Character {
@@ -32,9 +38,9 @@ pub(crate) fn character(name: &str, profile: &Profile) -> Character {
             directions: Directions::default(),
             crouch_speed: profile.number("CrouchMovSpeed"),
             acceleration: profile.number("MovAcceleration"),
-            friction: profile.number("GroundFriction"),
-            braking_friction: profile.number("BrakingFriction"),
-            braking_deceleration: profile.number("BrakingDeceleration"),
+            friction: least(profile, "GroundFriction"),
+            braking_friction: least(profile, "BrakingFriction"),
+            braking_deceleration: least(profile, "BrakingDeceleration"),
             air_control: profile.number("AirControl"),
             air_friction: 0.0,
             first_step: None,
@@ -49,9 +55,7 @@ pub(crate) fn character(name: &str, profile: &Profile) -> Character {
             fall_speed: None,
             drag: None,
             step_height: profile.number("MaxStepHeight"),
-            steepest_slope: profile
-                .number("MaxWalkableAngle")
-                .min(AIMBEAST.common_bodies.steepest),
+            steepest_slope: least(profile, "MaxWalkableAngle").min(AIMBEAST.common_bodies.steepest),
             bounces: false,
             rebound: None,
             tuning: Tuning::default(),
@@ -77,10 +81,7 @@ pub(crate) fn hitbox(profile: &Profile, caveats: &mut Vec<&'static str>) -> Hitb
     if profile.flag(switch) {
         caveats.push("its size is the mean of the random ones in Aimbeast");
     }
-    let size = |name: &str| {
-        let [min, max] = ["Min", "Max"].map(|end| format!("{name}{end}"));
-        profile.switched_range(switch, &min, &max).mean()
-    };
+    let size = |name: &str| mean_size(profile, switch, name);
     let body = |shape, radius, height| Hitbox {
         shape,
         radius,
@@ -124,12 +125,22 @@ pub(crate) fn hitbox(profile: &Profile, caveats: &mut Vec<&'static str>) -> Hitb
     }
 }
 
+/// Reads the mean size of a part of a body, which chance draws between two if a switch is on.
+fn mean_size(profile: &Profile, switch: &str, name: &str) -> f64 {
+    let [min, max] = ["Min", "Max"].map(|end| least(profile, &format!("{name}{end}")));
+    if profile.flag(switch) {
+        Range::new(min, max).mean()
+    } else {
+        min
+    }
+}
+
 /// Reads how large the body of a bot is, as parts of its hitbox.
 pub(crate) fn build(profile: &Profile, hitbox: &Hitbox) -> Build {
     let numbers = &AIMBEAST.body_write;
     let kind = profile.text("BotType").to_ascii_uppercase();
     let read = |name: &str, step: f64| {
-        let [min, max] = ["Min", "Max"].map(|end| step * profile.number(&format!("{name}{end}")));
+        let [min, max] = ["Min", "Max"].map(|end| step * least(profile, &format!("{name}{end}")));
         Range::new(min, max)
     };
     let none = Range::new(0.0, 0.0);
@@ -247,9 +258,7 @@ pub(crate) fn muzzle(profile: &Profile) -> Option<[f64; 2]> {
         "SPHERE" | "BOX" => Some([0.0; 2]),
         "HUMAN" => None,
         _ => Some(head_foot(profile, |name| {
-            let [min, max] = ["Min", "Max"].map(|end| format!("{name}{end}"));
-            let range = profile.switched_range("CapsuleRandomDimensions?", &min, &max);
-            range.mean()
+            mean_size(profile, "CapsuleRandomDimensions?", name)
         })),
     }
 }
@@ -303,9 +312,9 @@ pub(crate) fn physics(
         directions: Directions::default(),
         crouch_speed: profile.number("MovementSpeed"),
         acceleration: profile.number("MovementAcceleration"),
-        friction: profile.number("GroundFriction"),
-        braking_friction: profile.number("BrakingFriction"),
-        braking_deceleration: profile.number("BrakingDeceleration"),
+        friction: least(profile, "GroundFriction"),
+        braking_friction: least(profile, "BrakingFriction"),
+        braking_deceleration: least(profile, "BrakingDeceleration"),
         air_control: if stays_up {
             1.0
         } else {
@@ -328,8 +337,7 @@ pub(crate) fn physics(
         fall_speed: fall_speed(profile, gravity),
         drag: None,
         step_height: profile.number("MaxStepHeight"),
-        steepest_slope: profile
-            .number("MaxWalkableFloorAngle")
+        steepest_slope: least(profile, "MaxWalkableFloorAngle")
             .min(AIMBEAST.common_bodies.steepest),
         bounces: false,
         rebound: None,
