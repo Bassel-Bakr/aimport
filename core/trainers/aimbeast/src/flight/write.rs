@@ -220,14 +220,30 @@ fn with_fall(flight: Flight, falls: bool) -> Flight {
     }
 }
 
+/// Returns how long the first way of a flight lasts that begins with some half, if it is shorter than later ones.
+fn first_time(swing: Swing, half: Half) -> Option<f64> {
+    let whole = match half {
+        Half::There => swing.there,
+        Half::Back => swing.back,
+    };
+    let first = swing.first.filter(|first| first.max < whole.min)?;
+    Some(first.mean())
+}
+
+/// Tells whether an event leads a bot over its first way up or down.
+pub(crate) fn begins_shorter(pattern: &Pattern) -> bool {
+    let first = pattern.upward.zip(pattern.first.upward);
+    first.is_some_and(|(swing, start)| first_time(swing, start.half).is_some())
+}
+
 /// Returns the event that leads a bot over its first way up or down, if that is shorter than later ones. It flies as far as that way is long from rest. Then the game chooses the other
 /// direction for its whole time (`Force Fly Up/Down V2` and `UpdateNextMovementUD` in `AB_M_BOT`, 102834 and 23998). A change of the movement profile does nothing to a flight.
 fn shorter(swing: Swing, half: Half, [up, down]: [Way; 2]) -> Option<NewEvent> {
-    let (way, whole, sign) = match half {
-        Half::There => (up, swing.there, 1.0),
-        Half::Back => (down, swing.back, -1.0),
+    let (way, sign) = match half {
+        Half::There => (up, 1.0),
+        Half::Back => (down, -1.0),
     };
-    let time = swing.first.filter(|first| first.max < whole.min)?.mean();
+    let time = first_time(swing, half)?;
     let gains = (way.speed / way.acceleration).min(time);
     let length = way.acceleration * gains * (time - gains / 2.0);
     Some(NewEvent {

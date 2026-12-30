@@ -125,6 +125,8 @@ These workarounds are in the converted files. Somebody who opens one in the edit
 | `BounceOffWalls` | Wall ranges, more control in the air, an event that turns the bot at a touch, and stronger jumps | Walls take the speed away that KovaaKs gives back |
 | Paths along waypoints | An invisible container that moves along the way and carries the bot, or invisible launch pads at the bends | A bot that somebody can kill has to wait for the container |
 | Targets that go to and fro along a slope, such as all "VAI" scenarios | An invisible container that glides from end to end and carries the bot | Only works for bots that nobody can kill |
+| Targets that somebody can kill and that go along a slope | `ON DIRECTION CHANGED (L/R)` with `FLY UP/DOWN` and a power of 0, which makes the flight take its other direction | The sides move up to 3 frames later than the flight. A bot whose direction can lead up would need none of this |
+| `ON DIRECTION CHANGED (U/D)`, `(F/B)`, `ON HIT` and `ON DESTROY` go on calling the next bot in the same place, whose event with that number may do something else (`Unbind All Events Bindings` leaves them out) | That event gets the last number, and numbers without an event get a chance of 0 | A bot with five events can still be called by the wrong one |
 | Volumes in which bots appear | A grid of up to 1,936 spawn points | Bots only appear at these points |
 | Maps below height 0 | The whole map is lifted | Nothing that a player notices |
 

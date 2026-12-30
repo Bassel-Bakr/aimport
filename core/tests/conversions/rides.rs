@@ -491,3 +491,31 @@ fn bots_that_die_do_not_glide() {
     let mortal = up.replace("InvincibleBots=true", "InvincibleBots=false");
     assert_eq!([up, mortal].map(|source| glides(&source)), [true, false]);
 }
+
+/// How many frames of the game the sides of a bot need at most from their new direction to its movement: its controller takes that at the begin of the next frame, then it asks for a goal, and then it walks there (docs/app.md).
+const LATE: f64 = 3.0;
+
+/// A bot that somebody can kill has no block, but the event of its new side also turns its flight around. So its line is never farther beside than it gets in the frames that its sides need, and it does not wander. Until
+/// 30 December 2026, both turned around by times of their own, up to 1.6 m beside at 60 frames per second.
+#[test]
+fn bots_that_die_turn_around_at_once() {
+    for source in steep_ways() {
+        let mortal = source.replace("InvincibleBots=true", "InvincibleBots=false");
+        let (new, report) = converted(&mortal);
+        let parts = |name: &FileName| {
+            let mut parts = new.parts.iter();
+            let part = parts.find(|part| part.file_name().eq_ignore_ascii_case(&name.to_string()));
+            part.map(|part| part.content.clone())
+        };
+        for frames in [1, 2, 4, 16] {
+            let scene = play(&Aimbeast, &new.content, &parts, Some(frames));
+            let (beside, count) = strays(&scene, true);
+            let most = LATE * SPEED * PHYSICS.clock.frame / f64::from(frames);
+            assert!(
+                beside <= most && count > 4,
+                "BLOCKED: a bot is {beside:.1} cm beside its line after {count} turns at {} frames per second, not {most:.1}.\nFIX: one part of its movement has to lead the other one (core/trainers/aimbeast/src/wall/slopes.rs).\n{report}",
+                60 * frames
+            );
+        }
+    }
+}

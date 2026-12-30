@@ -43,23 +43,35 @@ pub(crate) const SLOTS: [[&str; 9]; 5] =
 const TOO_MANY: &str = "hits do not turn it around between ahead and back, because an Aimbeast \
                         bot has at most 5 events";
 
-/// Returns the records of the events of a bot. It may need two for its pushes up and its jumps, two
+/// Triggers that go on counting for the next bot in the same place, which then does what its own event with that number says (docs/app.md, "Triggers that stay"). They
+/// get the last number, where other bots have nothing.
+const STAYING: [&str; 2] = ["ON DIRECTION CHANGED (F/B)", "ON DIRECTION CHANGED (U/D)"];
+
+/// Returns the records of the events of a bot. A number without an event gets no chance, because a trigger of an earlier bot in the same place may still call it. The bot may need two for its pushes up and its jumps, two
 /// to wait for a hit or one for its whole speed, and two to turn around at hits. The last one of all
 /// these, which turns it around between ahead and back, is left out if there is no place for it.
 pub(crate) fn records(
     mut events: Vec<NewEvent>,
     reasons: &mut Vec<&'static str>,
 ) -> Vec<NamedValue> {
-    if events.is_empty() {
-        return Vec::new();
-    }
     reasons.extend((events.len() > SLOTS.len()).then_some(TOO_MANY));
     events.truncate(SLOTS.len());
-    let mut records = vec![
+    let stays = |event: &NewEvent| STAYING.contains(&event.names[0]);
+    events.sort_by_key(stays);
+    let last = events.last().is_some_and(stays);
+    let unused = events.len() - usize::from(last)..SLOTS.len() - usize::from(last);
+    let mut records = Vec::from_iter(SLOTS[unused].iter().map(|slot| (slot[2], number(0.0))));
+    if events.is_empty() {
+        return records;
+    }
+    let count = if last { SLOTS.len() } else { events.len() };
+    records.extend([
         ("EnableEvents?", Value::Bool(true)),
-        ("EventsCount", number(events.len() as f64)),
-    ];
-    for (slot, event) in SLOTS.iter().zip(&events) {
+        ("EventsCount", number(count as f64)),
+    ]);
+    let end = events.pop_if(|event| stays(event));
+    let slots = SLOTS.iter().zip(&events);
+    for (slot, event) in slots.chain(SLOTS.last().zip(end.as_ref())) {
         let [
             trigger,
             effect,

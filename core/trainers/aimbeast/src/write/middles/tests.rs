@@ -11,7 +11,7 @@ use geometry::space::{Point, Rotation};
 
 /// The first way of a bot to the side is a movement of its own, which lasts as long as that. The later one goes to the other side first, lasts as long as the run, and has whole ways. Its flight keeps its direction and its
 /// first way with both, because it has a clock of its own. The bot begins where it did before. One that would turn around before it moves begins with the next way.
-/// If nothing is in its way, its flight turns it around to the sides too, and it needs no other movement.
+/// One that waits for a hit is led by its flight if nothing is in its way, so it needs no other movement.
 #[test]
 fn first_ways_are_movements_of_their_own() {
     let mut bot = kind("Bot", 0.0).profile.expect("it has one").value;
@@ -59,7 +59,14 @@ fn first_ways_are_movements_of_their_own() {
         path: None,
     }];
     scenario.geometry = Some(Sourced::unsourced(room.clone()));
-    assert_eq!(settle(&scenario), None);
+    let waits = |scenario: &Scenario| {
+        let mut waiting = scenario.clone();
+        let bot = waiting.bots.value.kinds[0].profile.as_mut();
+        bot.expect("it has one").value.waits = true;
+        waiting
+    };
+    assert_eq!(settle(&waits(&scenario)), None);
+    assert!(settle(&scenario).is_some());
     room.solids.push(Solid {
         shape: Shape::Box,
         position: Point::new(0.0, 0.0, 700.0),

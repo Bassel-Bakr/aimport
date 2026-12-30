@@ -30,6 +30,7 @@ use crate::score::write::Score;
 use crate::session::write::{end_records, ends_by_kills, player_records};
 use crate::spawn::{level, once, sides, slots};
 use crate::wall::rebounds;
+use crate::wall::slopes;
 use crate::write::bots::{Choosing, NewBots, life};
 use crate::write::map::Helpers;
 use crate::write::trials::Trials;
@@ -80,6 +81,8 @@ pub(crate) fn files(
     let scenario = retreating.as_ref().unwrap_or(scenario);
     let calm = tight::settle(scenario);
     let scenario = calm.as_ref().unwrap_or(scenario);
+    let joined = slopes::join(scenario);
+    let scenario = joined.as_ref().unwrap_or(scenario);
     let begun = middles::settle(scenario);
     let scenario = begun.as_ref().unwrap_or(scenario);
     let loose = drifts::settle(scenario);

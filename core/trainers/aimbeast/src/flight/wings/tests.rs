@@ -284,10 +284,10 @@ fn old_bots_only_turn_at_what_they_see() {
     }
 }
 
-/// A bot that does not look for floors and ceilings flies through them.
+/// A bot that does not look for floors and ceilings flies through them, and so does one whose looks have no length: the engine casts none that is not longer than 1e-8 cm (0x142b4e7f0).
 #[test]
 fn blind_bots_fly_through_floors() {
-    let lowest = |is_blind: bool| {
+    let lowest = |is_blind: bool, range: f64| {
         let mut records = vec![
             ("EnableBotMovement?", Value::Bool(true)),
             ("DisableWallDetection?", Value::Bool(is_blind)),
@@ -300,7 +300,7 @@ fn blind_bots_fly_through_floors() {
         records.extend(both(["FlyDownAcceleration", "FlyDownDeceleration"], 5000.0));
         records.extend(both(
             ["Up Wall Detection Range", "Down Wall Detection Range"],
-            5.0,
+            range,
         ));
         let body = Hitbox {
             shape: Shape::Sphere,
@@ -316,6 +316,9 @@ fn blind_bots_fly_through_floors() {
         let all = heights(wings, &room([-300.0, 300.0]), 1, 20);
         all.into_iter().fold(0.0, f64::min)
     };
-    assert!(lowest(true) < -800.0, "{}", lowest(true));
-    assert!(lowest(false) >= -273.0, "{}", lowest(false));
+    for (is_blind, range, falls) in [(true, 5.0, true), (false, 0.0, true), (false, 5.0, false)] {
+        let found = lowest(is_blind, range);
+        assert_eq!(found < -800.0, falls, "{is_blind} {range}: {found}");
+        assert!(falls || found >= -273.0, "{is_blind} {range}: {found}");
+    }
 }

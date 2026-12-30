@@ -3479,10 +3479,10 @@ A ride is the same at every frame rate. With hops, the bot of World Map was 2,39
 - Most of these bots begin in the middle of their way, so their first way is shorter. In Aimbeast, all ways to one side last equally long. So the first way to the side is a movement profile of its own, and the second profile has the whole ways, begins with the other direction and lasts as long as the run (`CycleMovementProfiles?` with
   `MovementProfile01OverrideSwapTime`, `core/trainers/aimbeast/src/write/middles.rs`). A new bot takes its first direction after 0.15 s, but the time of its profile begins at once, so the first one lasts that much longer.
 - **The way up or down** has a clock of its own, which begins once in each life (`InitFlySystem`), and a change of the profile does nothing to it [read in the code, `AB_M_BOT` 72792 and 102072]. So an event `ON SPAWN` with `FLY UP/DOWN` leads it over its first way: it flies as far as its power says, and then the game chooses the other direction for a whole
-  way (102834 and 23998). A bot that first flies down needs `FlySpeedScaledAccelerationDeceleration` off for that, because the game never ends such an event on a way down with it (78812). Then the accelerations are shares of a speed, `acceleration × 500 / speed`, which come out the same (`Update Fly V2 Acceleration` 1953 and 2065). The game looks at the time of a flight in each frame, but at that of a way to the side only in every fourth one, so times of their own drift apart: by about 1 s in a minute of "VAI 1 Diamond Accel". So if nothing is in the way of the bot, its ways to the side have no end, and the event `ON DIRECTION CHANGED (U/D)` with
-  `SWITCH DIRECTION (L/R)` turns it around with its flight, and it needs no second profile (`TOGETHER` in `core/trainers/aimbeast/src/write/movement.rs`). The first direction of the flight already counts as such a change, because the event at the start has used up the one that the game leaves out in each life (`Reset Bot Variables` 512), so the first side in the file is the opposite one. That was so in each life at 60, 240, 420 and
+  way (102834 and 23998). A bot that first flies down needs `FlySpeedScaledAccelerationDeceleration` off for that, because the game never ends such an event on a way down with it (78812). Then the accelerations are shares of a speed, `acceleration × 500 / speed`, which come out the same (`Update Fly V2 Acceleration` 1953 and 2065). The game looks at the time of a flight in each frame, but at that of a way to the side only in every fourth one, so times of their own drift apart: by about 1 s in a minute of "VAI 1 Diamond Accel". So one of both leads the other one (C-073). If that is the flight, the ways to the side have no end, and the event `ON DIRECTION CHANGED (U/D)` with
+  `SWITCH DIRECTION (L/R)` turns the bot around with its flight, and it needs no second profile. The first direction of the flight already counts as such a change, because the event at the start has used up the one that the game leaves out in each life (`Reset Bot Variables` 512), so the first side in the file is the opposite one. That was so in each life at 60, 240, 420 and
   960 frames a second. Both parts turn around in the same picture then [simulated]. `bots_fly_straight_lines` in `core/tests/conversions/rides.rs` checks that. Before, such bots flew ovals.
-- **Rides to and fro** (`core/trainers/aimbeast/src/path/shuttles.rs`, since 2026-12-30). Even then, the sides turn around later than the flight: the flight has its new direction at once, but the direction of a step only gets to the movement by a timer of three
+- **Rides to and fro** (`core/trainers/aimbeast/src/path/shuttles.rs`, since 2026-12-30). If the flight leads, the sides turn around later than it: the flight has its new direction at once, but the direction of a step only gets to the movement by a timer of three
   frames, which rings in every fourth one, and one frame after that (`UpdateNextMovementPosition` 65533, `ReceiveTick`). That is 10 to 19 ms at 240 frames a second [simulated], so each turn was a hairpin of 15 to 45 cm instead of 0, and the line wandered, by up to 1 m in a minute. Nothing can make up for that, because it depends on
   the frame rate. So a bot that nobody can kill in a run stands on an invisible block that glides from one end of its line to the other: that is a single movement.
   - **The line** comes from a played run of the source (`core/convert/src/trips/lines.rs`): its ends, the time from one turn to the next, the speed between them and the first turn. A movement counts as such a line if each turn is closer to the mean end than the way between two looks of the source at its waypoint (0.1 s, 0x14102a330), because the source itself turns
@@ -4620,21 +4620,26 @@ its first hit has its times run out as well: after 99 s, "Hewchy's VAI 45" point
 left, and after 198 s up and right again. The user saw it start to the top left. Scored runs end after 60 s, but
 practice has no end, so a bot can wait that long there.
 
-**Turns at walls** (`aimbeast/src/wall/slopes.rs`). A bot of Aimbeast looks for walls to each side and above by itself, so its parts
-turn around at different moments, and the first version of this conversion left its slope at the first wall. What has
-to hold: a hit starts both parts at once (C-016), and both turn around in the same frame. So each range is the
-distance at which its look hits a wall across the slope, when the bot still has the way that it needs to slow down.
-The share of the ranges is 1, because any other one delays only the level turn by 0.05 s (L2850). The bot has the version 1.9,
-because the looks of older ones have a fixed end (L8508). The invisible walls at both ends of the slope get larger, so
-that both looks hit them. Only characters notice that.
+**One part leads the other** (`aimbeast/src/wall/slopes.rs`, since 2026-12-30). A bot of Aimbeast turns each part of its movement around by itself: at another moment, and at
+other walls. So only one part does that, and an event hands each of its turns on to the other one, whose own ways have no end and which looks for nothing.
+- **The level part leads** with `ON DIRECTION CHANGED (L/R)` or `(F/B)` and `FLY UP/DOWN` with a power of 0 [read in the code]. The event fires in the frame in which the new side really counts (`Check Next Movement Changed`, called at 66013), so the
+  time from there to the movement is always the same. With a power of 0 and a `MinimumDistanceThreshold` of 0, the bot is sent nowhere (`Force Fly Up/Down V2` 103405, 103485 and 103168). That is over after one frame, and then the game chooses the direction that it did not have (78417 to 78554, 23998 and
+  `FlyAvoidRepeatingDodgeDirections`). Any other power is one up or one down, so one of the two turns would take a frame longer and the line would drift. The first side of each life does not count as a change (`Reset Bot Variables` 501).
+- **The flight leads** with `ON DIRECTION CHANGED (U/D)` and `SWITCH DIRECTION (L/R)` or `(F/B)`. The side then only counts at the next ring of its timer, which is 1 to 4 frames later (C-051), so that is less exact.
+- **Which one.** Where nothing is in its way, the level part. At walls, the one whose look meets them more directly: a level look never sees a floor, and one up or down never sees an upright wall. A bot that waits for its first hit is led by its flight if that sees
+  its walls, because a flight that is sent nowhere while the bot rests never ends (78202).
+- **How far it looks.** As far as to the wall from where the bot still has the way that it needs to slow down. The share of the ranges is 1, because any other one delays a turn by 0.05 s (L2850). The bot has the version 1.9, because the looks of older
+  ones have a fixed end (L8508). If an invisible wall across the slope is too small for that look, it gets larger. Only characters notice that.
 
-**Played from the written files** (60 s, with even and uneven frames). All bots of the "Hewchy's VAI" maps stay
-on their slope from 10 to 170 degrees. "Hewchy's VAI 45" turns around 18.1 m from its start on both sides, as in KovaaKs. The unit
-test `bots_stay_on_their_slope` plays the same rules. None of this was seen in the game.
+Before, each part looked for walls by itself, and only walls straight across a slope worked. So the bots of 12 installed files left their lines by about 6 to 37 m within a minute, such as those of "tamAngleSmoothness", "Multi Angle Smoothness" and "REVENGE - LinearClick".
 
-**Limits, and in the report.** At a wall that is not across the slope, only one part turns around, so the bot leaves it.
-If the times are random, both parts turn around at different moments. If the first direction is
-random, the bot may begin along the opposite slope, unless it is divided as below.
+**Played** by the simulation, for a minute each: 8 of the 12 files above now stay within 7 to 58 cm of their lines, such as "tamAngleSmoothness" with 19 cm. With nothing in the way, a bot is at most as far beside as it gets in the 3 frames that its sides need, which are 6 cm at 240
+frames per second (`bots_that_die_turn_around_at_once`). None of this was seen in the game.
+
+**Still open.** One slope of "tamAngleSmoothness Extra Small & Slow Horizontal" goes through its wall in the simulation and leaves its line by 7 m, and one of "Multi Angle Smoothness" by 2 m. "Frog House Smooth" and "Fireworks Reverse" still leave theirs.
+
+**Limits, and in the report.** If a slope ends at an upright wall on one side and at a level floor on the other one, no single look sees both, so each part turns around by itself and the bot leaves its slope. That is also so if nothing says how the bot begins, because
+it may then begin along the opposite slope, unless it is divided as below.
 
 **Several slopes.** All bots of a kind share its speeds, so a bot of Aimbeast has one slope. A bot whose spawn points are
 tilted by different angles becomes several kinds, one for each angle of its first direction above or below the level. Each

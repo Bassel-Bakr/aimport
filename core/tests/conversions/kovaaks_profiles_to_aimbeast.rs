@@ -7499,7 +7499,7 @@ fn paths_until_a_fight_need_a_bot_that_looks_away() {
 /// A bot that goes to and fro between two waypoints moves sideways and up and down at once, each way for the time that it
 /// takes in KovaaKs. That is less than the 2 s for the whole way, because its reach of 110 cm lets it turn before it is there.
 /// Each part of its speed and acceleration is as big as that part of the way, and it needs no control in the air for them.
-/// It begins at its spawn point with a way down, which an event leads, and its flight also turns it around to the sides.
+/// It begins at its spawn point with a shorter way, which is a movement of its own, and an event turns its flight around with each new side.
 #[test]
 fn paths_between_two_waypoints_become_swings() {
     let waypoints = [waypoint("a", 300, 100), waypoint("b", -300, 900)];
@@ -7509,27 +7509,30 @@ fn paths_between_two_waypoints_become_swings() {
         ("MovementAcceleration", float(600.0)),
         ("AirControl", float(1.0)),
         ("Fly System", text("V2 (LMP)")),
-        ("FlyUpMinTime", float(1.95)),
-        ("FlyUpMaxTime", float(1.95)),
-        ("FlyDownMinTime", float(1.95)),
-        ("FlyDownMaxTime", float(1.95)),
+        ("FlyUpMinTime", float(99999.0)),
+        ("FlyUpMaxTime", float(99999.0)),
+        ("FlyDownMinTime", float(99999.0)),
+        ("FlyDownMaxTime", float(99999.0)),
         ("FlyUpSpeed", float(400.0)),
         ("FlyDownSpeed", float(400.0)),
-        ("FlyUpAcceleration", float(800.0 * 500.0 / 400.0)),
-        ("FlySpeedScaledAccelerationDeceleration", Value::Bool(false)),
-        ("EventTrigger_1", text("ON SPAWN")),
+        ("FlyUpAcceleration", float(800.0)),
+        ("FlySpeedScaledAccelerationDeceleration", Value::Bool(true)),
+        ("EventTrigger_1", text("ON DIRECTION CHANGED (L/R)")),
         ("EventTriggered_1", text("FLY UP/DOWN")),
-        ("EventTrigger_2", text("ON DIRECTION CHANGED (U/D)")),
-        ("EventTriggered_2", text("SWITCH DIRECTION (L/R)")),
+        ("EventPowerMin_1", float(0.0)),
+        ("EventPowerMax_1", float(0.0)),
+        ("EventChance_2", float(0.0)),
+        ("MinimumDistanceThreshold", float(0.0)),
     ];
     files.assert_records("Box - A.bot", &expected);
     let expected = [
-        ("LeftMinTime", float(99999.0)),
-        ("LeftMaxTime", float(99999.0)),
-        ("RightMinTime", float(99999.0)),
-        ("RightMaxTime", float(99999.0)),
+        ("LeftMinTime", float(1.95)),
+        ("LeftMaxTime", float(1.95)),
+        ("RightMinTime", float(1.95)),
+        ("RightMaxTime", float(1.95)),
     ];
     files.assert_records("Box - Dodge.lmp", &expected);
+    files.assert_records("Box - Dodge 2.lmp", &expected);
     let report = files.report.to_string();
     assert!(!report.contains("paths along waypoints"), "{report}");
     assert!(!report.contains("bots do not follow paths"), "{report}");

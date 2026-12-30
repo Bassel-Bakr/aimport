@@ -1,7 +1,8 @@
 //! Compares what events do with a recording of the game.
 
+use crate::common::events::write::{NewEvent, SLOTS, records};
 use crate::file::format::Value;
-use crate::file::parts::number;
+use crate::file::parts::{NamedValue, number, text};
 use crate::file::schema::BOT;
 use crate::recorded::{Records, both, moving, read_bot};
 use contracts::scenario::profiles::Change;
@@ -63,4 +64,36 @@ fn events_do_the_same() {
         ];
         compare_equal(found, columns.map(|column| row.is_on(column)))
     });
+}
+
+/// The game never unbinds the trigger for a new direction of the flight, so the next bot in the same place does what its own event with that number says. So that trigger has the last number, and numbers without an event do nothing.
+#[test]
+fn triggers_that_stay_call_nothing() {
+    let event = |names| NewEvent {
+        names,
+        chance: 1.0,
+        power: None,
+        interval: None,
+    };
+    let staying = event(["ON DIRECTION CHANGED (U/D)", "SWITCH DIRECTION (L/R)"]);
+    let other = event(["ON HIT", "DESTROY"]);
+    let value = |records: &[NamedValue], name: &str| {
+        let found = records.iter().find(|(key, _)| *key == name);
+        found.map(|(_, value)| value.clone())
+    };
+    let chances = |records: &[NamedValue]| SLOTS.map(|slot| value(records, slot[2]));
+    let [never, always] = [0.0, 1.0].map(|chance| Some(number(chance)));
+    let of = |[one, two, three, four, five]: [usize; 5]| {
+        [one, two, three, four, five].map(|used| [&never, &always][used].clone())
+    };
+    let found = records(vec![staying, other], &mut Vec::new());
+    assert_eq!(chances(&found), of([1, 0, 0, 0, 1]));
+    assert_eq!(
+        value(&found, "EventTrigger_5"),
+        Some(text("ON DIRECTION CHANGED (U/D)"))
+    );
+    assert_eq!(value(&found, "EventsCount"), Some(number(5.0)));
+    let nothing = records(Vec::new(), &mut Vec::new());
+    assert_eq!(chances(&nothing), of([0; 5]));
+    assert_eq!(value(&nothing, "EnableEvents?"), None);
 }

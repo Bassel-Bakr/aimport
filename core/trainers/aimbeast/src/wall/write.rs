@@ -34,6 +34,11 @@ const STRONGER: &str = "its control in the air is stronger, so that it leaves wa
 /// Reason for a bot that is faster because of that.
 const FASTER: &str = "it is faster, because those pushes often give it a higher speed than its own one in the source";
 
+/// Returns the record with which a bot turns around as soon as something is in its range. With any other share, it waits for 0.05 s first (`AB_M_BOT.txt` L2850).
+pub(crate) fn at_once() -> NamedValue {
+    (SHARE, number(AIMBEAST.wall_write.whole))
+}
+
 /// How a bot turns around.
 #[derive(Debug, Clone)]
 pub(crate) struct Turns {

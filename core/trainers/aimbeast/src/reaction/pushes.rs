@@ -265,6 +265,11 @@ impl<'a> Pushes<'a> {
         bot.is_some_and(|(bot, map)| is_free(&bot.value, map.areas(&target.name), &self.obstacles))
     }
 
+    /// Returns the map with what is solid on it, if it is known.
+    pub fn solids(&self) -> Option<(&Map, &Obstacles)> {
+        Some((self.map?, &self.obstacles))
+    }
+
     /// Returns the least free height between a floor and a ceiling for a bot in all of its places.
     pub fn free_height(&self, target: &BotKind) -> Option<f64> {
         let half = half_body(&target.profile.as_ref()?.value.character.hitbox);

@@ -42,7 +42,7 @@ use crate::spawn::once::appear_once;
 use crate::spawn::waves::TARGET;
 use crate::spawn::{lives, sides, waves};
 use crate::wall::rebounds::{self, Rebounds};
-use crate::wall::slopes;
+use crate::wall::slopes::Lead;
 use crate::wall::turns::NewTurns;
 use crate::wall::write::Turns;
 use crate::weapon::guns;
@@ -141,6 +141,8 @@ pub(crate) struct Fixtures {
     height: Option<f64>,
     /// Whether it never touches anything on its way to and fro.
     is_free: bool,
+    /// How it keeps both parts of its movement along a slope together, if it does.
+    lead: Option<Lead>,
     /// How it makes up for walls that do not throw it back, if it does.
     rebound: Option<Rebound>,
     /// Whether a hit on it ends the run.
@@ -168,6 +170,7 @@ impl Fixtures {
             penalty: self.penalty,
             height: self.height,
             is_free: self.is_free,
+            lead: self.lead,
             rebound: self.rebound,
             ends: self.ends,
         };
@@ -228,8 +231,6 @@ impl Cast<'_> {
         let meet = scenario.bots.value.count > 1 && kinds.iter().any(|kind| moves(kind));
         let blocks = ("EnableBotCollisions?", Value::Bool(meet && bot.blocks));
         effect.records.push(blocks);
-        let map = scenario.geometry.as_ref().map(|map| &map.value);
-        effect.records.extend(slopes::records(map, &kind.name, bot));
         let lifted = bot_records(bot, scenario, time_in_air, &mut effect.reasons);
         effect.records.extend(lifted);
         effect.reasons.extend(slowing::loss(bot, scenario));
@@ -245,6 +246,9 @@ impl Cast<'_> {
             penalty: penalty(scenario, ends_by_kills(scenario), bot),
             height: pushes.free_height(kind),
             is_free: pushes.is_free(kind),
+            lead: pushes
+                .solids()
+                .and_then(|(map, obstacles)| Lead::of(bot, map.areas(&kind.name), map, obstacles)),
             rebound: self.rebounds.get(&kind.name).copied(),
             ends: overhead::ends_run(self.source, bot),
             effect,

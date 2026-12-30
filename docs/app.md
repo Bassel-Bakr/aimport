@@ -763,7 +763,8 @@ conversions.
   bottom. If its settings are read again, it also has its own speed until then (`Load Bot Config` 15639).
 - **Triggers that stay.** If a place gets another bot, the triggers `ON HIT`, `ON DIRECTION CHANGED (F/B)`, `ON DIRECTION CHANGED (U/D)` and
   `ON DESTROY` of the ones before still count, and do what the event with the same number of the new bot says **[read]** (`AB_M_BOT`). Such a one
-  does not let a bot fly that has no flight of its own.
+  does not let a bot fly that has no flight of its own. A number without an event has a chance of 0.5 and `FLY UP/DOWN` by default, so conversions give it a chance of 0, and `ON DIRECTION CHANGED` gets the last number (`core/trainers/aimbeast/src/common/events/write.rs`).
+- **Looks of length 0.** A range of 0 sees nothing, also not what the bot touches: the engine casts no look that is not longer than 1e-8 cm **[read]** (0x142b4e7f0 in Aimbeast, 0x142b0afd0 in KovaaKs).
 - **Blocks.** A bot whose body touches a `Kill_Block` goes away without a kill and does what its events say for that. The player
   begins the next life, which is no end of the run for `OnPlayerDeath`, and nothing happens with a character from before version 1.9. An
   `End_Game_Block` ends the run in both cases.

@@ -60,7 +60,8 @@ A second weapon to choose comes last of all.
 | Points for distance only count the time at full speed (C-050) | 27 |
 | Points for strafes come while a strafe lasts, and its time only counts at full speed (C-050) | 23 |
 | Paths between two waypoints become a movement to and fro. The bot always turns around at the same places, and one of KovaaKs now and then flies past its waypoint (C-051) | 21 |
-| If somebody can kill such a bot, its sides turn around up to 19 ms later than its flight. So each turn is a curve of 15 to 45 cm, and the line wanders by up to 1 m in a minute. Bots that nobody can kill glide on a block instead, exactly along their line (C-051) | 12 |
+| If somebody can kill such a bot, its sides move up to 3 frames later than its flight. So each turn is a narrow curve, about 6 cm wide at 240 frames per second and 24 cm at 60. The line does not wander any more. Bots that nobody can kill glide on a block instead, exactly along their line (C-051, C-073) | 12 |
+| Some bots that fly along a slope between walls still leave it: one slope of tamAngleSmoothness Extra Small & Slow Horizontal and of Multi Angle Smoothness, and those of Frog House Smooth and Fireworks Reverse (C-073) | 4 |
 | Paths round more waypoints lead over an invisible block that carries the bot, which is 1.5 times as fast and rests in between, ten times a second (C-051) | 7 |
 | Paths whose bot appears inside of a wall become tracks of launch pads, partly nearer or farther away (C-052) | 1 |
 | Paths of bots that somebody can kill go round and round on such a block if launch pads do not work: after a kill, the next bot waits until it comes by again (C-051) | 0 |

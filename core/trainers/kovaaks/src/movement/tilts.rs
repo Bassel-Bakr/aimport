@@ -17,10 +17,6 @@ use geometry::space::{Point, Rotation};
 const DIFFERENT: &str = "its spawn points are tilted by different angles, along which it flies, so it flies level \
                          instead";
 
-/// Reason for a bot that turns around at random times.
-const APART: &str =
-    "it flies along a slope, but its turns to the side and up or down come at different moments";
-
 /// Reason for a bot whose first direction is random.
 const MIRRORED: &str = "it flies along a slope, but may begin along the opposite one";
 
@@ -368,8 +364,6 @@ fn tilt(bot: &mut Bot, axis: Axis, rise: f64) -> Vec<&'static str> {
                 renewal.returns = [renewal.returns[axis as usize]; 2];
             }
         } else {
-            let varies = own.there.min < own.there.max || own.back.min < own.back.max;
-            caveats.extend(varies.then_some(APART));
             caveats.extend(start.is_none().then_some(MIRRORED));
         }
         pattern.value.upward = Some(if rise > 0.0 { own } else { swapped(own) });

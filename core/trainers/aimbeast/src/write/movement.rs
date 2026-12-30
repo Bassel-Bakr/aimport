@@ -7,7 +7,6 @@ use std::sync::Arc;
 
 use crate::common::events;
 use crate::common::events::write::{NewEvent, must_wait};
-use crate::common::free::is_slanted;
 use crate::common::lifts::Way;
 use crate::common::profiles::{PROFILES, longest_used};
 use crate::crouch::write::lasting_speed;
@@ -28,6 +27,7 @@ use crate::reaction::hits::Shots;
 use crate::score::penalties;
 use crate::wall::rebounds;
 use crate::wall::search::Keeping;
+use crate::wall::slopes::{Lead, Part};
 use crate::wall::turns::NewTurns;
 use crate::wall::write::Turns;
 use crate::{crouch, distance, flight, jump, movement, reaction};
@@ -56,14 +56,6 @@ const NO_MATE: &str =
 /// Reason for a bot whose speed depends on the direction.
 const ONE_SPEED: &str =
     "an Aimbeast bot is equally fast in every direction, so some directions get another speed";
-
-/// The event that turns a bot around to the sides whenever its flight turns around. The game looks at both at other moments, so times of their own would drift apart.
-const TOGETHER: NewEvent = NewEvent {
-    names: ["ON DIRECTION CHANGED (U/D)", "SWITCH DIRECTION (L/R)"],
-    chance: 1.0,
-    power: None,
-    interval: None,
-};
 
 /// The event of a bot that ends the run at the first hit.
 const OVER: NewEvent = NewEvent {
@@ -94,6 +86,8 @@ pub(crate) struct Influences {
     pub height: Option<f64>,
     /// Whether the bot never touches anything on its way to and fro.
     pub is_free: bool,
+    /// How it keeps both parts of its movement along a slope together, if it does.
+    pub lead: Option<Lead>,
     /// How it makes up for walls that do not throw it back, if it does.
     pub rebound: Option<Rebound>,
     /// Whether a hit on it ends the run.
@@ -126,6 +120,7 @@ pub(crate) fn write(
         penalty,
         height,
         is_free,
+        lead,
         rebound,
         ends,
     }: Influences,
@@ -149,10 +144,15 @@ pub(crate) fn write(
     };
     let resting = movement.flight.and_then(|flight| flight.resting);
     let speed = only_speed(&patterns, bot, life, reasons) * turns.speed() * resting.unwrap_or(1.0);
+    let leads = |part| lead.is_some_and(|lead| lead.part == part);
+    let [is_led, leads_flight] = [Part::Upright, Part::Level].map(leads);
+    let flown = leads_flight.then(|| following(main));
+    let flown = flown.as_ref().unwrap_or(main);
+    let is_begun = is_led && flight::write::begins_shorter(main);
+    let is_loose = is_free || lead.is_some();
     let mut records =
-        flight::write::records(main, movement, (height, is_free), &mut events, reasons);
-    let is_led = is_free && is_slanted(bot);
-    events.extend(is_led.then_some(TOGETHER));
+        flight::write::records(flown, movement, (height, is_loose), &mut events, reasons);
+    events.extend(lead.map(|lead| lead.event()));
     if patterns.iter().any(|it| it.value.jumps.is_some()) {
         let jumps = bot_records(main.jumps, bot, turns.strength(), &mut events, reasons);
         records.extend(jumps);
@@ -253,8 +253,9 @@ pub(crate) fn write(
         } else {
             sideways
         };
+        let led = is_led.then(|| led(&pattern.value));
         let first = turns.first(index, movement::write::start(&pattern.value, life.can_end));
-        let first = if is_led { mirrored(first) } else { first };
+        let first = if is_begun { mirrored(first) } else { first };
         if speed > 0.0 {
             let is_late = detour.is_none() && turns.detour(index, &pattern.value).is_some();
             reasons.extend(start_losses(&pattern.value, first, is_late));
@@ -264,7 +265,7 @@ pub(crate) fn write(
         reasons.extend(jump::write::loss(&pattern.value, &timers));
         let keeping = keeping.as_ref().filter(|_| ptr::eq(&pattern.value, main));
         let mut changes = changes(
-            &pattern.value,
+            led.as_ref().unwrap_or(&pattern.value),
             sideways,
             first,
             keeping,
@@ -293,8 +294,11 @@ pub(crate) fn write(
     }
     let several = patterns.len() > 1;
     let turns_itself = main.slope.is_some() && main.walls.is_some();
-    reasons.extend((is_flying && !turns_itself && !is_free).then_some(BEFORE_FLOORS));
-    records.extend(turns.records(keeping.is_some() || is_flying));
+    reasons.extend((is_flying && !turns_itself && !is_loose).then_some(BEFORE_FLOORS));
+    records.extend(match lead {
+        Some(lead) => lead.records(),
+        None => turns.records(keeping.is_some() || is_flying),
+    });
     reasons.extend(turns.losses_of_speed());
     let in_order = several && bot.patterns_in_order;
     records.extend([
@@ -340,7 +344,7 @@ fn before_turn(main: &Pattern, start: First) -> (Pattern, First) {
 }
 
 /// Returns the first directions with the other side. Each new life, the first direction of a flight that begins with an event already counts as a change, after the bot has chosen its side (`AB_M_BOT` 23664 and 23781), so
-/// [`TOGETHER`] turns that around at once.
+/// the event of a flight that leads turns that around at once.
 fn mirrored(first: First) -> First {
     let turned = |start: Start| Start {
         half: start.half.opposite(),
@@ -348,7 +352,29 @@ fn mirrored(first: First) -> First {
     };
     First {
         sideways: first.sideways.map(turned),
+        forward: first.forward.map(turned),
         ..first
+    }
+}
+
+/// Returns a pattern whose flight only turns around with its level movement.
+fn following(pattern: &Pattern) -> Pattern {
+    let upward = pattern.upward.map(|swing| Swing {
+        first: None,
+        ..without_end(swing)
+    });
+    Pattern {
+        upward,
+        ..pattern.clone()
+    }
+}
+
+/// Returns a pattern whose level movement only turns around with its flight.
+fn led(pattern: &Pattern) -> Pattern {
+    Pattern {
+        sideways: pattern.sideways.map(without_end),
+        forward: pattern.forward.map(without_end),
+        ..pattern.clone()
     }
 }
 

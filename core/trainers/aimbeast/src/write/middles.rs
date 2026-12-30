@@ -2,13 +2,13 @@
 //!
 //! The first way of such a bot is shorter than all later ones, and here all ways to one side last equally long. So its first way to the side is a movement profile of its own, which the bot takes once. The one
 //! after that goes to the other side first and lasts as long as the run, so the first one never comes back in a life. A change of the profile does nothing to a flight up and down, so an event leads that
-//! over its first way (`flight/write.rs`). If nothing is in its way, its flight also turns it around to the sides, so it needs no second profile (`write/movement.rs`).
+//! over its first way (`flight/write.rs`). If its flight also turns it around to the sides, it needs no second profile (`wall/slopes.rs`).
 
 #[cfg(test)]
 mod tests;
 
 use crate::AIMBEAST;
-use crate::common::free::{is_free, is_slanted};
+use crate::wall::slopes::{Lead, Part};
 use contracts::scenario::Scenario;
 use contracts::scenario::profiles::{Bot, Pattern, Range, Start};
 use physics::obstacles::Obstacles;
@@ -26,11 +26,11 @@ pub(crate) fn settle(scenario: &Scenario) -> Option<Scenario> {
         let Some((bot, first)) = bot.and_then(|bot| shorter(bot).map(|first| (bot, first))) else {
             continue;
         };
-        let is_led = is_slanted(bot)
-            && map.is_some_and(|map| {
-                let walls = walls.get_or_init(|| Obstacles::of(map));
-                is_free(bot, map.areas(&kind.name), walls)
-            });
+        let lead = map.and_then(|map| {
+            let walls = walls.get_or_init(|| Obstacles::of(map));
+            Lead::of(bot, map.areas(&kind.name), map, walls)
+        });
+        let is_led = lead.is_some_and(|lead| lead.part == Part::Upright);
         is_changed |= if first <= AIMBEAST.play_gaits.first {
             skip(bot)
         } else {

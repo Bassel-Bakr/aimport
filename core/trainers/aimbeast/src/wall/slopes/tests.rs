@@ -1,15 +1,12 @@
-//! Tests for slopes, which play the rules of the game from the head of this file.
+//! Tests for bots that fly along slopes. `core/tests/conversions/rides.rs` plays them.
 
 use super::*;
 use contracts::scenario::Sourced;
 use contracts::scenario::map::SpawnGroup;
-use contracts::scenario::profiles::{First, Flight, Pattern};
+use contracts::scenario::profiles::{First, Flight, Start, WallTurn};
 use geometry::maths::Maths;
 use geometry::space::Rotation;
 use physics::heights::pushed::samples::sphere;
-
-/// Time of a frame.
-const FRAME: f64 = 1.0 / 144.0;
 
 /// Returns a bot that flies to its right and up with 1800 cm/s, so many degrees above the level.
 fn climber(angle: f64, acceleration: f64) -> Bot {
@@ -31,7 +28,21 @@ fn climber(angle: f64, acceleration: f64) -> Bot {
         down_acceleration: acceleration * rise,
         ..Flight::default()
     });
+    let swing = Some(Swing {
+        there: Range::new(99.0, 99.0),
+        back: Range::new(99.0, 99.0),
+        ..Swing::default()
+    });
     bot.patterns = vec![Sourced::unsourced(Pattern {
+        sideways: swing,
+        upward: swing,
+        slope: Some(Half::Back),
+        walls: Some(WallTurn {
+            delay: Range::default(),
+            speed: None,
+            gap: 0.0,
+            ahead: false,
+        }),
         first: First {
             sideways: start(Half::Back),
             upward: start(Half::There),
@@ -76,75 +87,107 @@ fn look(wall: &Solid, from: Point, way: Point) -> Option<f64> {
     (near <= far).then_some(near)
 }
 
-/// Returns the number of a record.
-fn value(records: &[NamedValue], name: &str) -> f64 {
-    let found = records.iter().find(|(key, _)| *key == name);
-    match found.expect("it is written").1 {
-        Value::Float(number) => f64::from(number),
-        _ => panic!("{name} is no number"),
-    }
+/// Returns how a bot keeps its parts together on a map.
+fn lead(bot: &Bot, map: &Map) -> Option<Lead> {
+    Lead::of(bot, map.areas("A"), map, &Obstacles::of(map))
 }
 
-/// Plays a bot for 60 seconds, and returns how often it turned around and how far it was from its slope at
-/// most.
-fn fly(angle: f64, acceleration: f64) -> (usize, f64) {
-    let bot = climber(angle, acceleration);
-    let mut map = small_walls(angle);
-    let records = records(Some(&map), "A", &bot);
-    assert!(widen(&mut map, "A", &bot));
-    let looks = [Point::new(0.0, 1.0, 0.0), Point::new(0.0, 0.0, 1.0)];
-    let ranges = [SIDES[1], HEIGHTS[0]].map(|name| value(&records, name));
-    let movement = &bot.character.movement;
-    let speeds = [movement.speed, movement.flight.unwrap().up_speed];
-    let forces = [
-        movement.acceleration,
-        movement.flight.unwrap().up_acceleration,
-    ];
-    let across = looks[0] * -speeds[1] + looks[1] * speeds[0];
-    let radius = bot.character.hitbox.radius;
-    let (mut place, mut sides, mut speed) = (Point::default(), [1.0; 2], [0.0; 2]);
-    let (mut turns, mut worst) = (0, 0.0_f64);
-    for _ in 0..(60.0 / FRAME) as usize {
-        for part in 0..2 {
-            let way = looks[part] * sides[part];
-            let mut walls = map.solids.iter();
-            let is_near = |wall| look(wall, place + way * radius, way);
-            if walls.any(|wall| is_near(wall).is_some_and(|it| it < ranges[part])) {
-                sides[part] = -sides[part];
-                turns += 1;
-            }
-        }
-        for part in 0..2 {
-            let missing = sides[part] * speeds[part] - speed[part];
-            let step = forces[part] * FRAME;
-            speed[part] += missing.clamp(-step, step);
-            place = place + looks[part] * (speed[part] * FRAME);
-        }
-        worst = worst.max(across.dot(place).abs() / 1800.0);
-    }
-    (turns, worst)
-}
-
-/// Rules 2 and 3 at the head of this file hold for steep and shallow slopes, and for a bot that slows
-/// down for a long time: it turns around at both ends and stays within the way of one frame of its slope.
+/// The part leads that sees the walls more directly. A bot that waits for a hit is led by its flight.
 #[test]
-fn bots_stay_on_their_slope() {
+fn the_part_that_sees_the_walls_leads() {
+    for (angle, waits, part) in [
+        (5.0, false, Part::Level),
+        (40.0, false, Part::Level),
+        (50.0, false, Part::Upright),
+        (85.0, false, Part::Upright),
+        (5.0, true, Part::Upright),
+    ] {
+        let mut bot = climber(angle, 25_600.0);
+        bot.waits = waits;
+        let found = lead(&bot, &small_walls(angle)).map(|lead| lead.part);
+        assert_eq!(found, Some(part), "{angle} {waits}");
+    }
+}
+
+/// The leading look hits its wall as soon as the bot has only the way left that it needs to slow down, for steep and shallow slopes. The other part looks for nothing.
+#[test]
+fn looks_end_where_the_bot_has_to_turn() {
     for angle in [5.0, 20.0, 45.0, 70.0, 85.0] {
         for acceleration in [25_600.0, 5_000.0] {
-            let (turns, worst) = fly(angle, acceleration);
-            assert!(turns >= 40, "{angle} {acceleration}: {turns} turns");
-            assert!(worst < 1800.0 * FRAME, "{angle} {acceleration}: {worst} cm");
+            let bot = climber(angle, acceleration);
+            let kind = BotKind {
+                profile: Some(Sourced::unsourced(bot.clone())),
+                ..crate::spawn::samples::kind("A", 0.0)
+            };
+            let map = with_ends(small_walls(angle), &[&kind], &mut Vec::new());
+            let own = lead(&bot, &map).expect("it sees both walls");
+            let slope = Slope::of(&bot).expect("it flies along one");
+            for way in slope.ways(&Area::default()) {
+                let index = usize::from(match own.part {
+                    Part::Level => !way.is_first,
+                    Part::Upright => way.along.z < 0.0,
+                });
+                let direction = match own.part {
+                    Part::Level => way.level,
+                    Part::Upright => Point::new(0.0, 0.0, way.along.z.signum()),
+                };
+                let size = match own.part {
+                    Part::Level => slope.size[0],
+                    Part::Upright => slope.size[1],
+                };
+                let (far, _) = slope
+                    .turn(&way, &Obstacles::of(&map))
+                    .expect("a wall is there");
+                let place = way.along * far + direction * size;
+                let found = map
+                    .solids
+                    .iter()
+                    .find_map(|wall| look(wall, place, direction));
+                let found = found.expect("the wall is large enough");
+                assert!(
+                    (found - own.ranges[index]).abs() < 1e-6,
+                    "{angle} {acceleration}: {found} {own:?}"
+                );
+            }
         }
     }
 }
 
-/// Without a wall across the slope, the ranges stay as they are, and the bot leaves it.
+/// With a level floor at one end and an upright wall at the other one, no single look sees both. The map stays as it is, and the report says that the bot leaves its slope.
 #[test]
-fn other_walls_change_nothing() {
+fn a_floor_and_a_wall_lead_nobody() {
     let bot = climber(45.0, 25_600.0);
-    let mut map = small_walls(20.0);
-    let before = map.clone();
-    assert!(!widen(&mut map, "A", &bot));
-    assert_eq!(map, before);
-    assert!(records(Some(&map), "A", &bot).is_empty());
+    let mut map = small_walls(45.0);
+    for (solid, place) in map.solids.iter_mut().zip([
+        Point::new(0.0, 1000.0, 1000.0),
+        Point::new(0.0, -1000.0, -1000.0),
+    ]) {
+        solid.position = place;
+        solid.rotation = Rotation::default();
+        solid.surface = Surface::Wall;
+    }
+    map.solids[0].size = Point::new(1000.0, 10.0, 1000.0);
+    map.solids[1].size = Point::new(1000.0, 1000.0, 10.0);
+    assert_eq!(lead(&bot, &map), None);
+    let kind = BotKind {
+        profile: Some(Sourced::unsourced(bot)),
+        ..crate::spawn::samples::kind("A", 0.0)
+    };
+    let mut reasons = Vec::new();
+    assert_eq!(with_ends(map.clone(), &[&kind], &mut reasons), map);
+    assert_eq!(reasons, [LEAVES]);
+}
+
+/// A flight that follows is sent nowhere, so that its turns up and down take equally long.
+#[test]
+fn flights_that_follow_are_sent_nowhere() {
+    let own = lead(&climber(5.0, 25_600.0), &small_walls(5.0)).expect("it is led");
+    let event = own.event();
+    assert_eq!(event.names, ["ON DIRECTION CHANGED (L/R)", "FLY UP/DOWN"]);
+    assert_eq!(event.power, Some(Range::new(0.0, 0.0)));
+    let records = own.records();
+    let shortest = records
+        .iter()
+        .find(|(name, _)| *name == "MinimumDistanceThreshold");
+    assert_eq!(shortest.map(|(_, value)| value), Some(&number(0.0)));
 }
