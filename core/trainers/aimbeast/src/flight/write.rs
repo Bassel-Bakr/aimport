@@ -22,6 +22,10 @@ const DRIFTS: &str = "it goes on with its speed in its pauses between up and dow
 /// Reason for a bot that gravity pulls down in its pauses between up and down.
 const SINKS: &str = "gravity does not make it sink in its pauses between up and down";
 
+/// Reason for a bot that never holds its key for flying down.
+const FALLS: &str =
+    "gravity makes the speed of its flight down, because it only holds its key for up";
+
 /// Tells whether a flying bot can turn around with the acceleration of its next direction.
 fn turns(flight: Flight) -> bool {
     flight.up_acceleration > 0.0 && flight.down_acceleration > 0.0
@@ -101,7 +105,7 @@ fn pauses(movement: &Movement, flight: Flight) -> [f64; 2] {
     let down = if down > flight.pull {
         down - flight.pull
     } else {
-        brakes(flight)[1]
+        brakes(flight, false)[1]
     };
     [
         slowed(up + flight.pull, flight.up_speed, 0.0),
@@ -147,17 +151,18 @@ impl Turn {
     }
 }
 
-/// Returns how fast a bot slows down before it turns around without a pause.
-fn brakes(flight: Flight) -> [f64; 2] {
+/// Returns how fast a bot slows down before it turns around without a pause. Only gravity brakes the way up of one that falls then.
+fn brakes(flight: Flight, falls: bool) -> [f64; 2] {
+    let turning = if falls { 0.0 } else { flight.turning };
     [
-        braking(flight.up_speed, flight.down_acceleration, flight.turning),
+        braking(flight.up_speed, flight.down_acceleration, turning),
         braking(flight.down_speed, flight.up_acceleration, flight.turning),
     ]
 }
 
 /// Returns a flight whose highest speeds are not above those that the bot reaches on its ways up and down. Some bots have
 /// such a high one in their file that only their acceleration limits them.
-fn reached(flight: Flight, swing: &Swing) -> Flight {
+fn reached(flight: Flight, swing: &Swing, falls: bool) -> Flight {
     let least = |speed: f64, most: f64| if most > 0.0 { speed.min(most) } else { speed };
     let up = Turn {
         gain: flight.up_acceleration,
@@ -178,7 +183,7 @@ fn reached(flight: Flight, swing: &Swing) -> Flight {
     if swing.pause.max > 0.0 || !turns(flight) {
         return from_rest;
     }
-    let slows = brakes(from_rest);
+    let slows = brakes(from_rest, falls);
     limited([
         Turn {
             slow: slows[0],
@@ -191,9 +196,9 @@ fn reached(flight: Flight, swing: &Swing) -> Flight {
     ])
 }
 
-/// Returns a flight whose ways down are its falls, if nothing but gravity leads it down.
-fn with_fall(flight: Flight) -> Flight {
-    if flight.down_speed > 0.0 || flight.pull <= 0.0 {
+/// Returns a flight whose ways down are its falls, if nothing but gravity leads it down: because its key for down does nothing, or because it never holds that.
+fn with_fall(flight: Flight, falls: bool) -> Flight {
+    if flight.down_speed > 0.0 && !falls || flight.pull <= 0.0 {
         return flight;
     }
     Flight {
@@ -229,10 +234,12 @@ pub(crate) fn records(
     let (Some(flight), Some(swing)) = (movement.flight, pattern.upward) else {
         return Vec::new();
     };
-    let drifts = drifts(&swing, movement, reached(flight, &swing));
+    let falls = pattern.falls();
+    reasons.extend(falls.then_some(FALLS));
+    let drifts = drifts(&swing, movement, reached(flight, &swing, falls));
     reasons.extend(drifts.then_some(DRIFTS));
     let swing = if drifts { joined(&swing) } else { swing };
-    let flight = reached(with_fall(flight), &swing);
+    let flight = reached(with_fall(flight, falls), &swing, falls);
     let stops = swing.pause.max > 0.0;
     let sinks = stops && flight.pull > 0.0;
     reasons.extend(sinks.then_some(SINKS));
@@ -241,7 +248,7 @@ pub(crate) fn records(
     } else if stops {
         [movement.braking_deceleration; 2]
     } else {
-        brakes(flight)
+        brakes(flight, falls)
     };
     let speeds = [flight.up_speed, flight.down_speed];
     let slows = waits.map_or(slows, |times| {
@@ -271,7 +278,10 @@ pub(crate) fn records(
         fit(ways, height)
     };
     reasons.extend((own != ways).then_some(SLOWER));
-    let [up, down] = weights(pattern.upward, pattern.first.upward);
+    let [up, down] = match pattern.upward {
+        Some(own) if falls => [own.there, own.back].map(Range::mean),
+        own => weights(own, pattern.first.upward),
+    };
     let mut records = vec![
         ("Fly System", text("V2 (LMP)")),
         ("FlyAvoidRepeatingDodgeDirections", Value::Bool(true)),

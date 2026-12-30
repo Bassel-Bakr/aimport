@@ -4474,6 +4474,9 @@ such a bot. If each hit of the player kills it, it loses its distance to the pla
 the start, which the report says. The distance to others of its team is a value of its own (`Pattern::mate_distance`), and the rules
 of the arena play it (`constants/kovaaks/targets.json`). A bot of Aimbeast only knows the player, so a conversion leaves it out and says so.
 
+**Always back [since 2026-12-30]** (`core/trainers/aimbeast/src/distance/mates.rs`). If the shortest distance is longer than the whole map, a bot goes back wherever the others are. Then the same distance to the player does the same, because the player is never that far away either. "Back" is the way against the view of its spawn point for both. 14 installed scenarios have such bots,
+such as VT Pasu Viscose Advanced S5, the four "1w4t Pasu Raspberry", the "Pasu Perfected Goated" ones and both "eth Pasu Micro". They fly back and to the side at the same time, until they reach the wall behind them, and then along that. Until then, the conversion only let them move to the sides.
+
 **Why it matters.** 279 KovaaKs scenarios have bots with `NoAiming` that move. Until now, all of them went around the
 player. In "KovaaKs Sandbox Intro Scenario", the bot came down the front of the stairs on the right that way, which the
 user saw on 2026-12-21, and in KovaaKs it never leaves its line.
@@ -5200,6 +5203,9 @@ faster game, and enough shots have hit it, or until it dies by itself.
 **Counts.** 168 installed scenarios have bots that can move ahead and back and are faster or slower back. 9 of them get another
 speed. Both "REVENGE - 2Click Pressure" now have 500 cm/s, and the others change by at most 0.1%, because their bots live much
 longer than they move in one direction.
+
+**A distance to others counts too.** A bot that does not know the player keeps its distances to another one of its team (C-071). With 100000 for both, it holds the key for back all the time while another one lives, so it is never faster by `StrafeSpeedMult`, which only counts without that key (`SetMoveSpeed`, C-009). In the "Pasu Perfected Goated"
+scenarios, in "eth PP Micro" and in both "eth Pasu Micro", a wall is right behind the bots, so they only move to the sides, with the 800 cm/s of `MaxSpeed`. Until 2026-12-30, the conversion forgot that key and wrote 8000 cm/s, because `StrafeSpeedMult` is 10 there. With the 1150 cm/s² of these bots, they got up to 4,000 cm/s.
 
 **Limits.** The second is a guess. If there are several targets at once, some live longer. Zones that kill a bot do not
 count, and neither do its reactions to hits. A bot whose first direction is random keeps the mean of both.
@@ -6094,6 +6100,10 @@ Gravity comes from the engine (`PhysFalling`, 0x142b3d020), not from `HandleJump
 walking one (0x1410715f0), and so it falls in the air **[read]**. A key that is weaker than gravity does not lift it. Until 2026-12-28, AimPort let no gravity pull without a key, and no row of
 `c100_movement.tsv` has both. 21 installed scenarios do, such as VT Smoothbot Novice, Intermediate and Advanced, whose targets go on with their speed up in
 their pauses of 0.1 to 0.2 s and lose 1960 cm/s of it in a second.
+
+**Up by chance, and down by gravity [chosen, since 2026-12-30]** (`core/trainers/kovaaks/src/movement/keys.rs`, `Pattern::falls`). A flying bot with a `JumpFrequency`, a `CrouchInAirFrequency` of 0 and a `Gravity` never holds the key for down, but it falls whenever it does not hold the one for up. So it moves both ways. In Aimbeast, its ways up last as long as the key is held in
+a row, on average and with the same spread, and its ways down as long as it is not. A way down is a fall: it has the acceleration of the gravity, which also brakes the way up before it. The next way up begins with the key, so the friction of the source for turning brakes the fall. A new bot holds the key with its chance, so `FlyUpWeight` and `FlyDownWeight` are the mean times of both ways. Until then, such a bot stayed at its height. 9 installed scenarios have one. Without a `Gravity`, it still does,
+because it would only rise until something stops it.
 
 **Pauses in Aimbeast [chosen].** If a bot keeps more than half of its speed until the end of a pause, the pause becomes a part of the way before it, and if not, `FlyPauseSwap` makes it rest. What counts is the speed that it reaches on its ways, not the highest one of its file. Until 2026-12-29, it was the latter: in "Aimerz+ PreciseTrack S1 Modified", the target may fly with 3,000 cm/s but only gets to 540 in the 0.4 s of a way,
 and then rests for 2 to 3 s. AimPort let it go on with that speed, so it got 1,121 cm away from its middle height instead of 455.

@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::AIMBEAST;
+use contracts::scenario::profiles::{Held, Jumps};
 
 /// Frame rates, from slow computers to the fastest ones.
 const RATES: [f64; 9] = [30.0, 45.0, 60.0, 90.0, 144.0, 240.0, 480.0, 2000.0, 4000.0];
@@ -45,6 +46,44 @@ fn ways_down_without_a_speed_are_falls() {
         let records = written(flight, swing);
         let down = ["FlyDownSpeed", "FlyDownAcceleration"].map(|name| found(&records, name));
         assert_eq!(down, [speed, pull]);
+    }
+}
+
+/// A bot that only holds its key for up falls while it does not, although its key for down has a speed. Gravity alone also brakes its way up. A new bot holds the key as likely as at any other moment. Until 2026-12-30, such a bot stayed at its height, as in "eth Pasu Micro Medium".
+#[test]
+fn bots_that_only_fly_up_fall_in_between() {
+    let movement = Movement {
+        flight: Some(Flight {
+            pull: 240.0,
+            down_speed: 610.0,
+            ..even(520.0, 520.0, 100_000.0)
+        }),
+        ..Movement::default()
+    };
+    let up = Jumps {
+        interval: Range::new(0.25, 0.75),
+        held: Held::ByChance(0.4),
+    };
+    let pattern = Pattern {
+        upward: Some(Swing {
+            there: Range::new(0.0, 1.6),
+            back: Range::new(0.0, 2.4),
+            ..Swing::default()
+        }),
+        lifts: [Some(up), None],
+        ..Pattern::default()
+    };
+    let records = records(&pattern, &movement, (None, None), &mut Vec::new());
+    for (name, expected) in [
+        ("FlyUpSpeed", 520.0),
+        ("FlyUpAcceleration", 520.0),
+        ("FlyUpDeceleration", 240.0),
+        ("FlyDownAcceleration", 240.0),
+        ("FlyUpWeight", 0.8),
+        ("FlyDownWeight", 1.2),
+    ] {
+        let found = found(&records, name);
+        assert!((found - expected).abs() < 1e-4, "{name}: {found}");
     }
 }
 

@@ -7,12 +7,12 @@ use crate::common::times::{counted, is_mixed, times};
 use crate::common::turns::turns;
 use crate::file::kinds::DODGE;
 use crate::file::profiles::Profiles;
-use crate::movement::keys::crossed;
+use crate::movement::keys::{alone, crossed};
 use contracts::SCENARIO;
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{
-    First, Half, Heading, Held, Jumps, Movement, Pattern, Range, Reaction, Renewal, Start, Swing,
-    WallTurn,
+    First, Flight, Half, Heading, Held, Jumps, Movement, Pattern, Range, Reaction, Renewal, Start,
+    Swing, WallTurn,
 };
 use support::settings::Settings;
 
@@ -62,7 +62,9 @@ pub(crate) fn pattern(
             first: first_time(profile, &swing),
             ..swing
         }),
-        upward: movement.flight.and_then(|_| upward(profile)),
+        upward: movement
+            .flight
+            .and_then(|flight| upward(profile).or_else(|| falling(profile, flight))),
         lifts: movement.flight.map_or([None; 2], |_| lifts(profile)),
         slope: None,
         first: First {
@@ -221,6 +223,16 @@ fn upward(profile: &Settings) -> Option<Swing> {
     turns(profile).or_else(|| does_both.then(by_chance).flatten())
 }
 
+/// Reads how a flying bot moves up and down that only holds its key for up, if gravity pulls it down without it.
+fn falling(profile: &Settings, flight: Flight) -> Option<Swing> {
+    let rises = flight.up_speed > 0.0 && flight.up_acceleration > 0.0;
+    let is_pulled = flight.pull > 0.0 && flight.whole.is_none();
+    let [up, None] = lifts(profile) else {
+        return None;
+    };
+    up.filter(|_| rises && is_pulled).and_then(alone)
+}
+
 /// Tells whether a bot stops turning, jumping or crouching at some time, because its next time to do that never comes (0x1410359f0, 0x14102c920 and
 /// 0x141030280).
 pub(crate) fn stops(profile: &Settings) -> bool {
@@ -257,6 +269,9 @@ pub(crate) fn vertical_caveat(profile: &Settings, body: &Settings) -> Option<&'s
     match (is_used("JumpFrequency"), is_used("CrouchInAirFrequency")) {
         _ if in_turns || !body.flag("IsFlyer") => None,
         (true, true) => Some("it flies up and down in turn instead of by chance"),
+        (true, false) if body.signed("Gravity") > 0.0 => {
+            Some("it flies up and falls in turn instead of by chance")
+        }
         (false, false) => None,
         _ => Some("a bot that only flies up or only down stays at its height"),
     }

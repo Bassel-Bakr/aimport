@@ -5,6 +5,7 @@
 //! pauses let the new bot move about like that. No formula gives them, so they are searched for
 //! (docs/porting-followup.md, C-038).
 
+pub(crate) mod mates;
 pub(crate) mod read;
 pub(crate) mod search;
 pub(crate) mod sliding;

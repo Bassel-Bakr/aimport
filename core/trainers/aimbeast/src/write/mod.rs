@@ -16,6 +16,7 @@ pub(crate) mod trials;
 use std::error::Error;
 
 use crate::AIMBEAST;
+use crate::distance::mates;
 use crate::file::format::{FString, Value};
 use crate::file::parts::{NamedValue, Parts, encode};
 use crate::file::schema::SCENARIO;
@@ -73,6 +74,8 @@ pub(crate) fn files(
     let movement = if is_stage { Effort::Quick } else { effort };
     let upright = level::settle(scenario);
     let scenario = upright.as_ref().unwrap_or(scenario);
+    let retreating = mates::retreat(scenario);
+    let scenario = retreating.as_ref().unwrap_or(scenario);
     let lifted = overhead::lift(scenario, report);
     let scenario = lifted.as_ref().unwrap_or(scenario);
     let spring = springs::lay(scenario, report);

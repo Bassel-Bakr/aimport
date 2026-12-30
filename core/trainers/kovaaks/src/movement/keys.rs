@@ -67,6 +67,34 @@ pub(super) fn crossed([up, down]: [Jumps; 2]) -> Option<Swing> {
     })
 }
 
+/// Returns how a bot moves up and down that holds the key for up by chance and falls without it, as if somebody had watched it for long. It goes on in the same way while the chance says the same again.
+pub(crate) fn alone(up: Jumps) -> Option<Swing> {
+    let numbers = &KOVAAKS.movement_keys;
+    let mut dice = Dice(numbers.seed);
+    let mut key = Key {
+        jumps: up,
+        end: 0.0,
+        is_held: false,
+    };
+    key.go_on(&mut dice);
+    let mut ways = [Vec::new(), Vec::new()];
+    let mut since = 0.0;
+    for _ in 0..numbers.draws {
+        let (now, was_held) = (key.end, key.is_held);
+        key.go_on(&mut dice);
+        if key.is_held != was_held {
+            ways[usize::from(!was_held)].push(now - since);
+            since = now;
+        }
+    }
+    let [there, back] = ways.map(|times| spread(&times));
+    Some(Swing {
+        there: there.filter(|time| time.max > 0.0)?,
+        back: back?,
+        ..Swing::default()
+    })
+}
+
 /// Returns the evenly drawn times that have the mean of some others and differ as much, but are never below 0.
 fn spread(times: &[f64]) -> Option<Range> {
     let count = times.len() as f64;

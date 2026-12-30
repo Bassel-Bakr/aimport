@@ -5612,6 +5612,33 @@ fn brush(name: &str, mesh: &str) -> String {
     )
 }
 
+/// Two bots that die at the first hit, so they never know the player, want to be 1 km away from each other, so each always holds the key for back too. That key lets them go back in Aimbeast as well, and `StrafeSpeedMult` never counts with it. A bot alone has nobody to keep away from, so it only moves to the sides, as fast as that setting says. Until 2026-12-30, the bots of "eth Pasu Micro Medium" only moved to the sides, and ten times too fast.
+#[test]
+fn bots_that_keep_away_from_each_other_go_back() {
+    let sections = with(PROFILES, "Body", "StrafeSpeedMult=10\nMaxHealth=1");
+    let sections = with(&sections, "A", "NoAiming=true");
+    let far = "ToggleLeftRight=true\nMinTargetDistance=100000\nMaxTargetDistance=100000";
+    let sections = with(&sections, "Dodge", far);
+    let sections = with(&sections, "Gun", "DamagePerShot=1\nDamageAtMaxRange=1");
+    let json = format!(
+        "{{\"version\":\"1.0.0\",\"objects\":[{}]}}",
+        brush("Default", "Cube")
+    );
+    for (bots, teams, speed, goes_back) in [
+        ("A.bot;A.bot", "2;2", 500.0, true),
+        ("A.bot", "2", 5000.0, false),
+    ] {
+        let files = convert_text(&format!(
+            "Name=Box\nPlayerProfile=Me\nAddedBots={bots}\nPlayerTeam=1\nBotTeams={teams}\nMapName=Box.map\n{sections}[Map Data]\n{json}"
+        ));
+        let expected = [
+            ("MovementSpeed", float(speed)),
+            ("KeepDistanceFromPlayer?", flag(goes_back)),
+        ];
+        files.assert_records("Box - A.bot", &expected);
+    }
+}
+
 /// Counts the blocks of a kind in a list of the new map.
 #[track_caller]
 fn block_count(files: &Files, list: &str, kind: &str) -> usize {

@@ -1104,6 +1104,11 @@ impl Pattern {
         self.upward.filter(|_| is_steady)
     }
 
+    /// Tells whether the bot only holds the key for flying up, by chance, and falls while it does not.
+    pub fn falls(&self) -> bool {
+        self.upward.is_some() && matches!(self.lifts, [Some(_), None])
+    }
+
     /// Tells whether the bot flies up and down with its two keys in turns.
     pub fn flies_in_turns(&self) -> bool {
         let mut keys = self.lifts.iter().flatten();
@@ -1129,11 +1134,10 @@ impl Pattern {
     /// Returns how much of its time the bot moves neither ahead nor back, ahead, and
     /// back. It is 0 for a direction that only leads back to the distance that the bot
     /// keeps, and nothing for one that it never takes. A bot that keeps a single
-    /// distance is never there, so it always moves ahead or back.
+    /// distance is never there, so it always moves ahead or back. One that does not know the player keeps it to others.
     pub fn shares(&self) -> [Option<f64>; 3] {
-        let distance = self
-            .distance
-            .unwrap_or(Range::new(0.0, SCENARIO.profiles.farthest));
+        let distance = self.distance.or(self.mate_distance);
+        let distance = distance.unwrap_or(Range::new(0.0, SCENARIO.profiles.farthest));
         let returns = [
             distance.max < SCENARIO.profiles.farthest,
             distance.min > 0.0,
