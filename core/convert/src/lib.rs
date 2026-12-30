@@ -1,9 +1,11 @@
 //! Conversion between any two games, through the neutral scenario.
 
 mod courses;
+mod doors;
 mod fitting;
 mod numbers;
 mod observing;
+mod reach;
 mod rebounds;
 mod touches;
 mod tuning;
@@ -88,12 +90,13 @@ impl<'a> Conversion<'a> {
         new_name: &str,
         options: impl Into<Options>,
     ) -> Result<Self, Box<dyn Error>> {
-        let (mut scenario, report, file) = fitting::read(&source, target)?;
+        let (mut scenario, mut report, file) = fitting::read(&source, target)?;
         let source = Played {
             file: &file,
             ..source
         };
         touches::settle(source, &mut scenario);
+        doors::settle(source, &mut scenario, &mut report);
         let course = courses::course(source, &scenario);
         if let Some(player) = &mut scenario.player {
             player.value.course = course;
@@ -138,6 +141,13 @@ impl<'a> Conversion<'a> {
         };
         let game = (self.target, self.options);
         if let Some(scenario) = tuning::settled(&source, &self.scenario, game, writers) {
+            self.scenario = scenario;
+        }
+        let quickly = |scenario: &Scenario| {
+            let mut unused = Report::default();
+            self.target.write(scenario, quick, &mut unused).ok()
+        };
+        if let Some(scenario) = doors::steadied(self.target, &self.scenario, quickly) {
             self.scenario = scenario;
         }
         let write = |scenario: &Scenario| self.files(scenario).ok();

@@ -27,6 +27,34 @@ pub struct Map {
     pub exits: Vec<Exit>,
     /// What ends the run by a touch while it goes back and forth.
     pub movers: Vec<Mover>,
+    /// What stands in the way until enough bots are dead.
+    pub doors: Vec<Door>,
+    /// The ways out that everybody sees and that open when enough bots are dead.
+    pub ways: Vec<Way>,
+}
+
+/// An upright box that everybody sees and that stops everything until so many bots are dead.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Door {
+    /// Its middle.
+    pub place: Point,
+    /// How long it is along each axis.
+    pub size: Point,
+    /// The number of kills after which it is gone.
+    pub kills: u32,
+}
+
+/// A teleporter for the player that everybody sees and that opens when so many bots are dead.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Way {
+    /// Where the middle of the player is in front of it.
+    pub place: Point,
+    /// The direction in which the player looks who gets there from it. The teleporter is on the other side.
+    pub rotation: Rotation,
+    /// Where it leads.
+    pub passage: Passage,
+    /// The number of kills after which it is open.
+    pub kills: u32,
 }
 
 /// Something that goes back and forth on a straight line for the whole run, and ends it when the player touches it.

@@ -214,6 +214,8 @@ pub struct All {
     pub zone_shoves: ZoneShoves,
     /// Those of `zone::route`.
     pub zone_route: ZoneRoute,
+    /// Those of `zone::doors`.
+    pub zone_doors: ZoneDoors,
     /// Those of `zone::things`.
     pub zone_things: ZoneThings,
     /// Those of `zone::movers`.
@@ -1568,6 +1570,20 @@ pub struct ZoneRoute {
     pub turns: usize,
     /// The rows of these points: how high the middle of the round part is, as a share of the straight half of the body, and by how many degrees they look up.
     pub rows: Vec<[f64; 2]>,
+}
+
+/// The numbers of `zone::doors`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZoneDoors {
+    /// How deep a way out is, in centimetres.
+    pub deep: f64,
+    /// How wide it is.
+    pub wide: f64,
+    /// How far its middle is behind the place where the player arrives.
+    pub behind: f64,
+    /// How much larger the block around it is that keeps the player away.
+    pub around: f64,
 }
 
 /// The numbers of `zone::things`.

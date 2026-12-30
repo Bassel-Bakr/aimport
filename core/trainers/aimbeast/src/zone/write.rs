@@ -6,9 +6,10 @@ use crate::common::pads::TrackPad;
 use crate::common::places::structs;
 use crate::common::portals::{PORTAL, Portal, way_out};
 use crate::file::parts::NamedValue;
+use crate::zone::doors::{self, Exit, Gate};
 use crate::zone::movers::Shuttle;
 use crate::zone::things::{Leading, PAD, PAD_SIZE, PADS, PORTALS, Pad, portal};
-use crate::zone::trapdoors::{CONTAINERS, Shaft, vanishing};
+use crate::zone::trapdoors::{self, CONTAINERS, Shaft, vanishing};
 use crate::zone::users::{Users, Visitor};
 use contracts::scenario::map::{Effect, Harm, Map, Zone};
 use contracts::scenario::profiles::Character;
@@ -61,6 +62,10 @@ pub(crate) struct Things {
     trapdoors: Vec<(Block, i32)>,
     /// The blocks that end the run and go back and forth.
     shuttles: Vec<Shuttle>,
+    /// The doors that open after some kills.
+    gates: Vec<Gate>,
+    /// The ways out that do.
+    exits: Vec<Exit>,
 }
 
 /// Tells whether a zone ends the run, because it takes away more health at once than anybody may lose in it.
@@ -136,6 +141,9 @@ pub(crate) fn build(
     reasons.dedup();
     let shuttles = map.movers.iter().flat_map(|it| Shuttle::all(it, &LAST));
     things.shuttles = shuttles.collect();
+    things.gates = map.doors.iter().map(doors::door).collect();
+    let rise = AIMBEAST.common_bodies.half_player;
+    things.exits = map.ways.iter().map(|way| doors::exit(way, rise)).collect();
     things
 }
 
@@ -155,7 +163,8 @@ impl Things {
                 let Some(player) = users.player.filter(|_| !harm.spares_player) else {
                     return reasons;
                 };
-                if harm.damage.is_infinite() {
+                let is_deadly = harm.damage >= player.character.health.max(f64::MIN_POSITIVE);
+                if is_deadly && !player.character.invincible || harm.damage.is_infinite() {
                     self.deadly.push(DEADLY.fill(position, rotation, size));
                     reasons.push(VISIBLE);
                 } else if !player.character.invincible {
@@ -266,7 +275,10 @@ impl Things {
         let blocks = self.deadly.iter_mut().chain(&mut self.last);
         let blocks = blocks.chain(self.trapdoors.iter_mut().map(|(block, _)| block));
         let shuttles = self.shuttles.iter_mut().flat_map(|it| &mut it.blocks);
-        let blocks = blocks.chain(shuttles);
+        let gates = self.gates.iter_mut().map(|gate| &mut gate.block);
+        let exits = self.exits.iter_mut();
+        let exits = exits.flat_map(|exit| exit.portals.iter_mut().chain([&mut exit.gate.block]));
+        let blocks = blocks.chain(shuttles).chain(gates).chain(exits);
         for block in blocks.chain(pads).chain(portals) {
             block.position.z += step;
         }
@@ -282,6 +294,8 @@ impl Things {
             (self.last.len(), "blocks that end the run"),
             (self.trapdoors.len(), "trapdoors that vanish at a kill"),
             (self.shuttles.len(), "moving blocks that end the run"),
+            (self.gates.len(), "doors that open after some kills"),
+            (self.exits.len(), "teleporters that open after some kills"),
         ];
         let counts = counts.iter().filter(|(count, _)| *count > 0);
         counts
@@ -298,6 +312,7 @@ impl Things {
             let leading = Leading {
                 stops: true,
                 is_random: false,
+                is_seen: false,
             };
             [
                 portal(into, id, &[id + 1], leading),
@@ -315,16 +330,42 @@ impl Things {
                 Leading {
                     stops: false,
                     is_random: room.is_random,
+                    is_seen: false,
                 },
             )
         });
         let trapdoors = self.trapdoors.iter();
         let trapdoors = trapdoors.map(|(block, kills)| vanishing(block, *kills));
         let shuttles = self.shuttles.iter().map(Shuttle::fields);
+        let gates = self
+            .gates
+            .iter()
+            .chain(self.exits.iter().map(|exit| &exit.gate));
+        let gates = gates.map(|gate| match gate.is_seen {
+            true => trapdoors::door(&gate.block, gate.kills),
+            false => vanishing(&gate.block, gate.kills),
+        });
+        let after = first + self.rooms.len();
+        let exits = self.exits.iter().enumerate().flat_map(|(index, exit)| {
+            let id = (after + 2 * index) as i32;
+            let leading = |is_seen| Leading {
+                stops: true,
+                is_random: false,
+                is_seen,
+            };
+            let [into, out] = &exit.portals;
+            [
+                portal(into, id, &[id + 1], leading(true)),
+                portal(out, id + 1, &[], leading(false)),
+            ]
+        });
         [
             structs(&PADS, pads),
-            structs(&PORTALS, portals.chain(rooms).collect()),
-            structs(&CONTAINERS, trapdoors.chain(shuttles).collect()),
+            structs(&PORTALS, portals.chain(rooms).chain(exits).collect()),
+            structs(
+                &CONTAINERS,
+                trapdoors.chain(shuttles).chain(gates).collect(),
+            ),
         ]
     }
 }

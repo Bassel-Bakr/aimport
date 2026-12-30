@@ -7981,3 +7981,25 @@ for a direction, the leap goes where the player looks, and with a negative dista
   very weak launch pads on all floors would have to keep them a bit above the ground. The leap does not know what the shot hits, and always throws equally far away from the view.
 - **Invisible bots in the floor and the walls.** The weapon of a bot does push the player, away from its muzzle by 100 cm/s for each unit of `GroundKnockback` or `AirKnockback` (`AB_M_BOT` 2065 and 7156). A bot shoots in the moment in which it appears (`InitializeBot` 72750), also when it comes back after a hit (`Reset Initialize` 101931), which takes 0.02 to 0.04 s. So a hit on such a bot throws the player away from it, without any setting.
   But the push goes away from the middle of the bot and not from where the shot hit, and it does not get weaker with the distance. The course of "Frog the Escaper" is 168 m long, and its floors alone have about 1,300 m². With a bot for each square metre, which would still turn the push by up to 40 degrees near the feet, there would be more than 1,300 bots at the same time.
+
+## C-120: Doors that are bots
+
+**KovaaKs [played: each step alone in the simulation].** In "Doom", bots that heal faster than anybody can hurt them stand in three doorways. A rotation brings an invisible bot right beside them: after a button that has to be shot, after two guards, and after the boss. It shoots at the floor, and the explosion (`Radius` 200, `DamageAtCenter` 1001) takes itself and the bots in the doorway away in the same moment. None of them comes back, because each slot
+has a limit in `BotMaxLives`. Another such bot throws the player up into a teleporter after the boss, as in C-041.
+
+**Aimbeast [read].** Nothing there can react to a certain bot. A container of the map counts all kills (`KILL COUNT`), and is gone at exactly so many (`DESTROY`, docs/app.md). With `CycleBotProfiles?`, each entry of the list appears once, and an empty list ends the run (C-118).
+
+**Conversion [chosen, since 2026-12-30]** (`core/convert/src/doors.rs`, `core/trainers/aimbeast/src/zone/doors.rs`).
+
+- **What a door is.** The converter plays the source and shoots every bot as soon as it appears. Where a bot that nobody can kill is gone within 0.1 s of another one that has not been shot, the first one is a door, and the second one opens it. If any of them stays, nothing of this is done.
+- **When it opens.** The converter floods the map from where the player begins, over floors, steps and through teleporters, and from where an open way out leads, but not through doors that are still closed. Each bot belongs to the nearest place that somebody can get to. A door opens when all bots are dead that belong to places in front of it, if those are among them whose death opens it in the source. So the player has to clear each part of the level first, while a button alone would do in the source. The source ends after 30 kills and
+  has 31 bots to kill, so hardly any of them can be left out there either.
+- **Who is out of reach.** Somebody whom the player can only see, but never get to, belongs to the nearest place too. In "Doom", two bots in a basement can be shot through an opening, and count for the part behind the second door. If that door waited for them, a player who misses the opening would be locked in for good.
+- **What it looks like.** A visible block takes the place of the bot.
+- **The way back.** A bot that throws the player into a teleporter becomes a teleporter that everybody sees, where the player has arrived in that part of the level. It stands behind a block that nobody sees, which is gone like a door.
+- **The bots.** All others appear at once and only once. One that comes after another one in the source and would appear where somebody else is gets the nearest free place.
+- **Falls.** A bot that is gone without a kill would keep all doors shut for good. So the converter plays the new scenario four times for 30 s, and again if somebody was gone, with a player who does nothing, and whoever falls or is gone there stands still.
+
+**Zones that take away all health.** A `Hurt` with a `Damage` of at least the health of the player kills them like one with `Kill`, so it becomes a `Kill_Block` too. Until 2026-12-30, the acid in "Doom" did nothing, because its zone has 100,000 damage instead.
+
+**Limits.** Bots that come back without an end, such as those that the boss calls, appear once. Whoever shoots a bot of a later part of the level through a gap opens the next door that much sooner: in "Doom" the third door and the way back by up to two kills, for the two bots in the basement.

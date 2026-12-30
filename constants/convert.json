@@ -20,6 +20,24 @@
     "finer": 0.05,
     "thinnest": 1.0
   },
+  "doors": {
+    "seed": 1,
+    "beat": 0.016666666666666666,
+    "patience": 1.5,
+    "time": 12.0,
+    "moment": 0.1,
+    "apart": 3.0,
+    "rounds": 2,
+    "seeds": 4,
+    "watched": 30.0,
+    "frames": 1,
+    "drop": 200.0
+  },
+  "reach": {
+    "thick": 0.9,
+    "lifts": [0.0, 0.5, 1.0],
+    "most": 1000000
+  },
   "fitting": {
     "most": 12.0
   },

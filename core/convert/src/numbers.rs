@@ -14,6 +14,10 @@ pub struct Convert {
     pub courses: Courses,
     /// Those of `touches`.
     pub touches: Touches,
+    /// Those of `doors`.
+    pub doors: Doors,
+    /// Those of `reach`.
+    pub reach: Reaching,
     /// Those of `fitting`.
     pub fitting: Fitting,
     /// Those of `rebounds`.
@@ -74,6 +78,46 @@ pub struct Touches {
 pub struct Fitting {
     /// By how much everything grows at most.
     pub most: f64,
+}
+
+/// The numbers of `doors`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Doors {
+    /// From where the chances of the run come in which every bot is shot.
+    pub seed: u64,
+    /// Seconds between two looks at that run.
+    pub beat: f64,
+    /// How many seconds a bot is there before it is shot. Those that open a door are gone by themselves before that.
+    pub patience: f64,
+    /// How many seconds that run lasts.
+    pub time: f64,
+    /// Up to how many seconds apart two bots are gone at the same moment.
+    pub moment: f64,
+    /// How many times its radius a bot is away from all others where it appears.
+    pub apart: f64,
+    /// How often the new scenario is written and played to see who falls.
+    pub rounds: usize,
+    /// How many runs that are each time, all with other chances.
+    pub seeds: u64,
+    /// For how many seconds.
+    pub watched: f64,
+    /// How many frames each picture of 1/60 s has there. Who falls does not need more.
+    pub frames: u32,
+    /// How many centimetres lower than at first a bot has fallen.
+    pub drop: f64,
+}
+
+/// The numbers of `reach`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Reaching {
+    /// Which share of the width of the body has to fit.
+    pub thick: f64,
+    /// How far a body is lifted beside a step to fit there, as shares of the highest step.
+    pub lifts: Vec<f64>,
+    /// How many places are looked at at most.
+    pub most: usize,
 }
 
 /// The numbers of `tuning`.

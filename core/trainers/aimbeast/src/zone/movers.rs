@@ -82,7 +82,7 @@ pub(crate) fn above(radius: f64) -> f64 {
     AIMBEAST.zone_movers.high + AIMBEAST.zone_movers.gap + radius
 }
 
-/// Returns the records that end the run when as many bots are gone as may die in the source, if the player collects them by a touch and they do not come back. The game takes the next one from its list only if there are no more than these left, and an empty list ends the run (`AI_Spawner_Manager` 102 to 154).
+/// Returns the records that end the run when as many bots are gone as may die in the source, if they do not come back and the player collects them by a touch or has to open doors. The game takes the next one from its list only if there are no more than these left, and an empty list ends the run (`AI_Spawner_Manager` 102 to 154).
 pub(crate) fn records(scenario: &Scenario) -> Vec<NamedValue> {
     let bots = &scenario.bots.value;
     let touches = bots
@@ -91,7 +91,10 @@ pub(crate) fn records(scenario: &Scenario) -> Vec<NamedValue> {
         .map(|kind| kind.profile.as_ref()?.value.touch);
     let mut touches = touches.peekable();
     let has_bots = touches.peek().is_some();
-    if !has_bots || !touches.all(|touch| touch.is_some_and(|touch| !touch.ends)) {
+    let are_collected = touches.all(|touch| touch.is_some_and(|touch| !touch.ends));
+    let map = scenario.geometry.as_ref();
+    let has_doors = map.is_some_and(|map| !map.value.doors.is_empty());
+    if !has_bots || !are_collected && !has_doors {
         return Vec::new();
     }
     let Some(kills) = scenario.kills_to_end() else {

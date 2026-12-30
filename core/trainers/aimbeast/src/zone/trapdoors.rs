@@ -29,6 +29,9 @@ pub(crate) const CONTAINERS: List = List {
 /// The number of an invisible block among those that a container can be.
 const UNSEEN: i32 = 31;
 
+/// The number of a plain cube that everybody sees.
+const SOLID: i32 = 4;
+
 /// The number of a block that ends the run.
 const LAST: i32 = 30;
 
@@ -271,6 +274,14 @@ pub(crate) fn vanishing(block: &Block, kills: i32) -> Vec<Tag> {
     fields[3].value = words("KILL COUNT");
     fields[6].value = words("DESTROY");
     fields[17].value = TagValue::Int(kills);
+    fields
+}
+
+/// Returns the fields of a container that everybody sees, and that is gone after so many kills.
+pub(crate) fn door(block: &Block, kills: i32) -> Vec<Tag> {
+    let mut fields = vanishing(block, kills);
+    fields[1].value = TagValue::Int(SOLID);
+    fields[2].value = TagValue::Bool(true);
     fields
 }
 
