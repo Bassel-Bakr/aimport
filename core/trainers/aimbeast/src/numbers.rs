@@ -930,13 +930,9 @@ pub struct PathGates {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PathHops {
-    /// Time in seconds between two checks for a spawn.
-    pub check: f64,
-    /// Fewest checks from one hop to the next. After one check, the bot would appear again before the
-    /// next one.
-    pub fewest_checks: f64,
-    /// Time in seconds by which a life ends before its check. The game counts a life in whole frames, so with less, it would
-    /// often end after its check at 60 to 360 frames a second, and the hop would last for another one.
+    /// Seconds of the shortest hop. The game counts a life in whole frames, and this is a whole number of them at 120, 144, 240, 360, 480 and 960 frames a second.
+    pub hop: f64,
+    /// Seconds by which a life is shorter than its hop, so that rounding never costs another frame.
     pub early: f64,
     /// Most points along a path.
     pub most: usize,
@@ -1008,6 +1004,8 @@ pub struct PathWays {
 pub struct PathWrite {
     /// Most launch pads of all tracks.
     pub most_pads: usize,
+    /// How many seconds of its way a bot may be beside its round. A game that only looks now and then whether it is at a waypoint turns it at other moments in each round.
+    pub astray: f64,
 }
 
 /// The numbers of `play`.

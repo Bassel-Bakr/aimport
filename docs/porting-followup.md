@@ -3409,7 +3409,7 @@ scenarios have such bots: 17 go to and fro between two waypoints (the VAI scenar
 
 **Aimbeast [confirmed].** Bots and maps have no paths, and the other limits are in docs/aimbeast-semantics.md, section
 6.1. `SpawnInOrderID?` uses all spawn points in their order. The spawner checks 50 times a second whether a bot has to
-appear, and spawns it at once without a custom delay. The end of a `LifeTime` hides the bot without any effect.
+appear, and spawns it at once without a custom delay. It also tries once more in the frame in which a bot disappears (`OnBotDisabled`, 10413) **[read]**. The end of a `LifeTime` hides the bot without any effect.
 
 **Conversion to Aimbeast.**
 - To and fro between two waypoints: a movement to and fro. Each way takes the way at the bot's speed, and twice the time
@@ -3420,14 +3420,27 @@ appear, and spawns it at once without a custom delay. The end of a `LifeTime` hi
   which has no movement patterns of its own then. If a round through the spawn point takes at least as long as a run,
   the path starts at the spawn point, so that the bot first moves to the first waypoint as in KovaaKs, and only comes
   back to the spawn point after the run. Otherwise it starts at the first waypoint, and the report says so. Aimbeast
-  gets spawn points along it, as far apart as the bot moves in 0.04 s and used in their order, and a bot that stands
-  still and dies after 0.033 s. So it appears again at the next point at every second check, 25 times a second. A path that
-  would need more than 5,000 points gets longer hops, each a whole number of checks. This only works if the bot is the
+  gets spawn points along it, as far apart as the bot moves in a hop and used in their order, and a bot that stands
+  still and dies by itself. So it appears again at the next point. A path that would need more than 5,000 points gets longer hops. This only works if the bot is the
   only one, because the order covers all spawn points.
-- The life ends 0.007 s before its check, because the game counts it in whole frames (`Delay`, `AB_M_BOT.txt` offset 62699), and the check is a timer. A
-  life that ends in a frame after that of the check costs another 0.02 s. With the 0.039 s until 0.1.0-beta.9, a hop took 50 ms at
-  240 frames a second. With 0.033 s it takes 40 ms from 144 to 4,000 frames a second, 41 at 100 and 43 at 60 [simulated, with the order
-  of the Unreal Engine: first the bot, then the timers]. The bot is there for 83 to 98% of the time.
+- **A hop takes 1/24 s** (since 2026-12-30). The next bot comes as soon as the last one is gone, and a life ends in whole frames, so that time decides alone. 1/24 s is a whole number of frames at 120, 144, 240, 360, 480 and 960 frames a second, and at 165, 500, 1,000 and more
+  it is off by less than 3%. Below 120, hops take longer. The life is 0.0003 s shorter, so that rounding never costs a frame. Until then, AimPort took the next check of the spawner for the end of a hop, 0.04 s, while a life of 0.033 s really gave hops of 0.033 s. So all bots that hop were 17 to 20% too fast.
+- **The way comes from a played run** (since 2026-12-30, `core/convert/src/trips.rs`). The original is played for a whole run, up to 200 s, and the hops follow the places of the bot in that, from its spawn point on. So it begins where it does in KovaaKs, slows down in corners and stops at walls. The steering below knows no walls. In "TSK - Box Tracking",
+  the lowest waypoints are 40 cm behind the uppermost ones, at a wall. The bot slides down that wall and never gets within the 30 cm on the level that would count as arrived. The steering let it through the wall and turned it around after a third of the way down.
+- The last whole round of that run is also the round for a track (C-052), from the place on where the bot goes like at its begin. If no round comes twice, the steering gives it, and the track is only used if the played bot is never farther beside it than it moves in 0.2 s. The game only looks each 0.1 s whether a bot is at a waypoint, so each round is a little different.
+
+At the same moment of a run, the new bot is so far from the old one, in the middle of all moments [simulated]:
+
+| Scenario | Before | Now |
+|---|---|---|
+| TSK - Box Tracking 3D | 3,548 cm | 307 cm |
+| TSK - Box Tracking | 1,800 cm | 101 cm |
+| TSK - Box Tracking Close | 2,036 cm | 239 cm |
+| TSK - Box Tracking Small | 1,919 cm | 695 cm |
+| TSK WHAT THE Tracking | 506 cm | 3 cm |
+| World Map | 2,472 cm | 226 cm |
+
+Those with a track fly smoothly, but a little beside their way and up to 5% faster, because the track cuts corners.
 
 **Several spawn points with a path each [chosen, since 2026-12-30]** (`core/trainers/kovaaks/src/path/several.rs`). In 8 installed scenarios, 8 to 180 spawn points have one of their own: Multi-directional Tracking, 4BK - AD Strafing Mixed Adapt, e1se Far Angle Smoothness EASY, both 3D Switching and the
 three Fireworks Flick. Their bots move in another direction in each life. So the only target of such a scenario is divided like one with several slopes (C-073):

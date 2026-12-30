@@ -12,13 +12,13 @@ use crate::common::steering::Steering;
 use crate::path::gates::{reach, spacing};
 use crate::path::layers::layer;
 use crate::path::track::{Track, are_apart, are_pairs_apart};
-use crate::path::ways::{bent, blunt, even_points};
+use crate::path::ways::{bent, blunt, closed, even_points};
 use contracts::report::Report;
 use contracts::scenario::map::{Area, Effect, Launch, Path, Zone};
 use contracts::scenario::profiles::{Bot, Movement, Range};
 use contracts::scenario::{Scenario, Sourced};
 use geometry::solid::Surface;
-use geometry::space::Point;
+use geometry::space::{Point, off_line};
 use physics::obstacles::Obstacles;
 use simulation::zones::Fate;
 
@@ -53,10 +53,13 @@ pub(crate) fn lay(scenario: &Scenario, report: &mut Report) -> Option<(Scenario,
             .filter_map(|(index, group)| Some((index, group.path.as_ref()?))),
     );
     let eyes = player_eyes(scenario)?;
-    if paths.is_empty() {
+    let ways = Vec::from_iter(paths.iter().map(|(index, path)| (*index, &path.value)));
+    let is_gone = |(index, path): &(usize, &Path)| {
+        body(scenario, *index, path).is_some_and(|radius| is_gone(path, radius))
+    };
+    if ways.is_empty() || !ways.iter().all(is_gone) {
         return None;
     }
-    let ways = Vec::from_iter(paths.iter().map(|(index, path)| (*index, &path.value)));
     let walls = Obstacles::of(map);
     let is_followed = |found: &(Vec<Track>, Vec<f64>)| {
         let (new, _) = rebuild(scenario, &ways, &found.0);
@@ -73,6 +76,23 @@ pub(crate) fn lay(scenario: &Scenario, report: &mut Report) -> Option<(Scenario,
         new,
         tracks.into_iter().flat_map(|track| track.pads).collect(),
     ))
+}
+
+/// Tells whether a bot of a radius stays on its path once it goes round, if somebody has played it. Walls can keep it from that, and then only its trip is right.
+/// It turns a little earlier or later in each round.
+fn is_gone(path: &Path, radius: f64) -> bool {
+    let way = closed(path.points.clone());
+    let places = path
+        .trip
+        .iter()
+        .flat_map(|trip| trip.places.iter().skip(trip.places.len() / 2));
+    let mut away = places.map(|place| {
+        let ways = way
+            .windows(2)
+            .map(|ends| off_line(*place, ends[0], ends[1]));
+        ways.fold(f64::INFINITY, f64::min)
+    });
+    away.all(|away| away <= radius + path.speed * AIMBEAST.path_write.astray)
 }
 
 /// Returns the scenario with bots that follow their tracks, and whether scenery had to make room.

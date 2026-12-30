@@ -227,6 +227,7 @@ fn route(path: &Path, scene: Scene, bot: &mut Sourced<Bot>, follows: Follows) ->
     let route = Route {
         points,
         speed: steering.speed,
+        trip: None,
     };
     let sourced = patterns
         .iter()

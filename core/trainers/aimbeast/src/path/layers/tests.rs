@@ -18,6 +18,7 @@ fn ways_back_along_corners_get_one_layer() {
     let path = Path {
         points: (0..8).chain((1..7).rev()).map(corner).collect(),
         speed: 272.0,
+        trip: None,
     };
     let mut tracks = [bent(&path, 8.0).expect("the path bends")];
     assert!(!tracks[0].blocked().is_empty());

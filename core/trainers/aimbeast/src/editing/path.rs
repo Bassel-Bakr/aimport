@@ -223,6 +223,7 @@ impl Course<'_> {
         groups[index].path = Some(Sourced::unsourced(Path {
             points: self.points.iter().copied().map(Point::from).collect(),
             speed: self.speed,
+            trip: None,
         }));
         Some((scenario, index))
     }

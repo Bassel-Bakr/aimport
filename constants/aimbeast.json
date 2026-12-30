@@ -291,9 +291,8 @@
     "wave": 1.7
   },
   "path_hops": {
-    "check": 0.02,
-    "fewest_checks": 2.0,
-    "early": 0.007,
+    "hop": 0.041666666666666664,
+    "early": 0.0003,
     "most": 5000
   },
   "path_layers": {
@@ -322,7 +321,8 @@
     "beside": 20.0
   },
   "path_write": {
-    "most_pads": 5000
+    "most_pads": 5000,
+    "astray": 0.2
   },
   "play": {
     "camera": [500.0, 100.0],

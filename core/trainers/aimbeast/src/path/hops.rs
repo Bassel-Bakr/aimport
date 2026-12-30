@@ -1,10 +1,9 @@
 //! Lets a bot follow a path by hopping along spawn points (docs/porting-followup.md, C-051).
 //!
-//! Aimbeast has no paths, but it can use its spawn points in their order, and checks 50 times a second
-//! whether a bot has to appear. A bot that stands still and dies by itself just before every second
-//! check appears again at once at the next point. So points along the path at the distance that the bot
-//! covers in that time let it hop along the path with its speed, 25 times a second. A path that would
-//! need more than 5000 points gets longer hops, each a whole number of checks.
+//! Aimbeast has no paths, but it can use its spawn points in their order, and brings the next bot as soon as
+//! one is gone. A bot that stands still and dies by itself appears again at once at the next point. So points
+//! along the path at the distance that the bot covers in that time let it hop along the path with its speed,
+//! 24 times a second. A path that would need more than 5000 points gets longer hops.
 
 #[cfg(test)]
 mod tests;
@@ -14,12 +13,11 @@ use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number};
 use contracts::report::Report;
 use contracts::scenario::Scenario;
-use contracts::scenario::map::{Area, Path};
+use contracts::scenario::map::{Area, Path, Trip};
 use geometry::space::Point;
 
 /// Reason for the hops.
-const HOPS: &str =
-    "the bot hops along its path from one spawn point to the next, at most 25 times a second";
+const HOPS: &str = "the bot hops along its path from one spawn point to the next, at most 24 times a second, and a little more slowly below 120 frames a second";
 
 /// Reason for corners, which the bot takes at full speed.
 const CORNERS: &str = "it keeps its speed in corners";
@@ -43,8 +41,12 @@ pub(crate) fn hop(scenario: &Scenario, report: &mut Report) -> Option<Scenario> 
         report_all(scenario, report);
         return None;
     }
-    let hop = hop_time(&path.value);
-    let points = points(&path.value, hop);
+    let trip = path.value.trip.as_ref();
+    let hop = trip.map_or_else(|| hop_time(&path.value), |trip| checked(trip.time()));
+    let points = match trip {
+        Some(trip) => places(trip, hop),
+        None => points(&path.value, hop),
+    };
     let mut new = scenario.clone();
     let group = &mut new.geometry.as_mut()?.value.spawn_groups[index];
     let first = group.areas.first().copied().unwrap_or_default();
@@ -58,9 +60,17 @@ pub(crate) fn hop(scenario: &Scenario, report: &mut Report) -> Option<Scenario> 
     bot.value.patterns.clear();
     let target = format!("{} spawn points used in order", points.len());
     let kills = !character.invincible;
-    let reasons = [Some(HOPS), Some(CORNERS), kills.then_some(KILLS)];
+    let reasons = [
+        Some(HOPS),
+        trip.is_none().then_some(CORNERS),
+        kills.then_some(KILLS),
+    ];
+    let mut path = path.clone();
+    if path.value.trip.is_some() {
+        path.caveats.clear();
+    }
     report.add_value(
-        path,
+        &path,
         Some(target),
         &Vec::from_iter(reasons.into_iter().flatten()),
     );
@@ -102,12 +112,24 @@ pub(crate) fn length(points: &[Point]) -> f64 {
     ends.map(|(one, other)| (*other - *one).length()).sum()
 }
 
-/// Returns the time from one hop to the next along a path: two checks for a spawn, or more if the path
-/// would need too many points.
+/// Returns the time from one hop to the next along a path.
 fn hop_time(path: &Path) -> f64 {
-    let checks = length(&path.points)
-        / (path.speed * AIMBEAST.path_hops.check * AIMBEAST.path_hops.most as f64);
-    checks.ceil().max(AIMBEAST.path_hops.fewest_checks) * AIMBEAST.path_hops.check
+    checked(length(&path.points) / path.speed)
+}
+
+/// Returns the time from one hop to the next on a way that takes some seconds: the shortest one, or several of it if that would need too many points.
+fn checked(time: f64) -> f64 {
+    let numbers = &AIMBEAST.path_hops;
+    let times = time / (numbers.hop * numbers.most as f64);
+    times.ceil().max(1.0) * numbers.hop
+}
+
+/// Returns where a bot is at each hop of a trip. The points are used once, because the run is over then.
+fn places(trip: &Trip, hop: f64) -> Vec<Point> {
+    let count = (trip.time() / hop).ceil() as usize;
+    let places =
+        (0..count.clamp(1, AIMBEAST.path_hops.most)).map(|number| trip.at(number as f64 * hop));
+    places.flatten().collect()
 }
 
 /// Returns points along a closed path, as far apart as the bot moves in a hop of this time, from its

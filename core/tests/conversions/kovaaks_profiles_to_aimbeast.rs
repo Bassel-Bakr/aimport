@@ -7628,8 +7628,8 @@ fn paths_round_waypoints_become_tracks() {
 }
 
 /// A bot that goes round along more waypoints hops along spawn points that are as far apart as it
-/// moves in 0.04 s, which are used in their order. It stands still and dies just before every second
-/// check for a spawn, so it appears again at once at the next one.
+/// moves in 1/24 s, which are used in their order. It stands still and dies just before that time is over, so it appears
+/// again at once at the next one.
 #[test]
 fn paths_around_waypoints_become_hops() {
     let waypoints = [
@@ -7646,7 +7646,7 @@ fn paths_around_waypoints_become_hops() {
     files.assert_records("", &expected);
     let expected = [
         ("LifeTime?", flag(true)),
-        ("LifeTime", float(0.033)),
+        ("LifeTime", float((1.0 / 24.0 - 0.0003) as f32)),
         ("EnableBotMovement?", flag(false)),
     ];
     files.assert_records("Box - A.bot", &expected);
@@ -7662,7 +7662,7 @@ fn paths_around_waypoints_become_hops() {
             .sqrt()
     });
     let farthest = hops.fold(0.0, f64::max);
-    assert!((19.0..20.01).contains(&farthest), "{farthest}");
+    assert!((20.0..20.84).contains(&farthest), "{farthest}");
     assert!(report.contains("the bot hops along its path"), "{report}");
     assert!(!report.contains("[Dodge Profile] 1 not used"), "{report}");
 }

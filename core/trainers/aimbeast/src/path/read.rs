@@ -35,7 +35,7 @@ pub(crate) fn read(settings: &Settings, scenario: &mut Scenario, report: &mut Re
 }
 
 /// Returns the spawn group of a single bot that hops along its points, and the path that it follows.
-/// Its speed is the mean distance between two points over its life time, which ends at a check.
+/// Its speed is the mean distance between two points over its life time.
 fn hopped(scenario: &Scenario) -> Option<(usize, Path)> {
     let bots = &scenario.bots.value;
     let ([kind], 1) = (&bots.kinds[..], bots.count) else {
@@ -56,7 +56,15 @@ fn hopped(scenario: &Scenario) -> Option<(usize, Path)> {
     if points.len() < AIMBEAST.path_read.fewest_points {
         return None;
     }
-    let hop = (life / AIMBEAST.path_hops.check).ceil().max(1.0) * AIMBEAST.path_hops.check;
+    let hop = life + AIMBEAST.path_hops.early;
     let speed = length(&points) / points.len() as f64 / hop;
-    Some((index, Path { points, speed }))
+    let trip = None;
+    Some((
+        index,
+        Path {
+            points,
+            speed,
+            trip,
+        },
+    ))
 }

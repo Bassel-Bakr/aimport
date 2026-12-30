@@ -12,6 +12,8 @@ pub static CONVERT: Numbers<Convert> = Numbers::new("convert");
 pub struct Convert {
     /// Those of `courses`.
     pub courses: Courses,
+    /// Those of `trips`.
+    pub trips: Trips,
     /// Those of `touches`.
     pub touches: Touches,
     /// Those of `doors`.
@@ -78,6 +80,24 @@ pub struct Dives {
     pub pause: f64,
     /// How high a step is that the player takes.
     pub step: f64,
+}
+
+/// The numbers of `trips`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Trips {
+    /// From where the chances of the run come.
+    pub seed: u64,
+    /// Seconds of the longest run that is played.
+    pub longest: f64,
+    /// How many seconds after the begin of a run the bot may appear.
+    pub late: f64,
+    /// How far two rounds may be apart, in the longest steps of the bot. It only looks every 0.1 s whether it is at a waypoint.
+    pub near: usize,
+    /// Fewest steps for which two rounds have to be the same.
+    pub fewest: usize,
+    /// How many steps after its begin a round has to be where the bot is then, too.
+    pub ahead: usize,
 }
 
 /// The numbers of `courses`.

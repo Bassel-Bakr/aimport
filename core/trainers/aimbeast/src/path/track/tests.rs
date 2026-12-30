@@ -15,6 +15,7 @@ fn square(side: f64, speed: f64) -> Track {
             Point::new(0.0, 0.0, side),
         ],
         speed,
+        trip: None,
     };
     Track::new(even_points(&path.points, spacing(20.0, speed)), 20.0, &path)
 }
@@ -47,6 +48,7 @@ fn two_gates_send_bots_back() {
     let path = Path {
         points: vec![Point::default(), Point::new(0.0, 300.0, 0.0)],
         speed: 400.0,
+        trip: None,
     };
     let track = bent(&path, 20.0).expect("the gates have room");
     assert_eq!(track.pads.len(), 2);
@@ -81,6 +83,7 @@ fn tuned_gates_aim_at_the_next_one() {
     let path = Path {
         points: corners,
         speed: 850.0,
+        trip: None,
     };
     let mut track = bent(&path, 20.0).expect("it bends");
     assert!(track.tune(None));

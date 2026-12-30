@@ -12,6 +12,7 @@ pub(crate) fn along(corners: Vec<Point>, radius: f64, speed: f64) -> Track {
     let path = Path {
         points: corners,
         speed,
+        trip: None,
     };
     Track::new(points, radius, &path)
 }

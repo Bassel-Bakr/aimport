@@ -1,4 +1,12 @@
 {
+  "trips": {
+    "seed": 1,
+    "longest": 200.0,
+    "late": 0.2,
+    "near": 6,
+    "fewest": 30,
+    "ahead": 10
+  },
   "courses": {
     "seed": 1,
     "longest": 120.0,

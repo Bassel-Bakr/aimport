@@ -846,6 +846,7 @@ fn paths_are_closed() {
     room.spawn_groups[0].path = Some(Sourced::unsourced(Path {
         points: corners.map(|[x, y]| Point::new(x, y, 100.0)).to_vec(),
         speed: 600.0,
+        trip: None,
     }));
     let places = live(runner(), &room, Height::Stopped, 3.0);
     let after = |time: f64| places[(time / PHYSICS.clock.frame).round() as usize];

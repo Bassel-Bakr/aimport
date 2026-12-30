@@ -290,6 +290,33 @@ pub struct Path {
     pub points: Vec<Point>,
     /// Speed along the way.
     pub speed: f64,
+    /// Where the bot really is during a run, if somebody has played it.
+    pub trip: Option<Trip>,
+}
+
+/// The way of a bot in a whole run, from where it appears on.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Trip {
+    /// The places of the middle of its body, one after each step.
+    pub places: Vec<Point>,
+    /// Seconds of the game in a step.
+    pub step: f64,
+}
+
+impl Trip {
+    /// Returns where the bot is some seconds after it has appeared. It stays at the last place.
+    pub fn at(&self, time: f64) -> Option<Point> {
+        let passed = time / self.step;
+        let index = passed.floor() as usize;
+        let from = *self.places.get(index).or(self.places.last())?;
+        let to = self.places.get(index + 1).copied().unwrap_or(from);
+        Some(from + (to - from) * passed.fract())
+    }
+
+    /// Returns how many seconds it lasts.
+    pub fn time(&self) -> f64 {
+        self.places.len() as f64 * self.step
+    }
 }
 
 /// A box in which bots appear at random, or a point if it has no size.

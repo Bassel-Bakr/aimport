@@ -10,6 +10,7 @@ mod observing;
 mod reach;
 mod rebounds;
 mod touches;
+mod trips;
 mod tuning;
 
 use std::error::Error;
@@ -107,6 +108,7 @@ impl<'a> Conversion<'a> {
         controls::keep(&mut scenario, &mut report, |scenario, report| {
             dives::settle(scenario, target.body(), choices, report)
         });
+        trips::settle(source, &mut scenario);
         let course = courses::course(source, &scenario);
         let mirrors = courses::mirrors(source, &scenario);
         if let Some(player) = &mut scenario.player {

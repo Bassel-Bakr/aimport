@@ -33,6 +33,7 @@ fn narrow_corners_need_few_gates() {
     let path = Path {
         points: rounded.collect(),
         speed: 272.0,
+        trip: None,
     };
     let mut track = bent(&path, 8.0).expect("the gates have room");
     assert_eq!(track.pads.len(), corners.len());
