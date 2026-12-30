@@ -1,0 +1,12 @@
+number	value	game	place
+constants/aimbeast.json distance_tight.blind	0.05	aimbeast	AB_M_BOT 6865
+constants/aimbeast.json path_rides.slowest	30.0	aimbeast	Settings FPS_Limit_Background_Spin
+constants/aimbeast.json path_rides.step	0.1	kovaaks	0x14102f7a0 DAT_143baf330
+constants/aimbeast.json play.camera_above	100.0	aimbeast	Settings Camera_Pivot_Offset_Z_Spin
+constants/aimbeast.json play.camera_behind	500.0	aimbeast	Settings Camera_Offset_X_Spin
+constants/convert.json trips.look	0.1	kovaaks	0x14102f7a0 DAT_143baf330
+constants/geometry.json solid.circle_sides	32	kovaaks	brushes cylinder
+constants/geometry.json solid.cone_sides	24	kovaaks	brushes cone
+constants/geometry.json solid.dome_rings	8	kovaaks	brushes sphere
+constants/kovaaks/meshes.json *	313 numbers #1cc2efed032d8c25	kovaaks	brushes *
+constants/kovaaks/settings/scenario.json *	45 numbers #bb27398b6c2dc118	kovaaks	0x140d214d0 + 0x14115e710

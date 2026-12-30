@@ -24,6 +24,7 @@ path = "src/window.rs"
 compiled-rules = ["aimport-desk/compiled-rules"]
 
 [dependencies]
+aimport-sources.workspace = true
 aimport-constants.workspace = true
 aimport-contracts.workspace = true
 aimport-convert.workspace = true

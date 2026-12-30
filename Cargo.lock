@@ -101,6 +101,7 @@ dependencies = [
  "aimport-desk",
  "aimport-platform",
  "aimport-simulation",
+ "aimport-sources",
  "aimport-support",
  "aimport-window",
  "clap",
@@ -177,6 +178,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "aimport-sources"
+version = "0.2.0-beta.1"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "aimport-support"
 version = "0.2.0-beta.1"
 dependencies = [
@@ -211,6 +219,7 @@ dependencies = [
  "aimport-contracts",
  "aimport-convert",
  "aimport-desk",
+ "aimport-sources",
  "flate2",
  "serde",
  "serde_json",
@@ -220,6 +229,7 @@ dependencies = [
 name = "aimport-window"
 version = "0.2.0-beta.1"
 dependencies = [
+ "aimport-sources",
  "tauri",
  "tauri-build",
 ]

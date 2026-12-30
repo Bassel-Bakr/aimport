@@ -16,6 +16,7 @@ doc = false
 compiled-rules = ["aimport-desk/compiled-rules"]
 
 [dependencies]
+aimport-sources.workspace = true
 aimport-archive.workspace = true
 aimport-contracts.workspace = true
 aimport-convert.workspace = true

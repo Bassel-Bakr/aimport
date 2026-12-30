@@ -1,0 +1,1924 @@
+number	value
+apps/desk/src/movement.rs 10.0	2
+apps/desk/src/movement.rs 100.0	2
+constants/aimbeast.json body_growth.first_step	0.4
+constants/aimbeast.json body_growth.for_good	1000000.0
+constants/aimbeast.json body_growth.last_step	0.002
+constants/aimbeast.json body_growth.moments	120
+constants/aimbeast.json body_growth.shortest	0.01
+constants/aimbeast.json body_growth.starts	0.5 0.7 0.9
+constants/aimbeast.json body_read.shortest_life	0.01
+constants/aimbeast.json body_write.body_radius	25.0
+constants/aimbeast.json body_write.capsule_length	100.0
+constants/aimbeast.json body_write.capsule_radius	35.0
+constants/aimbeast.json body_write.head_radius	17.5
+constants/aimbeast.json body_write.head_step	0.35
+constants/aimbeast.json body_write.health_interval	0.1
+constants/aimbeast.json body_write.hit_pause	0.25
+constants/aimbeast.json body_write.shortest	0.02
+constants/aimbeast.json common_blocks.hole	0.75
+constants/aimbeast.json common_bodies.eye_height	75.0
+constants/aimbeast.json common_bodies.half_player	85.0
+constants/aimbeast.json common_bodies.human_height	162.0
+constants/aimbeast.json common_bodies.human_mover	45.0 90.0
+constants/aimbeast.json common_bodies.human_radius	23.0
+constants/aimbeast.json common_bodies.player_radius	26.0
+constants/aimbeast.json common_bodies.steepest	90.0
+constants/aimbeast.json common_engine.frame	0.02
+constants/aimbeast.json common_engine.world	1350.0
+constants/aimbeast.json common_lifts.endless	100
+constants/aimbeast.json common_lifts.rounding	0.0001
+constants/aimbeast.json common_lifts.shortest_jump	0.05
+constants/aimbeast.json common_meshes.cone_sides	25
+constants/aimbeast.json common_meshes.sides	8
+constants/aimbeast.json common_places.shortest	1e-6
+constants/aimbeast.json common_room.beside	0.0 0.0 0.1 0.0 -0.1 0.0 0.0 0.1 0.0 -0.1
+constants/aimbeast.json common_room.deepest	200.0
+constants/aimbeast.json common_room.gap	2.0
+constants/aimbeast.json common_steering.halvings	40
+constants/aimbeast.json common_steering.least	0.01
+constants/aimbeast.json common_steering.noticed	1e-6
+constants/aimbeast.json common_weapons.push	100.0
+constants/aimbeast.json common_weapons.shortest_interval	0.001
+constants/aimbeast.json crouch_player.blink	0.05
+constants/aimbeast.json crouch_player.time	0.08
+constants/aimbeast.json crouch_player.way	30.0
+constants/aimbeast.json crouch_read.time	0.05
+constants/aimbeast.json crouch_tries.parts	100
+constants/aimbeast.json crouch_tries.rest	0.02
+constants/aimbeast.json crouch_tries.rounding	0.0001
+constants/aimbeast.json crouch_tries.shortest	0.05
+constants/aimbeast.json crouch_write.delay	0.05
+constants/aimbeast.json crouch_write.shortest_turn	1.0
+constants/aimbeast.json dash_read.drawn_time	2.0
+constants/aimbeast.json dash_rockets.tries	500
+constants/aimbeast.json dash_write.gap	2.0
+constants/aimbeast.json distance_search.clearly	0.9
+constants/aimbeast.json distance_search.closer	0.0 0.05 0.15 0.3
+constants/aimbeast.json distance_search.finalists	4
+constants/aimbeast.json distance_search.fits	0.08
+constants/aimbeast.json distance_search.hopeless	1.5
+constants/aimbeast.json distance_search.last	1000000
+constants/aimbeast.json distance_search.last_runs	64
+constants/aimbeast.json distance_search.limits	-0.3 1.3 -0.3 1.3 0.0 1.0 0.0 1.5 0.0 1.5
+constants/aimbeast.json distance_search.sizes	25 8 8 32 12 16
+constants/aimbeast.json distance_write.last_way	0.05
+constants/aimbeast.json distance_write.least_friction	1.0
+constants/aimbeast.json distance_write.notice	0.1
+constants/aimbeast.json editing.most_files	1000
+constants/aimbeast.json editing.most_profiles	10.0
+constants/aimbeast.json editing_path.fewest	3
+constants/aimbeast.json editing_path.most_known	16
+constants/aimbeast.json editing_path.most_missed	0.05
+constants/aimbeast.json file_format.max_depth	16
+constants/aimbeast.json file_parts.profile_characters	80
+constants/aimbeast.json file_parts.scenario_characters	100
+constants/aimbeast.json flight_floors.exact_looks	1.9
+constants/aimbeast.json flight_floors.frame	0.1
+constants/aimbeast.json flight_floors.used	0.9
+constants/aimbeast.json flight_read.at_once	10000.0
+constants/aimbeast.json flight_read.event_acceleration	4096.0
+constants/aimbeast.json flight_read.speed_of_whole	500.0
+constants/aimbeast.json flight_times.better	0.03
+constants/aimbeast.json flight_times.ends	0.05
+constants/aimbeast.json flight_times.factors	0.6 0.7 0.8 0.9 1.0 1.1 1.25 1.4 1.6 1.8 2.0 2.3
+constants/aimbeast.json flight_times.fewest	24
+constants/aimbeast.json flight_times.frame	0.0010416666666666667
+constants/aimbeast.json flight_times.look	0.1
+constants/aimbeast.json flight_times.places	3
+constants/aimbeast.json flight_times.runs	3
+constants/aimbeast.json flight_times.seconds	40.0
+constants/aimbeast.json flight_times.shortest	10.0
+constants/aimbeast.json flight_times.spreads	1.0 0.75 0.5 0.25 0.1
+constants/aimbeast.json flight_times.tries	12
+constants/aimbeast.json flight_wings.capsule	9.0
+constants/aimbeast.json flight_wings.other	19.0
+constants/aimbeast.json flight_write.air_braking	1000.0
+constants/aimbeast.json flight_write.drifting	0.5
+constants/aimbeast.json flight_write.long_frame	0.0333
+constants/aimbeast.json flight_write.most_jump	0.1
+constants/aimbeast.json flight_write.shortest	0.001
+constants/aimbeast.json jump_air.with_jetpack	0.95
+constants/aimbeast.json jump_boosts.drawn_timer	2.1
+constants/aimbeast.json jump_boosts.two_timers	2.2
+constants/aimbeast.json jump_bounces.held	1.0
+constants/aimbeast.json jump_counts.events	4000 40000 400000
+constants/aimbeast.json jump_counts.worse_rounds	4
+constants/aimbeast.json jump_fuel.endless	100.0
+constants/aimbeast.json jump_fuel.flown	12000.0
+constants/aimbeast.json jump_fuel.halvings	12
+constants/aimbeast.json jump_fuel.played	100000.0
+constants/aimbeast.json jump_fuel.seed	96
+constants/aimbeast.json jump_jetpack.always	1000
+constants/aimbeast.json jump_jetpack.no_limit	1000000.0
+constants/aimbeast.json jump_leaps.delay	0.2
+constants/aimbeast.json jump_read.rounds	30
+constants/aimbeast.json jump_tries.intervals	3.0
+constants/aimbeast.json jump_tries.most	0.75
+constants/aimbeast.json map_build.tip	0.32 0.16 0.08 0.04 0.02 0.01 0.005
+constants/aimbeast.json map_read.picture	-50.0 -50.0 0.0 50.0 50.0 0.0
+constants/aimbeast.json map_scenery.behind	60.0
+constants/aimbeast.json map_scenery.directions	150
+constants/aimbeast.json map_scenery.far	1000000.0
+constants/aimbeast.json map_scenery.most_aims	200
+constants/aimbeast.json map_scenery.most_starts	40
+constants/aimbeast.json map_scenery.rounding	1.0
+constants/aimbeast.json map_scenery.turn	0.9
+constants/aimbeast.json map_scenery.turns	3
+constants/aimbeast.json map_shells.block	0.01
+constants/aimbeast.json map_shells.opposite	-0.99999
+constants/aimbeast.json map_shells.plate	2.0
+constants/aimbeast.json map_shells.rim	1e-9
+constants/aimbeast.json map_shells.strip	50.0
+constants/aimbeast.json map_shells.strips	3.0 40.0
+constants/aimbeast.json map_shells.tiny	0.5
+constants/aimbeast.json map_shells.tiny_share	0.002
+constants/aimbeast.json movement_draws.lasting	10000.0
+constants/aimbeast.json movement_read.sure	0.99
+constants/aimbeast.json movement_read.two_factors	1.6
+constants/aimbeast.json movement_recordings.jump_try	0.2
+constants/aimbeast.json movement_recordings.run	6
+constants/aimbeast.json movement_restarts.endless	99999.0
+constants/aimbeast.json movement_restarts.inexact	0.001
+constants/aimbeast.json movement_waiting.most	5
+constants/aimbeast.json movement_write.light	0.001
+constants/aimbeast.json movement_write.rest	0.05
+constants/aimbeast.json movement_write.usual_run	60.0
+constants/aimbeast.json path_gates.allowed	10.0
+constants/aimbeast.json path_gates.jitter	0.1
+constants/aimbeast.json path_gates.slowest_frames	60.0
+constants/aimbeast.json path_gates.spacing	40.0
+constants/aimbeast.json path_gates.thickness	20.0
+constants/aimbeast.json path_gates.wave	1.7
+constants/aimbeast.json path_layers.most_layers	4
+constants/aimbeast.json path_layers.nearest	0.5
+constants/aimbeast.json path_read.fewest_points	3
+constants/aimbeast.json path_read.longest_hop	0.1
+constants/aimbeast.json path_track.frames	60.0 144.0 240.0
+constants/aimbeast.json path_track.most_bend	0.5
+constants/aimbeast.json path_track.most_rounds	10.0
+constants/aimbeast.json path_track.near	6
+constants/aimbeast.json path_track.neighbours	1
+constants/aimbeast.json path_track.rounding	0.5
+constants/aimbeast.json path_track.search	20
+constants/aimbeast.json path_track.start	1.0
+constants/aimbeast.json path_ways.beside	20.0
+constants/aimbeast.json path_ways.most_cuts	20
+constants/aimbeast.json path_ways.reversal	170.0
+constants/aimbeast.json path_ways.sharpest	135.0
+constants/aimbeast.json path_ways.straight	2.0
+constants/aimbeast.json path_write.most_pads	5000
+constants/aimbeast.json play.blocks_reach	1.9
+constants/aimbeast.json play.curves	0.0 -0.034956 0.426435 0.454197 0.0 -0.034956
+constants/aimbeast.json play.gate_room	10.0
+constants/aimbeast.json play.gates_around	1.4
+constants/aimbeast.json play.punch	0.025
+constants/aimbeast.json play.shakes	0.1
+constants/aimbeast.json play.tosses	1.9
+constants/aimbeast.json play.usual_curve	1.0 1.0
+constants/aimbeast.json play.usual_height	50.0
+constants/aimbeast.json play.weightless	1e-6
+constants/aimbeast.json play_bursts.drawn_time	2.0
+constants/aimbeast.json play_bursts.is_even	1.7
+constants/aimbeast.json play_bursts.is_shortened	1.3
+constants/aimbeast.json play_bursts.keeps_own_way	1.5
+constants/aimbeast.json play_bursts.tilts_first	1.2
+constants/aimbeast.json play_bursts.usual_part	1.0
+constants/aimbeast.json play_events.timers	10
+constants/aimbeast.json play_gaits.beyond	500.0
+constants/aimbeast.json play_gaits.blank	90.0 0.71 40.0 45.0
+constants/aimbeast.json play_gaits.close	1e-8
+constants/aimbeast.json play_gaits.eyes	64.0
+constants/aimbeast.json play_gaits.first	0.15
+constants/aimbeast.json play_gaits.frames	3.0
+constants/aimbeast.json play_gaits.marker	125.0
+constants/aimbeast.json play_gaits.near	4.0
+constants/aimbeast.json play_gaits.nothing	1e-8
+constants/aimbeast.json play_gaits.recorded_timer	0.2
+constants/aimbeast.json play_gaits.still	0.001
+constants/aimbeast.json play_gaits.tall	1.05
+constants/aimbeast.json play_legs.draws_from_rest	1.8
+constants/aimbeast.json reaction_hits.aiming	1.0
+constants/aimbeast.json reaction_jetpack.no_limit	100000.0
+constants/aimbeast.json reaction_knockback.full_control	1.0
+constants/aimbeast.json reaction_knockback.lifted	0.5
+constants/aimbeast.json reaction_knockback.nearly_always	0.9
+constants/aimbeast.json reaction_replacement.correction	0.75
+constants/aimbeast.json reaction_tuning.endless	1.45
+constants/aimbeast.json reaction_tuning.finalists	4
+constants/aimbeast.json reaction_tuning.first_part	4
+constants/aimbeast.json reaction_tuning.first_scales	3000.0 60.0
+constants/aimbeast.json reaction_tuning.hopeless	1.25
+constants/aimbeast.json reaction_tuning.last_runs	1500
+constants/aimbeast.json reaction_tuning.last_seed	9000000
+constants/aimbeast.json reaction_tuning.limits	28 numbers #e5d3048e75883db2
+constants/aimbeast.json reaction_tuning.no_braking	0.5
+constants/aimbeast.json reaction_tuning.patience	300.0 1200.0
+constants/aimbeast.json reaction_tuning.reachable	0.07
+constants/aimbeast.json reaction_tuning.scales	4.0 5.0
+constants/aimbeast.json reaction_tuning.search_seed	77
+constants/aimbeast.json reaction_tuning.sizes	48 100 150 96 200 300
+constants/aimbeast.json reaction_tuning.source_runs	2000
+constants/aimbeast.json reaction_tuning.source_seed	9
+constants/aimbeast.json reaction_tuning.spread	1311768467463790321
+constants/aimbeast.json reaction_write.delays	20
+constants/aimbeast.json reaction_write.rounding	1e-9
+constants/aimbeast.json read_list.most_bots	1000
+constants/aimbeast.json score_factor.most	1000.0
+constants/aimbeast.json score_factor.powers	1.0 10.0 100.0 1000.0 10000.0
+constants/aimbeast.json score_factor.shown	1000.0
+constants/aimbeast.json score_health.nearly	0.05
+constants/aimbeast.json score_systems.check	0.05
+constants/aimbeast.json score_systems.look	0.01
+constants/aimbeast.json score_systems.per_second	20.0
+constants/aimbeast.json score_systems.whole	1e-6
+constants/aimbeast.json session_write.rounding_error	0.001
+constants/aimbeast.json spawn_crowds.closest	25.0
+constants/aimbeast.json spawn_crowds.fewest	8
+constants/aimbeast.json spawn_crowds.in_front	1000.0
+constants/aimbeast.json spawn_crowds.most_points	2000
+constants/aimbeast.json spawn_crowds.most_single	5000
+constants/aimbeast.json spawn_crowds.wider	1.1
+constants/aimbeast.json spawn_heights.deepest	10000.0
+constants/aimbeast.json spawn_heights.most_places	100000
+constants/aimbeast.json spawn_heights.on_ground	0.5
+constants/aimbeast.json spawn_level.vertical	0.999999
+constants/aimbeast.json spawn_player.aside	100.0
+constants/aimbeast.json spawn_player.highest_fall	5.0
+constants/aimbeast.json spawn_points.looks_on	0.25
+constants/aimbeast.json spawn_points.rim	1e-9
+constants/aimbeast.json spawn_read.frame	0.02
+constants/aimbeast.json spawn_sides.apart	1000.0
+constants/aimbeast.json spawn_sides.most_points	48
+constants/aimbeast.json spawn_sides.opens	0.12
+constants/aimbeast.json spawn_slots.gap	1.0
+constants/aimbeast.json spawn_slots.least	0.045
+constants/aimbeast.json spawn_slots.most_kinds	4
+constants/aimbeast.json spawn_slots.step	0.025
+constants/aimbeast.json spawn_waves.noticed	0.1
+constants/aimbeast.json spawn_write.blocked	0.02
+constants/aimbeast.json spawn_write.marker_radius	50.0
+constants/aimbeast.json spawn_write.marker_scale	0.2
+constants/aimbeast.json spawn_write.notices	0.1
+constants/aimbeast.json wall_looking.after_turn	0.05
+constants/aimbeast.json wall_looking.before_turn	0.05
+constants/aimbeast.json wall_read.usual_range	300.0
+constants/aimbeast.json wall_read.usual_share	0.2
+constants/aimbeast.json wall_search.clearly	0.02
+constants/aimbeast.json wall_search.fastest	2
+constants/aimbeast.json wall_search.finalists	10
+constants/aimbeast.json wall_search.judged	6
+constants/aimbeast.json wall_search.longer	5
+constants/aimbeast.json wall_slopes.exact_looks	1.9
+constants/aimbeast.json wall_slopes.longest_stop	600.0
+constants/aimbeast.json wall_slopes.same	0.9999
+constants/aimbeast.json wall_turns.pushed	0.0 60.0 120.0 200.0 350.0 500.0 750.0 1000.0
+constants/aimbeast.json wall_turns.range	0.5
+constants/aimbeast.json wall_turns.runs	8 16
+constants/aimbeast.json wall_turns.speeds	1.0 1.2 1.4 1.6 1.8 2.0 2.5 3.0
+constants/aimbeast.json wall_turns.strengths	1.0 2.0 4.0 12.0
+constants/aimbeast.json wall_turns.wide	120.0 200.0 350.0
+constants/aimbeast.json wall_write.whole	1.0
+constants/aimbeast.json weapon_aiming_write.after_interval	1.1
+constants/aimbeast.json weapon_aiming_write.half	0.5
+constants/aimbeast.json weapon_aiming_write.most	0.75
+constants/aimbeast.json weapon_aiming_write.part_of_interval	0.9
+constants/aimbeast.json weapon_aiming_write.per_degree	40.0
+constants/aimbeast.json weapon_aiming_write.place	500.0
+constants/aimbeast.json weapon_aiming_write.shortest_turn	0.005
+constants/aimbeast.json weapon_aiming_write.turn	0.2
+constants/aimbeast.json weapon_aiming_write.widest	80.0
+constants/aimbeast.json weapon_guns.usual_chance	0.35
+constants/aimbeast.json weapon_read.plain_damage	100.0
+constants/aimbeast.json weapon_read.projectile_radius	50.0
+constants/aimbeast.json weapon_read.reload_range	2.0999999046325684
+constants/aimbeast.json weapon_write.spread_per_degree	20.0
+constants/aimbeast.json write_bots.never	100.0
+constants/aimbeast.json write_map.deepest	50000.0
+constants/aimbeast.json write_map.rounding	0.01
+constants/aimbeast.json write_overhead.thinnest	1.0
+constants/aimbeast.json write_overhead.upright	0.999
+constants/aimbeast.json zone_arrivals.wall	20.0
+constants/aimbeast.json zone_parts.apart	0.7
+constants/aimbeast.json zone_parts.growth	1.05
+constants/aimbeast.json zone_read.angle_speed	15.0
+constants/aimbeast.json zone_read.gate_pause	0.1
+constants/aimbeast.json zone_read.gate_speed	25.0
+constants/aimbeast.json zone_read.least_weight	0.1
+constants/aimbeast.json zone_read.led_frames	3.0
+constants/aimbeast.json zone_read.stopping_player	1.9
+constants/aimbeast.json zone_read.turned_angles	1.9
+constants/aimbeast.json zone_shoves.draws	20000
+constants/aimbeast.json zone_shoves.seed	1
+constants/aimbeast.json zone_shoves.thin	0.1
+constants/aimbeast.json zone_shoves.thinnest	10.0
+constants/aimbeast.json zone_springs.height	2.0
+constants/aimbeast.json zone_springs.soon	0.25
+constants/aimbeast.json zone_springs.width	100.0
+constants/aimbeast.json zone_things.pad_middle	10.0
+constants/aimbeast.json zone_trapdoors.gap	2.0
+constants/aimbeast.json zone_trapdoors.looks	10
+constants/aimbeast.json zone_trapdoors.room	5.0
+constants/aimbeast.json zone_trapdoors.thick	2.0
+constants/aimbeast.json zone_trapdoors.width	100.0
+constants/aimbeast.json zone_users.same	0.1
+constants/aimbeast.json zone_walls.angle	10.0
+constants/aimbeast.json zone_walls.apart	30.0
+constants/aimbeast.json zone_walls.least	0.02
+constants/aimbeast.json zone_walls.thickness	10.0
+constants/aimbeast.json zone_write.most_pads	96.0
+constants/aimbeast.json zone_write.out_scale	0.01
+constants/aimbeast.json zone_write.short	0.1
+constants/aimbeast/blocks.json *	382 numbers #ff7cc4ca544a0d0a
+constants/aimbeast/bursts.json early	1e-6
+constants/aimbeast/bursts.json rules.aim_blink	0 0 0 0 0
+constants/aimbeast/bursts.json rules.blink	1
+constants/aimbeast/bursts.json rules.blink_moves	1 0.5 2 1 2 1 1 1
+constants/aimbeast/bursts.json rules.blink_timer	0
+constants/aimbeast/bursts.json rules.choose_way	0 0
+constants/aimbeast/bursts.json rules.draw_way	0 0 0 0 0
+constants/aimbeast/bursts.json rules.find_way	0 0 0 1 0 0 1 0 1 0 0 1 0 0 1 1 0 1 1 0 1 1 0 1 1
+constants/aimbeast/bursts.json rules.leap_timer	0
+constants/aimbeast/bursts.json rules.leave_walls	1 1 0 1 1 0 1 1
+constants/aimbeast/bursts.json state.ahead.weight	0.0
+constants/aimbeast/bursts.json state.aim.ahead	0.0
+constants/aimbeast/bursts.json state.aim.lift	0.0
+constants/aimbeast/bursts.json state.aim.right	0.0
+constants/aimbeast/bursts.json state.aim.size	0.0
+constants/aimbeast/bursts.json state.aim.tilt	0.0
+constants/aimbeast/bursts.json state.aim.way	0.0
+constants/aimbeast/bursts.json state.avoids_walls	0.0
+constants/aimbeast/bursts.json state.back.weight	0.0
+constants/aimbeast/bursts.json state.blink.asked	0.0
+constants/aimbeast/bursts.json state.blink.drawn_speed	0.0
+constants/aimbeast/bursts.json state.blink.drawn_time	0.0
+constants/aimbeast/bursts.json state.blink.is_locked	0.0
+constants/aimbeast/bursts.json state.blink.is_moving	0.0
+constants/aimbeast/bursts.json state.blink.part	0.0
+constants/aimbeast/bursts.json state.blink.pause	0.0
+constants/aimbeast/bursts.json state.blink.reach	0.0
+constants/aimbeast/bursts.json state.blink.share	0.0
+constants/aimbeast/bursts.json state.blink.start	0.0
+constants/aimbeast/bursts.json state.blink.time	0.0
+constants/aimbeast/bursts.json state.blink.up	0.0
+constants/aimbeast/bursts.json state.draw	0.0
+constants/aimbeast/bursts.json state.follows	0.0
+constants/aimbeast/bursts.json state.is_known	0.0
+constants/aimbeast/bursts.json state.leap.is_locked	0.0
+constants/aimbeast/bursts.json state.leap.pause	0.0
+constants/aimbeast/bursts.json state.left.weight	0.0
+constants/aimbeast/bursts.json state.left_ahead.weight	0.0
+constants/aimbeast/bursts.json state.left_back.weight	0.0
+constants/aimbeast/bursts.json state.most	0.0
+constants/aimbeast/bursts.json state.right.weight	0.0
+constants/aimbeast/bursts.json state.right_ahead.weight	0.0
+constants/aimbeast/bursts.json state.right_back.weight	0.0
+constants/aimbeast/bursts.json state.speed	0.0
+constants/aimbeast/bursts.json state.speed.ahead	0.0
+constants/aimbeast/bursts.json state.speed.right	0.0
+constants/aimbeast/bursts.json state.speed.up	0.0
+constants/aimbeast/bursts.json state.start	0.0
+constants/aimbeast/bursts.json state.steer.ends	0.0
+constants/aimbeast/bursts.json state.steer.sides	0.0
+constants/aimbeast/bursts.json state.sum	0.0
+constants/aimbeast/bursts.json state.way.ahead	0.0
+constants/aimbeast/bursts.json state.way.right	0.0
+constants/aimbeast/bursts.json values.blink.gap	2.0
+constants/aimbeast/bursts.json values.blink.lift	2.5
+constants/aimbeast/bursts.json values.leap.delay	0.2
+constants/aimbeast/bursts.json values.rounding	1e-6
+constants/aimbeast/cuts.json *	540 numbers #7c48b8b1da61fb47
+constants/aimbeast/distances.json *	120 numbers #1d93edfcd3e1b3be
+constants/aimbeast/flight.json early	1e-6
+constants/aimbeast/flight.json rules.answer	0
+constants/aimbeast/flight.json rules.change_share	0 0 0 0 0 0 0
+constants/aimbeast/flight.json rules.change_speed	0 0 0 0 0 0 0 0 0
+constants/aimbeast/flight.json rules.choose	0 0
+constants/aimbeast/flight.json rules.find_drain	0 0 0
+constants/aimbeast/flight.json rules.find_shares	0
+constants/aimbeast/flight.json rules.fly	0 0
+constants/aimbeast/flight.json rules.look_down	0
+constants/aimbeast/flight.json rules.look_up	0
+constants/aimbeast/flight.json rules.move	0 0
+constants/aimbeast/flight.json rules.plan_down	1
+constants/aimbeast/flight.json rules.plan_up	1
+constants/aimbeast/flight.json rules.renew_speed	0 0
+constants/aimbeast/flight.json rules.renew_speed_by_timer	0 0
+constants/aimbeast/flight.json rules.renew_speed_by_turn	0 0
+constants/aimbeast/flight.json rules.send	0 0
+constants/aimbeast/flight.json rules.start_timer	0 0
+constants/aimbeast/flight.json rules.take_next	0 0
+constants/aimbeast/flight.json rules.want_none	2 2 0
+constants/aimbeast/flight.json state.acceleration	0.0
+constants/aimbeast/flight.json state.aim	0.0
+constants/aimbeast/flight.json state.asks	0.0
+constants/aimbeast/flight.json state.ceiling.is_close	0.0
+constants/aimbeast/flight.json state.ceiling.limit	1e+30
+constants/aimbeast/flight.json state.ceiling.way	0.0
+constants/aimbeast/flight.json state.cooldown	0.0
+constants/aimbeast/flight.json state.direction	0.0
+constants/aimbeast/flight.json state.down.share	0.0
+constants/aimbeast/flight.json state.down.speed	0.0
+constants/aimbeast/flight.json state.drain	0.0
+constants/aimbeast/flight.json state.finishes	0.0
+constants/aimbeast/flight.json state.first_is_down	0.0
+constants/aimbeast/flight.json state.flies	0.0
+constants/aimbeast/flight.json state.floor.is_close	0.0
+constants/aimbeast/flight.json state.floor.limit	-1e+30
+constants/aimbeast/flight.json state.floor.way	0.0
+constants/aimbeast/flight.json state.flown	0.0
+constants/aimbeast/flight.json state.goal	0.0
+constants/aimbeast/flight.json state.has_turned	0.0
+constants/aimbeast/flight.json state.is_dead	0.0
+constants/aimbeast/flight.json state.is_locked	0.0
+constants/aimbeast/flight.json state.is_sent	0.0
+constants/aimbeast/flight.json state.is_turning	0.0
+constants/aimbeast/flight.json state.lean	1.0
+constants/aimbeast/flight.json state.next	0.0
+constants/aimbeast/flight.json state.place	0.0
+constants/aimbeast/flight.json state.pull	0.0
+constants/aimbeast/flight.json state.renews	0.0
+constants/aimbeast/flight.json state.second_is_down	0.0
+constants/aimbeast/flight.json state.sent	0.0
+constants/aimbeast/flight.json state.sent.way	0.0
+constants/aimbeast/flight.json state.speed	0.0
+constants/aimbeast/flight.json state.then	0.0
+constants/aimbeast/flight.json state.time	0.0
+constants/aimbeast/flight.json state.time.end	0.0
+constants/aimbeast/flight.json state.time.runs	0.0
+constants/aimbeast/flight.json state.up.share	0.0
+constants/aimbeast/flight.json state.up.speed	0.0
+constants/aimbeast/flight.json state.way	0.0
+constants/aimbeast/flight.json values.after.pause	2.0
+constants/aimbeast/flight.json values.after.sending	3.0
+constants/aimbeast/flight.json values.after.turn	1.0
+constants/aimbeast/flight.json values.delay.before_first_choice	0.15
+constants/aimbeast/flight.json values.endless	1e+30
+constants/aimbeast/flight.json values.frames.before_looking_again	3.0
+constants/aimbeast/flight.json values.gap.ceiling	2.0
+constants/aimbeast/flight.json values.gap.floor	2.0
+constants/aimbeast/flight.json values.last_try.down	0.5
+constants/aimbeast/flight.json values.share.gain	2.0
+constants/aimbeast/flight.json values.share.whole	1000.0
+constants/aimbeast/presets/bot.json *	188 numbers #457e0d743f9f3480
+constants/aimbeast/presets/character.json *	22 numbers #52f8a7969e89b433
+constants/aimbeast/presets/movement.json *	26 numbers #5162df7345892b40
+constants/aimbeast/presets/weapon.json *	42 numbers #c3d10630d84365cb
+constants/aimbeast/scenario.json *	45 numbers #7a3aef5eb9bd6f5a
+constants/aimbeast/solved.json *	560 numbers #30d362f4e79bdf6c
+constants/aimbeast/tries.json early	1e-6
+constants/aimbeast/tries.json rules.jumped	1 0
+constants/aimbeast/tries.json rules.try_to_jump	1
+constants/aimbeast/tries.json state.is_jumping	0.0
+constants/aimbeast/tries.json state.is_low	0.0
+constants/aimbeast/tries.json state.jumps.count	0.0
+constants/aimbeast/tries.json state.jumps.fewest	0.0
+constants/aimbeast/tries.json state.jumps.most	0.0
+constants/aimbeast/tries.json state.jumps.pause	0.0
+constants/aimbeast/tries.json values.half	0.5
+constants/aimbeast/tries.json values.jumps.pause.max	0.5
+constants/aimbeast/tries.json values.jumps.pause.min	0.25
+constants/aimbeast/tries.json values.jumps.rest	1.0
+constants/aimbeast/walk.json early	1e-6
+constants/aimbeast/walk.json rules.adjust	1 1 1 1
+constants/aimbeast/walk.json rules.choose_way_to_ends	0 0 0
+constants/aimbeast/walk.json rules.choose_way_to_sides	0 0 0
+constants/aimbeast/walk.json rules.find_shares	0 0 0 0 0 0 0 0
+constants/aimbeast/walk.json rules.go_to_end	0
+constants/aimbeast/walk.json rules.go_to_side	0
+constants/aimbeast/walk.json rules.leave_ahead	0
+constants/aimbeast/walk.json rules.leave_back	0
+constants/aimbeast/walk.json rules.look_left	0
+constants/aimbeast/walk.json rules.look_right	0
+constants/aimbeast/walk.json rules.reset	0 0
+constants/aimbeast/walk.json rules.rest_like_ahead	0
+constants/aimbeast/walk.json rules.rest_like_back	0
+constants/aimbeast/walk.json rules.rest_sides	0 2 2
+constants/aimbeast/walk.json rules.steer_ends	0
+constants/aimbeast/walk.json rules.steer_sides	0
+constants/aimbeast/walk.json rules.switch_way_to_ends	0 0 0 0
+constants/aimbeast/walk.json rules.switch_way_to_sides	0 0 0 0
+constants/aimbeast/walk.json rules.take_any_end	1 1
+constants/aimbeast/walk.json rules.take_end	0 0
+constants/aimbeast/walk.json rules.take_side	0 0
+constants/aimbeast/walk.json rules.turn_to_ahead	1 1
+constants/aimbeast/walk.json rules.turn_to_back	1 1
+constants/aimbeast/walk.json rules.wait_for_ends	0
+constants/aimbeast/walk.json rules.wait_for_sides	0
+constants/aimbeast/walk.json rules.want_ahead	1
+constants/aimbeast/walk.json rules.want_back	1
+constants/aimbeast/walk.json rules.want_left	1 1
+constants/aimbeast/walk.json rules.want_right	1 1
+constants/aimbeast/walk.json state.ahead.factor	1.0
+constants/aimbeast/walk.json state.ahead.gap	0.0
+constants/aimbeast/walk.json state.ahead.has_turned	0.0
+constants/aimbeast/walk.json state.ahead.is_close	0.0
+constants/aimbeast/walk.json state.ahead.share	0.0
+constants/aimbeast/walk.json state.back.factor	1.0
+constants/aimbeast/walk.json state.back.gap	0.0
+constants/aimbeast/walk.json state.back.has_turned	0.0
+constants/aimbeast/walk.json state.back.is_close	0.0
+constants/aimbeast/walk.json state.back.share	0.0
+constants/aimbeast/walk.json state.cooldown	0.0
+constants/aimbeast/walk.json state.ends	0.0
+constants/aimbeast/walk.json state.ends.asked	0.0
+constants/aimbeast/walk.json state.ends.end	0.0
+constants/aimbeast/walk.json state.ends.first_try	0.0
+constants/aimbeast/walk.json state.ends.is_pausing	0.0
+constants/aimbeast/walk.json state.ends.must_change	0.0
+constants/aimbeast/walk.json state.ends.next	0.0
+constants/aimbeast/walk.json state.ends.runs	0.0
+constants/aimbeast/walk.json state.ends.time	0.0
+constants/aimbeast/walk.json state.is_dead	1.0
+constants/aimbeast/walk.json state.is_safe	0.0
+constants/aimbeast/walk.json state.is_still	0.0
+constants/aimbeast/walk.json state.left.factor	1.0
+constants/aimbeast/walk.json state.left.gap	0.0
+constants/aimbeast/walk.json state.left.has_turned	0.0
+constants/aimbeast/walk.json state.left.is_close	0.0
+constants/aimbeast/walk.json state.left.share	0.0
+constants/aimbeast/walk.json state.right.factor	1.0
+constants/aimbeast/walk.json state.right.gap	0.0
+constants/aimbeast/walk.json state.right.has_turned	0.0
+constants/aimbeast/walk.json state.right.is_close	0.0
+constants/aimbeast/walk.json state.right.share	0.0
+constants/aimbeast/walk.json state.safe.has_turned	0.0
+constants/aimbeast/walk.json state.sides	0.0
+constants/aimbeast/walk.json state.sides.asked	0.0
+constants/aimbeast/walk.json state.sides.end	0.0
+constants/aimbeast/walk.json state.sides.first_try	0.0
+constants/aimbeast/walk.json state.sides.is_pausing	0.0
+constants/aimbeast/walk.json state.sides.must_change	0.0
+constants/aimbeast/walk.json state.sides.next	0.0
+constants/aimbeast/walk.json state.sides.runs	0.0
+constants/aimbeast/walk.json state.sides.second_try	0.0
+constants/aimbeast/walk.json state.sides.time	0.0
+constants/aimbeast/walk.json state.switch.ahead.is_locked	0.0
+constants/aimbeast/walk.json state.switch.back.is_locked	0.0
+constants/aimbeast/walk.json state.switch.left.is_locked	0.0
+constants/aimbeast/walk.json state.switch.right.is_locked	0.0
+constants/aimbeast/walk.json values.delay.ahead.after_switch	0.05
+constants/aimbeast/walk.json values.delay.ahead.after_turn	0.05
+constants/aimbeast/walk.json values.delay.ahead.before_turn	0.05
+constants/aimbeast/walk.json values.delay.back.after_switch	0.05
+constants/aimbeast/walk.json values.delay.back.after_turn	0.05
+constants/aimbeast/walk.json values.delay.back.before_turn	0.05
+constants/aimbeast/walk.json values.delay.left.after_switch	0.05
+constants/aimbeast/walk.json values.delay.left.after_turn	0.05
+constants/aimbeast/walk.json values.delay.left.before_turn	0.05
+constants/aimbeast/walk.json values.delay.right.after_switch	0.05
+constants/aimbeast/walk.json values.delay.right.after_turn	0.05
+constants/aimbeast/walk.json values.delay.right.before_turn	0.05
+constants/aimbeast/walk.json values.last_try.back	0.5
+constants/aimbeast/walk.json values.last_try.left	0.5
+constants/aimbeast/walk.json values.nothing	10000.0
+constants/aimbeast/walk.json values.pause.ends.shortest	0.001
+constants/aimbeast/walk.json values.pause.sides.shortest	0.001
+constants/aimbeast/walk.json values.rest.ahead_first	0.5
+constants/aimbeast/walk.json values.rest.left_first	0.5
+constants/aimbeast/walk.json values.rest.times_of_back	0.5
+constants/aimbeast/walk.json values.safe.goes_ahead	0.75
+constants/aimbeast/walk.json values.safe.goes_back	0.75
+constants/aimbeast/walk.json values.sure.ahead	1000.0
+constants/aimbeast/walk.json values.sure.back	1000.0
+constants/aimbeast/walk.json values.sure.left	1000.0
+constants/aimbeast/walk.json values.sure.right	1000.0
+constants/aimbeast/walk.json values.whole	1.0
+constants/archive.json axis.ends	0.0 100.0
+constants/archive.json axis.parts	4
+constants/archive.json missing	-1.0
+constants/archive.json window	65536
+constants/convert.json fitting.most	12.0
+constants/convert.json rebounds.falls	0.7 0.9 1.1
+constants/convert.json rebounds.farthest	100.0
+constants/convert.json rebounds.gain	6.0
+constants/convert.json rebounds.jumps	1.0 1.1 1.2
+constants/convert.json rebounds.landing	100.0
+constants/convert.json rebounds.landing_runs	3
+constants/convert.json rebounds.last_runs	4
+constants/convert.json rebounds.last_seed	2000
+constants/convert.json rebounds.leaning	0.01 89.99
+constants/convert.json rebounds.parts	100
+constants/convert.json rebounds.quick	0.6
+constants/convert.json rebounds.rounds	9 3 4 6
+constants/convert.json rebounds.slowest	40.0
+constants/convert.json rebounds.source_runs	8
+constants/convert.json rebounds.start	1.1 0.9
+constants/convert.json rebounds.thorough	4
+constants/convert.json rebounds.time	20.0
+constants/convert.json rebounds.told	0.5 0.9
+constants/convert.json rebounds.tried_seed	1000
+constants/convert.json tuning.brakes	0.5 1.0 1.5
+constants/convert.json tuning.ends	0.0 0.25 0.5 0.75 0.75 1.0 1.25 1.5
+constants/convert.json tuning.finalists	4
+constants/convert.json tuning.frames	1 8
+constants/convert.json tuning.jumps	1.0 0.9 0.8 0.7 0.6
+constants/convert.json tuning.pulls	0.9 1.0 1.2
+constants/convert.json tuning.pushed_ends	0.0 0.5 1.0 0.0 0.5 1.0
+constants/convert.json tuning.time	40.0
+constants/convert.json tuning.ways	4
+constants/desk.json general.clicked	1.0
+constants/desk.json general.longest	100
+constants/desk.json general.look	10.0
+constants/desk.json general.same	1
+constants/desk.json general.shortest_life	0.05
+constants/desk.json general.times	1.0 120.0
+constants/desk.json movement.beside	2.0
+constants/desk.json movement.jump	400.0
+constants/desk.json movement.most	1000.0
+constants/desk.json movement.slowest	1.0
+constants/desk.json movement.tries	4
+constants/desktop.json app.port	4747
+constants/desktop.json app_server.largest	67108864
+constants/desktop.json app_server.longest	16384
+constants/desktop.json app_shown.sizes	1440.0 900.0 640.0 480.0
+constants/desktop.json convert_all.writers	4
+constants/geometry.json gaps.flat	1e-10
+constants/geometry.json gaps.rounding	1e-9
+constants/geometry.json gaps.rounds	64
+constants/geometry.json mesh.near	0.001
+constants/geometry.json mesh.thinnest	1.0
+constants/geometry.json rounds.same	1e-9
+constants/geometry.json solid.quarter_sides	8
+constants/geometry.json space.alike	0.9998999834060669
+constants/geometry.json space.flatness	0.001
+constants/geometry.json space.most_flatness	1.0
+constants/geometry.json space.rounding	0.02
+constants/geometry.json turns.arc_sine	8 numbers #956955215e2ae57a
+constants/geometry.json turns.arc_tangent	7 numbers #a2387264d0b46ad4
+constants/geometry.json turns.cosine	6 numbers #aa1629fcc368c273
+constants/geometry.json turns.degrees	57.2957763671875
+constants/geometry.json turns.half_degree	0.008726646192371845
+constants/geometry.json turns.half_round	3.1415927410125732
+constants/geometry.json turns.large	8388608.0
+constants/geometry.json turns.per_round	0.15915493667125702
+constants/geometry.json turns.quarter_round	1.5707963705062866
+constants/geometry.json turns.round	6.2831854820251465
+constants/geometry.json turns.sine	6 numbers #bbdd636ff59e942e
+constants/geometry.json turns.steep	0.4999994933605194
+constants/geometry.json turns.two_degrees	114.591552734375
+constants/geometry.json turns.upright	90.0
+constants/geometry.json turns.whole	360.0
+constants/kovaaks.json body.health_step	0.1
+constants/kovaaks.json common_ability.behind	180.0
+constants/kovaaks.json common_ability.rounding	1e-6
+constants/kovaaks.json common_ability.shortest_try	0.01
+constants/kovaaks.json common_ability.unhurt	100.0
+constants/kovaaks.json common_ability.usual_delay	0.125 0.25
+constants/kovaaks.json common_engine.braking	1.0
+constants/kovaaks.json common_engine.world	800.0
+constants/kovaaks.json common_explosion.room	5000.0
+constants/kovaaks.json crouch_read.time	0.3
+constants/kovaaks.json crouch_write.at_once	100.0
+constants/kovaaks.json dash_drifts.unhurt	100.0
+constants/kovaaks.json dash_hurts.accuracy	0.6
+constants/kovaaks.json dash_hurts.seed	46
+constants/kovaaks.json dash_hurts.shots	200000
+constants/kovaaks.json dash_read.frame	0.02
+constants/kovaaks.json dash_sprints.least	0.01
+constants/kovaaks.json dash_sprints.played	600.0
+constants/kovaaks.json dash_sprints.seed	47
+constants/kovaaks.json distance_search.finalists	4
+constants/kovaaks.json distance_search.hopeless	1.5
+constants/kovaaks.json distance_search.last	1000000
+constants/kovaaks.json distance_search.last_runs	64
+constants/kovaaks.json distance_search.limits	-0.3 1.3 -0.3 1.3 0.2 4.0 0.2 4.0 0.4 2.5
+constants/kovaaks.json distance_search.sizes	25 8 8 32 12 16
+constants/kovaaks.json distance_walls.clearly	0.9
+constants/kovaaks.json distance_walls.tries	0.0 0.2 0.4 0.6 1.0 0.7 0.45 0.7 0.0 0.2 0.4
+constants/kovaaks.json distance_walls.unused	0.05
+constants/kovaaks.json editing_path.fewest	3
+constants/kovaaks.json file_json.corner_version	1 0 0
+constants/kovaaks.json file_json.length	100.0
+constants/kovaaks.json file_json.versions	0 0 7 1 0 0
+constants/kovaaks.json file_recordings.rising	1.0
+constants/kovaaks.json file_text.shortest_delay	0.001
+constants/kovaaks.json flight_fuel.block	0.25
+constants/kovaaks.json flight_fuel.deepest	1.0
+constants/kovaaks.json flight_fuel.dry	-0.25
+constants/kovaaks.json flight_glides.apart	170.0
+constants/kovaaks.json flight_glides.close	15.0
+constants/kovaaks.json flight_glides.drop	100.0
+constants/kovaaks.json flight_glides.first	900.0
+constants/kovaaks.json flight_glides.longest	60.0
+constants/kovaaks.json flight_glides.outward	0.14
+constants/kovaaks.json flight_glides.same	0.99
+constants/kovaaks.json flight_glides.settled	10.0
+constants/kovaaks.json flight_glides.shortest	1.0
+constants/kovaaks.json flight_glides.spacing	100.0
+constants/kovaaks.json flight_glides.start	50.0
+constants/kovaaks.json flight_glides.step	1.0
+constants/kovaaks.json flight_glides.together	400.0
+constants/kovaaks.json flight_glides.touch	3.0
+constants/kovaaks.json flight_read.longest	60.0
+constants/kovaaks.json flight_read.rounding	1e-6
+constants/kovaaks.json flight_write.unnoticed	0.02
+constants/kovaaks.json map_bends.bend	0.5
+constants/kovaaks.json map_bends.cross	0.125 0.06 0.08 0.11
+constants/kovaaks.json map_bends.first	0.002
+constants/kovaaks.json map_bends.pieces	4
+constants/kovaaks.json map_bends.pillar	0.088
+constants/kovaaks.json map_bends.rise	0.0452
+constants/kovaaks.json map_bends.step	14 numbers #bf99495fd96d81bf
+constants/kovaaks.json map_bends.steps	22
+constants/kovaaks.json map_bends.thickness	0.0444
+constants/kovaaks.json map_bends.trim	0.0 0.0 0.0 0.5 0.596 0.0 0.097 0.5 1.0 0.404 0.5 0.903 1.0 1.0 0.5 1.0
+constants/kovaaks.json map_bends.upper	0.75
+constants/kovaaks.json map_bodies.slices	8
+constants/kovaaks.json map_drawings.filled	1.5
+constants/kovaaks.json map_drawings.flat	0.001
+constants/kovaaks.json map_drawings.places	100
+constants/kovaaks.json map_drawings.rim	1e-9
+constants/kovaaks.json map_drawings.rounding	0.001
+constants/kovaaks.json map_drawings.thickness	1.0
+constants/kovaaks.json map_json.most_corners	32
+constants/kovaaks.json map_json.parts	1000.0
+constants/kovaaks.json map_json.same_corner	0.01
+constants/kovaaks.json map_json.shade	1.5
+constants/kovaaks.json map_json.water	100.0
+constants/kovaaks.json map_labels.advance	0.23076923076923078
+constants/kovaaks.json map_labels.high	0.69
+constants/kovaaks.json map_labels.parts	1024.0
+constants/kovaaks.json map_labels.wide	0.4
+constants/kovaaks.json map_light.beside	0.02
+constants/kovaaks.json map_light.down	-90.0
+constants/kovaaks.json map_light.sun	-0.866 -0.501
+constants/kovaaks.json map_meshes.dome_hole	0.9
+constants/kovaaks.json map_meshes.steps	6
+constants/kovaaks.json map_pieces_objects.same	0.01
+constants/kovaaks.json map_pieces_shapes.line	60
+constants/kovaaks.json map_pieces_update.near	0.0001
+constants/kovaaks.json map_read.most_places	200000
+constants/kovaaks.json map_read.prop_angle	15.0
+constants/kovaaks.json map_read.prop_distance	500.0
+constants/kovaaks.json map_read.prop_gap	60.0
+constants/kovaaks.json map_read.prop_share	0.5
+constants/kovaaks.json map_reflex.most_words	64
+constants/kovaaks.json map_reflex.old_drop	3340.0
+constants/kovaaks.json map_reflex.old_version	2.4
+constants/kovaaks.json map_reflex.same_edges	0.001
+constants/kovaaks.json map_shells.flat	1e-12
+constants/kovaaks.json map_shells.same	1e-6
+constants/kovaaks.json map_write.gap	2.0
+constants/kovaaks.json map_write.in_front	1000.0
+constants/kovaaks.json map_write.level	0.7
+constants/kovaaks.json map_write.most_brushes	50000
+constants/kovaaks.json map_write.old_level	0.9
+constants/kovaaks.json map_write.slope	0.1
+constants/kovaaks.json movement_changes.rounds	24
+constants/kovaaks.json movement_cooldowns.changes	20000
+constants/kovaaks.json movement_cooldowns.seed	55
+constants/kovaaks.json movement_keys.draws	20000
+constants/kovaaks.json movement_keys.seed	1
+constants/kovaaks.json movement_pieces.hand	8
+constants/kovaaks.json movement_pieces.seed	89
+constants/kovaaks.json movement_pieces.spare	1.0
+constants/kovaaks.json movement_pieces.turns	10.0
+constants/kovaaks.json movement_read.air_braking	1000.0
+constants/kovaaks.json movement_read.at_once	100000.0
+constants/kovaaks.json movement_read.flight_gain	1.0
+constants/kovaaks.json movement_read.fluid_friction	0.3
+constants/kovaaks.json movement_read.fluid_share	0.5
+constants/kovaaks.json movement_read.jump_counts	0.2
+constants/kovaaks.json movement_read.leaving	1.0
+constants/kovaaks.json movement_read.pace	0.02
+constants/kovaaks.json movement_read.settling	0.01
+constants/kovaaks.json movement_read.shortest_animation	0.001
+constants/kovaaks.json movement_read.tick	0.002777776913717389 0.03125009685754776
+constants/kovaaks.json movement_read.unblocking	0.1
+constants/kovaaks.json movement_recordings.down	-85.0
+constants/kovaaks.json movement_slopes.steepest_slope	44.765
+constants/kovaaks.json movement_tilts.fine	2.0
+constants/kovaaks.json movement_tilts.long	60.0
+constants/kovaaks.json movement_tilts.most_kinds	40
+constants/kovaaks.json movement_tilts.part	0.02
+constants/kovaaks.json movement_tilts.steps	1.0 2.0 5.0 10.0
+constants/kovaaks.json movement_write.drag	10.0 30.0
+constants/kovaaks.json movement_write.endless	999.0
+constants/kovaaks.json movement_write.near	0.01
+constants/kovaaks.json movement_write.shortest_cooldown	0.01
+constants/kovaaks.json movement_write.slowest	1.0
+constants/kovaaks.json movement_write.slowest_fall	0.001
+constants/kovaaks.json movement_write.smallest_part	0.01
+constants/kovaaks.json path_aiming.checks	1.2
+constants/kovaaks.json path_aiming.steepest	80.0
+constants/kovaaks.json path_read.frames	60.0
+constants/kovaaks.json path_read.shortest	1.0
+constants/kovaaks.json path_read.turn_rate	200.0
+constants/kovaaks.json path_steering.ahead	45.0
+constants/kovaaks.json path_steering.check	0.1
+constants/kovaaks.json path_steering.checked	24
+constants/kovaaks.json path_steering.climb	30.0
+constants/kovaaks.json path_steering.climb_reach	3.0
+constants/kovaaks.json path_steering.drag	0.15
+constants/kovaaks.json path_steering.frame	0.004166666666666667
+constants/kovaaks.json path_steering.full	0.9
+constants/kovaaks.json path_steering.kept	4
+constants/kovaaks.json path_steering.rounds_of_time	4.0
+constants/kovaaks.json path_steering.settled	10
+constants/kovaaks.json path_steering.sideways	135.0
+constants/kovaaks.json path_write.path_acceleration	1000000.0
+constants/kovaaks.json path_write.tolerance	2.0
+constants/kovaaks.json play.abilities	4
+constants/kovaaks.json play.ball	16.0
+constants/kovaaks.json play.bare	44 44 2048 8000 8 0 2048 45 0 0
+constants/kovaaks.json play.beat	0.004166666666666667
+constants/kovaaks.json play.interval	0.01
+constants/kovaaks.json play.least_scale	0.0001
+constants/kovaaks.json play.magazines	0 1
+constants/kovaaks.json play.no_scale	1e-8
+constants/kovaaks.json play.percent	0.01
+constants/kovaaks.json play.places	4.0
+constants/kovaaks.json play.same_scale	0.0001
+constants/kovaaks.json play.turned	0 1 2.0.0 2.0.1 2.0.2 2.0.3 2.0.4
+constants/kovaaks.json play.turns	1001
+constants/kovaaks.json play.unnamed	0.0.0
+constants/kovaaks.json play.weapons	8
+constants/kovaaks.json play_poses.height	150.0
+constants/kovaaks.json play_poses.lower	0.0033333334140479565
+constants/kovaaks.json play_poses.pace	10.0
+constants/kovaaks.json play_poses.probe	500.0
+constants/kovaaks.json play_poses.waist	-30.0 -10.0
+constants/kovaaks.json reaction_read.frame	0.016666666666666666
+constants/kovaaks.json read_flights.pace	1.0
+constants/kovaaks.json read_renewals.late	0.02
+constants/kovaaks.json read_renewals.look	0.002
+constants/kovaaks.json read_renewals.run	15.0
+constants/kovaaks.json score_headshots.close	1e-9
+constants/kovaaks.json session.forgiven_time	0.0
+constants/kovaaks.json session.infinite_time	100000.0
+constants/kovaaks.json session.slowest	0.0001
+constants/kovaaks.json spawn_read.most_turns	1000
+constants/kovaaks.json spawn_room.own_room	1.5
+constants/kovaaks.json spawn_write.most_slots	1000
+constants/kovaaks.json spawn_write.most_turns	20000
+constants/kovaaks.json weapon.out_of_reach	100000.0
+constants/kovaaks.json weapon.shortest_pause	0.01
+constants/kovaaks.json weapon_aiming.most_bullets	1000
+constants/kovaaks.json weapon_aiming.same_spread	0.01
+constants/kovaaks.json weapon_fuses.held	0.1
+constants/kovaaks.json weapon_fuses.tries	100000
+constants/kovaaks.json weapon_fuses.unseen	0.15
+constants/kovaaks.json weapon_gunfire.slowest	100.0
+constants/kovaaks.json weapon_misses.speed	1000000.0
+constants/kovaaks.json weapon_read.no_reach	1.0
+constants/kovaaks.json weapon_spread.played_frame	0.004166666666666667
+constants/kovaaks.json weapon_strikes.last	0.1
+constants/kovaaks.json weapon_together.nearest	100.0
+constants/kovaaks.json weapon_together.same_pause	0.2
+constants/kovaaks.json weapon_write.evenly	2.0
+constants/kovaaks.json write_abilities.step	0.1
+constants/kovaaks.json write_bots.endless	36000.0
+constants/kovaaks.json write_map.most_letters	20000000
+constants/kovaaks.json write_plain.bot	25.0 50.0
+constants/kovaaks.json write_plain.eye_height	75.0
+constants/kovaaks.json write_plain.plain_health	100.0
+constants/kovaaks.json write_plain.plain_time	1.0
+constants/kovaaks.json write_plain.player	25.0 170.0
+constants/kovaaks.json write_plain.shots	10.0
+constants/kovaaks.json zone_write.same	0.01
+constants/kovaaks.json zone_write.weightless	0.001
+constants/kovaaks/abilities.json early	-1e-6
+constants/kovaaks/abilities.json rules.forget	0
+constants/kovaaks/abilities.json rules.frame	0 1 0 1
+constants/kovaaks/abilities.json rules.hit	0 0 0
+constants/kovaaks/abilities.json rules.try	0
+constants/kovaaks/abilities.json rules.use	1 1 0 0 0
+constants/kovaaks/abilities.json state.can_try	1.0
+constants/kovaaks/abilities.json state.charges	0.0
+constants/kovaaks/abilities.json state.fits	0.0
+constants/kovaaks/abilities.json state.hit.delay	0.0
+constants/kovaaks/abilities.json state.is_on	0.0
+constants/kovaaks/abilities.json state.is_ready	1.0
+constants/kovaaks/abilities.json state.pain	0.0
+constants/kovaaks/abilities.json state.part	0.0
+constants/kovaaks/abilities.json values.rounding	1e-6
+constants/kovaaks/aim.json early	-1e-6
+constants/kovaaks/aim.json rules.choose	0 1 1
+constants/kovaaks/aim.json rules.finish	1
+constants/kovaaks/aim.json rules.lift	0
+constants/kovaaks/aim.json rules.look	1 0 1
+constants/kovaaks/aim.json rules.pause	0
+constants/kovaaks/aim.json rules.predict	1 0 1
+constants/kovaaks/aim.json rules.see	1 0
+constants/kovaaks/aim.json rules.shoot	1
+constants/kovaaks/aim.json rules.shoot_once	0
+constants/kovaaks/aim.json rules.snipe	0
+constants/kovaaks/aim.json rules.stop	1
+constants/kovaaks/aim.json rules.stray	1 2 0 1 1
+constants/kovaaks/aim.json rules.unblock	1
+constants/kovaaks/aim.json state.delay	0.0
+constants/kovaaks/aim.json state.error	0.0
+constants/kovaaks/aim.json state.is_ready	0.0
+constants/kovaaks/aim.json state.length	0.0
+constants/kovaaks/aim.json state.lowest	0.0
+constants/kovaaks/aim.json state.moves	0.0
+constants/kovaaks/aim.json state.pad	0.0
+constants/kovaaks/aim.json state.progress	1.0
+constants/kovaaks/aim.json state.raise	0.0
+constants/kovaaks/aim.json state.ratio	0.0
+constants/kovaaks/aim.json state.reacts	0.0
+constants/kovaaks/aim.json state.sees	0.0
+constants/kovaaks/aim.json state.speed	0.0
+constants/kovaaks/aim.json state.time	0.0
+constants/kovaaks/aim.json state.tolerable	0.0
+constants/kovaaks/aim.json state.turn	0.0
+constants/kovaaks/aim.json state.wave.pitch	0.0
+constants/kovaaks/aim.json state.wave.yaw	0.0
+constants/kovaaks/aim.json values.almost	0.99
+constants/kovaaks/aim.json values.factor.least	0.01
+constants/kovaaks/aim.json values.paths.end	2.0
+constants/kovaaks/aim.json values.pause.part	2.0
+constants/kovaaks/aim.json values.raise.least	0.05
+constants/kovaaks/aim.json values.raise.most	0.2
+constants/kovaaks/aim.json values.wave.least	0.9
+constants/kovaaks/aim.json values.wave.most	1.1
+constants/kovaaks/arms.json early	-1e-6
+constants/kovaaks/arms.json rules.ability	0 0
+constants/kovaaks/arms.json rules.ability_release	0
+constants/kovaaks/arms.json rules.aim	1
+constants/kovaaks/arms.json rules.aim_from_hip	0 0
+constants/kovaaks/arms.json rules.cancel	0 0 0
+constants/kovaaks/arms.json rules.count_again	0
+constants/kovaaks/arms.json rules.decay	0
+constants/kovaaks/arms.json rules.fill	0
+constants/kovaaks/arms.json rules.fire	0 1 0 1
+constants/kovaaks/arms.json rules.frame	0 0 1 0 0
+constants/kovaaks/arms.json rules.hand_over	0
+constants/kovaaks/arms.json rules.kick	1 1 1 1 1 0 1
+constants/kovaaks/arms.json rules.kick_again	1 0
+constants/kovaaks/arms.json rules.kick_back	0 0 0
+constants/kovaaks/arms.json rules.kick_down	0 0
+constants/kovaaks/arms.json rules.kick_end	0 0
+constants/kovaaks/arms.json rules.kick_first	1 1 1 3 3 1 1 3 3 1
+constants/kovaaks/arms.json rules.kick_most	0 1
+constants/kovaaks/arms.json rules.kick_on	0 0
+constants/kovaaks/arms.json rules.kick_second	1 1 1 3 3 1 1 3 1
+constants/kovaaks/arms.json rules.kick_step	0 0 0
+constants/kovaaks/arms.json rules.kill	0 0 0 0 0 0 0 1
+constants/kovaaks/arms.json rules.leave_sights	0
+constants/kovaaks/arms.json rules.load	0 0 1 0 1 0
+constants/kovaaks/arms.json rules.load_itself	0 1 0
+constants/kovaaks/arms.json rules.load_rest	0 0 0 0
+constants/kovaaks/arms.json rules.look	1 1 1 0
+constants/kovaaks/arms.json rules.look_at_once	1
+constants/kovaaks/arms.json rules.loose	0
+constants/kovaaks/arms.json rules.lower	1 0
+constants/kovaaks/arms.json rules.lowered	1 1 1 0 0 0
+constants/kovaaks/arms.json rules.measure	0 0 1 0 1 1.5
+constants/kovaaks/arms.json rules.press	1 0
+constants/kovaaks/arms.json rules.pull	0 0 0 0 0 0 0 0
+constants/kovaaks/arms.json rules.punch	1
+constants/kovaaks/arms.json rules.punch_again	0
+constants/kovaaks/arms.json rules.put_away	1 0
+constants/kovaaks/arms.json rules.put_down	0 0
+constants/kovaaks/arms.json rules.raise	0
+constants/kovaaks/arms.json rules.recoil	0 0 1 0 1 1 0 0 1 0
+constants/kovaaks/arms.json rules.recoil_on	1 0 1 0 1 2
+constants/kovaaks/arms.json rules.release	0 1 1
+constants/kovaaks/arms.json rules.reload	1 0 1
+constants/kovaaks/arms.json rules.reload_on	0
+constants/kovaaks/arms.json rules.reload_whole	0 0 0 1 0 0 1 0 1
+constants/kovaaks/arms.json rules.renew	1 0 0 0 0
+constants/kovaaks/arms.json rules.rested	0
+constants/kovaaks/arms.json rules.rested_at_once	0 0
+constants/kovaaks/arms.json rules.settle	0 0 0
+constants/kovaaks/arms.json rules.shoot	0 0 0 1 2 1
+constants/kovaaks/arms.json rules.sights	0 0 1 0
+constants/kovaaks/arms.json rules.sights_end	0
+constants/kovaaks/arms.json rules.sights_go_on	0 0 0 0
+constants/kovaaks/arms.json rules.sights_off	0 0 1 0 0 0
+constants/kovaaks/arms.json rules.sights_step	0 1 1
+constants/kovaaks/arms.json rules.sights_turned	0
+constants/kovaaks/arms.json rules.step	0 1
+constants/kovaaks/arms.json rules.step_again	0 1
+constants/kovaaks/arms.json rules.step_begin	0
+constants/kovaaks/arms.json rules.step_first	1 1 0
+constants/kovaaks/arms.json rules.step_last	1 0 0
+constants/kovaaks/arms.json rules.step_load	0 1 0 0
+constants/kovaaks/arms.json rules.step_rested	0 0
+constants/kovaaks/arms.json rules.stun	0 0
+constants/kovaaks/arms.json rules.swap	0 1
+constants/kovaaks/arms.json rules.want_sights	1
+constants/kovaaks/arms.json state.ammo	0.0
+constants/kovaaks/arms.json state.charge	0.0
+constants/kovaaks/arms.json state.charges	0.0
+constants/kovaaks/arms.json state.decrease	0.0
+constants/kovaaks/arms.json state.idle	0.0
+constants/kovaaks/arms.json state.increase	0.0
+constants/kovaaks/arms.json state.is_barred	0.0
+constants/kovaaks/arms.json state.is_first	1.0
+constants/kovaaks/arms.json state.is_kept	0.0
+constants/kovaaks/arms.json state.is_paused	0.0
+constants/kovaaks/arms.json state.is_punched	0.0
+constants/kovaaks/arms.json state.is_spared	0.0
+constants/kovaaks/arms.json state.kick.at	0.0
+constants/kovaaks/arms.json state.kick.far	0.0
+constants/kovaaks/arms.json state.kick.force	0.0
+constants/kovaaks/arms.json state.kick.index	0.0
+constants/kovaaks/arms.json state.kick.is_free	1.0
+constants/kovaaks/arms.json state.kick.left.right	0.0
+constants/kovaaks/arms.json state.kick.left.up	0.0
+constants/kovaaks/arms.json state.kick.length	0.0
+constants/kovaaks/arms.json state.kick.part	0.0
+constants/kovaaks/arms.json state.kick.right	0.0
+constants/kovaaks/arms.json state.kick.runs	0.0
+constants/kovaaks/arms.json state.kick.scale	1.0
+constants/kovaaks/arms.json state.kick.scale.at	0.0
+constants/kovaaks/arms.json state.kick.scale.runs	0.0
+constants/kovaaks/arms.json state.kick.share	1.0
+constants/kovaaks/arms.json state.kick.size.right	0.0
+constants/kovaaks/arms.json state.kick.size.up	0.0
+constants/kovaaks/arms.json state.kick.start	0.0
+constants/kovaaks/arms.json state.kick.step	0.0
+constants/kovaaks/arms.json state.kick.up	0.0
+constants/kovaaks/arms.json state.least	0.0
+constants/kovaaks/arms.json state.load.bursts	0.0
+constants/kovaaks/arms.json state.load.is_own	1.0
+constants/kovaaks/arms.json state.load.is_past	0.0
+constants/kovaaks/arms.json state.load.sights	0.0
+constants/kovaaks/arms.json state.most	0.0
+constants/kovaaks/arms.json state.own.up	0.0
+constants/kovaaks/arms.json state.pace	1.0
+constants/kovaaks/arms.json state.part	1.0
+constants/kovaaks/arms.json state.recoil.done.right	0.0
+constants/kovaaks/arms.json state.recoil.done.up	0.0
+constants/kovaaks/arms.json state.recoil.phase	0.0
+constants/kovaaks/arms.json state.recoil.rest	0.0
+constants/kovaaks/arms.json state.recoil.right	0.0
+constants/kovaaks/arms.json state.recoil.share	1.0
+constants/kovaaks/arms.json state.recoil.up	0.0
+constants/kovaaks/arms.json state.release.at	0.0
+constants/kovaaks/arms.json state.reload.at	0.0
+constants/kovaaks/arms.json state.reload.rate	1.0
+constants/kovaaks/arms.json state.reload.runs	0.0
+constants/kovaaks/arms.json state.reload.time	0.0
+constants/kovaaks/arms.json state.reloads	0.0
+constants/kovaaks/arms.json state.reloads.count	0.0
+constants/kovaaks/arms.json state.rest	0.0
+constants/kovaaks/arms.json state.share	0.0
+constants/kovaaks/arms.json state.shots	0.0
+constants/kovaaks/arms.json state.sights.active	0.0
+constants/kovaaks/arms.json state.sights.at	0.0
+constants/kovaaks/arms.json state.sights.close	0.0
+constants/kovaaks/arms.json state.sights.count	0.0
+constants/kovaaks/arms.json state.sights.moves	0.0
+constants/kovaaks/arms.json state.sights.on	0.0
+constants/kovaaks/arms.json state.sights.rate	1.0
+constants/kovaaks/arms.json state.sights.runs	0.0
+constants/kovaaks/arms.json state.sights.share	0.0
+constants/kovaaks/arms.json state.sights.shift	0.0
+constants/kovaaks/arms.json state.sights.wanted	0.0
+constants/kovaaks/arms.json state.sights.zoom	0.0
+constants/kovaaks/arms.json state.since	0.0
+constants/kovaaks/arms.json state.spread	0.0
+constants/kovaaks/arms.json state.spread.shot	0.0
+constants/kovaaks/arms.json state.spread.shown	0.0
+constants/kovaaks/arms.json state.spread.stays	0.0
+constants/kovaaks/arms.json state.steer	1.0
+constants/kovaaks/arms.json state.steps	0.0
+constants/kovaaks/arms.json state.swap.to	0.0
+constants/kovaaks/arms.json state.trigger	0.0
+constants/kovaaks/arms.json state.turn.right	0.0
+constants/kovaaks/arms.json state.turn.up	0.0
+constants/kovaaks/arms.json state.waits.first	0.0
+constants/kovaaks/arms.json state.waits.last	0.0
+constants/kovaaks/arms.json state.waits.next	0.0
+constants/kovaaks/arms.json state.waits.whole	0.0
+constants/kovaaks/arms.json values.ability.press	0.1
+constants/kovaaks/arms.json values.ability.rest	1000.0
+constants/kovaaks/arms.json values.delay.least	1e-8
+constants/kovaaks/arms.json values.kick.curve.half	3.0
+constants/kovaaks/arms.json values.kick.curve.half.slope	-2.0
+constants/kovaaks/arms.json values.kick.curve.last	2.0
+constants/kovaaks/arms.json values.kick.curve.middle	0.5
+constants/kovaaks/arms.json values.kick.curve.start	4.0
+constants/kovaaks/arms.json values.kick.curve.start.out	0.032004814594984055
+constants/kovaaks/arms.json values.kick.end	1.0
+constants/kovaaks/arms.json values.kick.longest	0.016666999086737633
+constants/kovaaks/arms.json values.kick.scale.end	1.0
+constants/kovaaks/arms.json values.kick.scale.start	0.25
+constants/kovaaks/arms.json values.kick.scale.time	0.10000000149011612
+constants/kovaaks/arms.json values.kind.charge	4.0
+constants/kovaaks/arms.json values.kind.fresh	2.0
+constants/kovaaks/arms.json values.kind.full	0.0
+constants/kovaaks/arms.json values.kind.single	1.0
+constants/kovaaks/arms.json values.recoil.least	1e-8
+constants/kovaaks/arms.json values.reload.end	1.0
+constants/kovaaks/arms.json values.reload.rest	0.01
+constants/kovaaks/arms.json values.run.part	0.95
+constants/kovaaks/arms.json values.sights.end	1.0
+constants/kovaaks/arms.json values.steer.idle	0.5
+constants/kovaaks/change.json early	-1e-6
+constants/kovaaks/change.json values.change.after	0.2
+constants/kovaaks/change.json values.first.after	0.1
+constants/kovaaks/dresses.json *	0.3921999931335449 0.5235999822616577
+constants/kovaaks/help.json early	-1e-6
+constants/kovaaks/help.json rules.begin	1 0
+constants/kovaaks/help.json rules.break_off	0 1
+constants/kovaaks/help.json rules.end	0
+constants/kovaaks/help.json rules.go_on	0 0
+constants/kovaaks/help.json rules.let_go	0
+constants/kovaaks/help.json rules.press	0
+constants/kovaaks/help.json rules.shoot	0 0
+constants/kovaaks/help.json rules.take	1 0
+constants/kovaaks/help.json rules.watch	0
+constants/kovaaks/help.json state.on	0.0
+constants/kovaaks/help.json state.rests	0.0
+constants/kovaaks/help.json state.waits	0.0
+constants/kovaaks/help.json values.kind.charge	4.0
+constants/kovaaks/help.json values.kind.full	0.0
+constants/kovaaks/help.json values.mode.key	2.0
+constants/kovaaks/help.json values.mode.trigger	1.0
+constants/kovaaks/help.json values.trigger.least	0.20000000298023224
+constants/kovaaks/help.json values.way.dart	1.0
+constants/kovaaks/help.json values.way.ray	0.0
+constants/kovaaks/lengths.json *	9
+constants/kovaaks/models.json *	270.0
+constants/kovaaks/objects.json *	19 numbers #6567655cb5ca7a61
+constants/kovaaks/pilot.json early	-1e-6
+constants/kovaaks/pilot.json rules.act	3
+constants/kovaaks/pilot.json rules.again	0 0 0 0 0 0 1 1
+constants/kovaaks/pilot.json rules.alternate	1 1
+constants/kovaaks/pilot.json rules.answer	1 2
+constants/kovaaks/pilot.json rules.answer_collision	0
+constants/kovaaks/pilot.json rules.answer_hit	1 2
+constants/kovaaks/pilot.json rules.answer_keys	1 0 0
+constants/kovaaks/pilot.json rules.appear	0
+constants/kovaaks/pilot.json rules.apply	1 1
+constants/kovaaks/pilot.json rules.arrive	1 0 0 0
+constants/kovaaks/pilot.json rules.avoid_shot	0
+constants/kovaaks/pilot.json rules.collide	0 1 1 1
+constants/kovaaks/pilot.json rules.cool_down	0
+constants/kovaaks/pilot.json rules.die	0
+constants/kovaaks/pilot.json rules.die_by_sight	0
+constants/kovaaks/pilot.json rules.dodge	1 1 1 2
+constants/kovaaks/pilot.json rules.first_ahead	1 1 2 0.5 1 1 0 1
+constants/kovaaks/pilot.json rules.first_aside	1 1 2 0.5 1 1 0 1
+constants/kovaaks/pilot.json rules.follow_keys	0 0 0 3 1
+constants/kovaaks/pilot.json rules.forget	0 0 0 0 0 0
+constants/kovaaks/pilot.json rules.forget_pain	0
+constants/kovaaks/pilot.json rules.frame	0 0
+constants/kovaaks/pilot.json rules.go_on	0 0
+constants/kovaaks/pilot.json rules.go_to	1 1 0
+constants/kovaaks/pilot.json rules.hear_shot	3 0 1 0
+constants/kovaaks/pilot.json rules.hit	1 0 1 0 1 0 0
+constants/kovaaks/pilot.json rules.lead	1 2 3 1 1 1 1 1 0 0 1 1
+constants/kovaaks/pilot.json rules.learn	0
+constants/kovaaks/pilot.json rules.leave_keys	1
+constants/kovaaks/pilot.json rules.let_go	0 0
+constants/kovaaks/pilot.json rules.look	1 0 1 1 0
+constants/kovaaks/pilot.json rules.mirror	0 1 0 0
+constants/kovaaks/pilot.json rules.notice	1
+constants/kovaaks/pilot.json rules.pause_keys	0 0 0
+constants/kovaaks/pilot.json rules.press	0 0
+constants/kovaaks/pilot.json rules.react_to_sight	1 1 2 1
+constants/kovaaks/pilot.json rules.settle	0 0
+constants/kovaaks/pilot.json rules.sight_cooled	0
+constants/kovaaks/pilot.json rules.start_aside	1
+constants/kovaaks/pilot.json rules.start_clocks	0 0 0 0
+constants/kovaaks/pilot.json rules.stop_learning	0
+constants/kovaaks/pilot.json rules.swap	1 0 0 0 0
+constants/kovaaks/pilot.json rules.take_path	0 0
+constants/kovaaks/pilot.json rules.turn	180 1 1 180 1 1
+constants/kovaaks/pilot.json rules.turn_aside	0 3 0 1 0
+constants/kovaaks/pilot.json rules.turn_ends	0 1
+constants/kovaaks/pilot.json rules.unblock	0
+constants/kovaaks/pilot.json rules.visit	1
+constants/kovaaks/pilot.json state.ahead	0.0
+constants/kovaaks/pilot.json state.aims	0.0
+constants/kovaaks/pilot.json state.aside	0.0
+constants/kovaaks/pilot.json state.climbs	0.0
+constants/kovaaks/pilot.json state.crouches	0.0
+constants/kovaaks/pilot.json state.delay	0.0
+constants/kovaaks/pilot.json state.end	1.0
+constants/kovaaks/pilot.json state.expects_shot	0.0
+constants/kovaaks/pilot.json state.has_collided	0.0
+constants/kovaaks/pilot.json state.index	0.0
+constants/kovaaks/pilot.json state.into.now	0.0
+constants/kovaaks/pilot.json state.into.other	0.0
+constants/kovaaks/pilot.json state.is_blocked	0.0
+constants/kovaaks/pilot.json state.is_cooling	0.0
+constants/kovaaks/pilot.json state.is_dying	0.0
+constants/kovaaks/pilot.json state.is_first	1.0
+constants/kovaaks/pilot.json state.is_hurt	0.0
+constants/kovaaks/pilot.json state.is_kept	0.0
+constants/kovaaks/pilot.json state.is_learning	0.0
+constants/kovaaks/pilot.json state.is_next_low	0.0
+constants/kovaaks/pilot.json state.is_pausing	0.0
+constants/kovaaks/pilot.json state.jumps	0.0
+constants/kovaaks/pilot.json state.key.ahead	0.0
+constants/kovaaks/pilot.json state.key.aside	0.0
+constants/kovaaks/pilot.json state.limit	0.0
+constants/kovaaks/pilot.json state.must_swap	0.0
+constants/kovaaks/pilot.json state.other.ahead	0.0
+constants/kovaaks/pilot.json state.other.aside	0.0
+constants/kovaaks/pilot.json state.pain	0.0
+constants/kovaaks/pilot.json state.pitch	0.0
+constants/kovaaks/pilot.json state.reach	0.0
+constants/kovaaks/pilot.json state.rests	0.0
+constants/kovaaks/pilot.json state.seen	0.0
+constants/kovaaks/pilot.json state.side	1.0
+constants/kovaaks/pilot.json state.sight.cools	0.0
+constants/kovaaks/pilot.json state.sight.now	0.0
+constants/kovaaks/pilot.json state.sight.reacts	0.0
+constants/kovaaks/pilot.json state.skips	0.0
+constants/kovaaks/pilot.json state.turns_to_point	0.0
+constants/kovaaks/pilot.json state.waits	0.0
+constants/kovaaks/pilot.json state.yaw	0.0
+constants/kovaaks/pilot.json values.angle.far	135.0
+constants/kovaaks/pilot.json values.angle.near	45.0
+constants/kovaaks/pilot.json values.delay.least	0.001
+constants/kovaaks/pilot.json values.path.time	0.1
+constants/kovaaks/pilot.json values.reach.climbing	3.0
+constants/kovaaks/pilot.json values.reach.level	0.5
+constants/kovaaks/pilot.json values.reach.part	2.0
+constants/kovaaks/pilot.json values.rise.least	30.0
+constants/kovaaks/pilot.json values.shot.heard	0.4
+constants/kovaaks/pilot.json values.wall.rest	0.35
+constants/kovaaks/pilot.json values.wall.time	0.02
+constants/kovaaks/poses.json *	45 numbers #eb4742a7e7395ea2
+constants/kovaaks/props.json *	9018 numbers #e6212a8191356efd
+constants/kovaaks/settings/aim.json *	15 0.2 0.25 0.075 0.1 20 5 10 1 5 90 0.3 0.5 30 5 15 0 0 1 0 0 1 30 30 5 0.3 0.6
+constants/kovaaks/settings/bot.json *	1 5 0 1 0.1 1 0.3 0.6 1.000 0.300 0.000 1 1.000 0.300 0.000
+constants/kovaaks/settings/character.json *	122 numbers #c38ff2de3a697cac
+constants/kovaaks/settings/dash.json *	0.3 20000 0 1 1 1 1 0.5 1 0 100 0 100 0 2000 15 0 0 0 0 1 1 0 0.125 0.25 1 0 1 1
+constants/kovaaks/settings/dodge.json *	49 numbers #539f62d27223014c
+constants/kovaaks/settings/melee.json *	30 numbers #e346807cfcf05cea
+constants/kovaaks/settings/recall.json *	1 1 0.5 0 0.5 1 0 100 0 100 0 2000 15 0 0.125 0.25 1 0 1 1 0 3
+constants/kovaaks/settings/sprint.json *	25 numbers #2bea49620a8fbed4
+constants/kovaaks/settings/weapon.json *	169 numbers #f026f7dbd5968747
+constants/kovaaks/settings/weapon_ability.json *	1 1 1 0.5 1 0 100 0 100 0 2000 15 0 0 0 0 0.125 0.25 1 0 1
+constants/kovaaks/shells.json *	734 numbers #30c8c50916820e2f
+constants/kovaaks/targets.json early	-1e-6
+constants/kovaaks/targets.json rules.begin	0
+constants/kovaaks/targets.json rules.notice	0 1
+constants/kovaaks/targets.json values.reach	50000.0
+constants/kovaaks/targets.json values.reach.sure	0.4
+constants/kovaaks/targets.json values.search.time	0.5
+constants/kovaaks/targets.json values.sense.least	0.0001
+constants/kovaaks/targets.json values.sense.time	0.5
+constants/kovaaks/templates/aim.json *	27 numbers #de98f7ce8808f07e
+constants/kovaaks/templates/bot.json *	20 numbers #786a3ecdbdb90f15
+constants/kovaaks/templates/character.json *	120 numbers #0ca2aa558c1bd73f
+constants/kovaaks/templates/dash.json *	29 numbers #7478e5bfe42f8946
+constants/kovaaks/templates/dodge.json *	49 numbers #9a113668fc804a81
+constants/kovaaks/templates/weapon.json *	169 numbers #68c75047a8cc6fac
+constants/kovaaks/wishes.json early	-1e-6
+constants/kovaaks/wishes.json rules.block	0
+constants/kovaaks/wishes.json rules.plan_try	0 1 1
+constants/kovaaks/wishes.json rules.wish	0
+constants/kovaaks/wishes.json state.must_wait	0.0
+constants/kovaaks/wishes.json state.try.at	0.0
+constants/kovaaks/wishes.json state.wants	0.0
+constants/kovaaks/wishes.json state.wish.time	0.0
+constants/physics.json beats.events	400000
+constants/physics.json clock.length	300
+constants/physics.json clock.sample	12
+constants/physics.json clock.step	0.2
+constants/physics.json distances.deepest	1500.0
+constants/physics.json distances.first_scales	3000.0 60.0
+constants/physics.json distances.margin	0.25
+constants/physics.json distances.scales	4.0 5.0
+constants/physics.json distances.shortest	0.001
+constants/physics.json distances.smallest	200.0
+constants/physics.json distances.spread	15111065706836454659
+constants/physics.json distances_crossing.after_turn	0.05
+constants/physics.json distances_crossing.early	1e-6
+constants/physics.json drag.nothing	9.99999993922529e-9
+constants/physics.json drag.steps	16
+constants/physics.json ground.against	0.08
+constants/physics.json ground.apart	0.01
+constants/physics.json ground.at_rest	0.001
+constants/physics.json ground.back	0.1 0.001
+constants/physics.json ground.deeper	2.4001
+constants/physics.json ground.downward	-0.2 0.5
+constants/physics.json ground.farthest	500.0 100.0
+constants/physics.json ground.flat	0.0001
+constants/physics.json ground.half	0.5
+constants/physics.json ground.heights	1.9 2.15 2.4
+constants/physics.json ground.larger	0.1
+constants/physics.json ground.leans	0.001
+constants/physics.json ground.level	0.9999
+constants/physics.json ground.longest	0.05
+constants/physics.json ground.lower	4.8
+constants/physics.json ground.most	8
+constants/physics.json ground.nothing	1e-8
+constants/physics.json ground.out	0.125 0.125
+constants/physics.json ground.peaks	2
+constants/physics.json ground.shortest	1e-6
+constants/physics.json ground.shrinks	0.1 0.9
+constants/physics.json ground.soonest_peak	0.0001
+constants/physics.json ground.still	1.6e-7
+constants/physics.json ground.thinnest	0.1
+constants/physics.json ground.upright	0.99999
+constants/physics.json ground.wall	0.2
+constants/physics.json ground.worth	0.001
+constants/physics.json heights.fastest_fall	4000.0
+constants/physics.json heights.soon	1e-9
+constants/physics.json heights_body.past	1e-6
+constants/physics.json heights_body.same	1e-10
+constants/physics.json heights_body.steps	30
+constants/physics.json heights_dice.most	32767.0
+constants/physics.json heights_look.moved	0.03
+constants/physics.json heights_look.near	0.07
+constants/physics.json heights_look.weights	2.0 1.0 0.5 0.5 1.0 1.0 1.0
+constants/physics.json heights_search.changes	0.4 1.0
+constants/physics.json heights_search.gain	0.99
+constants/physics.json heights_search.models	6
+constants/physics.json heights_search.near	0.75 1.25
+constants/physics.json heights_search.relatives	9
+constants/physics.json heights_search.seed	1
+constants/physics.json heights_search.strength	0.4 0.9
+constants/physics.json keys.shortest	0.001
+constants/physics.json obstacles.flat	0.01
+constants/physics.json obstacles.projections	40
+constants/physics.json obstacles.rounding	1e-6
+constants/physics.json obstacles_capsules.rounds	64
+constants/physics.json obstacles_capsules.touch	1e-6
+constants/physics.json obstacles_columns.most	64.0
+constants/physics.json obstacles_columns.reach	200.0
+constants/physics.json obstacles_columns.width	100.0
+constants/physics.json obstacles_cores.level	1e-7
+constants/physics.json obstacles_cores.round	0.1
+constants/physics.json obstacles_exits.apart	1e-7
+constants/physics.json obstacles_exits.aside	1e-6
+constants/physics.json obstacles_exits.border	0.001
+constants/physics.json obstacles_exits.core	0.15
+constants/physics.json obstacles_exits.crossed	1.1920929e-7
+constants/physics.json obstacles_exits.shared	1e-6
+constants/physics.json obstacles_floors.beside	0.15 0.1501
+constants/physics.json obstacles_floors.flat	0.707
+constants/physics.json obstacles_floors.golden	0.6180339887498949
+constants/physics.json obstacles_floors.outside	1000.0
+constants/physics.json obstacles_floors.searches	30
+constants/physics.json obstacles_floors.turns	-45.0 0.0
+constants/physics.json obstacles_order.larger	1.01
+constants/physics.json obstacles_order.leaf	4
+constants/physics.json obstacles_order.straight	0.9999989867210388
+constants/physics.json obstacles_order.thicker	9.999999974752427e-7
+constants/physics.json obstacles_pushes.around	0.0005
+constants/physics.json obstacles_pushes.aside	0.002
+constants/physics.json obstacles_pushes.beyond	0.9999
+constants/physics.json obstacles_pushes.border	0.001
+constants/physics.json obstacles_pushes.few	5
+constants/physics.json obstacles_pushes.inside	0.0001
+constants/physics.json obstacles_pushes.level	1e-6
+constants/physics.json obstacles_pushes.longer	0.01
+constants/physics.json obstacles_pushes.nothing	1e-10
+constants/physics.json obstacles_pushes.point	1e-12
+constants/physics.json obstacles_pushes.slope	1.4210855e-14
+constants/physics.json obstacles_pushes.thin	1e-9
+constants/physics.json obstacles_pushes.through	1.0000001e-6
+constants/physics.json obstacles_pushes.turned	1e-8
+constants/physics.json obstacles_pushes.upright	0.0 0.70710677 0.0 0.70710677
+constants/physics.json obstacles_rays.along	1e-7
+constants/physics.json obstacles_rays.near	0.00001
+constants/physics.json obstacles_shells.alike	0.001
+constants/physics.json obstacles_shells.border	2.384185791015625e-7
+constants/physics.json obstacles_shells.crossed	0.001
+constants/physics.json obstacles_shells.group	16
+constants/physics.json obstacles_shells.longer	0.01
+constants/physics.json obstacles_shells.most	64
+constants/physics.json obstacles_shells.noise	1e-9
+constants/physics.json obstacles_shells.opposite	-0.999
+constants/physics.json obstacles_shells.pushes	4
+constants/physics.json obstacles_shells.reach	1.15
+constants/physics.json obstacles_shells.sharp	0.1
+constants/physics.json obstacles_shells.still	0.00001
+constants/physics.json obstacles_solids.before	0.009999999776482582
+constants/physics.json obstacles_solids.behind	1
+constants/physics.json obstacles_solids.larger	0.25 1.75
+constants/physics.json obstacles_solids.least	0.0001
+constants/physics.json obstacles_solids.level	0.0001
+constants/physics.json obstacles_solids.scales	9.999999974752427e-7 1000000
+constants/physics.json obstacles_solids.short	8
+constants/physics.json obstacles_spots.least	0.0001
+constants/physics.json obstacles_spots.nothing	1e-8
+constants/physics.json obstacles_spots.shrink	0.15
+constants/physics.json obstacles_traces.least	9.99999993922529e-9
+constants/physics.json obstacles_trunks.spare	10.0
+constants/physics.json obstacles_trunks.wider	1.01
+constants/physics.json pushing.apart	1.0
+constants/physics.json pushing.far	100000.0
+constants/physics.json walking.above_floor	1.9 2.4
+constants/physics.json walking.at_rest	0.001
+constants/physics.json walking.boost	2.0
+constants/physics.json walking.braking_step	0.030303030303030304
+constants/physics.json walking.edge	1e-6
+constants/physics.json walking.leaves	0.0001
+constants/physics.json walking.level	25.0
+constants/physics.json walking.lifts	0.016666668 1e-8
+constants/physics.json walking.nothing	0.01
+constants/physics.json walking.shortest	1e-6
+constants/physics.json walking.slow	25.0
+constants/physics.json walking.smallest	1.0
+constants/physics.json walking.soonest_peak	0.0001
+constants/physics.json walking.stops	10.0
+constants/physics.json walking.stride	300.0
+constants/physics.json walking.too_fast	1.01
+constants/physics.json walking.whole	0.0001
+constants/physics.json walls.begin	2.0
+constants/physics.json walls.begins	16
+constants/physics.json walls.enough	6
+constants/physics.json walls.first_scales	3000.0 60.0
+constants/physics.json walls.grace	0.35
+constants/physics.json walls.look	0.02
+constants/physics.json walls.margin	0.25
+constants/physics.json walls.open	100000.0
+constants/physics.json walls.push	3
+constants/physics.json walls.rounded	0.45
+constants/physics.json walls.rounding	1e-7
+constants/physics.json walls.scales	4.0 5.0
+constants/physics.json walls.slowest	0.0087
+constants/physics.json walls.smallest	100.0 1.0
+constants/physics.json walls.soonest	0.001
+constants/physics.json walls.start	1.0
+constants/physics.json walls.turns	0.4
+constants/scenario.json map.floor	4000.0 4000.0 100.0
+constants/scenario.json map.touch	0.1
+constants/scenario.json profiles.farthest	10000.0
+constants/scenario.json profiles.shortest_pattern	0.01
+constants/scenario.json score.click	0.5
+constants/simulation.json arena.early	-1e-6
+constants/simulation.json arena.field	103.0
+constants/simulation.json arena.rounds	102
+constants/simulation.json arena.wide	1.7777777777777777
+constants/simulation.json arena_adapting.least	0.01
+constants/simulation.json arena_adapting.speeds	0.0001 20.0
+constants/simulation.json arena_aim.beyond	0.25
+constants/simulation.json arena_aim.beyond_rate	4.0
+constants/simulation.json arena_aim.settling	0.075
+constants/simulation.json arena_aim.steepest	90.0
+constants/simulation.json arena_aim.tangent	1.1004914
+constants/simulation.json arena_aim.unset	2.0
+constants/simulation.json arena_arms.least	1e-8
+constants/simulation.json arena_bodies.crown	450.0
+constants/simulation.json arena_bodies.cylinder	1.0 0.0 0.800000011920929 140.0 1.0 50.0 1.0 -50.0
+constants/simulation.json arena_bodies.level	1e-7
+constants/simulation.json arena_bodies.mesh	100.0
+constants/simulation.json arena_bodies.nothing	1e-8
+constants/simulation.json arena_bodies.pillar	48 numbers #13736098af3571a3
+constants/simulation.json arena_bodies.shrunk	0.01
+constants/simulation.json arena_cells.least	25.0
+constants/simulation.json arena_cells.near	10.0
+constants/simulation.json arena_darts.after	1.0
+constants/simulation.json arena_darts.apart	0.125
+constants/simulation.json arena_darts.back	0.1 0.1 1.0 0.001
+constants/simulation.json arena_darts.below	-50.0
+constants/simulation.json arena_darts.bounces	1
+constants/simulation.json arena_darts.flat	0.01
+constants/simulation.json arena_darts.instant	1e-6
+constants/simulation.json arena_darts.least_part	0.0001
+constants/simulation.json arena_darts.least_way	1.5999998481674993e-7
+constants/simulation.json arena_darts.longest	0.05
+constants/simulation.json arena_darts.nearly_same	0.999845027923584
+constants/simulation.json arena_darts.radius	1.0
+constants/simulation.json arena_darts.room	0.1
+constants/simulation.json arena_darts.rounds	4
+constants/simulation.json arena_darts.slowest	5.0
+constants/simulation.json arena_darts.unknown_depth	0.125
+constants/simulation.json arena_depths.flat	1.1920929e-7
+constants/simulation.json arena_depths.least	0.05
+constants/simulation.json arena_depths.near	0.1
+constants/simulation.json arena_depths.outside	-1e-6
+constants/simulation.json arena_depths.same	0.000225
+constants/simulation.json arena_depths.thin	0.0001
+constants/simulation.json arena_hands.steepest	89.9000015258789
+constants/simulation.json arena_hands.step	0.07
+constants/simulation.json arena_health.least	0.0001
+constants/simulation.json arena_health.step	0.1
+constants/simulation.json arena_help.farthest	999999.0
+constants/simulation.json arena_help.reach	100000.0
+constants/simulation.json arena_help.reckonings	2
+constants/simulation.json arena_jolts.sway	12 numbers #03bafdd1c7bd2ca5
+constants/simulation.json arena_lives.birth	0.0 0.0 10000.0
+constants/simulation.json arena_lives.husk	2.0
+constants/simulation.json arena_lives.jumping	0.1
+constants/simulation.json arena_lives.relics	0.01
+constants/simulation.json arena_lives.retry	0.02
+constants/simulation.json arena_lives.settling	0.01
+constants/simulation.json arena_lives.shortest	0.001
+constants/simulation.json arena_lives.sky	1.0
+constants/simulation.json arena_lives.start	326.24322509765625 3.556586980819702 10000.0
+constants/simulation.json arena_place.apart	1.5
+constants/simulation.json arena_place.depth	1000.0
+constants/simulation.json arena_place.pit	200000.0 200000.0 80.0
+constants/simulation.json arena_place.share	0.01
+constants/simulation.json arena_place.short	9.99999993922529e-9
+constants/simulation.json arena_recall.least	0.0001
+constants/simulation.json arena_recall.straight	0.9999
+constants/simulation.json arena_score.dead	0.75
+constants/simulation.json arena_score.every	0.05000000074505806
+constants/simulation.json arena_score.half	0.5
+constants/simulation.json arena_score.least	9.99999993922529e-9
+constants/simulation.json arena_shots.camera	12.0
+constants/simulation.json arena_shots.rise	1.0
+constants/simulation.json arena_shots.sights	10000.0 1000000.0
+constants/simulation.json arena_shots.sink	100.0
+constants/simulation.json arena_shots.thin	0.0001
+constants/simulation.json arena_shots.widest	360.0
+constants/simulation.json arena_sight.eyes	64.0
+constants/simulation.json arena_sight.near	8000.0
+constants/simulation.json arena_skins.even	0.0001
+constants/simulation.json arena_skins.fresh	1.0
+constants/simulation.json arena_skins.least	0.1
+constants/simulation.json arena_skins.looks	0.5
+constants/simulation.json arena_skins.narrowest	1.0
+constants/simulation.json arena_skins.near	1.0
+constants/simulation.json arena_skins.tiny	0.0001
+constants/simulation.json growth.least	0.0001
+constants/simulation.json judge.first_long_runs	1
+constants/simulation.json judge.first_runs	2
+constants/simulation.json judge.leap	20.0
+constants/simulation.json judge.least	0.05
+constants/simulation.json judge.long_runs	104 100
+constants/simulation.json judge.look	2
+constants/simulation.json judge.runs	108 100
+constants/simulation.json judge.still	0.5
+constants/simulation.json judge.time	24.0
+constants/simulation.json play.beat	0.004166666666666667
+constants/simulation.json poses.cubic	3.0
+constants/simulation.json poses.doublings	10.0
+constants/simulation.json poses.flat	1e-8
+constants/simulation.json poses.near	0.0001
+constants/simulation.json poses.nothing	0.00001
+constants/simulation.json poses.opposite	1e-6
+constants/simulation.json poses.shortened	1.6666666269302368 -2.0 1.3333333730697632
+constants/simulation.json poses.whole	0.99999
+constants/simulation.json renewals.events	20000
+constants/simulation.json renewals.longest	1000.0
+constants/simulation.json renewals.moment	0.001
+constants/simulation.json renewals.same	0.05
+constants/simulation.json renewals.seed	13
+constants/simulation.json scene.every	2
+constants/simulation.json scene.most_bodies	20000
+constants/simulation.json scene.moved	1.0
+constants/simulation.json scene.slowest	0.01
+constants/simulation.json scene.wake	1.0
+constants/simulation.json score.slowest	0.01
+constants/simulation.json score_duel.careful	0.98
+constants/simulation.json score_duel.fast	2.5
+constants/simulation.json score_duel.hasty	0.75
+constants/simulation.json score_duel.pace	0.6
+constants/simulation.json score_gallery.seed	1
+constants/simulation.json score_gallery.tries	100
+constants/simulation.json score_perfect.most	200000
+constants/simulation.json score_perfect.near	1e-6
+constants/simulation.json score_perfect.shortest	0.001
+constants/simulation.json score_table.clicks	100.0 90.0 80.0 70.0
+constants/simulation.json score_table.less	0.8
+constants/simulation.json score_table.minute	60.0
+constants/simulation.json score_table.rates	1.0 1.5 2.0 2.5
+constants/simulation.json score_table.room	1.02
+constants/simulation.json score_table.tracks	100.0 90.0 80.0 70.0 60.0 50.0
+constants/simulation.json score_words.idle	0.005
+constants/simulation.json session.longest	1.0
+constants/simulation.json session_blast.same	1e-7
+constants/simulation.json session_fire.ball_miss	50.0 200.0
+constants/simulation.json session_fire.ball_near	-5.0 5.0
+constants/simulation.json session_fire.far	500000.0
+constants/simulation.json session_fire.floor	-1048575.0
+constants/simulation.json session_fire.miss	150.0 300.0
+constants/simulation.json session_fire.near	-10.0 10.0
+constants/simulation.json session_fire.world	1048576.0
+constants/simulation.json session_hands.against	1.1
+constants/simulation.json session_hands.circle	360.0
+constants/simulation.json session_hands.crawl	1.0
+constants/simulation.json session_hands.frames	30
+constants/simulation.json session_hands.highest	89.9
+constants/simulation.json session_hands.jump	400.0
+constants/simulation.json session_hands.muzzle	11.0 22.0 -23.0
+constants/simulation.json session_hands.nothing	1e-8
+constants/simulation.json session_hands.reach	100000.0
+constants/simulation.json session_hands.settled	0.00025
+constants/simulation.json session_hands.yields	10.0
+constants/simulation.json stage.clock	1000.0 10000000.0
+constants/simulation.json stage.fine	10000.0
+constants/simulation.json stage.grain	1e-10
+constants/simulation.json stage.hurt	0.25
+constants/simulation.json stage.late	1e-6
+constants/simulation.json stage.look	0.05
+constants/simulation.json stage.timer	0.02
+constants/simulation.json stage.tries	30
+constants/simulation.json stage_strides.count	0.1
+constants/simulation.json traits.metre	100.0
+constants/simulation.json traits.most	0.8
+constants/simulation.json traits.nearest	1.0
+constants/simulation.json traits.step	0.00001
+constants/simulation.json zones.endless	1000000.0
+constants/simulation.json zones.longest	60.0
+constants/simulation.json zones.pace	10.0
+constants/simulation.json zones.rounding	1e-6
+constants/simulation.json zones.runs	16
+constants/simulation.json zones.same	0.1
+constants/simulation.json zones_actor.push	3
+constants/simulation.json zones_acts.touch_level	0.5
+constants/simulation.json zones_acts.touch_pause	0.2
+constants/simulation.json zones_acts.turn_pause	0.05
+constants/simulation.json zones_crowd.overlap	1.0
+constants/simulation.json zones_crowd.slowest_turn	0.0001
+constants/simulation.json zones_feet.lean	0.5
+constants/simulation.json zones_feet.push	0.85
+constants/simulation.json zones_feet.up	0.5
+constants/simulation.json zones_figure.first_eyes	64.2484130859375
+constants/simulation.json zones_figure.first_jump	420.0
+constants/simulation.json zones_figure.first_size	1.0 1.0
+constants/simulation.json zones_figure.leaving	0.85 0.5 0.5
+constants/simulation.json zones_figure.no_turn	1e-16
+constants/simulation.json zones_figure.rising	0.2
+constants/simulation.json zones_figure.same_turn	1e-8
+constants/simulation.json zones_figure.step	0.033333
+constants/simulation.json zones_figure.walking	1 2
+constants/simulation.json zones_glide.first	0.05
+constants/simulation.json zones_glide.growth	2.0 10.0
+constants/simulation.json zones_glide.renewed	0.5 1.5
+constants/simulation.json zones_glide.stairs	2.0
+constants/simulation.json zones_habits.every	12
+constants/simulation.json zones_habits.length	15.0
+constants/simulation.json zones_habits.played	24
+constants/simulation.json zones_hero.close	24.0
+constants/simulation.json zones_hero.deepest	-1048575.0
+constants/simulation.json zones_hero.fade	0.1
+constants/simulation.json zones_hero.jumps	1
+constants/simulation.json zones_hero.peaks	1
+constants/simulation.json zones_hero.still	0.0001
+constants/simulation.json zones_hero.widest	1048576.0
+constants/simulation.json zones_pilot.most	16
+constants/simulation.json zones_pilot.nearly_same	0.9999
+constants/simulation.json zones_practice.blunt	45.0
+constants/simulation.json zones_practice.least	0.1
+constants/simulation.json zones_practice.longest_rest	5.0
+constants/simulation.json zones_rebounds.least	20.0
+constants/simulation.json zones_reins.mark	125.0 0.32717895507812
+constants/simulation.json zones_tick.most	4
+constants/simulation.json zones_tick.moved	0.01
+constants/support.json draft.farthest	10000000.0
+constants/support.json draft.gap	20.0
+constants/support.json draft.longest	20000
+constants/support.json draft.mark	30.0
+constants/support.json draft.new	100.0
+constants/support.json draft.smallest	0.1
+constants/support.json parallel.free_cores	2
+constants/support.json settings.shown_characters	60
+core/contracts/src/scenario/profiles.rs 3.0	2
+core/geometry/src/mesh.rs 270.0	2
+core/geometry/src/mesh.rs 90.0	4
+core/geometry/src/rounds.rs 4	2
+core/geometry/src/space.rs 3	1
+core/geometry/src/space.rs 4.0	4
+core/geometry/src/space.rs 64	1
+core/geometry/src/space.rs 90.0	1
+core/physics/src/distances.rs 7.0	1
+core/physics/src/distances.rs 8.0	1
+core/physics/src/heights/look.rs 0.02	1
+core/physics/src/heights/look.rs 0.035	1
+core/physics/src/heights/look.rs 3000.0	1
+core/physics/src/heights/look.rs 60.0	1
+core/physics/src/heights/pushed.rs 0.4	1
+core/physics/src/heights/pushed.rs 0.8	1
+core/physics/src/heights/pushed.rs 100.0	1
+core/physics/src/heights/pushed.rs 1088.0	1
+core/physics/src/heights/pushed.rs 1500.0	1
+core/physics/src/heights/pushed.rs 2176.0	1
+core/physics/src/heights/pushed.rs 240.0	1
+core/physics/src/heights/pushed.rs 250.0	1
+core/physics/src/heights/pushed.rs 3.0	1
+core/physics/src/heights/pushed.rs 31.0	1
+core/physics/src/heights/pushed.rs 392.0	1
+core/physics/src/heights/pushed.rs 400.0	1
+core/physics/src/heights/pushed.rs 486.0	1
+core/physics/src/heights/pushed.rs 5.0	1
+core/physics/src/heights/pushed.rs 500.0	1
+core/physics/src/heights/pushed.rs 62.0	1
+core/physics/src/heights/pushed.rs 640.0	1
+core/physics/src/heights/pushed.rs 900.0	1
+core/physics/src/heights/pushed.rs 9999.0	1
+core/physics/src/keys.rs 4	1
+core/physics/src/obstacles/cores.rs 0.25	1
+core/physics/src/obstacles/cores.rs 3	2
+core/physics/src/obstacles/crates.rs 3	1
+core/physics/src/obstacles/hollow.rs 3	1
+core/physics/src/obstacles/probes.rs 3	8
+core/physics/src/obstacles/pushes.rs 3	4
+core/physics/src/obstacles/pushes.rs 3.0	1
+core/physics/src/walls.rs 3.0	1
+core/physics/src/walls.rs 7.0	1
+core/simulation/src/arena/aim.rs 3.0	2
+core/simulation/src/arena/bodies.rs 4	1
+core/simulation/src/arena/bodies/depths/sides.rs 3	1
+core/simulation/src/arena/jolts.rs 3	2
+core/simulation/src/arena/jolts.rs 3.0	4
+core/simulation/src/arena/recall.rs 3.0	2
+core/simulation/src/arena/skins.rs 3.0	1
+core/simulation/src/arena/skins.rs 4.0	1
+core/simulation/src/renewals.rs 3.0	1
+core/simulation/src/score/duel.rs 100.0	1
+core/simulation/src/score/table.rs 100.0	3
+core/simulation/src/score/table.rs 3.0	1
+core/simulation/src/score/table.rs 4.0	2
+core/simulation/src/score/words.rs 10.0	2
+core/simulation/src/score/words.rs 100.0	4
+core/simulation/src/session/shapes.rs 3	2
+core/simulation/src/stage.rs 10.0	2
+core/simulation/src/stage/tally.rs 100.0	2
+core/simulation/src/traits.rs 3	1
+core/simulation/src/zones/actor/links.rs 3	1
+core/simulation/src/zones/agenda.rs 3	1
+core/simulation/src/zones/glide.rs 3.0	1
+core/simulation/src/zones/habits.rs 100.0	1
+core/simulation/src/zones/pilot/track.rs 3.0	3
+core/simulation/src/zones/pilot/track.rs 4.0	1
+core/simulation/src/zones/pilot/track.rs 6.0	4
+core/trainers/aimbeast/src/common/blocks.rs 100.0	11
+core/trainers/aimbeast/src/common/blocks.rs 200.0	2
+core/trainers/aimbeast/src/common/bodies.rs 14.4	1
+core/trainers/aimbeast/src/common/bodies.rs 8.0	1
+core/trainers/aimbeast/src/common/meshes.rs 100.0	3
+core/trainers/aimbeast/src/common/portals.rs 10.0	1
+core/trainers/aimbeast/src/common/portals.rs 100.0	1
+core/trainers/aimbeast/src/common/portals.rs 200.0	1
+core/trainers/aimbeast/src/common/portals.rs 30.0	1
+core/trainers/aimbeast/src/common/portals.rs 40.0	1
+core/trainers/aimbeast/src/common/portals.rs 50.0	2
+core/trainers/aimbeast/src/common/portals.rs 7.5	2
+core/trainers/aimbeast/src/file/format.rs 4	1
+core/trainers/aimbeast/src/file/format.rs 8	1
+core/trainers/aimbeast/src/flight/times.rs 3.0	1
+core/trainers/aimbeast/src/jump/tries.rs 4.0	2
+core/trainers/aimbeast/src/map/build.rs 0.05	1
+core/trainers/aimbeast/src/map/build.rs 90.0	1
+core/trainers/aimbeast/src/map/grounds.rs 4	1
+core/trainers/aimbeast/src/map/scenery.rs 3.0	1
+core/trainers/aimbeast/src/map/shells.rs 0.25	1
+core/trainers/aimbeast/src/map/write.rs 1.8	1
+core/trainers/aimbeast/src/movement/draws.rs 3	1
+core/trainers/aimbeast/src/movement/draws.rs 6.0	1
+core/trainers/aimbeast/src/movement/restarts.rs 0.1	2
+core/trainers/aimbeast/src/path/track.rs 3.0	2
+core/trainers/aimbeast/src/path/track.rs 5.0	1
+core/trainers/aimbeast/src/path/ways.rs 3	1
+core/trainers/aimbeast/src/play/customs.rs 100.0	1
+core/trainers/aimbeast/src/play/customs.rs 60.0	1
+core/trainers/aimbeast/src/play/fields.rs 100.0	2
+core/trainers/aimbeast/src/play/gates.rs 100.0	2
+core/trainers/aimbeast/src/read/mod.rs 0.0001	1
+core/trainers/aimbeast/src/score/systems.rs 0.1	1
+core/trainers/aimbeast/src/score/systems.rs 0.2	1
+core/trainers/aimbeast/src/score/systems.rs 0.4	1
+core/trainers/aimbeast/src/score/systems.rs 0.8	1
+core/trainers/aimbeast/src/score/systems.rs 10.0	2
+core/trainers/aimbeast/src/score/write.rs 2.1	1
+core/trainers/aimbeast/src/session/write.rs 120.0	1
+core/trainers/aimbeast/src/session/write.rs 3600.0	1
+core/trainers/aimbeast/src/session/write.rs 50.0	1
+core/trainers/aimbeast/src/session/write.rs 60.0	1
+core/trainers/aimbeast/src/session/write.rs 90.0	1
+core/trainers/aimbeast/src/spawn/player.rs 100.0	2
+core/trainers/aimbeast/src/spawn/player.rs 20.0	1
+core/trainers/aimbeast/src/spawn/points.rs 90.0	1
+core/trainers/aimbeast/src/spawn/write.rs 0.25	2
+core/trainers/aimbeast/src/wall/rebounds.rs 100.0	1
+core/trainers/aimbeast/src/weapon/guns.rs 100.0	1
+core/trainers/aimbeast/src/weapon/write.rs 60.0	1
+core/trainers/aimbeast/src/write/player.rs 3.0	1
+core/trainers/aimbeast/src/zone/shoves.rs 12.0	1
+core/trainers/aimbeast/src/zone/shoves.rs 3.0	2
+core/trainers/aimbeast/src/zone/shoves.rs 6	1
+core/trainers/aimbeast/src/zone/things.rs 13.2	1
+core/trainers/aimbeast/src/zone/things.rs 16.6	1
+core/trainers/aimbeast/src/zone/things.rs 3.4	1
+core/trainers/aimbeast/src/zone/things.rs 48.0	4
+core/trainers/aimbeast/src/zone/things.rs 96.0	2
+core/trainers/aimbeast/src/zone/walls.rs 3.0	2
+core/trainers/aimbeast/src/zone/write.rs 100.0	2
+core/trainers/kovaaks/src/distance/search.rs 0.1	1
+core/trainers/kovaaks/src/distance/search.rs 0.9	1
+core/trainers/kovaaks/src/distance/search.rs 1.2	1
+core/trainers/kovaaks/src/distance/search.rs 1.3	2
+core/trainers/kovaaks/src/distance/search.rs 1.6	2
+core/trainers/kovaaks/src/file/recordings.rs 4	1
+core/trainers/kovaaks/src/flight/glides.rs 100.0	1
+core/trainers/kovaaks/src/flight/glides.rs 130.0	1
+core/trainers/kovaaks/src/flight/glides.rs 20.0	1
+core/trainers/kovaaks/src/flight/glides.rs 80.0	1
+core/trainers/kovaaks/src/flight/read.rs 100.0	2
+core/trainers/kovaaks/src/map/bends.rs 0.25	2
+core/trainers/kovaaks/src/map/bodies.rs 3.0	1
+core/trainers/kovaaks/src/map/drawings.rs 3	2
+core/trainers/kovaaks/src/map/json.rs 3.0	1
+core/trainers/kovaaks/src/map/labels.rs 0.0031308	1
+core/trainers/kovaaks/src/map/labels.rs 0.04045	1
+core/trainers/kovaaks/src/map/labels.rs 0.055	2
+core/trainers/kovaaks/src/map/labels.rs 1.055	2
+core/trainers/kovaaks/src/map/labels.rs 12.92	2
+core/trainers/kovaaks/src/map/labels.rs 2.4	2
+core/trainers/kovaaks/src/map/labels.rs 255.0	4
+core/trainers/kovaaks/src/map/light.rs 0.001	1
+core/trainers/kovaaks/src/map/light.rs 0.0031308	1
+core/trainers/kovaaks/src/map/light.rs 0.011	1
+core/trainers/kovaaks/src/map/light.rs 0.017	1
+core/trainers/kovaaks/src/map/light.rs 0.024	1
+core/trainers/kovaaks/src/map/light.rs 0.026	1
+core/trainers/kovaaks/src/map/light.rs 0.04045	1
+core/trainers/kovaaks/src/map/light.rs 0.055	2
+core/trainers/kovaaks/src/map/light.rs 0.060	1
+core/trainers/kovaaks/src/map/light.rs 0.150	9
+core/trainers/kovaaks/src/map/light.rs 0.172	2
+core/trainers/kovaaks/src/map/light.rs 0.173	9
+core/trainers/kovaaks/src/map/light.rs 0.187	1
+core/trainers/kovaaks/src/map/light.rs 0.199	1
+core/trainers/kovaaks/src/map/light.rs 0.200	1
+core/trainers/kovaaks/src/map/light.rs 0.213	1
+core/trainers/kovaaks/src/map/light.rs 0.224	1
+core/trainers/kovaaks/src/map/light.rs 0.234	1
+core/trainers/kovaaks/src/map/light.rs 0.243	1
+core/trainers/kovaaks/src/map/light.rs 0.248	1
+core/trainers/kovaaks/src/map/light.rs 0.254	1
+core/trainers/kovaaks/src/map/light.rs 0.262	1
+core/trainers/kovaaks/src/map/light.rs 0.301	1
+core/trainers/kovaaks/src/map/light.rs 0.316	1
+core/trainers/kovaaks/src/map/light.rs 0.417	1
+core/trainers/kovaaks/src/map/light.rs 0.459	1
+core/trainers/kovaaks/src/map/light.rs 0.512	1
+core/trainers/kovaaks/src/map/light.rs 0.568	1
+core/trainers/kovaaks/src/map/light.rs 0.656	1
+core/trainers/kovaaks/src/map/light.rs 0.689	1
+core/trainers/kovaaks/src/map/light.rs 0.758	1
+core/trainers/kovaaks/src/map/light.rs 0.851	1
+core/trainers/kovaaks/src/map/light.rs 0.864	1
+core/trainers/kovaaks/src/map/light.rs 0.912	1
+core/trainers/kovaaks/src/map/light.rs 0.923	1
+core/trainers/kovaaks/src/map/light.rs 0.963	1
+core/trainers/kovaaks/src/map/light.rs 0.971	1
+core/trainers/kovaaks/src/map/light.rs 0.975	1
+core/trainers/kovaaks/src/map/light.rs 1.028	1
+core/trainers/kovaaks/src/map/light.rs 1.055	2
+core/trainers/kovaaks/src/map/light.rs 1.081	1
+core/trainers/kovaaks/src/map/light.rs 1.139	1
+core/trainers/kovaaks/src/map/light.rs 1.232	1
+core/trainers/kovaaks/src/map/light.rs 1.284	1
+core/trainers/kovaaks/src/map/light.rs 1.419	1
+core/trainers/kovaaks/src/map/light.rs 1.431	1
+core/trainers/kovaaks/src/map/light.rs 1.466	1
+core/trainers/kovaaks/src/map/light.rs 1.498	1
+core/trainers/kovaaks/src/map/light.rs 1.661	1
+core/trainers/kovaaks/src/map/light.rs 1.687	1
+core/trainers/kovaaks/src/map/light.rs 1.733	1
+core/trainers/kovaaks/src/map/light.rs 1.860	1
+core/trainers/kovaaks/src/map/light.rs 1.884	1
+core/trainers/kovaaks/src/map/light.rs 1.961	1
+core/trainers/kovaaks/src/map/light.rs 1.993	1
+core/trainers/kovaaks/src/map/light.rs 12.92	2
+core/trainers/kovaaks/src/map/light.rs 2.069	1
+core/trainers/kovaaks/src/map/light.rs 2.120	1
+core/trainers/kovaaks/src/map/light.rs 2.123	1
+core/trainers/kovaaks/src/map/light.rs 2.205	1
+core/trainers/kovaaks/src/map/light.rs 2.223	1
+core/trainers/kovaaks/src/map/light.rs 2.245	1
+core/trainers/kovaaks/src/map/light.rs 2.304	1
+core/trainers/kovaaks/src/map/light.rs 2.344	1
+core/trainers/kovaaks/src/map/light.rs 2.381	1
+core/trainers/kovaaks/src/map/light.rs 2.4	2
+core/trainers/kovaaks/src/map/light.rs 2.461	1
+core/trainers/kovaaks/src/map/light.rs 2.477	1
+core/trainers/kovaaks/src/map/light.rs 2.533	1
+core/trainers/kovaaks/src/map/light.rs 2.615	1
+core/trainers/kovaaks/src/map/light.rs 2.643	1
+core/trainers/kovaaks/src/map/light.rs 2.696	1
+core/trainers/kovaaks/src/map/light.rs 2.742	1
+core/trainers/kovaaks/src/map/light.rs 2.832	1
+core/trainers/kovaaks/src/map/light.rs 2.863	1
+core/trainers/kovaaks/src/map/light.rs 2.870	1
+core/trainers/kovaaks/src/map/light.rs 2.976	1
+core/trainers/kovaaks/src/map/light.rs 255.0	3
+core/trainers/kovaaks/src/map/light.rs 3.042	1
+core/trainers/kovaaks/src/map/light.rs 3.057	1
+core/trainers/kovaaks/src/map/light.rs 3.078	1
+core/trainers/kovaaks/src/map/light.rs 3.168	1
+core/trainers/kovaaks/src/map/light.rs 3.256	1
+core/trainers/kovaaks/src/map/light.rs 3.275	1
+core/trainers/kovaaks/src/map/light.rs 3.529	1
+core/trainers/kovaaks/src/map/light.rs 5.0	1
+core/trainers/kovaaks/src/map/meshes.rs 8.0	1
+core/trainers/kovaaks/src/map/pieces/reflex.rs 100.0	1
+core/trainers/kovaaks/src/map/reflex.rs 4	1
+core/trainers/kovaaks/src/map/shells.rs 4	1
+core/trainers/kovaaks/src/movement/changes.rs 12.0	1
+core/trainers/kovaaks/src/movement/changes.rs 3.0	1
+core/trainers/kovaaks/src/movement/keys.rs 3.0	1
+core/trainers/kovaaks/src/movement/read.rs 3.0	1
+core/trainers/kovaaks/src/movement/tilts.rs 90.0	1
+core/trainers/kovaaks/src/path/read.rs 3	1
+core/trainers/kovaaks/src/play/plain.rs 16.0	2
+core/trainers/kovaaks/src/play/plain.rs 4	1
+core/trainers/kovaaks/src/read/renewals.rs 0.01	1
+core/trainers/kovaaks/src/read/renewals.rs 1000.0	1
+core/trainers/kovaaks/src/read/renewals.rs 29	1
+core/trainers/kovaaks/src/read/renewals.rs 30	1
+core/trainers/kovaaks/src/weapon/strikes.rs 100.0	1
+platform/archive/src/index.rs 16	1
+platform/archive/src/index.rs 5	1
+platform/archive/src/models.rs 4	2
+platform/archive/src/shapes.rs 3	1
+platform/archive/src/shapes.rs 4	5

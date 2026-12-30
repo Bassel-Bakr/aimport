@@ -16,6 +16,7 @@ conversion loses. This file is for everybody who changes the code, people and AI
 | `core/trainers/` | the reader and writer of each game, which don't know each other |
 | `core/convert/` | the list of the trainers, and the conversion |
 | `core/tests/` | tests over all of it, and recorded numbers |
+| `core/sources/` | stops the build if a number in `constants/` comes from neither game (docs/constants.md) |
 | `platform/archive/` | reading the archive of an installed game from anything that gives pieces of a file, for the program and the browser version |
 | `platform/desktop/` | what only a computer with the games has: the folders of Steam, installing files, and giving the archive to its reader |
 | `platform/window/` | the window of the app on a computer, with Tauri |

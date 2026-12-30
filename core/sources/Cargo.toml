@@ -1,0 +1,18 @@
+[package]
+name = "aimport-sources"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "sources"
+doctest = false
+
+[dependencies]
+serde_json.workspace = true
+
+[build-dependencies]
+serde_json.workspace = true

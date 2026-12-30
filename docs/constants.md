@@ -51,6 +51,32 @@ each has a number of its own, also if both are equal today. So a change of one o
 **Orders are lists.** Where a game does several things in a certain order, such as its looks to each side in a frame, the order is a list of
 names in the JSON files, and the code follows it.
 
+## Where a number comes from
+
+A number that somebody made up, or changed until a check passed, breaks on other computers, frame rates and scenarios. So each one needs a source, and
+the crate `core/sources` stops the build of the program, its window and the browser version if there is any other. It looks at the numbers in `constants` and at those in the code that are more than maths. A changed value counts as a new number.
+Nothing turns this off. There are only three lists, in `core/sources/lists`:
+
+| List | What is in it |
+|---|---|
+| `read.tsv` | numbers with their place in the decompiled code: `AB_M_BOT 6865` for a line of a Blueprint, `0x14102f7a0 DAT_143baf330` for a function of KovaaKs and a constant that it reads. The build looks there whether the number is true |
+| `allowed.tsv` | numbers that no game has, and that the user allowed, each with why it was picked, what it changes, the day and the words of the user. The question to the user shows all of that. Nobody else adds one |
+| `unsourced.tsv` | numbers from before 29 December 2026, 18:00, for which nobody has looked yet. It only gets shorter |
+
+The places in `read.tsv` are in the folder `decompiled`, which git does not have:
+
+| Place | Where the build looks |
+|---|---|
+| `AB_M_BOT 6865` | the line 6865 of that Blueprint of Aimbeast |
+| `Settings FPS_Limit_Background_Spin` | `aimbeast/Settings.txt`, the lowest and highest value of each setting in the menu of Aimbeast, taken from its file |
+| `0x140d214d0` | that function of KovaaKs. Whole numbers do not count there, because most of them are places in the memory |
+| `brushes cylinder` | `kovaaks-files/brushes.txt`, the corners of each brush of KovaaKs. The test `the_brushes_are_those_of_the_installed_game` in `platform/desktop` writes it from the installed game, or compares it with that |
+
+A whole file is one entry, such as `constants/kovaaks/meshes.json *`. Then every single number in it has to be there, but 0: at one of several places with ` + ` between them, or with `brushes *` in the line with the name of its part.
+
+Before a number gets into the second list, there are two questions: does the game need one there at all, and does the program already have it? If neither helps, ask the user.
+In Claude Code, `.claude/hooks/numbers.py` asks the user before anything can change the last two lists, this check or the hook itself, and before a commit with such a change.
+
 ## What stays in the code
 
 - Maths: a whole turn has 360 degrees, a percentage goes up to 100, and a mean of two values divides by 2.

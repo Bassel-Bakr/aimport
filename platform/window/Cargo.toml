@@ -12,6 +12,7 @@ name = "window"
 doctest = false
 
 [dependencies]
+aimport-sources.workspace = true
 tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
 
 [build-dependencies]
