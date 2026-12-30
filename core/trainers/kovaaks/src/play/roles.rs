@@ -5,6 +5,7 @@ use super::weapons::{arsenal, arsenal_of, looks};
 use super::{abilities, adapting, controller, dresses, plain, skins};
 use crate::KOVAAKS;
 use crate::common::engine::pull;
+use crate::common::kinds::own_name;
 use crate::common::waypoints::Route;
 use crate::file::kinds::{BOT, CHARACTER, ROTATION};
 use crate::file::profiles::Profiles;
@@ -13,7 +14,6 @@ use crate::file::text::parse_vector;
 use crate::map::prepared;
 use crate::map::read::{Layout, Mesh, scaled, scaled_zone};
 use crate::map::shells::Side;
-use crate::movement::tilts;
 use crate::read::characters;
 use crate::zone::read as zones;
 use contracts::scenario::BotKind;
@@ -525,7 +525,7 @@ impl<'a> Crew<'a> {
                 .or_else(|| draft.bot.as_ref().map(|bot| bot.text("Name")));
             draft.role = name.and_then(|name| {
                 let is_its = |kind: &BotKind| {
-                    [&kind.name, tilts::own_name(&kind.name)]
+                    [&kind.name, own_name(&kind.name)]
                         .iter()
                         .any(|own| own.eq_ignore_ascii_case(name))
                 };

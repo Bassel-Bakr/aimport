@@ -19,7 +19,7 @@ use crate::file::names::split_extension;
 use crate::file::profiles::Profiles;
 use crate::flight::glides;
 use crate::movement::tilts;
-use crate::path::read as paths;
+use crate::path::{read as paths, several};
 use crate::reaction::read as reactions;
 use crate::read::bots::forget_steps;
 use crate::score::read as scores;
@@ -54,8 +54,9 @@ pub(crate) fn look(document: &Document, file_name: &str) -> (Scenario, Report, O
         scenario.bots = scenario.bots.caveat(absent::ABSENT);
     }
     let map = layout.convert(&top, &profiles, &scenario.bots.value);
-    let paths = layout.paths(&top, &profiles, &scenario.bots.value);
+    let mut paths = layout.paths(&top, &profiles, &scenario.bots.value);
     scenario.geometry = Some(map);
+    several::divide(&profiles, &mut paths, &mut scenario);
     let lost = paths::lost(&profiles, &paths, &scenario);
     paths::follow(&profiles, &paths, &mut scenario);
     flights::add(&profiles, &mut scenario);

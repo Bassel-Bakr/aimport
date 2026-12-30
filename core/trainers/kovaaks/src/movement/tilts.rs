@@ -5,6 +5,7 @@
 mod tests;
 
 use crate::KOVAAKS;
+use crate::common::kinds::SLOPE;
 use crate::file::profiles::Profiles;
 use contracts::scenario::map::{Area, SpawnGroup};
 use contracts::scenario::profiles::{Bot, Directions, Flight, Half, Pattern, Start, Swing};
@@ -22,14 +23,6 @@ const APART: &str =
 
 /// Reason for a bot whose first direction is random.
 const MIRRORED: &str = "it flies along a slope, but may begin along the opposite one";
-
-/// What stands between the name of a bot and the slope along which it flies.
-const SLOPE: &str = " (slope ";
-
-/// Returns the name that a bot has in the file, without a slope along which it flies.
-pub(crate) fn own_name(name: &str) -> &str {
-    name.rsplit_once(SLOPE).map_or(name, |(own, _)| own)
-}
 
 /// Reason for a bot with so many slopes that they are rounded.
 const ROUNDED: &str =

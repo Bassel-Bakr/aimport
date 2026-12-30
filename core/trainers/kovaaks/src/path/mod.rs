@@ -2,5 +2,6 @@
 
 pub(crate) mod aiming;
 pub(crate) mod read;
+pub(crate) mod several;
 pub(crate) mod steering;
 pub(crate) mod write;

@@ -28,7 +28,8 @@ use geometry::space::Point;
 use physics::drag::top_speed;
 
 /// Caveat for a path that becomes a movement to and fro.
-const SWING: &str = "its path becomes a movement to and fro, as seen from where the player appears";
+pub(super) const SWING: &str =
+    "its path becomes a movement to and fro, as seen from where the player appears";
 
 /// Caveat for a path that is lost.
 const LOST: &str = "it does not follow its path, which does not come back to its first waypoint";
@@ -47,7 +48,7 @@ const FALLS: &str = "it does not move up and down along its path, because it fal
 const LATE_START: &str = "it starts at the first waypoint of its path, not at its spawn point";
 
 /// Caveat for a bot that follows its path only until it fights.
-const UNTIL_COMBAT: &str = "it follows its path even while it fights the player";
+pub(super) const UNTIL_COMBAT: &str = "it follows its path even while it fights the player";
 
 /// Caveat for a bot that only follows its path as long as it does not see the player.
 const FIGHTS: &str = "it would follow its path while it does not see the player";
@@ -83,7 +84,7 @@ enum Outcome {
 }
 
 /// What a bot does with the path of its spawn point.
-enum Following {
+pub(super) enum Following {
     /// Nothing.
     Ignores,
     /// Nothing, because it sees the player and then only strafes.
@@ -96,9 +97,9 @@ enum Following {
 
 /// How a bot follows a path with all its patterns.
 #[derive(Debug, Clone, Copy)]
-struct Follows {
+pub(super) struct Follows {
     /// Whether some patterns only follow until the bot fights.
-    until_combat: bool,
+    pub until_combat: bool,
     /// Whether its first pattern faces the player instead of the waypoint.
     at_player: bool,
     /// Turn rate toward the waypoint of its first pattern, in degrees a second.
@@ -247,7 +248,7 @@ fn route(path: &Path, scene: Scene, bot: &mut Sourced<Bot>, follows: Follows) ->
 }
 
 /// Returns how a bot steers along a path, as it follows it, where the player stands.
-fn steering(bot: &Bot, follows: Follows, player: Point) -> Steering {
+pub(super) fn steering(bot: &Bot, follows: Follows, player: Point) -> Steering {
     let movement = &bot.character.movement;
     let aim = Aim::of(&bot.character.hitbox);
     Steering {
@@ -286,7 +287,7 @@ fn add_caveats(bot: &mut Sourced<Bot>, caveats: &[Option<&'static str>]) {
 
 /// Tells what a bot does with a path, by the waypoint logic of its movement patterns. One that looks for the player finds it
 /// where it appears, and fights from then on.
-fn following(profiles: &Profiles, bot: &Bot) -> Following {
+pub(super) fn following(profiles: &Profiles, bot: &Bot) -> Following {
     let profile = |pattern: &Sourced<Pattern>| profiles.find(&DODGE, &pattern.value.name, &[]);
     let logic = |pattern| {
         profile(pattern)
@@ -317,18 +318,18 @@ fn following(profiles: &Profiles, bot: &Bot) -> Following {
 }
 
 /// A movement to and fro that stands for a path.
-struct Found {
+pub(super) struct Found {
     /// Where the bot starts.
-    start: Point,
+    pub start: Point,
     /// Part of the way sideways, ahead and up, where sideways is to the right of the player and ahead
     /// away from it. They lead from the start to the other end.
-    parts: [f64; 3],
+    pub parts: [f64; 3],
     /// Length of the way.
-    length: f64,
+    pub length: f64,
     /// Time in each direction.
-    time: f64,
+    pub time: f64,
     /// Whether the bot falls, so that it cannot move up and down.
-    falls: bool,
+    pub falls: bool,
 }
 
 impl Found {
@@ -395,7 +396,7 @@ fn level_direction(way: Point) -> Point {
 }
 
 /// Lets a bot move to and fro instead of its patterns.
-fn apply(bot: &mut Bot, found: &Found) {
+pub(super) fn apply(bot: &mut Bot, found: &Found) {
     let [side, ahead, up] = found.parts;
     let up = if found.falls { 0.0 } else { up };
     let time = Range::new(found.time, found.time);

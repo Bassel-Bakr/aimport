@@ -5,6 +5,7 @@ mod tests;
 
 use crate::KOVAAKS;
 use crate::body::read::hitbox;
+use crate::common::kinds::own_name;
 use crate::common::rise::Rise;
 use crate::common::slots::slot_bots;
 use crate::common::teams::Teams;
@@ -15,7 +16,6 @@ use crate::file::profiles::Profiles;
 use crate::file::sections::profile_name;
 use crate::file::text::{format_number, format_vector, parse_vector};
 use crate::map::pieces::Pieces;
-use crate::movement::tilts::own_name;
 use crate::movement::write::follower;
 use crate::path::aiming::Aim;
 use crate::path::write::course;

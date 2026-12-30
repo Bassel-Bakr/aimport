@@ -3429,8 +3429,15 @@ appear, and spawns it at once without a custom delay. The end of a `LifeTime` hi
   240 frames a second. With 0.033 s it takes 40 ms from 144 to 4,000 frames a second, 41 at 100 and 43 at 60 [simulated, with the order
   of the Unreal Engine: first the bot, then the timers]. The bot is there for 83 to 98% of the time.
 
-**Several spawn points with a path each [not built yet].** AimPort only reads a path if its bot has a single spawn point. In 8 installed scenarios, 8 to 180 spawn points have one of their own: Multi-directional Tracking, 4BK - AD Strafing Mixed Adapt, e1se Far Angle Smoothness EASY, both 3D Switching and the
-three Fireworks Flick. Their bots move in another direction in each life, but nowhere here. Until 2026-12-29, nothing said so. Now the report counts these spawn points. Each path would need a bot of its own with this spawn point, and each of these bots the same chance.
+**Several spawn points with a path each [chosen, since 2026-12-30]** (`core/trainers/kovaaks/src/path/several.rs`). In 8 installed scenarios, 8 to 180 spawn points have one of their own: Multi-directional Tracking, 4BK - AD Strafing Mixed Adapt, e1se Far Angle Smoothness EASY, both 3D Switching and the
+three Fireworks Flick. Their bots move in another direction in each life. So the only target of such a scenario is divided like one with several slopes (C-073):
+- There is a kind for each slope, length and first way of the paths, at most 40, and it is as likely as its share of the spawn points. The slopes are rounded to 1, 2, 5 or 10 degrees for that. The level direction needs no kind: each spawn point looks so that the left of the bot is that direction, and the bot keeps this view (`LockRotationOnSpawn?`).
+- A path to and fro between two waypoints becomes a movement to and fro, with the time that a round of the steered bot takes. One to a single waypoint becomes a way that never ends, because these bots kill themselves before they are there. The report says so.
+- Most of these bots begin in the middle of their way, so their first way is shorter. In Aimbeast, all ways to one side last equally long. If the bot dies before it has gone its first and its second way, the first direction gets the time of the first way, which is exact for the whole life. Otherwise, the bot begins at the end of its way, and is always where it belongs after that
+  (`core/trainers/aimbeast/src/write/middles.rs`). How long it lives is that of a player who always hits.
+- If a spawn point has no path or one around more waypoints, or if another bot is a target too, all paths stay lost, and the report counts them.
+
+Played, the mean speeds along all three axes and the places where the bots appear match in all eight. Until then, their bots stood still, strafed or flew at the player.
 
 **Conversion back to KovaaKs.** The Aimbeast reader reads a scenario with `SpawnInOrderID?`, a single bot, at most one
 at a time, at least three spawn points, and a `LifeTime` below 0.1 s, as such a path. Its points are the spawn points in
@@ -3526,7 +3533,7 @@ follow. Before, all 38 had a note that paths are not converted.
 
 **Lost, and in the report.** The bot hops instead of moving smoothly, keeps its speed in corners, and a kill only moves
 it on to the next point. A bot follows its path even while it fights. One that falls does not move up and down along
-its path. Paths that do not come back, paths that only some movement patterns follow, and paths of a bot that is not
+its path. Paths of a single spawn point that do not come back, paths that only some movement patterns follow, and paths of a bot that is not
 alone are lost. Nothing of it was tried in the game.
 
 ## C-052: Tracks of launch pads

@@ -7516,13 +7516,43 @@ fn open_paths_are_reported() {
     assert!(report.contains(reason), "{report}");
 }
 
-/// A bot with several spawn points that each have a path does not follow any of them, and the report counts them. One with a single spawn point does not have this loss.
+/// A bot with several spawn points that each go to and fro between two waypoints becomes one bot for each slope. Both ways here are 1000 cm long, 60% of that level and 80% up or
+/// down, and the bot begins in the middle. Each half of it has these parts of its 500 cm/s, with the slope rounded to a degree, and its first way takes half of the time.
 #[test]
-fn paths_of_several_spawn_points_are_reported() {
+fn several_spawn_points_with_paths_get_bots_of_their_own() {
     let ways = [waypoint("a", 300, 100), waypoint("b", -300, 900)];
     let others = [&ways[..], &[path_start("b,a", true)]].concat();
+    let files = convert_path("a,b", true, &others);
+    let (up, level) = 53.0_f64.to_radians().sin_cos();
+    for name in ["A (path 1)", "A (path 2)"] {
+        let file = format!("Box - {name}.bot");
+        let expected = [
+            ("EnableBotMovement?", flag(true)),
+            ("LockRotationOnSpawn?", flag(true)),
+            ("MovementSpeed", float((500.0 * level) as f32)),
+            ("FlyUpSpeed", float((500.0 * up) as f32)),
+        ];
+        files.assert_records(&file, &expected);
+    }
+    let report = files.report.to_string();
+    assert!(!report.contains("SpawnPoint with a Path"), "{report}");
+    assert!(
+        report.contains("there is a bot for each direction of them"),
+        "{report}"
+    );
+}
+
+/// A bot with several spawn points whose paths go round more waypoints does not follow any of them, and the report counts them. One with a single spawn point does not have this loss.
+#[test]
+fn paths_of_several_spawn_points_are_reported() {
+    let ways = [
+        waypoint("a", 300, 100),
+        waypoint("b", -300, 900),
+        waypoint("c", 0, 1500),
+    ];
+    let others = [&ways[..], &[path_start("b,a,c", true)]].concat();
     for (objects, is_lost) in [(&ways[..], false), (&others[..], true)] {
-        let report = convert_path("a,b", true, objects).report.to_string();
+        let report = convert_path("a,b,c", true, objects).report.to_string();
         let reason = "a bot only follows a path here if it has a single spawn point";
         assert_eq!(report.contains(reason), is_lost, "{report}");
         assert_eq!(

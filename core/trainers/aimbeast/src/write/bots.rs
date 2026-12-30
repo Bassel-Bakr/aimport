@@ -580,7 +580,7 @@ fn distance(
 }
 
 /// Returns how long a bot lives if only the player can kill it.
-fn life(scenario: &Scenario, bot: &Bot) -> Life {
+pub(crate) fn life(scenario: &Scenario, bot: &Bot) -> Life {
     let time_scale = scenario.time_scale.value;
     let run = scenario.time_limit.value * time_scale;
     let hits = first_weapon(scenario).map(|weapon| Hits::new(weapon, scenario));

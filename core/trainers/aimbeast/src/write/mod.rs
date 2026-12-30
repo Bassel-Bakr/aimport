@@ -7,6 +7,7 @@
 
 pub(crate) mod bots;
 pub(crate) mod map;
+pub(crate) mod middles;
 pub(crate) mod movement;
 pub(crate) mod overhead;
 pub(crate) mod player;
@@ -76,6 +77,8 @@ pub(crate) fn files(
     let scenario = upright.as_ref().unwrap_or(scenario);
     let retreating = mates::retreat(scenario);
     let scenario = retreating.as_ref().unwrap_or(scenario);
+    let begun = middles::settle(scenario);
+    let scenario = begun.as_ref().unwrap_or(scenario);
     let loose = drifts::settle(scenario);
     let scenario = loose.as_ref().unwrap_or(scenario);
     let lifted = overhead::lift(scenario, report);

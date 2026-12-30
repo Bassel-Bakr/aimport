@@ -10,6 +10,7 @@ pub(crate) mod engine;
 pub(crate) mod explosion;
 pub(crate) mod fuse;
 pub(crate) mod heading;
+pub(crate) mod kinds;
 pub(crate) mod rise;
 pub(crate) mod slots;
 pub(crate) mod step;

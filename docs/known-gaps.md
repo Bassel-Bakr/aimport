@@ -20,7 +20,6 @@ nothing there. The last column says how many scenarios really play differently w
 |---|---|---|
 | Single pushes of a bot without gravity or at hits: Inclined Static Tracking, Flip off Flick Random, Emotional Damage (C-061), pushes up or down that nothing stands in for | 85 before C-061 | about 6 |
 | Recorded movement in a movement profile of KovaaKs, if it has directions. A recording that only stops the bot for a moment is converted, and so is one that starts when a bot or the player appears (C-087, C-094) | 0 | 0 |
-| Several spawn points that each have a path: Multi-directional Tracking, 4BK - AD Strafing Mixed Adapt, e1se Far Angle Smoothness EASY, 3D Switching, Fireworks Flick. The bots stand still (C-051) | not counted yet | 8 |
 | A weapon with which a bot lifts itself, the "smooth jump weapon" of Whisphere and Wheirdsphere 67 Radius. The bot stays on the ground (C-048) | 8, with other shots of abilities | 6 |
 | Adaptive difficulty, put off by the user on 2026-12-23, because Aimbeast has no setting for it (C-086) | 8 | 8 |
 

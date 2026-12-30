@@ -287,6 +287,13 @@
     "turn_rate": 200.0,
     "frames": 60.0
   },
+  "path_several": {
+    "steps": [1.0, 2.0, 5.0, 10.0],
+    "most_kinds": 40,
+    "parts": 4.0,
+    "alike": 0.05,
+    "endless": 10000.0
+  },
   "path_steering": {
     "frame": 0.004166666666666667,
     "kept": 4,
