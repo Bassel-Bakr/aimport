@@ -1,7 +1,7 @@
 //! Plays the bots of a scenario by the rules of the game (docs/app.md).
 
 pub(crate) mod abilities;
-mod adapting;
+pub(crate) mod adapting;
 pub(crate) mod alone;
 pub(crate) mod controller;
 pub mod dresses;

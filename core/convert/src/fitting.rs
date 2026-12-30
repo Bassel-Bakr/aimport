@@ -19,8 +19,26 @@ use std::error::Error;
 /// A scenario that has been read, with its report and the file that has it.
 pub(crate) type Fitted<'a> = (Scenario, Report, Cow<'a, [u8]>);
 
-/// Reads a scenario for another game. The file is another one than before if everything in it had to grow.
+/// Reads a scenario for another game. The file is another one than before if settings for all bots together had to become their own ones, or if everything in it had to grow.
 pub(crate) fn read<'a>(
+    source: &Played<'a>,
+    target: &dyn Trainer,
+    choices: Choices,
+) -> Result<Fitted<'a>, Box<dyn Error>> {
+    let Some((file, factors)) = source.game.settled(source.file) else {
+        return enlarge(source, target, choices);
+    };
+    let settled = Played {
+        file: &file,
+        ..*source
+    };
+    let (scenario, mut report, file) = enlarge(&settled, target, choices)?;
+    report.note(settling(factors));
+    Ok((scenario, report, Cow::Owned(file.into_owned())))
+}
+
+/// Reads a scenario whose bots only have settings of their own.
+fn enlarge<'a>(
     source: &Played<'a>,
     target: &dyn Trainer,
     choices: Choices,
@@ -76,6 +94,35 @@ fn factor(scenario: &Scenario, contact: Option<f64>, body: Figure) -> Option<f64
     let factor = eyes.max(body.height / character.hitbox.height);
     let fits = factor > 1.0 && factor <= CONVERT.fitting.most;
     (ceiling - floor < body.height && fits).then_some(factor)
+}
+
+/// Tells somebody who goes on with the new scenario why its bots have other numbers than before.
+fn settling([size, pace]: [f64; 2]) -> Note {
+    let changes = [
+        (size, "large", "their bodies"),
+        (pace, "fast", "their times, speeds and accelerations"),
+    ];
+    let changes = changes.into_iter().filter(|(factor, ..)| *factor != 1.0);
+    let (titles, after): (Vec<_>, Vec<_>) = changes
+        .map(|(factor, how, what)| {
+            let title = format!("{factor} times as {how}");
+            (
+                title,
+                format!("Each bot has the factor {factor} in {what}."),
+            )
+        })
+        .unzip();
+    Note {
+        key: "settled",
+        chapter: Chapter::Bots,
+        title: format!("All bots are {}", titles.join(" and ")),
+        summary: "A setting of the scenario did that for all bots together. Now each bot has it in its own settings, so it looks and plays as before."
+            .to_owned(),
+        before: vec!["The new game has no such setting.".to_owned()],
+        after,
+        differences: vec!["The rest of this report shows the numbers with these factors.".to_owned()],
+        changes: vec!["If you change a bot, multiply the original number in the same way.".to_owned()],
+    }
 }
 
 /// Tells somebody who goes on with the new scenario why everything in it is larger.

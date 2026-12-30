@@ -8,6 +8,7 @@ pub(crate) mod kinds;
 pub(crate) mod lengths;
 pub(crate) mod names;
 pub(crate) mod objects;
+pub(crate) mod paces;
 pub(crate) mod profiles;
 pub(crate) mod recordings;
 pub(crate) mod sections;

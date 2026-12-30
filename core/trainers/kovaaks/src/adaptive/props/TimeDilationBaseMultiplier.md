@@ -2,9 +2,9 @@
 label: –
 scenario: none
 unit: –
-depends on: IsTimeDilationActive
-status: inferred
-rules:
+depends on: –
+status: read
+rules: C-124
 section: Adaptive difficulty
 ---
-The factor for the speed of the targets at the start.
+How fast the time of all targets goes: their movement, their pauses, their shots and their way back. It also counts if nothing changes it during the run.

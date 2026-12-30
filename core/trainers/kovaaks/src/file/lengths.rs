@@ -83,7 +83,7 @@ fn stays(key: &str, value: &str, plays: bool) -> bool {
 }
 
 /// Multiplies all numbers in a value, which can be a list or have axes, such as `X=1.0 Y=2.0 Z=3.0`.
-fn scaled(value: &str, factor: f64) -> String {
+pub(super) fn scaled(value: &str, factor: f64) -> String {
     let mut new = String::with_capacity(value.len());
     let mut rest = value;
     while let Some(start) = rest.find(|it: char| it.is_ascii_digit() || it == '-') {

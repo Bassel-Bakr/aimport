@@ -585,6 +585,46 @@ fn strings_are_found() {
     assert_eq!(strings(code), ["First", "Second name", "Third"]);
 }
 
+/// Everything of a bot whose unit has seconds changes with the speed of its time (docs/porting-followup.md, C-124). The frames in which it moves and the camera do not.
+#[test]
+fn paces_are_known() {
+    let text = std::fs::read_to_string(place("constants/kovaaks/paces.json"));
+    let known: serde_json::Value =
+        serde_json::from_str(&text.expect("the file is there")).expect("it is JSON");
+    let props = props("kovaaks");
+    let sections = [
+        "Ability",
+        "Bot",
+        "Character",
+        "Dodge profile",
+        "Weapon",
+        "Aim profile",
+    ];
+    for (list, unit) in [
+        ("times", "s"),
+        ("speeds", "cm/s"),
+        ("accelerations", "cm/s²"),
+    ] {
+        let all = known[list].as_array().expect("it is a list").iter();
+        let all: BTreeSet<_> = all.filter_map(serde_json::Value::as_str).collect();
+        let is_own = |prop: &&Prop| {
+            let is_other =
+                ["MovementPhysicsTickInterval", "ViewBobTime"].contains(&prop.name().as_str());
+            prop.field("unit") == unit && sections.contains(&prop.field("section")) && !is_other
+        };
+        let missing: Vec<_> = props
+            .iter()
+            .filter(is_own)
+            .map(Prop::name)
+            .filter(|name| !all.contains(name.as_str()))
+            .collect();
+        assert!(
+            missing.is_empty(),
+            "BLOCKED: {missing:?} have the unit {unit}, but bots with another speed would not change them. Put them into `{list}` in constants/kovaaks/paces.json."
+        );
+    }
+}
+
 /// Everything whose unit has centimetres grows with a scenario (docs/porting-followup.md, C-117).
 #[test]
 fn lengths_are_known() {

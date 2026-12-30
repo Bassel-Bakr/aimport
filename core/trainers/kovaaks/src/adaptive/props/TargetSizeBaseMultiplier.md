@@ -2,9 +2,9 @@
 label: –
 scenario: none
 unit: –
-depends on: IsTargetSizeActive
-status: inferred
-rules: C-086
+depends on: –
+status: read
+rules: C-124
 section: Adaptive difficulty
 ---
-The factor for the size of the targets at the start.
+How large all targets are compared with their own settings. It also counts if nothing changes it during the run.

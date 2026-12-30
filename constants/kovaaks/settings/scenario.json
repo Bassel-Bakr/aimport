@@ -139,10 +139,15 @@
       ["MinTargetSpeedMultiplier", "0.1"],
       ["PerformanceTarget", "0.5"],
       ["PerformanceThreshold", "0.01"],
-      ["TimeDilationBaseMultiplier", "1"],
-      ["TargetSizeBaseMultiplier", "1"],
       ["AdjustmentRate", "0.05"],
       ["AdjustmentInterval", "1.5"]
+    ]
+  },
+  {
+    "reason": "it changes the size or the speed of all bots, which is only converted if nothing changes that during the run and the player is no character of a bot",
+    "keys": [
+      ["TimeDilationBaseMultiplier", "1"],
+      ["TargetSizeBaseMultiplier", "1"]
     ]
   },
   {

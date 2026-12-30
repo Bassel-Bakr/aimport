@@ -93,6 +93,12 @@ pub trait Trainer: Sync {
         None
     }
 
+    /// Returns the file of a scenario whose bots have by their own settings the size and the speed that settings for all bots together give them, and both factors. There is none if
+    /// nothing does that.
+    fn settled(&self, _file: &[u8]) -> Option<(Vec<u8>, [f64; 2])> {
+        None
+    }
+
     /// Checks that a file with one of these extensions is valid, and lists
     /// oddities that do not stop it from being read.
     fn check(&self, file: &[u8], extension: &str) -> Result<Vec<Problem>, Problem>;

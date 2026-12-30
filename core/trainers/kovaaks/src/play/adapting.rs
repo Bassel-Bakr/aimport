@@ -3,8 +3,10 @@
 
 use super::controller::parts;
 use super::worth;
+use crate::file::format::{Document, decode_text};
 use crate::file::kinds::{BOT, CHARACTER, ROTATION};
 use crate::file::profiles::{Profiles, section_name};
+use crate::file::{header, paces};
 use simulation::arena::adapting::{Adapting, Dial, Measure, Whose};
 use simulation::arena::role::Limits;
 use support::settings::Settings;
@@ -98,6 +100,18 @@ fn keeps_height(top: &Settings, profiles: &Profiles) -> bool {
         })
     };
     bodies(profiles).into_iter().all(is_upright)
+}
+
+/// Returns the text of a scenario whose bots have their size and the speed of their time by their own settings, with both factors, if they had them by settings for all of them.
+pub(crate) fn settled(file: &[u8]) -> Option<(Vec<u8>, [f64; 2])> {
+    let (_, text) = decode_text(file).ok()?;
+    let document = Document::parse(&text).ok()?;
+    let upright = keeps_height(&header::read(&document), &Profiles::new(&document.sections));
+    let factors = paces::factors(file, upright)?;
+    Some((
+        paces::settled(file, factors)?,
+        [factors.width, factors.pace],
+    ))
 }
 
 /// Reads how a scenario changes its bots.

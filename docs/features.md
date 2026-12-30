@@ -32,6 +32,7 @@ row in their report. It does not say how much of the difference you will notice.
 | `ScorePerDistance`, `MBSEnable` | `ScoringSystem` for distance or movement | Close | Left out | Aimbeast only counts the time at full speed. The way back is not built. (27 for distance, 23 for strafes) |
 | `HeadshotOnly` | `OnlyHeadshot?` | Close | Close | One switch counts for all bots. Bots without a head take all hits. |
 | – | Other `Events`, such as time taken away or a change of the bot | – | Left out | No setting for time that is taken away. Changing through a list of bots is not built. One case is close: points that fade while a bot lives become points for the health that it has left. |
+| `TargetSizeBaseMultiplier`, `TimeDilationBaseMultiplier` | The size, the times and the speeds of each bot | Same | – | All targets are larger or smaller, faster or slower, as in "MASSIVE" or "80% Speed" versions. (78) |
 | `IsTargetSizeActive`, `IsTimeDilationActive` | – | Left out | – | No setting for difficulty that adapts to the player. The score then also misses the factor for the mean size or speed. (8) |
 
 ## Player movement

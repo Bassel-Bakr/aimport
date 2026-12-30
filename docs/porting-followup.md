@@ -5234,8 +5234,7 @@ statistics of a run have the mean factor. In 34 runs of "Avasive DomiSphere Slow
 
 **The score [read in the code]** (0x141297d80 of 3.9.16; docs/kovaaks-decompiled.md). At the end, it is
 divided by the factor for the size and multiplied by the one for the speed, if these are on. Aimbeast has nothing for a factor that
-only the run decides, so the report says that it is lost. All 8 installed scenarios start with a factor of 1, so there is no fixed one to
-convert.
+only the run decides, so the report says that it is lost. All 8 installed scenarios with one of these start with a factor of 1. A fixed one, without any of these switches, is in C-124.
 
 **Aimbeast [read in the code, not tried in the game]** (`AI_Spawner_Manager`). Nothing changes the size of a living target. But a
 target gets its profile when it appears, and with `Cycle Bot Profiles Only with Events?` only events choose the next one from the
@@ -8095,3 +8094,20 @@ Where a game has nothing that does the same, there can be several ways out, and 
 | `recordings` | Bots of Aimbeast repeat recorded movement (C-089) | They move at random with similar times | They repeat the recording, with a second file |
 
 **Limits.** `leap` changes no file, because no scenario of Aimbeast can bind a key: it only changes what the report says and which button leaps in the app. A choice that needs other keys than the source says so in the report (C-122).
+
+## C-124: The size and the speed of all bots together
+
+**KovaaKs [read]** (0x14136b0b0, 0x14136a060, C-107). `TargetSizeBaseMultiplier` is the scale of every bot, and `TimeDilationBaseMultiplier` says how fast its time goes, with its movement, its patterns, its abilities, its weapons and its way back. Both count from the begin of each run,
+also without `IsTargetSizeActive` and `IsTimeDilationActive`, which only let them change later. With `IsHeightLocked`, or without that setting if all bodies are cylinders, the height stays. 78 of 1,867 installed scenarios have one of them that is not 1. Their names often say so: "TSK - 360 Turn MASSIVE", "VT Ground Advanced S5 80% Speed",
+"Air Voltaic Easy Invincible 4 25% Slower".
+
+**Aimbeast [read].** Nothing like that. `TimeScale` also counts for the player.
+
+**Conversion [chosen, since 2026-12-30]** (`core/trainers/kovaaks/src/file/paces.rs`). Before the scenario is read, all settings in the sections that only belong to bots get the factors, and both settings become 1. With the speed `p`, times become `1 / p` of theirs, speeds and frictions `p`, and accelerations and gravity `p²`.
+Widths and heights get the size. The game puts the middle of a body its written height above its place (C-018), so a higher one gets a `SpawnOffset` that is lower by the difference. `constants/kovaaks/paces.json` lists the settings, and a test compares that with the units of the props. So everything after that, all searches and the report too, knows the real sizes and speeds, and the report has a note
+about it. Until then, both settings were lost, and the report said that they had no effect.
+
+**Played [simulated].** Both files were played by the rules of KovaaKs for 85 scenarios. The bots appear at the same height, to the centimetre, and are as large and as fast. What is left comes from the draws, which come at other times.
+
+**Limits.** A section that the player uses too stays as it is: a weapon in 3 scenarios. If the player is a character of a bot, as in "inovaTrack", nothing changes, and the report says so. The same is true for `WorldDilation`, which no installed scenario has, and for a size or speed that changes during the run (C-086).
+Times that are fixed in the game stay, such as the 0.1 s between two looks at a waypoint.

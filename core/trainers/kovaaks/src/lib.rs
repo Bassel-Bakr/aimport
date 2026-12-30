@@ -124,6 +124,11 @@ impl Trainer for Kovaaks {
         lengths::enlarged(file, factor)
     }
 
+    /// Gives the bots the size and the speed of `TargetSizeBaseMultiplier` and `TimeDilationBaseMultiplier` by their own settings.
+    fn settled(&self, file: &[u8]) -> Option<(Vec<u8>, [f64; 2])> {
+        play::adapting::settled(file)
+    }
+
     /// Parses the file and lists its oddities.
     fn check(&self, file: &[u8], extension: &str) -> Result<Vec<Problem>, Problem> {
         if extension.eq_ignore_ascii_case(recordings::EXTENSION) {
