@@ -436,6 +436,11 @@ fn health_is_converted() {
         ("Invincible?", flag(false)),
     ];
     files.assert_records("Box - A.bot", &expected);
+    let files = convert_with(
+        "Body",
+        "MaxHealth=300\nHealthRegenPerSec=-60\nInvincibleBots=true",
+    );
+    files.assert_records("Box - A.bot", &[("LifeTime?", flag(false))]);
     let files = convert_with("Body", "HealthRegenPerSec=10\nInvincibleBots=true");
     let expected = [
         ("LifeTime?", flag(false)),

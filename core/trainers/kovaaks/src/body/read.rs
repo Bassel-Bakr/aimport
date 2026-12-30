@@ -9,19 +9,20 @@ use support::settings::Settings;
 /// Reason for a character that hits or kills others to get health back.
 pub(crate) const HEALING: &str = "its hits and kills give it no health back";
 
-/// Reads a character that moves like this.
+/// Reads a character that moves like this. If nothing can hurt it, it also loses no health by itself, because the game deals that as damage (0x1410703a0, 0x14106bbf0).
 pub(crate) fn character(
     name: &str,
     profile: &Settings,
     invincible: bool,
     movement: Movement,
 ) -> Character {
+    let gain = profile.signed("HealthRegenPerSec");
     Character {
         name: name.to_owned(),
         hitbox: hitbox(profile),
         eye_height: parse_vector(profile.text("CameraOffset")).z + Rise::read(profile).camera(),
         health: profile.number("MaxHealth").unwrap_or_default(),
-        regeneration: profile.signed("HealthRegenPerSec"),
+        regeneration: if invincible { gain.max(0.0) } else { gain },
         hit_pause: hit_pause(profile),
         invincible,
         knockback: profile.number("DamageKnockbackFactor").unwrap_or_default(),
