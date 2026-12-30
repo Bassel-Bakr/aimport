@@ -163,3 +163,23 @@ fn mistakes_are_found_at_the_start() {
     assert!(twice.is_err_and(|error| error.contains("there twice")));
     mistake(json!({ "work": [{ "if": "1", "than": [] }] }));
 }
+
+/// A delay that waits does not begin again, like a `Delay` of the engine, and only one that begins anew does, like a `RetriggerableDelay`.
+#[test]
+fn delays_begin_again_only_if_they_shall() {
+    let rules = json!({
+        "once": [{ "delay": "two", "then": "end" }],
+        "anew": [{ "delay_anew": "two", "then": "end" }],
+        "end": ["tell done"],
+    });
+    let program = read(json!([]), json!({}), rules).expect("it is right");
+    let end = [program.rule("end").expect("there is such a rule")];
+    let frames = |name: &str| {
+        let mut memory = program.memory();
+        run(&program, name, &mut memory, 0.0, &mut Vec::new());
+        assert_eq!(memory.count_down(&end, 0.5), [false]);
+        run(&program, name, &mut memory, 0.5, &mut Vec::new());
+        (1..).find(|_| memory.count_down(&end, 0.5) == [true])
+    };
+    assert_eq!(["once", "anew"].map(frames), [Some(3), Some(4)]);
+}

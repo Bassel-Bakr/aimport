@@ -284,6 +284,14 @@ Bots can change their size, and hits count for the size that you see:
 - **Crouching.** The body gets lower and keeps its width. On the ground its feet stay where they are, and in the air it
   shrinks around its middle (C-022). It does so at once, because the time that it takes in KovaaKs is not known.
 
+**The letters of `Fly System` (Aimbeast) [read].** The game compares this name in two ways. Small letters do not matter for `FLY UP/DOWN` (73905), for how a bot looks for a floor and a ceiling (48356, 52103, 53296, and
+`Get Wall Detection Vectors New` 2248), at the begin of a life (102184) and for the jetpack (104404, 104634, 104793). They do where a flight chooses its next direction (`UpdateNextMovementUD` 101098, `ForceNextFlyMovement` 74334), and in
+`Add Movement Dodge Cooldowns` (523) and `Update Movement Speed` (27). All files that docs/aimbeast-sgo-format.md counts have it in capitals:
+
+- **`v1`** flies the ways of its events, but a floor or a ceiling does not turn it around.
+- **`v2 (lmp)`** never flies. Only its first own direction begins the time line that moves it (50398 and 52072), and it never takes one. An event `FLY UP/DOWN` still gives it a direction: `ON DIRECTION CHANGED (U/D)` hears of that from the second
+  time in a life on (24117 to 24214), and it delays the other axes. With `ForceFullMovement?`, only the first one counts until a floor or a ceiling is close (102834, 24061), because its way never ends. `FlyNormalizeMovementSpeed` does nothing. A conversion says that the event moves nothing.
+
 **Flights by own times (Aimbeast).** A bot with `Fly System` = `V2 (LMP)` flies up and down by its own times. The rules for that are in
 `constants/aimbeast/flight.json` (docs/logic.md), step by step as in the game **[run in the interpreter]**. `flights.tsv` has 21 flights of the
 game's own code with the random numbers of ours, and a test compares them. In short:
@@ -388,6 +396,9 @@ direction in all, and a test compares them. In short:
     life ends a blink (103875). After each of these it chooses the place to which it would walk again and again (13721, 65598), and an event for a new direction ahead or back still comes by that. A swap of profiles that goes on after the death takes the next profile each time and begins its directions, stops, crouches and jumps (97047). The dead bot does not hear any more that it has jumped, landed, blinked, leapt, touched something or turned to a side
     (`Unbind All Events Bindings`). Such a direction takes another one at its end, also while the bot is dead, and leads a bot without a movement of its own in its next life (2655, 2999). Only how it chooses then is what
     its new file says (7962 to 8021).
+  - **The delays of a walk go on into the next life** **[read]**. These are the 0.05 s before and after it turns away from a wall (6681 to 6957 and 68103 to 69881), and those after a `SWITCH DIRECTION` (47127, 47348, 47493 and 48189).
+    A new life only opens what they lock (`Reset Bot Variables` 1092 and 1176) and takes no delay away. So its first turn of the same kind locks that again, but its own `Delay` does nothing while the old one waits (0x142a14cf0), and the end of the old one opens it.
+    The old one goes on losing frame after frame, so it ends as if there was no new life (`Legs::keep`, `Memory::pass`). Nothing but the 0.05 s is different then: a new life with an event by `ON DESTROY` can turn again a few frames earlier.
 - **Equal ends.** All timers of the world are in one heap, and what is set in a frame before its timers run comes into that in the order in which it was set (0x143071620, 0x143078ec0). So with
   the same end, the place in the heap decides. A timer that is set while the timers run comes into the heap after them, and one that comes again and again goes back into it at once (0x1430793ad, 0x1430794a9 to 0x1430796c3).
   `core/simulation/src/stage/alarms.rs` has that heap for a whole run: the recording that leads the player, the counting of moves, containers, events, the spawner, the look at the clock, spawn points, the weapon of the player, and of each

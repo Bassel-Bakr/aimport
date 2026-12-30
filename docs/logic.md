@@ -42,7 +42,8 @@ New logic starts there. Logic that is still in the code moves there when it is c
 | `"go turn"` | runs another rule, then goes on |
 | `{ "if": "…", "then": [ … ], "else": [ … ] }` | runs one of two lists. `else` can be missing |
 | `{ "wait": "0.05", "then": "turn" }` | runs a rule later. Each rule can wait once, so a new time replaces the old one |
-| `{ "delay": "0.05", "then": "turn" }` | the same for the `Delay` of a Blueprint: each frame takes its length from the time that is left, in numbers with 24 bits, and the rule runs once nothing is left. That can be a frame later than the time says |
+| `{ "delay": "0.05", "then": "turn" }` | the same for the `Delay` of a Blueprint: each frame takes its length from the time that is left, in numbers with 24 bits, and the rule runs once nothing is left. That can be a frame later than the time says. If the rule waits for a delay already, nothing changes, as in the engine (0x142a14cf0 in Aimbeast) |
+| `{ "delay_anew": "0.05", "then": "turn" }` | the same for the `RetriggerableDelay` of a Blueprint, which begins anew if the rule waits already |
 | `{ "timer": "…", "then": "turn" }` | the same as the timers of the Unreal Engine: if the time is 0 or less, the rule does not wait at all, and an old time ends too |
 | `{ "every": "0.1", "then": "turn" }` | runs a rule after each such time again, and keeps to that beat. If a frame is longer, the rule runs several times. A time of 0 or less ends that |
 | `"stop turn"` | a rule does not wait any more |

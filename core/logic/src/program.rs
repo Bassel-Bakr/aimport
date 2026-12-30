@@ -54,8 +54,10 @@ pub(crate) enum Step {
     },
     /// Runs a rule after a time.
     Wait(Rule, Expression),
-    /// Runs a rule once enough frames have gone by.
+    /// Runs a rule once enough frames have gone by, unless it waits for that already.
     Delay(Rule, Expression),
+    /// Runs a rule once enough frames have gone by, which it waits for anew.
+    DelayAnew(Rule, Expression),
     /// Runs a rule after a time, or never if there is none.
     Timer(Rule, Expression),
     /// Runs a rule after each time again, or never if there is none.
@@ -170,17 +172,11 @@ impl Memory {
         self.places[place] = value;
     }
 
-    /// Lets a time pass at once, so that every waiting rule runs that much sooner.
-    pub fn pass(&mut self, time: f64) {
+    /// Lets a time pass at once, so that every waiting rule runs that much sooner. Delays only lose that part of it which no frame has taken off them, so
+    /// that they keep the rounding of all frames before.
+    pub fn pass(&mut self, time: f64, uncounted: f64) {
         self.waits.iter_mut().for_each(|wait| *wait -= time);
-        for (left, wait) in self
-            .left
-            .iter_mut()
-            .zip(&self.waits)
-            .filter(|it| it.0.waits())
-        {
-            left.begin_anew(*wait);
-        }
+        self.left.iter_mut().for_each(|left| left.lose(uncounted));
     }
 
     /// Lets a frame pass for the delays of some rules, and tells which of them are over. These wait no more, but do not run yet.
@@ -206,8 +202,16 @@ impl Memory {
         }
     }
 
-    /// Lets a rule run after a delay. The moment of its end is only used while nobody counts the frames.
+    /// Lets a rule run after a delay, unless it waits for one already (0x142a14cf0 in Aimbeast).
     pub(crate) fn delay(&mut self, rule: Rule, now: f64, time: f64) {
+        if !self.left[rule.0].waits() {
+            self.delay_anew(rule, now, time);
+        }
+    }
+
+    /// Lets a rule run after a delay, which takes the place of one for which it waits already. The moment of its end is only used while nobody counts the
+    /// frames.
+    pub(crate) fn delay_anew(&mut self, rule: Rule, now: f64, time: f64) {
         self.plan(rule, now + time, 0.0);
         self.left[rule.0].begin_anew(time);
     }
@@ -218,6 +222,15 @@ impl Memory {
         self.waits[rule] = other.waits[rule];
         self.left[rule] = other.left[rule];
         self.repeats[rule] = other.repeats[rule];
+    }
+
+    /// Goes on with those delays of some rules that wait in another memory of the same rules.
+    pub fn take_delays<const COUNT: usize>(&mut self, other: &Self, rules: &[Rule; COUNT]) {
+        for Rule(rule) in *rules {
+            if other.left[rule].waits() {
+                (self.waits[rule], self.left[rule]) = (other.waits[rule], other.left[rule]);
+            }
+        }
     }
 
     /// Takes one value and one waiting rule over from another memory of the same rules, which does not wait for that any more.

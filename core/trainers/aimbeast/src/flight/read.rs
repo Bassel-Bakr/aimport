@@ -1,6 +1,7 @@
 //! Reads how a bot flies: by its own times for up and down, or because events move it.
 
 use crate::AIMBEAST;
+use crate::common::events::acts::{has_times, only_turns};
 use crate::common::events::read::Event;
 use crate::file::files::{Files, Profile};
 use crate::flight::lost;
@@ -52,8 +53,7 @@ pub(crate) fn read(
     files: &mut Files,
     caveats: &mut Vec<&'static str>,
 ) -> Option<Vertical> {
-    let has_times = bot.text("Fly System").eq_ignore_ascii_case("V2 (LMP)");
-    let mut found = has_times.then(|| flown(bot, caveats));
+    let mut found = has_times(bot).then(|| flown(bot, caveats));
     for event in events {
         let vertical = moved(event, bot, movement);
         if found.is_none() && vertical.is_some() {
@@ -138,7 +138,7 @@ fn flown(bot: &Profile, caveats: &mut Vec<&'static str>) -> Vertical {
 fn moved(event: &Event, bot: &Profile, movement: &Movement) -> Option<Vertical> {
     let moves = event.trigger == "TIMER" && event.chance > 0.0 && event.reach() != [0.0; 2];
     match event.effect.as_str() {
-        "FLY UP/DOWN" if moves => way(event, bot, movement),
+        "FLY UP/DOWN" if moves && !only_turns(bot) => way(event, bot, movement),
         "JUMP (IN AIR)" if moves && movement.gravity == 0.0 => Some(push(event)),
         _ => None,
     }

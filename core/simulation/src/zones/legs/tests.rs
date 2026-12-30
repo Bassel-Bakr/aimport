@@ -82,3 +82,66 @@ fn chains_of_still_bots_end_by_the_old_time() {
     legs.die(0.9, &mut Dice(1));
     assert_eq!(ends(&legs, 0.9), [true, true]);
 }
+
+/// Returns a bot between walls that are close on all sides, which it leaves in the direction to the other one.
+fn walled() -> Legs {
+    let walls = WAYS.map(|way| {
+        [("range", 100.0), ("sight", 100.0), ("way", 10.0)]
+            .map(|(end, value)| (format!("{way}.{end}"), value))
+    });
+    let walls = walls
+        .iter()
+        .flatten()
+        .map(|(name, value)| (name.as_str(), *value));
+    let turns = ["alternates", "sides.is_forced", "ends.is_forced"].map(|name| (name, 1.0));
+    let others: Vec<_> = walls.chain(turns).chain([("threshold", 0.5)]).collect();
+    joining([1.0, 1.0], &others)
+}
+
+/// Lets a bot begin all of its delays at a moment, if it does not wait for them already: events turn it away from both sides, from ahead and from back, and then it notices
+/// the walls there.
+fn begin_delays(legs: &mut Legs, now: f64) {
+    let dice = &mut Dice(1);
+    for axis in [Axis::Aside, Axis::Along, Axis::Aside, Axis::Along] {
+        legs.switch(axis, now, dice);
+    }
+    for number in [0, 2, 4, 6] {
+        legs.go_on(number, now, dice);
+    }
+    for rule in legs.steps(Part::Look) {
+        legs.run(*rule, now, dice);
+    }
+    assert_eq!(legs.delayed(), [true; DELAYS.len()]);
+}
+
+/// Returns after how many frames all delays of a bot are over, which has to be the same one.
+fn frames(legs: &mut Legs) -> usize {
+    let mut over = (1..).map(|frame| (frame, legs.count_down(SIMULATION.play.beat)));
+    let found = over.find(|(_, over)| over.contains(&true));
+    let (frame, over) = found.expect("they end");
+    assert_eq!(over, [true; DELAYS.len()]);
+    frame
+}
+
+/// Delays that a dead bot has begun go on into its next life, whose own ones of the same kind do not begin before these are over. They end after as many frames as in one life,
+/// however old the last one was.
+#[test]
+fn delays_go_on_into_the_next_life() {
+    let beat = SIMULATION.play.beat;
+    let mut alone = walled();
+    begin_delays(&mut alone, 0.0);
+    let whole = frames(&mut alone);
+    for (age, dead) in (0..200).flat_map(|age| (1..whole).map(move |dead| (age, dead))) {
+        let born = f64::from(age) * beat;
+        let mut last = walled();
+        begin_delays(&mut last, born);
+        for _ in 0..dead {
+            assert_eq!(last.count_down(beat), [false; DELAYS.len()]);
+        }
+        last.pass([born + dead as f64 * beat, 0.0]);
+        let mut next = walled();
+        next.keep(&last);
+        begin_delays(&mut next, 0.0);
+        assert_eq!(frames(&mut next), whole - dead, "{age} and {dead}");
+    }
+}

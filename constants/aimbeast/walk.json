@@ -118,7 +118,9 @@
       "stop turn_from_back", "stop free_back", "stop turn_from_ahead", "stop free_ahead",
       "stop free_switch_left", "stop free_switch_right", "stop free_switch_ahead", "stop free_switch_back"
     ],
-    "rest": ["wake sides_time_is_over ends_time_is_over sides_pause_is_over ends_pause_is_over"],
+    "rest": [
+      "wake sides_time_is_over ends_time_is_over sides_pause_is_over ends_pause_is_over turn_from_left free_left turn_from_right free_right turn_from_back free_back turn_from_ahead free_ahead free_switch_left free_switch_right free_switch_ahead free_switch_back"
+    ],
     "find_shares": [
       "left.share = either(left.weight + right.weight != 0, left.weight / (left.weight + right.weight), 0)",
       "right.share = either(left.weight + right.weight != 0, right.weight / (left.weight + right.weight), 0)",

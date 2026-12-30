@@ -121,13 +121,13 @@ impl Carried {
             squat.rest();
         }
         if let Some(legs) = &mut self.legs {
-            legs.pass(over);
+            legs.pass([over, time]);
         }
         if let Some(wings) = &mut self.wings {
-            wings.pass(over);
+            wings.pass([over, time]);
         }
         if let Some(tries) = &mut self.tries {
-            tries.appear(over, dice);
+            tries.appear([over, time], dice);
         }
         self.hops = self.hops.map(|(hops, hopper)| (hops, hopper.since(over)));
         self.resumes = self.resumes.map(|it| it - over);

@@ -99,6 +99,7 @@ fn add_steps(steps: &[Step], all: &mut Vec<f64>) {
             Step::Set(_, value)
             | Step::Wait(_, value)
             | Step::Delay(_, value)
+            | Step::DelayAnew(_, value)
             | Step::Timer(_, value)
             | Step::Every(_, value) => add_numbers(value, all),
             Step::If {

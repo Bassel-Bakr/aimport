@@ -64,6 +64,10 @@ impl Program {
                 let time = self.number(time);
                 format!("let time = {time};\nmemory.delay(Rule({rule}), all[0], time);\n")
             }
+            Step::DelayAnew(Rule(rule), time) => {
+                let time = self.number(time);
+                format!("let time = {time};\nmemory.delay_anew(Rule({rule}), all[0], time);\n")
+            }
             Step::Timer(Rule(rule), time) => self.begin(*rule, time, false),
             Step::Every(Rule(rule), time) => self.begin(*rule, time, true),
             Step::Stop(Rule(rule)) => {

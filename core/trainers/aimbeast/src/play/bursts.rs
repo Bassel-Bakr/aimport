@@ -46,7 +46,8 @@ pub(crate) fn bursts(bot: &Profile, hitbox: &Hitbox) -> Option<Bursts> {
     Some(BURSTS.bursts(&settings, bot.number("JumpVelocity")))
 }
 
-/// Tells whether a bot looks for a floor and a ceiling. The game only does that for bots that can fly by their own times.
+/// Tells whether a bot looks for a floor and a ceiling. The game only does that for bots with one of two flights, whose names it also knows in small letters there (AB_M_BOT
+/// 52103 and 53296).
 fn looks_up_and_down(bot: &Profile) -> bool {
     let system = bot.text("Fly System");
     let flies = ["V1", "V2 (LMP)"]

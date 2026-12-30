@@ -1,6 +1,7 @@
 //! Reads how a bot flies up and down by its own times, for a scenario that is played (docs/app.md).
 
 use crate::AIMBEAST;
+use crate::common::events::acts::only_turns;
 use crate::common::looks::HEIGHTS;
 use crate::file::files::Profile;
 use constants::Numbers;
@@ -35,14 +36,18 @@ pub(crate) fn is_blind(bot: &Profile) -> bool {
 
 /// Returns the wings of a bot.
 pub(crate) fn wings(bot: &Profile, hitbox: &Hitbox) -> Wings {
-    let flag = |key: &str| f64::from(u8::from(bot.flag(key)));
+    let is = |value: bool| f64::from(u8::from(value));
+    let flag = |key: &str| is(bot.flag(key));
+    let only_turns = only_turns(bot);
+    let normalizes = bot.flag("FlyNormalizeMovementSpeed") && !only_turns;
     let mut settings = vec![
-        ("is_blind", f64::from(u8::from(is_blind(bot)))),
+        ("is_blind", is(is_blind(bot))),
+        ("only_turns", is(only_turns)),
         ("ignores_surfaces", flag("FlyIgnoreWallDetection")),
         ("alternates", flag("FlyAvoidRepeatingDodgeDirections")),
         ("is_forced", flag("FlyForcedUD?")),
         ("is_scaled", flag("FlySpeedScaledAccelerationDeceleration")),
-        ("normalizes", flag("FlyNormalizeMovementSpeed")),
+        ("normalizes", is(normalizes)),
         ("flies_fully", flag("ForceFullMovement?")),
         ("shortest", bot.number("MinimumDistanceThreshold")),
         ("pauses", flag("FlyPauseSwap")),

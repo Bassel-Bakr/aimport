@@ -287,7 +287,7 @@ impl Bursts {
         let runs = self.ends().iter().any(|end| end.is_finite()) || self.delayed().contains(&true);
         runs.then(|| {
             let mut left = self.clone();
-            left.memory.pass(age);
+            left.memory.pass(age, 0.0);
             left
         })
     }

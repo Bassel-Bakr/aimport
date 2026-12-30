@@ -365,7 +365,8 @@ pub struct Legs {
 
 impl Legs {
     /// Takes over what the bot knows from its last life. A pause between two directions goes on, and until it is over the bot takes no
-    /// other direction (`Swap Pause LR Timer Finished` in `AB_M_BOT`, 54738).
+    /// other direction (`Swap Pause LR Timer Finished` in `AB_M_BOT`, 54738). The delays that have begun since its death go on too: `Reset Bot Variables` only
+    /// opens what they lock (1092 and 1176), so the same one does not begin again before (0x142a14cf0).
     pub fn keep(&mut self, last: &Self) {
         for place in &self.walking.kept {
             self.memory.set(*place, last.memory.get(*place));
@@ -375,6 +376,7 @@ impl Legs {
                 self.memory.take(&last.memory, *place, *rule);
             }
         }
+        self.memory.take_delays(&last.memory, &self.walking.delays);
     }
 
     /// Returns what is left of its walk if the bot comes back as one without a movement of its own. The timers that have begun since its death each decide once more by the old
@@ -436,9 +438,9 @@ impl Legs {
         self.memory.next()
     }
 
-    /// Lets the times begin anew after a time.
-    pub fn pass(&mut self, time: f64) {
-        self.memory.pass(time);
+    /// Lets the times begin anew after a time, of which no frame has counted a part.
+    pub fn pass(&mut self, [time, uncounted]: [f64; 2]) {
+        self.memory.pass(time, uncounted);
         for place in self.walking.way_ends {
             self.memory.set(place, self.memory.get(place) - time);
         }

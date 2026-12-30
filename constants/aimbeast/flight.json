@@ -3,7 +3,7 @@
   "inputs": [
     "cools", "cooldown.min", "cooldown.max", "joins", "cooldown.asked",
     "step", "height", "floor.height", "ceiling.height", "lift", "asked",
-    "is_blind", "ignores_surfaces", "alternates", "is_forced", "is_scaled", "normalizes", "flies_fully", "shortest",
+    "is_blind", "only_turns", "ignores_surfaces", "alternates", "is_forced", "is_scaled", "normalizes", "flies_fully", "shortest",
     "pauses", "pause.min", "pause.max",
     "up.weight", "up.time.min", "up.time.max", "up.speed.min", "up.speed.max", "up.speed.varies", "up.speed.by_turn", "up.speed.by_timer",
     "up.acceleration", "up.deceleration", "up.mark",
@@ -121,12 +121,14 @@
     "first_choice": ["go choose"],
     "time_is_over": ["time.runs = false", "go choose"],
     "choose": [
-      { "if": "alternates and direction > 0", "then": [
-        { "if": "is_forced or weighted(down.share)", "then": ["go want_down"], "else": ["go want_none"] }
-      ], "else": [
-        { "if": "alternates and direction < 0", "then": [
-          { "if": "is_forced or weighted(up.share)", "then": ["go want_up"], "else": ["go want_none"] }
-        ], "else": ["go first_try"] }
+      { "if": "not only_turns", "then": [
+        { "if": "alternates and direction > 0", "then": [
+          { "if": "is_forced or weighted(down.share)", "then": ["go want_down"], "else": ["go want_none"] }
+        ], "else": [
+          { "if": "alternates and direction < 0", "then": [
+            { "if": "is_forced or weighted(up.share)", "then": ["go want_up"], "else": ["go want_none"] }
+          ], "else": ["go first_try"] }
+        ] }
       ] }
     ],
     "first_try": [

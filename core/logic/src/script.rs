@@ -42,8 +42,10 @@ enum Line {
     If(If),
     /// A rule for later.
     Wait(Wait),
-    /// A rule for later, after a time that each frame takes something from.
+    /// A rule for later, after a time that each frame takes something from, unless it waits already.
     Delay(Delay),
+    /// The same, but it waits anew.
+    DelayAnew(DelayAnew),
     /// A rule for later, if there is a time until then.
     Timer(Timer),
     /// A rule that comes again and again.
@@ -80,6 +82,16 @@ struct Wait {
 struct Delay {
     /// How many seconds are left at first.
     delay: String,
+    /// The name of the rule.
+    then: String,
+}
+
+/// A rule that does the same, but waits anew if it does so already.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DelayAnew {
+    /// How many seconds are left at first.
+    delay_anew: String,
     /// The name of the rule.
     then: String,
 }
@@ -204,6 +216,9 @@ impl Names<'_> {
             },
             Line::Wait(Wait { wait, then }) => Step::Wait(self.rule(then)?, self.value(wait)?),
             Line::Delay(Delay { delay, then }) => Step::Delay(self.rule(then)?, self.value(delay)?),
+            Line::DelayAnew(DelayAnew { delay_anew, then }) => {
+                Step::DelayAnew(self.rule(then)?, self.value(delay_anew)?)
+            }
             Line::Timer(Timer { timer, then }) => Step::Timer(self.rule(then)?, self.value(timer)?),
             Line::Every(Every { every, then }) => Step::Every(self.rule(then)?, self.value(every)?),
         })

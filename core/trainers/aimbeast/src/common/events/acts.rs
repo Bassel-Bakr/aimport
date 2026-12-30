@@ -4,9 +4,18 @@ use crate::common::events::read::{Event, all, events};
 use crate::file::files::Profile;
 use simulation::zones::acts::{Act, Ask, Axis, Cue, Deed};
 
-/// Tells whether a bot flies up and down by its own times.
+/// The name of the flight in which a bot flies up and down by its own times.
+const TIMED: &str = "V2 (LMP)";
+
+/// Tells whether a bot flies up and down by its own times. The game only knows the name in these letters there (AB_M_BOT `UpdateNextMovementUD` 101098).
 pub(crate) fn has_times(bot: &Profile) -> bool {
-    bot.text("Fly System").eq_ignore_ascii_case("V2 (LMP)")
+    bot.text("Fly System") == TIMED
+}
+
+/// Tells whether a bot has that flight without its times, because its name has other small or capital letters. Events still give it a direction, and it looks for a floor and a
+/// ceiling, but nothing ever moves it (AB_M_BOT 48403, 73952 and 102184, and 52072 for what begins its way).
+pub(crate) fn only_turns(bot: &Profile) -> bool {
+    !has_times(bot) && bot.text("Fly System").eq_ignore_ascii_case(TIMED)
 }
 
 /// The names of what starts an event that the game also knows in small letters (AB_M_BOT 88330 to 88617).

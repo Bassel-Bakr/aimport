@@ -15,7 +15,7 @@ use crate::AIMBEAST;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use crate::common::events::acts::{self, has_times};
+use crate::common::events::acts::{self, has_times, only_turns};
 use crate::common::lifts::Rhythm;
 use crate::common::listed::Thing;
 use crate::common::looks::HEIGHTS;
@@ -210,7 +210,7 @@ pub(crate) fn owns_of<'a>(
 /// Reads what only the file of a bot tells.
 fn own(bot: &Bot, file: &Profile, rule: Option<Rule>, files: &mut Files) -> Own {
     let acts = acts(file);
-    let has_wings = has_times(file);
+    let has_wings = has_times(file) || only_turns(file);
     let wings = has_wings.then(|| Arc::new(wings::wings(file, &bot.character.hitbox)));
     let mut bound = acts.iter().filter(|act| act.cue != Cue::Never);
     let glides = bound.any(|act| matches!(act.deed, Deed::Glide(_)));
@@ -344,13 +344,20 @@ fn curve(name: &str, power: f64) -> Option<Curve> {
     })
 }
 
+/// Tells whether a floor and a ceiling turn around the ways that events give to the target of a bot. They do not if the name of its flight is "V1" in a small letter, which still
+/// lets it fly (`ForceNextFlyMovement` 74334 and `FlyUp/Down` 73905 in `AB_M_BOT`).
+fn turns_around(bot: &Profile) -> bool {
+    let system = bot.text("Fly System");
+    system == "V1" || !system.eq_ignore_ascii_case("V1")
+}
+
 /// Reads how the target of a bot flies the ways that its events give it.
 fn glider(bot: &Profile) -> Glider {
     let speed = bot.number("FlyMovementSpeed");
     let curves = &AIMBEAST.play.curves;
     let name = bot.text("FlyInterpType").to_ascii_uppercase();
     let ends = curves.get(name.as_str());
-    let is_blind = wings::is_blind(bot);
+    let is_blind = wings::is_blind(bot) || !turns_around(bot);
     Glider {
         speed: (!bot.flag("FlyIndipendedSpeed?")).then_some(speed),
         shortest: bot.number("MinimumDistanceThreshold"),
@@ -441,3 +448,6 @@ fn jet(bot: &Profile) -> Option<Jet> {
             .then(|| bot.number("JetpackAirControl")),
     })
 }
+
+#[cfg(test)]
+mod tests;

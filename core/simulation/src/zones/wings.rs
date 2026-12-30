@@ -240,9 +240,9 @@ impl Wings {
         self.memory.next()
     }
 
-    /// Lets the times begin anew after a time.
-    pub fn pass(&mut self, time: f64) {
-        self.memory.pass(time);
+    /// Lets the times begin anew after a time, of which no frame has counted a part.
+    pub fn pass(&mut self, [time, uncounted]: [f64; 2]) {
+        self.memory.pass(time, uncounted);
         let end = self.memory.get(self.flying.end);
         self.memory.set(self.flying.end, end - time);
     }

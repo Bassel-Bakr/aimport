@@ -85,3 +85,25 @@ fn speeds(flight: Flight, braking: f64) -> Vec<f64> {
     }
     found
 }
+
+/// The game compares the name of a flight with and without its letters: a bot with "v2 (lmp)" has no times, and an event moves it nowhere, but one lets a bot with "v1" fly.
+#[test]
+fn flights_have_the_letters_of_the_game() {
+    let flies = |system: &'static str| {
+        let records = vec![
+            ("Fly System", text(system)),
+            ("FlyMovementSpeed", number(200.0)),
+            ("EnableEvents?", Value::Bool(true)),
+            ("EventsCount", number(1.0)),
+            ("EventTrigger_1", text("TIMER")),
+            ("EventTriggered_1", text("FLY UP/DOWN")),
+            ("EventChance_1", number(1.0)),
+            ("EventInterval_1", number(1.0)),
+            ("EventPowerMin_1", number(300.0)),
+        ];
+        let bot = read_bot(records, Vec::new()).value;
+        bot.character.movement.flight.is_some()
+    };
+    let systems = ["V1", "v1", "V2 (LMP)", "v2 (lmp)"];
+    assert_eq!(systems.map(flies), [true, true, true, false]);
+}

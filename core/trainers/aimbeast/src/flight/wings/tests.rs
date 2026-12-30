@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::file::format::Value;
-use crate::file::parts::number;
+use crate::file::parts::{number, text};
 use crate::file::presets::BOT_RECORDS;
 use crate::file::schema::BOT;
 use crate::recorded::{NAME, Records, both, file, with_files};
@@ -321,4 +321,42 @@ fn blind_bots_fly_through_floors() {
         assert_eq!(found < -800.0, falls, "{is_blind} {range}: {found}");
         assert!(falls || found >= -273.0, "{is_blind} {range}: {found}");
     }
+}
+
+/// A bot whose flight is written in small letters never takes a direction by itself, and events only let it turn, of which nobody hears the first time in a life (AB_M_BOT 24165).
+/// With the name of the game, it flies.
+#[test]
+fn flights_in_small_letters_move_nothing() {
+    let flown = |system: &'static str| {
+        let records = vec![
+            ("Fly System", text(system)),
+            ("EnableBotMovement?", Value::Bool(true)),
+            ("ForceFullMovement?", Value::Bool(false)),
+            ("FlyUpWeight", number(1.0)),
+            ("FlyDownWeight", number(0.0)),
+            ("FlyUpMinTime", number(100.0)),
+            ("FlyUpMaxTime", number(100.0)),
+            ("FlyUpSpeed", number(300.0)),
+            ("FlyUpAcceleration", number(1000.0)),
+        ];
+        let mut wings = with_files(&[file(&BOT, records)], |files| {
+            wings(&files.load(&BOT, &BOT_RECORDS, NAME), &BALL)
+        });
+        let (room, dice) = (room([-10_000.0, 10_000.0]), &mut Dice(1));
+        let (mut height, mut turns) = (0.0, Vec::new());
+        wings.begin(0.0, dice);
+        for frame in 1..=960 {
+            let now = f64::from(frame) * SIMULATION.play.beat;
+            if frame % 480 == 0 {
+                turns.push(wings.send(-200.0, now, dice));
+                wings.settle(now, dice);
+            }
+            height = wings.step(&room, Point::new(0.0, 0.0, height), now, dice);
+        }
+        (height != 0.0, turns)
+    };
+    assert_eq!(
+        ["V2 (LMP)", "v2 (lmp)"].map(flown),
+        [(true, vec![true; 2]), (false, vec![false, true])]
+    );
 }

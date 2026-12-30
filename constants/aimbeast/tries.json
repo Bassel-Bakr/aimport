@@ -35,14 +35,14 @@
     "appear": ["is_jumping = false", "is_low = false"],
 
     "try_to_stop": [
-      { "if": "weighted(stop.chance)", "then": ["tell stops", { "delay": "random(stop.time.min, stop.time.max)", "then": "move_again" }] }
+      { "if": "weighted(stop.chance)", "then": ["tell stops", { "delay_anew": "random(stop.time.min, stop.time.max)", "then": "move_again" }] }
     ],
     "move_again": ["tell moves"],
 
     "try_to_crouch": [
       { "if": "weighted(crouch.chance)", "then": [
         { "if": "not is_low", "then": ["is_low = true", "tell bends"] },
-        { "delay": "random(crouch.time.min, crouch.time.max)", "then": "stand_up" }
+        { "delay_anew": "random(crouch.time.min, crouch.time.max)", "then": "stand_up" }
       ] }
     ],
     "stand_up": ["is_low = false", "tell bends"],

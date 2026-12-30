@@ -82,6 +82,10 @@ impl Program {
                 let time = time.value(&memory.places, roll);
                 memory.delay(*rule, memory.places[0], time);
             }
+            Step::DelayAnew(rule, time) => {
+                let time = time.value(&memory.places, roll);
+                memory.delay_anew(*rule, memory.places[0], time);
+            }
             Step::Timer(rule, time) => {
                 let time = time.value(&memory.places, roll);
                 memory.begin(*rule, memory.places[0], time, false);

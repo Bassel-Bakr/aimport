@@ -1752,12 +1752,22 @@ something, unless the row says more. The simulation moves the bots and the playe
 | `AB_M_BOT` `Get Wall Detection Vectors New` 8487, `Check Ceiling Clearance` 7866 | from where on its body a bot looks, and how far for old files | `Actor::marks`, `Marks` |
 | `AB_M_BOT` `Check & Limit Terminal Velocity` 8026 | brakes what falls too fast | `Actor::brake_fall` |
 | `AB_M_BOT` `Jump In Air` 7856, `MultiJump` 86453, `TryStopJetpack` 105512 | jumps in the air, also of a dead bot | `Actor::answer_try`, `Carried::leap` |
+| `AB_M_BOT` `Switch Mov Direction (L / R)` 99895, `(F / B)` 100345, 47087 to 47547 and 48149 to 48289 | takes the opposite direction of a recording, or chooses a new one, and does that only once in 0.05 s for each direction | `switch_sides` and `switch_ends` in `constants/aimbeast/walk.json` |
+| `AB_M_BOT` `Reset Switch Directions` 103936, `ResetEnvironmentCheck` 103830 | opens at a new life what the turns away from walls and by events have locked, but leaves their delays | `Legs::keep` |
+| `AB_M_BOT` `Disable Bot` 0 to 1605 | a death: first ends all delays, time lines and timers, and then calls the events for it | `Actor::depart`, `Actor::end_all` |
+| `AB_M_BOT` `Reset Bot Variables` 0 to 1314 | what a new life forgets | `Legs::keep`, `Legs::revived`, `Wings::keep`, `Tries::appear`, `Carried` |
+| `AB_M_BOT` `Add Movement Dodge Cooldowns` 7959 | delays the next direction of the other axes, or takes it at once | `Legs::cool`, `Wings::cool` |
+| `AB_M_BOT` `Update Movement Speed` 8256 | the speed on the level, of which a flight by `V2 (LMP)` can take a part | `Wings::level` |
+| `AB_M_BOT` `FlyUp/Down` 73905, `Force Fly Up/Down V2` 102834, `Force Next Fly Movement V2` 102038, `UpdateNextMovementUD` 101098 | an event sends a target up or down, a surface ends that, and the bot chooses its next direction | `Glide::begin`, `Wings::send`, and `send`, `surface_is_close` and `choose` in `constants/aimbeast/flight.json` |
 | `AB_M_BOT` `ForceNextFlyMovement` 74334, `Fly_TL_Linear__UpdateFunc` 105766 | the ways of a target with `V1` over its lives | `Glide::look`, `Glide::after` |
 | `AB_M_BOT` `UpdateNextMovementLR` 62758, `UpdateNextMovementTimeLR` 2655, `InitLMP` 73548 | what is left of a walk for a bot without a movement of its own | `Legs::left`, `Actor::go_on_still` |
 | `142a180e0`, `14306d5e0` | whether a timer counts as active: also while its function runs | `Legs::end_pause` |
 | `AB_M_BOT` `Jetpack Braking` 8043 | slows down a fall | `Burner::push` |
 | `AB_M_BOT` `Unbind All Events Bindings` 7827 | a bot that goes away stops hearing most of its events | `Heard` in `zones/carried.rs` |
 | `AB_M_BOT` `Get Bot Horizontal & Vertical Velocity` 8056 | numbers for `DebugBot` | only shown |
+| `AB_M_BOT` `Update Debug` 8104 | shows or hides the help for `DebugBot` at the bot, at each spawn and when the player switches it | only shown |
+| `AB_M_BOT` `Update Healthbar Position` 7467 | hangs the health bar on the part of the body that fits the type of the bot. Nothing in the decompiled files calls it | only shown |
+| `AB_M_BOT` `Resolve Sound From Filename` 7839 | the sound of a shot and of a spawn, from the game or from a file of the player | only shown |
 | `AB_M_BOT` `ReloadConfig` 60703 | health bars, outlines, skins and sounds | only shown |
 | `AB_C_Trainer` `UpdateCharacterConfigOnly` 4235 | what the player has set for the camera, the sights, the sounds and the looks, after the menu. Nothing of the movement | a setting of the player |
 | `AB_C_Trainer` `UpdateCharacter` 5232 to 10762 | the numbers of the player and of the weapon as the files have them, also below 0 | `core/trainers/aimbeast`: `read/player.rs`, `crouch/player.rs`, `play/firearms.rs`, `Profile::signed` |
