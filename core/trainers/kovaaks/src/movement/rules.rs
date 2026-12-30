@@ -36,6 +36,7 @@ pub(crate) fn read(profile: &Settings) -> Rules {
         ramp_jump: number("KtJump"),
         stretches: true,
         sweeps: true,
+        drags: None,
     }
 }
 

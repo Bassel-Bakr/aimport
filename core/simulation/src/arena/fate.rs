@@ -255,10 +255,10 @@ impl Arena<'_> {
     }
 
     /// Lets a character that dies leave a body behind for some time, which only takes places in the queue here. If its model forbids that, its last body
-    /// stays too (0x14106b440).
+    /// stays too. The first settings of the game hide all of them (0x14106b440).
     fn leave_corpse(&mut self, index: usize) {
         let corpse = self.all[index].corpse;
-        if corpse != Corpse::Nothing {
+        if corpse != Corpse::Nothing && !SIMULATION.arena_lives.hides_husks {
             self.recorders.fall(index, corpse == Corpse::Loose);
             Clock::Husk
                 .list(index, &self.ledger)

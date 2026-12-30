@@ -336,9 +336,12 @@ fn heirs<'a>(
 }
 
 /// Reads how a character moves. The arena hides it while it appears, so its jump key does not wait for that as well. Only one without a
-/// profile brakes with a friction of its own (bit 0 at +0x1f0, which 0x1410717e0 clears).
+/// profile brakes with a friction of its own (bit 0 at +0x1f0, which 0x1410717e0 clears). Its profile decides whether the friction of the air always counts, whatever
+/// a dash or its death does to its gravity (+0x680 and +0x82d in 0x141072160).
 fn character(name: &str, body: &Settings, gift: Gift) -> Character {
     let mut character = characters::read(name, body, false);
+    let drags = body.flag("IsFlyer") || body.signed("Gravity") <= 0.0;
+    character.movement.rules.drags = Some(drags);
     if gift != Gift::All {
         character.movement.braking_friction = body.signed("BrakingFrictionFactor");
     }

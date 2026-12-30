@@ -109,7 +109,7 @@ impl Strafes {
     /// Returns the points of all strafes with those of one more (0x14107a9f0).
     fn add(&self, sum: f64, more: f64) -> f64 {
         let sum = sum + more;
-        if self.most > 0.0 {
+        if self.most > SIMULATION.arena_score.least {
             sum.min(self.most)
         } else {
             sum
@@ -437,3 +437,6 @@ impl Arena<'_> {
         Some((gains - losses) * factor * self.adapted.worth())
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -334,6 +334,8 @@ pub struct Rules {
     pub stretches: bool,
     /// Whether it moves as a capsule among solids, step by step as the engine of its game does it.
     pub sweeps: bool,
+    /// Whether the friction of the air always counts for it, if its profile decides that. Otherwise it does while nothing pulls the character down.
+    pub drags: Option<bool>,
 }
 
 /// What the movement rules of older games do in one kind of place.

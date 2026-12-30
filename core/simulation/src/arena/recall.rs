@@ -28,6 +28,8 @@ struct Trail {
     views: Vec<Rotation>,
     /// How much health it had then.
     healths: Vec<f64>,
+    /// The oldest health when it forgot these last. The game only counts from 0 again then, so this still stands in its memory (0x14103fce0).
+    last: Option<f64>,
     /// The places through which the way back leads.
     path: Vec<Point>,
 }
@@ -97,6 +99,7 @@ impl Trail {
             places: Vec::new(),
             views: Vec::new(),
             healths: Vec::new(),
+            last: None,
             path: Vec::new(),
         };
         own.places.reserve_exact(count);
@@ -106,8 +109,14 @@ impl Trail {
         own
     }
 
+    /// Returns the oldest health that it finds in its memory. The game does not ask whether it still counts (0x14103f5a0).
+    fn oldest(&self) -> Option<f64> {
+        self.healths.first().copied().or(self.last)
+    }
+
     /// Forgets everything (0x14103fce0).
     fn forget(&mut self) {
+        self.last = self.oldest();
         self.places.clear();
         self.views.clear();
         self.healths.clear();
@@ -291,8 +300,8 @@ impl Arena<'_> {
         let now = self.time;
         let being = &mut self.all[index];
         if let Some(trail) = being.trails.of(skill) {
-            if let Some(health) = trail.healths.first().filter(|health| **health > 0.0) {
-                being.health.left = *health;
+            if let Some(health) = trail.oldest().filter(|health| *health > 0.0) {
+                being.health.left = health;
             }
             trail.forget();
         }
@@ -303,3 +312,6 @@ impl Arena<'_> {
         self.clash(index);
     }
 }
+
+#[cfg(test)]
+mod tests;

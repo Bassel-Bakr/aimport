@@ -577,6 +577,8 @@ pub struct ArenaCells {
 pub struct ArenaLives {
     /// How long the body lies there that a character leaves behind (0x143bb2a18, 0x14106b440).
     pub husk: f64,
+    /// Whether no body stays there at all (`HideGibs` in the `DefaultUserSettings.json` of KovaaKs, 0x14106b440).
+    pub hides_husks: bool,
     /// Where the player's character is until it gets its first place, in centimetres (the `PlayerStart` of the level `KovaaKSandbox`).
     pub start: [f64; 3],
     /// Where a new bot is until it gets its first place, in centimetres (0x143ddead0, 0x141034450).

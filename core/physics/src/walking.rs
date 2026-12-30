@@ -1502,9 +1502,10 @@ impl Body {
         self.chosen(movement).0
     }
 
-    /// Tells whether the friction of the air counts, which it only does above its highest speed while it falls.
+    /// Tells whether the friction of the air counts, which it only does above its highest speed if it does not count always.
     fn is_dragged(&self, movement: &Movement) -> bool {
-        movement.floats() || self.chosen(movement).1
+        let is_always = movement.rules.drags.unwrap_or_else(|| movement.floats());
+        is_always || self.chosen(movement).1
     }
 
     /// Tells whether it takes the highest speed for its keys at the end of the next frame.
@@ -1535,12 +1536,12 @@ impl Body {
         self.take_most(movement);
     }
 
-    /// Takes the highest speed for its last keys.
+    /// Takes the highest speed for its last keys. The game compares the squares, so one below 0 counts like one above it.
     fn take_most(&mut self, movement: &Movement) {
         let slow = self.stumbles.map_or(1.0, |(share, _)| share);
         let most = self.share * movement.speed * slow;
         let speed = self.speed[0].hypotenuse(self.speed[1]);
-        self.most = Some((most, speed > most));
+        self.most = Some((most, speed > most.abs()));
     }
 
     /// Makes it slower for a time if it hits something in a frame in which it gets on the ground or leaves it.

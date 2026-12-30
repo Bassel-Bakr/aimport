@@ -73,7 +73,7 @@ The table of the movement component is at `143de0ff8`. "Movement table +0x740" m
 | `1410620e0` | `0b1e93626994` | flight keys with `UseAerialVerticalFriction`, which let a character fall that goes up, also one without a way of moving | called by HandleJump for flyers | `Climb::steer`, `Figure::use_wings` | whole |
 | `14106ce50` | `04ca975d2ee9` | direction of the keys | reads +0xe00 and +0xe04 of the character | `Figure::path`, `way_of`, `way_through`, `weighed` | whole |
 | `141045c30` | `d476e8ee4ed3` | lets gravity rest in the next part of a fall | writes 1 to +0xba4 | `Figure::use_wings` | whole |
-| `141072160` | `e782648665c0` | SetMoveSpeed | timer of 0.02 s of the Blueprint `FPSCharacter` | `Body::choose`, `lead`, `Sprint::factor` | the factors of the weapon in the hands, of a charge, of the sights and of being slowed down by a hit (tag) are read, but missing |
+| `141072160` | `e782648665c0` | SetMoveSpeed | timer of 0.02 s of the Blueprint `FPSCharacter` | `Body::choose`, `Body::is_dragged`, `lead`, `Sprint::factor` | whole, but its factors have 32 bits. Whether the friction of the air always counts is up to the gravity and the flight of the profile |
 | `14106fd70` | `7b9e136f0f92` | OnComponentHitCapsuleComponent | bound to the hit event of the capsule | `Figure::arrive` | whole, with `LastVelocity` of the Blueprint |
 | `141073510` | `020fae4ecf95` | speed and size at the start of crouching | called by HandleCrouch | `Stance` of the simulation | whole |
 | `141069620` | `baa5d47557db` | height of the body with its head while crouching | called by `14103a900` | `Being::heights` | whole |
@@ -527,7 +527,7 @@ does, not a scenario.
 | `1410705b0` | `0b4392fac087` | forgets the parts of the last model (`ResetCharacterModel`), but not its mesh | called by `SetCharMesh`, table of the character for models at `143de78d8` +0x198 | `Skin::dress` | whole |
 | `14106f0f0` | `67f0369604f6` | the height and the radius for the scale of a model | slot 0x100 of the table at `143de78d8` | `skins::model` | whole |
 | `141075410` | `359c721efc1d` | whether the crosshair of the player is on somebody, and on a head | compares the bone with the name that the model gives | - | whole. It only tells `ColorManager`, which mixes the colours of the shapes from that (`141055780`, `141055210`) |
-| `14106b440` | `1f6bbfc7acb1` | leaves a body behind that falls | called by `141065350`. Its Blueprint events are `GibDummyBP` and `GibDummyBoneBP` | `Arena::leave_corpse`, `Recorders::fall` | whole. It shows something and takes places in the queue: the body has physics, but nothing that looks for shapes finds it (`SetCollisionEnabled(2)`), and it lets players through |
+| `14106b440` | `1f6bbfc7acb1` | leaves a body behind that falls | called by `141065350`. Its Blueprint events are `GibDummyBP` and `GibDummyBoneBP` | `Arena::leave_corpse`, `Recorders::fall` | whole. The first settings of the game (`HideGibs` in `DefaultUserSettings.json`) hide all bodies, so nobody leaves one. It shows something and takes places in the queue: the body has physics, but nothing that looks for shapes finds it (`SetCollisionEnabled(2)`), and it lets players through |
 | `1410361e0` | `83a2398b6874` | signs a controller up for the places of its new body, +0x578 | slot +0x6a8 of the controller | `Recorders::wake` | the call of `14102f7a0` |
 | `142b781d0` | `011c3a2a6d43` | gives a movement what it moves, or takes that away, of the engine | slot +0x458 of a movement | `Recorders::land` | that it ends the step then |
 | `142b11ee0` | `ae07f76f23cd` | begins a part, which gives it a step, of the engine | called by `1430417a0` | `Recorders::play` | the step |
@@ -1069,7 +1069,7 @@ How the bones of a model get their places (C-111). Only the functions that the c
 | `142ed5750` | `39b086eaa1ef` | how the camera limits a turn, of the engine | - | `Hands::swing` | whole |
 | `142ed2660` | `a63b20b08e94` | limit up and down, of the engine | - | `Hands::swing` | whole |
 | `142ebd620` | `05e84cc2698a` | takes the limits of the view: 89.9° up and down, of the engine | called by `14112ee20`, `141410e20` | `ArenaHands`: `steepest` | whole |
-| `142af8400` | `0c7b49e5ec89` | the camera of a player takes its place and turn, of the engine | called by `1429f04e0`, +0x540 | `Hands::focus`, `Arena::focus` | the turn |
+| `142af8400` | `0c7b49e5ec89` | the camera of a player takes its place and turn, of the engine | called by `1429f04e0`, +0x540 | `Hands::focus`, `Arena::focus` | the turn. The camera of the game stays as it is if no angle differs by more than 0.0001 degrees (`143babb50`), which is missing. The rest is for headsets and lenses |
 | `142edd080` | `611d7e717bf0` | frame of a controller, of the engine: first keys, mouse and view, then its own part, and then it forgets what would still turn the view | - | `Arena::lead`, `Hands::forget_jolts` | the order |
 | `142ed45c0` | `ca937c80c00d` | keys, mouse and view, of the engine | called through the table of the controller, +0xaa8 | `Arena::lead` | the order |
 | `142edeed0` | `c2137064e58e` | lets the camera look, of the engine | called through the table of the camera, +0x688, by `141139a20` and at the end of a frame by `142edf380` | `Hands::focus` | the order |
@@ -1177,7 +1177,7 @@ How the bones of a model get their places (C-111). Only the functions that the c
 | `14107bd70` | `9dee7bad7092` | begins to count strafes | called by `1411326c0` | `Score` | whole |
 | `14107c2c0` | `4b434836c79d` | frame of the strafes | in the table `143de95f8` | `Arena::count_strafes`, `Score::strafe` | whole |
 | `14107bb80` | `65d29f18bd55` | begins a strafe | called by `14107c2c0` | `Score::begin_strafe` | whole, without its bar on the screen |
-| `14107a9f0` | `b36a1416eef7` | gives the points for one | called by `14107c2c0`, `1414190e0` | `Strafes::factor`, `Strafes::add` | whole, without its sounds |
+| `14107a9f0` | `b36a1416eef7` | gives the points for one | called by `14107c2c0`, `1414190e0` | `Strafes::factor`, `Strafes::add` | whole, without its sounds. A limit up to 1e-8 is none |
 | `14107ae60` | `19b0a8088520` | whether a bot is there | called by `14107c2c0` | `Arena::count_strafes` | whole |
 | `14107b100` | `f354b3f40249` | the key that counts for strafes | called by `14107bb80`, `14107c2c0` | `Arena::count_strafes` | whole |
 | `14107c270` | `72d0901af8ff` | ends the counting of strafes | called by `141136790` | - | whole. The strafe that still goes on gives nothing |
@@ -1237,7 +1237,7 @@ Somebody has read these, and what they do is in `docs/porting-followup.md`, most
 | Address | Fingerprint | What it does | How to find it |
 |---|---|---|---|
 | `14103e580` | `1a26fa7ee21e` | turn of a dash | - |
-| `14103fce0` | `dd37461c151a` | forgets the places of an ability that leads back: `Trail::forget` | called by `14103f5a0`, `14103f8b0` |
+| `14103fce0` | `dd37461c151a` | forgets the places of an ability that leads back, but leaves its memory as it is, so a way back without any place still finds the oldest health of the time before: `Trail::forget` | called by `14103f5a0`, `14103f8b0` |
 | `141073180` | `57eec56bdfe6` | loads the recording that comes with each respawn: `Nature::first` | called by `1410717e0` |
 | `1410700a0` | `94b2c5a0da64` | lets nothing hurt a character (`OverrideInvulnerable`), which only the Blueprint `FreeplayManager` names | called by `141406d70` |
 | `141054eb0` | `b786356a0c33` | fills the charges at the start | - |

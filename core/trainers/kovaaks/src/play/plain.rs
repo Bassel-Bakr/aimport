@@ -13,7 +13,8 @@ use geometry::maths::Maths;
 use support::settings::Settings;
 
 /// The settings that are whole numbers. Those of a weapon ability and of a character with the same name are too.
-const WHOLE: [&str; 11] = [
+const WHOLE: [&str; 13] = [
+    "AAMode",
     "AirJumpCount",
     "AmmoPerShot",
     "AmmoRegainedOnKill",
@@ -22,10 +23,14 @@ const WHOLE: [&str; 11] = [
     "BurstShotCount",
     "IncReloadAmmoPerLoop",
     "MagazineMax",
+    "PSRLoopStartIndex",
     "PlayerMaxLives",
     "PlayerTeam",
     "ShotsPerClick",
 ];
+
+/// The settings that are yes or no, but whose usual value does not say so (0x1411b5550 and 0x141183980).
+const FLAGS: [&str; 2] = ["DisableCharacterSkinOverrides", "IsChallenge"];
 
 /// The settings that are lists of whole numbers.
 const WHOLE_LISTS: [&str; 2] = ["BotMaxLives", "BotTeams"];
@@ -167,7 +172,7 @@ fn taken(key: &str, usual: &str, value: &str) -> Option<String> {
         Some(list(value, |part| written(number(part))))
     } else if is_number {
         Some(written(number(value)))
-    } else if usual == "true" || usual == "false" {
+    } else if ["true", "false"].contains(&usual) || is_in(&FLAGS) {
         Some(flag(value).to_string())
     } else if usual.starts_with(AXES[0]) {
         Some(vector(value))
@@ -224,3 +229,6 @@ pub(crate) fn find<'a>(
 ) -> Option<Settings<'a>> {
     section(profiles, kind, name).map(|section| kind.plain(Some(section)))
 }
+
+#[cfg(test)]
+mod tests;

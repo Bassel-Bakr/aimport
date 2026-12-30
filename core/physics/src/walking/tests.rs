@@ -3,7 +3,7 @@
 use super::*;
 use crate::PHYSICS;
 use crate::walls::leads_away;
-use contracts::scenario::profiles::{Fuel, Held, Jetpack, JumpKey};
+use contracts::scenario::profiles::{Fuel, Held, Jetpack, JumpKey, Rules};
 
 /// Returns a body that has moved for a frame against a wall at an angle of 45 degrees, at which it was
 /// before. It uses no keys.
@@ -266,6 +266,39 @@ fn pushed_bodies_keep_their_speed() {
             (found - expected).abs() < 1e-6,
             "{speed} {key} {braking}: {found}"
         );
+    }
+}
+
+/// Whether the friction of the air counts for a character of KovaaKs is up to the gravity and the flight of its profile, not to a dash that takes its gravity away for
+/// some time, and to its highest speed, of which the game compares the square (0x141072160).
+#[test]
+fn a_dash_does_not_change_the_friction_of_the_air() {
+    for (drags, gravity, speed, expected) in [
+        (Some(false), 0.0, 500.0, false),
+        (Some(false), 980.0, 500.0, false),
+        (Some(true), 0.0, 500.0, true),
+        (Some(true), 980.0, 500.0, true),
+        (Some(false), 0.0, 50.0, true),
+        (Some(false), 0.0, -500.0, false),
+        (Some(false), 0.0, -50.0, true),
+        (None, 0.0, 500.0, true),
+        (None, 980.0, 500.0, false),
+    ] {
+        let mut body = Body::new([0.0; 2]);
+        body.push([100.0 / PHYSICS.clock.frame, 0.0]);
+        let movement = Movement {
+            speed,
+            pace: 1.0,
+            gravity,
+            rules: Rules {
+                drags,
+                ..Rules::default()
+            },
+            ..Movement::default()
+        };
+        body.take_most_for(&movement, [0.0, 1.0]);
+        let found = body.is_dragged(&movement);
+        assert_eq!(found, expected, "{drags:?} {gravity} {speed}");
     }
 }
 

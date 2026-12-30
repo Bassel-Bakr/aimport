@@ -135,7 +135,7 @@ fn ability(profiles: &Profiles, name: &str) -> Option<(Deed, Named)> {
     let extensions = kinds.map(|(extension, ..)| extension);
     let (stem, extension) = split_extension(name, &extensions);
     let mut kinds = kinds.into_iter();
-    let (_, kind, deed) = kinds.find(|(other, ..)| *other == extension)?;
+    let (_, kind, deed) = kinds.find(|(other, ..)| other.eq_ignore_ascii_case(extension))?;
     let ability = plain::find(profiles, kind, stem)?;
     let deed = deed(&ability);
     Some((deed, settings(&ability, deed)))
@@ -293,3 +293,6 @@ fn hurtbox(ability: &Settings) -> Strike {
         waits: false,
     }
 }
+
+#[cfg(test)]
+mod tests;
