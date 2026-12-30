@@ -153,6 +153,8 @@ pub struct Movement {
     pub can_jump: bool,
     /// Length of the own frames in seconds in which it moves, if these are not the frames of its game.
     pub tick: Option<f64>,
+    /// Seconds of the first frame of its life, if a bot walks in that wherever it appears.
+    pub first_step: Option<f64>,
     /// Upward speed at the start of a jump off the ground. Each one draws its own.
     pub jump_speed: Range,
     /// Its jumps in the air, if it can jump again there.

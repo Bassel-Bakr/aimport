@@ -21,7 +21,7 @@ use crate::file::format::{FString, Value};
 use crate::file::parts::{NamedValue, Parts, encode};
 use crate::file::schema::SCENARIO;
 use crate::jump::air::time_in_air;
-use crate::movement::renewals;
+use crate::movement::{drifts, renewals};
 use crate::path::{hops, write as tracks};
 use crate::reaction::knockback::is_moved;
 use crate::score::events::{going_on, letting_in};
@@ -76,6 +76,8 @@ pub(crate) fn files(
     let scenario = upright.as_ref().unwrap_or(scenario);
     let retreating = mates::retreat(scenario);
     let scenario = retreating.as_ref().unwrap_or(scenario);
+    let loose = drifts::settle(scenario);
+    let scenario = loose.as_ref().unwrap_or(scenario);
     let lifted = overhead::lift(scenario, report);
     let scenario = lifted.as_ref().unwrap_or(scenario);
     let spring = springs::lay(scenario, report);

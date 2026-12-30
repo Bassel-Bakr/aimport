@@ -259,6 +259,9 @@
   "movement_draws": {
     "lasting": 10000.0
   },
+  "movement_drifts": {
+    "held": 10000.0
+  },
   "movement_read": {
     "sure": 0.99,
     "two_factors": 1.6

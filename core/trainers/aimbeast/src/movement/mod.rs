@@ -3,6 +3,7 @@
 
 pub(crate) mod coupled;
 pub(crate) mod draws;
+pub(crate) mod drifts;
 pub(crate) mod freezes;
 pub(crate) mod limits;
 pub(crate) mod penalty;

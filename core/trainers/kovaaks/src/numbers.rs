@@ -646,6 +646,8 @@ pub struct MovementRecordings {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MovementRead {
+    /// Seconds of the frame in which a bot walks wherever it appears. Here, that is one of a game with 240 frames a second (docs/porting-followup.md, C-042).
+    pub first_step: f64,
     /// Seconds after which the game goes on with a character that it has put somewhere (docs/porting-followup.md, C-011).
     pub settling: f64,
     /// Seconds after that until it may jump.

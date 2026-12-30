@@ -106,6 +106,7 @@ outside of the game. Weapon profiles are from a sample of 2,740.
 | `AIDamageReactionCooldown`, and `CooldownType`, `CooldownTimer` and `MaxCharges` of a weapon seem to do nothing | An effect, or no such setting | Not tried, and we may have missed it |
 | `LOSReactCooldownTime` ends together with the reaction, so a bot can react again at once | The time counts after the reaction | Not tried |
 | `PSRManualNegation` counts for the usual recoil, but not for the pattern to which it belongs | It counts for the pattern | Not tried |
+| In the first frame of its life, a bot walks even in the air. So a target without `Gravity` and `AirControl` keeps `Acceleration` times the length of that frame as its speed for its whole life. Those of "Floating Heads Timing 400% no mag" fly at 1,200 cm/s below 83 frames per second and at 417 with 240 | The same at each frame rate | Read in the code |
 | A `DragCoefficient` of 100 (16 bots) turns a character around below 100 frames per second | The same at each frame rate | Simulated |
 | Round targets are hit by a shape with flat sides that is a little smaller. 2.3% of the shots that would hit a real ball of that size miss at its edge | Targets are hit where they are round | Not tried |
 | Some things depend on what was played before. A player without a spawn point stands where the last scenario left them. The wait of a jetpack and the jumps that are left in the air go on in the next run | Each run begins alike | Not tried |

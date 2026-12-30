@@ -4141,7 +4141,7 @@ fn knockback_is_converted() {
         ("MaxSpeed=0\nGravity=0", "", 0.0, next),
         ("MaxSpeed=0\nIsFlyer=true", "", 0.0, next),
         ("Gravity=0", "ToggleLeftRight=false", 0.0, next),
-        ("Gravity=0\nAirControl=0", "", 0.0, next),
+        ("Gravity=0\nAirControl=0", "", 0.32, whole),
         ("Gravity=0\nAcceleration=0", "", 0.0, next),
         ("IsFlyer=true\nAirControl=0", "", 0.0, next),
         (

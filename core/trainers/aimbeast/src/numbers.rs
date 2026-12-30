@@ -106,6 +106,8 @@ pub struct All {
     pub map_shells: MapShells,
     /// Those of `movement::draws`.
     pub movement_draws: MovementDraws,
+    /// Those of `movement::drifts`.
+    pub movement_drifts: MovementDrifts,
     /// Those of `movement::read`.
     pub movement_read: MovementRead,
     /// Those of `movement::recordings`.
@@ -836,6 +838,14 @@ pub struct MapShells {
     pub rim: f64,
     /// Scale of a wedge that is 1 cm long.
     pub block: f64,
+}
+
+/// The numbers of `movement::drifts`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MovementDrifts {
+    /// For how many seconds it holds its key, which is longer than any run.
+    pub held: f64,
 }
 
 /// The numbers of `movement::draws`.

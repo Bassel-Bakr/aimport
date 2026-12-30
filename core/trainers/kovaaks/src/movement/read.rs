@@ -47,6 +47,7 @@ pub(crate) fn read(profile: &Settings) -> Movement {
         gravity: number("Gravity") * pull(),
         can_jump: number("Gravity") != 0.0,
         tick: tick(profile),
+        first_step: Some(KOVAAKS.movement_read.first_step),
         jump_speed,
         air_jumps: Some(air_jumps).filter(|air| air.count > 0 && jump_speed.max > 0.0),
         keeps_jumping: profile.flag("CanPogoJump"),

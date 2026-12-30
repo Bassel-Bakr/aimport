@@ -242,6 +242,7 @@
     "hand": 8
   },
   "movement_read": {
+    "first_step": 0.004166666666666667,
     "settling": 0.01,
     "unblocking": 0.1,
     "shortest_animation": 0.001,

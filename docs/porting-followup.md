@@ -3009,6 +3009,11 @@ Chance is the gap between two sets of 32 runs of the source itself.
 "Before" has the old ranges with the new physics. The last two rows had the wider ranges for all bots. They are only
 for bouncing bots now, because the others hardly gain anything from them.
 
+**Bots that nothing steers in the air [read].** In the first frame of its controller, each bot of KovaaKs walks that does not fly along its view, also in the air (0x1410392f0, C-108). So one with an `AirControl`, an `AerialFriction` and
+a `Gravity` of 0 gets `Acceleration` times that frame as its speed, up to `MaxSpeed`, to where its keys lead from where it looks as it appears. Then it flies straight on, whatever its keys say, and only walls change its way. A frame of 1/240 s gives it 417 cm/s with an `Acceleration` of
+100,000, so a faster one depends on the frame rate. Three scenarios have such targets, those of "Floating Heads Timing 400%". In Aimbeast, no bot walks in the air, so until 2026-12-30 they stood still there. Now such a bot has an `AirControl` of 1, holds its first
+direction for the whole run, looks where it looked as it appeared (`LockRotationOnSpawn?`), keeps no distance, and has the speed that a frame of 1/240 s gives it (`first_step` in the neutral movement, `core/trainers/aimbeast/src/movement/drifts.rs`). A push takes it off its way, which KovaaKs never takes back, and here its key does. At a wall it turns around, where KovaaKs mirrors its way. One that appears on a floor walks there, such as those of "IcyStrafes", and stays as it is.
+
 **Counts.** 122 scenarios have a bot that walls throw back, 6 of them with a stronger control, and 6
 have such a player. These are more than the 86 above, because a hit can also push a walking bot into the air.
 
@@ -3018,8 +3023,6 @@ have such a player. These are more than the 86 above, because a hit can also pus
   are still 4 to 12 percent off.
 - The simulation of jetpacks (C-034) does not let a bot bounce at the ceiling. 8 scenarios have a jetpack and
   bounce.
-- Three scenarios such as "Floating Heads Timing 400%" have targets with neither gravity nor control in the air. They
-  stand still here, and nobody knows what makes them move in KovaaKs.
 
 Nothing of it was tried in the game.
 
