@@ -3566,7 +3566,7 @@ fn bots_do_not_appear_in_view() {
     }
 }
 
-/// The player's movement is kept, and a player without speed cannot move.
+/// The movement of the player is kept, and nobody without speed walks. All keys are only off if they cannot jump either.
 #[test]
 fn players_are_converted() {
     let settings = "MaxSpeed=600\nMaxCrouchSpeed=250\nAcceleration=7000\nJumpVelocity=850\n\
@@ -3591,8 +3591,12 @@ fn players_are_converted() {
     ] {
         files.assert_section("[Character Profile] Me", Outcome::Approximated, reason);
     }
-    let files = convert("", PROFILES);
-    files.assert_records("", &[("DisablePlayerMovement?", flag(true))]);
+    for (jump, is_stopped) in [("0", true), ("800", false)] {
+        let files = convert_with("Me", &format!("JumpVelocity={jump}"));
+        let expected = [("DisablePlayerMovement?", flag(is_stopped))];
+        files.assert_records("", &expected);
+        files.assert_records("Box - Me.char", &[("MovSpeed", float(0.0))]);
+    }
 }
 
 /// The size of the player only matters for one who walks, because the eyes of any other stay
@@ -3656,7 +3660,7 @@ fn jumps_of_the_player_are_reported() {
         (moves.to_owned(), [false; 3]),
         (
             "JumpVelocity=800\nAirJumpCount=1\nCanPogoJump=true".to_owned(),
-            [false; 3],
+            [true, true, false],
         ),
         (
             "MaxSpeed=600\nJumpVelocity=0\nAirJumpCount=1\nCanPogoJump=true".to_owned(),

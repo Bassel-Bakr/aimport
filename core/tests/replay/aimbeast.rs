@@ -421,7 +421,10 @@ fn add_targets(
     let factor = scenario.number("GravityMultiplier", 1.0);
     let portals = Portals::read(map);
     let mut used = BTreeSet::new();
-    let keeps = keeps_places(scenario);
+    let keeps = keeps_places(
+        scenario,
+        world.starts.first().is_some_and(|start| !start.moves),
+    );
     let player = world.starts.first().map(|start| start.middle);
     let is_taken = |at: &Transform| keeps && Some(at.place) == player;
     if keeps {
@@ -524,11 +527,11 @@ fn let_in(scenario: &Records) -> f64 {
 
 /// Tells whether a spawn point is closed as long as the bot lives that has appeared there, and the player always stands at the same place. Then there are never more bots than points, and none in the player (docs/spawning.md,
 /// part 5).
-fn keeps_places(scenario: &Records) -> bool {
+fn keeps_places(scenario: &Records, stays: bool) -> bool {
     scenario.text("SpawnOverlapProtectionDurationType") == "BOT LIFETIME"
         && !scenario.flag("DisableSpawnOverlapProtection?")
         && scenario.flag("Cycle Bot Profiles Only with Events?")
-        && scenario.flag("DisablePlayerMovement?")
+        && stays
 }
 
 /// Reads the power of the accuracy. The score has the square root of each multiplier.

@@ -1,7 +1,7 @@
 //! Writes what limits and ends a run, and what the player sees and may do in it.
 
 use crate::AIMBEAST;
-use crate::common::bodies::is_still;
+use crate::common::bodies::is_fixed;
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, scenario_text, text};
 use contracts::report::Report;
@@ -125,10 +125,10 @@ pub(crate) fn player_records(scenario: &Scenario, report: &mut Report) -> Vec<Na
     let Range { min, max } = limits.value.unwrap_or(Range::new(90.0, 120.0));
     let target = format!("FixedHFOVRange? = true, HFOVRangeMin = {min}, HFOVRangeMax = {max}");
     report.add_value(limits, limits.value.map(|_| target), &[]);
-    let is_still = player.is_some_and(|player| is_still(&player.value));
+    let is_stopped = player.is_some_and(|player| is_fixed(&player.value));
     let is_fixed = !player.is_some_and(|player| player.value.touches);
     vec![
-        ("DisablePlayerMovement?", Value::Bool(is_still)),
+        ("DisablePlayerMovement?", Value::Bool(is_stopped)),
         ("DisableThirdPerson?", Value::Bool(is_fixed)),
         ("RandomizeInitialPlayerSpawnPoint", Value::Bool(false)),
         ("FixedHFOVRange?", Value::Bool(limits.value.is_some())),

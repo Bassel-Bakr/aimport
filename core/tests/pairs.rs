@@ -1,5 +1,5 @@
 //! What must hold for every game, and between every two games, in the list. A
-//! new game is checked as soon as it is there.
+//! new game is checked as soon as it is there. The keys of the player are those of its source (docs/porting-followup.md, C-122).
 
 use std::collections::BTreeSet;
 use std::error::Error;
@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use contracts::draft::{Draft, Order};
 use contracts::problem::Problem;
 use contracts::report::{Entry, Outcome, Report};
-use contracts::scenario::profiles::Range;
+use contracts::scenario::profiles::{Half, Possession, Range, Recording, Step};
 use contracts::scenario::{Bots, Points, Scenario, Sourced};
 use contracts::scene::Show;
 use contracts::take::{Saved, Take};
@@ -179,6 +179,58 @@ fn basic_settings_are_kept() {
             assert_eq!(found.weight, bot.weight, "{pair}");
         }
     });
+}
+
+/// Returns a scenario with a player who walks and jumps at these speeds, or whom a recording leads ahead.
+fn with_player([speed, jump]: [f64; 2], is_led: bool) -> Scenario {
+    let text = "Name=File\nPlayerProfile=Me\nTimelimit=60\nAddedBots=Bot.bot\nBotTeams=2\nPlayerTeam=1\nMapName=Box\n[Character Profile]\nName=Me\nGravity=1\nAcceleration=5000\nMainBBRadius=26\nMainBBHeight=170\n[Bot Profile]\nName=Bot\nCharacterProfile=Bot\n[Character Profile]\nName=Bot\nMaxHealth=100\n[Map Data]\nreflex map version 8";
+    let game = find("sce").expect("it is known");
+    let read = game.read(text.as_bytes(), "File", &find_nothing);
+    let (mut scenario, _) = read.expect("the scenario is valid");
+    let player = &mut scenario.player.as_mut().expect("it has a player").value;
+    let movement = &mut player.character.movement;
+    movement.speed = speed;
+    movement.jump_speed = Range::new(jump, jump);
+    let ahead = Step {
+        forward: Some(Half::There),
+        sideways: None,
+        time: 1.0,
+    };
+    let possession = Possession {
+        name: "Tape".to_owned(),
+        recording: Recording {
+            steps: vec![ahead],
+            run: 1,
+        },
+        turns: false,
+        stands: None,
+        whims: None,
+    };
+    player.possession = is_led.then(|| Sourced::unsourced(possession));
+    scenario
+}
+
+/// Whoever plays a conversion needs the same keys as in its source: for walking and jumping, for one of these, or for none, because nothing moves the player or a recording does.
+#[test]
+fn players_need_the_same_keys() {
+    let players = [
+        ([500.0, 800.0], false),
+        ([500.0, 0.0], false),
+        ([0.0, 800.0], false),
+        ([0.0, 0.0], false),
+        ([500.0, 0.0], true),
+    ];
+    for (speeds, is_led) in players {
+        let scenario = with_player(speeds, is_led);
+        for_every_pair(|source, target, pair| {
+            let file = write(source, &scenario);
+            let find_file = common::find_in(&file);
+            let converted = common::check_conversion(source, target, &file.content, &find_file);
+            if let Err(problem) = converted {
+                panic!("{pair}, speeds {speeds:?}, moved by a recording: {is_led}\n{problem}");
+            }
+        });
+    }
 }
 
 /// Every rule is either kept or reported as changed or lost, there and back.

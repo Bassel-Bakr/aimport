@@ -195,7 +195,7 @@ impl Source<'_> {
         let room = Room::read(&self.settings, size);
         let is_kept = files.purpose == Purpose::Conversion
             && player.value.possession.is_none()
-            && self.keeps_places();
+            && self.keeps_places(&player.value);
         let mut early = is_kept.then(|| map::read(&scenario.map.value, files));
         let entries = self.entries(files.purpose);
         let count = scenario.bots.value.count;

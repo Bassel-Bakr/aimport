@@ -12,17 +12,20 @@ use crate::spawn::read::{closed_for, threshold};
 use crate::spawn::write::mark;
 use contracts::scenario::Order;
 use contracts::scenario::map::Spawn;
+use contracts::scenario::profiles::Player;
 use geometry::maths::Maths;
 use simulation::stage::events::{Cue, Feat};
 
 impl Source<'_> {
-    /// Tells whether spawn points are closed as long as their bots live, while a timer goes on through the list and the player stays in place.
-    pub(super) fn keeps_places(&self) -> bool {
+    /// Tells whether spawn points are closed as long as their bots live, while a timer goes on through the list and the player stays in place, whether or not they can jump there.
+    pub(super) fn keeps_places(&self, player: &Player) -> bool {
         let is_on = |key: &str| self.settings.flag(key);
-        let all = [BY_EVENTS, "Enable Events?", "DisablePlayerMovement?"];
+        let all = [BY_EVENTS, "Enable Events?"];
+        let stays = player.character.movement.speed == 0.0 || is_on("DisablePlayerMovement?");
         let others = ["RandomizeInitialPlayerSpawnPoint", "SpawnInOrderID?"];
         closed_for(&self.settings).is_some()
             && all.into_iter().all(is_on)
+            && stays
             && !others.into_iter().any(is_on)
             && order(&self.settings) == Order::InTurn
             && threshold(&self.settings).is_none()

@@ -4,7 +4,7 @@
 use std::error::Error;
 
 use crate::body::write::{is_as_big, player_losses, player_records};
-use crate::common::bodies::is_still;
+use crate::common::bodies::{is_fixed, is_still};
 use crate::dash::rockets::Leap;
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, Parts, number, scenario_text};
@@ -34,6 +34,7 @@ pub(crate) fn write(
         rocket,
         course: _,
         touches: _,
+        bite: _,
     } = &player.value;
     let mut reasons = Vec::new();
     if !is_still(&player.value) && !is_as_big(character) {
@@ -65,7 +66,7 @@ pub(crate) fn write(
     }
     let name = parts.add(&CHARACTER, &character.name, &CHARACTER_RECORDS, changes)?;
     let mut target = format!("{name}.{}", CHARACTER.extension);
-    if is_still(&player.value) {
+    if is_fixed(&player.value) {
         target.push_str(", DisablePlayerMovement? = true");
     }
     report.add_value(player, Some(target), &reasons);

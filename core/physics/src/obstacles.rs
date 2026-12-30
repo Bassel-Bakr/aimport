@@ -705,8 +705,9 @@ impl Obstacles {
 
     /// Tells whether a ball around a point touches anything.
     pub fn touch(&self, middle: Point, radius: f64) -> bool {
-        let search = self.search(|| Probe::staying(&Capsule::ball(middle, radius)));
-        let mut bodies = self.bodies.iter().enumerate();
+        let ball = Capsule::ball(middle, radius);
+        let search = self.search(|| Probe::staying(&ball));
+        let mut bodies = self.bodies.around(&ball, Point::default(), None);
         bodies.any(|(index, body)| {
             self.opens((false, index), search.as_ref()) && body.is_within(middle, radius)
         })

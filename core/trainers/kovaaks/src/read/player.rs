@@ -5,6 +5,7 @@ use crate::common::slots;
 use crate::file::kinds::{BOT, WEAPON};
 use crate::file::names::{split_extension, split_names};
 use crate::file::profiles::Profiles;
+use crate::reaction::pushes;
 use crate::read::{bots, characters};
 use crate::session::read as sessions;
 use crate::spawn::room::clear_view;
@@ -54,6 +55,7 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Sourced<Player> {
         rocket: rocket(first, shooter),
         course: Vec::new(),
         touches: false,
+        bite: pushes::jaws(profiles, profile)[0],
     };
     let keeps_away = profile.signed("BlockedSpawnRadius") > 0.0;
     let caveat = "nothing keeps other characters away from where the player appears";

@@ -5,6 +5,7 @@ use contracts::report::{Note, Outcome, Report};
 
 mod aimbeast_profiles_to_kovaaks;
 mod aimbeast_to_kovaaks;
+mod dives;
 mod ends;
 mod kovaaks_profiles_to_aimbeast;
 mod kovaaks_to_aimbeast;

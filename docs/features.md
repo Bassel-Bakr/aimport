@@ -39,11 +39,12 @@ row in their report. It does not say how much of the difference you will notice.
 | KovaaKs | Aimbeast | KovaaKs → Aimbeast | Aimbeast → KovaaKs | How |
 |---|---|---|---|---|
 | Speed, `MaxCrouchSpeed`, acceleration, friction, step height, `Gravity` | `MovSpeed`, `CrouchMovSpeed`, `GravityScale` and similar | Same | Close | KovaaKs has no `BrakingFriction`, so players from Aimbeast mostly stop a little later there. The gravity gets another number, because 1 pulls with 800 cm/s² in KovaaKs and with 1350 cm/s² in Aimbeast. So jumps are as high and as long as before. |
-| Player who cannot move | `DisablePlayerMovement?` | Same | Same | The eyes are at the same place. |
+| Player who cannot walk | `DisablePlayerMovement?`, `MovSpeed` | Same | Same | The eyes are at the same place. Who can jump on the spot still can. |
 | Size and eye height of a player who can walk | – | Left out | Same | No setting: every Aimbeast player is 170 cm high. (413, with flight, speeds and a second weapon) |
 | `JumpVelocity` | `JumpVelocity` | Close | Same | A random height becomes the highest one. The key must be pressed again for each jump. If a recording lets the player jump in place, a launch pad throws them up, each time to another height. |
 | Pushes by bots, `BounceOffWalls` with a recording that moves the player | – | Close | – | Launch pads. They throw the player back at the walls, about as fast (4), or a bit to the side at a jump pad (1). A push away in one direction is left out (6). |
 | Air jumps, flight, jetpack, `TerminalVelocity`, `StrafeSpeedMult`, `BackSpeedMult` | – | Left out | – | No setting for the player, who is equally fast in every direction. |
+| A diver who flies where the view looks through a cave (`FlightObeysPitch`) and bites what they touch | Invisible plates, `MaxWalkableAngle`, `ON COLLISION` | Close | – | You only move the mouse, as in KovaaKs. You are carried along the middle of the cave and do not steer up and down. Slopes make you faster. Touched bots are gone, and they stand still. (1) |
 | Movement rules of older games, such as `EnableQuakeMovement`, and gliding by explosions | – | Close | – | The rules become a steady acceleration (2). Gliding becomes a steady speed that launch pads along the way give (2). |
 | Steepest slope, always 44.8° | `MaxWalkableAngle` | Same | Left out | KovaaKs has no setting for it. |
 | `MaxHealth`, `InvinciblePlayer` | `Health`, `Invincible?` | Same | Same | Health that comes back by itself or for hits and kills is left out: no setting. (1) |
@@ -161,6 +162,7 @@ Notes about invisible walls, walls that only stop shots, and round shapes are in
 | `Teleporter` with a delay, `Hurt` that only takes some health of the player | – | Left out | – | No setting. (11, with shared launch pads) |
 | `Hurt` that kills the player | `Kill_Block`, `End_Game_Block` | Close | Left out | The zone is visible in Aimbeast. If the player only has one life, it ends the run. The way back is not built. |
 | Bots that throw the player into a teleporter | A container that is gone at a number of kills | Close | – | The player stands on an invisible trapdoor above a teleporter, and falls at the kill before. It only works if a single bot is there at a time, all come in order, and the player is locked in at that place. (1) |
+| Bots that are doors until a button, a guard or a boss is dead | Blocks that are gone at a number of kills | Close | – | All bots before a door have to die, not only the guards. (1) |
 | `Hurt` that kills bots | – | Close | – | The bots die after the time in which the zone would kill them on average, wherever they are. |
 | `Water` | – | Close | – | A block without waves. (4) |
 

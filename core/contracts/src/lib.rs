@@ -1,5 +1,6 @@
 //! What the parts of the program agree on.
 
+pub mod controls;
 pub mod draft;
 pub mod numbers;
 pub mod problem;

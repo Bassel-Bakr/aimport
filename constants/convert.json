@@ -37,6 +37,31 @@
     "lifts": [0.0, 0.5, 1.0],
     "most": 1000000
   },
+  "dives": {
+    "cube": 40.0,
+    "most": 100000000,
+    "steepest": 77.0,
+    "climb": 55.0,
+    "under": 0.4,
+    "landing": 160.0,
+    "reach": 250.0,
+    "walkable": 80.0,
+    "wide": 160.0,
+    "walls": 1.0,
+    "bend": 400.0,
+    "tries": 20,
+    "span": 10,
+    "knot": 200.0,
+    "near": 500.0,
+    "gap": 5.0,
+    "shares": [1.0, 0.8, 0.6, 0.4, 0.2, 0.0],
+    "plate": [600.0, 10.0],
+    "overlap": 30.0,
+    "gravity": 980.0,
+    "stride": 0.3,
+    "pause": 0.05,
+    "step": 45.0
+  },
   "fitting": {
     "most": 12.0
   },

@@ -57,12 +57,12 @@ pub(crate) fn penalty(scenario: &Scenario, ends_by_kills: bool, bot: &Bot) -> f6
     }
 }
 
-/// Returns what happens when the player touches a bot, with the points of the new scenario.
+/// Returns what happens when the player touches a bot, with the points of the new scenario. A touch is no kill, so in a race it gives the one point of a kill, or else no time that is left would count.
 pub(crate) fn touch(scenario: &Scenario, ends_by_kills: bool, bot: &Bot) -> Option<Touch> {
     let is_race = is_race(scenario, ends_by_kills);
     bot.touch.map(|touch| Touch {
         points: if is_race {
-            0.0
+            f64::from(!touch.ends)
         } else {
             (touch.points * factor(scenario)).round()
         },

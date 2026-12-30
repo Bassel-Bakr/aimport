@@ -196,6 +196,7 @@ fn bots_do_not_appear_in_the_player() {
         rocket: None,
         course: Vec::new(),
         touches: false,
+        bite: 0.0,
     }));
     let mut rules = rules(&scenario);
     for (closing, expected) in [
@@ -287,6 +288,7 @@ fn led(time: f64) -> Scenario {
         rocket: None,
         course: Vec::new(),
         touches: false,
+        bite: 0.0,
     }));
     scenario
 }
@@ -362,6 +364,7 @@ fn scenarios_move_the_player() {
             rocket: None,
             course: Vec::new(),
             touches: false,
+            bite: 0.0,
         }));
         stand(&mut scenario);
         let scene = watch(&scenario, 2.0, None);

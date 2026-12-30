@@ -2,7 +2,7 @@
 //! sections 6 and 7).
 
 use crate::AIMBEAST;
-use crate::common::bodies::{is_capsule, is_still};
+use crate::common::bodies::{is_capsule, is_fixed, is_still};
 use crate::common::engine::pull;
 use crate::common::steering::{DRIFTS, Steering};
 use crate::file::format::Value;
@@ -38,7 +38,7 @@ pub(crate) fn player_losses(player: &Player) -> Vec<&'static str> {
     if movement.directions != Directions::default() && !is_still {
         reasons.push("an Aimbeast player moves equally fast ahead, back and to the sides");
     }
-    let jumps = movement.jump_speed.max > 0.0 && !is_still;
+    let jumps = movement.jump_speed.max > 0.0 && !is_fixed(player);
     if jumps && movement.air_jumps.is_some() {
         reasons.push("an Aimbeast player cannot jump in the air");
     }

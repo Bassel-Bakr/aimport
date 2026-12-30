@@ -1,5 +1,7 @@
 //! Checks that work for every two games.
 
+mod controls;
+
 use std::collections::BTreeSet;
 
 use contracts::report::{Outcome, Report, UNHANDLED};
@@ -216,8 +218,8 @@ pub fn find_in(new: &NewScenario) -> impl Fn(&FileName) -> Option<Vec<u8>> {
 }
 
 /// Converts a file. The new files must be valid and have no oddities, no two may
-/// have the same name on Windows, and the writer must have reported every value
-/// of the neutral scenario.
+/// have the same name on Windows, the writer must have reported every value
+/// of the neutral scenario, and the player must not need other keys.
 pub fn check_conversion(
     source: &dyn Trainer,
     target: &dyn Trainer,
@@ -250,6 +252,12 @@ pub fn check_conversion(
     if reasons.any(|reason| *reason == UNHANDLED) {
         return Err(format!("the writer left out a value:\n{report}"));
     }
+    let old = source.read(file, "File", find_file);
+    let parts = find_in(&new);
+    if let (Ok((old, _)), Ok((back, _))) = (old, target.read(&new.content, "File", &parts)) {
+        controls::check(&old, &back, &report)?;
+    }
+    drop(parts);
     Ok((new, report))
 }
 

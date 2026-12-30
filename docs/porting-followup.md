@@ -2113,7 +2113,7 @@ CMA-ES 8.0 (one seed).
 
 ## C-036: Fast conversion of many scenarios
 
-**State.** Since 2026-12-20, `aimport convert-all <folder> <folder> --to scen` converts a whole folder on
+**State [measured].** Since 2026-12-20, `aimport convert-all <folder> <folder> --to scen` converts a whole folder on
 all cores but two. All 1,887 installed scenarios of KovaaKs, 13,388 new files, on 8 cores with 16 threads:
 
 | | Usual | `--thorough` |
@@ -4488,7 +4488,7 @@ to nobody.
 
 ## C-072: Check of how bots move
 
-**What it does.** `cargo test --release -p aimport-tests --test movement -- --ignored bots_move_the_same --nocapture` plays the bots of all
+**What it does [simulated].** `cargo test --release -p aimport-tests --test movement -- --ignored bots_move_the_same --nocapture` plays the bots of all
 installed KovaaKs scenarios and of their conversions, which it reads back, 24 times for 15 s with the engine for zones
 (C-041). It prints a line for each bot: its speed, how often it falls more than 1 m, and how far its places are
 apart from those of the conversion. Next to that is how far two sets of runs of the same bot are apart, which is chance.
@@ -5118,7 +5118,7 @@ After C-079, six scenarios turned around too rarely or too often, although the s
 turns as in the original: "Skisphere", "PTXS Small XXFast", "PTXS XSmall XFast", "VT PGT Advanced S5", "TSK - Wavy
 Tracking" and "TSK - Wavy Tracking Small".
 
-**Why.** That simulation is simple, so that it can play many choices, and it was wrong about these rooms:
+**Why [simulated].** That simulation is simple, so that it can play many choices, and it was wrong about these rooms:
 
 - A bot began ahead or back at random, also if it always begins ahead (C-040). In half of the runs, the bots of PTXS
   and TSK pressed against the far wall instead of the near one. They are slow there and turn around twice as often, so times
@@ -5190,7 +5190,7 @@ Until 2026-12-23, that counted ahead and back by their mean times alone. But a t
 direction. The one of "REVENGE - 2Click Pressure" moves ahead at 500 cm/s for 2.3 s, and then back at 1000 cm/s. One shot kills
 it, and it dies by itself after 3 s, because it loses 3.495 of its 10.485 health per second. It had 750 cm/s.
 
-**Measured in KovaaKs.** The damage of each kill in the statistics tells how old that bot was. In 10 runs of both versions with
+**KovaaKs [measured in the game].** The damage of each kill in the statistics tells how old that bot was. In 10 runs of both versions with
 1,663 kills, they lived for 1.2 to 1.6 s on average, and 4 of them for more than 2.3 s. With those that died by themselves, their
 mean speed was 501 to 506 cm/s. If nobody shoots, it is 617.
 
@@ -5468,7 +5468,7 @@ way, and that distance, speed and changes of direction are the hardest to copy. 
 | Turns at walls | after a wall has stopped the bot | before a wall | ranges and times (C-039) |
 | First direction | fixed or random | random after a new profile | C-040, C-078, C-079 |
 
-**How it was measured.** All installed scenarios with a distance and their conversions, each in 4 runs of 45 s in the simulation of
+**How it was measured [simulated].** All installed scenarios with a distance and their conversions, each in 4 runs of 45 s in the simulation of
 the app, with walls and with a player who does nothing. Distances are those seen from above. All bots of a scenario that has the
 same names in both count together, without helpers that nobody sees. The ends are the distances below and above which a bot is for 5%
 of the time. Speeds are over 0.2 s, and a turn counts from 2% of the distance on. Differences of places are shares of the way
@@ -7413,7 +7413,7 @@ outside, and so do looks at full props, which ask for triangles too. The triangl
 
 ## C-110: Hits on the model of a character
 
-`MeshHitDetection` of a character profile lets shots hit the model that somebody sees, not the shapes of `MainBB` and `ProjBB`. All of this is read in KovaaKs 3.9.16 and its files, unless it says otherwise.
+`MeshHitDetection` of a character profile lets shots hit the model that somebody sees, not the shapes of `MainBB` and `ProjBB`. All of this is from the code of KovaaKs 3.9.16 and its files [read], unless it says otherwise.
 
 **What is there to hit** (0x141071190). As the game loads a profile, it takes the collision of all shapes of the body away, also of those that only projectiles hit. Without `MeshHitDetection`, it gives it back to those that the profile uses.
 With it, only the model has some: its object type is `Pawn` like that of the shapes, so rays, projectiles, explosions, the balls of abilities, the objects of a map and the search for a free place meet it like them. The capsule that moves a character stays the same.
@@ -8003,3 +8003,56 @@ has a limit in `BotMaxLives`. Another such bot throws the player up into a telep
 **Zones that take away all health.** A `Hurt` with a `Damage` of at least the health of the player kills them like one with `Kill`, so it becomes a `Kill_Block` too. Until 2026-12-30, the acid in "Doom" did nothing, because its zone has 100,000 damage instead.
 
 **Limits.** Bots that come back without an end, such as those that the boss calls, appear once. Whoever shoots a bot of a later part of the level through a gap opens the next door that much sooner: in "Doom" the third door and the way back by up to two kills, for the two bots in the basement.
+
+## C-121: A player who dives
+
+**KovaaKs [read in the file, played in the simulation].** In "Cave Diving - @wa11p1per", the player flies where the view looks (`IsFlyer`, `FlightObeysPitch`), always at 1,500 cm/s, through a cave of 59 tubes without branches. A recording (`PlaybackOnSpawn`, `OverrideMovement`, `OverrideAbilities`, `LoopUponCompletion`) holds the key for ahead and the melee ability "mouth" all the time, so whoever plays presses no key and only moves the mouse.
+The bite reaches a ball of 20 cm right in front of the body (C-010) and kills each of the 17 fish, which come once. Only the time that is left gives points (`ScorePerTime`). A simple diver who steers from fish to fish needs 28.5 s for the 400 m.
+
+**Aimbeast [read]** (`AB_C_Trainer`).
+- A player walks. Nothing lets them fly, and a leap or a blink never goes up or down with the view (18416 to 18714, 26056 to 26409). `MaxWalkableAngle` says how steep the ground can be on which a player walks (10698). The walking of the engine keeps the level speed on a slope.
+- A recording moves the player where the view looks, and no key does anything meanwhile (`EnablePossession?`, 52355). While something is within 125 cm to the left or right, the step that it plays also leads to the other side, until the next step begins (59988 to 62079, C-094). The first conversion had a single step without an end, so the player went on to the other wall, and from there back, for ever.
+- A bot only notices a contact (`ON COLLISION`) whose side leads up by less than 0.5 (`AB_M_BOT` 98702). So a player whose head meets a bot from below touches nobody.
+
+**Conversion [chosen, since 2026-12-30]** (`core/convert/src/dives.rs` and its folder). It is for a player who flies where they look and bites, if all bots are at most a fifth as fast as the player, come once, and die by one bite.
+
+- **The recording** leads ahead as in the source, in short steps that repeat every 0.3 s. So nobody presses a key, and near a wall the player only drifts away from it for as long as it is near.
+- **The way.** The converter looks for a way from the start past all bots, on which the body of the new player has room everywhere, and which is nowhere steeper than 77 degrees. It stays away from the walls and keeps its direction where it can. In a shaft, it goes up from one side to the other, and ends near the last bot on a level part. If there is none, or if a bot is farther than 5 m away from it, nothing of this is done.
+- **The floor.** Invisible plates lie below that way, from wall to wall, and only stop characters. So the player is in the middle of the cave like the diver, and nobody gets stuck at the edges where the tubes meet. Where the way turns on a slope, the outer side of the next plate would be higher by its half width times the slope and the sine of the turn. So a fan of plates lies there, each of which turns so little that this is a step of at most 45 cm.
+- **The speed** on the level is the one with which the whole way takes as long as in the source. The player walks on slopes of up to 80 degrees and cannot jump.
+- **The bots** stand still beside the way, as far to the side as in the source if there is room, but at the height of the player. If the player would first meet one from below, as on a steep climb, it waits at the nearest place along the way where that is not so. In "Cave Diving", three fish do, among them the one in the dome at the end. A touch takes them away (C-118), and the run is over when all are gone.
+- **Points.** In a race, a touch gives the one point that a kill gives otherwise (C-028), because it is no kill. So the time that is left still ranks the runs.
+
+**All settings of "Cave Diving" that are not at their defaults**, with what does the same:
+
+| KovaaKs | What it does there | Aimbeast |
+|---|---|---|
+| `PlaybackOnSpawn`, `OverrideMovement`, `LoopUponCompletion` | Holds the key for ahead all the time | `EnablePossession?`, `PossessionMovProfile` with "Forward" |
+| No `OverrideRotation` | The mouse turns the view | The same |
+| `IsFlyer`, `FlightObeysPitch`, `Gravity=0` | Flies along the view | Nothing. The invisible plates with `MaxWalkableAngle` 80 |
+| `MaxSpeed=1500`, `Acceleration=8000` | The speed in every direction | `MovSpeed` 1156 on the level, `MovAcceleration` 8000 |
+| "mouth": `HurtboxRadius=20`, `HurtboxDamage=1`, `FullyAuto`, held by `OverrideAbilities` | Kills whom the player swims into | `ON COLLISION` of the fish: `POINTS BONUS`, `DESTROY` |
+| `DisableCharacterCollision` | The fish do not stop the player | `EnableBotCollisions?`, because only that notices the touch, which takes the fish away at once |
+| `MainBBRadius=40`, `MainBBHeight=80` | A round body | 52 cm wide and 170 cm high, for every player |
+| `BotMaxLives=1`, `MaxHealth=1` | Each fish comes once | `CycleBotProfiles?`, `OnBotCycleFinished` = `END SESSION` |
+| `MaxSpeed=150`, "#1str" | The fish swim to and fro | They stand still, because a wall would take them away too |
+| `ScorePerTime=1000`, `Timelimit=120` | Points for the time that is left | `TIME REMAINING` twice, one point for each fish |
+| `LockFOVRange`, 103 | A fixed field of view | `FixedHFOVRange?`, 103 |
+| `HideWeapon`, no weapon | Nobody shoots | A weapon without damage |
+| `CharacterModel=Diver`, `ThirdPersonCamera=false` | Nobody sees the own body | `DisableThirdPerson?` |
+
+**Played [simulated].** With 16 ways to steer that only turn the view, every run gets to the end of the cave, also at 60, 120 and 960 frames per second. The best ones get all 17 fish in 28.6 s. All others flew past a fish by at least 13 cm.
+
+**Limits.** The player does not steer up and down. With the same level speed, they are slower than the diver on level parts and faster on steep ones. The fish do not swim. The eyes are 75 cm above the middle of the body.
+
+## C-122: The same keys as in the source
+
+**Conversion [chosen, since 2026-12-30]** (`core/convert/src/controls.rs`). A step of the converter that changes a scenario before it is written has to say why if the player needs other keys after it, and the report shows that reason. Without one, the step is taken back, and the report says so too. Other keys are needed if a recording moved the player before and no longer does, or the other way around, or if the keys for walking or jumping begin or stop to do something. On that day, the first floor of "Cave Diving" (C-121) let the player hold W, while a recording
+does that in the source and whoever plays only moves the mouse.
+
+**Every conversion is compared [simulated].** The tests read each conversion back and compare the keys with those of the source (`core/tests/common/controls.rs`). That holds for all 2,068 installed scenarios of KovaaKs and all 470 of Aimbeast, but for three workarounds, which are on a list there with the reason that the report shows: the leap in both "Frog The Escaper" (C-119), and the launch pad in "Smooth Your Frog" (C-094).
+
+**Players who can only jump.** In KovaaKs, a player with `MaxSpeed=0` still jumps. `DisablePlayerMovement?` of Aimbeast stops that too (`AB_C_Trainer` 16304 **[read]**), and until 2026-12-30 it was on for everybody who cannot walk. Now it is only on for those who cannot jump either, and `MovSpeed` is 0 for the others. In 64 of 69 such scenarios, a jump gets as high and takes as long as in KovaaKs **[simulated]**, such as 133 cm in "SmoothBot Invincible
+Goated". Nobody without gravity ever stands on the ground, so such a player never jumps in either game.
+
+**Limits.** What a writer does instead of something that its game does not have is outside of this, such as a leap instead of the push of an explosion (C-119). It says so in the report. In four "Auto Balanced Strafes", the player still does not jump: the body of KovaaKs is 110 cm high there, so the one of Aimbeast stands in a hole of the floor (C-021) and cannot leave it. In "Geometry Dash Lvl 1", launch pads throw the player in another way.

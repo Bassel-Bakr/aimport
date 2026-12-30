@@ -35,7 +35,7 @@ const PAUSES: &str = "where the recording has no direction, Aimbeast moves the p
 
 /// Reason for a player whom a recording moves near walls.
 const TURNS: &str =
-    "nearer than 3 m to a wall beside or behind the player, the next direction leads away from it";
+    "nearer than 1.25 m to a wall beside or behind the player, a direction leads away from it";
 
 /// Reason for a player whom a recording moves, and who could jump.
 const NO_JUMPS: &str = "the player cannot jump or crouch while the recording plays";

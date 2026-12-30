@@ -318,6 +318,21 @@ fn begun(mover: Mover) -> Mover {
     }
 }
 
+/// Returns a kind of bot that stands still and waits for a touch. It has no speed either, because a bot without a pattern that has one creeps to the middle of the map in the new game.
+pub(crate) fn waiting(mut kind: BotKind, touch: Touch) -> BotKind {
+    kind.places = Vec::new();
+    if let Some(bot) = &mut kind.profile {
+        if moves(&bot.value) {
+            bot.caveats.push(STILL);
+        }
+        bot.value.touch = Some(touch);
+        bot.value.patterns = Vec::new();
+        let movement = &mut bot.value.character.movement;
+        (movement.speed, movement.crouch_speed, movement.acceleration) = (0.0, 0.0, 0.0);
+    }
+    kind
+}
+
 /// Puts the movers into the map and lets all other bots wait for a touch. The run ends when as many of them are gone as may die in the source.
 fn change(scenario: &mut Scenario, movers: Vec<Mover>) {
     let is_over = ends_run(scenario);
@@ -330,19 +345,12 @@ fn change(scenario: &mut Scenario, movers: Vec<Mover>) {
     bots.count -= movers.len() as i32;
     let kinds = std::mem::take(&mut bots.kinds).into_iter().zip(deadly);
     let mut left: Vec<BotKind> = Vec::new();
-    for (mut kind, _) in kinds.filter(|(_, is_deadly)| !is_deadly) {
-        kind.places = Vec::new();
-        if let Some(bot) = &mut kind.profile {
-            if moves(&bot.value) {
-                bot.caveats.push(STILL);
-            }
-            bot.value.touch = Some(Touch {
-                points,
-                ends: is_over,
-            });
-            bot.value.patterns = Vec::new();
-        }
-        left.push(kind);
+    let touch = Touch {
+        points,
+        ends: is_over,
+    };
+    for (kind, _) in kinds.filter(|(_, is_deadly)| !is_deadly) {
+        left.push(waiting(kind, touch));
     }
     if let ([only], true) = (left.as_slice(), has_end) {
         left = vec![only.clone(); bots.count.max(1) as usize];

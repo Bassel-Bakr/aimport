@@ -1,6 +1,8 @@
 //! Conversion between any two games, through the neutral scenario.
 
+mod controls;
 mod courses;
+mod dives;
 mod doors;
 mod fitting;
 mod numbers;
@@ -95,8 +97,15 @@ impl<'a> Conversion<'a> {
             file: &file,
             ..source
         };
-        touches::settle(source, &mut scenario);
-        doors::settle(source, &mut scenario, &mut report);
+        controls::keep(&mut scenario, &mut report, |scenario, report| {
+            touches::settle(source, scenario);
+            doors::settle(source, scenario, report);
+            None
+        });
+        controls::keep(&mut scenario, &mut report, |scenario, _| {
+            dives::settle(scenario, target.body());
+            None
+        });
         let course = courses::course(source, &scenario);
         if let Some(player) = &mut scenario.player {
             player.value.course = course;

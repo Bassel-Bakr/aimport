@@ -69,6 +69,11 @@ pub(crate) fn bite(profiles: &Profiles, bot: &Settings, body: &Settings) -> [f64
     if bot.signed("AbilityUseTimer") <= 0.0 {
         return [0.0; 2];
     }
+    jaws(profiles, body)
+}
+
+/// Reads how much damage all melee abilities of a character do together, and the radius of the largest ball in which one of these does that.
+pub(crate) fn jaws(profiles: &Profiles, body: &Settings) -> [f64; 2] {
     let bites = abilities(profiles, body).map(|ability| {
         let radius = ability.number("HurtboxRadius").unwrap_or_default();
         [ability.signed("HurtboxDamage"), radius]

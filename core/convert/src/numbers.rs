@@ -18,12 +18,66 @@ pub struct Convert {
     pub doors: Doors,
     /// Those of `reach`.
     pub reach: Reaching,
+    /// Those of `dives`.
+    pub dives: Dives,
     /// Those of `fitting`.
     pub fitting: Fitting,
     /// Those of `rebounds`.
     pub rebounds: Rebounds,
     /// Those of `tuning`.
     pub tuning: Tuned,
+}
+
+/// The numbers of `dives`. All lengths are in cm.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Dives {
+    /// How large the cubes are into which the search cuts the cave.
+    pub cube: f64,
+    /// How many cubes the box around a map can have at most.
+    pub most: usize,
+    /// The angle in degrees than which no part of the way is steeper.
+    pub steepest: f64,
+    /// The angle in degrees above which a way that ends on a climb gets a level end.
+    pub climb: f64,
+    /// Up to how much the side can lead up at which the player touches a bot. The game needs less than 0.5.
+    pub under: f64,
+    /// How long the level end of a way is at most that would end on a steeper climb.
+    pub landing: f64,
+    /// Up to how far from the last bot the way can end.
+    pub reach: f64,
+    /// The angle in degrees up to which the player can walk.
+    pub walkable: f64,
+    /// Up to how far from the middle of the body the search avoids walls.
+    pub wide: f64,
+    /// How much longer a step counts that is nearer to a wall, as a share of its length.
+    pub walls: f64,
+    /// How much longer a step counts that turns on the level. On a slope of 45 degrees, it is twice as much, because the plates there stand so much farther apart.
+    pub bend: f64,
+    /// How many times the search begins again without the steps that turned out to have no room.
+    pub tries: usize,
+    /// How many cubes to each side the smoother way is the mean of at most.
+    pub span: usize,
+    /// How long a plate is at least.
+    pub knot: f64,
+    /// Up to how far from the way a bot can be.
+    pub near: f64,
+    /// How far a bot is from walls and plates at least, and by how much it gets higher at a time to be so.
+    pub gap: f64,
+    /// Which shares of its distance from the way a bot can keep, from the first choice on.
+    pub shares: Vec<f64>,
+    /// How wide and how thick a plate is.
+    pub plate: [f64; 2],
+    /// How far a plate goes on at each of its ends.
+    pub overlap: f64,
+    /// How fast the player falls, in cm/s².
+    pub gravity: f64,
+    /// How many seconds the recording lasts that leads the player ahead again and again.
+    pub stride: f64,
+    /// For how many seconds the recording of the source can lead nowhere.
+    pub pause: f64,
+    /// How high a step is that the player takes.
+    pub step: f64,
 }
 
 /// The numbers of `courses`.

@@ -589,6 +589,8 @@ pub struct Player {
     pub course: Vec<Bend>,
     /// Whether the player touches bots instead of shooting at them.
     pub touches: bool,
+    /// The damage that the player does to whom they touch, if an ability does that.
+    pub bite: f64,
 }
 
 /// What happens when the player touches a bot.

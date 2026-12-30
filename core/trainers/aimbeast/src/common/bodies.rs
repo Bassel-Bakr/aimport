@@ -16,6 +16,12 @@ pub(crate) fn is_still(player: &Player) -> bool {
     player.character.movement.speed == 0.0 && player.rocket.is_none()
 }
 
+/// Tells whether no key of the player does anything but shoot. `DisablePlayerMovement?` also stops jumps (`AB_C_Trainer` 16304), so it is not for somebody who can only jump.
+pub(crate) fn is_fixed(player: &Player) -> bool {
+    let movement = &player.character.movement;
+    is_still(player) && !(movement.can_jump && movement.jump_speed.max > 0.0)
+}
+
 /// Returns where the eyes of the player are, if the player cannot move, so that nothing gets between them and a target.
 pub(crate) fn player_eyes(scenario: &Scenario) -> Option<Point> {
     let player = &scenario.player.as_ref()?.value.character;

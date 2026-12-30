@@ -29,6 +29,10 @@ name = "constants"
 path = "constants.rs"
 
 [[test]]
+name = "rules"
+path = "rules.rs"
+
+[[test]]
 name = "props"
 path = "props.rs"
 
