@@ -21,6 +21,10 @@ name = "aimbeast_maps"
 path = "aimbeast_maps.rs"
 
 [[test]]
+name = "installed"
+path = "installed.rs"
+
+[[test]]
 name = "features"
 path = "features.rs"
 

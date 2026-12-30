@@ -6,35 +6,23 @@ mod tests;
 /// A reason why a conversion cannot be the same, with one way that is recommended and one other.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Choice {
-    /// Nobody can fly: a recording leads the player ahead, or the player does that.
-    Carried,
-    /// No scenario can put the camera above the player: the player touches bots, or floats there and shoots down.
-    Touch,
-    /// Nothing reacts to the death of a certain bot: doors open when all bots in front of them are dead, or are open from the begin.
-    Doors,
     /// Own shots never push the player: the button for shooting leaps, or the key for jumping.
     Leap,
+    /// The player is higher than in the source: they stand in a pit, or their eyes are too high.
+    Pit,
     /// Bots repeat recorded movement: they do, or they move at random with similar times.
     Recordings,
 }
 
 impl Choice {
     /// All of them.
-    pub const ALL: [Self; 5] = [
-        Self::Carried,
-        Self::Touch,
-        Self::Doors,
-        Self::Leap,
-        Self::Recordings,
-    ];
+    pub const ALL: [Self; 3] = [Self::Leap, Self::Pit, Self::Recordings];
 
     /// Returns its short name, which stays the same in all versions.
     pub fn key(self) -> &'static str {
         match self {
-            Self::Carried => "carried",
-            Self::Touch => "touch",
-            Self::Doors => "doors",
             Self::Leap => "leap",
+            Self::Pit => "pit",
             Self::Recordings => "recordings",
         }
     }

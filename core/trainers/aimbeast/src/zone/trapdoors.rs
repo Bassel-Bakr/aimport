@@ -10,6 +10,7 @@ use crate::AIMBEAST;
 use crate::common::blocks::{Block, INVISIBLE};
 use crate::common::hole::{Hole, box_solid};
 use crate::common::places::{List, field, transform};
+use crate::common::rides::Ride;
 use crate::file::format::{FString, StructArray, Tag, TagValue};
 use contracts::report::Report;
 use contracts::scenario::map::{Effect, Map, Passage, Zone};
@@ -28,12 +29,6 @@ pub(crate) const CONTAINERS: List = List {
 
 /// The number of an invisible block among those that a container can be.
 const UNSEEN: i32 = 31;
-
-/// The number of a plain cube that everybody sees.
-const SOLID: i32 = 4;
-
-/// The number of a block that ends the run.
-const LAST: i32 = 30;
 
 /// Reason for a bot that a trapdoor takes the place of.
 const FALLS: &str = "nothing throws the player up in Aimbeast, so the player falls through an invisible trapdoor into a teleporter at the kill before";
@@ -253,23 +248,6 @@ impl Shaft {
     }
 }
 
-/// How a visible block that ends the run goes from one place to the next.
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Turning {
-    /// The places to which it goes, one after the other.
-    pub places: Vec<Block>,
-    /// Whether it goes to the first one again after the last one.
-    pub repeats: bool,
-    /// Seconds between two ends of its timer.
-    pub every: f64,
-    /// How much later the first one is.
-    pub wait: f64,
-    /// Seconds for each way.
-    pub time: f64,
-    /// The power of the time with which a way begins and ends.
-    pub power: f64,
-}
-
 /// Returns the fields of a container that is an invisible block and is gone after so many kills. All that other events need has the values of the editor.
 pub(crate) fn vanishing(block: &Block, kills: i32) -> Vec<Tag> {
     let mut fields = plain(block);
@@ -279,53 +257,32 @@ pub(crate) fn vanishing(block: &Block, kills: i32) -> Vec<Tag> {
     fields
 }
 
-/// Returns the fields of a container that everybody sees, and that is gone after so many kills.
-pub(crate) fn door(block: &Block, kills: i32) -> Vec<Tag> {
-    let mut fields = vanishing(block, kills);
-    fields[1].value = TagValue::Int(SOLID);
-    fields[2].value = TagValue::Bool(true);
-    fields
-}
-
-/// Returns the fields of a container that ends the run at a touch and moves.
-pub(crate) fn container(block: &Block, turning: &Turning) -> Vec<Tag> {
-    let mut fields = plain(block);
-    let of = |value: fn(&Block) -> TagValue| turning.places.iter().map(value).collect();
+/// Returns the fields of a container that is an invisible block and moves on in each step. Its timer ends twice in a step, and does nothing while the block moves. So a way that comes too late in a
+/// long frame only costs half a step.
+pub(crate) fn moving(ride: &Ride) -> Vec<Tag> {
+    let mut fields = plain(&ride.first);
+    let half = TagValue::Float((ride.step / 2.0) as f32);
+    let of = |value: fn(&Block) -> Point| {
+        let points = ride.places.iter().map(value);
+        points.map(|point| TagValue::Vector(point.axes().map(|axis| axis as f32)))
+    };
+    let turns = vec![TagValue::Rotator([0.0; 3]); ride.places.len()];
     let changes = [
-        (1, TagValue::Int(LAST)),
-        (2, TagValue::Bool(true)),
         (3, words("TIMER")),
-        (5, TagValue::Float(turning.every as f32)),
+        (5, half.clone()),
         (6, words("CHANGE TRANSFORM (CYCLE)")),
-        (7, TagValue::Int(turning.places.len() as i32)),
-        (8, list(FIELDS[8], "Vector", of(|it| vector(it.position)))),
-        (
-            9,
-            list(FIELDS[9], "Rotator", of(|_| TagValue::Rotator([0.0; 3]))),
-        ),
-        (10, list(FIELDS[10], "Vector", of(|it| vector(it.scale)))),
-        (11, words(if turning.repeats { "LOOP" } else { "NONE" })),
-        (13, TagValue::Float(turning.time as f32)),
-        (
-            19,
-            ease(if turning.power > 1.0 {
-                "EaseInOut"
-            } else {
-                "Linear"
-            }),
-        ),
-        (20, TagValue::Float(turning.power as f32)),
-        (22, TagValue::Float(turning.wait as f32)),
+        (7, TagValue::Int(ride.places.len() as i32)),
+        (8, list(FIELDS[8], "Vector", of(|it| it.position).collect())),
+        (9, list(FIELDS[9], "Rotator", turns)),
+        (10, list(FIELDS[10], "Vector", of(|it| it.scale).collect())),
+        (13, TagValue::Float(ride.way as f32)),
+        (22, half),
+        (11, words(if ride.goes_round { "LOOP" } else { "NONE" })),
     ];
     for (index, value) in changes {
         fields[index].value = value;
     }
     fields
-}
-
-/// Returns a point as the file has it.
-fn vector(point: Point) -> TagValue {
-    TagValue::Vector(point.axes().map(|axis| axis as f32))
 }
 
 /// Returns a text as the file has it.
@@ -334,7 +291,7 @@ fn words(text: &str) -> TagValue {
 }
 
 /// Returns the fields of a container that is an invisible block and does nothing, with the values of the editor.
-fn plain(block: &Block) -> Vec<Tag> {
+pub(crate) fn plain(block: &Block) -> Vec<Tag> {
     let values = [
         TagValue::Transform(transform(block)),
         TagValue::Int(UNSEEN),

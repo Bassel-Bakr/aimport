@@ -691,20 +691,6 @@ impl Obstacles {
         sides.any(|(normal, _)| (heights[0]..heights[1]).contains(&normal.z))
     }
 
-    /// Tells whether only upright walls are between two heights, each of which goes all the way from one to the other. So whatever is below and above is flat and equally high everywhere.
-    pub fn is_level(&self, [low, high]: [f64; 2]) -> bool {
-        let still = self.bodies.still.iter();
-        let mut between = still.filter(|body| body.low.z < high && body.high.z > low);
-        let is_upright = |(normal, _): &(Point, f64)| {
-            let lean = normal.z.abs();
-            lean < PHYSICS.obstacles.flat || lean > 1.0 - PHYSICS.obstacles.flat
-        };
-        between.all(|body| {
-            let is_whole = body.low.z <= low && body.high.z >= high;
-            is_whole && !body.sides.is_empty() && body.sides.iter().all(is_upright)
-        })
-    }
-
     /// Tells whether something is around a point.
     pub fn contains(&self, point: Point) -> bool {
         let mut bodies = self.bodies.over(point, 0.0);

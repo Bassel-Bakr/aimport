@@ -59,9 +59,10 @@ A second weapon to choose comes last of all.
 | Bots of one spawn group come back together, if all bots share the group (C-062) | 3 |
 | Points for distance only count the time at full speed (C-050) | 27 |
 | Points for strafes come while a strafe lasts, and its time only counts at full speed (C-050) | 23 |
-| Paths between two waypoints become a movement to and fro that starts at the lower one (C-051) | 11 |
-| Paths round more waypoints become tracks of launch pads, partly nearer or farther away (C-052) | 2 |
-| Paths round more waypoints that touch a wall become hops along spawn points, 25 times a second (C-051) | 6 |
+| Paths between two waypoints become a movement to and fro. The bot always turns around at the same places, and one of KovaaKs now and then flies past its waypoint (C-051) | 21 |
+| Paths round more waypoints lead over an invisible block that carries the bot, which is 1.5 times as fast and rests in between, ten times a second (C-051) | 7 |
+| Paths whose bot appears inside of a wall become tracks of launch pads, partly nearer or farther away (C-052) | 1 |
+| Paths of bots that somebody can kill go round and round on such a block if launch pads do not work: after a kill, the next bot waits until it comes by again (C-051) | 0 |
 | Targets that fly at the player grow in their place instead (C-044) | 28 |
 | Turns at walls: bots look for them on their sides, or have the times that they really have (C-039) | 1,063 |
 | Walls that throw bots back in the air only stop them (C-042) | 122 |
@@ -94,9 +95,12 @@ A second weapon to choose comes last of all.
 | Conditions for the points for distance, and points for strafes besides those for distance (C-050) | 12 |
 | Paths of bots that take turns, such as the Flow Fix Osu sliders, and paths that do not come back (C-051) | 4 |
 | Waits at waypoints (C-051) | 4 maps |
+| Weapons that make a bot faster while it holds them (`MaxSpeedModifier`), such as in VAI 1 Grandmaster Accel, where it is 1.35 times as fast for most of the time. The report does not say so yet | not counted yet |
+| Bots that fly straight up or down leave their body at their spawn point in Aimbeast. If it could keep all others away, nothing blocks spawn points, and two targets may appear inside each other (C-027) | 3 |
 | Bots that follow the strafes of a player who can move: they keep their own ones (C-054) | 21 |
 | Bots that go back to their spawn point at the sight of the player (C-054) | 3 |
 | Speed up that walls which lean give a bot: Aimbeast never lifts a body along a wall, so stronger jumps or less gravity make up for the height (C-042) | not counted yet |
+| New bots of Aimbeast only begin to move 0.15 s after they appear (docs/app.md), and those of KovaaKs at once. No setting changes that. So a target that is shot after 1 s is up to 20% slower on average, such as in Multi-directional Tracking, and as fast as in the source once it moves | most with targets that die soon |
 | Bots that appear in a wall: in VT Penta Bounce Advanced S5, they jitter by about 5 cm for up to 0.2 s until Aimbeast has pushed them out, which KovaaKs does not do | not counted yet |
 | Shots of bots at other bots, beside the player, or that stay with the bot (C-056) | 16 |
 | Explosions that hurt a player who can walk, bullets that explode, damage of misses to bots nearby (C-057) | 5 |
@@ -121,7 +125,7 @@ Before, it was 38 of only 42 (90%). What the other 72 lose, where a scenario can
 | Factors of the score, spawn points in their order, a setting that is not known | 5 |
 
 - Not built yet: bots that leap or shoot, and scenario events that cycle through bots. Blinks at hits are converted
-  (C-046), and so is a single bot that hops along spawn points in their order, which follows a path then (C-051).
+  (C-046), and so is a single bot that hops along spawn points in their order, which follows a path then (C-051). A bot that stands on a block that moves is not read as one with a path yet.
 - Every run scores 0 in DMR, NTEC, OBEYA and OBIR, because only hits on the head give points there. KovaaKs gives the same points for a hit wherever it lands and only tells the head by its damage (`HeadshotMultiplier`),
   which is the same for the body here. More damage for the head would kill sooner.
 - Only a kill puts bullets back in KovaaKs (C-019). In AIR HOCKEY 360 (NORESET) and TRM APEX ARENA - MID DODGE CLICK each hit fills the magazine, but the bots never die. So the player has to reload after 4 and 6 shots, also if all of them hit.

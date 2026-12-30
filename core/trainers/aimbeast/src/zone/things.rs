@@ -88,8 +88,6 @@ pub(crate) struct Leading {
     pub stops: bool,
     /// Whether chance chooses the way out, and they do not come in turn.
     pub is_random: bool,
-    /// Whether everybody sees it.
-    pub is_seen: bool,
 }
 
 /// Returns the fields of a teleporter with a number, which leads to those with other numbers. Whoever gets out looks ahead.
@@ -97,11 +95,7 @@ pub(crate) fn portal(
     block: &Block,
     id: i32,
     to: &[i32],
-    Leading {
-        stops,
-        is_random,
-        is_seen,
-    }: Leading,
+    Leading { stops, is_random }: Leading,
 ) -> Vec<Tag> {
     let count = to.len() as u32;
     let list = |kind: &str, value: Vec<[u8; 4]>| {
@@ -117,7 +111,7 @@ pub(crate) fn portal(
     };
     let values = [
         TagValue::Transform(transform(block)),
-        TagValue::Bool(is_seen),
+        TagValue::Bool(false),
         TagValue::Bool(stops),
         TagValue::Bool(is_random),
         TagValue::Bool(true),

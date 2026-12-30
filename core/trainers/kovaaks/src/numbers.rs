@@ -101,8 +101,6 @@ pub struct All {
     pub path_aiming: PathAiming,
     /// Those of `path::read`.
     pub path_read: PathRead,
-    /// Those of `path::several`.
-    pub path_several: PathSeveral,
     /// Those of `path::steering`.
     pub path_steering: PathSteering,
     /// Those of `path::write`.
@@ -648,8 +646,6 @@ pub struct MovementRecordings {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MovementRead {
-    /// Seconds of the frame in which a bot walks wherever it appears. Here, that is one of a game with 240 frames a second (docs/porting-followup.md, C-042).
-    pub first_step: f64,
     /// Seconds after which the game goes on with a character that it has put somewhere (docs/porting-followup.md, C-011).
     pub settling: f64,
     /// Seconds after that until it may jump.
@@ -745,22 +741,6 @@ pub struct PathRead {
     pub turn_rate: f64,
     /// Frames in a second of a round that a bot is steered around.
     pub frames: f64,
-}
-
-/// The numbers of `path::several`.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct PathSeveral {
-    /// Steps in degrees to which slopes are rounded, from the finest on, until there are few enough kinds.
-    pub steps: Vec<f64>,
-    /// Most kinds that a bot becomes.
-    pub most_kinds: usize,
-    /// How many parts of a whole way the first way of a bot is counted in.
-    pub parts: f64,
-    /// By which share two lengths or times may differ and still count as the same.
-    pub alike: f64,
-    /// Seconds of a way that never ends in a run.
-    pub endless: f64,
 }
 
 /// The numbers of `path::steering`.

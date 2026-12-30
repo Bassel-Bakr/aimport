@@ -34,9 +34,6 @@ pub(crate) fn write(
         possession,
         above: _,
         rocket,
-        course: _,
-        mirrors: _,
-        touches: _,
         bite: _,
     } = &player.value;
     let mut reasons = Vec::new();

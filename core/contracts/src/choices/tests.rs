@@ -30,11 +30,11 @@ fn choices_do_not_depend_on_each_other() {
 fn missing_choices_are_as_recommended() {
     assert_eq!(Choices::read(|_| None), Choices::default());
     let sent = |key: &str| match key {
-        "carried" => Some(0.0),
+        "leap" => Some(0.0),
         "recordings" => Some(1.0),
         _ => None,
     };
-    let expected = Choices::default().with(Choice::Carried, false);
+    let expected = Choices::default().with(Choice::Leap, false);
     let expected = expected.with(Choice::Recordings, true);
     assert_eq!(Choices::read(sent), expected);
 }

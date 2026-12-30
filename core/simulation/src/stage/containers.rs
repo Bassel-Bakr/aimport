@@ -34,8 +34,6 @@ pub struct Container {
     pub cue: Option<Cue>,
     /// How it changes.
     pub change: Option<Change>,
-    /// The radius of the ball on the floor that it stands for, if it shows where a bot is that ends the run at a touch.
-    pub ball: Option<f64>,
 }
 
 /// What a block does to whoever touches it: it takes them away or ends the run.

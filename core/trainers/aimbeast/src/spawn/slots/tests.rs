@@ -113,6 +113,7 @@ fn hidden_points_lead_to_their_kind() {
         places: ends.map(|(side, _)| at(side).position).to_vec(),
         groups: ends.map(|(_, group)| group).to_vec(),
         halves: vec![50.0; 3],
+        stays: vec![None; 3],
     };
     let mut groups = vec![1, 2];
     let map = &scenario.geometry.as_ref().expect("it has a map").value;

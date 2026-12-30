@@ -306,6 +306,8 @@ impl Old<'_> {
                 life,
                 seed: DESK.general.same,
                 frames: None,
+                is_plain: false,
+                is_uneven: false,
             })
         };
         let scene = look(None)?;
@@ -400,6 +402,8 @@ pub fn wish(number: impl Fn(&str) -> Option<f64>) -> Wish {
         life: life.map(|life| life.max(DESK.general.shortest_life)),
         seed: seed(number),
         frames: None,
+        is_plain: false,
+        is_uneven: true,
     }
 }
 

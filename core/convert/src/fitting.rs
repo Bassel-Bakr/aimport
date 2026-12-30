@@ -7,8 +7,6 @@ mod tests;
 
 use crate::numbers::CONVERT;
 use crate::rebounds::Played;
-use crate::touches;
-use contracts::choices::{Choice, Choices};
 use contracts::report::{Chapter, Note, Report};
 use contracts::scenario::Scenario;
 use contracts::trainer::{Figure, Trainer};
@@ -23,26 +21,21 @@ pub(crate) type Fitted<'a> = (Scenario, Report, Cow<'a, [u8]>);
 pub(crate) fn read<'a>(
     source: &Played<'a>,
     target: &dyn Trainer,
-    choices: Choices,
 ) -> Result<Fitted<'a>, Box<dyn Error>> {
     let Some((file, factors)) = source.game.settled(source.file) else {
-        return enlarge(source, target, choices);
+        return enlarge(source, target);
     };
     let settled = Played {
         file: &file,
         ..*source
     };
-    let (scenario, mut report, file) = enlarge(&settled, target, choices)?;
+    let (scenario, mut report, file) = enlarge(&settled, target)?;
     report.note(settling(factors));
     Ok((scenario, report, Cow::Owned(file.into_owned())))
 }
 
 /// Reads a scenario whose bots only have settings of their own.
-fn enlarge<'a>(
-    source: &Played<'a>,
-    target: &dyn Trainer,
-    choices: Choices,
-) -> Result<Fitted<'a>, Box<dyn Error>> {
+fn enlarge<'a>(source: &Played<'a>, target: &dyn Trainer) -> Result<Fitted<'a>, Box<dyn Error>> {
     let Played {
         game,
         file,
@@ -50,29 +43,19 @@ fn enlarge<'a>(
         find_file,
     } = *source;
     let (scenario, report) = game.read(file, name, find_file)?;
-    let contact = |scenario: &Scenario| {
-        let contact = touches::contact(scenario);
-        contact.filter(|_| choices.has(Choice::Touch))
-    };
     let body = target.body();
-    let factor = body.and_then(|body| factor(&scenario, contact(&scenario), body));
+    let factor = body.and_then(|body| factor(&scenario, body));
     let larger = factor.and_then(|factor| Some((game.enlarged(file, factor)?, factor)));
     let Some((larger, factor)) = larger else {
         return Ok((scenario, report, Cow::Borrowed(file)));
     };
     let (scenario, mut report) = game.read(&larger, name, find_file)?;
-    report.note(note(factor, contact(&scenario).is_some()));
+    report.note(note(factor));
     Ok((scenario, report, Cow::Owned(larger)))
 }
 
 /// Returns how much larger everything has to be for a player with another body, if that has no room where the player begins, and if the player can walk. If the player only touches bots, both bodies have to be equally wide, and something has to be able to touch the new one where a bot of the source does.
-fn factor(scenario: &Scenario, contact: Option<f64>, body: Figure) -> Option<f64> {
-    if let Some(contact) = contact {
-        let player = scenario.player.as_ref()?;
-        let own = player.value.character.hitbox.radius;
-        let least = body.radius + CONVERT.touches.thinnest;
-        return Some((body.radius / own).max(least / contact));
-    }
+fn factor(scenario: &Scenario, body: Figure) -> Option<f64> {
     let character = &scenario.player.as_ref()?.value.character;
     let map = &scenario.geometry.as_ref()?.value;
     let half = character.hitbox.height / 2.0;
@@ -126,18 +109,9 @@ fn settling([size, pace]: [f64; 2]) -> Note {
 }
 
 /// Tells somebody who goes on with the new scenario why everything in it is larger.
-fn note(factor: f64, is_for_touches: bool) -> Note {
-    let [summary, before] = if is_for_touches {
-        [
-            "You touch bots where you did before, so the whole scenario got another size, with all speeds. It plays as before.",
-            "The player has another width than in the new game.",
-        ]
-    } else {
-        [
-            "The rooms are too low for the player of the new game, so the whole scenario grew, with all speeds. It looks and plays as before.",
-            "The player is smaller than in the new game, and the rooms are made for that.",
-        ]
-    };
+fn note(factor: f64) -> Note {
+    let summary = "The rooms are too low for the player of the new game, so the whole scenario grew, with all speeds. It looks and plays as before.";
+    let before = "The player is smaller than in the new game, and the rooms are made for that.";
     Note {
         key: "larger",
         chapter: Chapter::Map,

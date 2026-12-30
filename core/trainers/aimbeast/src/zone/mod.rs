@@ -8,12 +8,8 @@
 //! until the new body touches it at the same moment as the old one.
 
 pub(crate) mod arrivals;
-pub(crate) mod doors;
-pub(crate) mod mirrors;
-pub(crate) mod movers;
 pub(crate) mod parts;
 pub(crate) mod read;
-pub(crate) mod route;
 #[cfg(test)]
 pub(crate) mod samples;
 pub(crate) mod shoves;

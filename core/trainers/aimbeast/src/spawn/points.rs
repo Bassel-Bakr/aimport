@@ -23,6 +23,10 @@ const AWAY_FROM_LAST: &str =
 /// Reason for a player whose view does not stay clear.
 const IN_VIEW: &str = "new bots may appear where the player looks";
 
+/// Reason for bots that may meet because the body of one stays at its point while its target flies away.
+const STAYS: &str = "Aimbeast only moves the target of a bot that flies straight up and down, and its body would \
+                     block spawn points until it dies, so nothing blocks them, and bots may appear inside each other";
+
 /// Which spawn points the bots block.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Blocked {
@@ -37,7 +41,7 @@ pub(crate) struct Blocked {
 /// Decides which spawn points a number of bots block, which also keep a radius around them free. The
 /// player sees those within another radius around the last bot, if any. A dead bot only blocks its
 /// points for a short time, so only the living ones can use them up. Bots that pass through each other may meet at a point if
-/// they keep no radius free, or if there are fewer points than bots (docs/porting-followup.md, C-027).
+/// they keep no radius free, or if there are fewer points than bots (docs/porting-followup.md, C-027). Any may meet if bodies that stay behind would block all points of others.
 pub(crate) fn blocked(
     points: &Points,
     count: i32,
@@ -50,10 +54,12 @@ pub(crate) fn blocked(
         let lasts = points.last(count, radius.max(mark()));
         lasts.then_some(radius)
     };
+    let is_held = points.are_held(count);
+    reasons.extend(is_held.then_some(STAYS));
     if seen > 0.0 {
         let looks_on = delay.is_none_or(|delay| delay.max <= AIMBEAST.spawn_points.looks_on);
         let radius = lasting(count.max(2), seen.max(free_radius));
-        let radius = radius.filter(|_| looks_on || count == 1);
+        let radius = radius.filter(|_| (looks_on || count == 1) && !is_held);
         reasons.push(if radius.is_some() {
             AWAY_FROM_LAST
         } else {
@@ -69,7 +75,7 @@ pub(crate) fn blocked(
     }
     let radius = lasting(count, free_radius);
     let own = lasting(count, 0.0);
-    let nothing = meet && (free_radius == 0.0 || own.is_none());
+    let nothing = is_held || meet && (free_radius == 0.0 || own.is_none());
     if radius.is_none() && !nothing {
         reasons.push(TOO_FEW);
     }
@@ -78,6 +84,14 @@ pub(crate) fn blocked(
         outlasts: false,
         nothing,
     }
+}
+
+/// Tells whether an upright body with its middle, half of its height and its radius keeps bots from a point.
+fn touches((middle, half, radius): (Point, f64, f64), point: Point) -> bool {
+    let way = point - middle;
+    let long = (half - radius).max(0.0);
+    let inside = Point::new(0.0, 0.0, way.z.clamp(-long, long));
+    (way - inside).length() <= radius + AIMBEAST.play.gate_room
 }
 
 /// Points in their order along one axis, so that those near each other are close together.
@@ -127,6 +141,8 @@ pub(crate) struct Points {
     pub groups: Vec<i32>,
     /// Half the height of the tallest body that appears at each point.
     pub halves: Vec<f64>,
+    /// Radius of the widest body that stays at each point while its target flies away, if that is so for the bots there.
+    pub stays: Vec<Option<f64>>,
 }
 
 impl Points {
@@ -144,6 +160,28 @@ impl Points {
             centers.all(|center| !group.has_more(most, center.position, radius))
         };
         others == 0 || numbers.into_iter().all(lasts)
+    }
+
+    /// Tells whether bodies that stay behind while their targets fly away can block all points of a group for a number of bots (`AI_Spawn`
+    /// `IsAnyBotInRange?`).
+    fn are_held(&self, bots: i32) -> bool {
+        let others = usize::try_from(bots).unwrap_or_default().saturating_sub(1);
+        let numbers: BTreeSet<_> = self.groups.iter().copied().collect();
+        let bodies = self.all.iter().zip(&self.halves).zip(&self.stays);
+        let bodies: Vec<_> = bodies
+            .filter_map(|((spawn, half), radius)| Some((spawn.position, *half, (*radius)?)))
+            .collect();
+        let is_held = |number| {
+            let points = self.all.iter().zip(&self.groups);
+            let group = points.filter(|(_, group)| **group == number);
+            let group: Vec<_> = group.map(|(spawn, _)| spawn.position).collect();
+            let held = bodies.iter().map(|body| {
+                let near = group.iter().filter(|point| touches(*body, **point));
+                near.count()
+            });
+            held.max().unwrap_or_default() * others >= group.len()
+        };
+        others > 0 && !bodies.is_empty() && numbers.into_iter().any(is_held)
     }
 
     /// Only keeps the points at which a view lets bots appear, seen from the middle of a player who looks along a way, if these are enough for a number of
@@ -174,6 +212,7 @@ impl Points {
             places: kept.iter().map(|index| self.places[*index]).collect(),
             groups: kept.iter().map(|index| self.groups[*index]).collect(),
             halves: kept.iter().map(|index| self.halves[*index]).collect(),
+            stays: kept.iter().map(|index| self.stays[*index]).collect(),
         }
     }
 

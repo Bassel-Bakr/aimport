@@ -25,53 +25,6 @@ pub struct Map {
     pub looks: Vec<Look>,
     /// The ways out of all gates, one gate after the other.
     pub exits: Vec<Exit>,
-    /// What ends the run by a touch while it goes back and forth.
-    pub movers: Vec<Mover>,
-    /// What stands in the way until enough bots are dead.
-    pub doors: Vec<Door>,
-    /// The ways out that everybody sees and that open when enough bots are dead.
-    pub ways: Vec<Way>,
-}
-
-/// An upright box that everybody sees and that stops everything until so many bots are dead.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Door {
-    /// Its middle.
-    pub place: Point,
-    /// How long it is along each axis.
-    pub size: Point,
-    /// The number of kills after which it is gone. With 0, it never was there.
-    pub kills: u32,
-}
-
-/// A teleporter for the player that everybody sees and that opens when so many bots are dead.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Way {
-    /// Where the middle of the player is in front of it.
-    pub place: Point,
-    /// The direction in which the player looks who gets there from it. The teleporter is on the other side.
-    pub rotation: Rotation,
-    /// Where it leads.
-    pub passage: Passage,
-    /// The number of kills after which it is open. With 0, it always is.
-    pub kills: u32,
-}
-
-/// Something that goes back and forth on a straight line for the whole run, and ends it when the player touches it.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Mover {
-    /// The two places between which it moves.
-    pub ends: [Point; 2],
-    /// After how many seconds of the game it first turns, at the first of them. Until then, it comes from the second one.
-    pub wait: f64,
-    /// How many seconds of the game it takes from one end to the other.
-    pub time: f64,
-    /// How near its middle comes to the axis of the player at a touch.
-    pub reach: f64,
-    /// How far everybody sees it reach from its middle.
-    pub look: f64,
-    /// How slowly it begins and ends each way: the first half of a way grows with this power of the time, and the second half shrinks like that. With 1, it is always as fast.
-    pub power: f64,
 }
 
 /// The mesh that some solids stand for.
@@ -301,6 +254,12 @@ pub struct Trip {
     pub places: Vec<Point>,
     /// Seconds of the game in a step.
     pub step: f64,
+    /// How many seconds of the game earlier or later the bot may be somewhere in another round.
+    pub loose: f64,
+    /// Seconds of the game after which it chooses its direction again. In between, it moves straight on.
+    pub look: f64,
+    /// Seconds of the game from the begin of the run to when it appears.
+    pub begin: f64,
 }
 
 impl Trip {

@@ -5,8 +5,9 @@ use crate::common::blocks::INVISIBLE;
 use crate::map::build::build;
 use crate::spawn::crowds::place_bots;
 use crate::spawn::samples::{area, character, kind, map};
-use contracts::scenario::map::{SpawnGroup, Zone};
+use contracts::scenario::map::{Harm, SpawnGroup, Zone};
 use contracts::scenario::profiles::Head;
+use geometry::solid::Shape;
 use geometry::space::Rotation;
 
 /// The feet of a player who walks and falls are where the source has them, and the eyes of
@@ -44,13 +45,10 @@ fn players_are_placed() {
             possession: None,
             above: None,
             rocket: None,
-            course: Vec::new(),
-            mirrors: Vec::new(),
-            touches: false,
             bite: 0.0,
         };
         let mut given = Vec::new();
-        let start = place_player(Some(&player), &map, &Obstacles::of(&map), &mut given);
+        let start = place_player(Some(&player), &map, &Obstacles::of(&map), false, &mut given);
         let name = format!("{speed} {height} {gravity} {spawn}");
         assert_eq!(start.spawn.position.z, expected, "{name}");
         assert_eq!(start.ground.is_some(), reasons == falls, "{name}");
@@ -101,12 +99,15 @@ fn invisible_blocks_make_room() {
             possession: None,
             above: None,
             rocket: None,
-            course: Vec::new(),
-            mirrors: Vec::new(),
-            touches: false,
             bite: 0.0,
         };
-        let start = place_player(Some(&player), &map, &Obstacles::of(&map), &mut Vec::new());
+        let start = place_player(
+            Some(&player),
+            &map,
+            &Obstacles::of(&map),
+            false,
+            &mut Vec::new(),
+        );
         let name = format!("{speed} {gravity} {surface:?} {heights:?}");
         assert_eq!(start.spawn.position.z, expected, "{name}");
         let found = [start.hole.is_some(), start.ground.is_some()];
@@ -146,13 +147,16 @@ fn thrown_players_get_a_tunnel() {
             possession: None,
             above: None,
             rocket: None,
-            course: Vec::new(),
-            mirrors: Vec::new(),
-            touches: false,
             bite: 0.0,
         };
         let mut reasons = Vec::new();
-        let start = place_player(Some(&player), &map, &Obstacles::of(&map), &mut reasons);
+        let start = place_player(
+            Some(&player),
+            &map,
+            &Obstacles::of(&map),
+            false,
+            &mut reasons,
+        );
         assert!(start.ground.is_none());
         let Some(hole) = start.hole else {
             assert!(reasons[0].contains("enough room"), "{reasons:?}");
@@ -186,13 +190,16 @@ fn places_without_room_move_the_eyes() {
             possession: None,
             above: None,
             rocket: None,
-            course: Vec::new(),
-            mirrors: Vec::new(),
-            touches: false,
             bite: 0.0,
         };
         let mut reasons = Vec::new();
-        place_player(Some(&player), &map, &Obstacles::of(&map), &mut reasons);
+        place_player(
+            Some(&player),
+            &map,
+            &Obstacles::of(&map),
+            false,
+            &mut reasons,
+        );
         assert_eq!(reasons.len(), expected, "{gravity}: {reasons:?}");
         assert!(reasons[0].contains("enough room"), "{reasons:?}");
     }
@@ -205,7 +212,7 @@ fn best_place_is_used() {
     let mut map = map(100.0, &[50.0, -500.0, 200.0]);
     let place = |map: &Map| {
         let mut reasons = Vec::new();
-        let start = place_player(None, map, &Obstacles::of(map), &mut reasons);
+        let start = place_player(None, map, &Obstacles::of(map), false, &mut reasons);
         let height = start.spawn.position.z;
         (height, start.ground.is_some(), reasons.len())
     };
@@ -236,9 +243,6 @@ fn heads_decide_the_room() {
         possession: None,
         above: None,
         rocket: None,
-        course: Vec::new(),
-        mirrors: Vec::new(),
-        touches: false,
         bite: 0.0,
     };
     let mut map = map(900.0, &[-174.0]);
@@ -248,9 +252,78 @@ fn heads_decide_the_room() {
         areas: vec![area(0.0, -174.0, 0.0)],
     }];
     let (obstacles, mut reasons) = (Obstacles::of(&map), Vec::new());
-    let spawn = place_player(Some(&player), &map, &obstacles, &mut reasons).spawn;
+    let spawn = place_player(Some(&player), &map, &obstacles, false, &mut reasons).spawn;
     let (points, _) = place_bots([&map; 2], &[&kind], &obstacles, spawn, &mut reasons);
     let found = [spawn, points.all[0]].map(|spawn| spawn.position.z);
     assert_eq!(found, [87.0, 12.0]);
     assert!(reasons.is_empty(), "{reasons:?}");
+}
+
+/// Places a player with a speed and a height of 100 cm on a map, who may stand in a pit or not. Returns how far the eyes are above where they are in the source, and what is said about that.
+fn placed(map: &Map, speed: f64, digs: bool) -> (f64, Start, Vec<&'static str>) {
+    let mut character = character(100.0, 1.0);
+    character.movement.speed = speed;
+    let wanted = 50.0 + character.eye_height;
+    let player = Player {
+        character,
+        weapons: Vec::new(),
+        clear_view: None,
+        possession: None,
+        above: None,
+        rocket: None,
+        bite: 0.0,
+    };
+    let mut reasons = Vec::new();
+    let start = place_player(Some(&player), map, &Obstacles::of(map), digs, &mut reasons);
+    let eyes = start.spawn.position.z + AIMBEAST.common_bodies.eye_height;
+    (eyes - wanted, start, reasons)
+}
+
+/// A player whose eyes would be too high stands in a pit in a visible floor, and an invisible block carries them if the floor is not that deep. If nobody wants that, nothing changes, but somebody can still
+/// choose it.
+#[test]
+fn short_players_stand_in_pits() {
+    let map = map(900.0, &[50.0]);
+    let (above, start, reasons) = placed(&map, 0.0, true);
+    assert!(above.abs() < 1e-9, "{above}");
+    let pit = start.pit.expect("there is one");
+    assert!(pit.solids.len() > map.solids.len());
+    assert!(!Obstacles::of(&pit).contains(start.spawn.position));
+    assert!(start.ground.is_some() && start.can_dig);
+    assert_eq!(
+        reasons
+            .iter()
+            .filter(|it| it.contains("stands in a pit"))
+            .count(),
+        1
+    );
+    assert!(!reasons.iter().any(|it| it.contains("higher or lower")));
+    let (above, start, reasons) = placed(&map, 0.0, false);
+    assert!(above > 1.0 && start.pit.is_none() && start.can_dig);
+    assert!(reasons.iter().any(|it| it.contains("higher or lower")));
+}
+
+/// Nobody who can walk gets a pit, because they could not leave it. Only boxes get one, and none of them where a zone would notice the player.
+#[test]
+fn some_floors_stay_closed() {
+    let plain = map(900.0, &[50.0]);
+    let (_, start, _) = placed(&plain, 500.0, true);
+    assert!(start.pit.is_none() && !start.can_dig);
+    let mut round = plain.clone();
+    round.solids[0].shape = Shape::Cylinder;
+    let mut deadly = plain;
+    deadly.zones.push(Zone {
+        position: Point::new(0.0, 0.0, -50.0),
+        rotation: Rotation::default(),
+        size: Point::new(100.0, 100.0, 20.0),
+        effect: Effect::Hurt(Harm {
+            damage: f64::INFINITY,
+            pause: 1.0,
+            spares_player: false,
+        }),
+    });
+    for map in [round, deadly] {
+        let (above, start, _) = placed(&map, 0.0, true);
+        assert!(above > 1.0 && start.pit.is_none() && !start.can_dig);
+    }
 }

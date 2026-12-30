@@ -55,8 +55,8 @@ suggest ways around things that the other game cannot do.
 
 | Problem | Suggestion | What came of it |
 |---|---|---|
-| Aimbeast bots cannot follow a path, as in World Map | push the bot along its way, like a maglev train on its track | invisible launch pads along the path carry the bot. World Map has 619 of them |
-| Such a track cannot cross itself, or come close to itself | move parts of it a little farther away | up to four layers in depth. In World Map a layer makes the bot look about 2% smaller |
+| Aimbeast bots cannot follow a path, as in World Map | push the bot along its way, like a maglev train on its track | at first, invisible launch pads along the path carried the bot, 619 of them in World Map. Now it mostly stands on an invisible block that moves along the path, which keeps the time better |
+| Such a track cannot cross itself, or come close to itself | move parts of it a little farther away | up to four layers in depth, for paths that still need launch pads |
 | The bot drifts outward in curves of the track | use the genetic search for this too | it tunes how early and how far inward the launch pads push |
 | Bots of KovaaKs do not turn on the spot at a waypoint | look at their turn rate | the track follows the curve that the bot really takes |
 | Some bots disappeared at the wrong time | remember that creators use negative health as a timer | AimPort reads it as the time that the bot lives |

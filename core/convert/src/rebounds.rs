@@ -336,6 +336,8 @@ impl Played<'_> {
             life: None,
             seed,
             frames,
+            is_plain: true,
+            is_uneven: false,
         };
         finish(
             self.game

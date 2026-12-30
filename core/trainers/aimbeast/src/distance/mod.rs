@@ -11,4 +11,5 @@ pub(crate) mod search;
 pub(crate) mod sliding;
 #[cfg(test)]
 mod tests;
+pub(crate) mod tight;
 pub(crate) mod write;

@@ -1,7 +1,6 @@
 //! Reads how the containers of a map change while a scenario is played (`LoadContainerSettings` of `Container`).
 
 use super::curve;
-use crate::AIMBEAST;
 use crate::common::blocks::CUBE;
 use crate::common::listed::Thing;
 use crate::file::files::Profile;
@@ -33,7 +32,6 @@ pub(super) fn containers(map: &Profile, spares_player: bool) -> Vec<Container> {
         touch: touch(container.whole(NUMBER), spares_player),
         cue: cue(container),
         change: change(container),
-        ball: ball(container),
     });
     all.collect()
 }
@@ -54,17 +52,6 @@ fn touch(number: i32, spares_player: bool) -> Option<Touch> {
         ends_run: number == LAST,
         spares_player,
     })
-}
-
-/// Returns the radius of the ball that a container stands for: a square plate that ends the run, moves, and is as thin as those that show how wide a deadly bot is (`zone::movers`).
-fn ball(container: &Thing) -> Option<f64> {
-    let numbers = &AIMBEAST.zone_movers;
-    let [low, high] = CUBE.ends();
-    let [wide, deep, high] = (high - low).scaled(container.place.scale).axes();
-    let is_square = (wide - deep).abs() <= numbers.even;
-    let is_plate = is_square && high <= numbers.plate + numbers.even;
-    let moves = matches!(change(container), Some(Change::Cycle(_)));
-    (container.whole(NUMBER) == LAST && moves && is_plate).then_some(wide / 2.0)
 }
 
 /// Reads a text in capitals, because the game compares all texts of a container in any case (`NotEqual_StriStri` in `Container` 2611 to 4891).

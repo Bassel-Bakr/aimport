@@ -83,7 +83,7 @@ export function measure(scene: Scene): Measures {
   return { speed, far: range(far), high: range(high), wide: range(widths) };
 }
 
-/** Returns the box around the eyes of the player and all places of targets. Blocks that stand for one count on the level: while another one stands in for them, they are far below. */
+/** Returns the box around the eyes of the player and all places of targets. */
 export function bounds(scene: Scene): Bounds {
   const low: Vec3 = [...scene.eyes];
   const high: Vec3 = [...scene.eyes];
@@ -95,10 +95,6 @@ export function bounds(scene: Scene): Bounds {
     place?.forEach(grow);
   }
   scene.player.forEach((value, i) => grow(value, i % 3));
-  for (const { state, changes } of scene.blocks.filter(({ ball }) => ball !== null)) {
-    for (const { place } of [state, ...changes.map((change) => change.state)])
-      place.slice(0, 2).forEach(grow);
-  }
   return { low, high };
 }
 

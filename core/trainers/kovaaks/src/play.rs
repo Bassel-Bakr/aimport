@@ -16,6 +16,7 @@ pub(crate) mod weapons;
 mod worth;
 
 use crate::KOVAAKS;
+use crate::common::installed;
 use crate::file::format::Document;
 use crate::file::header;
 use crate::file::profiles::Profiles;
@@ -36,6 +37,17 @@ fn scale(top: &Settings) -> f64 {
 
 /// Plays a scenario by the rules of the game. The document says how, and the neutral scenario how it looks.
 pub(crate) async fn play(
+    scenario: &Scenario,
+    document: &Document<'_>,
+    recordings: &[Recording],
+    show: Show<'_>,
+) -> Scene {
+    let is_plain = matches!(&show, Show::Watch(wish) if wish.is_plain);
+    installed::within(is_plain, run(scenario, document, recordings, show)).await
+}
+
+/// Plays it with what may count for it.
+async fn run(
     scenario: &Scenario,
     document: &Document<'_>,
     recordings: &[Recording],

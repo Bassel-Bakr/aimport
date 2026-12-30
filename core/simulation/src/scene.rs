@@ -146,7 +146,6 @@ fn block((container, changes): (&Container, Vec<BlockChange>)) -> Block {
         things: container.shape.iter().map(thing).chain(hurt).collect(),
         state: state(&container.place, [true; 2]),
         changes,
-        ball: container.ball.map(|radius| radius as f32),
     }
 }
 

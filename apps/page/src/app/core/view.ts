@@ -477,7 +477,6 @@ export class View {
     this.states = now;
     const all = scene.blocks.map((block, i) => {
       const state = now[i];
-      if (block.ball !== null) return { state, things: [] };
       const things = placed(block, state).map((thing, j) => ({ thing, colour: colours[i][j] }));
       return { state, things };
     });
@@ -554,7 +553,6 @@ export class View {
     for (const bot of bots) {
       if (!isHelper(bot)) this.putBot(scene, bot, this.paint(scene, bot));
     }
-    this.putBalls(scene);
     if (trails !== undefined) this.putTrails(scene, trails);
     if (marks) this.putMarks(marks, false);
     gl.enable(gl.BLEND);
@@ -572,22 +570,6 @@ export class View {
   private paint({ bots }: Scene, { kind, glow, share }: Shown): Colour {
     if (glow) return GLOW;
     return bots[kind].is_deadly ? DEADLY : tired(share ?? 1);
-  }
-
-  /** Draws the balls for which blocks stand that end the run at a touch, each on the lower side of its block. */
-  private putBalls({ blocks }: Scene): void {
-    blocks.forEach(({ things, state, ball }, i) => {
-      const { place, axes: own, is_seen } = this.states?.[i] ?? state;
-      if (ball === null || !is_seen) return;
-      const corners = things.flatMap(({ sides }) => sides.flat());
-      const middle = (axis: number) => {
-        const all = corners.map((corner) => corner[axis]);
-        return (Math.min(...all) + Math.max(...all)) / 2;
-      };
-      const base = own.reduce((sum, axis, n) => plus(sum, axis, middle(n)), place);
-      const move: Vec3 = [base[0], base[1], place[2] + ball];
-      this.put(this.shapes.sphere, { move, size: [ball, ball, ball], paint: DEADLY });
-    });
   }
 
   /** Draws lines and balls, on top of everything if wanted. */

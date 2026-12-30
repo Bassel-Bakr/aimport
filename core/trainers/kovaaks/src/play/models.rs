@@ -1,6 +1,7 @@
 //! What the files of the game say about the models of its characters (docs/porting-followup.md, C-110). They are content of the game, so they are
 //! not in AimPort. A program that can read the installed game offers them with [`offer`]. Without that, nobody knows them.
 
+use crate::common::installed::is_closed;
 use geometry::space::Point;
 use simulation::arena::skins::{Bone, Frame, Joint};
 use simulation::poses::sequences::Sequence;
@@ -134,7 +135,7 @@ pub fn offer(finder: impl Fn() -> Found + Send + Sync + 'static) {
 
 /// Returns the model with a name and how the files write that, or why there is none. If nobody can look for it, there is no reason either.
 pub(super) fn find(name: &str) -> Result<(&'static str, &'static Figure), Option<String>> {
-    let finder = FINDER.get().ok_or(None)?;
+    let finder = FINDER.get().filter(|_| !is_closed()).ok_or(None)?;
     let found = FOUND.get_or_init(|| (finder.0)()).as_ref();
     let mut models = found.map_err(|reason| Some(reason.clone()))?.iter();
     let model = models.find(|(own, _)| own.eq_ignore_ascii_case(name));

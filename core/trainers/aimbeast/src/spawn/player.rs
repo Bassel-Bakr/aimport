@@ -15,12 +15,16 @@ use contracts::scenario::profiles::{Player, Range};
 use geometry::maths::Maths;
 use geometry::solid::{Solid, Surface};
 use geometry::space::Point;
-use physics::obstacles::Obstacles;
+use physics::PHYSICS;
+use physics::obstacles::{Capsule, Obstacles};
 use physics::walking::{Body, Walls};
 use simulation::zones::Fate;
 
 /// Why a player starts at another place, seen from above.
 const ASIDE_OF_WALLS: &str = "the player starts beside a wall that the smaller body was in, because every player is 52 cm wide";
+
+/// Reason for a pit below the player.
+const PIT: &str = "every player is 170 cm high, so this one stands in a pit in the floor, with the eyes as high as in the source";
 
 /// Size of the invisible block below a player.
 const GROUND_BLOCK: Point = Point::new(100.0, 100.0, 20.0);
@@ -38,6 +42,10 @@ pub(crate) struct Start {
     pub fate: Option<Fate>,
     /// How far the middle of the body is above that in the source.
     pub rise: f64,
+    /// The map with a pit in which the player stands, if they do.
+    pub pit: Option<Map>,
+    /// Whether they could stand in one.
+    pub can_dig: bool,
 }
 
 impl Start {
@@ -160,6 +168,27 @@ impl Place {
         })
     }
 
+    /// Returns the place in a pit in which the eyes are as high as in the source, if they are too high without that, and the map with the pit. There is none if the player of the source has no room
+    /// where they are, because the game puts them elsewhere then.
+    fn with_pit(&self, player: &Player, map: &Map, obstacles: &Obstacles) -> Option<(Self, Map)> {
+        let down = Point::new(0.0, 0.0, self.step);
+        let hitbox = &player.character.hitbox;
+        let [_, floats, _] = PHYSICS.ground.heights;
+        let own = AIMBEAST.common_bodies.eye_height - player.character.eye_height + floats;
+        let middle = self.spawn.position - down + Point::new(0.0, 0.0, own);
+        let old = Capsule::upright(middle, [hitbox.radius, hitbox.height / 2.0]);
+        if obstacles.free_step(&old, (&[], &[]), true) != Some(Point::default()) {
+            return None;
+        }
+        let hole = Hole {
+            space: body(self.spawn.position - down),
+            guided: None,
+        };
+        let dug = (self.step > 0.0).then(|| hole.dig(map)).flatten()?;
+        let place = self.with_hole(&dug, &Obstacles::of(&dug))?;
+        Some((place, dug))
+    }
+
     /// Tells whether the player starts elsewhere than at all of some spawn points, seen from above.
     fn is_aside(&self, spawns: &[Spawn]) -> bool {
         spawns.iter().all(|spawn| {
@@ -254,11 +283,13 @@ pub(crate) fn is_free(player: Option<&Player>, map: &Map, obstacles: &Obstacles)
 /// Finds where the player appears: at the first point with ground below and
 /// enough room. One who cannot walk gets a hole in invisible blocks if these move the eyes, and a
 /// tunnel if there is no room on the way that zones lead. A player who falls gets an invisible block
-/// to stand on if there is no ground, or if it is too low for the eyes of one who cannot walk.
+/// to stand on if there is no ground, or if it is too low for the eyes of one who cannot walk. If something visible is in the way of the right height, there is a pit, unless nobody
+/// wants one.
 pub(crate) fn place_player(
     player: Option<&Player>,
     map: &Map,
     obstacles: &Obstacles,
+    digs: bool,
     reasons: &mut Vec<&'static str>,
 ) -> Start {
     let top = obstacles.column(0.0, 0.0).last().map_or(0.0, |top| top.max);
@@ -292,7 +323,14 @@ pub(crate) fn place_player(
         Some(_) if !place.is_caught => place.with_hole(map, obstacles),
         _ => None,
     };
-    let place = better.unwrap_or(place);
+    let stays = is_still && is_moved && !place.is_caught && better.is_none();
+    let pit = player
+        .filter(|_| stays)
+        .and_then(|player| place.with_pit(player, map, obstacles));
+    let can_dig = pit.is_some();
+    let (deeper, pit) = pit.filter(|_| digs).unzip();
+    reasons.extend(pit.as_ref().map(|_| PIT));
+    let place = deeper.or(better).unwrap_or(place);
     let is_guided = place.hole.as_ref().is_some_and(|it| it.guided.is_some());
     if is_guided && place.is_aside(spawns) {
         reasons.push(ASIDE_OF_WALLS);
@@ -314,6 +352,8 @@ pub(crate) fn place_player(
         hole: place.hole,
         rise: place.rise,
         fate: place.fate,
+        pit,
+        can_dig,
     };
     if !needs_block || !place.has_room {
         return start;

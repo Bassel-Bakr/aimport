@@ -75,6 +75,38 @@ fn flights_share_the_speed() {
     }
 }
 
+/// A bot that sometimes turns between up and down all the time keeps the speed that it needs for its longer ways.
+#[test]
+fn short_ways_do_not_slow_the_others_down() {
+    let settle = |times: &[f64]| {
+        let (movement, _) = settled_bot(|bot| {
+            let movement = &mut bot.character.movement;
+            movement.air_control = 1.0;
+            movement.flight = Some(Flight {
+                up_speed: 600.0,
+                down_speed: 600.0,
+                up_acceleration: 2000.0,
+                down_acceleration: 2000.0,
+                ..Flight::default()
+            });
+            let first = bot.patterns.remove(0);
+            for time in times {
+                let mut pattern = first.clone();
+                let way = Range::new(*time, *time);
+                pattern.value.upward = Some(Swing {
+                    there: way,
+                    back: way,
+                    ..Swing::default()
+                });
+                bot.patterns.push(pattern);
+            }
+        });
+        movement.flight.expect("it flies").up_speed
+    };
+    assert!(settle(&[1.0]) > 400.0);
+    assert_eq!(settle(&[0.03, 1.0]), settle(&[1.0]));
+}
+
 /// The report says that a bot is slower to the sides while it jumps fast.
 #[test]
 fn fast_jumps_are_reported() {

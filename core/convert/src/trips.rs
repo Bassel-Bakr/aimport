@@ -9,8 +9,10 @@ use crate::numbers::CONVERT;
 use crate::rebounds::Played;
 use contracts::scenario::Scenario;
 use contracts::scenario::map::Trip;
-use contracts::scene::{Show, Wish};
+use contracts::scene::{Scene, Show, Wish};
 use geometry::space::Point;
+use physics::PHYSICS;
+use simulation::SIMULATION;
 use simulation::session::finish;
 
 /// Gives the only path of a scenario the way of its only bot in a whole run, if it lives that long and its runs end.
@@ -18,11 +20,42 @@ pub(crate) fn settle(source: Played, scenario: &mut Scenario) {
     let Some(time) = lasting(scenario) else {
         return;
     };
+    let trip = watched(source, time).and_then(|scene| {
+        let [track] = &scene.tracks[..] else {
+            return None;
+        };
+        trip(track, scene.rate, scenario.time_scale.value)
+    });
+    let map = scenario.geometry.as_mut().map(|map| &mut map.value);
+    let groups = map.into_iter().flat_map(|map| &mut map.spawn_groups);
+    for path in groups.filter_map(|group| group.path.as_mut()) {
+        if let Some(round) = trip.as_ref().and_then(round) {
+            path.value.points = round;
+        }
+        path.value.trip.clone_from(&trip);
+    }
+}
+
+/// Returns how many seconds a whole run lasts, or as many as all other runs that are played if it never ends.
+pub(crate) fn whole(scenario: &Scenario) -> f64 {
+    let time = scenario.time_limit.value;
+    let clock = &PHYSICS.clock;
+    if scenario.infinite_time.value || time <= 0.0 {
+        clock.frames as f64 * clock.frame
+    } else {
+        time
+    }
+}
+
+/// Plays the source for some seconds without a player who does anything.
+pub(crate) fn watched(source: Played, time: f64) -> Option<Scene> {
     let wish = Wish {
         time,
         life: None,
-        seed: CONVERT.trips.seed,
+        seed: SIMULATION.judge.runs.start,
         frames: None,
+        is_plain: true,
+        is_uneven: false,
     };
     let Played {
         game,
@@ -30,46 +63,35 @@ pub(crate) fn settle(source: Played, scenario: &mut Scenario) {
         name,
         find_file,
     } = source;
-    let played = finish(game.play(file, name, find_file, Show::Watch(wish)));
-    let scene = played.and_then(Result::ok);
-    let trip = scene.and_then(|scene| {
-        let [track] = &scene.tracks[..] else {
-            return None;
-        };
-        trip(track, scene.rate, time, scenario.time_scale.value)
-    });
-    let map = scenario.geometry.as_mut().map(|map| &mut map.value);
-    let groups = map.into_iter().flat_map(|map| &mut map.spawn_groups);
-    for path in groups.filter_map(|group| group.path.as_mut()) {
-        if let Some(round) = trip.as_ref().and_then(|trip| round(&trip.places)) {
-            path.value.points = round;
-        }
-        path.value.trip.clone_from(&trip);
-    }
+    finish(game.play(file, name, find_file, Show::Watch(wish))).and_then(Result::ok)
 }
 
-/// Returns the last whole round of a way, if it goes round in about the same way again and again. It begins where the bot goes like at the begin of the way.
-fn round(places: &[Point]) -> Option<Vec<Point>> {
-    let numbers = &CONVERT.trips;
+/// Returns the last whole round of a trip, if the bot goes two whole rounds in the same way but for its loose turns. It begins where the bot goes like at the begin of the trip.
+fn round(trip: &Trip) -> Option<Vec<Point>> {
+    let places = &trip.places;
+    let loose = (trip.loose / trip.step).ceil() as usize;
     let steps = places.windows(2).map(|ends| (ends[1] - ends[0]).length());
-    let near = numbers.near as f64 * steps.fold(0.0, f64::max);
+    let near = loose as f64 * steps.fold(0.0, f64::max);
     let count = places.len();
     let apart = |period: usize| {
         let same = count.checked_sub(period)?.min(count / 2);
-        let begin = count - same;
-        let pairs = (begin..count).map(|step| (places[step] - places[step - period]).length());
-        (same >= numbers.fewest).then(|| pairs.fold(0.0, f64::max))
+        let pairs = count - same..count;
+        let pairs = pairs.map(move |step| (places[step] - places[step - period]).length());
+        (same >= period).then_some(pairs)
     };
-    let is_same = |period: &usize| apart(*period).is_some_and(|away| away <= near);
+    let is_same = |period: &usize| {
+        let mut pairs = apart(*period).into_iter().flatten().peekable();
+        pairs.peek().is_some() && pairs.all(|away| away <= near)
+    };
     let last = *places.last()?;
     let left = (1..count).find(|period| (last - places[count - 1 - period]).length() > near)?;
     let period = (left..count).find(is_same)?;
-    let all = period..period + 2 * numbers.near;
-    let best = all.filter_map(|period| Some((period, apart(period)?)));
+    let all = period..period + 2 * loose;
+    let best = all.filter_map(|period| Some((period, apart(period)?.fold(0.0, f64::max))));
     let (period, _) = best.min_by(|(_, one), (_, other)| one.total_cmp(other))?;
     let mut round = places[count - period..].to_vec();
     let from = |first: usize| {
-        let ways = [0, numbers.ahead.min(places.len() - 1)];
+        let ways = [0, loose.min(count - 1)];
         let away = ways.map(|step| (round[(first + step) % period] - places[step]).length());
         away.iter().sum::<f64>()
     };
@@ -78,29 +100,31 @@ fn round(places: &[Point]) -> Option<Vec<Point>> {
     Some(round)
 }
 
-/// Returns how many seconds a run lasts, if the scenario has a single bot at a time, which follows the only path, and if it is no longer than somebody would wait for.
+/// Returns how many seconds a run lasts, if the scenario has a single bot at a time, which follows the only path.
 fn lasting(scenario: &Scenario) -> Option<f64> {
     let map = &scenario.geometry.as_ref()?.value;
     let bots = &scenario.bots.value;
     let paths = map.spawn_groups.iter().filter(|group| group.path.is_some());
     let is_alone = bots.count == 1 && bots.kinds.len() == 1 && paths.count() == 1;
     let time = scenario.time_limit.value;
-    let ends = !scenario.infinite_time.value && time > 0.0 && time <= CONVERT.trips.longest;
+    let ends = !scenario.infinite_time.value && time > 0.0;
     (is_alone && ends).then_some(time)
 }
 
-/// Returns the places of a bot in its track with this many moments in a second, if it was there all the time in a run of some seconds.
-fn trip(track: &[f32], rate: f64, time: f64, time_scale: f64) -> Option<Trip> {
+/// Returns the places of a bot in its track with this many moments in a second of a run, if it stays there from when it appears to the end of the run. A round can begin and end a look of the game earlier or later than another one.
+fn trip(track: &[f32], rate: f64, time_scale: f64) -> Option<Trip> {
     let moments = track.as_chunks::<6>().0;
     let is_there = |moment: &&[f32; 6]| moment[0] >= 0.0;
     let there = moments.iter().skip_while(|moment| !is_there(moment));
-    let places = there.take_while(is_there);
-    let places: Vec<_> = places
-        .map(|moment| Point::from([1, 2, 3].map(|axis| f64::from(moment[axis]))))
-        .collect();
-    let lived = places.len() as f64 / rate;
-    (lived >= time - CONVERT.trips.late).then_some(Trip {
+    let late = moments.len() - there.clone().count();
+    let is_whole = there.clone().all(|moment| is_there(&moment));
+    let places = there.map(|moment| Point::from([1, 2, 3].map(|axis| f64::from(moment[axis]))));
+    let places: Vec<_> = places.collect();
+    (is_whole && !places.is_empty()).then_some(Trip {
         places,
         step: time_scale / rate,
+        loose: 2.0 * CONVERT.trips.look,
+        look: CONVERT.trips.look,
+        begin: late as f64 * time_scale / rate,
     })
 }

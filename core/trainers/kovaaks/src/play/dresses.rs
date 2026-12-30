@@ -1,6 +1,7 @@
 //! The meshes of the models that are made of the shapes of the body, such as `None` (docs/porting-followup.md, C-114). They are content of the game,
 //! so they are not in AimPort. A program that can read the installed game offers them with [`offer`]. Without that, shots hit the usual shapes.
 
+use crate::common::installed::is_closed;
 use constants::Numbers;
 use serde::Deserialize;
 use simulation::arena::bodies::{Dress, Trim, Worn};
@@ -72,7 +73,7 @@ pub(super) fn is_made_of_shapes(name: &str) -> bool {
 
 /// Returns the meshes of a model that is made of the shapes, if somebody knows them.
 pub(super) fn of(name: &str) -> Option<Worn> {
-    if !is_made_of_shapes(name) {
+    if is_closed() || !is_made_of_shapes(name) {
         return None;
     }
     let found = FOUND.get_or_init(look).as_ref().ok()?;
@@ -91,7 +92,7 @@ pub(super) fn trouble(name: &str) -> Option<String> {
     if !is_other || of(name).is_some() {
         return None;
     }
-    if FINDER.get().is_none() {
+    if is_closed() || FINDER.get().is_none() {
         return Some(String::new());
     }
     let reason = match FOUND.get_or_init(look) {

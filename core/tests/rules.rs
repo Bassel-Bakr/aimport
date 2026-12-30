@@ -4,8 +4,8 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// Words in brackets that say how somebody knows something, or that it was only chosen.
-const SOURCES: [&str; 11] = [
+/// Words in brackets that say how somebody knows something.
+const SOURCES: [&str; 8] = [
     "read",
     "confirmed",
     "played",
@@ -13,15 +13,21 @@ const SOURCES: [&str; 11] = [
     "measured",
     "recorded",
     "tested",
-    "chosen",
-    "decided",
-    "inferred",
     "open",
 ];
 
+/// Rules from before 2026-12-31 whose only source is a guess. This list only gets shorter.
+const UNSEEN: [u32; 1] = [123];
+
+/// Words in brackets for what nobody has seen in a game.
+const GUESSES: [&str; 3] = ["chosen", "decided", "inferred"];
+
+/// How many brackets with such a word the rules had on 2026-12-30. This number only gets smaller.
+const GUESSED: usize = 38;
+
 /// Rules from before 2026-12-30 that no test names. This list only gets shorter.
-const UNTESTED: [u32; 24] = [
-    1, 4, 6, 15, 17, 24, 25, 26, 30, 32, 33, 35, 36, 43, 44, 59, 72, 86, 88, 92, 95, 105, 112, 113,
+const UNTESTED: [u32; 23] = [
+    1, 4, 6, 15, 17, 24, 25, 26, 30, 32, 33, 35, 36, 43, 44, 59, 72, 86, 88, 92, 95, 105, 112,
 ];
 
 /// A rule of the docs.
@@ -113,7 +119,7 @@ fn rules_have_tests() {
     let lacking = lacking.filter(|number| !tested.contains(number)).collect();
     let help = "has no test.\n\
         WHY: a conversion is only fixed once something has played it and compared it with the source. Without a test it was called fixed several times while it was not.\n\
-        FIX: write a small made-up scenario in core/tests/conversions that is played in both games with exactly the input of the player, as core/tests/conversions/dives.rs does, \
+        FIX: write a small made-up scenario in core/tests/conversions that is played in both games with exactly the input of the player, as core/tests/conversions/ends.rs does, \
         and name the rule in its first line: //! ... (docs/porting-followup.md, C-NNN).";
     check(&lacking, &UNTESTED, help);
 }
@@ -135,9 +141,39 @@ fn rules_say_where_they_come_from() {
     let help = "does not say where it comes from.\n\
         WHY: what a game does is never guessed. It is read in its decompiled code (the folder `decompiled/`), or played.\n\
         FIX: look up the function, and write behind the bold start of the paragraph where it is, such as\n    \
-        **Aimbeast [read]** (`AB_C_Trainer` 52355).   **Conversion [chosen, since 2026-12-30]** (`core/convert/src/dives.rs`).\n\
-        If nobody could find out, write [open].";
-    check(&lacking, &[], help);
+        **Aimbeast [read]** (`AB_C_Trainer` 52355).   **Conversion [played, 2026-12-30]** (`core/convert/src/trips.rs`).\n\
+        If nobody could find out, write [open] and ask the user. A choice of your own is no source.";
+    check(&lacking, &UNSEEN, help);
+}
+
+/// Nobody adds a choice of their own to the rules.
+#[test]
+fn rules_do_not_get_new_guesses() {
+    let rules = rules();
+    let brackets = rules.iter().flat_map(|rule| {
+        let parts = rule.text.split('[').skip(1);
+        let parts = parts.filter_map(|part| part.split(']').next());
+        parts.map(move |words| format!("C-{:03} [{words}]", rule.number))
+    });
+    let is_guess = |words: &String| {
+        GUESSES
+            .iter()
+            .any(|guess| words.to_lowercase().contains(guess))
+    };
+    let found: Vec<_> = brackets.filter(is_guess).collect();
+    assert!(
+        found.len() <= GUESSED,
+        "BLOCKED: the rules have {} guesses, and may only have {GUESSED}:\n  {}\n\
+        WHY: \"chosen\" beside a rule only says that somebody made it up.\n\
+        FIX: read the code of the game, and write where it is. If the game has nothing for it, write [open], STOP and ask the user.",
+        found.len(),
+        found.join("\n  ")
+    );
+    assert!(
+        found.len() == GUESSED,
+        "there are only {} guesses left. FIX: set GUESSED in core/tests/rules.rs to that",
+        found.len()
+    );
 }
 
 /// Tools for one question do not stay in the project.

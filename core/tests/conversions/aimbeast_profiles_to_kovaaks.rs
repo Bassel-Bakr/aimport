@@ -3751,7 +3751,7 @@ fn high_bots_fly_along_paths() {
 }
 
 /// A bot that hops along a square follows a path along it, and flies for that. Only the corners get waypoints, and the
-/// speed is the distance between two points, which are 50 cm apart, in a life of 0.039 s and the 0.0003 s that a hop is longer.
+/// speed is the distance between two points, which are 50 cm apart, in a life of 0.039 s.
 #[test]
 fn hops_become_paths() {
     let new = convert_hops(&[]);
@@ -3770,11 +3770,11 @@ fn hops_become_paths() {
         new.get("Dodge", "A Path", "WaypointLogic"),
         "FollowAimAtWaypoint"
     );
-    assert_near(new.get("Character", "A", "MaxSpeed"), "1272.2646");
+    assert_near(new.get("Character", "A", "MaxSpeed"), "1282.051256");
     for (key, expected) in [
         ("IsFlyer", "true"),
         ("FlightObeysPitch", "true"),
-        ("FlightVelocityUp", "1272.264605"),
+        ("FlightVelocityUp", "1282.051256"),
         ("Gravity", "0.0"),
     ] {
         assert_eq!(new.get("Character", "A", key), expected, "{key}");

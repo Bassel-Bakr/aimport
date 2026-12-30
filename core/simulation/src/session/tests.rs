@@ -36,9 +36,6 @@ fn scenario() -> Scenario {
             possession: None,
             above: None,
             rocket: None,
-            course: Vec::new(),
-            mirrors: Vec::new(),
-            touches: false,
             bite: 0.0,
         })),
         bots: Sourced::unsourced(Bots {

@@ -92,7 +92,8 @@ fn is_gone(path: &Path, radius: f64) -> bool {
             .map(|ends| off_line(*place, ends[0], ends[1]));
         ways.fold(f64::INFINITY, f64::min)
     });
-    away.all(|away| away <= radius + path.speed * AIMBEAST.path_write.astray)
+    let loose = path.trip.as_ref().map_or(0.0, |trip| trip.loose);
+    away.all(|away| away <= radius + path.speed * loose)
 }
 
 /// Returns the scenario with bots that follow their tracks, and whether scenery had to make room.

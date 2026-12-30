@@ -109,6 +109,11 @@ fn value<'a>(draft: &'a Draft, group: &str, key: &str) -> &'a str {
 
 /// Plays a copy for a round, and returns how far from each corner of the square its bots are when they come closest.
 fn nearest(draft: &Draft) -> [f64; 4] {
+    nearest_after(draft, [0.0, 5.0], 60.0)
+}
+
+/// Plays a copy whose bots live for some seconds, and returns the same for the time between two moments.
+fn nearest_after(draft: &Draft, [from, to]: [f64; 2], life: f64) -> [f64; 4] {
     let parts = &draft.files.parts;
     let find = |wanted: &FileName| {
         let found = parts
@@ -117,16 +122,19 @@ fn nearest(draft: &Draft) -> [f64; 4] {
         Some(found.content.clone())
     };
     let wish = Wish {
-        time: 5.0,
-        life: Some(60.0),
+        time: to,
+        life: Some(life),
         seed: 1,
         frames: None,
+        is_plain: false,
+        is_uneven: false,
     };
     let scene = finish(Aimbeast.play(&draft.files.content, "New", &find, Show::Watch(wish)));
     let scene = scene.expect("it ends").expect("it plays");
     SQUARE.map(|corner| {
         let tracks = scene.tracks.iter();
-        let moments = tracks.flat_map(|track| track.as_chunks::<PARTS>().0);
+        let first = (from * scene.rate) as usize;
+        let moments = tracks.flat_map(|track| track.as_chunks::<PARTS>().0.iter().skip(first));
         let places = moments.map(|&[_, x, y, z, ..]| Point::from([x, y, z].map(f64::from)));
         let distances = places.map(|place| (place - Point::from(corner)).length());
         distances.fold(f64::INFINITY, f64::min)
@@ -145,20 +153,29 @@ fn bots_follow_launch_pads() {
     assert!(nearest.iter().all(|it| *it < 40.0), "{nearest:?}");
 }
 
-/// A bot hops from one spawn point to the next if the player could get into its way.
+/// A bot stands on an invisible block that goes round if the player could get into the way of launch pads.
 #[test]
-fn bots_hop() {
+fn bots_ride() {
     let draft = change(&["One"], &[], &[path("One", 0.0)]).expect("it is alone");
     assert_eq!(count(&draft, "zone"), 0);
-    assert_eq!(value(&draft, "top", "SpawnInOrderID?"), "true");
+    assert_eq!(value(&draft, "top", "SpawnInOrderID?"), "false");
+    assert_eq!(value(&draft, "One.bot", "GravityScale"), "1");
     let nearest = nearest(&draft);
     assert!(nearest.iter().all(|it| *it < 40.0), "{nearest:?}");
 }
 
-/// A track passes corners that are too close together for its pads, so the bot hops there if it is alone. If it is not,
+/// A round takes 4 s here. A bot that dies in the middle of the second one comes back at the start, waits there until the block has come round, and stands on it for the whole third one.
+#[test]
+fn bots_ride_again_after_a_kill() {
+    let draft = change(&["One"], &[], &[path("One", 0.0)]).expect("it is alone");
+    let nearest = nearest_after(&draft, [6.5, 12.0], 6.0);
+    assert!(nearest.iter().all(|it| *it < 40.0), "{nearest:?}");
+}
+
+/// A track passes corners that are too close together for its pads, so a block carries the bot there if it is alone. If it is not,
 /// the path is refused.
 #[test]
-fn small_shapes_need_hops() {
+fn small_shapes_need_blocks() {
     let points = SQUARE.map(|[x, y, z]| [x, y / 20.0, 700.0 + (z - 700.0) / 20.0]);
     let small = Change::Path {
         bot: "One".to_owned(),

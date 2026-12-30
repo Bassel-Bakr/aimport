@@ -104,8 +104,6 @@ export interface Block {
   state: BlockState;
   /** How it changes while somebody watches. */
   changes: BlockChange[];
-  /** The radius of the ball on the floor that it stands for, if it shows where a bot is that ends the run at a touch. */
-  ball: number | null;
 }
 
 /** A change of a block of a map while somebody watches. */

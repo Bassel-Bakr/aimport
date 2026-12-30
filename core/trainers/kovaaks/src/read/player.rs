@@ -53,9 +53,6 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Sourced<Player> {
         possession: None,
         above: None,
         rocket: rocket(first, shooter),
-        course: Vec::new(),
-        mirrors: Vec::new(),
-        touches: false,
         bite: pushes::jaws(profiles, profile)[0],
     };
     let keeps_away = profile.signed("BlockedSpawnRadius") > 0.0;

@@ -23,9 +23,6 @@ fn player(bounces: bool) -> Player {
         clear_view: None,
         above: None,
         rocket: None,
-        course: Vec::new(),
-        mirrors: Vec::new(),
-        touches: false,
         bite: 0.0,
         possession: Some(Sourced::unsourced(Possession {
             name: "Ahead".to_owned(),

@@ -1,75 +1,6 @@
 {
   "trips": {
-    "seed": 1,
-    "longest": 200.0,
-    "late": 0.2,
-    "near": 6,
-    "fewest": 30,
-    "ahead": 10
-  },
-  "courses": {
-    "seed": 1,
-    "longest": 120.0,
-    "patience": 0.25,
-    "creeping": 10.0,
-    "same": 30.0,
-    "least": 3,
-    "still": 5.0,
-    "parallel": 1e-6,
-    "turned": 5.0,
-    "thrown": 1.02
-  },
-  "touches": {
-    "slow": 0.2,
-    "seed": 1,
-    "longest": 30.0,
-    "near": 0.1,
-    "straight": 0.02,
-    "powers": 40,
-    "finer": 0.05,
-    "thinnest": 1.0
-  },
-  "doors": {
-    "seed": 1,
-    "beat": 0.016666666666666666,
-    "patience": 1.5,
-    "time": 12.0,
-    "moment": 0.1,
-    "apart": 3.0,
-    "seeds": 8,
-    "watched": 30.0,
-    "frames": 1,
-    "drop": 200.0
-  },
-  "reach": {
-    "thick": 0.9,
-    "lifts": [0.0, 0.5, 1.0],
-    "most": 1000000
-  },
-  "dives": {
-    "cube": 40.0,
-    "most": 100000000,
-    "steepest": 77.0,
-    "climb": 55.0,
-    "under": 0.4,
-    "landing": 160.0,
-    "reach": 250.0,
-    "walkable": 80.0,
-    "wide": 160.0,
-    "walls": 1.0,
-    "bend": 400.0,
-    "tries": 20,
-    "span": 10,
-    "knot": 200.0,
-    "near": 500.0,
-    "gap": 5.0,
-    "shares": [1.0, 0.8, 0.6, 0.4, 0.2, 0.0],
-    "plate": [600.0, 10.0],
-    "overlap": 30.0,
-    "gravity": 980.0,
-    "stride": 0.3,
-    "pause": 0.05,
-    "step": 45.0
+    "look": 0.1
   },
   "fitting": {
     "most": 12.0
@@ -113,7 +44,6 @@
     ],
     "jumps": [1.0, 0.9, 0.8, 0.7, 0.6],
     "pulls": [0.9, 1.0, 1.2],
-    "brakes": [0.5, 1.0, 1.5],
-    "waits": [1.0, 2.0, 4.0, 8.0]
+    "brakes": [0.5, 1.0, 1.5]
   }
 }

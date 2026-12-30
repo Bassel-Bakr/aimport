@@ -1,6 +1,7 @@
 //! What the files of the game have prepared of the meshes of its brushes and props (docs/porting-followup.md, C-111). It is content of the game, so it
 //! is not in AimPort. A program that can read the installed game offers it with [`offer`]. Without that, the bodies are those that AimPort builds.
 
+use crate::common::installed::is_closed;
 pub use physics::obstacles::{Cuboid, Flat, Hull, Net, Prepared};
 use std::collections::BTreeMap;
 use std::fmt;
@@ -42,7 +43,7 @@ pub fn offer(finder: impl Fn(&Name) -> Found + Send + Sync + 'static) {
 
 /// Returns what is prepared of a mesh, or why that is not known. If nobody can look for it, there is no reason either.
 pub(crate) fn find(name: &Name) -> Result<Arc<Prepared>, Option<String>> {
-    let finder = FINDER.get().ok_or(None)?;
+    let finder = FINDER.get().filter(|_| !is_closed()).ok_or(None)?;
     let mut found = FOUND.lock().unwrap_or_else(PoisonError::into_inner);
     let own = found
         .entry(name.clone())

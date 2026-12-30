@@ -27,6 +27,10 @@ use geometry::maths::Maths;
 use geometry::space::Point;
 use physics::drag::top_speed;
 
+/// Caveat for a bot that also holds its keys for up or down on its way.
+const KEYS: &str =
+    "it also uses its keys for up and down on its path, which would lead it away from that";
+
 /// Caveat for a path that becomes a movement to and fro.
 pub(super) const SWING: &str =
     "its path becomes a movement to and fro, as seen from where the player appears";
@@ -396,7 +400,7 @@ fn level_direction(way: Point) -> Point {
     }
 }
 
-/// Lets a bot move to and fro instead of its patterns.
+/// Lets a bot move to and fro instead of its patterns. Its waypoints lead it, so nothing stays of what its keys did.
 pub(super) fn apply(bot: &mut Bot, found: &Found) {
     let [side, ahead, up] = found.parts;
     let up = if found.falls { 0.0 } else { up };
@@ -420,15 +424,23 @@ pub(super) fn apply(bot: &mut Bot, found: &Found) {
         upward: None,
     };
     for pattern in &mut bot.patterns {
-        let pattern = &mut pattern.value;
-        pattern.sideways = swing(side);
-        pattern.forward = swing(ahead);
-        pattern.upward = swing(up);
-        pattern.first = first;
-        pattern.distance = None;
-        pattern.mate_distance = None;
-        pattern.walls = None;
-        pattern.turns = true;
+        let own = std::mem::take(&mut pattern.value);
+        let has_keys = own.lifts.iter().any(Option::is_some);
+        pattern.caveats.extend(has_keys.then_some(KEYS));
+        pattern.value = Pattern {
+            sideways: swing(side),
+            forward: swing(ahead),
+            upward: swing(up),
+            first,
+            turns: true,
+            name: own.name,
+            weight: own.weight,
+            time: own.time,
+            jumps: own.jumps,
+            crouching: own.crouching,
+            reaction: own.reaction,
+            ..Pattern::default()
+        };
     }
     change_movement(&mut bot.character.movement, found, up);
 }

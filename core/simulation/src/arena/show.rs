@@ -21,10 +21,14 @@ pub async fn perform(scenario: &Scenario, show: Show<'_>, stage: Stage<'_>) -> S
     let (film, lacks_poses) = match show {
         Show::Watch(wish) => {
             let mut arena = Arena::new(stage, wish.seed);
+            if wish.is_uneven {
+                arena.run_unevenly(wish.seed);
+            }
             (watch(&mut arena, &wish), arena.lacks_poses())
         }
         Show::Play { seed, talk } => {
             let mut arena = Arena::new(stage, seed);
+            arena.run_unevenly(seed);
             host(&mut arena, talk).await;
             (Film::default(), arena.lacks_poses())
         }
@@ -117,7 +121,7 @@ impl Arena<'_> {
     /// asked for then, after the strokes that this adds. The speed of the game can change from one frame to the next.
     fn pass(&mut self, end: f64, mut wish: impl FnMut(&mut Vec<Stroke>) -> Hold) -> f64 {
         let spent = PHYSICS.clock.frame / self.speed();
-        while !self.is_over && self.time + self.stage.beat / 2.0 < end {
+        while !self.is_over && self.time + self.usual_beat() / 2.0 < end {
             let wish = wish(&mut self.strokes);
             self.frame(&wish);
         }
@@ -129,7 +133,7 @@ impl Arena<'_> {
     fn frames_until(&self, spent: f64, end: f64) -> usize {
         let picture = PHYSICS.clock.frame / self.speed();
         let begins = std::iter::successors(Some(spent), |begin| Some(begin + picture));
-        let frames = (PHYSICS.clock.frame / self.stage.beat).round() as usize;
+        let frames = (PHYSICS.clock.frame / self.usual_beat()).round() as usize;
         begins.take_while(|begin| *begin < end).count() * frames
     }
 

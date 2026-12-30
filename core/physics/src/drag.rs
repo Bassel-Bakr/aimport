@@ -148,9 +148,9 @@ impl Way {
     /// Returns the highest speed with which nothing but its turns makes the mean speed this low. A turn from one highest speed to the other loses
     /// `speed² / (acceleration · time)` of the mean one.
     fn reaching(&self, mean: f64) -> f64 {
-        let gained = self.acceleration * self.time;
-        let most = if gained > 0.0 {
-            gained / 2.0 * (1.0 - (1.0 - 4.0 * mean / gained).max(0.0).sqrt())
+        let half = self.acceleration * self.time / 2.0;
+        let most = if half > 0.0 {
+            half - (half * (half - 2.0 * mean)).max(0.0).sqrt()
         } else {
             mean
         };
@@ -161,17 +161,18 @@ impl Way {
 /// Returns the highest speeds with which a character that nothing brakes is as fast on average in two directions at right angles as one that uses both
 /// together and gets too fast by that. Both directions are played against each other for that.
 pub fn shared(drag: Drag, ways: [Way; 2]) -> [f64; 2] {
-    let numbers = &PHYSICS.drag;
-    let taken = drag.rate * numbers.beat;
+    let steps = PHYSICS.drag.steps as usize;
+    let beat = PHYSICS.clock.frame / steps as f64;
+    let taken = drag.rate * beat;
     let left = (-taken).exponential();
     let shares = [left, (1.0 - left) / taken];
     let limits = ways.map(|way| way.speed);
-    let half = (numbers.played / numbers.beat / 2.0) as u32;
+    let half = (PHYSICS.clock.frames * steps / 2) as u32;
     let mut speed = [0.0; 3];
     let mut sums = [0.0; 2];
     for number in 0..2 * half {
-        let now = f64::from(number) * numbers.beat;
-        let [level, up] = ways.map(|way| way.gain(now) * numbers.beat);
+        let now = f64::from(number) * beat;
+        let [level, up] = ways.map(|way| way.gain(now) * beat);
         speed = step(drag, shares, speed, [level, 0.0, up], limits);
         if number >= half {
             sums = [sums[0] + speed[0].abs(), sums[1] + speed[2].abs()];

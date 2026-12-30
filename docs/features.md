@@ -41,11 +41,11 @@ row in their report. It does not say how much of the difference you will notice.
 |---|---|---|---|---|
 | Speed, `MaxCrouchSpeed`, acceleration, friction, step height, `Gravity` | `MovSpeed`, `CrouchMovSpeed`, `GravityScale` and similar | Same | Close | KovaaKs has no `BrakingFriction`, so players from Aimbeast mostly stop a little later there. The gravity gets another number, because 1 pulls with 800 cm/s² in KovaaKs and with 1350 cm/s² in Aimbeast. So jumps are as high and as long as before. |
 | Player who cannot walk | `DisablePlayerMovement?`, `MovSpeed` | Same | Same | The eyes are at the same place. Who can jump on the spot still can. |
+| Eye height of a player who cannot walk | – | Close | – | Every Aimbeast player is 170 cm high. If the eyes would be too high, the player stands in a pit in the floor (45). You can untick that before you convert. Round and slanted floors stay closed. |
 | Size and eye height of a player who can walk | – | Left out | Same | No setting: every Aimbeast player is 170 cm high. (413, with flight, speeds and a second weapon) |
 | `JumpVelocity` | `JumpVelocity` | Close | Same | A random height becomes the highest one. The key must be pressed again for each jump. If a recording lets the player jump in place, a launch pad throws them up, each time to another height. |
 | Pushes by bots, `BounceOffWalls` with a recording that moves the player | – | Close | – | Launch pads. They throw the player back at the walls, about as fast (4), or a bit to the side at a jump pad (1). A push away in one direction is left out (6). |
 | Air jumps, flight, jetpack, `TerminalVelocity`, `StrafeSpeedMult`, `BackSpeedMult` | – | Left out | – | No setting for the player, who is equally fast in every direction. |
-| A diver who flies where the view looks through a cave (`FlightObeysPitch`) and bites what they touch | Invisible plates, `MaxWalkableAngle`, `ON COLLISION` | Close | – | You only move the mouse, as in KovaaKs. You are carried along the middle of the cave and do not steer up and down. Slopes make you faster. Touched bots are gone, and they stand still. (1) |
 | Movement rules of older games, such as `EnableQuakeMovement`, and gliding by explosions | – | Close | – | The rules become a steady acceleration (2). Gliding becomes a steady speed that launch pads along the way give (2). |
 | Steepest slope, always 44.8° | `MaxWalkableAngle` | Same | Left out | KovaaKs has no setting for it. |
 | `MaxHealth`, `InvinciblePlayer` | `Health`, `Invincible?` | Same | Same | Health that comes back by itself or for hits and kills is left out: no setting. (1) |
@@ -112,7 +112,8 @@ row in their report. It does not say how much of the difference you will notice.
 | `DamageReactionChangesDirection` | Event for a hit that changes the direction | Close | Close | Hits turn the bot around equally often, but at random and without a delay. (305, with other reactions to hits) |
 | `TargetStrafeOverride`, going back to the spawn point at the sight of the player | – | Left out | – | No setting: the bot keeps its own strafes instead of following those of the player (21), and does not go back (3). |
 | Path between two waypoints | – | Close | – | A movement to and fro. (11) |
-| Round path of three or more waypoints | `SpawnInOrderID?`, hops along spawn points | Searched | Close | Invisible launch pads at the bends carry the bot along its path (2). If it drifts off in bends, a search looks for how early and how far inward they push. A path that touches a wall becomes hops from point to point (6). |
+| Round path of three or more waypoints | `Containers`, an invisible block that moves | Close | – | The bot stands on an invisible block that moves along its path, at the same pace at every frame rate (7). It moves on ten times a second and rests a moment in between. If its bot appears inside of a wall, invisible launch pads at the bends carry it instead (1). If you kill a bot on a block, the next one waits at the start until the block comes by again. |
+| Several spawn points with a straight path each | several bots with a direction each | Close | – | There is a bot for each direction, exactly as many as the paths have (10). It stays on its path for as long as it lives. In 3 of them, two targets may appear inside each other for a moment, because Aimbeast would else keep a new one waiting until another one is shot. |
 | Paths that take turns or do not come back, waits at waypoints | – | Left out | – | No setting. (4 with such paths, 4 maps with waits) |
 | Recorded movement, `PlaybackProfile` | Recorded movement | Close | Close | In Aimbeast, recordings that stop the bot are converted, and those that start when the bot appears (`PlaybackOnSpawn`): it plays their parts in a random order, without jumps. Others are left out. In KovaaKs, the bot moves at random with similar times. With the option "Use recordings", it repeats the same parts in another order, but does not turn around at walls, and the scenario has a second file, `.bin`, which belongs next to it. The option does nothing for a bot that keeps a distance. |
 | Bots that shoot at the player | `CanShoot?` | Close | Left out | The bot shoots at once, and hits always or with a guessed chance of 35% (3). Shots at other bots are left out (16). The way back is not built. |
@@ -163,7 +164,6 @@ Notes about invisible walls, walls that only stop shots, and round shapes are in
 | `Teleporter` with a delay, `Hurt` that only takes some health of the player | – | Left out | – | No setting. (11, with shared launch pads) |
 | `Hurt` that kills the player | `Kill_Block`, `End_Game_Block` | Close | Left out | The zone is visible in Aimbeast. If the player only has one life, it ends the run. The way back is not built. |
 | Bots that throw the player into a teleporter | A container that is gone at a number of kills | Close | – | The player stands on an invisible trapdoor above a teleporter, and falls at the kill before. It only works if a single bot is there at a time, all come in order, and the player is locked in at that place. (1) |
-| Bots that are doors until a button, a guard or a boss is dead | Blocks that are gone at a number of kills | Close | – | All bots before a door have to die, not only the guards. (1) |
 | `Hurt` that kills bots | – | Close | – | The bots die after the time in which the zone would kill them on average, wherever they are. |
 | `Water` | – | Close | – | A block without waves. (4) |
 
@@ -208,7 +208,7 @@ grows instead. AimPort changes one size or time after the other in smaller and s
 as large as the original at each moment. This is not a genetic search either.
 
 If a search finds nothing better, the settings from the formula stay. A bot then keeps its usual wall range or does not
-turn around at walls. A path that still does not work with launch pads becomes hops from point to point or is left out,
+turn around at walls. A path that works neither with a block that moves nor with launch pads is left out,
 and the report says so. The quick level skips the searches for jetpacks, distances and walls. The thorough level tries
 more settings, and plays both bots by all rules of their games when it chooses how a new Aimbeast bot turns around at walls and keeps
 its distance. That can take a minute or more, and was only compared with the originals in part.

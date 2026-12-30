@@ -11,6 +11,7 @@ fn way(along: [f64; 3], first: f64) -> Way {
         time: 2.0,
         first,
         returns: true,
+        fuzz: 1e-3,
     }
 }
 
@@ -21,14 +22,15 @@ fn spawn_points_are_sorted_by_slope() {
     let ways = [
         way([0.0, 1.0, 1.0], 1.0),
         way([0.0, -1.0, 1.0], 1.0),
+        way([1.0, 0.0, 1.0], 1.0),
         way([1.0, 0.0, 1.002], 1.0),
         way([0.0, 1.0, -1.0], 1.0),
         way([0.0, 1.0, 1.0], 0.5),
     ];
     let ways = ways.map(|way| (&area, way));
-    let sorted = sort(&ways, 1.0);
+    let sorted = sort(&ways);
     let counts: Vec<_> = sorted.iter().map(|(_, areas)| areas.len()).collect();
-    assert_eq!(counts, [3, 1, 1]);
+    assert_eq!(counts, [3, 1, 1, 1]);
     for (place, wanted) in sorted[0]
         .1
         .iter()

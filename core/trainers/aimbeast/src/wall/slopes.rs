@@ -18,6 +18,7 @@ mod tests;
 
 use crate::AIMBEAST;
 use crate::common::bodies::half_body;
+use crate::common::free::is_free;
 use crate::common::looks::HEIGHTS;
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number};
@@ -28,6 +29,7 @@ use contracts::scenario::profiles::{Bot, Half, Start};
 use geometry::maths::Maths;
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::Point;
+use physics::obstacles::Obstacles;
 
 /// Reason for a bot that may leave its slope.
 const LEAVES: &str = "a bot that flies along a slope leaves it at walls that are not across it, \
@@ -138,6 +140,11 @@ fn ends(map: &Map, name: &str, slope: Slope) -> Option<Vec<(usize, Point)>> {
     (!areas.is_empty()).then_some(found)
 }
 
+/// Tells whether a bot flies along a slope and never gets to its walls.
+fn passes(map: &Map, name: &str, bot: &Bot) -> bool {
+    Slope::of(bot).is_some() && is_free(bot, map.areas(name), &Obstacles::of(map))
+}
+
 /// Makes the walls at the ends of the slopes of a bot large enough. Tells whether the bot stays on them.
 fn widen(map: &mut Map, name: &str, bot: &Bot) -> bool {
     let Some(slope) = Slope::of(bot) else {
@@ -160,6 +167,7 @@ fn widen(map: &mut Map, name: &str, bot: &Bot) -> bool {
 /// Returns the records with which both parts of a bot turn around at once at the ends of its slope.
 pub(crate) fn records(map: Option<&Map>, name: &str, bot: &Bot) -> Vec<NamedValue> {
     let found = Slope::of(bot).zip(map);
+    let found = found.filter(|(_, map)| !passes(map, name, bot));
     let Some((slope, _)) = found.filter(|(slope, map)| ends(map, name, *slope).is_some()) else {
         return Vec::new();
     };
@@ -187,7 +195,7 @@ pub(crate) fn with_ends(mut map: Map, kinds: &[&BotKind], reasons: &mut Vec<&'st
         .filter_map(|kind| Some((&kind.name, kind.profile.as_ref()?)));
     let mut stay = true;
     for (name, bot) in bots {
-        stay &= widen(&mut map, name, &bot.value);
+        stay &= passes(&map, name, &bot.value) || widen(&mut map, name, &bot.value);
     }
     reasons.extend((!stay).then_some(LEAVES));
     map

@@ -86,10 +86,6 @@ pub struct Dragging {
     pub steps: u32,
     /// The square of a speed that is so low that it has no direction (0x141063610 in KovaaKs).
     pub nothing: f64,
-    /// Seconds of a step in which two directions are played against each other.
-    pub beat: f64,
-    /// For how many seconds they are. Only the second half counts.
-    pub played: f64,
 }
 
 /// The times of a run that the file has.

@@ -1,15 +1,10 @@
 //! Conversion between any two games, through the neutral scenario.
 
-mod controls;
-mod courses;
-mod dives;
-mod doors;
+mod arrivals;
 mod fitting;
 mod numbers;
 mod observing;
-mod reach;
 mod rebounds;
-mod touches;
 mod trips;
 mod tuning;
 
@@ -94,27 +89,13 @@ impl<'a> Conversion<'a> {
         options: impl Into<Options>,
     ) -> Result<Self, Box<dyn Error>> {
         let options = options.into();
-        let choices = options.choices;
-        let (mut scenario, mut report, file) = fitting::read(&source, target, choices)?;
+        let (mut scenario, report, file) = fitting::read(&source, target)?;
         let source = Played {
             file: &file,
             ..source
         };
-        controls::keep(&mut scenario, &mut report, |scenario, report| {
-            touches::settle(source, scenario, choices, report);
-            doors::settle(source, scenario, choices, report);
-            None
-        });
-        controls::keep(&mut scenario, &mut report, |scenario, report| {
-            dives::settle(scenario, target.body(), choices, report)
-        });
         trips::settle(source, &mut scenario);
-        let course = courses::course(source, &scenario);
-        let mirrors = courses::mirrors(source, &scenario);
-        if let Some(player) = &mut scenario.player {
-            player.value.course = course;
-            player.value.mirrors = mirrors;
-        }
+        arrivals::settle(source, &mut scenario);
         let new = Self::new(scenario, report, target, new_name, options);
         Ok(new.watch(source))
     }
@@ -155,13 +136,6 @@ impl<'a> Conversion<'a> {
         };
         let game = (self.target, self.options);
         if let Some(scenario) = tuning::settled(&source, &self.scenario, game, writers) {
-            self.scenario = scenario;
-        }
-        let quickly = |scenario: &Scenario| {
-            let mut unused = Report::default();
-            self.target.write(scenario, quick, &mut unused).ok()
-        };
-        if let Some(scenario) = doors::steadied(self.target, &self.scenario, quickly) {
             self.scenario = scenario;
         }
         let write = |scenario: &Scenario| self.files(scenario).ok();

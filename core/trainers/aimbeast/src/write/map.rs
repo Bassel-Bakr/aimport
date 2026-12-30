@@ -10,6 +10,7 @@ use std::error::Error;
 use crate::common::blocks::Block;
 use crate::common::bodies::is_still;
 use crate::common::pads::TrackPad;
+use crate::common::rides::Ride;
 use crate::file::parts::Parts;
 use crate::file::schema::MAP;
 use crate::map::build::build;
@@ -29,13 +30,13 @@ use crate::spawn::write::point_records;
 use crate::wall::slopes::with_ends;
 use crate::write::bots::NewBots;
 use crate::zone::arrivals::arrivals;
-use crate::zone::mirrors::{self, MIRRORED, SLOWED};
 use crate::zone::shoves::Shoves;
 use crate::zone::springs::Spring;
 use crate::zone::trapdoors::Trapdoor;
 use crate::zone::users::Visitor;
 use crate::zone::walls;
 use crate::{map, zone};
+use contracts::choices::Choice;
 use contracts::report::Report;
 use contracts::scenario::map::{Map, Spawn};
 use contracts::scenario::profiles::Player;
@@ -55,6 +56,10 @@ pub(crate) struct NewMap {
     pub ends: bool,
 }
 
+/// Reason for a player who bounces off walls between zones, each time elsewhere.
+const SLOWED: &str =
+    "walls do not throw an Aimbeast player back, so zones move the player a bit slower along them";
+
 /// Reason for launch pads before walls that throw the player back.
 const BACK: &str = "walls do not throw an Aimbeast player back, so invisible launch pads before them do, with speeds by chance that are about the same, and they also throw bots";
 
@@ -66,6 +71,8 @@ const ANYWHERE: &str = "new bots appear anywhere, not only where the player look
 pub(crate) struct Helpers<'a> {
     /// Launch pads along the paths of bots.
     pub gates: &'a [TrackPad],
+    /// The blocks that carry bots along their paths.
+    pub rides: &'a [Ride],
     /// The sides between which bots change.
     pub sides: Option<&'a Sides>,
     /// The places of bots that always come back to their own one.
@@ -76,6 +83,8 @@ pub(crate) struct Helpers<'a> {
     pub shoves: Option<&'a Shoves>,
     /// The launch pad that throws the player up.
     pub spring: Option<&'a Spring>,
+    /// Whether the player may stand in a pit. The plain floor of a map without anything solid never gets one.
+    pub digs: bool,
 }
 
 /// Writes the map for some bots, which may appear in teleporters, if there is more than a name.
@@ -88,11 +97,13 @@ pub(crate) fn write(
 ) -> Result<NewMap, Box<dyn Error>> {
     let Helpers {
         gates,
+        rides,
         sides,
         tie,
         trapdoors,
         shoves,
         spring,
+        digs,
     } = helpers;
     let name = &scenario.map.value;
     let Some(geometry) = &scenario.geometry else {
@@ -116,6 +127,7 @@ pub(crate) fn write(
         });
     };
     let mut reasons = Vec::new();
+    let digs = digs && !geometry.value.solids.is_empty();
     let player = scenario.player.as_ref().map(|player| &player.value);
     let view = player.and_then(|player| player.clear_view);
     let (map, changes, domes) = settled(
@@ -123,14 +135,19 @@ pub(crate) fn write(
         player,
         &bots.kinds,
         sides.map_or(&[], |sides| &sides.ends),
+        digs,
     );
     let map = with_ground(map, &bots.kinds, &mut reasons);
-    let map = with_ends(map, &bots.kinds, &mut reasons);
-    let (mut walls, invisible) = map::write::blocks(&map);
-    let has_room = |obstacles: &Obstacles| is_free(player, &map, obstacles);
-    let mut invisible = with_tips(invisible, &map, has_room);
-    let obstacles = obstacles(&map, &invisible);
-    let start = place_player(player, &map, &obstacles, &mut reasons);
+    let mut map = with_ends(map, &bots.kinds, &mut reasons);
+    let (mut walls, mut invisible, mut obstacles) = built(&map, player);
+    let mut start = place_player(player, &map, &obstacles, digs, &mut reasons);
+    if start.can_dig {
+        report.offer(Choice::Pit);
+    }
+    if let Some(pit) = start.pit.take() {
+        map = pit;
+        (walls, invisible, obstacles) = built(&map, player);
+    }
     if let Some(hole) = &start.hole {
         invisible = hole.cut(&invisible);
     }
@@ -179,19 +196,16 @@ pub(crate) fn write(
         &mut reasons,
     );
     things.add_tracks(gates);
+    things.rides = rides.to_vec();
     things.add_pads(shoves.map_or(&[], |it| &it.pads));
-    things.add_rooms(shoves.map_or(&[], |it| &it.portals));
     things.add_pads(spring.map(|it| it.pad(start.spawn.position)).as_slice());
     let back = scenario.player.as_ref();
     let back = back.map_or_else(Vec::new, |it| walls::pads(&it.value, &map, &obstacles));
     reasons.extend((!back.is_empty()).then_some(BACK));
     things.add_pads(&back);
-    let thrown = player.zip(start.guided_way());
-    let mirrors = thrown.map(|(player, way)| mirrors::pads(player, way));
-    let mirrors = mirrors.unwrap_or_default();
-    things.add_pads(&mirrors);
-    let bounces = thrown.is_some_and(|(player, _)| player.character.movement.bounces);
-    reasons.extend(bounces.then_some(if mirrors.is_empty() { SLOWED } else { MIRRORED }));
+    let is_thrown = start.guided_way().is_some();
+    let bounces = player.is_some_and(|player| player.character.movement.bounces);
+    reasons.extend((is_thrown && bounces).then_some(SLOWED));
     things.add_rooms(sides.map_or(&[], |sides| &sides.portals));
     for shaft in &shafts {
         things.add_trapdoor(shaft, &map, visitor.as_ref());
@@ -258,15 +272,25 @@ pub(crate) fn write(
     })
 }
 
+/// Builds the visible and the invisible blocks of a map with a player, and what both stop.
+fn built(map: &Map, player: Option<&Player>) -> (Vec<Block>, Vec<Block>, Obstacles) {
+    let (walls, invisible) = map::write::blocks(map);
+    let has_room = |obstacles: &Obstacles| is_free(player, map, obstacles);
+    let invisible = with_tips(invisible, map, has_room);
+    let obstacles = obstacles(map, &invisible);
+    (walls, invisible, obstacles)
+}
+
 /// Returns the map without solids that stop nothing and with balls for its domes, and what became of both. Bots can also come out of teleporters at some points.
 pub(crate) fn settled(
     map: &Map,
     player: Option<&Player>,
     kinds: &[&BotKind],
     ends: &[Point],
+    digs: bool,
 ) -> (Map, Changes, Domes) {
     let starts = |obstacles: &Obstacles| {
-        let start = place_player(player, map, obstacles, &mut Vec::new()).spawn;
+        let start = place_player(player, map, obstacles, digs, &mut Vec::new()).spawn;
         let [movers, mut others] = places(map, kinds, obstacles, start);
         others.extend(ends);
         Starts {

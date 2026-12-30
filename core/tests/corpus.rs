@@ -1007,6 +1007,8 @@ fn look(game: &dyn Trainer, file: &[u8], find_file: FindFile) -> [f64; 2] {
             life: None,
             seed,
             frames: None,
+            is_plain: false,
+            is_uneven: false,
         };
         let scene = finish(game.play(file, "File", find_file, Show::Watch(wish)));
         let scene = scene.expect("nobody plays").expect("the file is valid");
@@ -1108,6 +1110,8 @@ fn rises(game: &dyn Trainer, file: &[u8], find_file: FindFile, first: u64) -> [f
             life: None,
             seed,
             frames: None,
+            is_plain: false,
+            is_uneven: false,
         };
         let scene = finish(game.play(file, "File", find_file, Show::Watch(wish)));
         let scene = scene.expect("nobody plays").expect("the file is valid");

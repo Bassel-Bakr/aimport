@@ -16,6 +16,11 @@ pub struct Wish {
     pub seed: u64,
     /// How many frames the game has in each picture of 1/60 s, if not as many as usual.
     pub frames: Option<u32>,
+    /// Whether nothing counts that only a computer with the installed game knows, such as its models. Every run on which a conversion depends is like that, so that it becomes the same
+    /// everywhere.
+    pub is_plain: bool,
+    /// Whether its frames are as uneven as on a real computer, by the chance of the seed. That is for somebody who watches. Whoever measures or compares something needs even ones, or chance decides that too.
+    pub is_uneven: bool,
 }
 
 /// What somebody does with a scenario.
@@ -97,8 +102,6 @@ pub struct Block {
     pub state: BlockState,
     /// How it changes while somebody watches.
     pub changes: Vec<BlockChange>,
-    /// The radius of the ball on the floor that it stands for in a conversion, if it shows where a bot is that ends the run at a touch (docs/porting-followup.md, C-118).
-    pub ball: Option<f32>,
 }
 
 /// A change of a block of the map while somebody watches.

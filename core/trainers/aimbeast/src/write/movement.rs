@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use crate::common::events;
 use crate::common::events::write::{NewEvent, must_wait};
+use crate::common::free::is_slanted;
 use crate::common::lifts::Way;
 use crate::common::profiles::{PROFILES, longest_used};
 use crate::crouch::write::lasting_speed;
@@ -34,7 +35,7 @@ use contracts::Effort;
 use contracts::report::Report;
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{
-    Bot, First, Movement, Pattern, Range, Rebound, Swing, Touch, weighted_mean,
+    Bot, First, Movement, Pattern, Range, Rebound, Start, Swing, weighted_mean,
 };
 use physics::distances::crossing::Sweep;
 use physics::walls::Room;
@@ -56,6 +57,14 @@ const NO_MATE: &str =
 const ONE_SPEED: &str =
     "an Aimbeast bot is equally fast in every direction, so some directions get another speed";
 
+/// The event that turns a bot around to the sides whenever its flight turns around. The game looks at both at other moments, so times of their own would drift apart.
+const TOGETHER: NewEvent = NewEvent {
+    names: ["ON DIRECTION CHANGED (U/D)", "SWITCH DIRECTION (L/R)"],
+    chance: 1.0,
+    power: None,
+    interval: None,
+};
+
 /// The event of a bot that ends the run at the first hit.
 const OVER: NewEvent = NewEvent {
     names: ["ON HIT", "END MATCH"],
@@ -63,22 +72,6 @@ const OVER: NewEvent = NewEvent {
     power: None,
     interval: None,
 };
-
-/// Returns the events of a bot that the player touches: it gives points and is gone, or ends the run.
-fn touched(touch: Touch) -> impl Iterator<Item = NewEvent> {
-    let event = |effect: &'static str, power: Option<Range>| NewEvent {
-        names: ["ON COLLISION", effect],
-        chance: 1.0,
-        power,
-        interval: None,
-    };
-    let Touch { points, ends } = touch;
-    let bonus = event("POINTS BONUS", Some(Range::new(points, points)));
-    let last = event(if ends { "END MATCH" } else { "DESTROY" }, None);
-    [(points > 0.0).then_some(bonus), Some(last)]
-        .into_iter()
-        .flatten()
-}
 
 /// What the player and the room have to do with the movement of a bot.
 #[derive(Debug)]
@@ -99,14 +92,12 @@ pub(crate) struct Influences {
     pub penalty: f64,
     /// Free height between the floor and the ceiling where the bot appears, if there are both.
     pub height: Option<f64>,
-    /// How many times as strong it brakes, if it waits at that floor and that ceiling.
-    pub stays: Option<f64>,
+    /// Whether the bot never touches anything on its way to and fro.
+    pub is_free: bool,
     /// How it makes up for walls that do not throw it back, if it does.
     pub rebound: Option<Rebound>,
     /// Whether a hit on it ends the run.
     pub ends: bool,
-    /// What happens when the player touches it, if they do not have to shoot at it.
-    pub touch: Option<Touch>,
 }
 
 /// Takes the acceleration away from the records of a bot that never moves by itself. The game would use it to walk back to where the bot just was,
@@ -134,10 +125,9 @@ pub(crate) fn write(
         life,
         penalty,
         height,
-        stays,
+        is_free,
         rebound,
         ends,
-        touch,
     }: Influences,
     body: &mut [NamedValue],
     parts: &mut Parts,
@@ -151,7 +141,6 @@ pub(crate) fn write(
     events.extend(freezes::event(bot));
     events.extend(penalties::event(&bot.character, penalty));
     events.extend(ends.then_some(OVER));
-    events.extend(touch.into_iter().flat_map(touched));
     let Some(main) = main.map(|pattern| &pattern.value) else {
         let mut records = events::write::records(events, reasons);
         rest(movement, body);
@@ -160,7 +149,10 @@ pub(crate) fn write(
     };
     let resting = movement.flight.and_then(|flight| flight.resting);
     let speed = only_speed(&patterns, bot, life, reasons) * turns.speed() * resting.unwrap_or(1.0);
-    let mut records = flight::write::records(main, movement, (height, stays), reasons);
+    let mut records =
+        flight::write::records(main, movement, (height, is_free), &mut events, reasons);
+    let is_led = is_free && is_slanted(bot);
+    events.extend(is_led.then_some(TOGETHER));
     if patterns.iter().any(|it| it.value.jumps.is_some()) {
         let jumps = bot_records(main.jumps, bot, turns.strength(), &mut events, reasons);
         records.extend(jumps);
@@ -256,7 +248,13 @@ pub(crate) fn write(
         let [profile, weight, has_time, min, max] = slot;
         let mut reasons = turns.losses(index, &pattern.value);
         let sideways = turns.sideways(index, &pattern.value);
+        let sideways = if is_led {
+            sideways.map(without_end)
+        } else {
+            sideways
+        };
         let first = turns.first(index, movement::write::start(&pattern.value, life.can_end));
+        let first = if is_led { mirrored(first) } else { first };
         if speed > 0.0 {
             let is_late = detour.is_none() && turns.detour(index, &pattern.value).is_some();
             reasons.extend(start_losses(&pattern.value, first, is_late));
@@ -295,7 +293,7 @@ pub(crate) fn write(
     }
     let several = patterns.len() > 1;
     let turns_itself = main.slope.is_some() && main.walls.is_some();
-    reasons.extend((is_flying && !turns_itself && stays.is_none()).then_some(BEFORE_FLOORS));
+    reasons.extend((is_flying && !turns_itself && !is_free).then_some(BEFORE_FLOORS));
     records.extend(turns.records(keeping.is_some() || is_flying));
     reasons.extend(turns.losses_of_speed());
     let in_order = several && bot.patterns_in_order;
@@ -339,6 +337,28 @@ fn before_turn(main: &Pattern, start: First) -> (Pattern, First) {
         ..start
     };
     (pattern, first)
+}
+
+/// Returns the first directions with the other side. Each new life, the first direction of a flight that begins with an event already counts as a change, after the bot has chosen its side (`AB_M_BOT` 23664 and 23781), so
+/// [`TOGETHER`] turns that around at once.
+fn mirrored(first: First) -> First {
+    let turned = |start: Start| Start {
+        half: start.half.opposite(),
+        ..start
+    };
+    First {
+        sideways: first.sideways.map(turned),
+        ..first
+    }
+}
+
+/// Returns a movement to and fro whose ways do not end by themselves.
+fn without_end(swing: Swing) -> Swing {
+    Swing {
+        there: restarts::endless(),
+        back: restarts::endless(),
+        ..swing
+    }
 }
 
 /// Returns the records of a movement profile, with some times to the sides and a distance if the bot keeps one.

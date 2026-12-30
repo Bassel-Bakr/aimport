@@ -38,7 +38,7 @@ fn save_from(text: &str, numbers: &[(&str, f64)]) -> Result<Movement, String> {
     with(text, numbers, |old, stretch| old.movement(None, stretch))
 }
 
-/// Does something with a scenario and the stretch that some numbers of the page say.
+/// Does something with a scenario and the stretch that some numbers of the page say, in a run with even frames, so that chance does not count.
 fn with<T>(
     text: &str,
     numbers: &[(&str, f64)],
@@ -58,7 +58,9 @@ fn with<T>(
         let found = numbers.iter().find(|(own, _)| *own == name);
         found.map(|(_, number)| *number)
     };
-    work(&old, &Stretch::read(number)?)
+    let mut stretch = Stretch::read(number)?;
+    stretch.wish.is_uneven = false;
+    work(&old, &stretch)
 }
 
 /// A movement can be saved for both games, from the scenario and from its conversion.

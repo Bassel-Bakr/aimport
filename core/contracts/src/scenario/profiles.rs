@@ -400,8 +400,6 @@ pub struct Tuning {
     pub pull: f64,
     /// Which share of its speed a fall loses in a second then, if anything brakes it.
     pub brake: Option<f64>,
-    /// How many times as strong a bot that flies up and down brakes, if it stays at a flat floor and a flat ceiling until its time is over. Otherwise, it turns around before them.
-    pub wait: Option<f64>,
 }
 
 impl Default for Tuning {
@@ -412,7 +410,6 @@ impl Default for Tuning {
             jump: 1.0,
             pull: 1.0,
             brake: None,
-            wait: None,
         }
     }
 }
@@ -587,45 +584,8 @@ pub struct Player {
     pub above: Option<f64>,
     /// How the player's own shots push them, if they do.
     pub rocket: Option<Rocket>,
-    /// Where a player without gravity and without own movement gets another speed, one after the other, if others push them around.
-    pub course: Vec<Bend>,
-    /// Where walls throw a player back in the air whom zones throw about, one after the other in a run.
-    pub mirrors: Vec<Mirror>,
-    /// Whether the player touches bots instead of shooting at them.
-    pub touches: bool,
     /// The damage that the player does to whom they touch, if an ability does that.
     pub bite: f64,
-}
-
-/// What happens when the player touches a bot.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Touch {
-    /// The points that it gives.
-    pub points: f64,
-    /// Whether it ends the run. If not, the bot is gone.
-    pub ends: bool,
-}
-
-/// A place where a player on a straight way gets another speed.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Bend {
-    /// Where the eyes are.
-    pub place: Point,
-    /// The speed from there on.
-    pub speed: Point,
-    /// Seconds of the game from the begin of the run until then.
-    pub time: f64,
-}
-
-/// A moment in which a wall throws a player back without a loss of speed.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Mirror {
-    /// Where the eyes are.
-    pub place: Point,
-    /// The direction out of the wall, on the level.
-    pub out: Point,
-    /// The speed after that.
-    pub speed: Point,
 }
 
 /// How an explosion pushes whoever shot, away from its middle.
@@ -817,8 +777,6 @@ pub struct Bot {
     pub bite: f64,
     /// The radius of the ball right in front of the bot, where it looks, in which it bites.
     pub jaw: f64,
-    /// What happens when the player touches the bot, if the player does not have to shoot at it.
-    pub touch: Option<Touch>,
     /// Whether the bot gives points.
     pub scores: bool,
 }
@@ -1017,6 +975,8 @@ pub struct Pattern {
     /// Distance from the player that the bot keeps, if it does. Outside of it, the
     /// bot moves back to the nearest end, whatever its pattern is.
     pub distance: Option<Range>,
+    /// Whether the bot gets to that distance in a run of the source, if it is a single one. It then holds its key for ahead or for back in turns there, and else always the same one.
+    pub arrives: bool,
     /// Distance from another bot of its team that the bot keeps in the same way while it has not found the player. If it has
     /// none from the player then, the hit with which it finds the player kills it.
     pub mate_distance: Option<Range>,
@@ -1080,6 +1040,12 @@ pub struct Rests {
 }
 
 impl Pattern {
+    /// Returns the distance from the player that the bot keeps if its shortest and its longest one are the same.
+    pub fn single_distance(&self) -> Option<f64> {
+        let single = self.distance.filter(|it| it.min >= it.max && it.min > 0.0);
+        single.map(|it| it.min)
+    }
+
     /// Tells whether the bot moves to the sides, or ahead and back.
     pub fn has_direction(&self) -> bool {
         self.sideways.is_some() || self.forward.is_some()

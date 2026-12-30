@@ -67,6 +67,8 @@ fn watch_by(rules: &Customs, scenario: &Scenario, time: f64, life: Option<f64>) 
         life,
         seed: 1,
         frames: None,
+        is_plain: false,
+        is_uneven: false,
     };
     let run = perform(scenario, rules, Show::Watch(wish), |bot, _| Manner {
         turns: Turning::pair(None, bot.character.movement.speed),
@@ -194,9 +196,6 @@ fn bots_do_not_appear_in_the_player() {
         possession: None,
         above: None,
         rocket: None,
-        course: Vec::new(),
-        mirrors: Vec::new(),
-        touches: false,
         bite: 0.0,
     }));
     let mut rules = rules(&scenario);
@@ -287,9 +286,6 @@ fn led(time: f64) -> Scenario {
         possession: Some(Sourced::unsourced(possession)),
         above: None,
         rocket: None,
-        course: Vec::new(),
-        mirrors: Vec::new(),
-        touches: false,
         bite: 0.0,
     }));
     scenario
@@ -364,9 +360,6 @@ fn scenarios_move_the_player() {
             possession: None,
             above: None,
             rocket: None,
-            course: Vec::new(),
-            mirrors: Vec::new(),
-            touches: false,
             bite: 0.0,
         }));
         stand(&mut scenario);

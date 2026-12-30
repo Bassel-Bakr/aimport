@@ -45,6 +45,38 @@ impl Hole {
         self.guided.is_some_and(guides)
     }
 
+    /// Returns a map that also has the hole in what everybody sees. There is none if something other than a box is in the way there, or one of its zones.
+    pub(crate) fn dig(&self, map: &Map) -> Option<Map> {
+        let corners = self.space.bodies().concat();
+        let is_beside = |solid: &Solid| Obstacles::new([solid]).is_behind(&corners);
+        let zones = map.zones.iter().map(|zone| Solid {
+            rotation: zone.rotation,
+            ..box_solid(zone.position, zone.size, Surface::Scenery)
+        });
+        if !zones.into_iter().all(|zone| is_beside(&zone)) {
+            return None;
+        }
+        let mut solids = Vec::with_capacity(map.solids.len());
+        for solid in &map.solids {
+            let is_whole = solid.surface != Surface::Wall || is_beside(solid);
+            if is_whole {
+                solids.push(solid.clone());
+                continue;
+            }
+            let whole = solid.as_box()?;
+            let parts = around(&whole, &self.space).unwrap_or_default();
+            solids.extend(parts.into_iter().map(|[position, size]| Solid {
+                position,
+                size,
+                ..whole.clone()
+            }));
+        }
+        Some(Map {
+            solids,
+            ..map.clone()
+        })
+    }
+
     /// Tells whether something would have to be cut that everybody sees.
     pub(crate) fn is_closed(&self, map: &Map) -> bool {
         let corners = self.space.bodies().concat();
@@ -79,10 +111,21 @@ pub(crate) fn box_solid(position: Point, size: Point, surface: Surface) -> Solid
     }
 }
 
-/// Returns what is left of an invisible block around a hole: at most a box on each side. The hole
-/// in a turned block is as large as the box around it along the sides of the block.
+/// Returns what is left of an invisible block around a hole.
 fn cut(block: &Block, hole: &Solid) -> Vec<Block> {
     let solid = INVISIBLE.solid(block);
+    let Some(parts) = around(&solid, hole) else {
+        return vec![*block];
+    };
+    let parts = parts.into_iter();
+    parts
+        .map(|[middle, size]| INVISIBLE.fill(middle, solid.rotation, size))
+        .collect()
+}
+
+/// Returns the middles and the sizes of what is left of a box around a hole: at most a box on each side. There is nothing to cut if the hole is beside it. The hole
+/// in a turned box is as large as the box around it along the sides of that.
+fn around(solid: &Solid, hole: &Solid) -> Option<Vec<[Point; 2]>> {
     let back = solid.rotation.inverse();
     let corners = hole.bodies().concat().into_iter();
     let corners: Vec<_> = corners.map(|it| back.apply(it - solid.position)).collect();
@@ -90,7 +133,7 @@ fn cut(block: &Block, hole: &Solid) -> Vec<Block> {
     let [low, high] = [low, high].map(Point::axes);
     let [mut from, mut to] = [-0.5, 0.5].map(|side| (solid.size * side).axes());
     if (0..3).any(|axis| low[axis] >= to[axis] || high[axis] <= from[axis]) {
-        return vec![*block];
+        return None;
     }
     let mut left = Vec::new();
     for axis in 0..3 {
@@ -105,7 +148,7 @@ fn cut(block: &Block, hole: &Solid) -> Vec<Block> {
     let parts = left.into_iter().map(|ends| ends.map(Point::from));
     let parts = parts.map(|[from, to]| {
         let middle = solid.position + solid.rotation.apply((from + to) * 0.5);
-        INVISIBLE.fill(middle, solid.rotation, to - from)
+        [middle, to - from]
     });
-    parts.collect()
+    Some(parts.collect())
 }

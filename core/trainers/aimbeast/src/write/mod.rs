@@ -17,25 +17,25 @@ pub(crate) mod trials;
 use std::error::Error;
 
 use crate::AIMBEAST;
-use crate::distance::mates;
+use crate::distance::{mates, tight};
 use crate::file::format::{FString, Value};
 use crate::file::parts::{NamedValue, Parts, encode};
 use crate::file::schema::SCENARIO;
 use crate::jump::air::time_in_air;
 use crate::movement::{drifts, renewals};
-use crate::path::{hops, write as tracks};
+use crate::path::{rides, write as tracks};
 use crate::reaction::knockback::is_moved;
 use crate::score::events::{going_on, letting_in};
 use crate::score::write::Score;
 use crate::session::write::{end_records, ends_by_kills, player_records};
 use crate::spawn::{level, once, sides, slots};
 use crate::wall::rebounds;
-use crate::write::bots::{Choosing, NewBots};
+use crate::write::bots::{Choosing, NewBots, life};
 use crate::write::map::Helpers;
 use crate::write::trials::Trials;
-use crate::zone::{movers, shoves, springs, trapdoors};
+use crate::zone::{shoves, springs, trapdoors};
 use crate::{session, spawn};
-use contracts::choices::Choices;
+use contracts::choices::{Choice, Choices};
 use contracts::report::Report;
 use contracts::scenario::Scenario;
 use contracts::{Effort, NewScenario, Options};
@@ -77,6 +77,8 @@ pub(crate) fn files(
     let scenario = upright.as_ref().unwrap_or(scenario);
     let retreating = mates::retreat(scenario);
     let scenario = retreating.as_ref().unwrap_or(scenario);
+    let calm = tight::settle(scenario);
+    let scenario = calm.as_ref().unwrap_or(scenario);
     let begun = middles::settle(scenario);
     let scenario = begun.as_ref().unwrap_or(scenario);
     let loose = drifts::settle(scenario);
@@ -91,14 +93,24 @@ pub(crate) fn files(
     let scenario = limited.as_ref().unwrap_or(scenario);
     let renewed = renewals::settle(scenario);
     let scenario = renewed.as_ref().unwrap_or(scenario);
-    let (tracked, gates) = tracks::lay(scenario, report).unzip();
-    let hopped = tracked
+    let (ridden, rides) = rides::lay(scenario, |bot| life(scenario, bot).can_end, report).unzip();
+    let (tracked, gates) = ridden
         .is_none()
-        .then(|| hops::hop(scenario, report))
-        .flatten();
-    let scenario = tracked.as_ref().or(hopped.as_ref()).unwrap_or(scenario);
+        .then(|| tracks::lay(scenario, report))
+        .flatten()
+        .unzip();
+    let (rounded, rounds) = (ridden.is_none() && tracked.is_none())
+        .then(|| rides::go_round(scenario, |bot| life(scenario, bot).can_end, report))
+        .flatten()
+        .unzip();
+    let scenario = ridden
+        .as_ref()
+        .or(tracked.as_ref())
+        .or(rounded.as_ref())
+        .unwrap_or(scenario);
+    let rides = rides.or(rounds).unwrap_or_default();
     let gates = gates.unwrap_or_default();
-    let is_plain = tracked.is_none() && hopped.is_none();
+    let is_plain = tracked.is_none();
     let trapped = is_plain.then(|| trapdoors::lay(scenario, report)).flatten();
     let scenario = trapped.as_ref().map_or(scenario, |it| &it.scenario);
     let is_plain = is_plain && trapped.is_none();
@@ -129,11 +141,13 @@ pub(crate) fn files(
         &bots,
         Helpers {
             gates: &gates,
+            rides: &rides,
             sides: sides.as_ref(),
             tie: tie.as_ref(),
             trapdoors: trapped.as_ref().map_or(&[], |it| it.all.as_slice()),
             shoves: shoved.as_ref(),
             spring: spring.as_ref(),
+            digs: choices.has(Choice::Pit),
         },
         &mut parts,
         report,
@@ -159,10 +173,6 @@ pub(crate) fn files(
         })),
     ];
     let mut records = records.concat();
-    if hopped.is_some() {
-        replace(&mut records, hops::records());
-    }
-    replace(&mut records, movers::records(scenario));
     if let Some(sides) = &sides {
         replace(&mut records, sides::records(sides));
     }

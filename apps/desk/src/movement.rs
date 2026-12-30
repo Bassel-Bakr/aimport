@@ -369,6 +369,8 @@ fn strays(copy: &Old, change: &Change, seed: u64) -> Result<f64, String> {
         life,
         seed,
         frames: None,
+        is_plain: false,
+        is_uneven: false,
     })?;
     let is_own = |kind: f32| {
         scene

@@ -24,7 +24,6 @@ pub(crate) fn portals(position: Point, rotation: Rotation, scale: f64) -> NamedV
     let leading = Leading {
         stops: true,
         is_random: false,
-        is_seen: false,
     };
     let into = PORTAL.fill(Point::new(5000.0, 0.0, 0.0), Rotation::default(), size);
     let out = Block {

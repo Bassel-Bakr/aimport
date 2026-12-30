@@ -11,11 +11,22 @@ fn track(places: &[Option<f32>]) -> Vec<f32> {
     moments.collect()
 }
 
+/// Returns the trip of a bot that is at the next place each 1/30 s.
+fn walked(places: Vec<Point>) -> Trip {
+    Trip {
+        places,
+        step: 1.0 / 30.0,
+        loose: 0.2,
+        look: 0.1,
+        begin: 0.0,
+    }
+}
+
 /// The trip has all places from the first one on, and its steps are in seconds of the game.
 #[test]
 fn trips_begin_where_the_bot_appears() {
     let places: Vec<_> = (0..20_u8).map(|x| (x > 0).then(|| f32::from(x))).collect();
-    let trip = trip(&track(&places), 10.0, 2.0, 1.5).expect("it is there all the time");
+    let trip = trip(&track(&places), 10.0, 1.5).expect("it is there all the time");
     assert_eq!(trip.places.len(), 19);
     assert_eq!(trip.places[0], Point::new(1.0, 2.0, 3.0));
     assert_eq!(trip.step, 0.15);
@@ -27,7 +38,7 @@ fn short_lives_have_no_trip() {
     let places: Vec<_> = (0..20_u8)
         .map(|x| (x != 10).then(|| f32::from(x)))
         .collect();
-    assert_eq!(trip(&track(&places), 10.0, 2.0, 1.0), None);
+    assert_eq!(trip(&track(&places), 10.0, 1.0), None);
 }
 
 /// A bot that goes round a square after it has come from its middle has that square as its round, from the corner on that is nearest to the middle of the first side.
@@ -48,7 +59,8 @@ fn rounds_are_found() {
     };
     let lead = (0..10).map(|step| Point::new(10.0, 10.0, 0.0) * f64::from(step));
     let places: Vec<_> = lead.chain((0..400).map(along)).collect();
-    let round = round(&places).expect("it goes round");
+    let trip = walked(places.clone());
+    let round = round(&trip).expect("it goes round");
     assert!((78..=82).contains(&round.len()), "{}", round.len());
     assert!(
         round
@@ -69,5 +81,5 @@ fn open_ways_have_no_round() {
     let places: Vec<_> = (0..400)
         .map(|step| Point::new(f64::from(step), 0.0, 0.0))
         .collect();
-    assert_eq!(round(&places), None);
+    assert_eq!(round(&walked(places)), None);
 }

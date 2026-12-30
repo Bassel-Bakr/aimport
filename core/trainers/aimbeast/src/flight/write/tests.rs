@@ -23,7 +23,13 @@ fn written(flight: Flight, swing: Swing) -> Vec<NamedValue> {
         upward: Some(swing),
         ..Pattern::default()
     };
-    records(&pattern, &movement, (None, None), &mut Vec::new())
+    records(
+        &pattern,
+        &movement,
+        (None, false),
+        &mut Vec::new(),
+        &mut Vec::new(),
+    )
 }
 
 /// A bot whose way down has no speed of its own falls there as fast as gravity makes it, and one without gravity stays up.
@@ -73,7 +79,13 @@ fn bots_that_only_fly_up_fall_in_between() {
         lifts: [Some(up), None],
         ..Pattern::default()
     };
-    let records = records(&pattern, &movement, (None, None), &mut Vec::new());
+    let records = records(
+        &pattern,
+        &movement,
+        (None, false),
+        &mut Vec::new(),
+        &mut Vec::new(),
+    );
     for (name, expected) in [
         ("FlyUpSpeed", 520.0),
         ("FlyUpAcceleration", 520.0),
@@ -257,45 +269,17 @@ fn pauses_go_by_the_speed_that_a_bot_reaches() {
             upward: Some(swing(way, pause)),
             ..Pattern::default()
         };
-        let records = records(&pattern, &movement, (None, None), &mut Vec::new());
+        let records = records(
+            &pattern,
+            &movement,
+            (None, false),
+            &mut Vec::new(),
+            &mut Vec::new(),
+        );
         found(&records, "FlyPauseTimeMin")
     };
     assert_eq!(rest(0.4, 2.5), 2.5);
     assert_eq!(rest(2.0, 0.1), 0.0);
-}
-
-/// A bot that waits at a floor and a ceiling keeps its speed, does not turn around before them and sees both from as far as it gets in a long frame. One that turns around may have to be slower.
-#[test]
-fn bots_wait_at_flat_floors_and_ceilings() {
-    let time = Range { min: 1.0, max: 1.0 };
-    let pattern = Pattern {
-        upward: Some(Swing {
-            there: time,
-            back: time,
-            ..Swing::default()
-        }),
-        ..Pattern::default()
-    };
-    let movement = Movement {
-        flight: Some(even(800.0, 2000.0, 0.0)),
-        ..Movement::default()
-    };
-    let written = |waits_there| {
-        let mut reasons = Vec::new();
-        let records = records(
-            &pattern,
-            &movement,
-            (Some(200.0), waits_there),
-            &mut reasons,
-        );
-        let waits = records.contains(&("FlyIgnoreWallDetection", Value::Bool(true)));
-        let numbers = ["FlyUpSpeed", "Up Wall Detection Range"].map(|name| found(&records, name));
-        (waits, numbers, reasons.contains(&SLOWER))
-    };
-    let margin = AIMBEAST.flight_floors.margin;
-    assert_eq!(written(Some(1.0)), (true, [800.0, 80.0 + margin], false));
-    let (waits, [speed, _], is_slower) = written(None);
-    assert!(!waits && speed < 800.0 && is_slower);
 }
 
 /// The pause in which a bot stops never takes all the time of its way, because a timer without a time never ends.
@@ -318,4 +302,32 @@ fn short_ways_keep_some_time() {
     };
     let records = written(even(400.0, 800.0, 20.0), still);
     assert_eq!(found(&records, "FlyUpMinTime"), 0.0);
+}
+
+/// A first way that is shorter than later ones is one of an event, which leads as far as the bot gets from rest in its time, up or down. If all are alike, there is no event.
+#[test]
+fn short_first_ways_are_events() {
+    let way = Way {
+        speed: 200.0,
+        acceleration: 400.0,
+        deceleration: 400.0,
+    };
+    let time = |time: f64| Range::new(time, time);
+    let swing = |first: Option<f64>| Swing {
+        there: time(2.0),
+        back: time(2.0),
+        first: first.map(time),
+        ..Swing::default()
+    };
+    for (first, half, length) in [
+        (Some(1.0), Half::There, Some(150.0)),
+        (Some(1.0), Half::Back, Some(-150.0)),
+        (Some(0.25), Half::There, Some(12.5)),
+        (Some(2.0), Half::There, None),
+        (None, Half::There, None),
+    ] {
+        let event = shorter(swing(first), half, [way; 2]);
+        let found = event.and_then(|event| event.power).map(Range::mean);
+        assert_eq!(found, length, "{first:?}, {half:?}");
+    }
 }

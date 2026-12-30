@@ -112,6 +112,8 @@ fn watch(
         life,
         seed: 1,
         frames: None,
+        is_plain: false,
+        is_uneven: false,
     };
     let scene = finish(game.play(file, name, find, Show::Watch(wish)))?.ok()?;
     Some(look(&scene))

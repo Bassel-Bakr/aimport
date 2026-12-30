@@ -6,7 +6,7 @@ use crate::spawn::samples::{area, kind};
 use crate::zone::things::PAD_SIZE;
 use contracts::scenario::Sourced;
 use contracts::scenario::map::{Area, Spawn, SpawnGroup, Zone};
-use contracts::scenario::profiles::{Bend, Drag};
+use contracts::scenario::profiles::Drag;
 
 /// Builds a bot that pushes the player and gives no points.
 fn shover(name: &str, up: [f64; 2], aside: [f64; 2], reach: f64) -> BotKind {
@@ -167,37 +167,6 @@ fn other_rooms_keep_their_bots() {
     for scenario in [open, walks] {
         assert!(lay(&scenario, &mut Report::default()).is_none());
     }
-}
-
-/// A run of the source with two bounces gives one launch pad where it begins, two teleporters at each bounce and at the wall behind the last one, no launch pad behind these, because the player turns back sharply at each, and nothing else at the walls. A bot that dies by itself at once is left out as well, but only then.
-#[test]
-fn a_run_leads_the_player() {
-    let bend = |place: [f64; 3], speed: [f64; 3]| Bend {
-        place: Point::from(place),
-        speed: Point::from(speed).unit() * 1100.0,
-        time: 0.0,
-    };
-    let mut scenario = house();
-    let mut brief = kind("Brief", 0.0);
-    let body = &mut brief.profile.as_mut().expect("it has one").value.character;
-    (body.health, body.regeneration) = (10.0, -5000.0);
-    scenario.bots.value.kinds.push(brief);
-    scenario.bots.value.count += 1;
-    let left = |scenario: &Scenario| {
-        let shoves = lay(scenario, &mut Report::default()).expect("it has some");
-        let bots = shoves.scenario.bots.value;
-        let names: Vec<_> = bots.kinds.into_iter().map(|kind| kind.name).collect();
-        (names, bots.count, shoves.pads.len(), shoves.portals.len())
-    };
-    let own = ["Target", "Brief"].map(str::to_owned);
-    assert_eq!(left(&scenario), (own.to_vec(), 2, 7, 0));
-    let player = &mut scenario.player.as_mut().expect("there is one").value;
-    player.course = vec![
-        bend([-800.0, 0.0, 0.0], [1600.0, 300.0, 0.0]),
-        bend([800.0, 300.0, 0.0], [-1600.0, 100.0, 200.0]),
-        bend([-800.0, 400.0, 200.0], [1.0, 0.0, 0.0]),
-    ];
-    assert_eq!(left(&scenario), (vec!["Target".to_owned()], 1, 1, 6));
 }
 
 /// Bots that push a jumping player a bit to all sides give the launch pad below a spread. A push of up to 50 cm/s each 0.02 s adds up to `√(50² / 3 · 50)` cm/s in a second in the direction of the bot, half of which counts for each side.

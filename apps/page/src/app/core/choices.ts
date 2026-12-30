@@ -24,29 +24,17 @@ export interface Words {
 
 /** The words of all choices, by their short names. */
 export const WORDS: Partial<Record<string, Words>> = {
-  carried: {
-    title: 'Carry me along',
-    reason: 'In Aimbeast, nobody can fly.',
-    on: 'You move ahead without a key and only turn the view, as in KovaaKs.',
-    off: 'You hold W yourself, so you can also slow down and stop.',
-  },
-  touch: {
-    title: 'Walk into bots',
-    reason: 'An Aimbeast scenario cannot put the camera above you.',
-    on: 'You walk and touch bots, as in KovaaKs. Put the camera above you with the third-person key and the settings of the game.',
-    off: 'You float where the camera was. Look down and shoot the bots.',
-  },
-  doors: {
-    title: 'Keep doors shut until everyone in front is dead',
-    reason: 'In Aimbeast, nothing can react to the death of one certain bot.',
-    on: 'Each door opens once all bots in front of it are dead, not only the guards.',
-    off: 'All doors are open from the start.',
-  },
   leap: {
     title: 'Shoot to leap',
     reason: 'In Aimbeast, your own shots never push you, and no scenario can bind a key.',
     on: 'Bind Jump and Leap / Blink to the left mouse button once, in the settings of Aimbeast. Then your shots throw you, as in KovaaKs.',
     off: 'The jump key throws you. The files are the same either way.',
+  },
+  pit: {
+    title: 'Let the player stand in a pit',
+    reason: 'Every Aimbeast player is 170 cm tall, so your eyes would be higher than in KovaaKs.',
+    on: 'The floor gets a hole at your feet, and you see everything from the right height. You only notice the pit if you look straight down.',
+    off: 'The floor stays closed, and you see everything from too high up.',
   },
   recordings: {
     title: 'Let bots repeat the recording',

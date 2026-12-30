@@ -112,6 +112,8 @@ impl Run {
             life: None,
             seed: self.seed,
             frames: None,
+            is_plain: true,
+            is_uneven: false,
         };
         let who = Alone {
             bot: &own.name,

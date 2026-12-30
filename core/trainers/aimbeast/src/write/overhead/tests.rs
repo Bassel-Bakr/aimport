@@ -77,44 +77,6 @@ fn players_stand_where_the_camera_was() {
     assert!(lift(&new, &mut report).is_none());
 }
 
-/// A player who touches bots stays on the ground. What everybody sees 40 to 60 cm above the floor lies on it now, so the player walks on it. The wall gets an invisible copy that stands 20 cm farther into the room to each side, because the new body is that much thinner, and the floor gets none.
-#[test]
-fn players_who_touch_stay_on_the_ground() {
-    let mut scenario = seen_from_above();
-    let player = &mut scenario.player.as_mut().expect("there is one").value;
-    player.touches = true;
-    player.character.movement.step_height = 0.0;
-    let mut report = Report::default();
-    let new = lift(&scenario, &mut report).expect("it is above");
-    let [old, map] = [&scenario, &new].map(|it| &it.geometry.as_ref().expect("it has one").value);
-    assert_eq!(map.player_spawns, old.player_spawns);
-    let [_, _, plate, _, copy] = map.solids.as_slice() else {
-        panic!("there is one copy: {}", map.solids.len());
-    };
-    assert_eq!(plate.surface, Surface::Wall);
-    assert!((plate.position.z + plate.size.z / 2.0).abs() < 1e-9);
-    assert_eq!(copy.surface, Surface::CharacterClip);
-    assert_eq!(copy.position, map.solids[1].position);
-    let wider = 2.0 * (46.0 - AIMBEAST.common_bodies.player_radius);
-    assert!((copy.size.x - 20.0 - wider).abs() < 1e-9);
-}
-
-/// The camera of the source is 1000 cm above eyes at 50 cm, and that of the game at most 760 cm above the floor. So a wall of 200 cm gets 760 / 1050 as high, and a field of view of 90 degrees shows as much of the floor with 2 · atan(1050 / 760) = 108.2 degrees.
-#[test]
-fn lower_cameras_see_as_much() {
-    let mut scenario = seen_from_above();
-    let player = &mut scenario.player.as_mut().expect("there is one").value;
-    player.touches = true;
-    scenario.field_of_view.value = Some(Range::new(90.0, 90.0));
-    let new = lift(&scenario, &mut Report::default()).expect("it is above");
-    let map = &new.geometry.as_ref().expect("it has a map").value;
-    let share = 760.0 / 1050.0;
-    assert!((map.solids[1].size.z - 200.0 * share).abs() < 1e-9);
-    let field = new.field_of_view.value.expect("it has one");
-    let expected = 2.0 * (1.0 / share).atan().to_degrees();
-    assert!((field.min - expected).abs() < 1e-6 && field.min == field.max);
-}
-
 /// A visible wall that stops nothing and an invisible one at the same place are one wall. Another visible one, and another invisible one, stay as they are.
 #[test]
 fn twins_are_one_wall() {

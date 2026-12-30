@@ -13,6 +13,9 @@ use physics::drag::{Way, jump_speed, reached, shared, top_speed};
 pub(crate) const TOGETHER: &str = "it is braked when it is too fast in all directions together, and here it keeps its speed to the \
                                    sides while it jumps or falls fast";
 
+/// What it says about one that flies up and down besides.
+const DIVIDED: &str = "it is braked when it is too fast in all directions together, so its flight to the sides and that up and down each get what this leaves them, which changes its highest speed";
+
 /// What it says besides that if somebody has found jumps that make up for it.
 const TUNED: &str = "so how strong it jumps and how fast it falls is chosen to get it about as high as in the source, which changes its highest speed and how often it jumps";
 
@@ -38,9 +41,13 @@ pub(crate) fn settle(scenario: &Scenario) -> Option<Scenario> {
     for bot in kinds.filter_map(|kind| kind.profile.as_mut()) {
         let exceeds = exceeds(&bot.value);
         let climbs = climbs(&bot.value);
+        let own = &bot.value.character.movement;
+        let has_drag = own.drag.is_some() && own.flight.is_some();
         let movement = &mut bot.value.character.movement;
         *movement = settled(movement, climbs);
+        let is_divided = climbs.is_some() && has_drag;
         let is_tuned = exceeds && tune(movement);
+        bot.caveats.extend(is_divided.then_some(DIVIDED));
         bot.caveats.extend(exceeds.then_some(TOGETHER));
         bot.caveats.extend(is_tuned.then_some(TUNED));
     }
@@ -71,12 +78,14 @@ fn moves(bot: &Bot) -> bool {
         && patterns.any(|it| it.sideways.is_some() || it.forward.is_some())
 }
 
-/// Returns the mean times of the ways of a bot on the level and up and down, if it uses both together.
+/// Returns the mean times of the ways of a bot on the level and up and down, if it uses both together. Of several patterns, that with the longest ways up and down counts, because the bot
+/// only has one speed for all of them and is fastest with that.
 fn climbs(bot: &Bot) -> Option<[f64; 2]> {
-    let mut patterns = bot.patterns.iter().map(|pattern| &pattern.value);
+    let patterns = bot.patterns.iter().map(|pattern| &pattern.value);
     let mean = |swing: Swing| f64::midpoint(swing.there.mean(), swing.back.mean());
-    let found = patterns.find_map(|it| Some([it.sideways.or(it.forward)?, it.upward?].map(mean)));
-    found.filter(|_| moves(bot))
+    let times = patterns.filter_map(|it| Some([it.sideways.or(it.forward)?, it.upward?].map(mean)));
+    let longest = times.max_by(|[_, one], [_, other]| one.total_cmp(other));
+    longest.filter(|_| moves(bot))
 }
 
 /// Tells whether a bot that moves level gets too fast when it jumps from the ground.

@@ -9,7 +9,6 @@ mod tests;
 
 use crate::AIMBEAST;
 use crate::common::looks::HEIGHTS;
-use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number};
 
 /// Reason for a bot whose full speed does not fit in its room.
@@ -91,13 +90,16 @@ pub(crate) fn fit(ways: [Way; 2], height: Option<f64>) -> [Way; 2] {
     })
 }
 
-/// Returns the records for a bot that a floor and a ceiling stop until its time up or down is over. It sees them in time if it gets there within a frame.
-pub(crate) fn waits(ways: [Way; 2]) -> Vec<NamedValue> {
-    let numbers = &AIMBEAST.flight_floors;
-    let ranges = ways.map(|way| number(way.speed * numbers.frame + numbers.margin));
+/// Returns the records of a bot that does not look up and down, because nothing is there on its way.
+pub(crate) fn blind() -> Vec<NamedValue> {
+    looking([0.0; 2])
+}
+
+/// Returns the records of a bot that looks so far up and down, and no farther.
+fn looking(ranges: [f64; 2]) -> Vec<NamedValue> {
+    let ranges = ranges.map(number);
     let mut records: Vec<_> = HEIGHTS.into_iter().zip(ranges).collect();
-    records.push(("FlyIgnoreWallDetection", Value::Bool(true)));
-    records.push(("GameVersion", number(numbers.exact_looks)));
+    records.push(("GameVersion", number(AIMBEAST.flight_floors.exact_looks)));
     records
 }
 
@@ -107,8 +109,5 @@ pub(crate) fn records(ways: [Way; 2], height: Option<f64>) -> Vec<NamedValue> {
         return Vec::new();
     }
     let most = height.map_or(f64::INFINITY, |height| longest(ways, height));
-    let ranges = ways.map(|way| number(way.range().min(most)));
-    let mut records: Vec<_> = HEIGHTS.into_iter().zip(ranges).collect();
-    records.push(("GameVersion", number(AIMBEAST.flight_floors.exact_looks)));
-    records
+    looking(ways.map(|way| way.range().min(most)))
 }

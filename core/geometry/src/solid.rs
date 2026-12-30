@@ -288,6 +288,63 @@ impl Solid {
         pieces
     }
 
+    /// Returns the same solid as a box if it is one: eight corners, of which three are in the directions of its edges from a fourth one, and all others where a box has them. The box stands as upright as it can.
+    pub fn as_box(&self) -> Option<Self> {
+        if self.shape == Shape::Box {
+            return Some(self.clone());
+        }
+        let bodies = self.bodies();
+        let [corners] = &bodies[..] else {
+            return None;
+        };
+        let [first, others @ ..] = &corners[..] else {
+            return None;
+        };
+        let farthest = others.iter().map(|it| (*it - *first).length());
+        let near = GEOMETRY.mesh.near * farthest.fold(0.0, f64::max);
+        let is_near = |one: Point, other: Point| (one - other).length() <= near;
+        let edges = others.iter().map(|corner| *corner - *first);
+        let edges: Vec<_> = edges.collect();
+        let is_right = |one: Point, other: Point| {
+            one.dot(other).abs() <= near * one.length().max(other.length())
+        };
+        let is_box = |[x, y, z]: [Point; 3]| {
+            let rights = is_right(x, y) && is_right(y, z) && is_right(x, z);
+            let ends = [Point::default(), x, y, z, x + y, y + z, x + z, x + y + z];
+            let ends = ends.map(|end| *first + end);
+            let has_all = ends
+                .iter()
+                .all(|end| corners.iter().any(|it| is_near(*it, *end)));
+            let has_no_other = corners
+                .iter()
+                .all(|it| ends.iter().any(|end| is_near(*it, *end)));
+            rights && has_all && has_no_other
+        };
+        let pairs = edges.iter().enumerate().flat_map(|(index, x)| {
+            let rest = edges[index + 1..].iter().enumerate();
+            rest.map(move |(next, y)| (index + 1 + next, *x, *y))
+        });
+        let mut triples = pairs.flat_map(|(index, x, y)| {
+            let rest = edges[index + 1..].iter();
+            rest.map(move |z| [x, y, *z])
+        });
+        let mut found = triples.find(|edges| is_box(*edges))?;
+        let middle = *first + (found[0] + found[1] + found[2]) * 0.5;
+        found.sort_by(|one, other| {
+            let [one, other] = [one, other].map(|edge| edge.unit().z.abs());
+            one.total_cmp(&other)
+        });
+        let [x, y, z] = found;
+        let up = if z.z < 0.0 { z * -1.0 } else { z };
+        Some(Self {
+            shape: Shape::Box,
+            position: middle,
+            rotation: Rotation::standing(x.unit(), up.unit()),
+            size: Point::new(x.length(), y.length(), z.length()),
+            surface: self.surface,
+        })
+    }
+
     /// Returns only the corners of these.
     pub fn bodies(&self) -> Vec<Vec<Point>> {
         let pieces = self.pieces().into_iter();

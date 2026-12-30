@@ -25,6 +25,8 @@ fn settled(height: f64, change: impl Fn(&mut Bot)) -> Option<Bot> {
     })];
     change(&mut bot);
     let mut scenario = sample(bot, read_weapon(Vec::new()).value);
+    scenario.time_limit.value = 60.0;
+    scenario.time_scale.value = 1.0;
     let mut room = map(2000.0, &[100.0]);
     room.spawn_groups = vec![SpawnGroup {
         bots: vec![scenario.bots.value.kinds[0].name.clone()],
@@ -49,7 +51,15 @@ fn loose_bots_hold_their_first_key() {
     let pattern = &bot.patterns[0].value;
     assert_eq!(pattern.distance, None);
     let swing = pattern.sideways.expect("it goes to its side");
-    assert_eq!([swing.there.min, swing.back.min], [10_000.0; 2]);
+    assert_eq!([swing.there.min, swing.back.min], [60.0; 2]);
+}
+
+/// A gravity that does not lead it to the floor in a run changes nothing.
+#[test]
+fn slow_falls_are_none() {
+    let with = |gravity: f64| settled(1000.0, |bot| bot.character.movement.gravity = gravity);
+    assert!(with(0.1).is_some());
+    assert!(with(1.0).is_none());
 }
 
 /// Its speed is what it gains in a single frame.

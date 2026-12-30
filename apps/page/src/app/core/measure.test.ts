@@ -49,17 +49,3 @@ test('a camera above a smaller copy with a player high up shows the same part of
   const [x, y, z] = large.offset;
   expect(above([x + 100, y, z - 40], large, own)).toEqual([60, 20, -540]);
 });
-
-/** Returns something that is at a place. */
-const at = (place: Vec3) => ({ state: { place } });
-
-test('blocks that stand for bots are in the box, but not how deep they are', () => {
-  const changes = [at([500, -40, -5000]), at([200, 60, 0])];
-  const block = { ...at([-700, 0, 0]), changes };
-  const own = scene(false);
-  own.blocks = [
-    { ...block, ball: 26 },
-    { ...at([9000, 0, 0]), changes: [], ball: null },
-  ] as unknown as Scene['blocks'];
-  expect(bounds(own)).toEqual({ low: [-700, -40, 0], high: [500, 60, 50] });
-});

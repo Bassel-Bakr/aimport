@@ -20,8 +20,7 @@ fn help(change: Change) -> String {
         "BLOCKED: the player {change}.\n\
          WHY: a conversion has to be played with the same keys as its source, or whoever plays it notices at once.\n\
          FIX: leave `player.value.possession`, `movement.speed` and `movement.jump_speed` as the reader gave them. If a recording moves the player, \
-         change only its steps, such as `ahead()` in core/convert/src/dives.rs does:\n    \
-         recording.value.recording = ahead();\n\
+         change only its steps, and let them lead to the same place.\n\
          ONLY IF the new game has nothing that does the same: ask the user first, add the reason to the report \
          (`player.caveats.push(REASON)` or `report.add_value(...)`), and add this line to DECLARED in core/tests/common/controls.rs:\n    \
          (Change::{change:?}, \"a part of that reason\"),"

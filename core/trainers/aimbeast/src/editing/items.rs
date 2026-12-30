@@ -4,16 +4,21 @@ use crate::common::meshes::parts;
 use crate::common::pads::TrackPad;
 use crate::common::places::{find_tag, kind, placement};
 use crate::common::portals::PORTAL;
+use crate::common::rides::Ride;
 use crate::editing::marks::{Copied, Host, Marks};
 use crate::file::format::{FString, Record, Tag, TagValue, Value};
 use crate::spawn::write::marker;
 use crate::zone::things::{PAD, PAD_FIELDS, PADS, PORTAL_FIELDS, PORTALS};
+use crate::zone::trapdoors::CONTAINERS;
 use crate::zone::write::Things;
 use contracts::draft::{Item, Kind, Model};
 use contracts::scenario::map::Spawn;
 use geometry::mesh::Placement;
 use support::draft::{Body, fresh};
 use support::settings::shorten;
+
+/// A launch pad or a block that a path has laid: its list and its fields.
+pub(super) type Laid = (&'static str, Vec<Tag>);
 
 /// The lists of classes, each with what its items are. Another list has their places.
 const LISTS: [(&str, &str); 4] = [
@@ -418,45 +423,56 @@ impl Items<'_> {
         }
     }
 
-    /// Adds the launch pads of a track behind all others, and returns their fields.
-    pub fn lay(&mut self, gates: &[TrackPad]) -> Vec<Vec<Tag>> {
+    /// Adds the launch pads of a track or the blocks of rides behind all others, and returns their fields.
+    pub fn lay(&mut self, gates: &[TrackPad], rides: Vec<Ride>) -> Vec<Laid> {
         let mut things = Things::default();
+        things.rides = rides;
         things.add_tracks(gates);
-        let [(name, value), ..] = things.records();
-        let Value::Structs(new) = &value else {
-            return Vec::new();
-        };
-        let pads = new.elements.clone();
-        match structs_mut(self.0, name) {
-            Some(old) => old.extend(pads.clone()),
-            None => self.0.push(Record {
-                name: name.into(),
-                value,
-            }),
-        }
-        pads
+        let lists = things.records().into_iter().filter_map(|(name, value)| {
+            let Value::Structs(new) = &value else {
+                return None;
+            };
+            let laid = new.elements.clone();
+            match structs_mut(self.0, name) {
+                Some(old) => old.extend(laid.clone()),
+                None if laid.is_empty() => {}
+                None => self.0.push(Record {
+                    name: name.into(),
+                    value,
+                }),
+            }
+            Some(laid.into_iter().map(move |thing| (name, thing)))
+        });
+        lists.flatten().collect()
     }
 
-    /// Takes launch pads with these fields away, and returns them. Those that somebody has moved stay.
-    pub fn unlay(&mut self, pads: &[Vec<Tag>]) -> Vec<Vec<Tag>> {
-        let Some(all) = structs_mut(self.0, PADS.name) else {
-            return Vec::new();
-        };
-        let (gone, others): (Vec<_>, Vec<_>) = std::mem::take(all)
-            .into_iter()
-            .enumerate()
-            .partition(|(_, pad)| pads.contains(pad));
-        *all = others.into_iter().map(|(_, pad)| pad).collect();
-        for (index, _) in gone.iter().rev() {
-            self.1.forget(PADS.name, *index);
+    /// Takes what a path has laid away, and returns it. What somebody has moved stays.
+    pub fn unlay(&mut self, laid: &[Laid]) -> Vec<Laid> {
+        let mut gone = Vec::new();
+        for list in [PADS.name, CONTAINERS.name] {
+            let Some(all) = structs_mut(self.0, list) else {
+                continue;
+            };
+            let is_laid = |thing: &Vec<Tag>| laid.iter().any(|it| it.0 == list && it.1 == *thing);
+            let (taken, others): (Vec<_>, Vec<_>) = std::mem::take(all)
+                .into_iter()
+                .enumerate()
+                .partition(|(_, thing)| is_laid(thing));
+            *all = others.into_iter().map(|(_, thing)| thing).collect();
+            for (index, _) in taken.iter().rev() {
+                self.1.forget(list, *index);
+            }
+            gone.extend(taken.into_iter().map(|(_, thing)| (list, thing)));
         }
-        gone.into_iter().map(|(_, pad)| pad).collect()
+        gone
     }
 
-    /// Puts launch pads back that a path had taken away.
-    pub fn relay(&mut self, pads: Vec<Vec<Tag>>) {
-        if let Some(all) = structs_mut(self.0, PADS.name) {
-            all.extend(pads);
+    /// Puts back what a path had taken away.
+    pub fn relay(&mut self, laid: Vec<Laid>) {
+        for (list, thing) in laid {
+            if let Some(all) = structs_mut(self.0, list) {
+                all.push(thing);
+            }
         }
     }
 

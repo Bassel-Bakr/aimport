@@ -6,8 +6,8 @@ use aimbeast::Aimbeast;
 use aimbeast::file::format::{Container, SaveObject, Tag, TagValue, Value};
 use aimbeast::file::schema::CLASSES;
 use contracts::Effort;
-use contracts::scenario::Scenario;
 use contracts::scenario::profiles::{Change, Half, Held, Range};
+use contracts::scenario::{BotKind, Scenario};
 use contracts::trainer::{FileName, FindFile, Trainer, find_nothing};
 use geometry::maths::Maths;
 use geometry::space::{Point, Rotation};
@@ -1079,16 +1079,17 @@ fn place_text(sections: &str, objects: &str) -> String {
 }
 
 /// Converts the common profiles in a map with a place for the player, and one for
-/// the bot so many centimetres ahead.
+/// the bot so many centimetres ahead. A bot without lives in the file does not come in a run.
 fn convert_start(sections: &str, distance: u32) -> Files {
     let points = [spawn_point(1, 0, 100), spawn_point(2, distance, 100)];
-    convert_text(&place_text(sections, &points.join(",")))
+    let sections = format!("BotMaxLives=0\n{sections}");
+    convert_text(&place_text(&sections, &points.join(",")))
 }
 
 /// A bot that left its distance crosses all of it in Aimbeast, so it only gets
 /// the part that it reaches from the end where it starts: as far as it moves in
 /// one direction, or in 0.1 s. While it also moves sideways, it is slower by the
-/// square root of 2.
+/// square root of 2. A single distance gets a room as wide as the bot gets ahead with two keys in 0.05 s.
 #[test]
 fn distances_are_converted() {
     let times = "ToggleForwardBack=true\nMinFBTimeChange=0.5\nMaxFBTimeChange=1.5\n\
@@ -1096,6 +1097,8 @@ fn distances_are_converted() {
     let ahead = format!("{times}\nToggleLeftRight=false");
     let pushes = Err("in short pushes, which takes longer");
     let crosses = Err("from one end of its distance to the other");
+    let single = Err("ahead or back all the time to keep a single distance");
+    let room = 500.0 / 2.0 * 0.05 / 2.0;
     let diagonal = 500.0 / 2.0_f64.sqrt();
     let ball = with(PROFILES, "Body", "MainBBType=Spheroid\nGravity=0");
     for (start, pattern, [min, max], [least, most], forced, result) in [
@@ -1120,8 +1123,22 @@ fn distances_are_converted() {
         (3000, times, [1900, 2000], [1900.0, 2000.0], true, crosses),
         (3000, "", [1000, 2000], [1000.0, 2000.0], false, pushes),
         (1500, "", [1000, 2000], [1000.0, 2000.0], false, pushes),
-        (1500, "", [2000, 2000], [2000.0, 2000.0], true, Ok(())),
-        (1500, "", [1000, 900], [1000.0, 1000.0], true, Ok(())),
+        (
+            1500,
+            "",
+            [2000, 2000],
+            [2000.0 - room, 2000.0 + room],
+            false,
+            single,
+        ),
+        (
+            1500,
+            "",
+            [1000, 900],
+            [1000.0 - room, 1000.0 + room],
+            false,
+            single,
+        ),
     ] {
         let band = format!("MinTargetDistance={min}\nMaxTargetDistance={max}\n{pattern}");
         let files = convert_start(&with(&ball, "Dodge", &band), start);
@@ -2147,9 +2164,14 @@ fn flight_is_converted() {
     let reason = "before a floor or a ceiling";
     files.assert_section("[Character Profile] Body", Outcome::Approximated, reason);
     let files = convert("", &with(&flyer, "Dodge", "JumpFrequency=0.5"));
-    files.assert_records("Box - A.bot", &level);
+    let climbs = [
+        ("Fly System", text("V2 (LMP)")),
+        ("FlyUpSpeed", float(300.0)),
+        ("FlyDownSpeed", float(0.0)),
+    ];
+    files.assert_records("Box - A.bot", &climbs);
     files.assert_records("Box - Dodge.lmp", &[("CanJump?", flag(false))]);
-    let reason = "stays at its height";
+    let reason = "it flies up and rests in turn instead of by chance";
     files.assert_section("[Dodge Profile] Dodge", Outcome::Approximated, reason);
 }
 
@@ -7471,7 +7493,8 @@ fn paths_until_a_fight_need_a_bot_that_looks_away() {
 
 /// A bot that goes to and fro between two waypoints moves sideways and up and down at once, each way for the time that it
 /// takes in KovaaKs. That is less than the 2 s for the whole way, because its reach of 110 cm lets it turn before it is there.
-/// Each part of its speed and acceleration is as big as that part of the way, and it needs no control in the air for them. It starts at the lower waypoint.
+/// Each part of its speed and acceleration is as big as that part of the way, and it needs no control in the air for them.
+/// It begins at its spawn point with a way down, which an event leads, and its flight also turns it around to the sides.
 #[test]
 fn paths_between_two_waypoints_become_swings() {
     let waypoints = [waypoint("a", 300, 100), waypoint("b", -300, 900)];
@@ -7487,14 +7510,19 @@ fn paths_between_two_waypoints_become_swings() {
         ("FlyDownMaxTime", float(1.95)),
         ("FlyUpSpeed", float(400.0)),
         ("FlyDownSpeed", float(400.0)),
-        ("FlyUpAcceleration", float(800.0)),
+        ("FlyUpAcceleration", float(800.0 * 500.0 / 400.0)),
+        ("FlySpeedScaledAccelerationDeceleration", Value::Bool(false)),
+        ("EventTrigger_1", text("ON SPAWN")),
+        ("EventTriggered_1", text("FLY UP/DOWN")),
+        ("EventTrigger_2", text("ON DIRECTION CHANGED (U/D)")),
+        ("EventTriggered_2", text("SWITCH DIRECTION (L/R)")),
     ];
     files.assert_records("Box - A.bot", &expected);
     let expected = [
-        ("LeftMinTime", float(1.95)),
-        ("LeftMaxTime", float(1.95)),
-        ("RightMinTime", float(1.95)),
-        ("RightMaxTime", float(1.95)),
+        ("LeftMinTime", float(99999.0)),
+        ("LeftMaxTime", float(99999.0)),
+        ("RightMinTime", float(99999.0)),
+        ("RightMaxTime", float(99999.0)),
     ];
     files.assert_records("Box - Dodge.lmp", &expected);
     let report = files.report.to_string();
@@ -7516,41 +7544,82 @@ fn open_paths_are_reported() {
     assert!(report.contains(reason), "{report}");
 }
 
-/// A bot with several spawn points that each go to and fro between two waypoints becomes one bot for each slope. Both ways here are 1000 cm long, 60% of that level and 80% up or
-/// down, and the bot begins in the middle. Each half of it has these parts of its 500 cm/s, with the slope rounded to a degree, and its first way takes half of the time.
-#[test]
-fn several_spawn_points_with_paths_get_bots_of_their_own() {
-    let ways = [waypoint("a", 300, 100), waypoint("b", -300, 900)];
-    let others = [&ways[..], &[path_start("b,a", true)]].concat();
-    let files = convert_path("a,b", true, &others);
-    let (up, level) = 53.0_f64.to_radians().sin_cos();
-    for name in ["A (path 1)", "A (path 2)"] {
-        let file = format!("Box - {name}.bot");
-        let expected = [
-            ("EnableBotMovement?", flag(true)),
-            ("LockRotationOnSpawn?", flag(true)),
-            ("MovementSpeed", float((500.0 * level) as f32)),
-            ("FlyUpSpeed", float((500.0 * up) as f32)),
-        ];
-        files.assert_records(&file, &expected);
-    }
-    let report = files.report.to_string();
-    assert!(!report.contains("SpawnPoint with a Path"), "{report}");
-    assert!(
-        report.contains("there is a bot for each direction of them"),
-        "{report}"
+/// Reads a scenario with these bots, whose spawn points have these paths between waypoints.
+fn read_paths(bots: &str, starts: &[(&str, bool)]) -> Scenario {
+    let body = with(
+        PROFILES,
+        "Body",
+        "MaxSpeed=500\nAcceleration=500\nAirControl=0\nGravity=0\nIsFlyer=true\nFlightObeysPitch=true\nMainBBType=Spheroid",
     );
+    let sections = with(&body, "Dodge", "WaypointLogic=FollowAimAtWaypoint");
+    let sections = format!(
+        "{sections}[Bot Profile]\nName=B\nCharacterProfile=Body\nDodgeProfileNames=Dodge\n"
+    );
+    let ways = [
+        waypoint("a", 300, 100),
+        waypoint("b", -300, 900),
+        waypoint("c", 0, 500),
+    ];
+    let starts = starts.iter().map(|(path, loops)| path_start(path, *loops));
+    let objects: Vec<_> = [spawn_point(1, 0, 100)]
+        .into_iter()
+        .chain(ways)
+        .chain(starts)
+        .collect();
+    let text = place_text(&sections, &objects.join(","));
+    let teams = vec!["2"; bots.split(';').count()].join(";");
+    let text = text.replace("AddedBots=A.bot", &format!("AddedBots={bots}"));
+    let text = text.replace("BotTeams=2", &format!("BotTeams={teams}"));
+    let (scenario, _) = Kovaaks
+        .read(text.as_bytes(), "File", &|_: &FileName| None)
+        .expect("the scenario is valid");
+    scenario
 }
 
-/// A bot with several spawn points whose paths go round more waypoints does not follow any of them, and the report counts them. One with a single spawn point does not have this loss.
+/// A bot whose spawn points have straight paths of their own becomes one for each slope and length of these. A spawn point without a path stays with the bot as it is, and all parts together are as
+/// likely as before.
+#[test]
+fn bots_follow_the_path_of_their_spawn_point() {
+    let scenario = read_paths(
+        "A.bot",
+        &[("a,b", true), ("b,a", true), ("a", false), ("", true)],
+    );
+    let kinds = &scenario.bots.value.kinds;
+    assert!(kinds.len() > 2, "{kinds:?}");
+    assert!((kinds.iter().map(|kind| kind.weight).sum::<f64>() - 1.0).abs() < 1e-9);
+    let map = &scenario.geometry.as_ref().expect("the map is there").value;
+    let places = map.spawn_groups.iter().map(|group| group.areas.len());
+    assert_eq!(places.sum::<usize>(), 4);
+    let moves = |kind: &&BotKind| {
+        let bot = &kind.profile.as_ref().expect("it has one").value;
+        let mut patterns = bot.patterns.iter().map(|pattern| &pattern.value);
+        patterns.any(|pattern| pattern.upward.is_some())
+    };
+    assert_eq!(kinds.iter().filter(|kind| !moves(kind)).count(), 1);
+}
+
+/// With two bots of which there is always one each, the parts of a bot only come to its own place.
+#[test]
+fn parts_of_bots_keep_their_places() {
+    let scenario = read_paths("A.bot;B.bot", &[("a,b", true), ("a", false)]);
+    let bots = &scenario.bots.value;
+    for place in 0..2 {
+        let all = bots.kinds.iter().map(|kind| kind.weight_at(place));
+        assert!((all.sum::<f64>() - 1.0).abs() < 1e-9, "{:?}", bots.kinds);
+    }
+    let both = |kind: &BotKind| kind.weight_at(0) > 0.0 && kind.weight_at(1) > 0.0;
+    assert!(!bots.kinds.iter().any(both), "{:?}", bots.kinds);
+}
+
+/// A bot whose spawn points have paths round three waypoints does not follow any of them, and the report counts them. One with a single spawn point does not have this loss.
 #[test]
 fn paths_of_several_spawn_points_are_reported() {
     let ways = [
         waypoint("a", 300, 100),
         waypoint("b", -300, 900),
-        waypoint("c", 0, 1500),
+        waypoint("c", 0, 500),
     ];
-    let others = [&ways[..], &[path_start("b,a,c", true)]].concat();
+    let others = [&ways[..], &[path_start("c,b,a", true)]].concat();
     for (objects, is_lost) in [(&ways[..], false), (&others[..], true)] {
         let report = convert_path("a,b,c", true, objects).report.to_string();
         let reason = "a bot only follows a path here if it has a single spawn point";
@@ -7559,6 +7628,32 @@ fn paths_of_several_spawn_points_are_reported() {
             report.contains("[Map Data] 2 x SpawnPoint with a Path"),
             is_lost
         );
+    }
+}
+
+/// Bots that appear somewhere in a volume go to a waypoint from different places, so each goes another way. No movement of all of them does that, and the report says so. From a single spawn point, it becomes a movement.
+#[test]
+fn paths_from_volumes_are_reported() {
+    let start = path_start("a", false);
+    let volume = start.replace("SpawnPoint", "SpawnVolume");
+    let becomes = "its path becomes a movement";
+    let ends = "it does not stop at the end of its path";
+    for (start, is_followed) in [(&start, true), (&volume, false)] {
+        let body = with(
+            PROFILES,
+            "Body",
+            "MaxSpeed=500\nAcceleration=500\nAirControl=0\nGravity=0\nIsFlyer=true\nFlightObeysPitch=true\nMainBBType=Spheroid",
+        );
+        let sections = with(&body, "Dodge", "WaypointLogic=FollowAimAtWaypoint");
+        let objects = [
+            spawn_point(1, 0, 100),
+            start.clone(),
+            waypoint("a", 300, 900),
+        ];
+        let files = convert_text(&place_text(&sections, &objects.join(",")));
+        let report = files.report.to_string();
+        let is_found = report.contains(becomes) || report.contains(ends);
+        assert_eq!(is_found, is_followed, "{report}");
     }
 }
 
@@ -7577,7 +7672,7 @@ fn circle() -> (String, Vec<String>) {
     (names.join(","), waypoints.collect())
 }
 
-/// A teleporter of the map in the way of a track would take the bot off it, so the bot hops along its path instead. A jump pad
+/// A teleporter of the map in the way of a track would take the bot off it, so a block carries the bot along its path instead. A jump pad
 /// does nothing to a bot that floats.
 #[test]
 fn tracks_need_a_way_without_teleporters() {
@@ -7589,7 +7684,10 @@ fn tracks_need_a_way_without_teleporters() {
     };
     let report = convert(TELEPORTER.to_owned());
     assert!(!report.contains("track of "), "{report}");
-    assert!(report.contains("spawn points used in order"), "{report}");
+    assert!(
+        report.contains("invisible block that goes round"),
+        "{report}"
+    );
     let report = convert(TELEPORTER.replace("Teleporter", "JumpPad"));
     assert!(report.contains("track of "), "{report}");
 }
@@ -7627,42 +7725,37 @@ fn paths_round_waypoints_become_tracks() {
     assert_eq!(count, 15, "{report}");
 }
 
-/// A bot that goes round along more waypoints hops along spawn points that are as far apart as it
-/// moves in 1/24 s, which are used in their order. It stands still and dies just before that time is over, so it appears
-/// again at once at the next one.
+/// A bot that somebody can kill stands on an invisible block that goes round and round along its waypoints, if a track is no way. The block moves on ten times a second, which are 50 cm each at 500 cm/s.
+/// Another one stays below the start, where the next bot waits after a kill.
 #[test]
-fn paths_around_waypoints_become_hops() {
+fn paths_around_waypoints_become_rides() {
     let waypoints = [
         waypoint("a", 300, 100),
         waypoint("b", -300, 900),
         waypoint("c", 0, 500),
     ];
     let files = convert_path_with("a,b,c", true, &waypoints, "MaxSpeed=300");
+    files.assert_records("", &[("SpawnInOrderID?", flag(false))]);
     let expected = [
-        ("SpawnInOrderID?", flag(true)),
-        ("DisableSpawnOverlapProtection?", flag(true)),
-        ("CustomSpawnDelay?", flag(false)),
-    ];
-    files.assert_records("", &expected);
-    let expected = [
-        ("LifeTime?", flag(true)),
-        ("LifeTime", float((1.0 / 24.0 - 0.0003) as f32)),
+        ("LifeTime?", flag(false)),
         ("EnableBotMovement?", flag(false)),
+        ("GravityScale", float(1.0)),
     ];
     files.assert_records("Box - A.bot", &expected);
+    let mut records = files.part("Box - Box.map").records.iter();
+    let blocks = records.find(|record| record.name.to_string() == "Containers");
+    let Some(Value::Structs(blocks)) = blocks.map(|record| &record.value) else {
+        panic!("the map has containers");
+    };
+    assert_eq!(blocks.elements.len(), 2);
     let report = files.report.to_string();
-    assert!(report.contains("spawn points used in order"), "{report}");
-    let places = files.bot_places("Box - Box.map");
-    let next = places.iter().cycle().skip(1);
-    let hops = places.iter().zip(next).map(|(one, other)| {
-        let way = [0, 1, 2].map(|axis| f64::from(other[axis] - one[axis]));
-        way.iter()
-            .map(|part| part.whole_power(2))
-            .sum::<f64>()
-            .sqrt()
-    });
-    let farthest = hops.fold(0.0, f64::max);
-    assert!((20.0..20.84).contains(&farthest), "{farthest}");
-    assert!(report.contains("the bot hops along its path"), "{report}");
+    assert!(
+        report.contains("invisible block that goes round along 40 places"),
+        "{report}"
+    );
+    assert!(
+        report.contains("the next bot waits at the start"),
+        "{report}"
+    );
     assert!(!report.contains("[Dodge Profile] 1 not used"), "{report}");
 }

@@ -22,9 +22,7 @@
   },
   "drag": {
     "steps": 16,
-    "nothing": 9.99999993922529e-9,
-    "beat": 0.004,
-    "played": 60.0
+    "nothing": 9.99999993922529e-9
   },
   "heights_body": {
     "past": 1e-6,

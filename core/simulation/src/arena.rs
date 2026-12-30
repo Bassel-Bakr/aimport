@@ -63,6 +63,7 @@ use geometry::space::Point;
 use help::{Cause, Helping};
 use logic::Ledger;
 use objects::{Deed, Object};
+use physics::PHYSICS;
 use physics::heights::dice::Dice;
 use physics::obstacles::{Form, Trunk};
 use places::{Place, Search};
@@ -92,6 +93,16 @@ pub struct Rules {
     pub helping: &'static Helping,
     /// What characters notice for their poses.
     pub noticing: Notice,
+}
+
+/// The clock of a run whose frames are uneven.
+struct Wobble {
+    /// Where the chance for that comes from.
+    dice: Dice,
+    /// How long a frame is on average.
+    beat: f64,
+    /// After how many frames one ends exactly when it should.
+    apart: usize,
 }
 
 /// A scenario that can be played.
@@ -174,6 +185,8 @@ pub struct Arena<'a> {
     struck: Vec<(f64, usize, Point, bool)>,
     /// How many frames are over.
     frames: u64,
+    /// What makes its frames uneven, if anything does.
+    clock: Option<Wobble>,
     /// The time of whoever does something now, at the end of the frame that is played. That is the time of the game, or that of a character
     /// ([`Arena::within`]).
     pub now: f64,
@@ -249,6 +262,7 @@ impl<'a> Arena<'a> {
             base: 0,
             struck: Vec::new(),
             frames: 0,
+            clock: None,
             now: 0.0,
             start: 0.0,
             time: 0.0,
@@ -290,6 +304,40 @@ impl<'a> Arena<'a> {
         }
     }
 
+    /// Lets the frames end at uneven moments, as on a real computer, but for the last one of each picture. The rate stays the same, and chance comes from a seed.
+    pub(super) fn run_unevenly(&mut self, seed: u64) {
+        self.clock = Some(Wobble {
+            dice: Dice(seed),
+            beat: self.stage.beat,
+            apart: (PHYSICS.clock.frame / self.stage.beat).round() as usize,
+        });
+    }
+
+    /// Returns how long a frame is on average.
+    pub(super) fn usual_beat(&self) -> f64 {
+        let clock = self.clock.as_ref();
+        clock.map_or(self.stage.beat, |clock| clock.beat)
+    }
+
+    /// Returns when this frame ends, and gives it that length for everything in it. An uneven one ends anywhere nearer to its own even end than to those of its neighbours.
+    fn end_of_frame(&mut self) -> f64 {
+        let Some(clock) = &mut self.clock else {
+            return self.frames as f64 * self.stage.beat;
+        };
+        let aside = if (self.frames as usize).is_multiple_of(clock.apart) {
+            0.0
+        } else {
+            clock.dice.fine() - 0.5
+        };
+        let end = (self.frames as f64 + aside) * clock.beat;
+        let beat = end - self.time;
+        self.stage.beat = beat;
+        for being in &mut self.all {
+            being.keep_time(beat);
+        }
+        end
+    }
+
     /// Plays a frame of the game, in which the player wants to do something. Projectiles that a timer shoots come last, when the time may have run
     /// out and characters may have another size already (0x142d51b00, 0x14304e390 and 0x14304bb50).
     pub fn frame(&mut self, wish: &Wish) {
@@ -299,7 +347,7 @@ impl<'a> Arena<'a> {
         self.start = self.time;
         self.begin_timers();
         self.frames += 1;
-        self.time = self.frames as f64 * self.stage.beat;
+        self.time = self.end_of_frame();
         self.now = self.time;
         for being in &mut self.all {
             being.grow_older(self.stage.beat);

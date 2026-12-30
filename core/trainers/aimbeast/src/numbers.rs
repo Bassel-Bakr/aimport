@@ -52,6 +52,8 @@ pub struct All {
     pub distance_search: DistanceSearch,
     /// Those of `distance::write`.
     pub distance_write: DistanceWrite,
+    /// Those of `distance::tight`.
+    pub distance_tight: DistanceTight,
     /// Those of `editing`.
     pub editing: Editing,
     /// Those of `editing::path`.
@@ -106,8 +108,6 @@ pub struct All {
     pub map_shells: MapShells,
     /// Those of `movement::draws`.
     pub movement_draws: MovementDraws,
-    /// Those of `movement::drifts`.
-    pub movement_drifts: MovementDrifts,
     /// Those of `movement::read`.
     pub movement_read: MovementRead,
     /// Those of `movement::recordings`.
@@ -120,12 +120,12 @@ pub struct All {
     pub movement_write: MovementWrite,
     /// Those of `path::gates`.
     pub path_gates: PathGates,
-    /// Those of `path::hops`.
-    pub path_hops: PathHops,
     /// Those of `path::layers`.
     pub path_layers: PathLayers,
     /// Those of `path::read`.
     pub path_read: PathRead,
+    /// Those of `path::rides`.
+    pub path_rides: PathRides,
     /// Those of `path::track`.
     pub path_track: PathTrack,
     /// Those of `path::ways`.
@@ -210,18 +210,10 @@ pub struct All {
     pub zone_springs: ZoneSprings,
     /// Those of `zone::walls`.
     pub zone_walls: ZoneWalls,
-    /// Those of `zone::mirrors`.
-    pub zone_mirrors: ZoneMirrors,
     /// Those of `zone::shoves`.
     pub zone_shoves: ZoneShoves,
-    /// Those of `zone::route`.
-    pub zone_route: ZoneRoute,
-    /// Those of `zone::doors`.
-    pub zone_doors: ZoneDoors,
     /// Those of `zone::things`.
     pub zone_things: ZoneThings,
-    /// Those of `zone::movers`.
-    pub zone_movers: ZoneMovers,
     /// Those of `zone::trapdoors`.
     pub zone_trapdoors: ZoneTrapdoors,
     /// Those of `zone::users`.
@@ -482,6 +474,14 @@ pub struct DistanceSearch {
     pub sizes: [[usize; 3]; 2],
 }
 
+/// The numbers of `distance::tight`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DistanceTight {
+    /// Seconds after a turn at an end of its distance in which the game does not look at that end again (`AB_M_BOT` 6865 and 6957).
+    pub blind: f64,
+}
+
 /// The numbers of `distance::write`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -622,9 +622,6 @@ pub struct FlightFloors {
     /// of the map and never comes back, which cannot happen to that of the source. So this is no copy of a stutter, but room
     /// for one (docs/porting-followup.md, C-076).
     pub frame: f64,
-    /// How many centimetres more a bot looks up and down that waits at a ceiling and a floor. It stops 2 cm before them. Things that are not higher than that
-    /// above a floor belong to it.
-    pub margin: f64,
 }
 
 /// The numbers of `flight::read`.
@@ -840,14 +837,6 @@ pub struct MapShells {
     pub block: f64,
 }
 
-/// The numbers of `movement::drifts`.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct MovementDrifts {
-    /// For how many seconds it holds its key, which is longer than any run.
-    pub held: f64,
-}
-
 /// The numbers of `movement::draws`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -926,18 +915,6 @@ pub struct PathGates {
     pub wave: f64,
 }
 
-/// The numbers of `path::hops`.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct PathHops {
-    /// Seconds of the shortest hop. The game counts a life in whole frames, and this is a whole number of them at 120, 144, 240, 360, 480 and 960 frames a second.
-    pub hop: f64,
-    /// Seconds by which a life is shorter than its hop, so that rounding never costs another frame.
-    pub early: f64,
-    /// Most points along a path.
-    pub most: usize,
-}
-
 /// The numbers of `path::layers`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -956,6 +933,16 @@ pub struct PathRead {
     pub longest_hop: f64,
     /// Fewest spawn points of a path.
     pub fewest_points: usize,
+}
+
+/// The numbers of `path::rides`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PathRides {
+    /// The lowest frame rate that the settings of the game allow (`FPS_Limit_Background_Spin` in `Settings`).
+    pub slowest: f64,
+    /// Seconds of the game in a step of a block that goes round. A bot with a path in the game that has these chooses its direction as often.
+    pub step: f64,
 }
 
 /// The numbers of `path::track`.
@@ -1004,16 +991,16 @@ pub struct PathWays {
 pub struct PathWrite {
     /// Most launch pads of all tracks.
     pub most_pads: usize,
-    /// How many seconds of its way a bot may be beside its round. A game that only looks now and then whether it is at a waypoint turns it at other moments in each round.
-    pub astray: f64,
 }
 
 /// The numbers of `play`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Play {
-    /// How far behind the eyes the settings of the game let the camera be, and how far above them the point from which that counts (`Settings`).
-    pub camera: [f32; 2],
+    /// How far behind the eyes the settings of the game let the camera be (`Camera_Offset_X_Spin` in `Settings`).
+    pub camera_behind: f32,
+    /// How far above the eyes the point can be from which that counts (`Camera_Pivot_Offset_Z_Spin` there).
+    pub camera_above: f32,
     /// How far a bot looks up and down that says nothing about it.
     pub usual_height: f64,
     /// How close a body may not be to a spawn point when a bot appears there (`AI_Spawn` `IsAnyBotInRange?`).
@@ -1444,10 +1431,6 @@ pub struct WriteBots {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WriteOverhead {
-    /// The widest field of view that the settings of the game allow (`FOV_Spin` in `Settings`).
-    pub widest: f64,
-    /// How far the corners of two solids may be apart that are the same wall, in centimetres.
-    pub same: f64,
     /// How much the upper side of a wall may lean, as the cosine of the angle, so that its copy gets wider.
     pub upright: f64,
     /// How thin a copy of a wall becomes at most, in centimetres.
@@ -1522,24 +1505,6 @@ pub struct ZoneWalls {
     pub thickness: f64,
 }
 
-/// The numbers of `zone::mirrors`.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ZoneMirrors {
-    /// Which part of all moments a place needs at least to get a launch pad.
-    pub least: f64,
-    /// Which part of them all these places need together.
-    pub whole: f64,
-    /// By how many degrees the ways after that may differ at the same wall.
-    pub angle: f64,
-    /// How far above the head of a player on the ground the launch pad begins, and how high it is at least, in centimetres.
-    pub above: f64,
-    /// How thick it is.
-    pub thickness: f64,
-    /// How far it reaches along the wall.
-    pub wide: f64,
-}
-
 /// The numbers of `zone::shoves`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1552,54 +1517,6 @@ pub struct ZoneShoves {
     pub thinnest: f64,
     /// Bots whose radius is smaller than this, in centimetres, are nothing to shoot at.
     pub thin: f64,
-    /// How far before a wall the player turns at least, in centimetres.
-    pub before: f64,
-    /// Bots that die by themselves sooner than this, in seconds, are nothing to shoot at.
-    pub brief: f64,
-}
-
-/// The numbers of `zone::route`.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ZoneRoute {
-    /// How large the launch pads and the teleporters at a bend are, in centimetres.
-    pub spot: f64,
-    /// A player who is slower than this, in cm/s, gets no teleporter at a bend, because it would take them too long to the launch pad behind it.
-    pub slowest: f64,
-    /// How far behind a teleporter that launch pad is, in centimetres.
-    pub behind: f64,
-    /// By which share a player may be faster or slower than in the source to be at the next bend in time.
-    pub faster: f64,
-    /// How far a launch pad behind a teleporter is from all other parts of the way at least, in centimetres.
-    pub clear: f64,
-    /// How much a point of the body has to look ahead to be the first that touches something: the cosine of the angle between both.
-    pub least_ahead: f64,
-    /// The same for a launch pad behind a teleporter, for the way before it and the one after it. The body is round, so with less it would slide past the pad.
-    pub least_between: f64,
-    /// How far from the middle of the body the first launch pad is, as a share of the radius of the body.
-    pub inside: f64,
-    /// After how many seconds a way that is still in no wall has none.
-    pub longest: f64,
-    /// How often the search for that wall halves this time.
-    pub halves: usize,
-    /// How many points there are around the body.
-    pub turns: usize,
-    /// The rows of these points: how high the middle of the round part is, as a share of the straight half of the body, and by how many degrees they look up.
-    pub rows: Vec<[f64; 2]>,
-}
-
-/// The numbers of `zone::doors`.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ZoneDoors {
-    /// How deep a way out is, in centimetres.
-    pub deep: f64,
-    /// How wide it is.
-    pub wide: f64,
-    /// How far its middle is behind the place where the player arrives.
-    pub behind: f64,
-    /// How much larger the block around it is that keeps the player away.
-    pub around: f64,
 }
 
 /// The numbers of `zone::things`.
@@ -1608,38 +1525,6 @@ pub struct ZoneDoors {
 pub struct ZoneThings {
     /// Height of the middle of the box of a launch pad above its place, at scale 1.
     pub pad_middle: f64,
-}
-
-/// The numbers of `zone::movers`.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ZoneMovers {
-    /// Half the width that a moving block has at least, in centimetres.
-    pub thinnest: f64,
-    /// Seconds between two ends of the timer of a block that goes on as soon as it has arrived.
-    pub often: f64,
-    /// How many seconds a moving block may stand still at first where it turns.
-    pub patience: f64,
-    /// How many seconds earlier than its timer a moving block arrives. That has to be more than two frames.
-    pub spare: f64,
-    /// By how many seconds the first ways of a moving block may miss its second turn.
-    pub uneven: f64,
-    /// In how many steps it goes to its first turn at most.
-    pub steps: usize,
-    /// How far below the floor a moving block is while another one stands in for it, in centimetres.
-    pub sunk: f64,
-    /// By how many centimetres a plate may differ from a square and from its thickness, because files have 32 bits.
-    pub even: f64,
-    /// How thick the plate on the floor is that shows how wide something deadly looks, in centimetres.
-    pub plate: f64,
-    /// How high the block above it reaches that ends the run.
-    pub high: f64,
-    /// How far the body of a player who walks is above the floor: the middle of what the engine allows (`MIN_FLOOR_DIST` and `MAX_FLOOR_DIST` of `UCharacterMovementComponent`).
-    pub floats: f64,
-    /// How far something else stays away from such a block.
-    pub gap: f64,
-    /// The radius that a bot has at least that the player has to touch, so that somebody sees it.
-    pub smallest: f64,
 }
 
 /// The numbers of `zone::trapdoors`.

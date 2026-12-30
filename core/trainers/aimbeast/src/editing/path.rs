@@ -6,21 +6,22 @@ mod tests;
 use crate::AIMBEAST;
 use std::sync::{Mutex, PoisonError};
 
-use crate::body::write::health_records;
 use crate::common::bodies::player_eyes;
 use crate::common::pads::TrackPad;
-use crate::editing::items::Items;
+use crate::common::rides::Ride;
+use crate::editing::items::{Items, Laid};
 use crate::editing::lists::BOTS;
 use crate::editing::marks::Marks;
 use crate::editing::{Stored, is_used_map};
 use crate::file::files::Purpose;
-use crate::file::format::{Container, Record, Tag, Value};
-use crate::file::parts::{NamedValue, number};
+use crate::file::format::{Container, Record, Value};
+use crate::file::parts::number;
 use crate::file::schema::BOT;
 use crate::path::gates::turn;
-use crate::path::{hops, write as tracks};
+use crate::path::{rides, write as tracks};
 use crate::read::read;
 use crate::spawn::waves;
+use crate::write::bots::life;
 use contracts::report::Report;
 use contracts::scenario::map::Path;
 use contracts::scenario::{Scenario, Sourced};
@@ -104,10 +105,10 @@ pub(super) struct Trail {
     bot: String,
     /// The group of its spawn points.
     group: i32,
-    /// Its launch pads.
-    pads: Vec<Vec<Tag>>,
-    /// The launch pads of the path that it has replaced.
-    replaced: Vec<Vec<Tag>>,
+    /// Its launch pads, or the blocks on which its bot stands.
+    laid: Vec<Laid>,
+    /// Those of the path that it has replaced.
+    replaced: Vec<Laid>,
     /// The groups that its bots had before.
     groups: Vec<i32>,
     /// What it has changed in the files of the scenario and of its bot.
@@ -115,8 +116,7 @@ pub(super) struct Trail {
 }
 
 impl Course<'_> {
-    /// Lets all bots with the file follow the path: along launch pads, or by hops along spawn points if that does not
-    /// work. Returns what is new.
+    /// Lets all bots with the file follow the path: along launch pads, or on an invisible block that goes round. Returns what is new.
     pub(super) fn apply(
         self,
         files: &mut [Stored],
@@ -135,7 +135,7 @@ impl Course<'_> {
         for trail in trails.iter().filter(|trail| trail.bot == self.bot) {
             let mut items = Items(&mut files[map].object.records, marks);
             items.clear(Some(trail.group));
-            replaced.extend(items.unlay(&trail.pads));
+            replaced.extend(items.unlay(&trail.laid));
         }
         let is_alone = names(&files[0]).iter().all(|name| self.is_own(name));
         if is_alone {
@@ -153,27 +153,23 @@ impl Course<'_> {
         Items(&mut files[map].object.records, marks).host(start.axes(), group)?;
         let (scenario, index) = self.read_back(files, name, find_file).ok_or(NO_BOT)?;
         let rise = *places(&scenario, index).first().ok_or(NO_BOT)? - start;
-        let (led, pads) = match track(&scenario, index) {
-            Some(tracked) => tracked,
-            None => (hop(&scenario).ok_or(NO_WAY)?, Vec::new()),
-        };
-        let hops = pads.is_empty();
-        if hops {
-            let character = &led.bots.value.kinds[0].profile.as_ref().ok_or(NO_BOT)?;
-            files[bot].put_all(health_records(&character.value.character));
-            files[0].put_all(hopping());
+        let (led, pads, rides) = lead(&scenario, index).ok_or(NO_WAY)?;
+        if !rides.is_empty() {
+            files[bot].put_all([("GravityScale", number(1.0))]);
+            files[0].put_all(waves::records(false));
+            files[0].put_all([("BotNumber", Value::Int(1))]);
         }
         let mut items = Items(&mut files[map].object.records, marks);
-        items.clear((!hops).then_some(group));
+        items.clear(Some(group));
         for place in places(&led, index) {
             items.host((place - rise).axes(), group)?;
         }
-        let pads = items.lay(&pads);
+        let laid = items.lay(&pads, rides);
         Ok(Trail {
             change: marks.now,
             bot: self.bot.to_owned(),
             group,
-            pads,
+            laid,
             replaced,
             groups,
             turned: turned.map(|(file, before)| Turned {
@@ -283,7 +279,7 @@ pub(super) fn take_back(
     let mut items = Items(&mut files[map].object.records, marks);
     items.take_back(change);
     if let Some(trail) = trail {
-        items.unlay(&trail.pads);
+        items.unlay(&trail.laid);
         items.relay(trail.replaced);
     }
 }
@@ -328,9 +324,23 @@ fn beside(corner: Point, turns: &[Point]) -> f64 {
         .fold(f64::INFINITY, f64::min)
 }
 
-/// Returns the scenario whose bot hops along its path, if it is alone.
-fn hop(scenario: &Scenario) -> Option<Scenario> {
-    hops::hop(scenario, &mut Report::default())
+/// Returns the scenario whose bot is led along its path, with the launch pads or the blocks for that. A bot that can die gets launch pads if it can, because it begins its path anew with them. Another one
+/// gets a block if it can, because that keeps the time at every frame rate.
+fn lead(scenario: &Scenario, index: usize) -> Option<(Scenario, Vec<TrackPad>, Vec<Ride>)> {
+    let group = &scenario.geometry.as_ref()?.value.spawn_groups[index];
+    let mut kinds = scenario.bots.value.kinds.iter();
+    let kind = kinds.find(|kind| group.bots.contains(&kind.name))?;
+    let can_die = life(scenario, &kind.profile.as_ref()?.value).can_end;
+    let along = || track(scenario, index).map(|(led, pads)| (led, pads, Vec::new()));
+    let around = || {
+        let led = rides::go_round(scenario, |_| can_die, &mut Report::default());
+        led.map(|(led, rides)| (led, Vec::new(), rides))
+    };
+    if can_die {
+        along().or_else(around)
+    } else {
+        around().or_else(along)
+    }
 }
 
 /// Returns the names of the files of all bots in the list.
@@ -365,16 +375,6 @@ fn still(bot: &mut Stored) {
             bot.put_all([(chance, number(0.0))]);
         }
     }
-}
-
-/// Returns the settings of a scenario whose bot hops along its spawn points without any delay. It stays the only one,
-/// also if the scenario only waited until it was gone.
-fn hopping() -> Vec<NamedValue> {
-    let mut records = hops::records();
-    records.extend(waves::records(false));
-    records.push(("CustomSpawnDelay?", Value::Bool(false)));
-    records.push(("BotNumber", Value::Int(1)));
-    records
 }
 
 /// Returns where the bots of a spawn group appear.

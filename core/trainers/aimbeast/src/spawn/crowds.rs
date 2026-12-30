@@ -29,6 +29,8 @@ struct Crowd<'a> {
     lift: f64,
     /// Radius of the widest body, if all of them only fly up and down.
     radius: Option<f64>,
+    /// Whether one of these flies so far with each way that others have room at its point again.
+    flies_away: bool,
 }
 
 impl Crowd<'_> {
@@ -67,6 +69,7 @@ fn crowds<'a>(kinds: &[&BotKind], default: &'a [Area], map: &'a Map) -> (Vec<Cro
         let radius = bot
             .filter(|bot| only_flies(bot))
             .map(|bot| bot.character.hitbox.radius);
+        let flies_away = bot.is_some_and(flies_away);
         let known = keys.iter().position(|key| *key == (group, floats));
         let index = known.unwrap_or_else(|| {
             keys.push((group, floats));
@@ -77,6 +80,7 @@ fn crowds<'a>(kinds: &[&BotKind], default: &'a [Area], map: &'a Map) -> (Vec<Cro
                 half,
                 lift,
                 radius,
+                flies_away,
             });
             crowds.len() - 1
         });
@@ -86,6 +90,7 @@ fn crowds<'a>(kinds: &[&BotKind], default: &'a [Area], map: &'a Map) -> (Vec<Cro
             .radius
             .zip(radius)
             .map(|(one, other)| one.max(other));
+        crowds[index].flies_away |= flies_away;
         numbers.push(index as i32 + 1);
     }
     (crowds, numbers)
@@ -98,6 +103,21 @@ fn only_flies(bot: &Bot) -> bool {
     movement.flight.is_some()
         && movement.speed == 0.0
         && patterns.any(|pattern| pattern.value.upward.is_some())
+}
+
+/// Tells whether each way up or down of a bot is longer than the radius that it keeps free around a point.
+fn flies_away(bot: &Bot) -> bool {
+    let Some(flight) = &bot.character.movement.flight else {
+        return false;
+    };
+    let ways = bot.patterns.iter().filter_map(|it| it.value.upward);
+    let mut lengths = ways.flat_map(|way| {
+        [
+            flight.up_speed * way.there.min,
+            flight.down_speed * way.back.min,
+        ]
+    });
+    lengths.all(|length| length > bot.free_radius)
 }
 
 /// Builds the spawn points of the bots, and returns the number of those that
@@ -138,6 +158,8 @@ pub(crate) fn place_bots(
         }
         points.groups.extend(vec![number; found.len()]);
         points.halves.extend(vec![crowd.half; found.len()]);
+        let stays = crowd.radius.filter(|_| crowd.flies_away);
+        points.stays.extend(vec![stays; found.len()]);
         points.all.extend(found);
     }
     (points, numbers)

@@ -64,3 +64,29 @@ fn lids_fit_to_their_domes() {
     let shared = beside.filter(is_shared);
     assert_eq!(shared.count(), 2 * 32);
 }
+
+/// A box is one by whatever its corners are called, and in any order. A box with one corner elsewhere is none, and neither is anything with fewer or more corners.
+#[test]
+fn boxes_are_known_by_their_corners() {
+    let whole = solid(Shape::Box, [400.0, 300.0, 20.0]);
+    let mut corners = whole.bodies().concat();
+    corners.rotate_left(3);
+    let body = |corners: Vec<Point>| Solid {
+        shape: Shape::Convex(corners),
+        position: Point::default(),
+        rotation: Rotation::default(),
+        size: Point::new(1.0, 1.0, 1.0),
+        surface: Surface::Wall,
+    };
+    let found = body(corners.clone()).as_box().expect("it is a box");
+    assert_eq!(found.shape, Shape::Box);
+    assert!((found.position - whole.position).length() < 1e-6);
+    for corner in found.bodies().concat() {
+        assert!(corners.iter().any(|it| (*it - corner).length() < 1e-6));
+    }
+    let mut bent = corners.clone();
+    bent[2].z += 5.0;
+    assert_eq!(body(bent).as_box(), None);
+    assert_eq!(body(corners[1..].to_vec()).as_box(), None);
+    assert_eq!(solid(Shape::Cylinder, [100.0; 3]).as_box(), None);
+}

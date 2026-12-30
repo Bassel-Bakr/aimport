@@ -284,9 +284,14 @@ impl<'a> Being<'a> {
     pub fn adapt(&mut self, scale: [f64; 2], pace: f64, beat: f64) -> bool {
         if pace != self.pace {
             self.pace = pace;
-            self.figure.keep_time(beat * pace);
+            self.keep_time(beat);
         }
         self.figure.resize(scale)
+    }
+
+    /// Has a game with frames of this length from now on.
+    pub fn keep_time(&mut self, beat: f64) {
+        self.figure.keep_time(beat * self.pace);
     }
 
     /// Lets its time pass by a frame of this length, after one that was as long.

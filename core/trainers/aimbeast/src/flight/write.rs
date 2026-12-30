@@ -4,12 +4,13 @@
 mod tests;
 
 use crate::AIMBEAST;
+use crate::common::events::write::NewEvent;
 use crate::common::profiles::weights;
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, text};
 use crate::flight::floors;
 use crate::flight::floors::{SLOWER, Way, fit};
-use contracts::scenario::profiles::{Flight, Movement, Pattern, Range, Swing};
+use contracts::scenario::profiles::{Flight, Half, Movement, Pattern, Range, Swing};
 use geometry::maths::Maths;
 
 /// Reason for a bot that flies up and down (docs/porting-followup.md, C-076).
@@ -25,6 +26,9 @@ const SINKS: &str = "gravity does not make it sink in its pauses between up and 
 /// Reason for a bot that never holds its key for flying down.
 const FALLS: &str =
     "gravity makes the speed of its flight down, because it only holds its key for up";
+
+/// Reason for such a bot without gravity.
+const RISES: &str = "it only holds its key for up, so each way down is a rest, and it climbs until a ceiling stops it";
 
 /// Tells whether a flying bot can turn around with the acceleration of its next direction.
 fn turns(flight: Flight) -> bool {
@@ -196,8 +200,16 @@ fn reached(flight: Flight, swing: &Swing, falls: bool) -> Flight {
     ])
 }
 
-/// Returns a flight whose ways down are its falls, if nothing but gravity leads it down: because its key for down does nothing, or because it never holds that.
+/// Returns a flight whose ways down are its falls, if nothing but gravity leads it down: because its key for down does nothing, or because it never holds that. Without gravity, they are
+/// rests, for which it stops within a frame.
 fn with_fall(flight: Flight, falls: bool) -> Flight {
+    if falls && flight.pull <= 0.0 {
+        return Flight {
+            down_speed: 0.0,
+            down_acceleration: flight.up_speed / AIMBEAST.common_engine.frame,
+            ..flight
+        };
+    }
     if flight.down_speed > 0.0 && !falls || flight.pull <= 0.0 {
         return flight;
     }
@@ -206,6 +218,45 @@ fn with_fall(flight: Flight, falls: bool) -> Flight {
         down_acceleration: flight.pull,
         ..flight
     }
+}
+
+/// Returns the event that leads a bot over its first way up or down, if that is shorter than later ones. It flies as far as that way is long from rest. Then the game chooses the other
+/// direction for its whole time (`Force Fly Up/Down V2` and `UpdateNextMovementUD` in `AB_M_BOT`, 102834 and 23998). A change of the movement profile does nothing to a flight.
+fn shorter(swing: Swing, half: Half, [up, down]: [Way; 2]) -> Option<NewEvent> {
+    let (way, whole, sign) = match half {
+        Half::There => (up, swing.there, 1.0),
+        Half::Back => (down, swing.back, -1.0),
+    };
+    let time = swing.first.filter(|first| first.max < whole.min)?.mean();
+    let gains = (way.speed / way.acceleration).min(time);
+    let length = way.acceleration * gains * (time - gains / 2.0);
+    Some(NewEvent {
+        names: ["ON SPAWN", "FLY UP/DOWN"],
+        chance: 1.0,
+        power: Some(Range::new(sign * length, sign * length)),
+        interval: None,
+    })
+}
+
+/// Returns the records for how fast a bot speeds up and slows down on its ways up and down. If an event sends it down, they are rates for the share of its speed instead, which come out the same. Otherwise the game would
+/// never count how far it has flown down, because it asks whether an acceleration is below 0 that never is (`AB_M_BOT` 78812, `Update Fly V2 Acceleration` 874 and 1953 to 2241).
+fn rates(ways: [Way; 2], is_sent_down: bool) -> Vec<NamedValue> {
+    let names = [
+        ["FlyUpAcceleration", "FlyUpDeceleration"],
+        ["FlyDownAcceleration", "FlyDownDeceleration"],
+    ];
+    let each = names.into_iter().zip(ways).flat_map(|(names, way)| {
+        let share = if is_sent_down {
+            AIMBEAST.flight_read.speed_of_whole / way.speed
+        } else {
+            1.0
+        };
+        let values = [way.acceleration, way.deceleration].map(|rate| number(rate * share));
+        names.into_iter().zip(values)
+    });
+    let is_scaled = Value::Bool(!is_sent_down);
+    each.chain([("FlySpeedScaledAccelerationDeceleration", is_scaled)])
+        .collect()
 }
 
 /// Returns a movement up and down whose pauses are a part of the times before them.
@@ -224,18 +275,19 @@ fn joined(swing: &Swing) -> Swing {
 /// Returns the records of a bot for its flight, which count for all its movement profiles. It takes up
 /// and down in turns (docs/porting-followup.md, C-075). Before it turns around, a flying bot of the
 /// game first slows down. One that makes no pause does so with the acceleration of its next
-/// direction, as in the source. At a floor and a ceiling, it turns around in time, or waits until its time is over and brakes so many times as strong.
+/// direction, as in the source. It turns around in time before the floor and the ceiling of its room, unless it never gets there.
 pub(crate) fn records(
     pattern: &Pattern,
     movement: &Movement,
-    (height, waits): (Option<f64>, Option<f64>),
+    (height, is_free): (Option<f64>, bool),
+    events: &mut Vec<NewEvent>,
     reasons: &mut Vec<&'static str>,
 ) -> Vec<NamedValue> {
     let (Some(flight), Some(swing)) = (movement.flight, pattern.upward) else {
         return Vec::new();
     };
     let falls = pattern.falls();
-    reasons.extend(falls.then_some(FALLS));
+    reasons.extend(falls.then_some(if flight.pull > 0.0 { FALLS } else { RISES }));
     let drifts = drifts(&swing, movement, reached(flight, &swing, falls));
     reasons.extend(drifts.then_some(DRIFTS));
     let swing = if drifts { joined(&swing) } else { swing };
@@ -250,11 +302,6 @@ pub(crate) fn records(
     } else {
         brakes(flight, falls)
     };
-    let speeds = [flight.up_speed, flight.down_speed];
-    let slows = waits.map_or(slows, |times| {
-        let stronger = |way: usize| slowed(slows[way] * times, speeds[way], slows[way]);
-        [stronger(0), stronger(1)]
-    });
     let swing = if turns(flight) {
         rested(swing, flight, slows)
     } else {
@@ -272,12 +319,14 @@ pub(crate) fn records(
             deceleration: slows[1],
         },
     ];
-    let own = if waits.is_some() {
-        ways
-    } else {
-        fit(ways, height)
-    };
+    let height = height.filter(|_| !is_free);
+    let own = fit(ways, height);
     reasons.extend((own != ways).then_some(SLOWER));
+    let start = pattern.first.upward.map(|start| start.half);
+    let begun = start.and_then(|half| shorter(pattern.upward?, half, own));
+    let is_begun = begun.is_some();
+    let is_sent_down = is_begun && start == Some(Half::Back);
+    events.extend(begun);
     let [up, down] = match pattern.upward {
         Some(own) if falls => [own.there, own.back].map(Range::mean),
         own => weights(own, pattern.first.upward),
@@ -293,21 +342,18 @@ pub(crate) fn records(
         ("FlyDownMaxTime", number(swing.back.max)),
         ("FlyUpSpeed", number(own[0].speed)),
         ("FlyDownSpeed", number(own[1].speed)),
-        ("FlyUpAcceleration", number(flight.up_acceleration)),
-        ("FlyDownAcceleration", number(flight.down_acceleration)),
-        ("FlyUpDeceleration", number(slows[0])),
-        ("FlyDownDeceleration", number(slows[1])),
-        ("FlySpeedScaledAccelerationDeceleration", Value::Bool(true)),
         (
             "FlyNormalizeMovementSpeed",
             Value::Bool(flight.resting.is_some()),
         ),
     ];
-    records.extend(if waits.is_some() {
-        floors::waits(own)
+    records.extend(rates(own, is_sent_down));
+    records.extend(if is_free {
+        floors::blind()
     } else {
         floors::records(own, height)
     });
+    records.extend(is_begun.then(|| ("MinimumDistanceThreshold", number(0.0))));
     if swing.pause.max > 0.0 {
         records.extend([
             ("FlyPauseSwap", Value::Bool(true)),

@@ -69,6 +69,7 @@ fn bots_appear_ahead() {
         places: places.to_vec(),
         groups: groups.to_vec(),
         halves: vec![200.0; 4],
+        stays: vec![None; 4],
     };
     let player = (Point::default(), Point::new(0.0, 1.0, 0.0));
     for (groups, angle, reach, bots, left) in [
@@ -124,5 +125,37 @@ fn bots_may_meet() {
     ] {
         let found = blocked(&points, count, None, room, 0.0, &mut Vec::new());
         assert_eq!(found.nothing, nothing, "{count}, {room:?}");
+    }
+}
+
+/// Bodies that stay behind block all points within their radius and 10 cm (`AI_Spawn` `IsAnyBotInRange?`). If they can take all points of a group, no
+/// point is blocked at all. Nothing changes for a single bot, for one that takes its body along, or if a point is always left.
+#[test]
+fn bodies_that_stay_free_all_points() {
+    let place = |x| Spawn {
+        position: Point::new(x, 0.0, 0.0),
+        ..Spawn::default()
+    };
+    let points = |others: [f64; 2], stays: Option<f64>| Points {
+        all: [0.0, 5000.0, others[0], others[1]].map(place).to_vec(),
+        groups: vec![1, 1, 2, 2],
+        halves: vec![50.0; 4],
+        stays: vec![stays, stays, None, None],
+        ..Points::default()
+    };
+    let near = [55.0, 60.0];
+    for (places, stays, count, nothing) in [
+        (near, Some(50.0), 2, true),
+        (near, Some(50.0), 1, false),
+        (near, Some(49.0), 2, false),
+        (near, None, 2, false),
+        ([55.0, 500.0], Some(50.0), 2, false),
+        ([55.0, 500.0], Some(50.0), 3, true),
+    ] {
+        let points = points(places, stays);
+        let mut reasons = Vec::new();
+        let found = blocked(&points, count, None, (0.0, false), 0.0, &mut reasons);
+        assert_eq!(found.nothing, nothing, "{places:?}, {stays:?}, {count}");
+        assert_eq!(reasons.contains(&STAYS), nothing);
     }
 }

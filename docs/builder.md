@@ -119,7 +119,7 @@ A shape keeps its settings in the list of changes, with the points that come out
 ones there as one change for "Undo". If there are more shapes with spawn points, all of them are put back in their order, so that
 "Instead of the old ones" of one never takes away another.
 
-Waypoints stand away from the wall by the radius of the largest bot, so that it does not get stuck. In Aimbeast, they become launch pads or hops, as for other
+Waypoints stand away from the wall by the radius of the largest bot, so that it does not get stuck. In Aimbeast, they become launch pads or a block that moves, as for other
 paths.
 
 **Lay it flat** lets a standing shape lie, with its top away from the player, and "Stand it up" does the opposite. Its lowest point stays as high as it was.
@@ -179,7 +179,7 @@ Aimbeast has no paths, so a path in one of its scenarios becomes what the conver
   no wall is in the way. The copy is read as it is at that moment, and the same code as in a conversion builds the track, moves parts
   that cross each other into layers, and plays the bot along it for 60 s. Pads need some distance, so a track cannot follow a shape
   that is small for the body. If it passes a corner of the shape by more than 5% of its size, as the player sees it, it does not count.
-- **Hops along spawn points** (C-051) otherwise, if the scenario has only this bot, and one at a time.
+- **An invisible block that goes round** (C-051) otherwise, if the scenario has only this bot, and one at a time. If nobody can kill the bot in a run, this comes first. After a kill, the next bot waits at the start until the block comes by again.
 - If neither works, the change is refused, and the page says why. That only happens with several bots. A small bot overshoots
   sharp corners, because it turns up to a frame late, so a slower speed, a larger shape or fewer turns can help there.
 
@@ -192,8 +192,7 @@ What changes in the files:
   follow the path, and a new path of the same file takes the place of the old one.
 - For a track, these entries get a group of spawn points of their own, with one point at the start, so that the others appear where they did
   before. The launch pads are new and invisible, at the end of their list.
-- For hops, the spawn points of the path stand for all old ones. They are used in their order, and the bot dies by itself at each
-  of them. "Bots at once" becomes 1, because waves, which may have kept the bot alone until then, are off.
+- On a block, the bot has its usual gravity (`GravityScale` 1), because it has to stand. The scenario gets `BotNumber` 1 and no threshold for spawns, and the map gets the block that moves and, if the bot can die, a small one below the start.
 - With spawn points that are used in their order, only a single bot can get a path, because groups do not count then.
 - If the bot is alone, no spawn point is blocked after a spawn, so that it can always come back to its start.
 

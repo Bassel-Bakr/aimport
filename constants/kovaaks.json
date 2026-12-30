@@ -242,7 +242,6 @@
     "hand": 8
   },
   "movement_read": {
-    "first_step": 0.004166666666666667,
     "settling": 0.01,
     "unblocking": 0.1,
     "shortest_animation": 0.001,
@@ -286,13 +285,6 @@
     "shortest": 1.0,
     "turn_rate": 200.0,
     "frames": 60.0
-  },
-  "path_several": {
-    "steps": [1.0, 2.0, 5.0, 10.0],
-    "most_kinds": 40,
-    "parts": 4.0,
-    "alike": 0.05,
-    "endless": 10000.0
   },
   "path_steering": {
     "frame": 0.004166666666666667,

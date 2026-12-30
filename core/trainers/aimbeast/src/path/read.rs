@@ -1,10 +1,10 @@
 //! Reads a single bot that hops along its spawn points as one that follows a path.
 
 use crate::AIMBEAST;
-use crate::path::hops::length;
 use contracts::report::Report;
 use contracts::scenario::Scenario;
 use contracts::scenario::map::Path;
+use geometry::space::Point;
 use support::settings::Settings;
 
 /// Caveat for a path along spawn points, which the bot starts at the first one.
@@ -34,6 +34,12 @@ pub(crate) fn read(settings: &Settings, scenario: &mut Scenario, report: &mut Re
     }
 }
 
+/// Returns the length of a closed way along points.
+fn length(points: &[Point]) -> f64 {
+    let ends = points.iter().zip(points.iter().cycle().skip(1));
+    ends.map(|(one, other)| (*other - *one).length()).sum()
+}
+
 /// Returns the spawn group of a single bot that hops along its points, and the path that it follows.
 /// Its speed is the mean distance between two points over its life time.
 fn hopped(scenario: &Scenario) -> Option<(usize, Path)> {
@@ -56,8 +62,7 @@ fn hopped(scenario: &Scenario) -> Option<(usize, Path)> {
     if points.len() < AIMBEAST.path_read.fewest_points {
         return None;
     }
-    let hop = life + AIMBEAST.path_hops.early;
-    let speed = length(&points) / points.len() as f64 / hop;
+    let speed = length(&points) / points.len() as f64 / life;
     let trip = None;
     Some((
         index,

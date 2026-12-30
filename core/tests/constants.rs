@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// The constants with decimal numbers that the code may have, because they are maths or say how a file of a game is built.
-const ALLOWED: [&str; 5] = ["HOUR", "MINUTE", "NUMBERS", "PARTS", "VERSION"];
+const ALLOWED: [&str; 6] = ["HOUR", "MATHS", "MINUTE", "NUMBERS", "PARTS", "VERSION"];
 
 /// Folders with files that are no code of the program.
 const OTHERS: [&str; 4] = ["dist", "node_modules", "target", "tests"];

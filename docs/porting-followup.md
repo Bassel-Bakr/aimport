@@ -1295,6 +1295,16 @@ Sphere apex. From the new height, the rule of C-024 leaves out one visible block
 Frenzy 180 Strafing 400Prct Track, because it would stop shots. How the engine treats a body next to such
 a hole was not seen **[unresolved]**.
 
+**Pits** (idea of the owner, 2026-12-30, `Place::with_pit` in `core/trainers/aimbeast/src/spawn/player.rs`). If something visible is in the way, that gets a hole too, and the player stands in it as in a pit. In "ZigZag Tracking", a small platform is 72 cm below the eyes, and those of Aimbeast are
+160 cm above the feet, so the feet are 88 cm below its top. If nothing carries the player at the bottom, there is an invisible block. The floor cannot take the body in without that, because the engine pushes a body out of everything solid (0x142d53320). This is a choice that is on without any change (`pit`,
+C-123): somebody who looks straight down sees the pit.
+
+**Counts [simulated].** 71 of 1,867 installed scenarios have a player who cannot walk with eyes at another height. 45 of them get a pit, among them PGTI Voltaic, BounceSphere and VT PreciseOrb, and their eyes are at most 8 cm beside those of the source after 5 s.
+
+**Limits.** Only a player who cannot walk gets one, because another one could not leave it. The plain floor that a map without anything solid gets has none either. Only boxes get holes, also those of old maps, which only have corners there (`Solid::as_box`): with a round or slanted floor in the way, the eyes stay too high, and the report says so. The same is true if a zone of the map is where the body would be, or if the player of the
+source has no room at the start: in "Aimerz+ VGS Easy S1", KovaaKs lifts the player by 2.4 m out of the floor, which AimPort does not know yet, so the eyes are too low there [open]. A bot that walks over the pit meets the body of the player there, and
+nobody has tried yet how that looks in the game.
+
 A player whom zones throw about gets a hole along the whole way instead (C-041).
 
 ## C-022: Bots that crouch
@@ -1615,6 +1625,11 @@ radius around the points does not reach up to their bodies, or if no other point
 of Aimbeast off, if all bots have the switch. Of 1,065 installed scenarios with several bots, all have it in 198, and the radius does not reach their
 bodies in 10, such as Popcorn Palace Easy. In all others, the protection stays on. Back to KovaaKs, bots without protection still come last to a point with
 another one within 1.5 times their radius, which no setting changes, and the report says so.
+
+**Bodies that stay behind [read in the code, since 2026-12-30].** A flight of Aimbeast only moves the target and not its body (C-075). So if a bot only flies up and down, `IsAnyBotInRange?` finds its body at its spawn point until it dies, however far away its target is. In KovaaKs, the body flies along, and the point is free again at once. The spawner first
+chooses the bot and then waits for a point of that one. So in "Fireworks Flick", where each bot has one or two points, a target was missing for up to a second or more, until another one was shot: 2.3 of 3 were there on average instead of 2.9. If such bodies can block all points of any group, the conversion switches the protection off
+(`are_held` in `core/trainers/aimbeast/src/spawn/points.rs`), and the report says so. This is only done for bots whose ways up and down are longer than the radius that they keep free in the source, because others also block the point there. It changes 3 of 1,867 installed scenarios: "Fireworks Flick", "Fireworks Flick Easy" and "Fireworks Flick Small".
+**Limit.** Two targets may appear inside each other, if the second one comes before the first one has left.
 
 **The player blocks points too [read in the code].** In KovaaKs, both rules count every character, so also the player. In Aimbeast,
 the radius of the setting only lies around bots, but `IsAnyBotInRange?` finds the capsule of the player too, so without the switch no bot
@@ -2286,6 +2301,9 @@ random bots that keep a distance for 20 s. 3,954 pressed the same keys all the t
 more frames. The last one is in C-013. With the 60 steps per second of the app, the mean distance of a bot is off by 1.8 cm in the middle and by
 14.65 cm at most.
 
+**A single distance [read, since 2026-12-30]** (`core/trainers/aimbeast/src/distance/tight.rs`). If both distances are the same number, a bot of KovaaKs is never exactly there, so it holds the key for ahead or for back in every frame, besides the one to its side. That leaves it 71% of its speed to the side, and it
+trembles by about 9 cm. `StrafeSpeedMult` never counts for it, because that needs an input of exactly 0 for ahead and back, and back with a side has a factor of its own (0x141072160). Aimbeast looks at the distance in every frame (`ReceiveTick`, `CheckWallDistance`, `EnvironmentCheck`), but after a turn at one end it does not look at that end again for 0.05 s (`AB_M_BOT` 6865 and 6957). So a bot with a single number swung by 50 cm at 1,200 cm/s. Now it has a room that is as wide as it gets ahead or back in these 0.05 s. So it cannot leave at both ends while the game does not look, on every computer with more than 20 frames per second. In that room it nearly never needs these keys, so it gets the 71% as its speed. 53 installed scenarios have such bots, such as "TSK - Centering 180 Speed 3". This only counts for a bot that gets to its distance: AimPort plays the source once and looks whether the bot is on both sides of it from one moment to the next (`core/convert/src/arrivals.rs`). One that walls or the end of the run keep from it, such as that of "Bouncesphere Smoothness" with 100 m, always holds the same key in both games, so nothing changes.
+
 **Aimbeast [run in the interpreter]** (`EnvironmentCheck`, `UpdateNextMovementFB`). A bot that was outside once
 remembers the end, and then moves to the other one whatever its times are. So it sweeps from end to end, and
 never rests. A pause by `FB Swap Pause Chance` comes before each turn, also before those at the ends. The table
@@ -2825,8 +2843,7 @@ in them, where a wall pushes the body of the source to at once. In three of the 
 - The new body is wider, so its middle is up to 24 cm farther away from the wall.
 - On the ground, a wall only stops the part of the speed that leads into it, in both games. The round wall of these scenarios is a `Tube`, whose mesh has 32 flat sides around **[measured in the game's files]**, so 2% of the speed is lost at each of its corners. Since 2026-12-30, the invisible blocks have the same 32 sides. Until then
   they had 16, which stand up to 40 cm farther in, and a box cut off each corner to lose as little.
-- Where a wall throws the player of the source back in the air, he flies on straight ahead without a loss, and that way is shorter than the one along the wall. In Aimbeast he slid along it, so each way took 4.01 s and not 3.89 s. Since 2026-12-30, a launch pad in front of the wall gives him the speed that he has in the
-  source after that (`core/trainers/aimbeast/src/zone/mirrors.rs`). He passes the same place on the ground on his way back, so the pad only reaches down to 10 cm above his head there. If he is not that much higher when the wall throws him back, there is no pad. There is none either if fewer than nine of ten such moments are at a few places that come again and again: in "Anti-Centering Trippy", the floor and the ceiling throw him back too, so each way is another one, and a pad would throw him where he never is in the source.
+- In the air, KovaaKs throws the player back from a wall as fast as before (`BounceOffWalls`), as in the "Anti-Centering" scenarios. Aimbeast lets the player slide along it, so each part of the way loses the speed that led into the wall, and a way takes 4.01 s instead of 3.89 s [open]. Until 30 December 2026 there was a workaround, but its sizes, distances and tolerances were made up, so it is gone (docs/constants.md, "Where a number comes from").
 
 **A zone that ends the run [read, 2026-12-29].** With `EndChallengeAfterDamage`, KovaaKs ends the run as soon as anybody has taken more damage than that, bots too, over all of their lives (0x14106bbf0 and 0x1411f1fb0). All 13 installed scenarios that use it have a zone that takes away twice as much at once: a bot runs at the player, and whoever
 does not shoot it in time loses, as in "1w1ts flick pressure". Such a zone becomes an `End_Game_Block`, which ends the run for a bot and for the player (`AB_M_BOT` 51258 to 51438, `AB_C_Trainer` 65460), and the bot gets no life time for it. Until 0.2.0-beta.1, the bot just went away after the time that it takes to get there.
@@ -2866,26 +2883,21 @@ played with the same numbers. Who gets into which zone, and who dies when, is th
 Nothing of it was tried in the game. No installed map in the Reflex format has teleporters or jump pads, so these are only reported.
 
 **Bots that push the player around [chosen]** (`core/trainers/aimbeast/src/zone/shoves.rs`, since 2026-12-29). Melee abilities of bots add `FlatKnockbackVertical` and `FlatKnockbackHorizontal` to the speed of a player in their reach (0x141063300). No bot of Aimbeast can push a player without a shot, so launch pads do it. The bots are left out if
-they give no points, or if nobody can hit them because they are thinner than 0.1 cm. 12 of 1,859 installed scenarios have such pushes. Three of the ways in which they are used are converted:
+they give no points, or if nobody can hit them because they are thinner than 0.1 cm. 12 of 1,859 installed scenarios have such pushes. Two of the ways in which they are used are converted:
 
 - **A room that throws the player back.** In both "Frog House" scenarios and "Bounce House Precise Avasive Easier", an invisible bot at each wall, at the floor and at the ceiling hits a weightless player back into the room, with 1,700 to 2,000 cm/s away from the wall and up to 600 to 700 cm/s along it by chance. `TerminalVelocity` with a high `DragCoefficient` cuts the sum to one
-  speed at once: 1,100 cm/s in Smooth and 900 in Revolving after every bounce. The converter plays one run of the source (`core/convert/src/courses.rs`) and writes down each bounce: where the eyes of the player were, and the new speed. A launch pad at the start sets the player off, and each bounce is a pair of
-  teleporters that nobody sees. Whoever gets into one leaves the other with the speed that they had, along its arrow, which can point anywhere (`Teleporter` 973 and 1596 to 1714 **[read]**: `VSize` of the speed times the direction of the arrow, for `LaunchCharacter`), and the view of the player stays (1242 to 1309). So each bounce begins at its exact place and in its exact direction, and nothing adds up from one to the next. A launch pad of 1 cm right behind it gives the player the speed with which they get to the next bounce at the time of the source, up to 15% more or less, because the higher body of Aimbeast turns sooner at floors and ceilings. It is left out where the player turns back so sharply that they would touch it on the way to the bounce, or where they pass on another part of the way. The first of the
-  pair is a point where the front of the body arrives, so targets hardly ever touch it. The way has the pattern of a real run, but it is the same in every run, while KovaaKs draws the direction of each bounce anew. In KovaaKs, the first push comes about 1 s after the start. No launch pad waits, so the first one only gives the player 10 cm/s, and the one that sets them off is as far ahead as they get in that time. A body in Aimbeast is higher than that of the source and turns a bit sooner at floors and ceilings, so the new player may get to the end of the way before the run ends. There, they bounce at the next wall and fly back to the first bounce of the way, from which everything comes again. In both "Frog House" scenarios and in "Bounce House Precise Avasive Easier", the player is 0.5 to 2.1 m from the place of the source at the same moment in the median of a whole run, at 60, 240 and 960 frames per second **[simulated]**.
-  Until 2026-12-29, launch pads all over the walls did that. They also threw the targets, which changed their direction 1.36 times per second there and only 0.54 times in the source.
-  If there is no such run, each side gets one launch pad with the mean speed away from it and random parts instead, from a point that flies through the room for 20,000 bounces.
-- **A drift.** In "REVENGE - 5Click Depart", a bot appears for 0.1 s and pushes a weightless player away from the targets with 50 cm/s, and another one makes that 250 cm/s after 10 s. The run of the source has a bend there too, but with another speed, which no teleporter gives. So such a bend is a small launch pad. Bots that die by themselves in less than 0.2 s are left out with
-  the ones that push: nobody can shoot them [chosen].
+  speed at once. The converter lets a point fly through that room for 20,000 bounces. Each side gets an invisible launch pad with the mean speed away from it, and with random parts that differ as much. It stands where the bot hits the player, and a small one at the start sets the player off. In KovaaKs, the first push comes about 1 s after the start.
 - **Small pushes to all sides.** In "Frog Simulator", two bots push a player who jumps on a jump pad by up to 50 cm/s, 50 times per second each. The sum of many random pushes differs more and more, so the player lands `√(q · t³ / 3)` beside the middle on average, where `q` is what the pushes of a second add. A launch pad can do the same with one random speed to the side at the start,
-  which differs by `√(q · t / 3)`. The pads throw straight up, and only their angles differ, so every jump is equally high. They touch each other: until 2026-12-29 there were gaps between them, in which the player came to rest in 24 of 36 runs of 60 s.
+  which differs by `√(q · t / 3)`.
 
-| Player without keys, 60 s | KovaaKs | Aimbeast |
-|---|---|---|
-| Frog House Smooth, speed in the middle of all moments | 1,100 cm/s | 1,100 cm/s |
-| Frog House Revolving | 900 cm/s | 900 cm/s |
-| Frog Simulator, jumps and their mean height | 57 and 326 cm | 57 and 333 cm |
+| Player without keys, 40 s | KovaaKs, level and up or down | Until 0.2.0-beta.1 | Now |
+|---|---|---|---|
+| Frog House Smooth | 852 and 561 cm/s | 0 and 0 | 849 and 528 |
+| Frog House Revolving | 690 and 416 | 0 and 0 | 654 and 445 |
+| Frog Simulator | 312 and 614 | 0 and 617 | 375 and 615 |
 
 The random angles of a launch pad count 15 cm/s for each degree here, because the maps of AimPort have version 1.8. **Open:** bots that push a player away in one direction (3 "REVENGE - 5Click Depart"), a target that pushes the player by itself (2 "Hell Tracking Static"), and pushes through teleporters ("1 wall no bitches").
+- **The way of a run [open].** The player of KovaaKs goes along other ways than with these pads, because each bounce is drawn anew. Until 30 December 2026 there was a workaround, but its sizes, distances and tolerances were made up, so it is gone (docs/constants.md, "Where a number comes from").
 
 **Bots that throw the player into a teleporter [chosen]** (`core/trainers/aimbeast/src/zone/trapdoors.rs`, since 2026-12-29). In "TRACKING RITE OF AIMER", the list has a bot after each boss that gives nothing, dies by itself after 2 s, and has a melee ability with `FlatKnockbackVertical` 100000. It appears where the player is locked in between invisible blocks,
 throws him up into the teleporter above, and that leads to the next door. Nothing in Aimbeast throws a player like that at a kill. Without it, the run got stuck after the first boss.
@@ -3012,7 +3024,7 @@ for bouncing bots now, because the others hardly gain anything from them.
 **Bots that nothing steers in the air [read].** In the first frame of its controller, each bot of KovaaKs walks that does not fly along its view, also in the air (0x1410392f0, C-108). So one with an `AirControl`, an `AerialFriction` and
 a `Gravity` of 0 gets `Acceleration` times that frame as its speed, up to `MaxSpeed`, to where its keys lead from where it looks as it appears. Then it flies straight on, whatever its keys say, and only walls change its way. A frame of 1/240 s gives it 417 cm/s with an `Acceleration` of
 100,000, so a faster one depends on the frame rate. Three scenarios have such targets, those of "Floating Heads Timing 400%". In Aimbeast, no bot walks in the air, so until 2026-12-30 they stood still there. Now such a bot has an `AirControl` of 1, holds its first
-direction for the whole run, looks where it looked as it appeared (`LockRotationOnSpawn?`), keeps no distance, and has the speed that a frame of 1/240 s gives it (`first_step` in the neutral movement, `core/trainers/aimbeast/src/movement/drifts.rs`). A push takes it off its way, which KovaaKs never takes back, and here its key does. At a wall it turns around, where KovaaKs mirrors its way. One that appears on a floor walks there, such as those of "IcyStrafes", and stays as it is.
+direction for the whole run, looks where it looked as it appeared (`LockRotationOnSpawn?`), keeps no distance, and has the speed that a frame of 1/240 s gives it (`first_step` in the neutral movement, `core/trainers/aimbeast/src/movement/drifts.rs`). A push takes it off its way, which KovaaKs never takes back, and here its key does. At a wall it turns around, where KovaaKs mirrors its way. One that appears on a floor walks there, such as those of "IcyStrafes", and stays as it is. A `Gravity` that does not lead a bot to a floor within the run counts as none: the targets of "Floating Heads Timing 400% FIXED" have 0.0001.
 
 **Counts.** 122 scenarios have a bot that walls throw back, 6 of them with a stronger control, and 6
 have such a player. These are more than the 86 above, because a hit can also push a walking bot into the air.
@@ -3415,42 +3427,72 @@ appear, and spawns it at once without a custom delay. It also tries once more in
 - To and fro between two waypoints: a movement to and fro. Each way takes the way at the bot's speed, and twice the time
   to reach that speed under its acceleration, because the bot turns around at each end. With `FlightObeysPitch`, that is `Acceleration` and `MaxSpeed` together (C-100). Seen from where the player
   appears, the sideways, ahead and up parts of the way get the same parts of the speed and the acceleration. The bot
-  starts at the lower waypoint and first moves up. That is exact while the acceleration is steady.
+  starts at its spawn point and first moves to its first waypoint. Until 30 December 2026, a bot with the only spawn point of its path started at the lower waypoint, since the first version of this. Only bots that take turns and those of a run without an end still do.
 - Round along three waypoints or more: a path of the spawn group in the neutral scenario, with the speed of the bot,
   which has no movement patterns of its own then. If a round through the spawn point takes at least as long as a run,
   the path starts at the spawn point, so that the bot first moves to the first waypoint as in KovaaKs, and only comes
-  back to the spawn point after the run. Otherwise it starts at the first waypoint, and the report says so. Aimbeast
-  gets spawn points along it, as far apart as the bot moves in a hop and used in their order, and a bot that stands
-  still and dies by itself. So it appears again at the next point. A path that would need more than 5,000 points gets longer hops. This only works if the bot is the
-  only one, because the order covers all spawn points.
-- **A hop takes 1/24 s** (since 2026-12-30). The next bot comes as soon as the last one is gone, and a life ends in whole frames, so that time decides alone. 1/24 s is a whole number of frames at 120, 144, 240, 360, 480 and 960 frames a second, and at 165, 500, 1,000 and more
-  it is off by less than 3%. Below 120, hops take longer. The life is 0.0003 s shorter, so that rounding never costs a frame. Until then, AimPort took the next check of the spawner for the end of a hop, 0.04 s, while a life of 0.033 s really gave hops of 0.033 s. So all bots that hop were 17 to 20% too fast.
-- **The way comes from a played run** (since 2026-12-30, `core/convert/src/trips.rs`). The original is played for a whole run, up to 200 s, and the hops follow the places of the bot in that, from its spawn point on. So it begins where it does in KovaaKs, slows down in corners and stops at walls. The steering below knows no walls. In "TSK - Box Tracking",
+  back to the spawn point after the run. Otherwise it starts at the first waypoint, and the report says so. In Aimbeast, a
+  block or launch pads lead the bot along it, as the next points say. Both only work for a bot that is the only one, or for launch pads if the others stand still.
+- **A ride on an invisible block** (`core/trainers/aimbeast/src/path/rides.rs`, since 2026-12-30). This is the first choice for a bot that nobody can kill in a run, before the track (C-052). That also counts for a bot that has more health than all shots of a run can take, such as the one of "World Map" with 1,000,000.
+  - **What the game does [read].** Whoever stands on a container goes along with it (0x142a0ac21, 0x1429fdbd0, 0x142a10260), and an `Invisible_Block` lets looks and shots pass. Its timer repeats by itself, so it keeps the time at every frame rate. That of an event does not: it is set anew from the frame in which it ends (`Event_Timer_1` 8110).
+  - **The places** are those of the bot in a played run of the source, one for each look of KovaaKs at its waypoint (0.1 s, 0x14102f7a0): only then does it choose another direction. In between, both move straight on.
+  - **Each way ends one frame before the next one.** A way only ends beyond its time (0x143079cb0), and a time line that has already run in a frame does not run again in it (0x143069f50). So a way as long as a step loses a step whenever both ends fall into the same frame. The way is
+    shorter by the longest frame that the settings of Aimbeast allow, 1/30 s (`FPS_Limit_Background_Spin` in `Settings`, `MinValue`). **Limit.** So the bot is 1.5 times as fast during its way and rests for a third of each step, and below 30 frames a second it falls behind.
+  - **The timer** ends twice in a step. While the block moves, that does nothing, so a way that was late once costs only half a step.
+  - **The start.** The first end that counts is one step after the begin of the run. So the first way leads over two steps, and the bot is in step from then on.
+  - **The block** is a cube as wide as the body of the bot. Its upper side is as far below the feet as a walker usually floats, 2.15 cm.
+  - **Floors.** A walker stands on what comes first below it. Where the bot of the source slides along a floor, that would be the floor. So there the new one is as high above it as a walker can float, 2.4 cm.
+  - **Walls.** The bot of the source slides around corners. Nothing slides on a block: a wall in the way takes a part of it, and the bot stays behind until it falls. Where the straight way between two places cuts into something, both ends move out of that by as much as it cuts, and by the
+    0.1 cm that the engine keeps from everything (`ground.back` in `constants/physics.json`).
+  - **When it does not work.** AimPort then goes along all places as the game does (`Walker::ride`). If the middle of the bot is ever beside its block, or if a place had to move by more than the radius of the bot, the path gets a track instead. In "TSK 8 Tracking", the bot appears inside of a wall.
+  - **Limits.** A bot that dies begins anew at its spawn point, but the block goes on, so it only carries bots that nobody can kill in a run. For the others, see the next point. The reader does not read a ride as a path yet, so on the way back to KovaaKs such a bot stands on a block that moves [open].
+- **Round and round** (`go_round` in the same file, since 2026-12-30). A bot that somebody can kill gets a track if it can, because it begins its path anew on that, as in KovaaKs. Otherwise, the block goes round and round along the last whole round of the played run (`OnTransformsEndCycle` with `LOOP`).
+  - After a kill, the next bot appears at the start at once. There it waits on a second invisible block until the first one comes by again. That block is 1.2 cm farther down than the bot can float, so the moving one is the first below the bot, and 2.4 cm wide, so that nothing but the middle of the bot is above it.
+  - A path that comes back to its start from below would lead the bot into that second block. Then the round begins at the lowest place of the path: every closed one has such a place, and gets there from above and leaves it upwards.
+  - **Limit.** In KovaaKs, the next bot goes on at once from its spawn point. Here, it waits for up to a round, and maybe begins elsewhere.
+- **Hops are gone** (30 December 2026). Until then, such a bot died by itself 24 times a second and came back at the next spawn point. The time of a hop and how much earlier the life ended were made up, and hops were too slow below 120 frames a second.
+- **The way comes from a played run** (since 2026-12-30, `core/convert/src/trips.rs`). The original is played for a whole run, up to 200 s, and the block follows the places of the bot in that, from its spawn point on. So it begins where it does in KovaaKs, slows down in corners and stops at walls. The steering below knows no walls. In "TSK - Box Tracking",
   the lowest waypoints are 40 cm behind the uppermost ones, at a wall. The bot slides down that wall and never gets within the 30 cm on the level that would count as arrived. The steering let it through the wall and turned it around after a third of the way down.
 - The last whole round of that run is also the round for a track (C-052), from the place on where the bot goes like at its begin. If no round comes twice, the steering gives it, and the track is only used if the played bot is never farther beside it than it moves in 0.2 s. The game only looks each 0.1 s whether a bot is at a waypoint, so each round is a little different.
 
-At the same moment of a run, the new bot is so far from the old one, in the middle of all moments [simulated]:
+At the same moment of a run, the new bot is so far from the old one, as the mean of the first minute [simulated]. The last column says how far the run of the source at 60 and at 960 frames a second is from its own one at 240:
 
-| Scenario | Before | Now |
-|---|---|---|
-| TSK - Box Tracking 3D | 3,548 cm | 307 cm |
-| TSK - Box Tracking | 1,800 cm | 101 cm |
-| TSK - Box Tracking Close | 2,036 cm | 239 cm |
-| TSK - Box Tracking Small | 1,919 cm | 695 cm |
-| TSK WHAT THE Tracking | 506 cm | 3 cm |
-| World Map | 2,472 cm | 226 cm |
+| Scenario | Means | 60 fps | 240 fps | 960 fps | Source with itself |
+|---|---|---|---|---|---|
+| TSK - Box Tracking 3D | ride | 225 cm | 229 cm | 230 cm | 375 and 297 cm |
+| TSK - Box Tracking | ride | 439 cm | 442 cm | 443 cm | 1,336 and 9 cm |
+| TSK - Box Tracking Close | ride | 453 cm | 450 cm | 449 cm | 223 and 263 cm |
+| TSK - Box Tracking Small | ride | 405 cm | 407 cm | 408 cm | 207 and 455 cm |
+| TSK WHAT THE Tracking | ride | 10 cm | 7 cm | 7 cm | 337 and 27 cm |
+| ZigZag Tracking | ride | 7 cm | 6 cm | 5 cm | 128 and 45 cm |
+| TSK 8 Tracking | track | 105 cm | 39 cm | 34 cm | 159 and 83 cm |
+| World Map, all of its 135 s | ride | 20 cm | 15 cm | 14 cm | 951 and 157 cm |
 
-Those with a track fly smoothly, but a little beside their way and up to 5% faster, because the track cuts corners.
+A ride is the same at every frame rate. With hops, the bot of World Map was 2,392 cm away at 60 frames a second in the first minute. The four of "Box Tracking" run at 99% of the speed. AimPort plays them at 100% with all times changed to that (C-124), so the run that gives the places turns a bit differently at the first corner. That is as far apart as two runs of the source are.
 
-**Several spawn points with a path each [chosen, since 2026-12-30]** (`core/trainers/kovaaks/src/path/several.rs`). In 8 installed scenarios, 8 to 180 spawn points have one of their own: Multi-directional Tracking, 4BK - AD Strafing Mixed Adapt, e1se Far Angle Smoothness EASY, both 3D Switching and the
-three Fireworks Flick. Their bots move in another direction in each life. So the only target of such a scenario is divided like one with several slopes (C-073):
-- There is a kind for each slope, length and first way of the paths, at most 40, and it is as likely as its share of the spawn points. The slopes are rounded to 1, 2, 5 or 10 degrees for that. The level direction needs no kind: each spawn point looks so that the left of the bot is that direction, and the bot keeps this view (`LockRotationOnSpawn?`).
-- A path to and fro between two waypoints becomes a movement to and fro, with the time that a round of the steered bot takes. One to a single waypoint becomes a way that never ends, because these bots kill themselves before they are there. The report says so.
-- Most of these bots begin in the middle of their way, so their first way is shorter. In Aimbeast, all ways to one side last equally long. If the bot dies before it has gone its first and its second way, the first direction gets the time of the first way, which is exact for the whole life. Otherwise, the bot begins at the end of its way, and is always where it belongs after that
-  (`core/trainers/aimbeast/src/write/middles.rs`). How long it lives is that of a player who always hits.
-- If a spawn point has no path or one around more waypoints, or if another bot is a target too, all paths stay lost, and the report counts them.
+**Straight paths, also of several spawn points [since 2026-12-30]** (`core/trainers/kovaaks/src/path/several.rs`). In 10 installed scenarios, 2 to 180 spawn points have one of their own, such as 3D Switching, Fireworks Flick and Multi-directional Tracking. Their bots move in another direction in each life. So each bot is divided like one with several slopes (C-073):
+- There is a kind for each slope, length and first way of the paths, and it is as likely as its share of the spawn points. Nothing is rounded for that: two of them are the same if the game cannot tell them apart, because it keeps places in 32 bits. That makes 1 to 35 kinds. The level direction needs no kind: each spawn point looks so that the left of the bot is
+  that direction, and the bot keeps this view (`LockRotationOnSpawn?`).
+- A path to and fro between two waypoints becomes a movement to and fro, with the time that a round of the steered bot takes by the rules of KovaaKs. One to a single waypoint becomes a way that lasts as long as the run. The report says that the bot does not stop at its end.
+- Most of these bots begin in the middle of their way, so their first way is shorter. In Aimbeast, all ways to one side last equally long. So the first way to the side is a movement profile of its own, and the second profile has the whole ways, begins with the other direction and lasts as long as the run (`CycleMovementProfiles?` with
+  `MovementProfile01OverrideSwapTime`, `core/trainers/aimbeast/src/write/middles.rs`). A new bot takes its first direction after 0.15 s, but the time of its profile begins at once, so the first one lasts that much longer.
+- **The way up or down** has a clock of its own, which begins once in each life (`InitFlySystem`), and a change of the profile does nothing to it [read in the code, `AB_M_BOT` 72792 and 102072]. So an event `ON SPAWN` with `FLY UP/DOWN` leads it over its first way: it flies as far as its power says, and then the game chooses the other direction for a whole
+  way (102834 and 23998). A bot that first flies down needs `FlySpeedScaledAccelerationDeceleration` off for that, because the game never ends such an event on a way down with it (78812). Then the accelerations are shares of a speed, `acceleration × 500 / speed`, which come out the same (`Update Fly V2 Acceleration` 1953 and 2065). The game looks at the time of a flight in each frame, but at that of a way to the side only in every fourth one, so times of their own drift apart: by about 1 s in a minute of "VAI 1 Diamond Accel". So if nothing is in the way of the bot, its ways to the side have no end, and the event `ON DIRECTION CHANGED (U/D)` with
+  `SWITCH DIRECTION (L/R)` turns it around with its flight, and it needs no second profile (`TOGETHER` in `core/trainers/aimbeast/src/write/movement.rs`). The first direction of the flight already counts as such a change, because the event at the start has used up the one that the game leaves out in each life (`Reset Bot Variables` 512), so the first side in the file is the opposite one. That was so in each life at 60, 240, 420 and
+  960 frames a second. Both parts turn around in the same picture then [simulated]. `bots_fly_straight_lines` in `core/tests/conversions/rides.rs` checks that. Before, such bots flew ovals.
+- **How long the first way takes.** It begins from rest, and each later one with a turn that takes twice as long as getting to the whole speed. So from the middle of a path, it takes less than half the time of a whole way. In Multi-directional Tracking, where bots need 0.4 s for their speed, paths were up to 5 m beside the middle before that (`first_time` in `core/trainers/kovaaks/src/path/several.rs`).
+- **Volumes** in which bots appear stay as they are, because each bot goes another way from there. An example is VT Widepulse Entry.
+- **Floors and ceilings.** A bot of Aimbeast that looks for them turns around before them, and the waypoints of the source do not. So a bot whose body has room on its whole path does not look for them (`core/trainers/aimbeast/src/common/free.rs`). In "VAI 1 Master TE", each way was up to 0.07 s too short before that, and the bot left its line.
+- **Turning points.** KovaaKs only looks each 0.1 s whether a bot has reached its waypoint (0x14102a330), and the frames of a real computer are uneven. A fast bot, such as that of "VAI 1 Master TE" with 18 m/s, gets 1.8 m farther between two looks, and its waypoint only counts within 60 cm. So its turning point wanders, and now and then it flies past its waypoint, by up to 1.4 m in
+  runs with uneven frames [simulated; a user has seen it in the game]. **Limit.** The conversion always turns around at the usual place.
+- What was wrong with these ways before: Until 30 December 2026, the shorter time came back with each round, so a bot that nobody hit flew away: in 3D Switching, it was up to 60 m high after 30 s. Besides, the pattern of the bot kept what its keys do in the source: that its times begin anew with each profile (C-013). The writer
+  changed the times of one direction for that, so every second way was up to 0.3 s too long. The waypoints lead such a bot, and its keys change nothing [played by the rules of KovaaKs, also with a new profile each second], so now nothing of the old movement stays (`apply` in `core/trainers/kovaaks/src/path/read.rs`). That also was so for bots with a single
+  straight path, in 13 other installed scenarios such as "VAI 1 Easy TE". In 3D Switching, a bot that lives for 40 s gets 24.3 m around at 240 and 960 frames a second, 27.3 m at 60, and 24.2 m in the source [simulated]. **Limit.** Each way ends with a frame, so it can be a frame too long. `bots_stay_on_their_paths` in `core/tests/conversions/rides.rs` allows no more than that.
+- Spawn points without a path, or with one around more waypoints, stay with the bot as it is, and the report counts the paths that are lost. If there are several bots of which the same ones always come back, each keeps its place, and only its own parts are drawn there.
 
-Played, the mean speeds along all three axes and the places where the bots appear match in all eight. Until then, their bots stood still, strafed or flew at the player.
+**Limits.** Bots that take turns are not divided, because the parts of one cannot take its turn together, and neither are those of a run without an end. If each bot appears once in a round, its parts are drawn by chance instead. Each kind is a file of its own, up to 35 for "Fireworks Reverse".
+
+Until 30 December 2026, there was a workaround like this with at most 40 kinds and slopes rounded to up to 10 degrees. These numbers were made up, and nothing needed them.
 
 **Conversion back to KovaaKs.** The Aimbeast reader reads a scenario with `SpawnInOrderID?`, a single bot, at most one
 at a time, at least three spawn points, and a `LifeTime` below 0.1 s, as such a path. Its points are the spawn points in
@@ -3540,12 +3582,10 @@ move on to the next bot at every spawn, and every hop is a new spawn with full h
 bots that repeats a slider once for each hop, with the spawn points in the same order, could give the sliders that end
 by time their right course, but it needs thousands of entries, and the longest known list has 188.
 
-**Counts.** Of the 38 scenarios with bots that follow paths, 14 get a movement to and fro, 8 get hops, World Map among
-them, 2 lose paths that do not come back, and the 2 Flow Fix Osu scenarios lose theirs. The other 12 have no path to
-follow. Before, all 38 had a note that paths are not converted.
+**Counts** (30 December 2026, 1,867 installed scenarios). 11 get a movement to and fro, 7 a ride (World Map, ZigZag Tracking, TSK WHAT THE Tracking and the four of TSK Box Tracking), and TSK 8 Tracking a track. None hops any more. The 2 Flow Fix Osu scenarios lose their paths, because
+their bots take turns. In 10, such as 3D Switching and Fireworks Flick, each of several spawn points has its own path, and there is a bot for each direction of them.
 
-**Lost, and in the report.** The bot hops instead of moving smoothly, keeps its speed in corners, and a kill only moves
-it on to the next point. A bot follows its path even while it fights. One that falls does not move up and down along
+**Lost, and in the report.** The bot moves on ten times a second and rests in between, and one that goes round and round keeps its speed in corners. After a kill, the next one waits for its block. A bot follows its path even while it fights. One that falls does not move up and down along
 its path. Paths of a single spawn point that do not come back, paths that only some movement patterns follow, and paths of a bot that is not
 alone are lost. Nothing of it was tried in the game.
 
@@ -3606,7 +3646,7 @@ little farther out, so it may leave the track, which the report says. The
 bot stays on the track while it touches every gate in turn, and its middle stays within the drift plus its radius of
 the way from the last gate to the next one, so that it can touch that. Tuned gates (see below) aim beside that way, so on a long one
 the aim counts too. If it leaves the track even with tuned gates (see below), or if the map would get more launch pads
-than the limit, hops (C-051) stand for the path instead. Rows of gates beside the middle row that aim back to the line at a small angle, like a guide
+than the limit, a block that goes round stands for it instead (C-051). Rows of gates beside the middle row that aim back to the line at a small angle, like a guide
 rail, could keep such a bot on the track [not built yet].
 
 **In the real map.** That check looks at the pads near the last one and at nothing else. So each finished track is also
@@ -3614,7 +3654,7 @@ played for 60 s with the walls, zones and all pads of the map, by the same simul
 (`simulation/src/zones.rs`), with the bot moved like in Aimbeast, where nothing slows it down between two pads. The bot
 has to get from each pad to the next one, and never leave the box around its track by more than the drift and its radius.
 In a sharp turn it may touch the pad before once more, which sends it the right way again. If a track with gates at the
-bends fails this, the one with evenly spread gates gets its turn, and then the hops.
+bends fails this, the one with evenly spread gates gets its turn, and then the block that goes round.
 
 This matters most for paths that somebody exports from a stretch of a bot's movement, because they have many turns close
 together. In a test with 652 such paths from 368 scenarios, 100 got a track before, and 7 of these lost their bot. Now 90
@@ -3627,7 +3667,7 @@ by itself, no spawn point of another bot lies near a gate, and, if two bots can 
 track, and no two tracks come close, after the layers in depth below.
 Close is nearer than a body can reach a gate: twice the radius and the drift, and the thickness of a gate. That also
 holds for two parts of the same track that are more than one gate apart. Whether a player who can move ever
-gets there is not checked yet, so such a player keeps the hops. Otherwise hops stand for
+gets there is not checked yet, so such a player keeps the block. Otherwise a block stands for
 the path if the bot is alone, or it is lost.
 
 **Gates at the bends only.** On a straight way, a gate sends the bot on in the direction that it already has, so it
@@ -3678,12 +3718,12 @@ the drift, 2 × (radius + 10 cm) + 20 cm + 10 cm.
   such a piece, it is left out instead, and the report says so.
 - **Walls.** The body must not touch anything solid on its track. A bot that steers to its waypoints comes back after a
   touch, but one on a track slides along the wall and misses its next gate. The path of TSK WHAT THE Tracking leads into a
-  letter of its map, so it keeps the hops. ZigZag Tracking has a wall 16 cm behind
+  letter of its map, so it kept the hops of that time. ZigZag Tracking has a wall 16 cm behind
   its target, where the bot was pressed against the wall, missed the next gate and flew away for good. A point far below
   the eyes also gets lower with each layer, and may end up in the floor. If anything is in the way, the layers go towards the
   player instead, by the same steps, and the bot looks a little larger there. A layer never lies nearer than half of the
-  distance to the player. If that is blocked too, the path keeps the hops.
-- At most 4 layers. A track that needs more keeps the hops. The report says how much farther the farthest part lies.
+  distance to the player. If that is blocked too, the path keeps the block.
+- At most 4 layers. A path that needs more keeps the block. The report says how much farther the farthest part lies.
   The Flow Fix Osu sliders are balls 3 m wide, so a layer is 3.4 m deep there, and their courses would need 8 layers,
   which makes the farthest sliders look about a quarter smaller. They keep their fallback.
 - At the distance of World Map, 93 m, a step of 170 cm makes the bot look about 2% smaller.
@@ -3702,10 +3742,7 @@ so the search never makes a track worse.
 (C-041), which is its own choice. A track of World Map with pads every 40 cm needs about 2,700 of them in its middle row.
 Every pad throws whoever touches it, which the rule above keeps away from the track.
 
-**Counts.** 3 scenarios get tracks: World Map with 619 launch pads along the curves of its round (C-051), of which the
-farthest lie 360 cm farther away, ZigZag Tracking with 31 and TSK 8 Tracking with 28. TSK WHAT THE Tracking and four TSK Box
-Tracking scenarios keep the hops, because their paths touch a wall. The Flow Fix Osu scenarios need more layers and keep
-their fallback.
+**Counts.** Since rides come first (C-051), only TSK 8 Tracking still gets a track, with 28 launch pads. Before that, World Map had one with 619 of them, of which the farthest lay 360 cm farther away, and ZigZag Tracking one with 31. The Flow Fix Osu scenarios need more layers.
 
 **In the view of the player,** over 40 s at 60 frames a second, the target of all these is mostly within 0.2° to 1° of the
 nearest point of its original way. Before 2026-12-24, it left its track in six of them and ended up 20° to 120° away,
@@ -4705,11 +4742,6 @@ times that it flies up, flies down and rests, without its accelerations, and say
 **Conversion.** A bot that flies up and down always looks for walls. If walls at its sides should not count, their
 ranges are 0. Until 2026-12-22, 21 bots in 15 scenarios did not look at all.
 
-**Waiting at a flat floor and a flat ceiling [read, since 2026-12-29].** With `FlyIgnoreWallDetection`, a bot keeps its direction and its time close to a surface (`AB_M_BOT` 23650, 48684, 49033, 102038 and 102979), and the limit of 2 cm still holds, because that only asks for the height of the surface (52989 and 54119). So the bot stays there until its time
-is over, as in KovaaKs. One thing is different: KovaaKs takes its speed away at the surface, and the bot of Aimbeast keeps it and has to brake it when its time is over, so it leaves later. Stronger brakes make up for that, but also make its other turns shorter. Which of it is closer depends on the bot, its room and on helpers that push it (C-010). So the converter plays the source and the new
-scenario by all of their rules, with a bot that turns around and with one that waits and brakes 1, 2, 4 or 8 times as strong, and takes what is closer in its heights and its speeds up and down together by more than chance, at no frame rate farther, and with heights that are not farther off by more than chance (`core/convert/src/tuning.rs`). Waiting for all bots made 27 of 47 worse **[simulated]**.
-It only tries that if each place where the bot appears has a floor and a ceiling with nothing but upright walls between both heights. Then the ranges only need the way of a frame of 0.1 s, and the bot keeps its whole speed. Under slopes, the limit is too weak (see above), and at steps the bot would get into them, so there it always turns around before them.
-
 **How close the bot gets** (`aimbeast/src/flight/floors.rs`). A bot that turns around still needs a way to slow down, and nothing solid
 stops it. With 50 cm, most bots pass through a floor that they reach. Below it there is no floor to look for, so many
 never come back. A look is only as long as its range in bots of version 1.9 or later, and older ones look to a fixed
@@ -4771,7 +4803,7 @@ purrTrack Intermediate", whose bots appear inside of a solid. In 3 more, "Hewchy
 the floor or the ceiling for a moment. A limit by the time of one way up or down was tried too. It made bots that turn around every
 0.02 s far too slow ("VT EddieTS"), so it is not used.
 
-**Limits, and in the report.** Elsewhere, the bot turns around before a floor or a ceiling instead of waiting there. One that appears closer to a
+**Limits, and in the report.** The bot turns around before a floor or a ceiling instead of waiting there. One that appears closer to a
 floor than its range flies up first. A bot with a lower speed is in the report as well. The playback only knows the column
 in which the bot appears, not steps in the floor beside it. A bot that cannot slow down by itself keeps the 50 cm.
 
@@ -6130,8 +6162,8 @@ walking one (0x1410715f0), and so it falls in the air **[read]**. A key that is 
 their pauses of 0.1 to 0.2 s and lose 1960 cm/s of it in a second.
 
 **Up by chance, and down by gravity [chosen, since 2026-12-30]** (`core/trainers/kovaaks/src/movement/keys.rs`, `Pattern::falls`). A flying bot with a `JumpFrequency`, a `CrouchInAirFrequency` of 0 and a `Gravity` never holds the key for down, but it falls whenever it does not hold the one for up. So it moves both ways. In Aimbeast, its ways up last as long as the key is held in
-a row, on average and with the same spread, and its ways down as long as it is not. A way down is a fall: it has the acceleration of the gravity, which also brakes the way up before it. The next way up begins with the key, so the friction of the source for turning brakes the fall. A new bot holds the key with its chance, so `FlyUpWeight` and `FlyDownWeight` are the mean times of both ways. Until then, such a bot stayed at its height. 9 installed scenarios have one. Without a `Gravity`, it still does,
-because it would only rise until something stops it.
+a row, on average and with the same spread, and its ways down as long as it is not. A way down is a fall: it has the acceleration of the gravity, which also brakes the way up before it. The next way up begins with the key, so the friction of the source for turning brakes the fall. A new bot holds the key with its chance, so `FlyUpWeight` and `FlyDownWeight` are the mean times of both ways. Until then, such a bot stayed at its height. 9 installed scenarios have one. Without a `Gravity`, it stays where it is while it does not hold the key, so its ways down have a speed of 0, and it climbs until a ceiling
+stops it. 2 have that: "Juno 1v1 OW" and "Valorant Microadjustment (Renon)". One that flies along its view still stays at its height.
 
 **Pauses in Aimbeast [chosen].** If a bot keeps more than half of its speed until the end of a pause, the pause becomes a part of the way before it, and if not, `FlyPauseSwap` makes it rest. What counts is the speed that it reaches on its ways, not the highest one of its file. Until 2026-12-29, it was the latter: in "Aimerz+ PreciseTrack S1 Modified", the target may fly with 3,000 cm/s but only gets to 540 in the 0.4 s of a way,
 and then rests for 2 to 3 s. AimPort let it go on with that speed, so it got 1,121 cm away from its middle height instead of 455.
@@ -7328,7 +7360,7 @@ A dash with a ball hits everybody once, without asking for a team or a line (0x1
   `IronBanner`, `Sandstorm`, `CookieStocking`, the three cobwebs, the three kinds of grass and `AnimeBambooA` to `C`). So nobody stands on them and shots pass them, but bots cannot see through them.
 
 **Sides of the blocks [measured in the game's files].** The simulation of KovaaKs takes the same sides as the game: those that the meshes `SM_…` in its archive have for the physics, which `constants/kovaaks/shells.json` describes. Their area and volume and the places of all corners were compared with the meshes. `Cylinder`, `Tube` and
-`Sphere` have 32 sides around, `Cone` 24, `Torus` 48, `Pipe` 16 and the pillar of `StairsSpiral` 12. `Dome`, `Hemisphere`, `QuarterDome` and `QuarterHemisphere` have fewer triangles there than the player sees (512, 512, 272 and 136), in no order and by no formula. What the player sees is up to 6 cm beside them. AimPort does not contain them: a scenario is played with those in the files of the installed game (C-113). Where nobody can read these, it takes regular ones with 32 by 8 sides around a ball, and says that they are only close. The corners of the game are in the middle 0.5 to 0.75% of the radius beside these, and 2% at most **[measured]**. With 64 by 16 sides, that is 0.2 to 0.6% and 1.6%, but a run takes 3.5 times as long. 111 of 2,046 installed scenarios have such a brush. Conversions build their own solids (`core/geometry/src/solid.rs`). Since 2026-12-30, these have the sides of the game too: 32 around a `Cylinder`, a `Tube`, a `Sphere` and a `Dome`, 8 rings from the flat side of a half ball to its top, and 24 sides around a `Cone`. Until then, all of them had 16 sides and 6 rings. That decides what an invisible wall and a hollow dome become in Aimbeast, because AimPort builds one plate for each flat side: 49 of the installed scenarios have an invisible cylinder, 45 a dome, 33 a ball, 23 a cone and 92 a tube. What everybody sees becomes a round block of Aimbeast, with 64 sides **[measured in the game's files]**. A `Pipe` keeps the 16 sides that it had, because the one of the game has 16 too (`pillar` in `constants/kovaaks/meshes.json`). A ball is one body, so there is no seam on which somebody who slides over it could get stuck. A cylinder, a ball, a cone and the uppermost ring of a dome know their sides from their shape, and AimPort does not look for these by the corners any more: near the top of a ball, a corner misses the side beside it by less than what counts as rounding there. A cone or a dome that is mirrored in its height is the same shape on its head. A test compares all shapes with the sides of the game, and has a list of those that still differ (`walls_are_where_the_game_has_them`). `Dome` is in it because of one ring: the uppermost one is a single body, which has no seams but has to be flat inside. It is at 90% of the height there, and the game has 88.3 to 90%, up to 18% of the radius from the middle. Aimbeast gets plates for this ring too, so that only matters where AimPort counts something with the solids of a map itself. Steps have no sides between each other, and those of `StairsB` are six wedges that only touch at lines, as in its mesh. Bodies, floors, room, lines and projectiles all meet these. The conversion still builds the same meshes of a few convex parts, because
+`Sphere` have 32 sides around, `Cone` 24, `Torus` 48, `Pipe` 16 and the pillar of `StairsSpiral` 12. `Dome`, `Hemisphere`, `QuarterDome` and `QuarterHemisphere` have fewer triangles there than the player sees (512, 512, 272 and 136), in no order and by no formula. What the player sees is up to 6 cm beside them. AimPort does not contain them: a scenario is played with those in the files of the installed game (C-113). Where nobody can read these, it takes regular ones with 32 by 8 sides around a ball, and says that they are only close. The corners of the game are in the middle 0.5 to 0.75% of the radius beside these, and 2% at most **[measured]**. With 64 by 16 sides, that is 0.2 to 0.6% and 1.6%, but a run takes 3.5 times as long. 111 of 2,046 installed scenarios have such a brush. Conversions build their own solids (`core/geometry/src/solid.rs`). Since 2026-12-30, these have the sides of the game too: 32 around a `Cylinder`, a `Tube`, a `Sphere` and a `Dome`, 8 rings from the flat side of a half ball to its top, as `Sphere` has 16 from pole to pole, and 24 sides around a `Cone`. The `Dome` of the game itself has no rings: its 258 corners are in no order. `WideCapsule` is 0.5029 wide from its middle and goes from -0.4996 to 0.5004, and `TriPyramid` has its corners where those of the game are; until 30 December 2026, both were rounded to 0.5 and to thousandths. Until then, all of them had 16 sides and 6 rings. That decides what an invisible wall and a hollow dome become in Aimbeast, because AimPort builds one plate for each flat side: 49 of the installed scenarios have an invisible cylinder, 45 a dome, 33 a ball, 23 a cone and 92 a tube. What everybody sees becomes a round block of Aimbeast, with 64 sides **[measured in the game's files]**. A `Pipe` keeps the 16 sides that it had, because the one of the game has 16 too (`pillar` in `constants/kovaaks/meshes.json`). A ball is one body, so there is no seam on which somebody who slides over it could get stuck. A cylinder, a ball, a cone and the uppermost ring of a dome know their sides from their shape, and AimPort does not look for these by the corners any more: near the top of a ball, a corner misses the side beside it by less than what counts as rounding there. A cone or a dome that is mirrored in its height is the same shape on its head. A test compares all shapes with the sides of the game, and has a list of those that still differ (`walls_are_where_the_game_has_them`). `Dome` is in it because of one ring: the uppermost one is a single body, which has no seams but has to be flat inside. It is at 90% of the height there, and the game has 88.3 to 90%, up to 18% of the radius from the middle. Aimbeast gets plates for this ring too, so that only matters where AimPort counts something with the solids of a map itself. Steps have no sides between each other, and those of `StairsB` are six wedges that only touch at lines, as in its mesh. Bodies, floors, room, lines and projectiles all meet these. The conversion still builds the same meshes of a few convex parts, because
 Aimbeast has its own blocks (`SM_Cylinder_2x2`, `SM_Tube_2x2` and `SM_Sphere_2x2` have 64 sides around), and full bodies stay as they are.
 
 **Way out of a full body [read in the code]** (0x18004beb0, 0x1800a7080 and 0x180015860 in `PhysX3Common_x64.dll`, which is the same in both games). There are two rules, one for a way that begins in the body, and one for a body that only stands in it, such as when somebody appears:
@@ -7822,7 +7854,7 @@ The game takes these from his settings and not from the scenario. AimPort plays 
 ## C-113: The prepared bodies of brushes and props
 
 The engine prepares the bodies of a mesh before the game is published, and the library of shapes only loads the result. Some of that cannot be computed again from the corners: which sides of a body come first, which three count at a corner, and in which order
-triangles are asked for. AimPort reads it from the game that is installed on the same computer, as it does with the models of characters (C-110, docs/app.md). Nothing of it is in AimPort. Conversions never use it, so their results do not depend on what is installed.
+triangles are asked for. AimPort reads it from the game that is installed on the same computer, as it does with the models of characters (C-110, docs/app.md). Nothing of it is in AimPort. Conversions never use it, so their results do not depend on what is installed: each run that the converter plays has `is_plain` (`core/contracts/src/scene.rs`), and `core/tests/installed.rs` sets a trap for those that do not. Until 30 December 2026, such runs did use it, so "TSK WHAT THE Tracking" lost its path only where the game was installed.
 
 **Where it is [read in 3.9.16].** `constants/archive.json` names three tables, and everything else follows from what the files name:
 
@@ -7978,24 +8010,7 @@ the trigger. The shots go straight down from the eyes, so they hit whoever is wh
 
 **Aimbeast [read]** (`AB_C_Trainer`, 1161 to 1190 and 3659 to 3664). The camera behind the player is a setting of the person who plays (`DefaultCameraMode`, `TPCameraOffsetX`, `Y` and `Z` in `Config.cfg`), and a key. A scenario can only forbid it (`DisableThirdPerson?`). The mouse always turns the view, by at most 89.9° down (0x142ee9159). A start that looks down leans the whole body, so that it can hardly walk (0x1429f7220).
 
-**Touching instead of shooting [chosen, since 2026-12-29]** (`core/convert/src/touches.rs`, `core/trainers/aimbeast/src/zone/movers.rs`). In "Infernal Maze" and "The World's Hardest Scenario", the player walks through a maze, and in "Worm The Eater" through a round arena. The weapon shoots by itself where the player is, so whoever they touch is hit. This stays the way to play:
-
-- **Deadly bots** are those whose hit ends the run (`EndChallengeAfterDamage`) or whose bite takes the only life. All of them run back and forth on a straight line. Each becomes a block that ends the run and moves (`Container` with `TIMER`, `CHANGE TRANSFORM (CYCLE)` and `LOOP`): the capsule of the player asks a container whether it ends the run (`AB_C_Trainer` 65576 to 65696). A bot with `ON COLLISION` and
-  `END MATCH` cannot do that, because this event does not know what the bot has touched, so its first wall would end the run. The converter plays the source for the two ends, the time of a way, how slowly the bot begins and ends it (`EaseInOut` with its `EaseBlendExp`), and when it first turns.
-  A block cannot begin in the middle of its way, because each of its ways takes equally long. So if the bot of the source first turns after more than 0.25 s, two containers take turns. The first one begins where the bot is at the start of a run. It goes to the
-  end where the bot turns, on to the other end in steps that take equally long, which meets both ends within 0.1 s, and then far below the floor. The second one comes up from there and is at that other end at the moment in which the bot is, and goes back and forth from then on. If the bot turns earlier, a single block waits at that end. Until
-  2026-12-30, the block began at the other end at once and was out of step for the whole run. In "The World's Hardest Scenario", one of them was right behind the player then, and ended the run of somebody who stands still after 0.2 s and not after 2 s.
-  The timer of a container goes on by itself, so each way begins at a whole number of ways after the first one, and the block goes 0.04 s faster, to be there when the timer ends (`TIMER` does nothing while it moves, docs/app.md). The end before that comes at least 0.08 s earlier, while the block is still on its way. So it stays in step with the source at any frame rate from 50 on.
-- **Bites** reach a ball with `HurtboxRadius` right in front of the bot (C-010), in the direction of its spawn point if it does not aim. In Infernal Maze, all of them look up, so a bite reaches the player at a distance of 232 cm on the level, and not at the 300 cm at which both bodies would touch.
-- **All others** stand still, also those that move at up to a fifth of the speed of the player in the source, such as the food in "Worm The Eater" (100 of 750 cm/s) [chosen]: a touch with a wall would take them away as well. If the source has no last kill, they come back as often as there. The same simple player that walks to the nearest one eats 50 to 57 of them in the 30 s of a run **[simulated]**. A touch (`ON COLLISION`) gives the points of a kill (`POINTS BONUS`) and takes them away (`DESTROY`), or ends the run if a hit does so in the source.
-- **Size.** The whole scenario gets the size at which the player of the source is as wide as that of Aimbeast, who has a radius of 26 cm. That is 0.17 times the size in Infernal Maze and 0.95 times in The World's Hardest Scenario. So the ways are as narrow as in the source, and the camera, which cannot get as high as there, shows as much of the level as possible.
-- **Walls.** In "Infernal Maze", each wall is there twice: one that everybody sees and that stops nothing (`DefaultNoCollision`), and one at the same place that nobody sees and that stops the player (`Clip`). Such a pair becomes one wall. Elsewhere, the visible one is left out if it would stop shots at the bots (C-024), but nobody shoots here. All of them get as much lower as the camera is, so that they hide no more than in the source.
-- **Heights.** From above, what is high looks farther away from the middle of the picture. So the deadly blocks are on the floor, up to 20 cm high. A block that ends the run also does that when it touches a bot (docs/app.md), and in both scenarios the deadly bots run through the others, so these float right above the blocks.
-- **Looks.** The block is as wide as it has to be for a touch where the source has one: the hit of the source can need the middle of the player, not only their side. If the deadly bot is wider than that, a plate of 1 cm on the floor shows its width. The capsule of the player is always about 2 cm above the floor, so it does not touch the plate.
-- **Weapon.** It does no damage.
-- **Camera.** `DisableThirdPerson?` is off, so everybody can put the camera above the player with the settings of the game, by at most 500 cm along the view and 100 cm up (`Settings` **[read]**). If the source has a fixed field of view, the new one is so much wider that the picture shows as much of the floor as there (`HFOVRangeMin` and `HFOVRangeMax`, `AB_C_Trainer` 1538 in `UpdateCharacterConfigOnly`; the settings of the game go up to 160°): 134° instead of 103° in Infernal Maze.
-
-**Limits.** The camera is a setting of the person who plays, and the mouse turns it. The blocks are cubes, because only the block that ends the run has another colour than the floor. The pictures of the app show them as balls. A touch is no kill, so a number of kills cannot end the run. A bite reaches farther in the direction in which the bot looks.
+**Touching instead of shooting [open].** The player of these scenarios walks into bots instead of shooting at them. Until 30 December 2026 there was a workaround, but its sizes, distances and tolerances were made up, so it is gone (docs/constants.md, "Where a number comes from"). So the player is always where the camera was, as below, and shoots down.
 
 **Bots that can die and move faster** [chosen] (`core/trainers/aimbeast/src/write/overhead.rs`). A touch would also take them away at a wall. So the player is where the camera was:
 
@@ -8031,20 +8046,9 @@ has a limit in `BotMaxLives`. Another such bot throws the player up into a telep
 
 **Aimbeast [read].** Nothing there can react to a certain bot. A container of the map counts all kills (`KILL COUNT`), and is gone at exactly so many (`DESTROY`, docs/app.md). With `CycleBotProfiles?`, each entry of the list appears once, and an empty list ends the run (C-118).
 
-**Conversion [chosen, since 2026-12-30]** (`core/convert/src/doors.rs`, `core/trainers/aimbeast/src/zone/doors.rs`).
-
-- **What a door is.** The converter plays the source and shoots every bot as soon as it appears. Where a bot that nobody can kill is gone within 0.1 s of another one that has not been shot, the first one is a door, and the second one opens it. If any of them stays, nothing of this is done.
-- **When it opens.** The converter floods the map from where the player begins, over floors, steps and through teleporters, and from where an open way out leads, but not through doors that are still closed. Each bot belongs to the nearest place that somebody can get to. A door opens when all bots are dead that belong to places in front of it, if those are among them whose death opens it in the source. So the player has to clear each part of the level first, while a button alone would do in the source. The source ends after 30 kills and
-  has 31 bots to kill, so hardly any of them can be left out there either.
-- **Who is out of reach.** Somebody whom the player can only see, but never get to, belongs to the nearest place too. In "Doom", two bots in a basement can be shot through an opening, and count for the part behind the second door. If that door waited for them, a player who misses the opening would be locked in for good.
-- **What it looks like.** A visible block takes the place of the bot. Where the gap to a wall or to another door that opens with it is narrower than the player of the source, the block goes on to there. "Doom" grows by 5.7 (C-117), so its player would be 113 cm wide, while the one of Aimbeast is 52 cm wide and got through the gaps of 68 to 100 cm beside closed doors. So nobody can look or shoot through these gaps any more.
-- **The way back.** A bot that throws the player into a teleporter becomes a teleporter that everybody sees, where the player has arrived in that part of the level. It stands behind a block that nobody sees, which is gone like a door.
-- **The bots.** All others appear at once and only once. One that comes after another one in the source and would appear where somebody else is gets the nearest free place.
-- **Falls.** A bot that is gone without a kill would keep all doors shut for good. So the converter plays the new scenario eight times for 30 s with a player who does nothing, and whoever falls or is gone there stands still.
+**Conversion [open].** The bots in the doorways stay bots, and nothing takes them away. Until 30 December 2026 there was a workaround, but its sizes, distances and tolerances were made up, so it is gone (docs/constants.md, "Where a number comes from").
 
 **Zones that take away all health.** A `Hurt` with a `Damage` of at least the health of the player kills them like one with `Kill`, so it becomes a `Kill_Block` too. Until 2026-12-30, the acid in "Doom" did nothing, because its zone has 100,000 damage instead.
-
-**Limits.** Bots that come back without an end, such as those that the boss calls, appear once. Whoever shoots a bot of a later part of the level through a gap opens the next door that much sooner: in "Doom" the third door and the way back by up to two kills, for the two bots in the basement.
 
 ## C-121: A player who dives
 
@@ -8056,41 +8060,9 @@ The bite reaches a ball of 20 cm right in front of the body (C-010) and kills ea
 - A recording moves the player where the view looks, and no key does anything meanwhile (`EnablePossession?`, 52355). While something is within 125 cm to the left or right, the step that it plays also leads to the other side, until the next step begins (59988 to 62079, C-094). The first conversion had a single step without an end, so the player went on to the other wall, and from there back, for ever.
 - A bot only notices a contact (`ON COLLISION`) whose side leads up by less than 0.5 (`AB_M_BOT` 98702). So a player whose head meets a bot from below touches nobody.
 
-**Conversion [chosen, since 2026-12-30]** (`core/convert/src/dives.rs` and its folder). It is for a player who flies where they look and bites, if all bots are at most a fifth as fast as the player, come once, and die by one bite.
-
-- **The recording** leads ahead as in the source, in short steps that repeat every 0.3 s. So nobody presses a key, and near a wall the player only drifts away from it for as long as it is near.
-- **The way.** The converter looks for a way from the start past all bots, on which the body of the new player has room everywhere, and which is nowhere steeper than 77 degrees. It stays away from the walls and keeps its direction where it can. In a shaft, it goes up from one side to the other, and ends near the last bot on a level part. If there is none, or if a bot is farther than 5 m away from it, nothing of this is done.
-- **The floor.** Invisible plates lie below that way, from wall to wall, and only stop characters. So the player is in the middle of the cave like the diver, and nobody gets stuck at the edges where the tubes meet. Where the way turns on a slope, the outer side of the next plate would be higher by its half width times the slope and the sine of the turn. So a fan of plates lies there, each of which turns so little that this is a step of at most 45 cm.
-- **The speed** on the level is the one with which the whole way takes as long as in the source. The player walks on slopes of up to 80 degrees and cannot jump.
-- **The bots** stand still beside the way, as far to the side as in the source if there is room, but at the height of the player. If the player would first meet one from below, as on a steep climb, it waits at the nearest place along the way where that is not so. In "Cave Diving", three fish do, among them the one in the dome at the end. A touch takes them away (C-118), and the run is over when all are gone.
-- **Points.** In a race, a touch gives the one point that a kill gives otherwise (C-028), because it is no kill. So the time that is left still ranks the runs.
-
-**All settings of "Cave Diving" that are not at their defaults**, with what does the same:
-
-| KovaaKs | What it does there | Aimbeast |
-|---|---|---|
-| `PlaybackOnSpawn`, `OverrideMovement`, `LoopUponCompletion` | Holds the key for ahead all the time | `EnablePossession?`, `PossessionMovProfile` with "Forward" |
-| No `OverrideRotation` | The mouse turns the view | The same |
-| `IsFlyer`, `FlightObeysPitch`, `Gravity=0` | Flies along the view | Nothing. The invisible plates with `MaxWalkableAngle` 80 |
-| `MaxSpeed=1500`, `Acceleration=8000` | The speed in every direction | `MovSpeed` 1156 on the level, `MovAcceleration` 8000 |
-| "mouth": `HurtboxRadius=20`, `HurtboxDamage=1`, `FullyAuto`, held by `OverrideAbilities` | Kills whom the player swims into | `ON COLLISION` of the fish: `POINTS BONUS`, `DESTROY` |
-| `DisableCharacterCollision` | The fish do not stop the player | `EnableBotCollisions?`, because only that notices the touch, which takes the fish away at once |
-| `MainBBRadius=40`, `MainBBHeight=80` | A round body | 52 cm wide and 170 cm high, for every player |
-| `BotMaxLives=1`, `MaxHealth=1` | Each fish comes once | `CycleBotProfiles?`, `OnBotCycleFinished` = `END SESSION` |
-| `MaxSpeed=150`, "#1str" | The fish swim to and fro | They stand still, because a wall would take them away too |
-| `ScorePerTime=1000`, `Timelimit=120` | Points for the time that is left | `TIME REMAINING` twice, one point for each fish |
-| `LockFOVRange`, 103 | A fixed field of view | `FixedHFOVRange?`, 103 |
-| `HideWeapon`, no weapon | Nobody shoots | A weapon without damage |
-| `CharacterModel=Diver`, `ThirdPersonCamera=false` | Nobody sees the own body | `DisableThirdPerson?` |
-
-**Played [simulated].** With 16 ways to steer that only turn the view, every run gets to the end of the cave, also at 60, 120 and 960 frames per second. The best ones get all 17 fish in 28.6 s. All others flew past a fish by at least 13 cm.
-
-**Limits.** The player does not steer up and down. With the same level speed, they are slower than the diver on level parts and faster on steep ones. The fish do not swim. The eyes are 75 cm above the middle of the body.
+**Conversion [open].** The player walks on the ground, so nobody gets through the cave. Until 30 December 2026 there was a workaround, but its sizes, distances and tolerances were made up, so it is gone (docs/constants.md, "Where a number comes from").
 
 ## C-122: The same keys as in the source
-
-**Conversion [chosen, since 2026-12-30]** (`core/convert/src/controls.rs`). A step of the converter that changes a scenario before it is written has to say why if the player needs other keys after it, and the report shows that reason. Without one, the step is taken back, and the report says so too. Other keys are needed if a recording moved the player before and no longer does, or the other way around, or if the keys for walking or jumping begin or stop to do something. On that day, the first floor of "Cave Diving" (C-121) let the player hold W, while a recording
-does that in the source and whoever plays only moves the mouse.
 
 **Every conversion is compared [simulated].** The tests read each conversion back and compare the keys with those of the source (`core/tests/common/controls.rs`). That holds for all 2,068 installed scenarios of KovaaKs and all 470 of Aimbeast, but for three workarounds, which are on a list there with the reason that the report shows: the leap in both "Frog The Escaper" (C-119), and the launch pad in "Smooth Your Frog" (C-094).
 
@@ -8107,13 +8079,11 @@ Where a game has nothing that does the same, there can be several ways out, and 
 
 | Key | The reason | Recommended | The other way |
 |---|---|---|---|
-| `carried` | The player flies along the view, and nobody can fly in Aimbeast (C-121) | A recording leads the player ahead, who only turns the view | The player holds the key for ahead, and can stop |
-| `touch` | The camera hangs above the player, and no scenario of Aimbeast can put it there (C-118) | The player walks and touches bots, and puts the camera there with the settings of the game | The player floats where the camera was and shoots down |
-| `doors` | Nothing reacts to the death of a certain bot in Aimbeast (C-120) | Doors open when all bots in front of them are dead | All doors and ways back are open from the begin |
 | `leap` | Own shots never push the player in Aimbeast (C-119) | The left mouse button leaps, once it is bound to the jump too in the settings of Aimbeast | The jump key leaps |
+| `pit` | Every player of Aimbeast is 170 cm high, so the eyes would be too high (C-021) | The player stands in a pit in the floor, with the eyes as high as in the source | The floor stays closed, and the eyes are too high |
 | `recordings` | Bots of Aimbeast repeat recorded movement (C-089) | They move at random with similar times | They repeat the recording, with a second file |
 
-**Limits.** `leap` changes no file, because no scenario of Aimbeast can bind a key: it only changes what the report says and which button leaps in the app. A choice that needs other keys than the source says so in the report (C-122).
+**Limits.** `leap` changes no file, because no scenario of Aimbeast can bind a key: it only changes what the report says and which button leaps in the app.
 
 ## C-124: The size and the speed of all bots together
 

@@ -6,7 +6,6 @@
 #[cfg(test)]
 mod tests;
 
-use crate::AIMBEAST;
 use crate::common::room::Room;
 use contracts::scenario::Scenario;
 use contracts::scenario::map::Map;
@@ -15,21 +14,25 @@ use physics::PHYSICS;
 use physics::obstacles::Obstacles;
 
 /// Reason for a bot that flies straight on.
-const STRAIGHT: &str = "it only gets its speed as it appears and then flies straight on. Here it holds one key for that, which a wall lets it change";
+const STRAIGHT: &str = "it only gets the speed of its first frame, which changes its highest speed, and then flies straight on. Here it holds one key for that, which a wall lets it change";
 
 /// Returns a scenario whose bots hold the key of their first direction if nothing else moves them in the air, or nothing if there are none.
 pub(crate) fn settle(scenario: &Scenario) -> Option<Scenario> {
     let map = &scenario.geometry.as_ref()?.value;
+    let run = if scenario.infinite_time.value {
+        f64::INFINITY
+    } else {
+        scenario.time_limit.value * scenario.time_scale.value
+    };
     let mut new = scenario.clone();
     let mut is_changed = false;
     for kind in &mut new.bots.value.kinds {
         let bot = kind.profile.as_mut();
-        let Some(bot) =
-            bot.filter(|bot| is_loose(&bot.value) && is_in_air(map, &kind.name, &bot.value))
-        else {
+        let is_free = |bot: &Bot| is_loose(bot) && stays_up(map, &kind.name, bot, run);
+        let Some(bot) = bot.filter(|bot| is_free(&bot.value)) else {
             continue;
         };
-        hold(&mut bot.value);
+        hold(&mut bot.value, run.min(f32::MAX.into()));
         bot.caveats.push(STRAIGHT);
         is_changed = true;
     }
@@ -41,32 +44,39 @@ fn is_loose(bot: &Bot) -> bool {
     let Movement {
         air_control,
         air_friction,
-        gravity,
         flight,
         jetpack,
         first_step,
         ..
     } = &bot.character.movement;
-    let floats = *gravity == 0.0 && flight.is_none() && jetpack.is_none();
+    let flies = flight.is_some() || jetpack.is_some();
     let steps = first_step.is_some() && bot.moves_level();
-    floats && steps && *air_control == 0.0 && *air_friction == 0.0
+    !flies && steps && *air_control == 0.0 && *air_friction == 0.0
 }
 
-/// Tells whether a bot always appears above no floor that it could walk on.
-fn is_in_air(map: &Map, name: &str, bot: &Bot) -> bool {
+/// Tells whether a bot always appears above no floor on which it could walk, and falls so slowly that it does not get to one in a run of some seconds.
+fn stays_up(map: &Map, name: &str, bot: &Bot, run: f64) -> bool {
     let half = bot.character.hitbox.height / 2.0;
     let obstacles = Obstacles::of(map);
     let [_, above] = PHYSICS.walking.above_floor;
-    let floats = |z: f64, ground: Option<f64>| ground.is_none_or(|top| z - half - top > above);
-    map.areas(name).iter().all(|area| {
+    let gravity = bot.character.movement.gravity;
+    let fall = if gravity > 0.0 {
+        gravity * run * run / 2.0
+    } else {
+        0.0
+    };
+    let floats = |z: f64, ground: Option<f64>| {
+        ground.map_or(fall == 0.0, |top| z - half - top - fall > above)
+    };
+    let areas = map.areas(name);
+    areas.iter().all(|area| {
         let room = Room::around(&obstacles, area.position, half);
         room.is_some_and(|room| floats(area.position.z, room.ground))
     })
 }
 
-/// Lets a bot hold the key of its first direction for a whole run, along where it looked as it appeared.
-fn hold(bot: &mut Bot) {
-    let held = AIMBEAST.movement_drifts.held;
+/// Lets a bot hold the key of its first direction for a whole run of some seconds, along where it looked as it appeared. A run without an end has the longest time that a file can say.
+fn hold(bot: &mut Bot, held: f64) {
     let movement = &mut bot.character.movement;
     movement.speed = movement
         .speed
