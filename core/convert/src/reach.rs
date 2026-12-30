@@ -34,6 +34,8 @@ pub(crate) struct Ground<'a> {
     step: f64,
     /// The free rooms above each floor, for all columns that somebody has looked at.
     rooms: BTreeMap<Column, Vec<[f64; 2]>>,
+    /// Whether the body has room on each floor that somebody has looked at.
+    fits: BTreeMap<Cell, bool>,
 }
 
 /// All places that a body can get to.
@@ -60,6 +62,7 @@ impl<'a> Ground<'a> {
             height,
             step: character.movement.step_height,
             rooms: BTreeMap::new(),
+            fits: BTreeMap::new(),
         })
     }
 
@@ -120,7 +123,7 @@ impl<'a> Ground<'a> {
                     let way = there - *place;
                     way.x.hypotenuse(way.y) < radius + self.wide && way.z.abs() < self.height * 2.0
                 };
-                if closed.iter().any(is_shut) || !self.fits(there) {
+                if closed.iter().any(is_shut) || !self.has_room((next, height), there) {
                     continue;
                 }
                 open.push_back((next, height));
@@ -145,6 +148,17 @@ impl<'a> Ground<'a> {
     fn middle(&self, column: Column, floor: f64) -> Point {
         let [x, y] = column.map(|number| number as f64 * self.wide);
         Point::new(x, y, floor + self.height / 2.0)
+    }
+
+    /// Tells whether a body has room on a floor, where its middle is at a place.
+    fn has_room(&mut self, (column, floor): (Column, f64), middle: Point) -> bool {
+        let cell = (column, floor.round() as i64);
+        if let Some(fits) = self.fits.get(&cell) {
+            return *fits;
+        }
+        let fits = self.fits(middle);
+        self.fits.insert(cell, fits);
+        fits
     }
 
     /// Tells whether a body has room at a place, or has it while it takes a step beside that. A ball as wide as nearly all of it stands for the body.

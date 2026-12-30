@@ -96,9 +96,7 @@ pub struct Doors {
     pub moment: f64,
     /// How many times its radius a bot is away from all others where it appears.
     pub apart: f64,
-    /// How often the new scenario is written and played to see who falls.
-    pub rounds: usize,
-    /// How many runs that are each time, all with other chances.
+    /// How many runs of the new scenario show who falls, all with other chances.
     pub seeds: u64,
     /// For how many seconds.
     pub watched: f64,

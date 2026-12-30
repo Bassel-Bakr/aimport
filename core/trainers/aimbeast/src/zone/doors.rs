@@ -29,7 +29,7 @@ pub(crate) struct Exit {
     pub gate: Gate,
 }
 
-/// Builds a door. A player is wider than in the source, so it gets no wider than its own bot, but it is thick enough for a block.
+/// Builds a door.
 pub(crate) fn door(door: &Door) -> Gate {
     Gate {
         block: CUBE.fill(door.place, Rotation::default(), door.size),

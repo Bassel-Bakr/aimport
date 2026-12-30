@@ -29,6 +29,7 @@ fn reached(solids: Vec<Solid>, closed: &[(Point, f64)], places: &[[f64; 3]]) -> 
         height: 60.0,
         step: 30.0,
         rooms: BTreeMap::new(),
+        fits: BTreeMap::new(),
     };
     let reach = ground.flood(&[Point::new(0.0, 0.0, 30.0)], closed);
     let far = |place: &[f64; 3]| {

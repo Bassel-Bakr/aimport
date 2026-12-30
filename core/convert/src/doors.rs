@@ -3,6 +3,7 @@
 //! No setting says that. So the source is played, every bot is shot as soon as it appears, and whoever nobody can kill and is gone at the same moment as another
 //! one is a door.
 
+mod bars;
 #[cfg(test)]
 mod tests;
 
@@ -19,6 +20,7 @@ use contracts::scene::{Scene, Show, Wish};
 use contracts::trainer::{FileName, Trainer};
 use geometry::maths::Maths;
 use geometry::space::Point;
+use physics::obstacles::Obstacles;
 use simulation::session::finish;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -370,6 +372,8 @@ fn way(map: &Map, opener: Point, (passage, kills): (Passage, u32), reach: &Reach
 fn changed(scenario: &Scenario, lives: &[Life], locks: &[Lock], reach: &Reach) -> Option<Scenario> {
     let mut new = scenario.clone();
     let map = &mut new.geometry.as_mut()?.value;
+    let obstacles = Obstacles::of(map);
+    let wide = 2.0 * scenario.player.as_ref()?.value.character.hitbox.radius;
     let find = |name: &str| {
         let mut kinds = scenario.bots.value.kinds.iter();
         kinds.find(|kind| kind.name == name)
@@ -380,15 +384,18 @@ fn changed(scenario: &Scenario, lives: &[Life], locks: &[Lock], reach: &Reach) -
             let way = way(map, lives[lock.opener].place, (passage, kills), reach)?;
             map.ways.push(way);
         }
-        for door in &lock.doors {
+        let bars = lock.doors.iter().map(|door| {
             let hitbox = &profile(find(&lives[*door].name)?)?.character.hitbox;
-            let wide = 2.0 * hitbox.radius;
-            map.doors.push(Door {
-                place: lives[*door].place,
-                size: Point::new(wide, wide, hitbox.height),
-                kills,
-            });
-        }
+            let half = Point::new(hitbox.radius, hitbox.radius, hitbox.height * 0.5);
+            Some([lives[*door].place - half, lives[*door].place + half])
+        });
+        let bars = bars::filled(bars.collect::<Option<_>>()?, &obstacles, wide);
+        let doors = bars.into_iter().map(|[low, high]| Door {
+            place: (low + high) * 0.5,
+            size: high - low,
+            kills,
+        });
+        map.doors.extend(doors);
     }
     let mut order = kills(scenario, lives);
     order.sort_by_key(|life| (lives[*life].number, lives[*life].slot));
@@ -466,21 +473,14 @@ pub(crate) fn steadied(
         map.is_some_and(|map| !map.value.doors.is_empty())
     };
     let mut new = has_doors(scenario).then(|| scenario.clone())?;
+    let files = write(&new)?;
+    let seeds: Vec<_> = (0..numbers.seeds).collect();
+    let places = in_parallel(&seeds, |seed| {
+        lost(game, &files, &scenario.name.value, *seed)
+    });
     let mut is_changed = false;
-    for _ in 0..numbers.rounds {
-        let files = write(&new)?;
-        let seeds: Vec<_> = (0..numbers.seeds).collect();
-        let places = in_parallel(&seeds, |seed| {
-            lost(game, &files, &scenario.name.value, *seed)
-        });
-        let mut is_new = false;
-        for place in places.into_iter().flatten().flatten() {
-            is_new |= steady(&mut new, place);
-        }
-        if !is_new {
-            break;
-        }
-        is_changed = true;
+    for place in places.into_iter().flatten().flatten() {
+        is_changed |= steady(&mut new, place);
     }
     is_changed.then_some(new)
 }
@@ -527,7 +527,11 @@ fn steady(scenario: &mut Scenario, place: Point) -> bool {
     let Some(map) = &mut scenario.geometry else {
         return false;
     };
-    let level = |area: &Area| (area.position - place).x.hypotenuse((area.position - place).y);
+    let level = |area: &Area| {
+        (area.position - place)
+            .x
+            .hypotenuse((area.position - place).y)
+    };
     let groups = map.value.spawn_groups.iter().enumerate();
     let areas = groups.flat_map(|(group, own)| {
         let areas = own.areas.iter().enumerate();
