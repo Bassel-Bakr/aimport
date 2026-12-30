@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::samples::{map, runner};
-use contracts::scenario::map::{Effect, Harm};
+use contracts::scenario::map::{Effect, Harm, Launch};
 use contracts::scenario::profiles::{Head, Movement};
 use geometry::maths::Maths;
 use geometry::space::Rotation;
@@ -224,4 +224,80 @@ fn lives_have_a_mean_time() {
     assert_eq!(life(&[Some(2.0), Some(4.0)]), Some((3.0, false)));
     assert_eq!(life(&[Some(2.0), None]), Some((62.0, false)));
     assert_eq!(life(&[Some(2.0), None, None]), None);
+}
+
+/// A bot without a movement of its own stops being played once nothing can change any more. That never leaves out anything that zones do to it later: teleporters with
+/// timers on which it sits, pads that throw it, and harm that comes again.
+#[test]
+fn bots_only_rest_where_nothing_happens() {
+    let far = SIMULATION.zones.longest / 4.0;
+    let to = |x: f64, delay: f64| {
+        Effect::Move(Passage {
+            place: Point::new(x, 0.0, 0.0),
+            rise: 0.5,
+            rotation: Rotation::default(),
+            delay,
+        })
+    };
+    let at = |x: f64| Point::new(x, 0.0, 50.0);
+    let peak = Effect::Throw(Point::new(1000.0, 0.0, 540.0));
+    let launch = Effect::Launch(Launch {
+        way: Point::new(0.0, 1.0, 0.0),
+        speed: Range::new(700.0, 700.0),
+    });
+    let hurts = (at(4000.0), harm(30.0));
+    let cases: [(&[(Point, Effect)], usize); 7] = [
+        (
+            &[
+                (at(0.0), to(2000.0, far)),
+                (at(2000.0), to(4000.0, far)),
+                hurts,
+            ],
+            3,
+        ),
+        (&[(at(0.0), to(2000.0, far)), hurts], 1),
+        (&[(at(0.0), peak), (at(2000.0), to(4000.0, far)), hurts], 3),
+        (&[(at(0.0), launch)], 1),
+        (&[(at(0.0), harm(1.0))], 1),
+        (&[(at(140.0), harm(1.0)), (at(-140.0), to(4000.0, far))], 2),
+        (&[hurts], 0),
+    ];
+    for (index, (zones, touched)) in cases.into_iter().enumerate() {
+        for gravity in [0.0, 980.0] {
+            for height in [50.0, 700.0] {
+                let mut map = map(zones);
+                map.spawn_groups[0].areas[0].position.z = height;
+                let mut bot = runner();
+                bot.patterns.clear();
+                bot.character.movement.gravity = gravity;
+                let obstacles = Obstacles::of(&map);
+                let traveler = Traveler::of_bot("Bot", &bot, &map, &obstacles);
+                let traveler = traveler.expect("the player is there");
+                let whole = traveler.play_until(|_, _| false).expect("there are zones");
+                assert_eq!(traveler.play().as_ref(), Some(&whole), "{index} {gravity}");
+                if gravity > 0.0 && height == 50.0 {
+                    assert_eq!(whole.touched.len(), touched, "{index}: {whole:?}");
+                }
+            }
+        }
+    }
+}
+
+/// A bot that stands still beside a zone is not played to the end.
+#[test]
+fn resting_bots_are_not_played_to_the_end() {
+    let map = map(&[(Point::new(4000.0, 0.0, 50.0), harm(30.0))]);
+    let mut bot = runner();
+    bot.patterns.clear();
+    bot.character.movement.gravity = 980.0;
+    let obstacles = Obstacles::of(&map);
+    let traveler = Traveler::of_bot("Bot", &bot, &map, &obstacles).expect("the player is there");
+    let frames = std::cell::Cell::new(0);
+    let fate = traveler.play_until(|run, last| {
+        frames.set(frames.get() + 1);
+        run.rests(last)
+    });
+    assert!(fate.is_some());
+    let second = (PHYSICS.clock.frame.recip() * SIMULATION.zones.runs as f64) as usize;
+    assert!(frames.get() < second, "{} frames", frames.get());
 }

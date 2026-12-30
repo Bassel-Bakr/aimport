@@ -24,7 +24,7 @@ fn whole(number: f64) -> f64 {
 }
 
 /// A small generator of random numbers (splitmix64). The same seed always gives the same numbers.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Dice(pub u64);
 
 impl Dice {

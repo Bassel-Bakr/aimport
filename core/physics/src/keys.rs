@@ -20,7 +20,7 @@ pub enum Place {
 }
 
 /// A key that a bot holds for some of its intervals.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Key {
     /// Whether the bot holds it.
     pub is_down: bool,

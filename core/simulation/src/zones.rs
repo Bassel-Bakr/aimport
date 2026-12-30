@@ -52,6 +52,7 @@ use std::collections::BTreeMap;
 use feet::Feet;
 use hops::Spring;
 use lean::Lean;
+use run::State;
 use tape::Tape;
 use tick::Tick;
 
@@ -107,20 +108,7 @@ pub struct Life {
 impl Fate {
     /// Plays the runs of a bot, if there are zones and places for it.
     pub fn of_bot(name: &str, bot: &Bot, map: &Map, obstacles: &Obstacles) -> Option<Self> {
-        let player = map.player_spawns.first()?.position;
-        let traveler = Traveler {
-            character: &bot.character,
-            patterns: if bot.waits { &[] } else { &bot.patterns },
-            once: &bot.patterns_once,
-            pattern_time: bot.pattern_time,
-            starts: map.areas(name).to_vec(),
-            player: [player.x, player.y],
-            is_player: false,
-            keeps_view: bot.keeps_view,
-            map,
-            obstacles,
-        };
-        traveler.play()
+        Traveler::of_bot(name, bot, map, obstacles)?.play()
     }
 
     /// Plays the runs of a player who appears at a point and touches no key, if there are zones.
@@ -181,6 +169,23 @@ struct Traveler<'a> {
 }
 
 impl<'a> Traveler<'a> {
+    /// Returns a bot with its places, if there is a player at whom it looks.
+    fn of_bot(name: &str, bot: &'a Bot, map: &'a Map, obstacles: &'a Obstacles) -> Option<Self> {
+        let player = map.player_spawns.first()?.position;
+        Some(Self {
+            character: &bot.character,
+            patterns: if bot.waits { &[] } else { &bot.patterns },
+            once: &bot.patterns_once,
+            pattern_time: bot.pattern_time,
+            starts: map.areas(name).to_vec(),
+            player: [player.x, player.y],
+            is_player: false,
+            keeps_view: bot.keeps_view,
+            map,
+            obstacles,
+        })
+    }
+
     /// Returns a player who appears at a point and looks ahead.
     fn of_player(
         character: &'a Character,
@@ -209,14 +214,19 @@ impl<'a> Traveler<'a> {
         }
     }
 
-    /// Plays all runs.
+    /// Plays all runs, without what is left of each once nothing changes any more.
     fn play(&self) -> Option<Fate> {
+        self.play_until(|run, last| run.rests(last))
+    }
+
+    /// Plays all runs until something is true of them after a frame. That gets their state before the frame.
+    fn play_until(&self, is_over: impl Fn(&Run, &State) -> bool) -> Option<Fate> {
         if self.map.zones.is_empty() || self.starts.is_empty() {
             return None;
         }
         let mut fate = Fate::default();
         for run in 0..SIMULATION.zones.runs {
-            let death = Run::new(self, run, None).play(&mut fate);
+            let death = Run::new(self, run, None).play(&mut fate, &is_over);
             fate.deaths.push(death);
         }
         Some(fate)

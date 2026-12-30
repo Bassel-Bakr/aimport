@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use crate::map::drawings::{doubled_area, sides};
 
 use geometry::solid::{Shape, Solid, Surface};
-use geometry::space::{Point, Rotation, bounds};
+use geometry::space::{Point, Rotation, bounds, bounds_of};
 
 /// Triangles of a mesh, each with the indices of its corners.
 type Triangles = Vec<[usize; 3]>;
@@ -130,7 +130,7 @@ fn box_along(corners: &[Point], axes: [Point; 3]) -> ([Point; 2], Point) {
     let distances = corners
         .iter()
         .map(|it| Point::from(axes.map(|axis| it.dot(axis))));
-    let (low, high) = bounds(&distances.collect::<Vec<_>>());
+    let (low, high) = bounds_of(distances);
     let middle = ((low + high) * 0.5).axes();
     let middle = (0..3).fold(Point::default(), |sum, axis| {
         sum + axes[axis] * middle[axis]

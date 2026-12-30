@@ -24,7 +24,7 @@ use contracts::scenario::profiles::{
 use geometry::space::{Point, Rotation};
 
 /// A movement to and fro with its times.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Own {
     /// The times, if it moves there.
     pub swing: Option<Swing>,
@@ -311,7 +311,7 @@ pub fn time_of(swing: &Swing, is_back: bool) -> Range {
 }
 
 /// What a jump key was used for since it was last up. The key of a new body counts as used on the ground.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Used {
     /// Whether it does nothing on the ground.
     pub ground: bool,
@@ -410,7 +410,7 @@ impl Used {
 }
 
 /// How high a bot is, and how it moves up and down.
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Climb {
     /// Its height above its start.
     pub height: f64,
@@ -1021,7 +1021,7 @@ impl Climb {
 }
 
 /// What a jetpack has used of its fuel.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 struct Tank {
     /// How much of it is missing.
     missing: f64,
@@ -1066,7 +1066,7 @@ impl Tank {
 }
 
 /// What made something faster over a frame.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Drive<T> {
     /// The speed before that.
     pub from: T,
@@ -1331,7 +1331,7 @@ pub struct Walls<'a, O> {
 }
 
 /// The body of a bot in its room.
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Body {
     /// Where it is.
     pub place: [f64; 2],

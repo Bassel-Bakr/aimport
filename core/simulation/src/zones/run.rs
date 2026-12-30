@@ -8,30 +8,88 @@ use super::tick::Tick;
 use super::{Fate, Run, Thrown, Traveler, above_floor, footing, renew, renew_upright, rise};
 use crate::SIMULATION;
 use contracts::scenario::map::{Effect, Harm};
+use contracts::scenario::profiles::Pattern;
 use geometry::maths::Maths;
 use geometry::space::Point;
 use physics::PHYSICS;
+use physics::heights::dice::Dice;
 
-use physics::walking::{Body, Drive, Walls, directions, dot, facing, moved, sight};
+use physics::walking::{Body, Climb, Drive, Walls, directions, dot, facing, moved, sight};
 use std::ptr;
 
+/// What a frame can change of a character that no zone does anything to.
+#[derive(Debug, PartialEq)]
+pub(super) struct State {
+    /// Where it is, seen from above.
+    body: Body,
+    /// How high it is.
+    climb: Climb,
+    /// The chance for everything after that.
+    dice: Dice,
+    /// The health that it has left.
+    health: f64,
+}
+
 impl<'a> Run<'a> {
-    /// Plays it, and returns when the character died.
-    pub(super) fn play(&mut self, fate: &mut Fate) -> Option<f64> {
+    /// Plays it, and returns when the character died. It ends earlier if something is true after a frame, which gets the state before that.
+    pub(super) fn play(
+        &mut self,
+        fate: &mut Fate,
+        is_over: impl Fn(&Self, &State) -> bool,
+    ) -> Option<f64> {
         self.settle();
         let frames = (SIMULATION.zones.longest / PHYSICS.clock.frame) as usize;
         let start = self.base;
-        (0..frames)
-            .map(|frame| frame as f64 * PHYSICS.clock.frame)
-            .find(|now| {
-                self.look();
-                fate.drop = fate.drop.max(start - self.middle().z);
-                fate.visit(self.middle());
-                let is_dead = self.suffer(*now, fate);
-                self.decide(*now);
-                self.step(*now);
-                is_dead
-            })
+        for frame in 0..frames {
+            let now = frame as f64 * PHYSICS.clock.frame;
+            self.look();
+            fate.drop = fate.drop.max(start - self.middle().z);
+            fate.visit(self.middle());
+            let is_dead = self.suffer(now, fate);
+            let last = self.state();
+            self.decide(now);
+            self.step(now);
+            if is_dead {
+                return Some(now);
+            }
+            if is_over(self, &last) {
+                break;
+            }
+        }
+        None
+    }
+
+    /// Tells whether no later frame can change anything, because the last one did not, it is in no zone, and it is on no way to another place.
+    pub(super) fn rests(&self, last: &State) -> bool {
+        self.passages.is_empty()
+            && !self.inside.contains(&true)
+            && self.is_steady()
+            && *last == self.state()
+    }
+
+    /// Tells whether nothing that it does depends on the time: it has no recorded movement, no intervals and no keys that it holds for a while.
+    fn is_steady(&self) -> bool {
+        let moves = |pattern: &Pattern| pattern.jumps.is_some() || pattern.renewal.is_some();
+        let swings = [&self.sides, &self.ahead, &self.climb.upward];
+        self.until == f64::INFINITY
+            && self.tape.is_none()
+            && !self.pattern.is_some_and(moves)
+            && swings.iter().all(|own| own.swing.is_none())
+            && !self.traveler.obstacles.can_change()
+    }
+
+    /// Returns all that a frame can change of it while no zone does anything to it. How long ago it touched a wall only counts if it touches one.
+    fn state(&self) -> State {
+        let mut body = self.body.clone();
+        if body.touches == [None; 2] {
+            body.ago = 0.0;
+        }
+        State {
+            body,
+            climb: self.climb.clone(),
+            dice: self.dice.clone(),
+            health: self.health,
+        }
     }
 
     /// Returns where the middle of its body is.

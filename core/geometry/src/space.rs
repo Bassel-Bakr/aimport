@@ -382,8 +382,13 @@ fn tolerance(reach: Point) -> f64 {
 
 /// Returns the lowest and highest distance of some points along each axis.
 pub fn bounds(points: &[Point]) -> (Point, Point) {
+    bounds_of(points.iter().copied())
+}
+
+/// Returns the same for points that are in no list.
+pub fn bounds_of(points: impl Iterator<Item = Point>) -> (Point, Point) {
     let far = Point::new(f64::INFINITY, f64::INFINITY, f64::INFINITY);
-    points.iter().fold((far, far * -1.0), |(low, high), point| {
+    points.fold((far, far * -1.0), |(low, high), point| {
         let low = Point::new(low.x.min(point.x), low.y.min(point.y), low.z.min(point.z));
         let high = Point::new(
             high.x.max(point.x),
