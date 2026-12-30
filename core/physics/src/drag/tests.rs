@@ -58,15 +58,45 @@ fn keys_and_drags_share_the_speed() {
     }
 }
 
-/// Two directions together get the speed that a drag allows, unless their accelerations are stronger.
+/// One direction gets the speed that a drag allows, unless its acceleration is stronger.
 #[test]
-fn directions_share_the_speed() {
-    let slow = reached(Some(DRAG), [1200.0, 900.0], [2000.0; 2]);
-    assert_eq!(slow, [720.0, 540.0]);
-    let fast = reached(Some(DRAG), [1200.0, 900.0], [18_000.0; 2]);
-    assert_eq!(fast, [1000.0, 900.0]);
-    assert_eq!(reached(Some(DRAG), [600.0; 2], [100.0; 2]), [600.0; 2]);
-    assert_eq!(reached(None, [1200.0; 2], [100.0; 2]), [1200.0; 2]);
+fn a_direction_gets_what_the_drag_leaves() {
+    assert_eq!(reached(Some(DRAG), 1200.0, 2000.0), 900.0);
+    assert_eq!(reached(Some(DRAG), 1200.0, 18_000.0), 1000.0);
+    assert_eq!(reached(Some(DRAG), 600.0, 100.0), 600.0);
+    assert_eq!(reached(None, 1200.0, 100.0), 1200.0);
+}
+
+/// Two directions together share the speed that a drag allows by their accelerations, and not by highest speeds that they never reach. The steps
+/// make that up to 1% off.
+#[test]
+fn directions_share_the_speed_by_their_accelerations() {
+    let way = |speed: f64, acceleration: f64, time: f64| Way {
+        speed,
+        acceleration,
+        time,
+    };
+    let near = |found: [f64; 2], wanted: [f64; 2]| {
+        let is_near = |index: usize| (found[index] - wanted[index]).abs() < DRAG.speed / 100.0;
+        assert!([0, 1].into_iter().all(is_near), "{found:?}, not {wanted:?}");
+    };
+    let half = 900.0 / 2.0_f64.sqrt();
+    near(
+        shared(DRAG, [way(1200.0, 2000.0, 0.0), way(900.0, 2000.0, 0.0)]),
+        [half; 2],
+    );
+    near(
+        shared(DRAG, [way(1200.0, 4000.0, 0.0), way(1e5, 3000.0, 0.0)]),
+        [720.0, 540.0],
+    );
+    near(
+        shared(DRAG, [way(540.0, 4000.0, 0.0), way(1e5, 3000.0, 0.0)]),
+        [540.0, 720.0],
+    );
+    near(
+        shared(DRAG, [way(500.0, 2000.0, 1.0), way(300.0, 2000.0, 2.0)]),
+        [500.0, 300.0],
+    );
 }
 
 /// Returns how high a jump gets.

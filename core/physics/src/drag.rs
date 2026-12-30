@@ -116,19 +116,68 @@ fn length(speed: [f64; 3]) -> f64 {
     speed[0].hypotenuse(speed[1]).hypotenuse(speed[2])
 }
 
-/// Returns the speeds that a character gets in two directions at right angles which it uses together, from those that it
-/// wants and its accelerations there.
-pub fn reached(drag: Option<Drag>, wanted: [f64; 2], accelerations: [f64; 2]) -> [f64; 2] {
-    let whole = |speeds: [f64; 2]| speeds[0].hypotenuse(speeds[1]);
-    let Some(drag) = drag.filter(|drag| whole(wanted) > drag.speed) else {
-        return wanted;
-    };
-    let held = [0, 1].map(|axis| wanted[axis].min(accelerations[axis] / drag.rate));
-    if whole(held) >= drag.speed {
-        held
-    } else {
-        wanted.map(|speed| speed * drag.speed / whole(wanted))
+/// Returns the highest speed that a character gets in one direction, from the one that it wants and its acceleration.
+pub fn reached(drag: Option<Drag>, wanted: f64, acceleration: f64) -> f64 {
+    drag.map_or(wanted, |drag| {
+        wanted.min(drag.speed.max(acceleration / drag.rate))
+    })
+}
+
+/// A direction in which a character goes there and back in turns.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Way {
+    /// The highest speed.
+    pub speed: f64,
+    /// The acceleration.
+    pub acceleration: f64,
+    /// Seconds until it turns, or 0 if it never does.
+    pub time: f64,
+}
+
+impl Way {
+    /// Returns the acceleration at a time.
+    fn gain(&self, now: f64) -> f64 {
+        let is_back = self.time > 0.0 && (now / self.time).floor() % 2.0 == 1.0;
+        if is_back {
+            -self.acceleration
+        } else {
+            self.acceleration
+        }
     }
+
+    /// Returns the highest speed with which nothing but its turns makes the mean speed this low. A turn from one highest speed to the other loses
+    /// `speed² / (acceleration · time)` of the mean one.
+    fn reaching(&self, mean: f64) -> f64 {
+        let gained = self.acceleration * self.time;
+        let most = if gained > 0.0 {
+            gained / 2.0 * (1.0 - (1.0 - 4.0 * mean / gained).max(0.0).sqrt())
+        } else {
+            mean
+        };
+        most.min(self.speed)
+    }
+}
+
+/// Returns the highest speeds with which a character that nothing brakes is as fast on average in two directions at right angles as one that uses both
+/// together and gets too fast by that. Both directions are played against each other for that.
+pub fn shared(drag: Drag, ways: [Way; 2]) -> [f64; 2] {
+    let numbers = &PHYSICS.drag;
+    let taken = drag.rate * numbers.beat;
+    let left = (-taken).exponential();
+    let shares = [left, (1.0 - left) / taken];
+    let limits = ways.map(|way| way.speed);
+    let half = (numbers.played / numbers.beat / 2.0) as u32;
+    let mut speed = [0.0; 3];
+    let mut sums = [0.0; 2];
+    for number in 0..2 * half {
+        let now = f64::from(number) * numbers.beat;
+        let [level, up] = ways.map(|way| way.gain(now) * numbers.beat);
+        speed = step(drag, shares, speed, [level, 0.0, up], limits);
+        if number >= half {
+            sums = [sums[0] + speed[0].abs(), sums[1] + speed[2].abs()];
+        }
+    }
+    [0, 1].map(|index| ways[index].reaching(sums[index] / f64::from(half)))
 }
 
 /// Returns the highest level speed that a character gets if it only moves there. One that flies along its view does not need any control in the air.
@@ -140,7 +189,7 @@ pub fn top_speed(movement: &Movement) -> f64 {
         1.0
     };
     let acceleration = movement.drive() * control;
-    reached(movement.drag, [movement.speed, 0.0], [acceleration, 0.0])[0]
+    reached(movement.drag, movement.speed, acceleration)
 }
 
 /// Returns the speed of a jump that gets as high without a drag as another one gets with it, under a gravity.

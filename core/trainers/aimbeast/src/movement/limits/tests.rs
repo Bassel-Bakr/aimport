@@ -61,14 +61,18 @@ fn flights_share_the_speed() {
         let movement = &mut bot.character.movement;
         (movement.acceleration, movement.air_control) = (100.0, 1.0);
         movement.flight = Some(Flight {
-            up_speed: 900.0,
+            up_speed: 100_000.0,
             up_acceleration: 100.0,
+            down_acceleration: 100.0,
             ..Flight::default()
         });
         bot.patterns[0].value.upward = Some(Swing::default());
     });
     let flight = movement.flight.expect("it flies");
-    assert_eq!([movement.speed, flight.up_speed], [720.0, 540.0]);
+    let half = 900.0 / 2.0_f64.sqrt();
+    for speed in [movement.speed, flight.up_speed] {
+        assert!((speed - half).abs() < 1.0, "{speed}, not {half}");
+    }
 }
 
 /// The report says that a bot is slower to the sides while it jumps fast.

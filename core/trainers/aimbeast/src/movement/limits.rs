@@ -5,9 +5,9 @@
 mod tests;
 
 use contracts::scenario::Scenario;
-use contracts::scenario::profiles::{Bot, Drag, Flight, Movement, Tuning};
+use contracts::scenario::profiles::{Bot, Drag, Flight, Movement, Swing, Tuning};
 use geometry::maths::Maths;
-use physics::drag::{jump_speed, reached, top_speed};
+use physics::drag::{Way, jump_speed, reached, shared, top_speed};
 
 /// What the report says about a bot that is too fast in several directions together.
 pub(crate) const TOGETHER: &str = "it is braked when it is too fast in all directions together, and here it keeps its speed to the \
@@ -32,7 +32,7 @@ pub(crate) fn settle(scenario: &Scenario) -> Option<Scenario> {
     let mut scenario = scenario.clone();
     if let Some(player) = &mut scenario.player {
         let movement = &mut player.value.character.movement;
-        *movement = settled(movement, false);
+        *movement = settled(movement, None);
     }
     let kinds = scenario.bots.value.kinds.iter_mut();
     for bot in kinds.filter_map(|kind| kind.profile.as_mut()) {
@@ -71,10 +71,12 @@ fn moves(bot: &Bot) -> bool {
         && patterns.any(|it| it.sideways.is_some() || it.forward.is_some())
 }
 
-/// Tells whether a bot flies up and down while it moves level.
-fn climbs(bot: &Bot) -> bool {
+/// Returns the mean times of the ways of a bot on the level and up and down, if it uses both together.
+fn climbs(bot: &Bot) -> Option<[f64; 2]> {
     let mut patterns = bot.patterns.iter().map(|pattern| &pattern.value);
-    moves(bot) && patterns.any(|it| it.upward.is_some())
+    let mean = |swing: Swing| f64::midpoint(swing.there.mean(), swing.back.mean());
+    let found = patterns.find_map(|it| Some([it.sideways.or(it.forward)?, it.upward?].map(mean)));
+    found.filter(|_| moves(bot))
 }
 
 /// Tells whether a bot that moves level gets too fast when it jumps from the ground.
@@ -88,29 +90,28 @@ fn exceeds(bot: &Bot) -> bool {
         .is_some_and(|drag| jumps && speed > drag.speed)
 }
 
-/// Returns a movement with the speeds that it reaches. A character may use its level flight and that up and down together.
-fn settled(movement: &Movement, climbs: bool) -> Movement {
+/// Returns a movement with the speeds that it reaches. A character may use its level flight and that up and down together, each for some time in a row.
+fn settled(movement: &Movement, climbs: Option<[f64; 2]>) -> Movement {
     let Some(drag) = movement.drag else {
         return movement.clone();
     };
     let gravity = movement.gravity;
-    let level = [movement.speed, movement.acceleration * control(movement)];
-    let beside = if climbs { level } else { [0.0; 2] };
-    let together = |own: [f64; 2], other: [f64; 2]| {
-        reached(movement.drag, [own[0], other[0]], [own[1], other[1]])[0]
+    let acceleration = movement.acceleration * control(movement);
+    let together = climbs.zip(movement.flight);
+    let share = |speed: f64| match together {
+        Some((times, flight)) => shared(drag, ways([speed, acceleration], flight, times)),
+        None => [reached(Some(drag), speed, acceleration), f64::INFINITY],
     };
-    let flight = movement.flight.map(|flight| Flight {
-        up_speed: together([flight.up_speed, flight.up_acceleration], beside),
-        down_speed: together([flight.down_speed, flight.down_acceleration], beside),
-        ..flight
-    });
-    let above = movement.flight.filter(|_| climbs);
-    let above = above.map_or([0.0; 2], |it| [it.up_speed, it.up_acceleration]);
+    let [level, most] = share(movement.speed);
     let mut settled = movement.clone();
     settled.drag = None;
-    settled.speed = together(level, above);
-    settled.crouch_speed = together([movement.crouch_speed, level[1]], above);
-    settled.flight = flight;
+    settled.speed = level;
+    settled.crouch_speed = share(movement.crouch_speed)[0];
+    settled.flight = movement.flight.map(|flight| Flight {
+        up_speed: reached(Some(drag), flight.up_speed, flight.up_acceleration).min(most),
+        down_speed: reached(Some(drag), flight.down_speed, flight.down_acceleration).min(most),
+        ..flight
+    });
     settled.fall_speed = Some(fastest_fall(drag, gravity));
     for speed in [&mut settled.jump_speed.min, &mut settled.jump_speed.max] {
         *speed = jump_speed(drag, *speed, gravity);
@@ -119,6 +120,22 @@ fn settled(movement: &Movement, climbs: bool) -> Movement {
         jumps.speed = jump_speed(drag, jumps.speed, gravity);
     }
     settled
+}
+
+/// Returns the two directions that a character uses together: the level one with its speed and acceleration, and the one up and down.
+fn ways([speed, acceleration]: [f64; 2], flight: Flight, [level, up]: [f64; 2]) -> [Way; 2] {
+    [
+        Way {
+            speed,
+            acceleration,
+            time: level,
+        },
+        Way {
+            speed: flight.up_speed.max(flight.down_speed),
+            acceleration: f64::midpoint(flight.up_acceleration, flight.down_acceleration),
+            time: up,
+        },
+    ]
 }
 
 /// Returns the share of its acceleration that a character has where it moves.

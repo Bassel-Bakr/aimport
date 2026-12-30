@@ -6267,7 +6267,9 @@ by the share D becomes `v e^(-D t) + a (1 - e^(-D t)) / D`. The game itself take
 per second, that turns the character around, which nobody can want and AimPort does not play.
 
 **Conversion.** Nothing brakes a bot of Aimbeast to the sides. So it gets the speeds that the drag leaves it there and in flights, both together if it uses both, and slower
-jumps that get as high. Its falls are limited to `TerminalVelocity`, or to its gravity divided by `DragCoefficient` if that is more. The report says if
+jumps that get as high. For a bot that flies up and down while it moves to the sides, both directions are played against each other for a minute, with their accelerations, their highest speeds, their mean times and
+the brake above (`physics::drag::shared`). Each gets the highest speed with which it has the same mean speed without the brake. Until 2026-12-30, they got their parts of `TerminalVelocity` by their highest speeds alone, as if the bot reached
+both. In "Flow Easy", `FlightVelocityUp` is 100,000 with a `FlightAccelUp` of 1,000, so 7 cm/s were left to the sides instead of about 670. Its falls are limited to `TerminalVelocity`, or to its gravity divided by `DragCoefficient` if that is more. The report says if
 the bot is also slower to the sides in KovaaKs while it jumps or falls fast. A bot that is at its limit on the level already jumps much lower in KovaaKs, because its jump
 is braked too, before each movement (offsets 4692 to 4722, 2171 and 2190 of the Blueprint `FPSCharacter`: keys, jump, crouch, jetpack, brake). "Smoothbot Click CRIT" was 202 cm above the eyes on average and 522 cm in Aimbeast. There, `Check & Limit Terminal Velocity` only brakes falls and leaves the
 speed to the sides as it is. So the strength of its jumps, its gravity and a brake for its falls (`TerminalVelocity` 0 with a `TerminalVelocityDrag`) are found by playing (C-038). To KovaaKs, a limit of falls becomes a `TerminalVelocity` that leaves the bot its level speed and its
