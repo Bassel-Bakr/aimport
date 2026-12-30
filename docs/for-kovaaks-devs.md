@@ -91,6 +91,7 @@ outside of the game. Weapon profiles are from a sample of 2,740.
 
 | What happens | What we would expect | How sure |
 |---|---|---|
+| **Speeds that change during a run are compared with exactly 0.** Such a number can come to rest at 0.0001, and then the check fails without a sign. The program of the game takes the length of the speed of a character and asks whether it is exactly 0 (0x141062590). Other places have a tolerance (0.0001 for healing, 0.00000001 for damage). Settings that never change, such as `Gravity`, are fine that way | The same small tolerance for whatever is measured or added up | Read in the code of 3.9.16. Not seen to go wrong so far |
 | `BlockedMovementPercent` also takes bots for blocked that stand still in a pause or have just appeared. Pauses above 0.35 seconds can begin again and again, so the target of TrackStop Easy sometimes stops for several seconds. Smooth Thin Strafe Always Left relies on the turn at the spawn | Only something in the way counts | Simulated |
 | `EverySpawn` for the first direction of a bot also counts at each change of the dodge profile. `SwapDodgeProfile` never brings the first direction back, and the first life begins to the right and ahead, whatever is set | Each value does what its name says | Simulated |
 | `CooldownTime` of a dodge profile leaves that one out of the draw, but can then take another one than was drawn, even one with a cooldown. Bouncesphere Smoothness repeats its first profile because of that | The drawn profile comes | Simulated |
