@@ -345,6 +345,7 @@ fn names(scenario: &Stored) -> Vec<String> {
 fn still(bot: &mut Stored) {
     bot.put_all([
         ("EnableBotMovement?", Value::Bool(false)),
+        ("MovementAcceleration", number(0.0)),
         ("EnableBlink?", Value::Bool(false)),
         ("LifeTime?", Value::Bool(false)),
         ("GravityScale", number(0.0)),

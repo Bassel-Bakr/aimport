@@ -170,6 +170,7 @@ Some of this may be on purpose. "Not tried" means that it follows from the rules
 | With `OnPlayerDeath` `END SESSION`, a `Kill_Block` does not end the run. The player begins the next life | The run ends | Read in the code |
 | A `Kill_Block`, an `End_Game_Block` and a teleporter only notice who touches one of their sides. Whoever is teleported into the middle of one is only noticed on the way out | They notice everybody who is inside | Read in the code |
 | For the first 0.15 seconds, a bot walks to where it appeared, even if a teleporter has moved it since | It stands still, or begins with its first direction | Simulated |
+| With `EnableBotMovement?` off, a bot still walks back to where it was a few frames ago. So one that a launch pad or a hit pushes brakes in the air, unless its `MovementAcceleration` is 0 | It has no force of its own | Read in the code |
 | With `FlyIgnoreWallDetection`, a flying bot waits at a floor or a ceiling, but keeps its speed there and has to brake it when its time is over. So it leaves later, and the slower its brakes are, the later | The surface takes its speed away | Simulated |
 | In a pause between up and down (`FlyPauseSwap`), nothing keeps a flying bot below a sloped ceiling or above a sloped floor, so it can get through | The look for walls also counts in a pause | Simulated |
 | A step without a direction in a recording of the player does not stop them. They walk away from the middle of the map, because the game takes their place for a direction | The player stands still | Read in the code |

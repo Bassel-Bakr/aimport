@@ -296,7 +296,8 @@ fn follow(scenario: &mut Scenario, index: usize, track: &Track) {
         .iter_mut()
         .filter(|kind| names.contains(&kind.name));
     for bot in kinds.filter_map(|kind| kind.profile.as_mut()) {
-        bot.value.character.movement.gravity = 0.0;
+        let movement = &mut bot.value.character.movement;
+        (movement.gravity, movement.air_friction) = (0.0, 0.0);
         bot.value.patterns.clear();
     }
 }

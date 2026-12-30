@@ -34,7 +34,7 @@ use contracts::Effort;
 use contracts::report::Report;
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{
-    Bot, First, Pattern, Range, Rebound, Swing, Touch, weighted_mean,
+    Bot, First, Movement, Pattern, Range, Rebound, Swing, Touch, weighted_mean,
 };
 use physics::distances::crossing::Sweep;
 use physics::walls::Room;
@@ -109,6 +109,18 @@ pub(crate) struct Influences {
     pub touch: Option<Touch>,
 }
 
+/// Takes the acceleration away from the records of a bot that never moves by itself. The game would use it to walk back to where the bot just was,
+/// also in the air (docs/porting-followup.md, C-012). One that floats and has friction there keeps it in its stead.
+fn rest(movement: &Movement, body: &mut [NamedValue]) {
+    let is_slowed = movement.floats() && movement.air_friction > 0.0;
+    let force = body
+        .iter_mut()
+        .find(|(name, _)| *name == "MovementAcceleration" && !is_slowed);
+    if let Some((_, value)) = force {
+        *value = number(0.0);
+    }
+}
+
 /// Writes the movement profiles of a bot, and returns the records of the bot for
 /// its movement and its speed. One without profiles stays where it is, or only pushes itself up. The records of its body may change.
 pub(crate) fn write(
@@ -142,6 +154,7 @@ pub(crate) fn write(
     events.extend(touch.into_iter().flat_map(touched));
     let Some(main) = main.map(|pattern| &pattern.value) else {
         let mut records = events::write::records(events, reasons);
+        rest(movement, body);
         records.push(("MovementSpeed", number(movement.speed)));
         return Ok(records);
     };

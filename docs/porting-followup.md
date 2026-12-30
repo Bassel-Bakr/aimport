@@ -924,6 +924,12 @@ A bot that never lands gets no direction at all without the setting, because eac
 "None + None" **[read in the code]** (`Reset Bot Variables`, offsets 375 to 430; `UpdateNextMovementPosition`, 65725 to 65785 and 67292). So every bot from KovaaKs gets the setting. The other way round, KovaaKs
 cannot keep a direction in the air, which the report says.
 
+**Bots without a movement of their own [read in the code].** `UpdateNextMovementPosition` also runs with `EnableBotMovement?` off (`InitTDS`, 73685). Such a bot
+wants to be where it was at the last look, up to 4 frames ago, and walks back there with `MovementAcceleration`, which becomes `MaxAcceleration` (15688). In the air, `AirControl` scales that. So whatever
+pushes the bot, it brakes, also where nothing else would slow it down. A bot of KovaaKs without a key has no force of its own. It keeps its speed in the air
+unless it floats and has `AerialFriction` (C-100). So a bot without a movement gets a `MovementAcceleration` of 0. Only one that floats with that friction keeps its own, which slows
+it down in its stead.
+
 **First directions [confirmed].** A KovaaKs bot always starts with `InitialRightMovementState` or
 `InitialForwardMovementState`, unless that is `Random`. It takes it again at each spawn with
 `EverySpawn`. `SwapDodgeProfile` does nothing, because the code only compares the setting with the other
@@ -3530,8 +3536,8 @@ level and up, with `MinHeight` to `MaxHeight` cm/s in its direction: up, turned 
 sends the body along the way. With `ShowinGame?` off, nobody sees it. It works for bots and the player alike. A body in
 the air without gravity and without keys keeps its speed, because nothing slows it down (C-037).
 
-**The track.** A bot that follows a path (C-051) gets no gravity, appears in the air, has no movement of its own, and
-keeps its health. Invisible launch pads lie along its way, one after the other, each turned like the way where it lies
+**The track.** A bot that follows a path (C-051) gets no gravity, appears in the air, has no movement of its own, no `MovementAcceleration` (C-012), and
+keeps its health. Until 2026-12-30, it kept its acceleration, braked after each pad and stood still before the next one or crept past it. Invisible launch pads lie along its way, one after the other, each turned like the way where it lies
 and with `MinHeight` and `MaxHeight` at the speed of the path. Each pad sends the bot on along the way, so it moves
 smoothly at that speed, and stays one bot with one spawn: hits add up, and bots in turn work. That covers the Flow Fix
 Osu courses too, and several bots, as long as each one has its own track.
