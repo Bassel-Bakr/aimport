@@ -111,7 +111,7 @@ fn add_steps(steps: &[Step], all: &mut Vec<f64>) {
                 add_steps(then, all);
                 add_steps(otherwise, all);
             }
-            Step::Go(_) | Step::Stop(_) | Step::Wake(_) | Step::Tell(_) => {}
+            Step::Go(_) | Step::Stop(_) | Step::Left(..) | Step::Wake(_) | Step::Tell(_) => {}
         }
     }
 }
@@ -156,9 +156,19 @@ fn memory(program: &Program, numbers: &[f64], dice: &mut Dice) -> Memory {
             match dice.below(3) {
                 0 => memory.repeats[rule] = time.abs(),
                 1 => memory.left[rule].begin_anew(time),
-                _ => {}
+                _ => memory.times[rule] = time.abs(),
             }
         }
+    }
+    if dice.below(2) == 0 {
+        memory.keep_time(1.0 / 60.0);
+        memory.begin_frame(now + (dice.below(3) as f64 - 1.0) / 60.0);
+    }
+    if dice.below(2) == 0 {
+        memory.move_clock();
+    }
+    if dice.below(4) == 0 {
+        memory.running = Some(dice.below(program.rules.len()));
     }
     memory
 }
@@ -177,6 +187,10 @@ struct State {
     waits: Vec<u64>,
     /// Those of the times after which rules run again.
     repeats: Vec<u64>,
+    /// Those of the times with which rules wait.
+    times: Vec<u64>,
+    /// The rule whose timer has just ended.
+    running: Option<usize>,
     /// The delays as text, in which all that are no numbers are the same.
     left: String,
     /// What the rules told.
@@ -202,6 +216,8 @@ fn state(memory: &Memory, dice: &Dice) -> State {
         places: all(&memory.places),
         waits: all(&memory.waits),
         repeats: all(&memory.repeats),
+        times: all(&memory.times),
+        running: memory.running,
         left: format!("{:?}", memory.left),
         told: memory.told,
         entries,

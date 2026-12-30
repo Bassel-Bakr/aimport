@@ -6,6 +6,7 @@ use crate::PHYSICS;
 use crate::distances::draw;
 use crate::heights::dice::Dice;
 use contracts::scenario::profiles::Range;
+use logic::beats::ending;
 
 /// When a jetpack starts and stops, and what it does.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -69,6 +70,8 @@ pub struct Burner {
     follows: f32,
     /// Whether the last try to start it could jump. This decides at the end of the time after the first jump.
     could_jump: bool,
+    /// Seconds of a frame of the game, whose timers add these up (0x143078f43).
+    beat: f64,
 }
 
 /// What a jetpack does with a bot at the end of its movement.
@@ -88,17 +91,18 @@ impl Burner {
         self.force.is_some()
     }
 
-    /// Returns a jetpack that is off and waits for its first start.
-    pub fn new(jet: &Jet, now: f64, dice: &mut Dice) -> Self {
+    /// Returns a jetpack that is off and waits for its first start in a game with frames of some seconds.
+    pub fn new(jet: &Jet, now: f64, beat: f64, dice: &mut Dice) -> Self {
         Self {
             force: None,
             share: 0.0,
             grows: false,
             has_grown: false,
-            start: now + ending(draw(jet.interval, dice)),
+            start: now + ending(draw(jet.interval, dice), beat),
             stop: f64::INFINITY,
             follows: f32::INFINITY,
             could_jump: true,
+            beat,
         }
     }
 
@@ -134,7 +138,7 @@ impl Burner {
         }
         let next = Self {
             force: None,
-            start: ending(draw(own.interval, dice)),
+            start: ending(draw(own.interval, dice), self.beat),
             stop: next.stop - pause,
             follows: next.follows - (pause - last) as f32,
             ..next
@@ -291,7 +295,7 @@ impl Burner {
         if dice.chance(jet.stops) {
             self.turn_off(jet, now, dice);
         } else {
-            self.stop = now + ending(draw(jet.duration, dice));
+            self.stop = now + ending(draw(jet.duration, dice), self.beat);
         }
     }
 
@@ -301,7 +305,7 @@ impl Burner {
         if dice.chance(jet.starts) {
             return self.begin(jet, stands, now, dice);
         }
-        self.start = now + ending(draw(jet.interval, dice));
+        self.start = now + ending(draw(jet.interval, dice), self.beat);
         false
     }
 
@@ -337,7 +341,7 @@ impl Burner {
     /// Starts it (4959 to 5075 in `AB_M_BOT`).
     fn turn_on(&mut self, jet: &Jet, now: f64, dice: &mut Dice) {
         self.force = Some(draw(jet.force, dice));
-        self.stop = now + ending(draw(jet.duration, dice));
+        self.stop = now + ending(draw(jet.duration, dice), self.beat);
         self.grows = jet.ramp > 0.0;
         self.share = if self.grows { 0.0 } else { 1.0 };
     }
@@ -345,13 +349,8 @@ impl Burner {
     /// Stops it. It waits for its next start from now on.
     fn turn_off(&mut self, jet: &Jet, now: f64, dice: &mut Dice) {
         self.force = None;
-        self.start = now + ending(draw(jet.interval, dice));
+        self.start = now + ending(draw(jet.interval, dice), self.beat);
     }
-}
-
-/// Returns after which time a timer ends. One without a time never does.
-fn ending(time: f64) -> f64 {
-    if time > 0.0 { time } else { f64::INFINITY }
 }
 
 #[cfg(test)]

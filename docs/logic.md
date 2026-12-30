@@ -47,6 +47,7 @@ New logic starts there. Logic that is still in the code moves there when it is c
 | `{ "timer": "…", "then": "turn" }` | the same as the timers of the Unreal Engine: if the time is 0 or less, the rule does not wait at all, and an old time ends too |
 | `{ "every": "0.1", "then": "turn" }` | runs a rule after each such time again, and keeps to that beat. If a frame is longer, the rule runs several times. A time of 0 or less ends that |
 | `"stop turn"` | a rule does not wait any more |
+| `{ "left": "turn", "in": "rest" }` | writes into a part of the state how long a rule still waits for its timer, like `K2_GetTimerRemainingTimeHandle` (see below) |
 | `"wake turn look"` | runs those of these rules whose time has come: first the one that has waited for the earliest moment, and for equal moments in this order. The program can do that too |
 | `"tell turned"` | tells the program something, which it handles after the run |
 
@@ -54,6 +55,21 @@ New logic starts there. Logic that is still in the code moves there when it is c
 
 In KovaaKs, the timers of all these rules are in the same heap (C-107). So a memory can write down which rules begin and stop to wait, in a list that it shares with others (`core/logic/src/ledger.rs`). The program puts them into its heap in that order,
 and then runs each rule by its number when it is its turn. Without such a list, the program runs the rule that has waited for the earliest moment. A memory can also take a waiting rule over from another one, whose timer keeps its place in the heap then.
+
+## The clock of the timers of Aimbeast
+
+A memory can know how long the frames of its game are. All timers of Aimbeast's bots do (`Memory::keep_time`), those of KovaaKs do not. Then `wait`, `timer` and `every` do what `K2_SetTimerDelegate` does **[read in the machine code]**:
+
+- **The clock only moves as the timers of a frame run** (0x143078f43 to 0x143078f58), just before the first one of them comes. So whatever begins to wait in a frame counts from the end of that frame, also if that happens while something moves
+  (0x14307188a to 0x1430718e6, 0x143079612). The program tells each memory when a frame begins and when the clock moves (`Memory::begin_frame`, `Memory::move_clock`), so nobody has to pass the right moment for that.
+- **It adds up frames of 32 bits, and a time has 32 bits too.** A rule runs in the first frame whose end is beyond its time, not at it (0x143079108). A frame of 1/60 s is a bit longer in 32 bits, so 0.2 s are 12 frames and 3 s are 180. At 128 frames per second, whose length has
+  no rounding, 0.5 s are 65.
+- **What is left** (0x1430715e0) is the end of the timer minus that clock, in 64 bits and then rounded to 32. One whose function runs just now has 0 left, and it counts as active until all is done that came of it (0x142a180e0). One that was set in this
+  frame has its whole time. Without a timer, it is -1. Before the timers of a frame run, the clock is still that of the frame before.
+
+**Limit.** If a rule repeats three times or more in one frame, the game multiplies its time in 32 bits before it adds that to the end (0x143079393 to 0x1430793a3). Here, the time is added that often, which can differ in the ninth digit.
+
+Without that clock, a rule waits for its time as it is.
 
 ## Values
 

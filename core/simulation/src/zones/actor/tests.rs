@@ -1,7 +1,8 @@
 //! Tests for bots in their rooms.
 
 use super::*;
-use crate::samples::{map, runner};
+use crate::samples::{customs, map, runner};
+use crate::stage::Stage;
 use crate::zones::acts::{Axis, Deed};
 use crate::zones::bursts::Bursting;
 use crate::zones::gait::{Build, Gait, Leftover, Low, Markers, Profiles};
@@ -11,13 +12,13 @@ use crate::zones::legs::Walking;
 use crate::zones::tries::Trying;
 use crate::zones::wings::Flying;
 use constants::Numbers;
-use contracts::scenario::BotKind;
 use contracts::scenario::Sourced;
 use contracts::scenario::map::Map;
 use contracts::scenario::profiles::{
     Boost, Crouching, Dash, Draws, Flight, Freeze, Half, Held, Jumps, Leg, Lowering, Renewal,
     Start, Swing, WallTurn,
 };
+use contracts::scenario::{BotKind, Bots};
 use geometry::maths::Maths;
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::Rotation;
@@ -1629,4 +1630,381 @@ fn directions_go_on_while_a_bot_waits() {
         assert!((steps[0] - steps[1]).abs() < 1e-3, "{frame}: {steps:?}");
     }
     assert!((waiting[179] - waiting[90]).abs() > 10.0);
+}
+
+/// Rates of frames at which a time of the game can end with the last whole one of its frames or not.
+const RATES: [f64; 7] = [60.0, 100.0, 120.0, 128.0, 144.0, 240.0, 960.0];
+
+/// Times of timers in seconds.
+const TIMES: [f64; 3] = [0.1, 0.2, 0.5];
+
+/// Returns in which frame of a game with so many per second a timer comes that is set at the end of another one. It adds up frames of 32 bits, and comes as soon as that is more than
+/// its time (0x143078f43 to 0x143079108 in Aimbeast).
+fn due(time: f64, rate: f64) -> usize {
+    let (mut clock, frame) = (0.0_f64, (1.0 / rate) as f32);
+    let mut is_over = |_: &usize| {
+        clock += f64::from(frame);
+        clock > f64::from(time as f32)
+    };
+    (1..100_000).find(&mut is_over).expect("it ends")
+}
+
+/// Lets a bot of Aimbeast live in a run with so many frames per second and with a change of how it behaves, and returns after which frames one of its timers has another end than before. A
+/// hit comes in the middle of the frame with a number.
+fn renewals(
+    (bot, map): (Bot, &Map),
+    change: impl Fn(&mut Manner<Turning>),
+    (timer, rate): (Timer, f64),
+    (hit, seconds): (Option<usize>, f64),
+) -> Vec<usize> {
+    let kind = BotKind {
+        name: "Bot".to_owned(),
+        weight: 1.0,
+        places: Vec::new(),
+        profile: Some(Sourced::unsourced(bot)),
+    };
+    let obstacles = Obstacles::of(map);
+    let bots = Bots {
+        count: 1,
+        kinds: vec![kind],
+        ..Bots::default()
+    };
+    let roles = [Role::new(&bots.kinds[0], &bots.kinds, map, &obstacles)];
+    let beat = 1.0 / rate;
+    let manners = |bot: &Bot, _: Option<&Pattern>| {
+        let mut manner = calm(Turning::pair(None, bot.character.movement.speed));
+        (manner.gait, manner.beat) = (Some(Arc::new(gait())), beat);
+        change(&mut manner);
+        manner
+    };
+    let rules = customs(map, 1, 0.0);
+    let mut stage = Stage::new(&bots, &roles, &manners, (1, beat), false).ruled_by(&rules);
+    stage.fill(0.0, &mut ());
+    let place = TIMED.iter().position(|it| *it == timer);
+    let place = place.expect("there is such a timer");
+    let look = |stage: &Stage<Turning>| {
+        let living = stage.slots[0].bot.as_ref()?;
+        Some((living.actor.ends()[place], living.number))
+    };
+    let mut frames = (1..).map(|frame| [frame - 1, frame].map(|frame| f64::from(frame) * beat));
+    let mut step = |stage: &mut Stage<Turning>, hits: Option<u64>| {
+        let [now, until] = frames.next().expect("there is always one more");
+        stage.open(until);
+        if let Some(number) = hits {
+            stage.hit(0, number, 0.0, now);
+        }
+        stage.step(now, None, &mut ());
+        stage.fill(until, &mut ());
+        look(stage)
+    };
+    let mut first = look(&stage);
+    while first.is_none() {
+        first = step(&mut stage, None);
+    }
+    let (mut last, number) = first.expect("it is there");
+    let mut found = Vec::new();
+    for frame in 1..=(seconds * rate).round() as usize {
+        let hits = (hit == Some(frame)).then_some(number);
+        let (next, _) = step(&mut stage, hits).expect("it lives on");
+        if next != last {
+            found.push(frame);
+        }
+        last = next;
+    }
+    found
+}
+
+/// Checks that a timer that a bot sets anew at each of its ends comes after as many frames as in the game, at all rates and for all times.
+fn comes_like_in_the_game(timer: Timer, change: impl Fn(&mut Manner<Turning>, f64)) {
+    for (rate, time) in RATES
+        .into_iter()
+        .flat_map(|rate| TIMES.map(|time| (rate, time)))
+    {
+        let mut bot = resting();
+        if timer == Timer::Profile {
+            bot.pattern_time = always(time);
+            bot.patterns.push(bot.patterns[0].clone());
+        }
+        let found = renewals(
+            (bot, &map(&[])),
+            |manner| change(manner, time),
+            (timer, rate),
+            (None, 2.6),
+        );
+        let ways: Vec<_> = found.windows(2).map(|ends| ends[1] - ends[0]).collect();
+        assert!(
+            ways.len() >= 3,
+            "{timer:?} of {time} s at {rate}: {found:?}"
+        );
+        let expected = vec![due(time, rate); ways.len()];
+        assert_eq!(ways, expected, "{timer:?} of {time} s at {rate}");
+    }
+}
+
+/// Settings of a bot that goes to its left and its right by turns, and ahead for good, for as long as given each.
+fn striding(aside: f64, along: f64) -> Vec<(&'static str, f64)> {
+    let mut settings = vec![
+        ("alternates", 1.0),
+        ("sides.is_forced", 1.0),
+        ("left.weight", 1.0),
+        ("right.weight", 1.0),
+        ("ahead.weight", 1.0),
+    ];
+    for name in [
+        "left.time.min",
+        "left.time.max",
+        "right.time.min",
+        "right.time.max",
+    ] {
+        settings.push((name, aside));
+    }
+    for name in [
+        "ahead.time.min",
+        "ahead.time.max",
+        "back.time.min",
+        "back.time.max",
+    ] {
+        settings.push((name, along));
+    }
+    settings
+}
+
+/// The directions of a walk last as many frames as in the game (AB_M_BOT 65448 and 72483).
+#[test]
+fn walks_have_the_frames_of_the_game() {
+    for number in 0..2 {
+        comes_like_in_the_game(Timer::Leg(number), |manner, time| {
+            manner.legs = walk(&striding(time, time));
+        });
+    }
+}
+
+/// So does the pause between two directions (55059), after which the next one begins.
+#[test]
+fn pauses_have_the_frames_of_the_game() {
+    for (rate, time) in RATES
+        .into_iter()
+        .flat_map(|rate| TIMES.map(|time| (rate, time)))
+    {
+        let pauses = [
+            ("sides.pause.chance", 1.0),
+            ("sides.pause.min", time),
+            ("sides.pause.max", time),
+        ];
+        let settings: Vec<_> = striding(0.3, 100.0).into_iter().chain(pauses).collect();
+        let change = |manner: &mut Manner<Turning>| manner.legs = walk(&settings);
+        let found = renewals(
+            (resting(), &map(&[])),
+            change,
+            (Timer::Leg(2), rate),
+            (None, 2.0),
+        );
+        let (pairs, _) = found.as_chunks();
+        let ways: Vec<_> = pairs.iter().map(|[begin, end]| end - begin).collect();
+        assert!(ways.len() >= 2, "{found:?}");
+        assert_eq!(
+            ways,
+            vec![due(time, rate); ways.len()],
+            "{time} s at {rate}"
+        );
+    }
+}
+
+/// A looping timer after which a bot tries to stop, to crouch and to jump several times keeps to its beat (72616, 73463 and 86108), so all of its ends are where those of the game
+/// are.
+#[test]
+fn tries_have_the_frames_of_the_game() {
+    let names = [
+        ("stops", "stop.timer"),
+        ("crouches", "crouch.timer"),
+        ("jumps", "jumps.timer"),
+    ];
+    for (number, (name, timer)) in names.into_iter().enumerate() {
+        for (rate, time) in RATES
+            .into_iter()
+            .flat_map(|rate| TIMES.map(|time| (rate, time)))
+        {
+            let change = |manner: &mut Manner<Turning>| {
+                let tries = TRIES.tries(&[(name, 1.0), (timer, time)]);
+                manner.gait = Some(Arc::new(Gait { tries, ..gait() }));
+            };
+            let found = renewals(
+                (resting(), &map(&[])),
+                change,
+                (Timer::Try(number), rate),
+                (None, 2.0),
+            );
+            let ends = (1..=3).map(|round| {
+                let (mut clock, frame) = (0.0_f64, (1.0 / rate) as f32);
+                let end = f64::from(round) * f64::from(time as f32);
+                let mut is_over = |_: &usize| {
+                    clock += f64::from(frame);
+                    clock > end
+                };
+                (1..100_000).find(&mut is_over).expect("it ends")
+            });
+            let expected: Vec<_> = ends.collect();
+            assert_eq!(found[..3], expected, "{name}, {time} s at {rate}");
+        }
+    }
+}
+
+/// Blinks and leaps wait as many frames as in the game (86829 and 87131).
+#[test]
+fn bursts_have_the_frames_of_the_game() {
+    for (number, name) in ["blink", "leap"].into_iter().enumerate() {
+        comes_like_in_the_game(Timer::Burst(number), |manner, time| {
+            let parts = [("is_on", 1.0), ("pause.min", time), ("pause.max", time)];
+            let parts = parts.map(|(part, value)| (format!("{name}.{part}"), value));
+            let settings: Vec<_> = parts
+                .iter()
+                .map(|(name, it)| (name.as_str(), *it))
+                .collect();
+            manner.bursts = Some(Arc::new(BURSTS.bursts(&settings, 300.0)));
+        });
+    }
+}
+
+/// The directions of a flight last as many frames as in the game (51988).
+#[test]
+fn flights_have_the_frames_of_the_game() {
+    comes_like_in_the_game(Timer::Wing, |manner, time| {
+        let settings = [
+            ("up.weight", 1.0),
+            ("up.time.min", time),
+            ("up.time.max", time),
+            ("up.speed.min", 1.0),
+            ("is_blind", 1.0),
+        ];
+        manner.wings = Some(Arc::new(FLIGHT.wings(&settings)));
+    });
+}
+
+/// A jetpack waits as many frames as in the game for each try to start or to stop (104576, 4854 and 105664).
+#[test]
+fn jetpacks_have_the_frames_of_the_game() {
+    let jet = |starts: f64, time: f64| Jet {
+        interval: always(if starts == 0.0 { time } else { 0.05 }),
+        duration: always(time),
+        starts,
+        stops: 0.0,
+        force: always(0.0),
+        ramp: 0.0,
+        speed: 1000.0,
+        braking: 0.0,
+        clearances: [0.0; 2],
+        grounded: false,
+        jump: None,
+        control: None,
+    };
+    for (timer, starts) in [(Timer::Start, 0.0), (Timer::Stop, 1.0)] {
+        comes_like_in_the_game(timer, |manner, time| {
+            manner.height = Height::Lifted(jet(starts, time));
+        });
+    }
+}
+
+/// A bot takes its next movement profile after as many frames as in the game (97116).
+#[test]
+fn profiles_have_the_frames_of_the_game() {
+    comes_like_in_the_game(Timer::Profile, |manner, _| {
+        let profiles = Profiles {
+            weights: Box::new([0.5; 2]),
+            in_order: true,
+            ..Profiles::default()
+        };
+        manner.gait = Some(Arc::new(Gait { profiles, ..gait() }));
+    });
+}
+
+/// Returns an empty map with a wall that begins some way to the left of the bot, or to its right.
+fn walled(side: f64, way: f64) -> Map {
+    let mut map = map(&[]);
+    map.solids.push(Solid {
+        shape: Shape::Box,
+        position: Point::new(0.0, side * (way + 100.0), 0.0),
+        rotation: Rotation::default(),
+        size: Point::new(20_000.0, 200.0, 1000.0),
+        surface: Surface::Wall,
+    });
+    map
+}
+
+/// A bot that an event turns around while bodies move, because it lands, touches a wall or is hit, counts its new time from the end of that frame, like everything that begins in it
+/// (AB_M_BOT 96789 and 98702, 0x14307188a to 0x1430718e6).
+#[test]
+fn turns_in_a_movement_count_from_the_end_of_the_frame() {
+    let mut high = map(&[]);
+    high.spawn_groups[0].areas[0].position.z = 55.0;
+    let [left, right] = [-1.0, 1.0].map(|side| walled(side, 52.0));
+    for (rate, time) in RATES
+        .into_iter()
+        .flat_map(|rate| TIMES.map(|time| (rate, time)))
+    {
+        let turns = |cue, map: &Map, hit| {
+            let mut bot = strafer();
+            bot.character.movement.gravity = 5000.0;
+            bot.character.movement.speed = 2000.0;
+            let settings = striding(time, 100.0);
+            let change = |manner: &mut Manner<Turning>| {
+                manner.legs = walk(&settings);
+                manner.acts = act(cue, Deed::Turn(Axis::Aside));
+            };
+            let found = renewals((bot, map), change, (Timer::Leg(0), rate), (hit, 2.0));
+            let begins = [0].into_iter().chain(found.iter().copied());
+            let mut lasts = found.iter().zip(begins).map(|(end, begin)| end - begin);
+            lasts.find(|frames| *frames < due(time, rate))?;
+            lasts.next()
+        };
+        let frame = (0.05 * rate) as usize;
+        let expected = Some(due(time, rate));
+        assert_eq!(turns(Cue::Land, &high, None), expected, "{time} at {rate}");
+        let hit = turns(Cue::Hit, &map(&[]), Some(frame));
+        assert_eq!(hit, expected, "{time} at {rate}");
+        let touches = [&left, &right].map(|map| turns(Cue::Touch, map, None));
+        let touches: Vec<_> = touches.into_iter().filter(Option::is_some).collect();
+        assert!(!touches.is_empty(), "{time} at {rate}");
+        assert_eq!(touches, vec![expected; touches.len()], "{time} at {rate}");
+    }
+}
+
+/// A bot that turns away from a wall in its own step delays its next direction ahead by what that has left. The clock still shows the end of the frame before then, and all of it has 32 bits
+/// (`Add Movement Dodge Cooldowns` 1249 to 1360, 0x1430715e0).
+#[test]
+fn delayed_directions_have_the_frames_of_the_game() {
+    let rooms = [-1.0, 1.0].map(|side| walled(side, 200.0));
+    let looks = ["left", "right"].map(|way| {
+        [("range", 100.0), ("sight", 100.0)].map(|(part, value)| (format!("{way}.{part}"), value))
+    });
+    let looks = looks.iter().flatten();
+    let looks: Vec<_> = looks.map(|(name, it)| (name.as_str(), *it)).collect();
+    for (rate, delay) in RATES
+        .into_iter()
+        .flat_map(|rate| TIMES.map(|time| (rate, 1.0 + time)))
+    {
+        let cools = [
+            ("threshold", 1.0),
+            ("cools", 1.0),
+            ("cooldown.min", delay),
+            ("cooldown.max", delay),
+        ];
+        let settings = striding(100.0, 1.0).into_iter().chain(cools);
+        let settings: Vec<_> = settings.chain(looks.iter().copied()).collect();
+        let change = |manner: &mut Manner<Turning>| manner.legs = walk(&settings);
+        let turns = rooms.each_ref().map(|room| {
+            let found = renewals(
+                (strafer(), room),
+                change,
+                (Timer::Leg(1), rate),
+                (None, 3.0),
+            );
+            let turn = found[0];
+            let left = 1.0 - (turn - 1) as f64 * f64::from((1.0 / rate) as f32);
+            let expected = due(f64::from(left as f32 + delay as f32), rate);
+            (turn < due(1.0, rate)).then_some([found[1] - turn, expected])
+        });
+        let found: Vec<_> = turns.into_iter().flatten().collect();
+        assert_eq!(found.len(), 1, "{delay} s at {rate}: {turns:?}");
+        assert_eq!(found[0][0], found[0][1], "{delay} s at {rate}");
+    }
 }

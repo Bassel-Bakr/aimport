@@ -7,7 +7,8 @@ use super::chain::Task;
 use super::customs::End;
 use super::events::News;
 use crate::SIMULATION;
-use crate::zones::acts::{Ask, lasting};
+use crate::zones::acts::Ask;
+use logic::beats::lasting;
 use physics::walls::Rule;
 
 /// When a run ends. All its times are real seconds.

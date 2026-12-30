@@ -36,7 +36,7 @@ fn hop(room: f64, delay: f64) -> Hop {
 /// above it in each of them. It stands without any below.
 fn speeds(jet: &Jet, count: usize, speed: f64, room: impl Fn(usize) -> [f64; 2]) -> Vec<f64> {
     let (mut dice, frame) = (Dice(1), PHYSICS.clock.frame);
-    let mut burner = Burner::new(jet, 0.0, &mut dice);
+    let mut burner = Burner::new(jet, 0.0, frame, &mut dice);
     let mut next = |index: usize| {
         let (room, now) = (room(index), (index + 1) as f64 * frame);
         let stands = room[0] <= 0.0;

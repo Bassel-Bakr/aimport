@@ -149,6 +149,7 @@ dependencies = [
  "aimport-constants",
  "aimport-contracts",
  "aimport-geometry",
+ "aimport-logic",
  "aimport-support",
  "serde",
 ]

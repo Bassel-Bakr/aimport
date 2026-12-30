@@ -1,6 +1,6 @@
 //! Rules that are ready to run, and what they remember.
 
-use crate::beats::Delay;
+use crate::beats::{Clock, Delay};
 use crate::expression::Expression;
 use crate::ledger::Ledger;
 use crate::script::{Script, find};
@@ -64,6 +64,8 @@ pub(crate) enum Step {
     Every(Rule, Expression),
     /// Lets a rule wait no more.
     Stop(Rule),
+    /// Writes into a place how long a rule still waits.
+    Left(Rule, usize),
     /// Runs those rules whose time has come, the earliest first.
     Wake(Box<[Rule]>),
     /// Tells the program something.
@@ -81,6 +83,12 @@ pub struct Memory {
     pub(crate) repeats: Box<[f64]>,
     /// The delay of each rule.
     pub(crate) left: Box<[Delay]>,
+    /// With which time each rule waits that has a timer.
+    pub(crate) times: Box<[f64]>,
+    /// The clock of these timers, if the game has one that adds up its frames.
+    pub(crate) clock: Option<Clock>,
+    /// The rule whose timer has just ended, until all is done that came of that.
+    pub(crate) running: Option<usize>,
     /// What the last run told, one bit for each.
     pub(crate) told: u64,
     /// Where the numbers with names are, which nothing changes.
@@ -132,6 +140,9 @@ impl Program {
             waits: vec![f64::INFINITY; self.rules.len()].into(),
             repeats: vec![0.0; self.rules.len()].into(),
             left: vec![Delay::default(); self.rules.len()].into(),
+            times: vec![0.0; self.rules.len()].into(),
+            clock: None,
+            running: None,
             told: 0,
             values: self.values.clone(),
             ledger: Ledger::default(),
@@ -143,6 +154,23 @@ impl Memory {
     /// Writes down from now on which of its rules begin or stop to wait. The number of each rule is that of its timer.
     pub fn write_to(&mut self, ledger: Ledger) {
         self.ledger = ledger;
+    }
+
+    /// Lets its timers end like those of a game with frames of some seconds, which adds these up in numbers of 32 bits (docs/logic.md, "The clock of the timers of Aimbeast").
+    pub fn keep_time(&mut self, frame: f64) {
+        self.clock = Some(Clock::new(frame));
+    }
+
+    /// Notices that a frame begins that ends at a moment. All timers that begin in it count from there.
+    pub fn begin_frame(&mut self, end: f64) {
+        self.clock
+            .iter_mut()
+            .for_each(|clock| clock.begin_frame(end));
+    }
+
+    /// Notices that the timers of the frame begin to run, before the first of them ends.
+    pub fn move_clock(&mut self) {
+        self.clock.iter_mut().for_each(Clock::go_on);
     }
 
     /// Lets no rule wait any more, except for one.
@@ -175,6 +203,7 @@ impl Memory {
     /// Lets a time pass at once, so that every waiting rule runs that much sooner. Delays only lose that part of it which no frame has taken off them, so
     /// that they keep the rounding of all frames before.
     pub fn pass(&mut self, time: f64, uncounted: f64) {
+        self.clock.iter_mut().for_each(|clock| clock.shift(time));
         self.waits.iter_mut().for_each(|wait| *wait -= time);
         self.left.iter_mut().for_each(|left| left.lose(uncounted));
     }
@@ -222,6 +251,7 @@ impl Memory {
         self.waits[rule] = other.waits[rule];
         self.left[rule] = other.left[rule];
         self.repeats[rule] = other.repeats[rule];
+        self.times[rule] = other.times[rule];
     }
 
     /// Goes on with those delays of some rules that wait in another memory of the same rules.
@@ -247,14 +277,28 @@ impl Memory {
         self.waits[rule] = moment;
         self.left[rule] = Delay::default();
         self.repeats[rule] = time;
+        self.running.take_if(|running| *running == rule);
         self.ledger.set(rule, moment);
+    }
+
+    /// Lets a rule run after a time.
+    pub(crate) fn wait(&mut self, rule: Rule, now: f64, time: f64) {
+        self.set_timer(rule, now, time, false);
+    }
+
+    /// Lets a rule run after a time, and then after each such time again if it repeats.
+    fn set_timer(&mut self, rule: Rule, now: f64, time: f64, repeats: bool) {
+        let (begins, lasts) = self
+            .clock
+            .map_or((now, time), |clock| (clock.begins(now), clock.lasts(time)));
+        self.plan(rule, begins + lasts, if repeats { lasts } else { 0.0 });
+        self.times[rule.0] = time;
     }
 
     /// Lets a rule run after a time and then again if it repeats, or never if there is no time.
     pub(crate) fn begin(&mut self, rule: Rule, now: f64, time: f64, repeats: bool) {
         if time > 0.0 {
-            let next = if repeats { time } else { 0.0 };
-            self.plan(rule, now + time, next);
+            self.set_timer(rule, now, time, repeats);
         } else {
             self.plan(rule, f64::INFINITY, 0.0);
         }
@@ -300,6 +344,27 @@ impl Memory {
     /// Notes that the time of a rule has come before that runs. One that repeats waits for its next time.
     pub fn end(&mut self, rule: Rule) {
         self.wakes(rule);
+        self.running = Some(rule.0);
+    }
+
+    /// Notes that all is done that came of the end of the last timer, and tells whether that waits no more.
+    pub fn finish(&mut self, Rule(rule): Rule) -> bool {
+        self.running.take_if(|running| *running == rule);
+        self.waits[rule] == f64::INFINITY
+    }
+
+    /// Returns how long a rule still waits for its timer at a moment: nothing while that runs, and -1 if it does not wait (`K2_GetTimerRemainingTimeHandle`, 0x142a17e40 and
+    /// 0x1430715e0 in Aimbeast).
+    pub(crate) fn left(&self, Rule(rule): Rule, now: f64) -> f64 {
+        let (end, time) = (self.waits[rule], self.times[rule]);
+        if self.running == Some(rule) {
+            0.0
+        } else if end == f64::INFINITY {
+            -1.0
+        } else {
+            self.clock
+                .map_or(end - now, |clock| clock.left(now, time, end))
+        }
     }
 
     /// Tells whether the last run told something.

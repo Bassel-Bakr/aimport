@@ -3,13 +3,13 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use super::{Living, Stage};
-use crate::zones::acts::ending;
 use crate::zones::gait::Build;
 use crate::zones::hero::Hero;
 use contracts::scenario::map::Area;
 use contracts::scenario::profiles::Range;
 use geometry::space::{Point, Rotation};
 use geometry::turns::{exact, quaternion};
+use logic::beats::ending;
 use physics::obstacles::Capsule;
 use physics::walls::Rule;
 

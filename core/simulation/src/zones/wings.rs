@@ -5,9 +5,9 @@
 use super::legs::rules;
 use super::marks::{Ends, Marks};
 use crate::SIMULATION;
+use crate::stage::alarms::before;
 use geometry::space::Point;
 use logic::{Memory, Program, Rule};
-use physics::PHYSICS;
 use physics::heights::dice::Dice;
 use physics::obstacles::{Capsule, Obstacles};
 use serde::Deserialize;
@@ -82,8 +82,8 @@ pub struct Flying {
     lives: [Rule; 2],
     /// What of that goes on in its next life, with a value that it needs for that.
     resumes: [(Rule, usize); 3],
-    /// Where the moment is at which its time ends.
-    end: usize,
+    /// Where it says that its timer is active.
+    active: usize,
 }
 
 impl TryFrom<Program> for Flying {
@@ -136,7 +136,7 @@ impl TryFrom<Program> for Flying {
                 (program.rule("pause_is_over")?, program.place("next")?),
                 (program.rule("wait_until_free")?, program.place("next")?),
             ],
-            end: program.place("time.end")?,
+            active: program.place("time.runs")?,
             program,
         })
     }
@@ -152,6 +152,7 @@ impl Flying {
             memory.set(place.unwrap_or_else(|error| panic!("{error}")), *value);
         }
         memory.set(self.step, SIMULATION.play.beat);
+        memory.keep_time(SIMULATION.play.beat);
         Wings {
             flying: self,
             memory,
@@ -193,12 +194,12 @@ impl Wings {
     pub fn keep_time(&mut self, beat: f64) {
         self.frame = beat;
         self.hasten(1.0);
+        self.memory.keep_time(beat);
     }
 
     /// Returns it with frames of another length, for a flight that is played without a run.
     pub fn with_frames(mut self, frame: f64) -> Self {
-        self.frame = frame;
-        self.hasten(1.0);
+        self.keep_time(frame);
         self
     }
 
@@ -212,8 +213,6 @@ impl Wings {
         for (rule, place) in &self.flying.resumes {
             self.memory.take(&last.memory, *place, *rule);
         }
-        self.memory
-            .set(self.flying.end, last.memory.get(self.flying.end));
     }
 
     /// Returns a new flight for a life that begins without any settings, so that only the old timer leads it on (`Load Bot Config` 34 in `AB_M_BOT`).
@@ -243,8 +242,6 @@ impl Wings {
     /// Lets the times begin anew after a time, of which no frame has counted a part.
     pub fn pass(&mut self, [time, uncounted]: [f64; 2]) {
         self.memory.pass(time, uncounted);
-        let end = self.memory.get(self.flying.end);
-        self.memory.set(self.flying.end, end - time);
     }
 
     /// Begins to fly.
@@ -383,9 +380,10 @@ impl Wings {
             self.go_on(number, now, dice);
             self.settle(now, dice);
         }
-        if now + PHYSICS.heights.soon >= self.end() {
+        if self.end() < before(now) {
             self.end_timer(now, dice);
             self.settle(now, dice);
+            self.end_time();
         }
         self.fly(flown, 1.0, now, dice).unwrap_or(flown)
     }
@@ -432,6 +430,20 @@ impl Wings {
         let [rule] = self.flying.timers;
         self.memory.end(rule);
         self.run(rule, now, dice);
+    }
+
+    /// Ends the time after which its timer has let it go on. That counts as active until everything is done that came of its end, unless another one has begun
+    /// (0x142a180e0 and 0x14306d5e0).
+    pub fn end_time(&mut self) {
+        let [rule] = self.flying.timers;
+        if self.memory.finish(rule) {
+            self.memory.set(self.flying.active, 0.0);
+        }
+    }
+
+    /// Returns what its rules remember, which knows the clock of its timers.
+    pub(super) fn memory(&mut self) -> &mut Memory {
+        &mut self.memory
     }
 
     /// Ends what it does with a new direction, once the other axes have answered to that.

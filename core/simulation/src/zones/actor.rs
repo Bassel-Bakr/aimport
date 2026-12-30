@@ -28,6 +28,7 @@ use super::tries::{Tried, Tries};
 use super::wings::Wings;
 use super::{Fate, Run, begins_back, capsule, renew, renew_upright};
 use crate::SIMULATION;
+use crate::stage::alarms::before;
 use contracts::scenario::Sourced;
 use contracts::scenario::map::{Area, Path};
 use contracts::scenario::profiles::{
@@ -38,6 +39,8 @@ use geometry::maths::Maths;
 use geometry::mesh::Placement;
 use geometry::space::Point;
 use links::Links;
+use logic::Memory;
+use logic::beats::lasting;
 use physics::PHYSICS;
 use physics::distances::Rise;
 use physics::distances::crossing::{Crossing, Sweep};
@@ -456,6 +459,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         let acts = Acts::new(&manner.acts, &mut chances.acts, manner.beat);
         let mut wings = manner.wings.as_deref().cloned();
         if let Some(wings) = &mut wings {
+            wings.keep_time(manner.beat);
             wings.begin(0.0, &mut chances.flight);
             if let Some(last) = carried.and_then(|it| it.wings.as_ref()) {
                 wings.keep(last, carried.is_some_and(|it| it.is_same));
@@ -555,6 +559,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             others: [false; OTHERS],
             ended: [None; DELAYS],
         };
+        actor.run.keep_time(actor.manner.beat);
         actor.run.pending = carried.and_then(|it| it.shoved);
         if let Some((last, leapt)) = carried.zip(leapt.flatten()) {
             let mut last = last.clone();
@@ -568,7 +573,6 @@ impl<'a, R: Rule> Actor<'a, R> {
         } else {
             actor.run.settle();
         }
-        actor.run.keep_time(actor.manner.beat);
         actor.run.hasten(actor.haste());
         let haste = actor.haste();
         if let Some(wings) = &mut actor.wings {
@@ -582,6 +586,9 @@ impl<'a, R: Rule> Actor<'a, R> {
         actor.faced = actor.as_put();
         actor.walk(actor.middle(), 0.0);
         actor.bursts = actor.manner.bursts.as_deref().cloned();
+        if let Some(bursts) = &mut actor.bursts {
+            bursts.keep_time(actor.manner.beat);
+        }
         actor.burst(Moment::Spawn, actor.front(), 0.0);
         if let Some((bursts, last)) = actor
             .bursts
@@ -964,17 +971,13 @@ impl<'a, R: Rule> Actor<'a, R> {
         let swings = run.pattern.map_or([None; 3], |it| {
             [it.sideways, it.forward, it.steady_upward()]
         });
-        run.until = self
+        let time = self
             .role
             .traveler
-            .pattern_end(now, run.pattern, &mut chances.patterns);
-        swap_again(
-            self.manner.gait.as_deref(),
-            self.is_again,
-            run,
-            now,
-            &mut chances.patterns,
-        );
+            .pattern_end(0.0, run.pattern, &mut chances.patterns);
+        let gait = self.manner.gait.as_deref();
+        run.until = swap_end(gait, run.beat, now, time);
+        swap_again(gait, self.is_again, run, now, &mut chances.patterns);
         run.sides = Own::new(swings[0], first.sideways, &mut chances.sides);
         run.ahead = Own::new(swings[1], first.forward, &mut chances.ahead);
         let draws = run.pattern.map_or([None; 2], |it| it.draws);
@@ -1202,7 +1205,12 @@ impl<'a, R: Rule> Actor<'a, R> {
         let Some(gait) = &self.manner.gait else {
             return;
         };
-        let tries = self.tries.get_or_insert_with(|| gait.tries.clone());
+        let beat = self.manner.beat;
+        let tries = self.tries.get_or_insert_with(|| {
+            let mut tries = gait.tries.clone();
+            tries.memory().keep_time(beat);
+            tries
+        });
         if gait.is_still {
             tries.begin_still(&gait.tries, now, &mut self.chances.tries);
         } else {
@@ -1308,6 +1316,9 @@ impl<'a, R: Rule> Actor<'a, R> {
             self.do_steps(Part::Change, now);
         } else {
             self.legs = next.cloned();
+            if let Some(legs) = &mut self.legs {
+                legs.memory().keep_time(self.manner.beat);
+            }
         }
         if self.frame > 0
             && self
@@ -1698,7 +1709,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             let due = ends
                 .into_iter()
                 .enumerate()
-                .filter(|(number, end)| *end < now && !has_come[*number]);
+                .filter(|(number, end)| *end < before(now) && !has_come[*number]);
             due.min_by(|(_, one), (_, other)| one.total_cmp(other))
                 .map(|(number, _)| number)
         };
@@ -1731,7 +1742,7 @@ impl<'a, R: Rule> Actor<'a, R> {
                 }
                 self.cool(now);
                 if let Some(legs) = &mut self.legs {
-                    legs.end_pause(number);
+                    legs.end_time(number);
                 }
                 self.tread();
             }
@@ -1748,6 +1759,7 @@ impl<'a, R: Rule> Actor<'a, R> {
                     wings.end_timer(now, &mut self.chances.flight);
                 }
                 self.turn_upright(now);
+                self.wings.iter_mut().for_each(Wings::end_time);
                 self.hurry();
             }
             Timer::Burst(number) => self.burst(Moment::Timer(number), front, now),
@@ -2138,8 +2150,28 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.run.beat
     }
 
+    /// Returns what the rules for its walk, its flight, its looping timers and its leaps and blinks remember. All of their timers have the same clock.
+    fn memories(&mut self) -> impl Iterator<Item = &mut Memory> {
+        let legs = self.legs.as_mut().map(Legs::memory);
+        let wings = self.wings.as_mut().map(Wings::memory);
+        let tries = self.tries.as_mut().map(Tries::memory);
+        let bursts = self.bursts.as_mut().map(Bursts::memory);
+        [legs, wings, tries, bursts].into_iter().flatten()
+    }
+
+    /// Notices that a frame begins that ends at a moment, from which on all timers count that begin in it (0x143079612).
+    pub(crate) fn begin_frame(&mut self, end: f64) {
+        self.memories().for_each(|memory| memory.begin_frame(end));
+    }
+
+    /// Notices that the timers of the frame begin to run (0x143078f43 to 0x143078f58).
+    pub(crate) fn move_clock(&mut self) {
+        self.memories().for_each(Memory::move_clock);
+    }
+
     /// Lives for a frame of its game, and tells whether it is dead then.
     fn live(&mut self, now: f64) -> bool {
+        self.begin_frame(now + self.run.beat);
         self.change_ahead(now);
         let is_dead = self.live_until_moved(&[], now);
         self.touch(now);
@@ -2147,6 +2179,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         let end = now + self.run.beat;
         self.end_delays(end);
         self.end_delayed();
+        self.move_clock();
         self.run_timers(end);
         self.end_frame(end);
         is_dead
@@ -2176,7 +2209,9 @@ impl<'a, R: Rule> Actor<'a, R> {
         let is_mortal = self.role.bot.character.health > 0.0;
         let is_dead = self.run.suffer(now, &mut self.fate) && is_mortal;
         self.feel(now);
-        self.choose(now);
+        if self.manner.gait.is_none() {
+            self.choose(now);
+        }
         self.replay(now);
         self.turn_over(now);
         self.stoop(now);
@@ -2656,7 +2691,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         end_time(&mut run.ahead, at_ends, before, &mut chances.ahead);
     }
 
-    /// Takes another pattern when it is time for that. In Aimbeast, the time for the next one counts from the end of the frame (0x143079612).
+    /// Takes another pattern when it is time for that. In Aimbeast, only a timer does that, which counts from the end of a frame (AB_M_BOT 97116, 0x143079612).
     fn choose(&mut self, now: f64) {
         let is_walking = self.manner.gait.is_some();
         let soon = if is_walking {
@@ -2683,14 +2718,10 @@ impl<'a, R: Rule> Actor<'a, R> {
         };
         run.pattern = traveler.patterns.get(self.turn).map(|it| &it.value);
         let pattern = run.pattern;
-        run.until = traveler.pattern_end(since, pattern, &mut chances.patterns);
-        swap_again(
-            self.manner.gait.as_deref(),
-            self.is_again,
-            run,
-            since,
-            &mut chances.patterns,
-        );
+        let time = traveler.pattern_end(0.0, pattern, &mut chances.patterns);
+        let gait = self.manner.gait.as_deref();
+        run.until = swap_end(gait, run.beat, since, time);
+        swap_again(gait, self.is_again, run, since, &mut chances.patterns);
         let draws = pattern.map_or([None; 2], |it| it.draws);
         run.sides
             .change(pattern.and_then(|it| it.sideways), draws[0]);
@@ -3172,7 +3203,12 @@ fn swap_again(gait: Option<&Gait>, is_again: bool, run: &mut Run, now: f64, dice
     let time = again
         .map(|range| draw(range, dice))
         .filter(|time| *time > 0.0);
-    run.until = time.map_or(run.until, |time| now + time);
+    run.until = time.map_or(run.until, |time| swap_end(gait, run.beat, now, time));
+}
+
+/// Returns when a bot takes its next pattern that takes one now for some time. In the game that has gaits, this is a timer (AB_M_BOT 97116).
+fn swap_end(gait: Option<&Gait>, beat: f64, now: f64, time: f64) -> f64 {
+    now + gait.map_or(time, |_| lasting(time, beat))
 }
 
 /// Returns where a movement ahead and back leads.

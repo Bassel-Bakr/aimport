@@ -1548,12 +1548,13 @@ table of that is at `14431dd40`.
 | `142a406a0`, `142a29ca0` | tells who listens to a touch of a body, whose list is of another kind. It holds that until all are told | calls `140873730` |
 | `142d572c0` | lets the delays end | called by `142d5faf0` |
 | `142a18700` | `K2_SetTimerDelegate`: warns for 0 s or less, and sets the timer all the same | timers of the Blueprints |
-| `143071620` | clears the old timer, and adds one only for more than 0 s | `Timer::set`, called by `142a18700` |
-| `143078ec0` | adds a frame of 32 bits to a clock of 64 bits, and lets the timers end that the clock has passed, each as often as it has to unless it is set anew or ended meanwhile. One that goes on is back in the heap at once (`1430793ad`), and those that were set before or meanwhile come into it after all, by their places in a list whose free places are filled first (`1430794a9` to `1430796c3`) | `Watch::pass`, `Timer::due`, `Timer::go_on`, `Stage::run_timers`, called by `142d5faf0` |
+| `143071620` | clears the old timer, and adds one only for more than 0 s. Unless the timers of this frame have run already, it only waits in a list (state 0) with its whole time instead of an end (`14307188a` to `1430718e6`) | `Timer::set`, `Memory::begin`, `Clock::begins`, called by `142a18700` |
+| `143078ec0` | adds a frame of 32 bits to a clock of 64 bits, and lets the timers end that the clock has passed, each as often as it has to unless it is set anew or ended meanwhile. One that goes on is back in the heap at once (`1430793ad`), and those that were set before or meanwhile come into it after all, by their places in a list whose free places are filled first (`1430794a9` to `1430796c3`) | `Watch::pass`, `Timer::due`, `Timer::go_on`, `lasting`, `Clock::go_on`, `Stage::run_timers`, called by `142d5faf0` |
 | `142d40860`, `1431a8cb0` | `RandomBoolWithWeight`: yes if the random number is not above the weight, and never without one | `weighted` in the rules, `happens` |
 | `142d3d1a0`, `143199880` | `InRange_FloatFloat`, with both ends in it here | `Profiles::drawn`, `find_way` in `constants/aimbeast/bursts.json` |
 | `14151fbc0` | `ProcessEvent`: an event graph (flag 0x8000) has one set of variables for all of its calls, which its class returns (+0x338) | `Hands::present`, `Hands::ray` |
-| `142a180e0` | `K2_IsTimerActiveHandle`: also yes for a timer that ends just now | `Hands::switch` |
+| `142a180e0` | `K2_IsTimerActiveHandle`: also yes for a timer that ends just now | `Hands::switch`, `Legs::end_time`, `Wings::end_time` |
+| `1431ca050`, `142a17e40`, `1430715e0` | `K2_GetTimerRemainingTimeHandle`: the end minus the clock (+0x140), in 64 bits and then rounded to 32. It is 0 for a timer whose function runs (state 3), the whole time for one that only waits in the list (state 0), and -1 for none | `Memory::left`, `Clock::left` |
 | `1430735f0`, `143073960`, `143073d30` | go through the set of all that runs, place by place, and put each of it behind what it waits for | the order in a frame |
 
 ### View and weapon of the player
@@ -1761,7 +1762,7 @@ something, unless the row says more. The simulation moves the bots and the playe
 | `AB_M_BOT` `FlyUp/Down` 73905, `Force Fly Up/Down V2` 102834, `Force Next Fly Movement V2` 102038, `UpdateNextMovementUD` 101098 | an event sends a target up or down, a surface ends that, and the bot chooses its next direction | `Glide::begin`, `Wings::send`, and `send`, `surface_is_close` and `choose` in `constants/aimbeast/flight.json` |
 | `AB_M_BOT` `ForceNextFlyMovement` 74334, `Fly_TL_Linear__UpdateFunc` 105766 | the ways of a target with `V1` over its lives | `Glide::look`, `Glide::after` |
 | `AB_M_BOT` `UpdateNextMovementLR` 62758, `UpdateNextMovementTimeLR` 2655, `InitLMP` 73548 | what is left of a walk for a bot without a movement of its own | `Legs::left`, `Actor::go_on_still` |
-| `142a180e0`, `14306d5e0` | whether a timer counts as active: also while its function runs | `Legs::end_pause` |
+| `142a180e0`, `14306d5e0` | whether a timer counts as active: also while its function runs | `Legs::end_time`, `Wings::end_time` |
 | `AB_M_BOT` `Jetpack Braking` 8043 | slows down a fall | `Burner::push` |
 | `AB_M_BOT` `Unbind All Events Bindings` 7827 | a bot that goes away stops hearing most of its events | `Heard` in `zones/carried.rs` |
 | `AB_M_BOT` `Get Bot Horizontal & Vertical Velocity` 8056 | numbers for `DebugBot` | only shown |

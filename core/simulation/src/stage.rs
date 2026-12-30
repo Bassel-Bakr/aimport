@@ -376,6 +376,13 @@ impl<R> Default for Slot<'_, R> {
     }
 }
 
+impl<'a, R> Slot<'a, R> {
+    /// Returns its bot, or the dead one, or both.
+    fn all(&mut self) -> impl Iterator<Item = &mut Living<'a, R>> {
+        self.bot.iter_mut().chain(&mut self.ghost)
+    }
+}
+
 impl<R> Slot<'_, R> {
     /// Tells whether a timer of this frame has ended the life of its last bot, so that the delays of that are still in their list.
     pub(crate) fn is_stuck(&self) -> bool {

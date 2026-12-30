@@ -19,5 +19,6 @@ samples = []
 aimport-constants.workspace = true
 aimport-contracts.workspace = true
 aimport-geometry.workspace = true
+aimport-logic.workspace = true
 aimport-support.workspace = true
 serde.workspace = true

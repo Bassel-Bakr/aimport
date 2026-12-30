@@ -4,8 +4,9 @@
 
 use super::Stage;
 use super::chain::Task;
-use crate::zones::acts::{Ask, ending};
+use crate::zones::acts::Ask;
 use contracts::scenario::profiles::Range;
+use logic::beats::ending;
 use physics::walls::Rule;
 
 /// What happens in a scenario besides what its bots do by themselves.

@@ -2,8 +2,8 @@
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
-use super::acts::ending;
 use contracts::scenario::profiles::Range;
+use logic::beats::ending;
 use physics::PHYSICS;
 use physics::heights::dice::Dice;
 

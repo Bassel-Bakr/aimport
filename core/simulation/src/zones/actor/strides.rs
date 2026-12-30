@@ -168,7 +168,7 @@ impl<R: Rule> Actor<'_, R> {
         if let Height::Lifted(jet) = self.manner.height {
             let dice = &mut self.chances.height;
             self.burner
-                .get_or_insert_with(|| Burner::new(&jet, 0.0, dice));
+                .get_or_insert_with(|| Burner::new(&jet, 0.0, self.run.beat, dice));
         }
     }
 
@@ -187,7 +187,7 @@ impl<R: Rule> Actor<'_, R> {
         let dice = &mut self.chances.height;
         let burner = self
             .burner
-            .get_or_insert_with(|| Burner::new(&jet, now, dice));
+            .get_or_insert_with(|| Burner::new(&jet, now, self.run.beat, dice));
         let (times, speed) = ([now + self.run.beat, self.run.frame], self.run.climb.speed);
         let boost = burner.push(
             &raise(&jet, room - below),

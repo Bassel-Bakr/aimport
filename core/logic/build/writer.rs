@@ -58,7 +58,7 @@ impl Program {
             }
             Step::Wait(Rule(rule), time) => {
                 let time = self.number(time);
-                format!("let time = {time};\nmemory.plan(Rule({rule}), all[0] + time, 0.0);\n")
+                format!("let time = {time};\nmemory.wait(Rule({rule}), all[0], time);\n")
             }
             Step::Delay(Rule(rule), time) => {
                 let time = self.number(time);
@@ -72,6 +72,9 @@ impl Program {
             Step::Every(Rule(rule), time) => self.begin(*rule, time, true),
             Step::Stop(Rule(rule)) => {
                 format!("memory.plan(Rule({rule}), f64::INFINITY, 0.0);\n")
+            }
+            Step::Left(Rule(rule), place) => {
+                format!("all[{place}] = memory.left(Rule({rule}), all[0]);\n")
             }
             Step::Wake(rules) => self.waking(rules),
             Step::Tell(tell) => format!("memory.told |= 1 << {tell};\n"),

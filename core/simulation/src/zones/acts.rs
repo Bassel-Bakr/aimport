@@ -4,7 +4,7 @@
 
 use crate::SIMULATION;
 use contracts::scenario::profiles::Range;
-use logic::beats::Delay;
+use logic::beats::{Delay, ending};
 use physics::heights::dice::Dice;
 use std::array::from_fn;
 
@@ -310,21 +310,6 @@ impl Due {
             _ => f64::INFINITY,
         };
     }
-}
-
-/// Returns after which time a timer ends in a game with frames of some seconds, which it only does once that is over. One without a time never does.
-pub(crate) fn ending(time: f64, frame: f64) -> f64 {
-    if time > 0.0 {
-        lasting(time, frame)
-    } else {
-        f64::INFINITY
-    }
-}
-
-/// Returns how long a time of the game is in ours. The game keeps it and the length of each frame with 32 bits and adds the frames up (0x143078f43 to
-/// 0x143078f58). So its frames are a bit longer than 1/60 s, and a time of some whole frames is over with the last of these and not only a frame later.
-pub(crate) fn lasting(time: f64, frame: f64) -> f64 {
-    f64::from(time as f32) * frame / f64::from(frame as f32)
 }
 
 /// The acts of a bot during one of its lives, and what they have changed.

@@ -52,6 +52,88 @@ impl Watch {
     }
 }
 
+/// Returns after which time a timer ends in a game with frames of some seconds, which it only does once that is over. One without a time never does.
+pub fn ending(time: f64, frame: f64) -> f64 {
+    if time > 0.0 {
+        lasting(time, frame)
+    } else {
+        f64::INFINITY
+    }
+}
+
+/// Returns how long a time of the game is in ours. The game keeps it and the length of each frame with 32 bits and adds the frames up (0x143078f43 to
+/// 0x143078f58). So its frames are a bit longer than 1/60 s, and a time of some whole frames is over with the last of these and not only a frame later.
+pub fn lasting(time: f64, frame: f64) -> f64 {
+    f64::from(time as f32) * frame / f64::from(frame as f32)
+}
+
+/// The clock of all timers of a game as somebody sees it who has a time of its own and frames that all have the same length. It only moves as the timers of a frame
+/// begin to run, so whatever is set in a frame counts from its end (0x14307188a to 0x1430718e6, 0x143079612 in Aimbeast).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Clock {
+    /// Seconds of a frame.
+    frame: f64,
+    /// When the frame ends that is played now, or the last one that somebody has told about.
+    end: f64,
+    /// Whether it has moved in that frame.
+    has_moved: bool,
+}
+
+impl Clock {
+    /// Returns one for somebody who appears as the timers of a frame of some seconds run.
+    pub fn new(frame: f64) -> Self {
+        Self {
+            frame,
+            end: 0.0,
+            has_moved: true,
+        }
+    }
+
+    /// Notices that a frame begins that ends at a moment.
+    pub fn begin_frame(&mut self, end: f64) {
+        (self.end, self.has_moved) = (end, false);
+    }
+
+    /// Moves on, because the timers of the frame begin to run.
+    pub fn go_on(&mut self) {
+        self.has_moved = true;
+    }
+
+    /// Counts its time from a later moment on.
+    pub fn shift(&mut self, time: f64) {
+        self.end -= time;
+    }
+
+    /// Returns after how long a timer with a time ends.
+    pub fn lasts(&self, time: f64) -> f64 {
+        lasting(time, self.frame)
+    }
+
+    /// Returns from when on a timer counts that somebody sets at a moment.
+    pub fn begins(&self, now: f64) -> f64 {
+        self.end.max(now)
+    }
+
+    /// Returns what it shows at a moment. That is the moment itself if nobody has told about its frame.
+    fn shows(&self, now: f64) -> f64 {
+        let is_told = (now - self.end) / self.frame < 0.5;
+        match (is_told, self.has_moved) {
+            (true, true) => self.end,
+            (true, false) => self.end - self.frame,
+            (false, _) => now,
+        }
+    }
+
+    /// Returns how much of its time a timer has left at a moment that ends at another one: its end minus the clock, rounded to 32 bits, or its whole time if it
+    /// was set in this frame (0x1430715e0 in Aimbeast). The frames are counted, so that nothing else is rounded.
+    pub fn left(&self, now: f64, time: f64, end: f64) -> f64 {
+        let since = self.shows(now) - (end - self.lasts(time));
+        let frames = (since / self.frame).round().max(0.0);
+        let left = f64::from(time as f32) - frames * f64::from(self.frame as f32);
+        f64::from(left as f32)
+    }
+}
+
 /// A timer that comes again and again (0x143071620 and 0x143078ec0 in Aimbeast).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Timer {

@@ -87,6 +87,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         if self.slots[index].was_used {
             last.come_back();
         }
+        self.join_frame(&mut last, now);
         Living {
             number: self.count,
             kind,

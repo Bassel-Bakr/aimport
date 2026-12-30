@@ -50,6 +50,8 @@ enum Line {
     Timer(Timer),
     /// A rule that comes again and again.
     Every(Every),
+    /// How long a rule still waits.
+    Left(Left),
 }
 
 /// Steps that depend on a test.
@@ -114,6 +116,17 @@ struct Every {
     every: String,
     /// The name of the rule.
     then: String,
+}
+
+/// How long a rule still waits for its timer.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Left {
+    /// The name of the rule.
+    left: String,
+    /// The part of the state into which that is written.
+    #[serde(rename = "in")]
+    place: String,
 }
 
 /// All names of a file, by which its steps are read.
@@ -221,6 +234,7 @@ impl Names<'_> {
             }
             Line::Timer(Timer { timer, then }) => Step::Timer(self.rule(then)?, self.value(timer)?),
             Line::Every(Every { every, then }) => Step::Every(self.rule(then)?, self.value(every)?),
+            Line::Left(Left { left, place }) => Step::Left(self.rule(left)?, self.changed(place)?),
         })
     }
 

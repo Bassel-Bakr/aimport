@@ -145,3 +145,27 @@ fn delays_go_on_into_the_next_life() {
         assert_eq!(frames(&mut next), whole - dead, "{age} and {dead}");
     }
 }
+
+/// A timer counts as active and has nothing left until all is done that came of its end. So a bot that sets no new time takes the same direction once more if the other axis asks for that
+/// meanwhile, but not after it (0x1430715e0, 0x142a180e0).
+#[test]
+fn ended_times_count_until_all_is_done() {
+    let leftover = Leftover {
+        draws_from_rest: true,
+        cools: true,
+        cooldown: Range::new(0.3, 0.5),
+        joins: true,
+    };
+    let dice = &mut Dice(1);
+    let mut legs = joining([1.0, 1.0], &[]).left(leftover, 0.0, dice);
+    let mut answers = |legs: &mut Legs| {
+        legs.cooled = None;
+        legs.cool(Axis::Aside, 0.0, 0.5, dice);
+        legs.cooled.is_some()
+    };
+    assert!(!answers(&mut legs));
+    legs.end_timer(0, 0.5, &mut Dice(1));
+    assert!(answers(&mut legs));
+    legs.end_time(0);
+    assert!(!answers(&mut legs));
+}

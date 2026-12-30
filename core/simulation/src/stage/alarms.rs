@@ -6,12 +6,12 @@
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
-use super::Stage;
+use super::{Slot, Stage};
 use crate::SIMULATION;
 use crate::arena::timers::{Name, Timers};
-use crate::zones::acts::lasting;
+use crate::zones::actor::Actor;
 use crate::zones::agenda::{ARMED, TIMED, TIMERS, Timer as Own};
-use logic::beats::Timer;
+use logic::beats::{Timer, lasting};
 use logic::{Entry, When};
 use physics::walls::Rule;
 
@@ -96,6 +96,8 @@ pub(super) struct Alarms {
     said: [Vec<f64>; KINDS],
     /// The one that has just come again and again, and goes on with that.
     looping: Option<Name>,
+    /// Whether the clock of all timers has moved in this frame.
+    has_moved: bool,
 }
 
 impl Alarms {
@@ -162,7 +164,7 @@ fn whole(time: f64) -> f64 {
 }
 
 /// Returns a time that is a bit before another one, so that nothing counts which ends just then.
-fn before(time: f64) -> f64 {
+pub(crate) fn before(time: f64) -> f64 {
     whole(time) - SIMULATION.stage.grain / 2.0
 }
 
@@ -305,11 +307,32 @@ impl<'a, R: Rule> Stage<'a, R> {
     /// Notices that a frame begins, in which no timers have run yet.
     pub(super) fn begin_timers(&mut self) {
         self.alarms.timers.begin();
+        self.alarms.has_moved = false;
+        for living in self.slots.iter_mut().flat_map(Slot::all) {
+            living.actor.begin_frame(self.until - living.born);
+        }
+    }
+
+    /// Moves the clock of all timers to the end of the frame, before the first of them ends (0x143078f43 to 0x143078f58).
+    fn move_clock(&mut self) {
+        self.alarms.has_moved = true;
+        for living in self.slots.iter_mut().flat_map(Slot::all) {
+            living.actor.move_clock();
+        }
+    }
+
+    /// Tells a bot that has just appeared at a moment which frame it is, and whether the clock of the timers has already moved in that.
+    pub(super) fn join_frame(&self, actor: &mut Actor<'a, R>, now: f64) {
+        actor.begin_frame(self.until - now);
+        if self.alarms.has_moved {
+            actor.move_clock();
+        }
     }
 
     /// Lets all timers of a frame end that are over at a moment, in the order of the heap. How often one comes that goes on by itself is decided before it does: the
     /// whole part of how often its time fits into what it is late, in numbers of 32 bits, and once more (0x143079198 to 0x1430791bb).
     pub(super) fn run_timers(&mut self, crew: &mut impl Crew<'a, R>, now: f64) {
+        self.move_clock();
         crew.pass(self);
         crew.follow(self, now);
         self.hear(crew);

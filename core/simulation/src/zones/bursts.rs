@@ -129,6 +129,7 @@ impl Bursting {
             memory.set(place.unwrap_or_else(|error| panic!("{error}")), *value);
         }
         memory.set(self.frame, SIMULATION.play.beat);
+        memory.keep_time(SIMULATION.play.beat);
         Bursts {
             bursting: self,
             memory,
@@ -261,6 +262,12 @@ impl Bursts {
     /// Lets it play in a game with frames of some seconds.
     pub fn keep_time(&mut self, beat: f64) {
         self.memory.set(self.bursting.frame, beat);
+        self.memory.keep_time(beat);
+    }
+
+    /// Returns what its rules remember, which knows the clock of its timers.
+    pub(super) fn memory(&mut self) -> &mut Memory {
+        &mut self.memory
     }
 
     /// Lets a frame pass for its delays, and tells which of them are over. Those that begin while it looks around already lose the frame in which it does so.

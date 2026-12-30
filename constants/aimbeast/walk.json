@@ -242,7 +242,7 @@
     "turn_from_ahead": ["go choose_ends", { "delay": "delay.ahead.after_turn", "then": "free_ahead" }],
     "free_ahead": ["ahead.has_turned = false"],
 
-    "sides_time_is_over": ["sides.runs = false", "go choose_sides"],
+    "sides_time_is_over": [{ "if": "is_dead", "then": ["sides.runs = false"] }, "go choose_sides"],
     "choose_sides": [{ "if": "not is_recorded", "then": ["go choose_way_to_sides"] }],
     "choose_way_to_sides": [
       { "if": "alternates and sides != 0 or sides.must_change", "then": [
@@ -322,21 +322,20 @@
       { "if": "cools and not is_dead", "then": ["cooldown = random(cooldown.min, cooldown.max)", "tell sides_cool"] }
     ],
     "cool_sides": [
-      { "if": "sides.runs and sides.end - now <= cooldown.asked", "then": [
+      { "left": "sides_time_is_over", "in": "sides.end" },
+      { "if": "sides.runs and sides.end <= single(cooldown.asked)", "then": [
         { "if": "joins", "then": ["go choose_sides"], "else": ["go delay_sides"] }
       ] }
     ],
     "delay_sides": [
-      { "if": "not is_still", "then": ["sides.time = sides.end - now + cooldown.asked", "go wait_for_sides"] }
+      { "if": "not is_still", "then": ["sides.time = single(sides.end + single(cooldown.asked))", "go wait_for_sides"] }
     ],
     "wait_for_sides": [
-      "sides.end = now + sides.time",
       "sides.runs = sides.time > 0",
-      "stop sides_time_is_over",
-      { "if": "sides.runs", "then": [{ "wait": "sides.time", "then": "sides_time_is_over" }] }
+      { "timer": "sides.time", "then": "sides_time_is_over" }
     ],
 
-    "ends_time_is_over": ["ends.runs = false", "go choose_ends"],
+    "ends_time_is_over": [{ "if": "is_dead", "then": ["ends.runs = false"] }, "go choose_ends"],
     "choose_ends": [{ "if": "not is_recorded", "then": ["go choose_way_to_ends"] }],
     "choose_way_to_ends": [
       { "if": "alternates and ends != 0 or ends.must_change", "then": [
@@ -418,18 +417,17 @@
       { "if": "cools and not is_dead", "then": ["cooldown = random(cooldown.min, cooldown.max)", "tell ends_cool"] }
     ],
     "cool_ends": [
-      { "if": "ends.runs and ends.end - now <= cooldown.asked", "then": [
+      { "left": "ends_time_is_over", "in": "ends.end" },
+      { "if": "ends.runs and ends.end <= single(cooldown.asked)", "then": [
         { "if": "joins", "then": ["go choose_ends"], "else": ["go delay_ends"] }
       ] }
     ],
     "delay_ends": [
-      { "if": "not is_still", "then": ["ends.time = ends.end - now + cooldown.asked", "go wait_for_ends"] }
+      { "if": "not is_still", "then": ["ends.time = single(ends.end + single(cooldown.asked))", "go wait_for_ends"] }
     ],
     "wait_for_ends": [
-      "ends.end = now + ends.time",
       "ends.runs = ends.time > 0",
-      "stop ends_time_is_over",
-      { "if": "ends.runs", "then": [{ "wait": "ends.time", "then": "ends_time_is_over" }] }
+      { "timer": "ends.time", "then": "ends_time_is_over" }
     ],
 
     "steer_sides": [

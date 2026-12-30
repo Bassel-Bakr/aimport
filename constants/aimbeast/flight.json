@@ -83,8 +83,9 @@
     "die": ["is_dead = true", "time.runs = false", "stop time_is_over", "stop first_choice", "stop pause_is_over", "stop wait_until_free"],
     "rest": ["wake first_choice pause_is_over wait_until_free time_is_over"],
     "cool": [
-      { "if": "time.runs and time.end - now <= cooldown.asked", "then": [
-        { "if": "joins", "then": ["go choose"], "else": ["time = time.end - now + cooldown.asked", "go start_timer"] }
+      { "left": "time_is_over", "in": "time.end" },
+      { "if": "time.runs and time.end <= single(cooldown.asked)", "then": [
+        { "if": "joins", "then": ["go choose"], "else": ["time = single(time.end + single(cooldown.asked))", "go start_timer"] }
       ] }
     ],
     "cool_others": [
@@ -119,7 +120,7 @@
     ],
 
     "first_choice": ["go choose"],
-    "time_is_over": ["time.runs = false", "go choose"],
+    "time_is_over": [{ "if": "is_dead", "then": ["time.runs = false"] }, "go choose"],
     "choose": [
       { "if": "not only_turns", "then": [
         { "if": "alternates and direction > 0", "then": [
@@ -195,7 +196,6 @@
       { "if": "not is_dead", "then": [
         "stop time_is_over",
         "time.runs = time > 0",
-        "time.end = now + time",
         { "if": "time > 0", "then": [{ "wait": "time", "then": "time_is_over" }] },
         "flies = true"
       ] }

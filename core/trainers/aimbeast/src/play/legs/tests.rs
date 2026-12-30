@@ -253,7 +253,7 @@ fn step_once(
         let first = ends.min_by(|one, other| one.1.total_cmp(&other.1));
         if let Some((number, _)) = first.filter(|it| now + ROUNDED >= it.1) {
             legs.end_timer(number, now, dice);
-            legs.end_pause(number);
+            legs.end_time(number);
         }
     }
 }

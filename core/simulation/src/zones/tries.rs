@@ -4,6 +4,7 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use super::legs::rules;
+use crate::SIMULATION;
 use logic::{Memory, Program, Rule};
 use physics::heights::dice::Dice;
 use serde::Deserialize;
@@ -128,6 +129,7 @@ impl Trying {
             let place = self.program.place(name);
             memory.set(place.unwrap_or_else(|error| panic!("{error}")), *value);
         }
+        memory.keep_time(SIMULATION.play.beat);
         Tries {
             trying: self,
             memory,
@@ -234,6 +236,11 @@ impl Tries {
     pub fn appear(&mut self, [time, uncounted]: [f64; 2], dice: &mut Dice) {
         self.run(self.trying.lives[1], time, dice);
         self.memory.pass(time, uncounted);
+    }
+
+    /// Returns what its rules remember, which knows the clock of its timers.
+    pub(super) fn memory(&mut self) -> &mut Memory {
+        &mut self.memory
     }
 
     /// Tells whether the bot tries to crouch with its pattern.

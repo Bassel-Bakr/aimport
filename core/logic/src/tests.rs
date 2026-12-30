@@ -183,3 +183,43 @@ fn delays_begin_again_only_if_they_shall() {
     };
     assert_eq!(["once", "anew"].map(frames), [Some(3), Some(4)]);
 }
+
+/// Rules that wait know how long they still do so: nothing while they run, -1 without a timer, and with the frames of a game their whole time in the frame that has set them. A
+/// game without frames counts from the moment itself.
+#[test]
+fn rules_know_what_is_left() {
+    let rules = json!({
+        "start": [{ "timer": "two", "then": "end" }],
+        "again": [{ "every": "two", "then": "end" }],
+        "break": ["stop end"],
+        "end": [],
+        "look": [{ "left": "end", "in": "out" }],
+    });
+    let program = read(json!([]), json!({ "out": 0.0 }), rules).expect("it is right");
+    let out = program.place("out").expect("it is there");
+    let end = program.rule("end").expect("there is such a rule");
+    let left = |memory: &mut Memory, now: f64| {
+        run(&program, "look", memory, now, &mut Vec::new());
+        memory.get(out)
+    };
+    let mut plain = program.memory();
+    assert_eq!(left(&mut plain, 1.0), -1.0);
+    run(&program, "start", &mut plain, 1.0, &mut Vec::new());
+    assert_eq!((left(&mut plain, 1.5), plain.next()), (1.5, 3.0));
+    let mut memory = program.memory();
+    memory.keep_time(0.5);
+    memory.begin_frame(1.5);
+    run(&program, "again", &mut memory, 1.0, &mut Vec::new());
+    assert_eq!((left(&mut memory, 1.0), memory.next()), (2.0, 3.5));
+    memory.begin_frame(3.0);
+    assert_eq!(left(&mut memory, 2.5), 1.0);
+    memory.move_clock();
+    assert_eq!(left(&mut memory, 3.0), 0.5);
+    memory.end(end);
+    assert_eq!((left(&mut memory, 4.0), memory.next()), (0.0, 5.5));
+    assert!(!memory.finish(end));
+    memory.end(end);
+    run(&program, "break", &mut memory, 4.0, &mut Vec::new());
+    assert!(memory.finish(end));
+    assert_eq!(left(&mut memory, 4.0), -1.0);
+}

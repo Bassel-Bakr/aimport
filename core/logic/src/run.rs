@@ -76,7 +76,7 @@ impl Program {
             }
             Step::Wait(rule, time) => {
                 let time = time.value(&memory.places, roll);
-                memory.plan(*rule, memory.places[0] + time, 0.0);
+                memory.wait(*rule, memory.places[0], time);
             }
             Step::Delay(rule, time) => {
                 let time = time.value(&memory.places, roll);
@@ -95,6 +95,9 @@ impl Program {
                 memory.begin(*rule, memory.places[0], time, true);
             }
             Step::Stop(rule) => memory.plan(*rule, f64::INFINITY, 0.0),
+            Step::Left(rule, place) => {
+                memory.places[*place] = memory.left(*rule, memory.places[0]);
+            }
             Step::Wake(rules) => self.wake(rules, memory, roll),
             Step::Tell(tell) => memory.told |= 1 << tell,
         }

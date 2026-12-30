@@ -16,7 +16,9 @@ Words like **[read]** and **[run]** say how sure a rule is: we read the code, or
    It also comes once in each frame at most, however short its time is: a timer that is set while those of a frame end waits in a list, and only joins the others after that
    (0x143079612). KovaaKs has the same engine and the same rule (`FUN_1430496d0` puts such a timer into the list as long as the number of the frame at +0x150 is an old one, and
    `FUN_143051140` only sets that number after the last timer of the frame, both in 3.9.16).
-4. A delay (`Delay`, `RetriggerableDelay`) has no end but a rest, from which each frame takes its time in numbers of 32 bits. It is over when nothing is left (0x1408416d0). `core/logic/src/beats.rs` has both.
+4. The clock only moves as the timers of a frame begin to run. Whatever is set in a frame before that, also while something moves, waits in the same list as in point 3, so it counts from the end of its frame too. How the rules of the simulation do all this is in [logic.md](logic.md).
+5. `K2_GetTimerRemainingTimeHandle` (0x1430715e0) returns the end minus that clock, rounded to 32 bits. It returns 0 for a timer whose function runs just now, the whole time of one that still waits in the list, and -1 without a timer. `Add Movement Dodge Cooldowns` compares that with its delay.
+6. A delay (`Delay`, `RetriggerableDelay`) has no end but a rest, from which each frame takes its time in numbers of 32 bits. It is over when nothing is left (0x1408416d0). `core/logic/src/beats.rs` has both.
 
 **Random times [read].** `RandomFloatInRange(a, b)` is `a + (b - a) * r`, with r from 0 to 1. So a and b may come in any order.
 

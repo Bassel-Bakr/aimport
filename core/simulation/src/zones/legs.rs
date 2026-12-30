@@ -42,8 +42,6 @@ pub struct Walking {
     is_blind: usize,
     /// Where that is which a bot without a movement of its own takes from its file, in the order of [`Leftover`].
     leftover: [usize; 5],
-    /// Where the times are at which the ways on both axes end.
-    way_ends: [usize; 2],
     /// Where it says that the bot ends its way before it takes another direction with another movement profile.
     finishes: usize,
     /// Where it says that the bot keeps its distance from the player, and does not look for walls ahead and back.
@@ -86,6 +84,8 @@ pub struct Walking {
     chains: [[usize; 5]; 2],
     /// What the bot does after each pause between two directions, with where it says that there is one and what comes next.
     pauses: [(Rule, [usize; 2]); 2],
+    /// Where it says that each of its timers is active, in the order of [`TIMERS`].
+    active: [usize; TIMERS.len()],
 }
 
 impl TryFrom<Program> for Walking {
@@ -127,7 +127,6 @@ impl TryFrom<Program> for Walking {
                 place("cooldown.max")?,
                 place("joins")?,
             ],
-            way_ends: [place("sides.end")?, place("ends.end")?],
             finishes: place("finishes")?,
             keeps_distance: place("keeps_distance")?,
             marks: [place("sides.mark")?, place("ends.mark")?],
@@ -186,6 +185,12 @@ impl TryFrom<Program> for Walking {
                     program.rule("ends_pause_is_over")?,
                     [place("ends.is_pausing")?, place("ends.next")?],
                 ),
+            ],
+            active: [
+                place("sides.runs")?,
+                place("ends.runs")?,
+                place("sides.is_pausing")?,
+                place("ends.is_pausing")?,
             ],
             program,
         })
@@ -307,6 +312,7 @@ impl Walking {
             let place = self.program.place(name);
             memory.set(place.unwrap_or_else(|error| panic!("{error}")), *value);
         }
+        memory.keep_time(SIMULATION.play.beat);
         Legs {
             walking: self,
             memory,
@@ -441,9 +447,6 @@ impl Legs {
     /// Lets the times begin anew after a time, of which no frame has counted a part.
     pub fn pass(&mut self, [time, uncounted]: [f64; 2]) {
         self.memory.pass(time, uncounted);
-        for place in self.walking.way_ends {
-            self.memory.set(place, self.memory.get(place) - time);
-        }
     }
 
     /// Takes the settings of another movement profile.
@@ -506,15 +509,17 @@ impl Legs {
         self.run(self.walking.timers[number], now, dice);
     }
 
-    /// Ends the pause after which a timer has let it go on. That counts as one until everything is done that came of its end, unless another one has begun
+    /// Ends the time or the pause after which a timer has let it go on. That counts as active until everything is done that came of its end, unless another one has begun
     /// (0x142a180e0 and 0x14306d5e0).
-    pub fn end_pause(&mut self, number: usize) {
-        let is_over = self.ends()[number] == f64::INFINITY;
-        for (rule, [is_pausing, _]) in self.walking.pauses {
-            if is_over && rule == self.walking.timers[number] {
-                self.memory.set(is_pausing, 0.0);
-            }
+    pub fn end_time(&mut self, number: usize) {
+        if self.memory.finish(self.walking.timers[number]) {
+            self.memory.set(self.walking.active[number], 0.0);
         }
+    }
+
+    /// Returns what its rules remember, which knows the clock of its timers.
+    pub(super) fn memory(&mut self) -> &mut Memory {
+        &mut self.memory
     }
 
     /// Notes which axis has just taken a new direction.

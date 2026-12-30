@@ -8,10 +8,11 @@ use super::fields::Came;
 use super::gates::Entrance;
 use super::{Living, Shell, Stage, Vitals};
 use crate::SIMULATION;
-use crate::zones::acts::{Ask, ending, lasting};
+use crate::zones::acts::Ask;
 use crate::zones::agenda::Told;
 use contracts::scenario::Order;
 use contracts::scenario::profiles::Range;
+use logic::beats::{ending, lasting};
 use physics::walls::Rule;
 
 /// What the timer that lets bots appear knows.

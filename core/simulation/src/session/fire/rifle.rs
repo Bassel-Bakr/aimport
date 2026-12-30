@@ -7,12 +7,11 @@ use crate::SIMULATION;
 use crate::session::shapes::{Form, entry, faces};
 use crate::stage::customs::{Pull, Rifle};
 use crate::stage::{Stage, numbers};
-use crate::zones::acts::ending;
 use crate::zones::agenda::{ARMED, Other};
 use crate::zones::hero::Hero;
 use contracts::run::Shot;
 use geometry::space::Point;
-use logic::beats::Delay;
+use logic::beats::{Delay, ending};
 use physics::walls::Rule;
 use std::array::from_fn;
 
