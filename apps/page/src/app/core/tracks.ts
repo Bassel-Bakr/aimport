@@ -58,11 +58,16 @@ export function eyesOf({ eyes, player }: Scene, index: number): Vec3 {
   return [x, y, z];
 }
 
+/** Returns the moment of a scene at a time. Nothing moves any more once its run is over. */
+export function momentAt({ rate, time_limit }: Scene, time: number): number {
+  return Math.min(time, time_limit ?? Infinity) * rate;
+}
+
 /** Returns the eyes of the player at a time. */
 export function eyesAt(scene: Scene, time: number): Vec3 {
   const last = scene.player.length / 3 - 1;
   if (last < 0) return scene.eyes;
-  const exact = Math.min(time * scene.rate, last);
+  const exact = Math.min(momentAt(scene, time), last);
   const index = Math.floor(exact);
   const from = eyesOf(scene, index);
   const way = minus(eyesOf(scene, Math.min(index + 1, last)), from);
@@ -70,9 +75,10 @@ export function eyesAt(scene: Scene, time: number): Vec3 {
 }
 
 /** Returns how the blocks are at a time that change during a run. */
-export function blocksAt({ blocks, rate }: Scene, time: number): BlockState[] {
-  return blocks.map(
-    ({ state, changes }) => changes.findLast(({ moment }) => moment <= time * rate)?.state ?? state,
+export function blocksAt(scene: Scene, time: number): BlockState[] {
+  const now = momentAt(scene, time);
+  return scene.blocks.map(
+    ({ state, changes }) => changes.findLast(({ moment }) => moment <= now)?.state ?? state,
   );
 }
 

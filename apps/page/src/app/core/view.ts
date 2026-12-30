@@ -1,7 +1,7 @@
 // Draws a scene with WebGL.
 
 import type { Block, BlockState, Cast, Scene, Size, Thing, ThingKind, Turned } from './data';
-import { JUMP, PARTS, between, momentOf, sized, turnAt, turning } from './tracks';
+import { JUMP, PARTS, between, momentAt, momentOf, sized, turnAt, turning } from './tracks';
 import {
   type Colour,
   type Eye,
@@ -315,7 +315,7 @@ const SHAPES: Record<Cast['shape'], Vec3[][]> = {
 export function placeAt(scene: Scene, slot: number, time: number): Shown | null {
   const track = scene.tracks[slot];
   const count = track.length / PARTS;
-  const exact = Math.min(time * scene.rate, count - 1);
+  const exact = Math.min(momentAt(scene, time), count - 1);
   const index = Math.floor(exact);
   if (index < 0 || track[PARTS * index] < 0) return null;
   const read = (i: number) => momentOf(track, i);

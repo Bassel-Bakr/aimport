@@ -2,8 +2,8 @@
 
 import { expect, test } from 'bun:test';
 
-import type { Turned } from './data';
-import { turnAt, turning } from './tracks';
+import type { Scene, Turned } from './data';
+import { momentAt, turnAt, turning } from './tracks';
 import { type Vec3, axesBy, axesOf } from './vectors';
 
 /** Returns a turn to the right by so many degrees, with the usual sign of its numbers or the opposite one. */
@@ -39,4 +39,11 @@ test('bots without turns have none', () => {
   expect(turnAt([], 3)).toBeUndefined();
   expect(turning(undefined, aside(20), 0.5)).toBeUndefined();
   expect(turnAt([...aside(0), ...aside(90)], 1)).toEqual(aside(90));
+});
+
+test('nothing moves after the end of a run', () => {
+  const scene = { rate: 30, time_limit: 30 } as Scene;
+  expect(momentAt(scene, 29)).toBe(870);
+  expect(momentAt(scene, 45)).toBe(900);
+  expect(momentAt({ ...scene, time_limit: null }, 45)).toBe(1350);
 });
