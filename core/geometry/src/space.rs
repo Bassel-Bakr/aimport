@@ -304,7 +304,7 @@ impl Rims {
         Self(Some(sides.collect()))
     }
 
-    /// Returns the sides of the body with these corners. [`hull`] looks for those that no shape tells.
+    /// Returns the sides of the body with these corners that have an area. [`hull`] looks for those that no shape tells.
     pub fn faces(&self, corners: &[Point]) -> Vec<Face> {
         let Some(sides) = &self.0 else {
             return hull(corners);
@@ -313,7 +313,10 @@ impl Rims {
             let own = side.iter().map(|corner| corners[*corner]);
             own.collect()
         });
-        sides.filter_map(Face::around).collect()
+        let sides = sides.filter_map(Face::around);
+        sides
+            .filter(|side| side.normal != Point::default())
+            .collect()
     }
 }
 
