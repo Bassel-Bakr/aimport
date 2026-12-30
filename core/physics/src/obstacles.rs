@@ -53,8 +53,8 @@ pub use trunks::{Form, Trunk};
 
 use contracts::scenario::map::{Effect, Map};
 use contracts::scenario::profiles::Range;
-use geometry::solid::{Shape, Solid, Surface};
-use geometry::space::{Point, Rotation, bounds, hull};
+use geometry::solid::{Piece, Shape, Solid, Surface};
+use geometry::space::{Point, Rims, Rotation, bounds};
 
 /// An outline of something solid at some height: the direction out of each of its sides, and how far it
 /// reaches there from the origin.
@@ -167,6 +167,8 @@ impl Guest {
 struct Body {
     /// Its corners.
     corners: Vec<Point>,
+    /// Which of them each of its sides has, as far as its shape tells that.
+    rims: Rims,
     /// Lowest distance along each axis.
     low: Point,
     /// Highest distance along each axis.
@@ -271,18 +273,19 @@ impl Body {
         projected(point, self.sides.iter())
     }
 
-    /// Builds the smallest body around some points, whose mesh has these ones and is stretched this much.
-    fn new(corners: &[Point], mesh: (&[Point], Point)) -> Self {
-        let (low, high) = bounds(corners);
-        let faces = hull(corners);
+    /// Builds a body, whose mesh is this one and is stretched this much.
+    fn new(own: Piece, mesh: (&Piece, Point)) -> Self {
+        let (low, high) = bounds(&own.corners);
+        let faces = own.faces();
         let sides: Vec<_> = faces
             .iter()
             .map(|side| (side.normal, side.distance))
             .collect();
-        let mut core = Core::of_hull(corners, &faces, mesh);
+        let mut core = Core::of_hull(&own.corners, &faces, mesh);
         core.fit(Point::new(1.0, 1.0, 1.0), &sides);
         Self {
-            corners: corners.to_vec(),
+            corners: own.corners,
+            rims: own.rims,
             low,
             high,
             sides,
@@ -342,14 +345,19 @@ impl Body {
         let shares = Point::from(solid.size.axes().map(f64::recip)).scaled(lengths);
         let scale = Point::from(shares.axes().map(f64::recip));
         let back = solid.rotation.inverse();
-        let bodies = solid.bodies().into_iter();
-        let bodies = bodies.map(|corners| {
-            let mesh = corners
+        let pieces = solid.pieces().into_iter();
+        let bodies = pieces.map(|own| {
+            let mesh = own
+                .corners
                 .iter()
                 .map(|corner| back.apply(*corner - solid.position).scaled(shares));
+            let mesh = Piece {
+                corners: mesh.collect(),
+                rims: own.rims.clone(),
+            };
             Self {
-                room: turned(solid.rotation, &corners),
-                ..Self::new(&corners, (&mesh.collect::<Vec<_>>(), scale))
+                room: turned(solid.rotation, &own.corners),
+                ..Self::new(own, (&mesh, scale))
             }
         });
         bodies.collect()

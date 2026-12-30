@@ -61,8 +61,8 @@ pub struct Rounds {
 pub struct Solid {
     /// Number of flat sides that stand for a full circle.
     pub circle_sides: usize,
-    /// The same for a tube. Its inner side can guide a player, so it has as many as the mesh of KovaaKs.
-    pub tube_sides: usize,
+    /// The same for a cone.
+    pub cone_sides: usize,
     /// Number of flat sides that stand for a quarter of a large circle.
     pub quarter_sides: usize,
     /// Number of flat rings that stand for a half ball.

@@ -25,7 +25,7 @@ use contracts::scene::{
 };
 use geometry::maths::Maths;
 use geometry::solid::{Solid, Surface};
-use geometry::space::{Point, Rotation, hull};
+use geometry::space::{Face, Point, Rotation, hull};
 use physics::PHYSICS;
 
 use physics::obstacles::Obstacles;
@@ -273,9 +273,9 @@ fn view(scenario: &Scenario, map: &Map, obstacles: &Obstacles) -> [Point; 2] {
     [eyes, spawn.rotation.apply(ahead)]
 }
 
-/// Returns the flat sides of a convex body.
-fn sides(corners: &[Point]) -> Vec<Vec<[f32; 3]>> {
-    let faces = hull(corners).into_iter();
+/// Returns the corners of the flat sides of a convex body.
+fn sides(faces: Vec<Face>) -> Vec<Vec<[f32; 3]>> {
+    let faces = faces.into_iter();
     faces
         .map(|face| face.corners.into_iter().map(numbers).collect())
         .collect()
@@ -307,9 +307,9 @@ fn thing(solid: &Solid) -> Thing {
             Surface::Scenery => "scenery",
         },
         sides: solid
-            .bodies()
+            .pieces()
             .iter()
-            .flat_map(|corners| sides(corners))
+            .flat_map(|piece| sides(piece.faces()))
             .collect(),
     }
 }
@@ -348,7 +348,7 @@ fn boxed(kind: &'static str, (middle, turn): (Point, Rotation), size: Point) -> 
     Thing {
         colour: None,
         kind,
-        sides: sides(&corners.collect::<Vec<_>>()),
+        sides: sides(hull(&corners.collect::<Vec<_>>())),
     }
 }
 

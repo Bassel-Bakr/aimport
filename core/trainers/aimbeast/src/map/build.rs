@@ -27,7 +27,7 @@ pub(crate) fn build(solid: &Solid) -> Vec<Block> {
     } = *solid;
     match solid.shape {
         Shape::Box => vec![CUBE.fill(position, rotation, size)],
-        Shape::Cylinder => vec![CYLINDER.fill(position, rotation, size)],
+        Shape::Cylinder | Shape::Pillar(_) => vec![CYLINDER.fill(position, rotation, size)],
         Shape::Ball => vec![BALL.fill(position, rotation, size)],
         Shape::Tube(hole) if hole <= AIMBEAST.common_blocks.hole => rings(solid, hole),
         Shape::Tube(_) | Shape::Dome(_) => slabs(solid, CUBE),
@@ -35,8 +35,8 @@ pub(crate) fn build(solid: &Solid) -> Vec<Block> {
         Shape::Quarter => vec![turned(solid, QUARTER)],
         Shape::Cove => vec![turned(solid, COVE)],
         Shape::Convex(_) | Shape::Bowl(_) => {
-            let bodies = solid.bodies().into_iter();
-            bodies.flat_map(|corners| tiled(&hull(&corners))).collect()
+            let pieces = solid.pieces().into_iter();
+            pieces.flat_map(|piece| tiled(&piece.faces())).collect()
         }
     }
 }
@@ -47,8 +47,8 @@ fn build_invisible(solid: &Solid) -> Vec<Block> {
         Shape::Box => vec![INVISIBLE.fill(solid.position, solid.rotation, solid.size)],
         Shape::Tube(_) | Shape::Dome(_) => slabs(solid, INVISIBLE),
         _ => {
-            let bodies = solid.bodies().into_iter();
-            bodies.flat_map(|corners| boxed(&hull(&corners))).collect()
+            let pieces = solid.pieces().into_iter();
+            pieces.flat_map(|piece| boxed(&piece.faces())).collect()
         }
     }
 }

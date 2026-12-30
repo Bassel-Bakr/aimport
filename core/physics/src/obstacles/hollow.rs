@@ -9,7 +9,7 @@ use crate::PHYSICS;
 use contracts::SCENARIO;
 use contracts::scenario::map::Map;
 use geometry::solid::{Solid, Surface};
-use geometry::space::{Face, Point, Rotation, hull};
+use geometry::space::{Face, Point, Rotation};
 use std::borrow::Borrow;
 use std::mem::take;
 
@@ -33,7 +33,7 @@ fn outside<B: Borrow<Body>>(bodies: &[B]) -> Vec<(usize, Face)> {
             let gaps = [own.low - body.high, body.low - own.high].map(Point::axes);
             *other != place && gaps.iter().flatten().all(|gap| *gap <= touch)
         });
-        let left = others.fold(hull(&own.corners), |faces, (_, body)| {
+        let left = others.fold(own.rims.faces(&own.corners), |faces, (_, body)| {
             faces
                 .into_iter()
                 .flat_map(|face| body.leave(face))

@@ -2,7 +2,8 @@
 //! (0x18003ffc0 and 0x18004e910 in the `PhysX3Common_x64.dll` of both games).
 
 use crate::PHYSICS;
-use geometry::space::{Face, Point, bounds, hull};
+use geometry::solid::Piece;
+use geometry::space::{Face, Point, bounds};
 use std::array;
 
 /// The smaller body within a full one.
@@ -106,7 +107,7 @@ impl Core {
     }
 
     /// Finds it for another convex body with these corners and sides. Its mesh has other corners before something stretches it.
-    pub fn of_hull(corners: &[Point], faces: &[Face], (mesh, scale): (&[Point], Point)) -> Self {
+    pub fn of_hull(corners: &[Point], faces: &[Face], (mesh, scale): (&Piece, Point)) -> Self {
         let is_at = |face: &Face, corner: Point| face.corners.contains(&corner);
         let meets = corners.iter().filter_map(|corner| {
             let mut own = (0..faces.len()).filter(|side| is_at(&faces[*side], *corner));
@@ -121,7 +122,8 @@ impl Core {
                 .filter_map(|(one, other)| Some([number(*one)?, number(*other)?]))
         });
         Self {
-            share: inner_box(mesh, &hull(mesh)).scaled(scale) * PHYSICS.obstacles_cores.round,
+            share: inner_box(&mesh.corners, &mesh.faces()).scaled(scale)
+                * PHYSICS.obstacles_cores.round,
             meets: meets.collect(),
             edges: edges.collect(),
             ..Self::default()

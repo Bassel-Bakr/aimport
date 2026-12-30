@@ -198,20 +198,16 @@ fn flat_brushes_are_solid() {
     assert_eq!(solid.size, Point::new(100.0, 1.0, 200.0));
 }
 
-/// Meshes whose solids still have other sides than the game (docs/porting-followup.md, "Sides of the blocks"). Whoever makes one of them the same takes it out here. No other one may come in without a reason there.
+/// Meshes whose solids still have other sides than the game (docs/porting-followup.md, "Sides of the blocks"). `Dome` only has them elsewhere below its uppermost ring, which is one body without seams and so has to be flat inside. Whoever makes one of them the same takes it out here. No other one may come in without a reason there.
 const COARSE: &[&str] = &[
     "Concave",
-    "Cone",
-    "Cylinder",
     "Dome",
     "Hemisphere",
-    "NarrowCapsule",
     "Pipe180",
     "Pipe90",
     "QuarterHemisphere",
     "RampConcave",
     "RampConvex",
-    "Sphere",
     "StairsConvex",
     "StairsSpiral",
     "Torus",

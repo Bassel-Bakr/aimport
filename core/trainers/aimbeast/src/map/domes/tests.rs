@@ -118,7 +118,8 @@ fn invisible_domes_stay() {
     assert_eq!((new, domes), (map, Domes::default()));
 }
 
-/// The plates of a dome are as high as the dome everywhere. Inside, the top of the dome is flat and that of its plates is not.
+/// The plates of a dome are nearly as high as the dome everywhere. Inside, the top of the dome is flat and that of its plates is not. Outside, the plates of a
+/// flat dome lie aslant in its wall, so their ends stick out by up to 4.4% of its height. With 6 rings of 16 plates, that was 4.2%.
 #[test]
 fn plates_follow_the_dome() {
     for (radius, height) in [(500.0, 500.0), (1000.0, 250.0)] {
@@ -151,7 +152,7 @@ fn plates_follow_the_dome() {
             }
             let [inside, outside] = worst.map(|step| step / height);
             assert!(
-                inside < 0.07 && outside < 0.03,
+                inside < 0.07 && outside < 0.045,
                 "{radius} {height} {inside} {outside}"
             );
         }

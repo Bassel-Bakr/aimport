@@ -23,6 +23,13 @@ pub enum Form {
     Ball(Ends),
     /// A pillar that stands upright.
     Cylinder(Ends),
+    /// A pillar with a number of flat sides of its own.
+    Pillar {
+        /// How many it has.
+        sides: usize,
+        /// Its corners.
+        ends: Ends,
+    },
     /// A cone that stands on its base.
     Cone(Ends),
     /// A pillar whose upper side slopes down to its middle.
@@ -81,6 +88,7 @@ impl Form {
             Self::Box(ends) => filled(Shape::Box, *ends),
             Self::Ball(ends) => filled(Shape::Ball, *ends),
             Self::Cylinder(ends) => filled(Shape::Cylinder, *ends),
+            Self::Pillar { sides, ends } => filled(Shape::Pillar(*sides), *ends),
             Self::Cone(ends) => filled(Shape::Cone, *ends),
             Self::Bowl { left, ends } => filled(Shape::Bowl(*left), *ends),
             Self::Tube { hole, ends } => filled(Shape::Tube(*hole), *ends),

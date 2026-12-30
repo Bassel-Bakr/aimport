@@ -149,22 +149,6 @@ impl Side {
     }
 }
 
-/// Returns a side with some corners, if it has any. Seen from outside, they turn to the left on paper, where x leads to the right and y up. One
-/// without an area has no direction. The library keeps those of a mesh that a map brings along, and only notices them where something begins a way at
-/// one (0x18015ac80, 0x180156000).
-fn face(corners: Vec<Point>) -> Option<Face> {
-    let first = *corners.first()?;
-    let pairs = corners
-        .windows(2)
-        .map(|pair| (pair[0] - first).cross(pair[1] - first));
-    let normal = pairs.fold(Point::default(), |sum, area| sum + area).unit();
-    Some(Face {
-        normal,
-        distance: normal.dot(first),
-        corners,
-    })
-}
-
 /// Returns a side as it is in its mesh, before something stretches, turns and moves that. If it is mirrored, its direction still leads out of it.
 pub(super) fn back(own: &Face, at: &Placement) -> Face {
     let (turn, shares) = (
@@ -189,7 +173,7 @@ pub(super) fn back(own: &Face, at: &Placement) -> Face {
     } else {
         1.0
     };
-    let face = face(corners.collect()).unwrap_or_else(|| own.clone());
+    let face = Face::around(corners.collect()).unwrap_or_else(|| own.clone());
     Face {
         normal: face.normal * side,
         distance: face.distance * side,
@@ -261,9 +245,10 @@ fn is_ridge(face: &Face, other: &Face, edge: [usize; 2], names: &[usize]) -> boo
 
 impl Body {
     /// Builds something from flat sides with nothing behind them, unless there are none. Its mesh says which edges stick out and how much larger its
-    /// triangles are for a line, before anything stretches it.
+    /// triangles are for a line, before anything stretches it. The library keeps the sides without an area of a mesh that a map brings along, and only
+    /// notices them where something begins a way at one (0x18015ac80, 0x180156000).
     pub(super) fn shell(shell: Shell) -> Option<Self> {
-        let faces: Vec<Face> = shell.sides.into_iter().filter_map(face).collect();
+        let faces: Vec<Face> = shell.sides.into_iter().filter_map(Face::around).collect();
         let names = shell.names.unwrap_or_else(|| names(&faces));
         let at = shell
             .at

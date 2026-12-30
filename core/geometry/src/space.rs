@@ -3,6 +3,7 @@
 use crate::GEOMETRY;
 use crate::maths::Maths;
 use std::ops::{Add, Mul, Sub};
+use std::sync::Arc;
 
 /// A point, or a step from one to another.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -275,6 +276,45 @@ pub struct Face {
     /// Corners in their order, at least three. Seen along the normal, they turn
     /// from the axis forward to the one to the right.
     pub corners: Vec<Point>,
+}
+
+impl Face {
+    /// Builds a side from its corners in their order, if it has any. One without an area has no direction.
+    pub fn around(corners: Vec<Point>) -> Option<Self> {
+        let first = *corners.first()?;
+        let pairs = corners
+            .windows(2)
+            .map(|pair| (pair[0] - first).cross(pair[1] - first));
+        let normal = pairs.fold(Point::default(), |sum, area| sum + area).unit();
+        Some(Self {
+            normal,
+            distance: normal.dot(first),
+            corners,
+        })
+    }
+}
+
+/// Which corners each side of a convex body has, in the order of [`Face::corners`], as far as its shape tells that.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Rims(Option<Arc<[Vec<usize>]>>);
+
+impl Rims {
+    /// Builds those of a body from the numbers of the corners of all its sides.
+    pub fn new(sides: impl Iterator<Item = Vec<usize>>) -> Self {
+        Self(Some(sides.collect()))
+    }
+
+    /// Returns the sides of the body with these corners. [`hull`] looks for those that no shape tells.
+    pub fn faces(&self, corners: &[Point]) -> Vec<Face> {
+        let Some(sides) = &self.0 else {
+            return hull(corners);
+        };
+        let sides = sides.iter().map(|side| {
+            let own = side.iter().map(|corner| corners[*corner]);
+            own.collect()
+        });
+        sides.filter_map(Face::around).collect()
+    }
 }
 
 /// Finds the sides of the smallest convex body around some points. A flat body

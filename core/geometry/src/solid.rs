@@ -4,7 +4,7 @@ use crate::GEOMETRY;
 use crate::maths::Maths;
 use std::f64::consts::{FRAC_PI_2, TAU};
 
-use super::space::{Point, Rotation};
+use super::space::{Face, Point, Rims, Rotation};
 
 /// A solid shape. Each [`Shape`] fills a box around the origin that is 1 long
 /// in every direction, which is stretched to the size and then turned.
@@ -31,6 +31,8 @@ pub enum Shape {
     Convex(Vec<Point>),
     /// A round pillar that stands upright.
     Cylinder,
+    /// The same with this many flat sides, for a mesh that has not as many as others.
+    Pillar(usize),
     /// A round wall that stands upright, with the share of its width that is
     /// empty.
     Tube(f64),
@@ -48,6 +50,32 @@ pub enum Shape {
     /// What is left of the box without a quarter of a pillar. The axis of that
     /// one is at the highest distances forward and to the right.
     Cove,
+}
+
+/// A convex body that fills a part of a solid.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Piece {
+    /// Its corners.
+    pub corners: Vec<Point>,
+    /// Which of them each of its sides has, as far as its shape tells that.
+    pub rims: Rims,
+}
+
+impl From<Vec<Point>> for Piece {
+    /// Takes the corners of a body whose sides nobody knows yet.
+    fn from(corners: Vec<Point>) -> Self {
+        Self {
+            corners,
+            rims: Rims::default(),
+        }
+    }
+}
+
+impl Piece {
+    /// Returns its flat sides.
+    pub fn faces(&self) -> Vec<Face> {
+        self.rims.faces(&self.corners)
+    }
 }
 
 /// What a solid stops.
@@ -71,69 +99,57 @@ impl Shape {
         self.stands()
             || matches!(
                 self,
-                Self::Box | Self::Cylinder | Self::Tube(_) | Self::Ball
+                Self::Box | Self::Cylinder | Self::Pillar(_) | Self::Tube(_) | Self::Ball
             )
     }
 
     /// Tells whether it is another one if something mirrors it in its height, but the same one along both other directions.
     pub(crate) fn stands(&self) -> bool {
-        matches!(self, Self::Bowl(_))
+        matches!(self, Self::Bowl(_) | Self::Cone | Self::Dome(_))
     }
 
-    /// Returns the corners of convex bodies that fill the shape together. Round
-    /// sides are flat between points on the circle.
-    fn bodies(&self) -> Vec<Vec<Point>> {
-        let circle = |radius: f64, side: usize| {
-            let (sin, cos) = (TAU * side as f64 / GEOMETRY.solid.circle_sides as f64).sine_cosine();
-            (radius * cos, radius * sin)
-        };
+    /// Returns convex bodies that fill the shape together. Round sides are flat between points on the circle.
+    fn pieces(&self) -> Vec<Piece> {
+        let sides = GEOMETRY.solid.circle_sides;
+        let circle = |radius, side| on_circle(radius, side, sides);
         match self {
             Self::Box => vec![prism(&[(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)])],
-            Self::Convex(corners) => vec![corners.clone()],
-            Self::Cylinder => {
-                let outline: Vec<_> = (0..GEOMETRY.solid.circle_sides)
-                    .map(|side| circle(0.5, side))
-                    .collect();
-                vec![prism(&outline)]
-            }
-            Self::Tube(inner) => (0..GEOMETRY.solid.tube_sides)
+            Self::Convex(corners) => vec![corners.clone().into()],
+            Self::Cylinder => Self::Pillar(sides).pieces(),
+            Self::Pillar(sides) => vec![turned(&[[0.5, -0.5], [0.5, 0.5]], *sides)],
+            Self::Tube(inner) => (0..sides)
                 .map(|side| {
-                    let turn = |side: usize| TAU * side as f64 / GEOMETRY.solid.tube_sides as f64;
-                    let edge = |radius: f64, side: usize| {
-                        let (sin, cos) = turn(side).sine_cosine();
-                        (radius * cos, radius * sin)
-                    };
                     let inner = inner / 2.0;
                     prism(&[
-                        edge(inner, side),
-                        edge(0.5, side),
-                        edge(0.5, side + 1),
-                        edge(inner, side + 1),
+                        circle(inner, side),
+                        circle(0.5, side),
+                        circle(0.5, side + 1),
+                        circle(inner, side + 1),
                     ])
                 })
                 .collect(),
             Self::Dome(inner) => {
-                let mut pieces = dome(*inner);
-                pieces.truncate(pieces.len() - GEOMETRY.solid.circle_sides);
-                pieces.push(lid(*inner));
-                pieces
+                let mut plates = dome(*inner);
+                plates.truncate(plates.len() - sides);
+                let plates = plates.into_iter().map(Piece::from);
+                plates.chain([turned(&lid(*inner), sides)]).collect()
             }
             Self::Cone => {
-                let base = (0..GEOMETRY.solid.circle_sides).map(|side| circle(0.5, side));
-                let base = base.map(|(x, y)| Point::new(x, y, -0.5));
-                vec![base.chain([Point::new(0.0, 0.0, 0.5)]).collect()]
+                let rings = [[0.5, -0.5], [0.0, 0.5]];
+                vec![turned(&rings, GEOMETRY.solid.cone_sides)]
             }
-            Self::Bowl(left) => (0..GEOMETRY.solid.circle_sides)
+            Self::Bowl(left) => (0..sides)
                 .map(|side| {
                     let [one, other] = [side, side + 1].map(|side| circle(0.5, side));
                     let edge = [one, other]
                         .into_iter()
                         .flat_map(|(x, y)| [-0.5, 0.5].map(|z| Point::new(x, y, z)));
                     edge.chain([-0.5, left - 0.5].map(|z| Point::new(0.0, 0.0, z)))
-                        .collect()
+                        .collect::<Vec<_>>()
+                        .into()
                 })
                 .collect(),
-            Self::Ball => ball(),
+            Self::Ball => vec![turned(&ball(), sides)],
             Self::Quarter => {
                 let arc = quarter(GEOMETRY.solid.quarter_sides).map(|(x, y)| (x - 0.5, y - 0.5));
                 vec![prism(&arc.chain([(-0.5, -0.5)]).collect::<Vec<_>>())]
@@ -158,13 +174,55 @@ pub(crate) fn quarter(sides: usize) -> impl DoubleEndedIterator<Item = (f64, f64
     })
 }
 
+/// Returns the corner at a side of a circle around the origin that has so many sides.
+fn on_circle(radius: f64, side: usize, sides: usize) -> (f64, f64) {
+    let (sin, cos) = (TAU * side as f64 / sides as f64).sine_cosine();
+    (radius * cos, radius * sin)
+}
+
+/// Returns the convex body between some level rings around the axis up, from the lowest to the uppermost. Each has the same number of corners, a
+/// radius and a height, and one without a radius is a single corner. All sides between two rings and at both ends are known by that. Nobody could
+/// find those at the top of a flat dome by their corners, because these miss the side beside them by less than rounding may.
+fn turned(rings: &[[f64; 2]], sides: usize) -> Piece {
+    let count = |radius: f64| if radius > 0.0 { sides } else { 1 };
+    let corners = rings.iter().flat_map(|&[radius, height]| {
+        (0..count(radius)).map(move |side| {
+            let (x, y) = on_circle(radius, side, sides);
+            Point::new(x, y, height)
+        })
+    });
+    let levels = rings.iter().scan(0, |next, [radius, _]| {
+        let first = *next;
+        *next += count(*radius);
+        Some(first..*next)
+    });
+    let levels: Vec<_> = levels.collect();
+    let around = levels.windows(2).flat_map(|pair| {
+        let number = |level: usize, side: usize| pair[level].start + side % pair[level].len();
+        (0..sides).map(move |side| {
+            let [low, high] = [0, 1].map(|level| [side, side + 1].map(|side| number(level, side)));
+            let mut own = vec![low[0], low[1], high[1], high[0]];
+            own.dedup();
+            own
+        })
+    });
+    let bottom = levels.first().cloned().unwrap_or_default().rev().collect();
+    let top = levels.last().cloned().unwrap_or_default().collect();
+    let ends = [bottom, top]
+        .into_iter()
+        .filter(|own: &Vec<usize>| own.len() > 1);
+    Piece {
+        rims: Rims::new(around.chain(ends)),
+        corners: corners.collect(),
+    }
+}
+
 /// Returns a corner of a hollow half ball with a radius from 0 to 1. The rings are counted from the flat side to the top.
 fn on_dome(radius: f64, ring: usize, side: usize) -> Point {
     let [rings, sides] = [GEOMETRY.solid.dome_rings, GEOMETRY.solid.circle_sides];
     let (up, out) = (FRAC_PI_2 * ring as f64 / rings as f64).sine_cosine();
-    let (sin, cos) = (TAU * side as f64 / sides as f64).sine_cosine();
-    let out = radius * out / 2.0;
-    Point::new(out * cos, out * sin, radius * up - 0.5)
+    let (x, y) = on_circle(radius * out / 2.0, side, sides);
+    Point::new(x, y, radius * up - 0.5)
 }
 
 /// Returns the corners of the pieces of a hollow half ball, ring by ring. Each is flat outside and inside. Those of the uppermost
@@ -184,46 +242,35 @@ fn dome(inner: f64) -> Vec<Vec<Point>> {
     all.map(|(ring, side)| piece(ring, side)).collect()
 }
 
-/// Returns the corners of the uppermost ring of a hollow half ball as a single body, which is flat inside, so that it has no
+/// Returns the rings of the uppermost part of a hollow half ball as a single body, which is flat inside, so that it has no
 /// seam in its middle.
-fn lid(inner: f64) -> Vec<Point> {
-    let ring = GEOMETRY.solid.dome_rings - 1;
-    let sides = 0..GEOMETRY.solid.circle_sides;
-    let corners = sides.flat_map(|side| {
-        let below = Point {
-            z: inner - 0.5,
-            ..on_dome(inner, ring, side)
-        };
-        [below, on_dome(1.0, ring, side)]
-    });
-    corners.chain([Point::new(0.0, 0.0, 0.5)]).collect()
+fn lid(inner: f64) -> [[f64; 2]; 3] {
+    let rings = GEOMETRY.solid.dome_rings;
+    let (up, out) = (FRAC_PI_2 * (rings - 1) as f64 / rings as f64).sine_cosine();
+    [
+        [inner * out / 2.0, inner - 0.5],
+        [out / 2.0, up - 0.5],
+        [0.0, 0.5],
+    ]
 }
 
-/// Returns the corners of an upright body with the same outline everywhere.
-fn prism(outline: &[(f64, f64)]) -> Vec<Point> {
+/// Returns an upright body with the same outline everywhere.
+fn prism(outline: &[(f64, f64)]) -> Piece {
     let ends = [-0.5, 0.5].into_iter();
     ends.flat_map(|z| outline.iter().map(move |(x, y)| Point::new(*x, *y, z)))
-        .collect()
+        .collect::<Vec<_>>()
+        .into()
 }
 
-/// Returns the corners of the slices of a ball from the lowest to the uppermost. Their sides outside are those of two domes.
-fn ball() -> Vec<Vec<Point>> {
-    let [rings, sides] = [GEOMETRY.solid.dome_rings, GEOMETRY.solid.circle_sides];
-    let level = |ring: usize| {
+/// Returns the rings of a ball. Its sides are those of two domes. As it is a single body, there is no seam on which somebody could get stuck.
+fn ball() -> Vec<[f64; 2]> {
+    let rings = GEOMETRY.solid.dome_rings;
+    let ring = |ring: usize| {
         let (up, out) = (FRAC_PI_2 * (ring as f64 / rings as f64 - 1.0)).sine_cosine();
         let is_pole = ring.is_multiple_of(2 * rings);
-        let (count, out) = if is_pole {
-            (1, 0.0)
-        } else {
-            (sides, out / 2.0)
-        };
-        (0..count).map(move |side| {
-            let (sin, cos) = (TAU * side as f64 / sides as f64).sine_cosine();
-            Point::new(out * cos, out * sin, up / 2.0)
-        })
+        [if is_pole { 0.0 } else { out / 2.0 }, up / 2.0]
     };
-    let slices = (0..2 * rings).map(|ring| level(ring).chain(level(ring + 1)).collect());
-    slices.collect()
+    (0..=2 * rings).map(ring).collect()
 }
 
 impl Solid {
@@ -232,13 +279,19 @@ impl Solid {
         self.position + self.rotation.apply(point.scaled(self.size))
     }
 
-    /// Returns the corners in the map of convex bodies that fill the solid
-    /// together.
+    /// Returns convex bodies in the map that fill the solid together.
+    pub fn pieces(&self) -> Vec<Piece> {
+        let mut pieces = self.shape.pieces();
+        for corner in pieces.iter_mut().flat_map(|piece| &mut piece.corners) {
+            *corner = self.place(*corner);
+        }
+        pieces
+    }
+
+    /// Returns only the corners of these.
     pub fn bodies(&self) -> Vec<Vec<Point>> {
-        let bodies = self.shape.bodies().into_iter();
-        bodies
-            .map(|corners| corners.into_iter().map(|c| self.place(c)).collect())
-            .collect()
+        let pieces = self.pieces().into_iter();
+        pieces.map(|piece| piece.corners).collect()
     }
 
     /// Returns the same for a round wall or a dome, but only with bodies that have four corners or less on each side.
@@ -269,3 +322,6 @@ impl Surface {
         !matches!(self, Self::CharacterClip | Self::Scenery)
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -7,7 +7,7 @@ use contracts::scenario::map::{Map, Spawn};
 use contracts::scenario::profiles::{Bot, Character, Shape};
 use geometry::maths::Maths;
 use geometry::solid::{Solid, Surface};
-use geometry::space::{Face, Point, hull};
+use geometry::space::{Face, Point};
 use physics::obstacles::Obstacles;
 
 /// Most places of a bot that are looked at, because it can have thousands.
@@ -138,7 +138,7 @@ impl<'a> Scene<'a> {
         let eyes = self.spawn.position + Point::new(0.0, 0.0, self.player.eye_height);
         let walls = self.map.solids.iter();
         let walls = walls.filter(|solid| solid.surface == Surface::Wall);
-        let walls: Vec<_> = walls.flat_map(Solid::bodies).map(|it| hull(&it)).collect();
+        let walls: Vec<_> = walls.flat_map(Solid::pieces).map(|it| it.faces()).collect();
         let targets = self.bots.iter().filter(|(bot, _)| !bot.is_helper);
         let places: Vec<_> = targets.flat_map(|(_, places)| places).collect();
         let mut seen = places.iter().filter(|place| {

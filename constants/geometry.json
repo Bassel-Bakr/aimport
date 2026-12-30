@@ -12,10 +12,10 @@
     "same": 1e-9
   },
   "solid": {
-    "circle_sides": 16,
-    "tube_sides": 32,
+    "circle_sides": 32,
+    "cone_sides": 24,
     "quarter_sides": 8,
-    "dome_rings": 6
+    "dome_rings": 8
   },
   "space": {
     "flatness": 0.001,

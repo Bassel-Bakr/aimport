@@ -64,8 +64,30 @@ fn even_parts_can_be_mirrored() {
         let expected = Point::new(-10.0, 10.0, 60.0);
         assert!((solid.position - expected).length() < 1e-9, "{solid:?}");
     }
-    for shape in [Shape::Cone, Shape::Dome(0.9), Shape::Quarter, Shape::Cove] {
+    for shape in [Shape::Quarter, Shape::Cove] {
         assert!(!Part::new(shape, [0.0; 3], [1.0; 3]).is_even());
+    }
+}
+
+/// A cone or a dome of a block that is mirrored in its height stands on its head, and has its corners where the mirror has them.
+#[test]
+fn round_parts_can_stand_on_their_head() {
+    for shape in [Shape::Cone, Shape::Dome(0.9), Shape::Bowl(0.5)] {
+        let part = Part::round(shape, 1.0, 0.0, 1.0);
+        assert!(part.is_even());
+        let [upright, mirrored] = [1.0, -1.0].map(|height| {
+            let place = Placement {
+                position: Point::default(),
+                rotation: Rotation::default(),
+                scale: Point::new(-20.0, 30.0, 40.0 * height),
+            };
+            part.place(&place, Surface::Wall).bodies().concat()
+        });
+        for corner in upright {
+            let wanted = corner.scaled(Point::new(1.0, 1.0, -1.0));
+            let mut corners = mirrored.iter();
+            assert!(corners.any(|other| (*other - wanted).length() < 1e-9));
+        }
     }
 }
 
