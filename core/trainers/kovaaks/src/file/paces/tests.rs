@@ -36,6 +36,8 @@ fn bots_get_the_factors() {
             "MainBBRadius=10.0\r\nMainBBHeight=30.0",
             "MainBBRadius=20.000000000\r\nMainBBHeight=60.000000000",
         )
+        .replace("Z=5.000", "Z=-25")
+        .replace("Z=-30.000", "Z=-60")
         .replace(
             "Name=Own\r\nTimeBetweenShots=0.1",
             "Name=Own\r\nTimeBetweenShots=0.200000000",

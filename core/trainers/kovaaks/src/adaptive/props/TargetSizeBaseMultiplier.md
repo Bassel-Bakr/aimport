@@ -2,7 +2,7 @@
 label: –
 scenario: none
 unit: –
-depends on: –
+depends on:
 status: read
 rules: C-124
 section: Adaptive difficulty
