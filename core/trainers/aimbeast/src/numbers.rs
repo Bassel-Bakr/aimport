@@ -1338,13 +1338,9 @@ pub struct WallSearch {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WallSlopes {
-    /// Smallest part of a direction in another one that is the same.
-    pub same: f64,
     /// The first version of the game whose bots look as far for walls as their ranges say. Older ones have a
     /// fixed end of their look.
     pub exact_looks: f64,
-    /// Longest way in centimetres that a bot gets to slow down before a wall.
-    pub longest_stop: f64,
 }
 
 /// The numbers of `wall::turns`.

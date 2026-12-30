@@ -477,9 +477,7 @@
     "clearly": 0.02
   },
   "wall_slopes": {
-    "same": 0.9999,
-    "exact_looks": 1.9,
-    "longest_stop": 600.0
+    "exact_looks": 1.9
   },
   "wall_turns": {
     "range": 0.5,
