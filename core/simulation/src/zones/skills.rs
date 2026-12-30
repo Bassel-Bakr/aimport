@@ -541,7 +541,7 @@ impl Skills {
         self.all[index - self.gone].memory.get(self.using.is_on) != 0.0
     }
 
-    /// Returns which part of the time of one of its abilities is over.
+    /// Returns how far one of its abilities is on its time line, which goes from 0 to 1, or from 1 to 0 on a way back.
     pub fn part(&self, index: usize) -> f64 {
         self.all[index - self.gone].memory.get(self.using.part)
     }

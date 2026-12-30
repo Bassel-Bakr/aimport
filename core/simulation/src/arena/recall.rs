@@ -7,6 +7,7 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use super::Arena;
+use super::health::single;
 use crate::SIMULATION;
 use crate::zones::figure::Mind;
 use crate::zones::skills::{Deed, Recall, Skills};
@@ -253,7 +254,7 @@ impl Arena<'_> {
         let Some(trail) = trails.all.iter_mut().find(|trail| trail.skill == skill) else {
             return;
         };
-        let next = due + trail.recall.beat;
+        let next = due + single(trail.recall.beat);
         trail.remember(known);
         trails.dues[timer] = Some((skill, next));
         trails.ledger.again(timer, next);

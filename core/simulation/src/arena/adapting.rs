@@ -333,7 +333,7 @@ impl Arena<'_> {
     /// Lets the time of the run pass by a frame, and ends it as soon as nothing is left of that (0x1411f6ba0).
     pub(super) fn run_out(&mut self) {
         self.left -= self.stage.beat / self.speed();
-        if self.left + SIMULATION.arena.early <= 0.0 {
+        if self.left <= 0.0 {
             self.end_run();
         }
     }

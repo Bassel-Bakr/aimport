@@ -1,5 +1,6 @@
 {
-  "early": -1e-6,
+  "is_late": true,
+  "is_single": true,
   "inputs": [
     "still", "no_dodging", "no_aiming", "renews", "bot.time.min", "bot.time.max",
     "is_alive", "stands", "speed.square", "own_speed", "width", "jets", "climbs_by_key", "cannot_turn",

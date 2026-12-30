@@ -259,3 +259,39 @@ fn steps_below_zero_lead_away() {
     assert_eq!(moved([1.0, 10.0, -3.0]), -2.0);
     assert_eq!(moved([1.0, 2.0, -3.0]), 4.0);
 }
+
+/// Rules that are late only run once their time has passed, and those with numbers of 32 bits round each result on the way.
+#[test]
+fn rules_can_count_like_a_game() {
+    let read = |is_late: bool, is_single: bool| {
+        let script = json!({
+            "is_late": is_late,
+            "is_single": is_single,
+            "inputs": ["step"],
+            "values": { "tenth": 0.1 },
+            "state": { "sum": 0.0 },
+            "tells": [],
+            "rules": {
+                "start": [{ "wait": "tenth", "then": "add" }],
+                "add": ["sum = sum + step + tenth * 3"],
+            },
+        });
+        from_value::<Program>(script).expect("it is right")
+    };
+    for (is_late, is_single, expected) in [
+        (false, false, 0.1 + 0.1 * 3.0),
+        (true, true, f64::from(0.1_f32 + 0.1_f32 * 3.0)),
+    ] {
+        let program = read(is_late, is_single);
+        let mut memory = program.memory();
+        memory.set(program.place("step").expect("it is there"), 0.1);
+        run(&program, "start", &mut memory, 0.0, &mut Vec::new());
+        let end = memory.next();
+        assert_eq!(end, f64::from(0.1_f32));
+        let wakes = |memory: &mut Memory, now| program.wake_first(memory, now, &mut || 0.0);
+        assert_eq!(wakes(&mut memory, end), !is_late);
+        assert_eq!(wakes(&mut memory, end.next_up()), is_late);
+        let sum = memory.get(program.place("sum").expect("it is there"));
+        assert_eq!(sum, expected);
+    }
+}

@@ -358,7 +358,7 @@ impl Figure<'_> {
                     self.begin_recall(index, recall);
                 }
                 if told.moves {
-                    let left = 1.0 - self.skills.part(index);
+                    let left = self.skills.part(index);
                     self.skills.order([Order::Back(index, left)]);
                 }
                 if told.ends {
@@ -430,6 +430,14 @@ impl Figure<'_> {
     /// Tells whether an ability takes it back, so that nothing hurts it (0x14106fa10).
     pub fn is_recalled(&self) -> bool {
         self.spell.is_recalled
+    }
+
+    /// Lets a player neither rise nor fall while an ability takes him back. His key for flying up works in each frame, also if nobody holds it, but only while nothing can
+    /// touch him (0x141137f80).
+    pub fn hover(&mut self) {
+        if self.is_recalled() && matches!(self.mind, super::Mind::Player(_)) {
+            self.run.climb.speed = 0.0;
+        }
     }
 
     /// Tells whether nobody can see or touch it.

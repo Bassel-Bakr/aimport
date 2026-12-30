@@ -7,7 +7,6 @@
 
 use super::Arena;
 use super::being::Being;
-use crate::SIMULATION;
 use logic::{Entry, When};
 
 /// The number of a clock, and that of its timer.
@@ -35,7 +34,7 @@ pub struct Timers {
     holes: Vec<usize>,
     /// Whether the timers have run in this frame.
     has_run: bool,
-    /// The time until which they have run.
+    /// What their clock shows: the end of the frame in which they run or have run.
     time: f64,
     /// The one that runs now, as long as nobody stops it or sets it anew.
     running: Option<Name>,
@@ -57,6 +56,17 @@ impl Timers {
             When::Again(_) => {}
             When::Passed(part) => self.pass(name, [part, name[1]]),
         }
+    }
+
+    /// Returns what somebody has done with a timer of KovaaKs, which keeps with 32 bits how long it takes from the end of the frame on (0x1430496d0).
+    fn rounded(&self, Entry { name, when }: Entry) -> Entry {
+        let when = match when {
+            When::At(due) if due < f64::INFINITY => {
+                When::At(self.time + f64::from((due - self.time) as f32))
+            }
+            other => other,
+        };
+        Entry { name, when }
     }
 
     /// Gives a timer another name. It stays where it is.
@@ -126,11 +136,11 @@ impl Timers {
         due <= latest
     }
 
-    /// Takes the first timer out of the heap whose time is not later than another one, and returns its name.
-    pub(crate) fn next(&mut self, latest: f64) -> Option<Name> {
+    /// Takes the first timer out of the heap whose time is over at a moment, and returns its name. One whose time ends at that moment has to wait (0x143051140).
+    pub(crate) fn next(&mut self, now: f64) -> Option<Name> {
         loop {
             let first = *self.heap.first()?;
-            if !first.is_off && first.due > latest {
+            if !first.is_off && first.due >= now {
                 return None;
             }
             self.pop();
@@ -210,7 +220,7 @@ impl Arena<'_> {
             }
             None => (&mut self.timers, &self.ledger),
         };
-        ledger.take(|entry| timers.note(entry));
+        ledger.take(|entry| timers.note(timers.rounded(entry)));
     }
 
     /// Notices that a frame begins, in which no timers have run yet.
@@ -224,12 +234,11 @@ impl Arena<'_> {
     /// Runs the timers of a character whose time is over, or those that all share (0x143051140). One that runs again and again catches up at once.
     pub(super) fn run_timers(&mut self, owner: Option<usize>) {
         let time = owner.map_or(self.time, |index| self.time_of(index));
-        let [latest, latest_again] = [time + SIMULATION.arena.early, time - SIMULATION.arena.early];
-        self.take_notes(owner);
         self.heap(owner).time = time;
-        while let Some(name) = self.heap(owner).next(latest) {
+        self.take_notes(owner);
+        while let Some(name) = self.heap(owner).next(time) {
             self.run_timer(owner, name);
-            while self.heap(owner).repeats(latest_again) {
+            while self.heap(owner).repeats(time) {
                 self.run_timer(owner, name);
             }
         }

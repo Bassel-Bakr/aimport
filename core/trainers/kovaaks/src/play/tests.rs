@@ -5,6 +5,7 @@
 //! his abilities, the sky, what holds his weapons, his controller, his weapon and his abilities. Each bot takes 17: its controller with two parts, its body
 //! with six, its weapon, what holds that, its abilities, and what holds these. The controllers of the bots of free play have the places 9, 26, 43 and so on.
 
+mod beats;
 mod clicks;
 
 use super::*;

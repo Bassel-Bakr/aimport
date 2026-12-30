@@ -3,6 +3,7 @@
 use crate::beats::{Clock, Delay};
 use crate::expression::Expression;
 use crate::ledger::Ledger;
+use crate::maths::single;
 use crate::script::{Script, find};
 use serde::Deserialize;
 #[cfg(feature = "compiled-rules")]
@@ -15,6 +16,10 @@ use std::ops::Range;
 pub struct Program {
     /// How many seconds before its time a rule may run.
     pub(crate) early: f64,
+    /// Whether it only runs once its time has passed.
+    pub(crate) is_late: bool,
+    /// Whether it works everything out with numbers of 32 bits.
+    pub(crate) is_single: bool,
     /// The names of all places in the memory.
     pub(crate) places: Vec<String>,
     /// The names of the rules.
@@ -93,6 +98,8 @@ pub struct Memory {
     pub(crate) told: u64,
     /// Where the numbers with names are, which nothing changes.
     pub(crate) values: Range<usize>,
+    /// Whether everything in it but the time has 32 bits.
+    pub(crate) is_single: bool,
     /// Where it writes down which of its rules begin or stop to wait.
     pub(crate) ledger: Ledger,
 }
@@ -103,6 +110,8 @@ impl Program {
     pub(crate) fn mark(&self) -> u64 {
         let Self {
             early,
+            is_late,
+            is_single,
             places,
             names,
             tells,
@@ -111,10 +120,22 @@ impl Program {
             rules,
             compiled: _,
         } = self;
-        let all = (early, places, names, tells, start, values, rules);
+        let all = (
+            early, is_late, is_single, places, names, tells, start, values, rules,
+        );
         let mut hasher = DefaultHasher::new();
         format!("{all:?}").hash(&mut hasher);
         hasher.finish()
+    }
+
+    /// Returns until which time those rules run now that wait.
+    pub(crate) fn until(&self, now: f64) -> f64 {
+        let until = now + self.early;
+        if self.is_late {
+            until.next_down()
+        } else {
+            until
+        }
     }
 
     /// Returns where something with a name is in a memory.
@@ -145,6 +166,7 @@ impl Program {
             running: None,
             told: 0,
             values: self.values.clone(),
+            is_single: self.is_single,
             ledger: Ledger::default(),
         }
     }
@@ -197,7 +219,7 @@ impl Memory {
     /// Changes what is at a place. Numbers with names never change, because compiled rules do not read them here.
     pub fn set(&mut self, place: usize, value: f64) {
         assert!(!self.values.contains(&place), "nothing sets a value");
-        self.places[place] = value;
+        self.places[place] = if self.is_single { single(value) } else { value };
     }
 
     /// Lets a time pass at once, so that every waiting rule runs that much sooner. What delays have left stays as it is, because only frames take something off that.
@@ -284,11 +306,11 @@ impl Memory {
         self.set_timer(rule, now, time, false);
     }
 
-    /// Lets a rule run after a time, and then after each such time again if it repeats.
+    /// Lets a rule run after a time, and then after each such time again if it repeats. Both games keep that time with 32 bits (0x1430496d0 in KovaaKs).
     fn set_timer(&mut self, rule: Rule, now: f64, time: f64, repeats: bool) {
-        let (begins, lasts) = self
-            .clock
-            .map_or((now, time), |clock| (clock.begins(now), clock.lasts(time)));
+        let (begins, lasts) = self.clock.map_or((now, f64::from(time as f32)), |clock| {
+            (clock.begins(now), clock.lasts(time))
+        });
         self.plan(rule, begins + lasts, if repeats { lasts } else { 0.0 });
         self.times[rule.0] = time;
     }

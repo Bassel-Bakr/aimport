@@ -1,5 +1,6 @@
 {
-  "early": -1e-6,
+  "is_late": true,
+  "is_single": true,
   "inputs": [
     "frame", "world", "is_alive", "uses_weapons", "is_stunned", "is_blocked", "is_held", "is_player", "stands", "stoops", "speed", "speed.most", "has_flying",
     "sights.can", "sights.delay", "sights.pace", "sights.in", "sights.out", "sights.resets", "sights.is_barred", "sights.block_shots",
@@ -68,6 +69,8 @@
     "waits.whole": 0.0,
     "charges": 0.0,
     "since": 0.0,
+    "frame.before": 0.0,
+    "kick.frame": 0.0,
     "release.at": 0.0,
     "idle": 0.0,
     "charge": 0.0,
@@ -284,6 +287,7 @@
     "frame": [
       "go reload_on",
       { "if": "is_player", "then": ["go kick_on"] },
+      "frame.before = frame",
       { "if": "uses_weapons", "then": [
         { "if": "spread.counts", "then": ["go settle"] },
         { "if": "is_player", "then": ["go recoil_on", "go kick_back"] },
@@ -415,12 +419,14 @@
       { "if": "kick.index >= kick.count", "then": ["kick.index = min(kick.loop, kick.count - 1)"] },
       "kick.at = 0",
       "kick.runs = 1",
+      "kick.frame = frame",
       "go kick_step"
     ],
     "kick_on": [
+      "kick.frame = frame.before",
       { "if": "kick.runs", "then": [
-        "kick.at = kick.at + frame / kick.time",
-        { "if": "kick.at > kick.end", "then": ["kick.at = kick.end", "kick.runs = 0", "go kick_step", "go kick_end"], "else": [
+        "kick.at = 1 / kick.time * frame + kick.at",
+        { "if": "kick.at < 0 or kick.at > kick.end", "then": ["kick.at = clamp(kick.at, 0, kick.end)", "kick.runs = 0", "go kick_step", "go kick_end"], "else": [
           "go kick_step"
         ] }
       ] },
@@ -436,7 +442,7 @@
       { "if": "kick.right > kick.most.right", "then": ["kick.left.right = 0", "go kick_most"] },
       { "if": "-kick.right > kick.most.left", "then": ["kick.left.right = 0", "go kick_most"] },
       { "if": "kick.at < kick.curve.middle", "then": ["go kick_first"], "else": ["go kick_second"] },
-      "kick.force = kick.force * min(frame, kick.longest) / kick.time",
+      "kick.force = kick.force * min(kick.frame, kick.longest) / kick.time",
       "kick.step = kick.left.up * kick.force",
       "kick.left.up = kick.left.up - kick.step",
       "go kick_up",
@@ -571,7 +577,7 @@
     "reload_on": [
       { "if": "reload.runs", "then": [
         "reload.at = reload.at + reload.rate * frame",
-        { "if": "reload.at > reload.end", "then": [
+        { "if": "reload.at < 0 or reload.at > reload.end", "then": [
           "reload.runs = 0",
           "go fill",
           { "timer": "reload.rest", "then": "rested" }

@@ -219,6 +219,10 @@ pub struct Arena<'a> {
 impl<'a> Arena<'a> {
     /// Begins a run, in which all chance comes from a seed.
     pub fn new(stage: Stage<'a>, seed: u64) -> Self {
+        let stage = Stage {
+            beat: f64::from(stage.beat as f32),
+            ..stage
+        };
         let mut dice = Dice(seed);
         let ledger = Ledger::new();
         let mut all = Vec::new();
@@ -320,9 +324,10 @@ impl<'a> Arena<'a> {
     }
 
     /// Returns when this frame ends, and gives it that length for everything in it. An uneven one ends anywhere nearer to its own even end than to those of its neighbours.
+    /// The game keeps the length of a frame with 32 bits, and its clock adds them up with 64 (0x143051140, +0x140).
     fn end_of_frame(&mut self) -> f64 {
         let Some(clock) = &mut self.clock else {
-            return self.frames as f64 * self.stage.beat;
+            return self.time + f64::from(self.stage.beat as f32);
         };
         let aside = if (self.frames as usize).is_multiple_of(clock.apart) {
             0.0
@@ -330,12 +335,12 @@ impl<'a> Arena<'a> {
             clock.dice.fine() - 0.5
         };
         let end = (self.frames as f64 + aside) * clock.beat;
-        let beat = end - self.time;
+        let beat = f64::from((end - self.time) as f32);
         self.stage.beat = beat;
         for being in &mut self.all {
             being.keep_time(beat);
         }
-        end
+        self.time + beat
     }
 
     /// Plays a frame of the game, in which the player wants to do something. Projectiles that a timer shoots come last, when the time may have run
@@ -552,6 +557,7 @@ impl<'a> Arena<'a> {
             self.return_by_hand(index);
         }
         let being = &mut self.all[index];
+        being.figure.hover();
         let (bonds, is_away, is_hidden) = (
             being.figure.bonds(),
             being.figure.is_away(),

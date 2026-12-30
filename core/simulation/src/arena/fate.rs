@@ -7,7 +7,7 @@ use super::Arena;
 use super::aim::Trigger;
 use super::being::{Being, Wits};
 use super::cells::{Ball, Watch};
-use super::health::By;
+use super::health::{By, single};
 use super::lives::Terms;
 use super::objects::Deed;
 use super::places::Guest;
@@ -132,7 +132,7 @@ impl Arena<'_> {
             self.fall(index);
         }
         let most = self.stage.limits.damage;
-        if most > 0.0 && most < taken {
+        if most > 0.0 && single(most) < taken {
             self.end_run();
         }
     }
@@ -391,8 +391,7 @@ impl Arena<'_> {
     /// Lets the player come back before his time is over, because he has pressed the key for shooting or for jumping, if he may already
     /// (0x141139150 and 0x141137230). The timer for that ran out at the end of an earlier frame, as soon as its time was over (0x141065350).
     pub(super) fn return_by_hand(&mut self, index: usize) {
-        let latest = self.start + SIMULATION.arena.early;
-        if self.all[index].again.is_some_and(|time| latest >= time) {
+        if self.all[index].again.is_some_and(|time| self.start > time) {
             self.within(index, |arena| arena.respawn(index));
         }
     }

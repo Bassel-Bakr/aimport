@@ -1,5 +1,5 @@
 {
-  "early": -1e-6,
+  "is_late": true,
   "inputs": ["block.time", "try.time", "wish.chance", "wish.min", "wish.max", "is_blocked", "is_held"],
   "state": {
     "must_wait": 0.0,

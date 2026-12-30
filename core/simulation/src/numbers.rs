@@ -450,8 +450,6 @@ pub struct ZonesGlide {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Arena {
-    /// By how much a timer has to be passed to run, below 0 because its time alone is not enough (0x143051140 in KovaaKs).
-    pub early: f64,
     /// How many degrees a 16:9 screen shows from left to right while a player has told nothing else (`FOV` in
     /// `DefaultUserSettings.json` of KovaaKs).
     pub field: f64,

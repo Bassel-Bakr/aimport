@@ -1,5 +1,6 @@
 {
-  "early": -1e-6,
+  "is_late": true,
+  "is_single": true,
   "inputs": [
     "mode", "off.after", "back.after", "is_sticky", "trigger.on", "trigger.after", "trigger.fov", "ends.on.kill",
     "has_target", "kind", "is_passive", "rest", "is_pulled", "way", "off", "is_free", "meets"

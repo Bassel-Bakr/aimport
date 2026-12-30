@@ -1297,10 +1297,9 @@ impl<'a> Figure<'a> {
             climb.is_low = true;
             self.stand_up(now, lift, is_free);
         }
-        let early = SIMULATION.arena.early;
         let run = &mut self.run;
         run.climb
-            .jet(&self.movement, run.beat, [begin + early, now]);
+            .jet(&self.movement, run.beat, [begin.next_down(), now]);
         rein(&self.movement, &mut run.body, &mut run.climb, run.beat);
     }
 
@@ -1441,9 +1440,7 @@ impl<'a> Figure<'a> {
     /// just run, one of which lets its jump key count, so that this only does something in its next frame (0x141073910).
     pub fn bow(&mut self, times: [f64; 2]) {
         let [_, now] = times;
-        self.run
-            .climb
-            .count(&self.movement, now + SIMULATION.arena.early);
+        self.run.climb.count(&self.movement, now.next_down());
         let own = &self.kind.character().movement;
         let before = self.stance.lowered();
         for time in times {

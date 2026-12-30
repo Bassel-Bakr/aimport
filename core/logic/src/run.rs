@@ -27,7 +27,7 @@ impl Program {
     ) -> bool {
         let waits = memory.waits.iter().enumerate();
         let first = waits.min_by(|(_, one), (_, other)| one.total_cmp(other));
-        let Some((rule, _)) = first.filter(|(_, time)| now + self.early >= **time) else {
+        let Some((rule, _)) = first.filter(|(_, time)| self.until(now) >= **time) else {
             return false;
         };
         memory.wakes(Rule(rule));
@@ -106,7 +106,7 @@ impl Program {
     /// Runs those rules whose time has come, the one that has waited for the earliest moment first.
     fn wake(&self, rules: &[Rule], memory: &mut Memory, roll: &mut impl FnMut() -> f64) {
         for _ in rules {
-            let Some(rule) = memory.due(rules, memory.places[0] + self.early) else {
+            let Some(rule) = memory.due(rules, self.until(memory.places[0])) else {
                 return;
             };
             self.go(rule, memory, roll);

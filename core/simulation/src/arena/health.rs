@@ -74,7 +74,22 @@ pub struct Health {
     next: Option<Next>,
 }
 
+/// Returns the nearest number of 32 bits. The game keeps health and damage, and each result with them, as such numbers.
+pub(super) fn single(value: f64) -> f64 {
+    f64::from(value as f32)
+}
+
 impl Vigor {
+    /// Returns the same with numbers of 32 bits.
+    fn rounded(self) -> Self {
+        Self {
+            most: single(self.most),
+            gain: single(self.gain),
+            pause: single(self.pause),
+            ..self
+        }
+    }
+
     /// Tells whether it changes its health by itself.
     fn changes(&self) -> bool {
         self.gain.abs() > SIMULATION.arena_health.least
@@ -86,7 +101,7 @@ impl Health {
     /// It has none before it first appears (0x141072000).
     pub fn new(vigor: Vigor, now: f64, [ledger, shield]: [Ledger; 2]) -> Self {
         let mut health = Self {
-            vigor,
+            vigor: vigor.rounded(),
             left: 0.0,
             taken: 0.0,
             is_protected: false,
@@ -102,7 +117,7 @@ impl Health {
     /// timer that no hit stops, and until then, health goes on to come back as before (0x1410717e0). Without a pause, the first step comes at once.
     /// If the character has already come back by then and gets less by that, this returns the damage (0x141070d60).
     pub fn turn_into(&mut self, vigor: Vigor, now: f64) -> Option<f64> {
-        self.vigor = vigor;
+        self.vigor = vigor.rounded();
         if vigor.pause > 0.0 {
             self.ledger.add(When::At(now + vigor.pause));
             return None;
@@ -153,7 +168,7 @@ impl Health {
     /// Gets some health if the character lives.
     pub fn heal(&mut self, health: f64) {
         if self.is_alive() {
-            self.left = (self.left + health).clamp(0.0, self.vigor.most);
+            self.left = single(self.left + single(health)).clamp(0.0, self.vigor.most);
         }
     }
 
@@ -166,7 +181,8 @@ impl Health {
         if !self.is_alive() {
             return Hit::default();
         }
-        self.taken += damage;
+        let damage = single(damage);
+        self.taken = single(self.taken + damage);
         let is_spared = match by {
             By::Itself => self.vigor.spares_itself,
             By::Mate => self.vigor.spares_mates,
@@ -174,7 +190,7 @@ impl Health {
         };
         let counts = !(is_spared || self.vigor.is_safe || self.is_protected);
         if counts {
-            self.left = (self.left - damage).clamp(0.0, self.vigor.most);
+            self.left = single(self.left - damage).clamp(0.0, self.vigor.most);
             if self.vigor.pause > 0.0 {
                 self.plan(Some(Next::Rested(now + self.vigor.pause)));
             }
@@ -205,7 +221,7 @@ impl Health {
 
     /// Changes by itself as it was planned for a time. Returns the damage if it gets less.
     fn gain(&mut self, time: f64) -> Option<f64> {
-        let next = time + SIMULATION.arena_health.step;
+        let next = time + single(SIMULATION.arena_health.step);
         self.next = Some(Next::Gain(next));
         self.ledger.again(0, next);
         self.step()
@@ -213,7 +229,7 @@ impl Health {
 
     /// Changes by a step, if the character lives and its health changes at all. Returns the damage if it gets less (0x1410703a0).
     fn step(&mut self) -> Option<f64> {
-        let gain = self.vigor.gain * SIMULATION.arena_health.step;
+        let gain = single(self.vigor.gain * single(SIMULATION.arena_health.step));
         if gain > 0.0 && self.vigor.changes() {
             self.heal(gain);
             return None;
@@ -221,3 +237,6 @@ impl Health {
         (self.is_alive() && self.vigor.changes()).then_some(-gain)
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -12,5 +12,12 @@ constants/convert.json trips.look	0.1	kovaaks	0x14102f7a0 DAT_143baf330
 constants/geometry.json solid.circle_sides	32	kovaaks	brushes cylinder
 constants/geometry.json solid.cone_sides	24	kovaaks	brushes cone
 constants/geometry.json solid.dome_rings	8	kovaaks	brushes sphere
+constants/kovaaks/abilities.json rules.frame	1 1 0 1 0 1	kovaaks	0x1410402a0 DAT_143baf340
+constants/kovaaks/abilities.json rules.use	1 1 0 0	kovaaks	0x1410547d0 DAT_143baf340
+constants/kovaaks/abilities.json state.line	0.0	kovaaks	0x143051fe0
+constants/kovaaks/arms.json rules.kick_on	1 0 0 0 0	kovaaks	0x141084cc0 DAT_143baf340
+constants/kovaaks/arms.json rules.reload_on	0 0	kovaaks	0x143051fe0
+constants/kovaaks/arms.json state.frame.before	0.0	kovaaks	0x141097c80
+constants/kovaaks/arms.json state.kick.frame	0.0	kovaaks	0x141097c80
 constants/kovaaks/meshes.json *	313 numbers #1cc2efed032d8c25	kovaaks	brushes *
 constants/kovaaks/settings/scenario.json *	45 numbers #bb27398b6c2dc118	kovaaks	0x140d214d0 + 0x14115e710

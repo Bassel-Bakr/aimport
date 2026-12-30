@@ -876,12 +876,9 @@ constants/kovaaks.json write_plain.player	25.0 170.0
 constants/kovaaks.json write_plain.shots	10.0
 constants/kovaaks.json zone_write.same	0.01
 constants/kovaaks.json zone_write.weightless	0.001
-constants/kovaaks/abilities.json early	-1e-6
 constants/kovaaks/abilities.json rules.forget	0
-constants/kovaaks/abilities.json rules.frame	0 1 0 1
 constants/kovaaks/abilities.json rules.hit	0 0 0
 constants/kovaaks/abilities.json rules.try	0
-constants/kovaaks/abilities.json rules.use	1 1 0 0 0
 constants/kovaaks/abilities.json state.can_try	1.0
 constants/kovaaks/abilities.json state.charges	0.0
 constants/kovaaks/abilities.json state.fits	0.0
@@ -890,8 +887,6 @@ constants/kovaaks/abilities.json state.is_on	0.0
 constants/kovaaks/abilities.json state.is_ready	1.0
 constants/kovaaks/abilities.json state.pain	0.0
 constants/kovaaks/abilities.json state.part	0.0
-constants/kovaaks/abilities.json values.rounding	1e-6
-constants/kovaaks/aim.json early	-1e-6
 constants/kovaaks/aim.json rules.choose	0 1 1
 constants/kovaaks/aim.json rules.finish	1
 constants/kovaaks/aim.json rules.lift	0
@@ -931,7 +926,6 @@ constants/kovaaks/aim.json values.raise.least	0.05
 constants/kovaaks/aim.json values.raise.most	0.2
 constants/kovaaks/aim.json values.wave.least	0.9
 constants/kovaaks/aim.json values.wave.most	1.1
-constants/kovaaks/arms.json early	-1e-6
 constants/kovaaks/arms.json rules.ability	0 0
 constants/kovaaks/arms.json rules.ability_release	0
 constants/kovaaks/arms.json rules.aim	1
@@ -950,7 +944,6 @@ constants/kovaaks/arms.json rules.kick_down	0 0
 constants/kovaaks/arms.json rules.kick_end	0 0
 constants/kovaaks/arms.json rules.kick_first	1 1 1 3 3 1 1 3 3 1
 constants/kovaaks/arms.json rules.kick_most	0 1
-constants/kovaaks/arms.json rules.kick_on	0 0
 constants/kovaaks/arms.json rules.kick_second	1 1 1 3 3 1 1 3 1
 constants/kovaaks/arms.json rules.kick_step	0 0 0
 constants/kovaaks/arms.json rules.kill	0 0 0 0 0 0 0 1
@@ -975,7 +968,6 @@ constants/kovaaks/arms.json rules.recoil	0 0 1 0 1 1 0 0 1 0
 constants/kovaaks/arms.json rules.recoil_on	1 0 1 0 1 2
 constants/kovaaks/arms.json rules.release	0 1 1
 constants/kovaaks/arms.json rules.reload	1 0 1
-constants/kovaaks/arms.json rules.reload_on	0
 constants/kovaaks/arms.json rules.reload_whole	0 0 0 1 0 0 1 0 1
 constants/kovaaks/arms.json rules.renew	1 0 0 0 0
 constants/kovaaks/arms.json rules.rested	0
@@ -1107,11 +1099,9 @@ constants/kovaaks/arms.json values.reload.rest	0.01
 constants/kovaaks/arms.json values.run.part	0.95
 constants/kovaaks/arms.json values.sights.end	1.0
 constants/kovaaks/arms.json values.steer.idle	0.5
-constants/kovaaks/change.json early	-1e-6
 constants/kovaaks/change.json values.change.after	0.2
 constants/kovaaks/change.json values.first.after	0.1
 constants/kovaaks/dresses.json *	0.3921999931335449 0.5235999822616577
-constants/kovaaks/help.json early	-1e-6
 constants/kovaaks/help.json rules.begin	1 0
 constants/kovaaks/help.json rules.break_off	0 1
 constants/kovaaks/help.json rules.end	0
@@ -1134,7 +1124,6 @@ constants/kovaaks/help.json values.way.ray	0.0
 constants/kovaaks/lengths.json *	9
 constants/kovaaks/models.json *	270.0
 constants/kovaaks/objects.json *	19 numbers #6567655cb5ca7a61
-constants/kovaaks/pilot.json early	-1e-6
 constants/kovaaks/pilot.json rules.act	3
 constants/kovaaks/pilot.json rules.again	0 0 0 0 0 0 1 1
 constants/kovaaks/pilot.json rules.alternate	1 1
@@ -1248,7 +1237,6 @@ constants/kovaaks/settings/sprint.json *	25 numbers #2bea49620a8fbed4
 constants/kovaaks/settings/weapon.json *	169 numbers #f026f7dbd5968747
 constants/kovaaks/settings/weapon_ability.json *	1 1 1 0.5 1 0 100 0 100 0 2000 15 0 0 0 0 0.125 0.25 1 0 1
 constants/kovaaks/shells.json *	734 numbers #30c8c50916820e2f
-constants/kovaaks/targets.json early	-1e-6
 constants/kovaaks/targets.json rules.begin	0
 constants/kovaaks/targets.json rules.notice	0 1
 constants/kovaaks/targets.json values.reach	50000.0
@@ -1262,7 +1250,6 @@ constants/kovaaks/templates/character.json *	120 numbers #0ca2aa558c1bd73f
 constants/kovaaks/templates/dash.json *	29 numbers #7478e5bfe42f8946
 constants/kovaaks/templates/dodge.json *	49 numbers #9a113668fc804a81
 constants/kovaaks/templates/weapon.json *	169 numbers #68c75047a8cc6fac
-constants/kovaaks/wishes.json early	-1e-6
 constants/kovaaks/wishes.json rules.block	0
 constants/kovaaks/wishes.json rules.plan_try	0 1 1
 constants/kovaaks/wishes.json rules.wish	0
@@ -1438,7 +1425,6 @@ constants/scenario.json map.touch	0.1
 constants/scenario.json profiles.farthest	10000.0
 constants/scenario.json profiles.shortest_pattern	0.01
 constants/scenario.json score.click	0.5
-constants/simulation.json arena.early	-1e-6
 constants/simulation.json arena.field	103.0
 constants/simulation.json arena.rounds	102
 constants/simulation.json arena.wide	1.7777777777777777

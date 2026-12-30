@@ -163,6 +163,7 @@ fn settings(ability: &Settings, deed: Deed) -> Named {
             "ends_by_frames",
             is(matches!(deed, Deed::Dash(_) | Deed::Recall(_))),
         ),
+        ("goes_back", is(matches!(deed, Deed::Recall(_)))),
         (
             "is_push",
             is(matches!(deed, Deed::Dash(dash) if dash.time == 0.0)),

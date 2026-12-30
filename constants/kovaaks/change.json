@@ -1,5 +1,6 @@
 {
-  "early": -1e-6,
+  "is_late": true,
+  "is_single": true,
   "inputs": ["is_aimless", "pause", "uses_weapons", "reloads"],
   "values": {
     "first.after": 0.1,

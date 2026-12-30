@@ -27,6 +27,9 @@ mod parse;
 #[path = "src/program.rs"]
 mod program;
 #[cfg(feature = "compiled-rules")]
+#[path = "src/rounding.rs"]
+mod rounding;
+#[cfg(feature = "compiled-rules")]
 #[path = "src/script.rs"]
 mod script;
 #[cfg(feature = "compiled-rules")]

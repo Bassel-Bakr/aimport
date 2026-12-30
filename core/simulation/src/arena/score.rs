@@ -4,6 +4,7 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use super::Arena;
+use super::health::single;
 use crate::SIMULATION;
 use crate::clocks::Clock;
 use contracts::run::Sums;
@@ -108,7 +109,7 @@ impl Strafes {
 
     /// Returns the points of all strafes with those of one more (0x14107a9f0).
     fn add(&self, sum: f64, more: f64) -> f64 {
-        let sum = sum + more;
+        let sum = single(sum + single(more));
         if self.most > SIMULATION.arena_score.least {
             sum.min(self.most)
         } else {
@@ -207,7 +208,7 @@ impl Score {
         }
         let [x, y] = std::mem::replace(&mut self.last, place);
         if counts {
-            self.way += (place[0] - x).hypotenuse(place[1] - y);
+            self.way = single(self.way + single((place[0] - x).hypotenuse(place[1] - y)));
         }
     }
 
@@ -221,7 +222,7 @@ impl Score {
                 return;
             } else if is_watched {
                 let [.., longest] = strafes.ends;
-                self.time = (self.time + frame).min(longest);
+                self.time = single(self.time + frame).min(single(longest));
                 return;
             } else {
                 strafes
@@ -344,7 +345,8 @@ impl Arena<'_> {
     pub(super) fn count_bullet(&mut self, by: [usize; 2], possible: f64) {
         if self.counts_weapon(by) {
             self.score.shots[0] += 1;
-            self.score.damage[1] += possible;
+            let sum = &mut self.score.damage[1];
+            *sum = single(*sum + single(possible));
         }
     }
 
@@ -360,7 +362,9 @@ impl Arena<'_> {
         if self.player == Some(by) && self.is_mark(by, victim) {
             let left = self.all[victim].health.left;
             let is_whole = self.stage.limits.worth.counts_all;
-            self.score.damage[0] += if is_whole { damage } else { damage.min(left) };
+            let more = if is_whole { damage } else { damage.min(left) };
+            let sum = &mut self.score.damage[0];
+            *sum = single(*sum + single(more));
         }
     }
 

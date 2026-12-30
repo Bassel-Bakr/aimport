@@ -105,7 +105,7 @@ impl Flight {
             .fuses
             .iter_mut()
             .min_by(|one, other| one.total_cmp(other));
-        let due = first.filter(|due| **due < self.age + SIMULATION.arena.early);
+        let due = first.filter(|due| **due < self.age);
         due.map(|due| *due = f64::INFINITY).is_some()
     }
 }

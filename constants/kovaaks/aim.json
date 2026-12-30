@@ -1,5 +1,6 @@
 {
-  "early": -1e-6,
+  "is_late": true,
+  "is_single": true,
   "inputs": [
     "is_alive", "has_target", "is_foe", "is_held", "is_free", "far", "yaw",
     "uses_weapons", "can_fire", "has_weapon", "spread",

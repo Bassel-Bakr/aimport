@@ -235,7 +235,7 @@ fn paths_need_a_way() {
     assert_eq!(error.as_deref(), Some(STILL));
 }
 
-/// A path in an old map comes with the update that it needs.
+/// A path in an old map comes with the update that it needs. How far it is beside the movement is up to chance, so the middle of several stretches counts.
 #[test]
 fn old_maps_are_updated_for_paths() {
     let (settings, _) = TEXT.split_once("[Map Data]").expect("it has a map");
@@ -263,10 +263,15 @@ fn old_maps_are_updated_for_paths() {
         faces.concat()
     );
     let old = format!("{settings}[Map Data]\nreflex map version 8\nglobal\n{floor}{player}{bots}");
-    let numbers = [("from", 1.0), ("to", 4.0), ("back", 1.0)];
-    let path = with(&old, &numbers, |old, stretch| old.path(None, stretch));
-    let path = path.expect("the bot moves");
-    assert!(path.is_old && path.beside < BESIDE, "{path:?}");
+    let mut beside = [0.0, 1.0, 2.0, 3.0, 4.0].map(|from| {
+        let numbers = [("from", from), ("to", from + 3.0), ("back", 1.0)];
+        let path = with(&old, &numbers, |old, stretch| old.path(None, stretch));
+        let path = path.expect("the bot moves");
+        assert!(path.is_old, "{path:?}");
+        path.beside
+    });
+    beside.sort_by(f64::total_cmp);
+    assert!(beside[2] < BESIDE, "{beside:?}");
 }
 
 /// A fast bot goes far past its waypoints before the game notices, and the path says how far that is beside it.

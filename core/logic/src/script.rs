@@ -2,6 +2,7 @@
 
 use crate::check::has_circle;
 use crate::expression::Expression;
+use crate::maths::single;
 use crate::parse::{expression, is_letter};
 use crate::program::{Program, Rule, Step};
 use serde::Deserialize;
@@ -17,6 +18,12 @@ pub(crate) struct Script {
     /// How many seconds before its time a rule may run, so that rounding never delays it by a frame.
     #[serde(default)]
     early: f64,
+    /// Whether a rule only runs once its time has passed, and not yet at that moment, like a timer of the engine (0x143051140 in KovaaKs).
+    #[serde(default)]
+    is_late: bool,
+    /// Whether everything is worked out with numbers of 32 bits, step by step. Only times that rules wait for have 64.
+    #[serde(default)]
+    is_single: bool,
     /// The names of what the program sets.
     inputs: Vec<String>,
     /// The numbers with names.
@@ -139,6 +146,8 @@ struct Names<'a> {
     rules: &'a [String],
     /// Those of what the program can be told.
     tells: &'a [String],
+    /// Whether everything is worked out with numbers of 32 bits.
+    is_single: bool,
 }
 
 /// Returns where a name is in a list.
@@ -152,6 +161,8 @@ impl TryFrom<Script> for Program {
     fn try_from(script: Script) -> Result<Self, String> {
         let Script {
             early,
+            is_late,
+            is_single,
             inputs,
             values,
             state,
@@ -161,6 +172,9 @@ impl TryFrom<Script> for Program {
         let count = 1 + inputs.len();
         let mut start = vec![0.0; count];
         start.extend(values.values().chain(state.values()));
+        if is_single {
+            start.iter_mut().for_each(|value| *value = single(*value));
+        }
         let first = count + values.len();
         let mut places = vec![NOW.to_owned()];
         places.extend(inputs.into_iter().chain(values.into_keys()));
@@ -178,6 +192,7 @@ impl TryFrom<Script> for Program {
             state: first,
             rules: &names,
             tells: &tells,
+            is_single,
         };
         let steps = names.iter().zip(&lines).map(|(name, lines)| {
             let steps = known.steps(lines);
@@ -190,6 +205,8 @@ impl TryFrom<Script> for Program {
         }
         let program = Self {
             early,
+            is_late,
+            is_single,
             places,
             names,
             tells,
@@ -264,7 +281,12 @@ impl Names<'_> {
 
     /// Reads a value.
     fn value(&self, text: &str) -> Result<Expression, String> {
-        expression(text.trim(), &|name| find(self.places, name))
+        let value = expression(text.trim(), &|name| find(self.places, name))?;
+        Ok(if self.is_single {
+            value.rounded()
+        } else {
+            value
+        })
     }
 
     /// Returns the place of a part of the state.

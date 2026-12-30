@@ -1,21 +1,20 @@
 {
-  "early": -1e-6,
+  "is_late": true,
+  "is_single": true,
   "inputs": [
     "frame", "damage", "is_blocked", "stands", "own.health", "has_target", "target.health", "away", "angle", "is_free",
-    "charge.most", "charge.first", "charge.time", "charge.back", "use.gap", "time", "ends_by_frames", "is_push", "is_automatic",
+    "charge.most", "charge.first", "charge.time", "charge.back", "use.gap", "time", "ends_by_frames", "goes_back", "is_push", "is_automatic",
     "in_combat", "out_of_combat", "on_ground", "in_air", "try.gap",
     "own.min", "own.max", "target.min", "target.max", "away.min", "away.max", "angle.most",
     "hit.counts", "hit.ignored", "hit.delay.min", "hit.delay.max", "hit.least", "hit.memory"
   ],
-  "values": {
-    "rounding": 1e-6
-  },
   "state": {
     "charges": 0.0,
     "is_ready": 1.0,
     "can_try": 1.0,
     "fits": 0.0,
     "is_on": 0.0,
+    "line": 0.0,
     "part": 0.0,
     "pain": 0.0,
     "hit.delay": 0.0
@@ -27,11 +26,12 @@
     "fill": ["charges = charge.most"],
     "kill": ["charges = min(charge.most, charges + charge.back)"],
     "frame": [
-      { "if": "charges < charge.most", "then": ["charges = min(charge.most, charges + frame / charge.time)"] },
+      { "if": "charges < charge.most", "then": ["charges = min(charge.most, frame / charge.time + charges)"] },
       { "if": "is_on and ends_by_frames", "then": [
-        "part = part + frame / time",
+        "line = either(goes_back, -(1 / time), 1 / time) * frame + line",
+        "part = clamp(line, 0, 1)",
         "tell move",
-        { "if": "part < 0 or part > 1 + rounding", "then": ["part = clamp(part, 0, 1)", "is_on = false", "tell end"] }
+        { "if": "line < 0 or line > 1", "then": ["is_on = false", "tell end"] }
       ] }
     ],
 
@@ -57,7 +57,7 @@
         { "if": "use.gap > 0", "then": ["is_ready = false", { "wait": "use.gap", "then": "ready" }] },
         "tell use",
         { "if": "ends_by_frames", "then": [
-          { "if": "not is_push", "then": ["is_on = true", "part = 0", "tell move"] }
+          { "if": "not is_push", "then": ["is_on = true", "line = goes_back", "part = line", "tell move"] }
         ], "else": [
           { "if": "time > 0", "then": ["is_on = true", { "wait": "time", "then": "end" }] }
         ] }
