@@ -174,6 +174,8 @@ export interface Setup {
   keys: ReadonlySet<string>;
   /** The mouse and the view. */
   mouse: Mouse;
+  /** Whether the button for shooting also jumps and leaps. */
+  leaps: boolean;
   /** What to do at the end, with what the run has brought if it had begun, and with what went wrong. */
   done: (count: Count | null, message?: string) => void;
 }
@@ -489,7 +491,7 @@ export class Run {
   private wish(): Wish {
     const { clock, shown, mouse, field, steps, strokes, weapon } = this;
     const { wide } = this.setup.view;
-    const { keys } = this.setup;
+    const { keys, leaps } = this.setup;
     this.strokes = [];
     const held = WAYS.map((key) => keys.has(key));
     const [ahead, back, left, right] = held.map(Number);
@@ -497,7 +499,7 @@ export class Run {
       held: {
         keys: [ahead - back, right - left],
         held,
-        jumps: keys.has('Space'),
+        jumps: keys.has('Space') || (leaps && keys.has(FIRE)),
         crouches: keys.has(CROUCH),
         blinks: keys.has(SKILLS[0]),
         aims: keys.has(SIGHTS),

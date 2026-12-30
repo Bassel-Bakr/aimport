@@ -236,7 +236,7 @@ impl Trainer for Aimbeast {
         options: Options,
         report: &mut Report,
     ) -> Result<NewScenario, Box<dyn Error>> {
-        write::write(scenario, options.effort, report)
+        write::write(scenario, options, report)
     }
 }
 

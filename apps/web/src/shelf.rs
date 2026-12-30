@@ -1,5 +1,6 @@
 //! The files that somebody has opened.
 
+use contracts::choices::Choices;
 use contracts::trainer::{FileName, FindFile, Trainer, extensions};
 use convert::{TRAINERS, find};
 use desk::{FindInstalled, Old};
@@ -79,12 +80,12 @@ impl Shelf {
         Some(file.content.clone())
     }
 
-    /// Returns the scenario that has a number, with something that finds the other files. Its conversion may use
-    /// recordings or not.
+    /// Returns the scenario that has a number, with something that finds the other files, and with what somebody has chosen for
+    /// its conversion.
     pub fn old<'a>(
         &'a self,
         id: Option<f64>,
-        uses_recordings: bool,
+        choices: Choices,
         find: FindFile<'a>,
         installed: FindInstalled<'a>,
     ) -> Result<Old<'a>, String> {
@@ -97,7 +98,7 @@ impl Shelf {
             content: &file.content,
             find,
             installed,
-            uses_recordings,
+            choices,
         })
     }
 }

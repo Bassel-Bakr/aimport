@@ -45,6 +45,7 @@ fn players_are_placed() {
             above: None,
             rocket: None,
             course: Vec::new(),
+            mirrors: Vec::new(),
             touches: false,
             bite: 0.0,
         };
@@ -101,6 +102,7 @@ fn invisible_blocks_make_room() {
             above: None,
             rocket: None,
             course: Vec::new(),
+            mirrors: Vec::new(),
             touches: false,
             bite: 0.0,
         };
@@ -113,7 +115,7 @@ fn invisible_blocks_make_room() {
 }
 
 /// A player whom a zone throws starts beside the wall that guides the way, and gets a tunnel through what is
-/// invisible below the feet and above the body. The wall stays, but it does not throw the player back any more.
+/// invisible below the feet and above the body. The wall stays.
 /// If one of these blocks is visible, there is no tunnel, and the player may be stuck.
 #[test]
 fn thrown_players_get_a_tunnel() {
@@ -145,12 +147,12 @@ fn thrown_players_get_a_tunnel() {
             above: None,
             rocket: None,
             course: Vec::new(),
+            mirrors: Vec::new(),
             touches: false,
             bite: 0.0,
         };
         let mut reasons = Vec::new();
         let start = place_player(Some(&player), &map, &Obstacles::of(&map), &mut reasons);
-        assert_eq!(reasons.len(), 2, "{reasons:?}");
         assert!(start.ground.is_none());
         let Some(hole) = start.hole else {
             assert!(reasons[0].contains("enough room"), "{reasons:?}");
@@ -158,8 +160,7 @@ fn thrown_players_get_a_tunnel() {
         };
         let step = start.spawn.position - Point::new(0.0, -18.0, 35.0);
         assert!(step.length() < 0.01, "{step:?}");
-        assert!(reasons[0].contains("slower"), "{reasons:?}");
-        assert_eq!(reasons[1], ASIDE_OF_WALLS);
+        assert_eq!(reasons, [ASIDE_OF_WALLS]);
         let blocks: Vec<_> = map.solids.iter().flat_map(build).collect();
         let left = hole.cut(&blocks);
         assert!(left.contains(&blocks[2]), "{left:?}");
@@ -186,6 +187,7 @@ fn places_without_room_move_the_eyes() {
             above: None,
             rocket: None,
             course: Vec::new(),
+            mirrors: Vec::new(),
             touches: false,
             bite: 0.0,
         };
@@ -235,6 +237,7 @@ fn heads_decide_the_room() {
         above: None,
         rocket: None,
         course: Vec::new(),
+        mirrors: Vec::new(),
         touches: false,
         bite: 0.0,
     };

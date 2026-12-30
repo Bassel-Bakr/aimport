@@ -95,7 +95,7 @@ fn only_bots_that_nobody_can_kill_are_doors() {
     assert!(!has_doors(&read(&level(1.0))));
 }
 
-/// The door is gone at the same moment as the bot after the button. So it opens when both bots in front of it are dead, and the target behind it does not count. If the door stays, nothing changes.
+/// The door is gone at the same moment as the bot after the button. So it opens when both bots in front of it are dead, and the target behind it does not count. If the door stays, nothing changes. Somebody can choose that it is open from the begin.
 #[test]
 fn doors_open_when_all_in_front_are_dead() {
     CONVERT.load();
@@ -127,6 +127,10 @@ fn doors_open_when_all_in_front_are_dead() {
         (names, new.bots.value.count),
         (vec!["Target", "Target", "Button"], 3)
     );
+    let mut free = new;
+    open(&mut free);
+    let map = &free.geometry.as_ref().expect("it has a map").value;
+    assert!(map.doors.iter().all(|door| door.kills == 0));
     lives[2].end = None;
     assert!(locks(&scenario, &lives).is_none());
 }

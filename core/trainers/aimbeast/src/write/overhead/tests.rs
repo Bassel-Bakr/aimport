@@ -48,7 +48,7 @@ fn seen_from_above() -> Scenario {
     scenario
 }
 
-/// The eyes are where the camera was, 1000 cm above those of the source at 50 cm. The new body stands on a copy of the floor, and the copy of the wall is 20 cm wider to each side, because the new body is that much thinner. Both cannot be seen, and nothing else is copied.
+/// The eyes are where the camera was, 1000 cm above those of the source at 50 cm. The new body stands on a copy of the floor, and the copy of the wall is 20 cm wider to each side, because the new body is that much thinner. Both cannot be seen, and nothing else is copied. The picture lies on the floor of the source, where shots straight down reach the bots before it.
 #[test]
 fn players_stand_where_the_camera_was() {
     let mut report = Report::default();
@@ -58,9 +58,11 @@ fn players_stand_where_the_camera_was() {
     let bodies = &AIMBEAST.common_bodies;
     let start = map.player_spawns[0].position;
     assert!((start.z + player.character.eye_height - 1050.0).abs() < 1e-9);
-    let [_, _, _, _, floor, wall] = map.solids.as_slice() else {
+    let [_, _, picture, _, floor, wall] = map.solids.as_slice() else {
         panic!("there are two copies: {}", map.solids.len());
     };
+    assert_eq!(picture.surface, Surface::Wall);
+    assert!((picture.position.z + picture.size.z / 2.0).abs() < 1e-9);
     let top = floor.position.z + floor.size.z / 2.0;
     assert!((start.z - bodies.half_player - top).abs() < 1e-9);
     assert_eq!([floor.surface, wall.surface], [Surface::CharacterClip; 2]);

@@ -1,6 +1,7 @@
 //! Tests for the opened files.
 
 use super::*;
+use contracts::choices::Choices;
 
 /// The end of each scenario of KovaaKs.
 const MAP: &str = "\n[Map Data]\n{\"version\":\"1.0.0\",\"objects\":[]}";
@@ -28,7 +29,7 @@ fn files_are_opened() {
     }
     assert!(
         shelf
-            .old(Some(2.0), false, &|_| None, &|_, _| None)
+            .old(Some(2.0), Choices::default(), &|_| None, &|_, _| None)
             .is_err()
     );
 }

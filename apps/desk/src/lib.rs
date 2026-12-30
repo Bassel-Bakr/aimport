@@ -10,6 +10,7 @@ pub use numbers::DESK;
 
 pub use movement::{Course, Movement, Preview, Stretch};
 
+use contracts::choices::{self, Choices};
 use contracts::draft::{Change, Order, Sheet};
 use contracts::report::{Note, Report};
 use contracts::run::Talk;
@@ -36,8 +37,8 @@ pub struct Old<'a> {
     pub find: FindFile<'a>,
     /// Finds the files that its copies and conversions name.
     pub installed: FindInstalled<'a>,
-    /// Whether its conversion may use recordings.
-    pub uses_recordings: bool,
+    /// What somebody has chosen for its conversion.
+    pub choices: Choices,
 }
 
 /// A scenario that is only in memory.
@@ -56,8 +57,6 @@ pub struct Converted {
     pub fresh: Fresh,
     /// What was lost.
     pub report: Report,
-    /// Whether recordings bring it closer.
-    pub can_record: bool,
 }
 
 /// A scenario, and its conversion if somebody wants one.
@@ -75,8 +74,30 @@ pub struct Pair {
     pub factor: Option<f64>,
     /// What the conversion lost.
     pub report: String,
-    /// Whether recordings bring the conversion closer.
-    pub can_record: bool,
+    /// What somebody can choose for the conversion.
+    pub offers: Vec<Offer>,
+}
+
+/// A choice that makes a difference for a conversion (docs/porting-followup.md, C-123).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Offer {
+    /// Its short name.
+    pub key: &'static str,
+    /// Whether its first way is chosen.
+    pub is_on: bool,
+    /// Whether that way is the one that is recommended.
+    pub is_recommended: bool,
+}
+
+impl Offer {
+    /// Says how somebody has chosen.
+    fn new(choice: choices::Choice, choices: Choices) -> Self {
+        Self {
+            key: choice.key(),
+            is_on: choices.has(choice),
+            is_recommended: choice.is_recommended(),
+        }
+    }
 }
 
 /// What somebody wants of a copy.
@@ -153,7 +174,7 @@ impl Old<'_> {
             self.name.trim()
         );
         let options = Options {
-            uses_recordings: self.uses_recordings,
+            choices: self.choices,
             ..Options::default()
         };
         let played = Played {
@@ -163,18 +184,16 @@ impl Old<'_> {
             find_file: self.find,
         };
         let conversion = Conversion::read(played, target, &name, options).map_err(describe)?;
-        let can_record = conversion.can_record();
-        let (files, report) = conversion.write().map_err(describe)?;
+        let (files, mut report) = conversion.write().map_err(describe)?;
+        if conversion.can_record() {
+            report.offer(choices::Choice::Recordings);
+        }
         let fresh = Fresh {
             game: target,
             name,
             files,
         };
-        Ok(Converted {
-            fresh,
-            report,
-            can_record,
-        })
+        Ok(Converted { fresh, report })
     }
 
     /// Makes a copy, and says what else somebody can change about it.
@@ -210,7 +229,7 @@ impl Old<'_> {
             notes: Vec::new(),
             factor: None,
             report: String::new(),
-            can_record: false,
+            offers: Vec::new(),
         };
         if converts {
             self.add_conversion(&mut pair, wish)?;
@@ -228,7 +247,10 @@ impl Old<'_> {
         pair.notes = std::mem::take(&mut report.notes);
         pair.factor = report.factor;
         pair.report = report.to_string();
-        pair.can_record = new.can_record;
+        let offers = report.offers.iter();
+        pair.offers = offers
+            .map(|choice| Offer::new(*choice, self.choices))
+            .collect();
         Ok(())
     }
 
@@ -379,11 +401,6 @@ pub fn wish(number: impl Fn(&str) -> Option<f64>) -> Wish {
         seed: seed(number),
         frames: None,
     }
-}
-
-/// Tells whether a conversion may use recordings, by the numbers that the page sent.
-pub fn uses_recordings(number: impl Fn(&str) -> Option<f64>) -> bool {
-    number("recordings") == Some(1.0)
 }
 
 /// Tells whether somebody wants a conversion too, by the numbers that the page sent.

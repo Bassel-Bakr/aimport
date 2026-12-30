@@ -1,6 +1,7 @@
 //! Tests for saved movement.
 
 use super::*;
+use contracts::choices::Choices;
 use contracts::trainer::FileName;
 
 /// A scenario with a bot that turns around every half second. It has a team and a number of lives, because KovaaKs makes no bot for which one of these lists has
@@ -51,7 +52,7 @@ fn with<T>(
         content: text.as_bytes(),
         find: &find,
         installed: &installed,
-        uses_recordings: false,
+        choices: Choices::default(),
     };
     let number = |name: &str| {
         let found = numbers.iter().find(|(own, _)| *own == name);

@@ -531,22 +531,7 @@ fn report_helper(
     let reasons: Vec<_> = [HELPER].into_iter().chain(replaced).chain(losses).collect();
     let names = looking.filter(|names| !names.is_empty());
     let target = names.map(|names| format!("Wall Detection Range of {}", names.join(", ")));
-    report.add_value(bot, target, &reasons);
-    for pattern in &bot.value.patterns {
-        report.add_value(pattern, None, &[HELPER]);
-    }
-    if let Some(boost) = &bot.value.boost {
-        report.add_value(boost, None, &[HELPER]);
-    }
-    if let Some(dash) = &bot.value.dash {
-        report.add_value(dash, None, &[HELPER]);
-    }
-    if let Some(freeze) = &bot.value.freeze {
-        report.add_value(freeze, None, &[HELPER]);
-    }
-    if let Some(gun) = &bot.value.gun {
-        report.add_value(gun, None, &[HELPER]);
-    }
+    report.add_bot(bot, target, &reasons);
 }
 
 /// Returns the time before each spawn, which all bots share. The most common time decides it. Nobody is hidden after a spawn here, so a bot that is alone comes

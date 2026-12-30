@@ -16,7 +16,7 @@ and AimPort takes the exact shape of KovaaKs' domes from the installed game when
 ### Jude
 
 Suggested recordings for movement that the other game has no settings for, and many different ones, so that a bot does not
-always repeat the same way. Both are in AimPort now: the option "Use recordings", and the export of a stretch with several
+always repeat the same way. Both are in AimPort now: the choice "Let bots repeat the recording", and the export of a stretch with several
 seeds.
 
 ### [Bazhan](https://x.com/Danya_Bazhan)

@@ -68,3 +68,28 @@ fn ways_begin_at_the_rest() {
     assert_eq!(later[1].speed, found[0].speed);
     assert!((found[0].speed.x - 1080.0).abs() < 1e-6);
 }
+
+/// A wall that throws somebody back turns the way and keeps the speed. One that only stops them takes the part into the wall away, a zone makes them faster, and a floor does not turn them on the level.
+#[test]
+fn only_walls_that_throw_back_are_mirrors() {
+    CONVERT.load();
+    let bend = |x: f64, y: f64, z: f64| Bend {
+        place: Point::new(x, y, z),
+        speed: Point::new(x, y, z),
+        time: 0.0,
+    };
+    let stopped = 1000.0 * 11.25_f64.to_radians().cosine();
+    let course = [
+        bend(1000.0, 0.0, 200.0),
+        bend(1000.0, 0.0, -200.0),
+        bend(600.0, 800.0, -200.0),
+        bend(1000.0, 0.0, 0.0),
+        bend(stopped * 0.980_785, stopped * 0.195_09, 0.0),
+        bend(-800.0, 900.0, 200.0),
+    ];
+    let found = mirrored(&course);
+    let speeds: Vec<_> = found.iter().map(|it| it.speed).collect();
+    assert_eq!(speeds, [course[2].speed, course[3].speed]);
+    let out = Point::new(-400.0, 800.0, 0.0).unit();
+    assert!((found[0].out - out).length() < 1e-9);
+}

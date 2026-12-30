@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::TRAINERS;
+use contracts::choices::Choices;
 use geometry::space::Point;
 
 /// Builds a scenario of KovaaKs with a floor at 0, a ceiling at a height, and a player with a height who runs with 250 cm/s.
@@ -42,7 +43,7 @@ fn read_for(text: &str) -> Scenario {
         name: "Room",
         find_file: &|_| None,
     };
-    let (scenario, ..) = read(&source, find("scen")).expect("it can be read");
+    let (scenario, ..) = read(&source, find("scen"), Choices::default()).expect("it can be read");
     scenario
 }
 

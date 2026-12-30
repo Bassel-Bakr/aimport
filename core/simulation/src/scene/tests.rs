@@ -195,6 +195,7 @@ fn bots_do_not_appear_in_the_player() {
         above: None,
         rocket: None,
         course: Vec::new(),
+        mirrors: Vec::new(),
         touches: false,
         bite: 0.0,
     }));
@@ -287,6 +288,7 @@ fn led(time: f64) -> Scenario {
         above: None,
         rocket: None,
         course: Vec::new(),
+        mirrors: Vec::new(),
         touches: false,
         bite: 0.0,
     }));
@@ -363,6 +365,7 @@ fn scenarios_move_the_player() {
             above: None,
             rocket: None,
             course: Vec::new(),
+            mirrors: Vec::new(),
             touches: false,
             bite: 0.0,
         }));

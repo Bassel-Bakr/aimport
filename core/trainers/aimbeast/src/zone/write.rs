@@ -141,7 +141,8 @@ pub(crate) fn build(
     reasons.dedup();
     let shuttles = map.movers.iter().flat_map(|it| Shuttle::all(it, &LAST));
     things.shuttles = shuttles.collect();
-    things.gates = map.doors.iter().map(doors::door).collect();
+    let shut = map.doors.iter().filter(|door| door.kills > 0);
+    things.gates = shut.map(doors::door).collect();
     let rise = AIMBEAST.common_bodies.half_player;
     things.exits = map.ways.iter().map(|way| doors::exit(way, rise)).collect();
     things
@@ -274,7 +275,7 @@ impl Things {
         let portals = self.portals.iter_mut().flatten().chain(rooms);
         let blocks = self.deadly.iter_mut().chain(&mut self.last);
         let blocks = blocks.chain(self.trapdoors.iter_mut().map(|(block, _)| block));
-        let shuttles = self.shuttles.iter_mut().flat_map(|it| &mut it.blocks);
+        let shuttles = self.shuttles.iter_mut().flat_map(Shuttle::blocks);
         let gates = self.gates.iter_mut().map(|gate| &mut gate.block);
         let exits = self.exits.iter_mut();
         let exits = exits.flat_map(|exit| exit.portals.iter_mut().chain([&mut exit.gate.block]));
@@ -341,6 +342,7 @@ impl Things {
             .gates
             .iter()
             .chain(self.exits.iter().map(|exit| &exit.gate));
+        let gates = gates.filter(|gate| gate.kills > 0);
         let gates = gates.map(|gate| match gate.is_seen {
             true => trapdoors::door(&gate.block, gate.kills),
             false => vanishing(&gate.block, gate.kills),

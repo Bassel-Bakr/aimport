@@ -5,6 +5,7 @@ use crate::run::Run;
 use crate::shelf::Shelf;
 use crate::zip;
 use archive::ARCHIVE;
+use contracts::choices::Choices;
 use contracts::run::Start;
 use desk::{self, Choice, Converted, Course, Fresh, Movement, Old, Plan, Stretch};
 use serde::Serialize;
@@ -147,10 +148,8 @@ impl App {
     ) -> Result<T, String> {
         let find = |wanted: &_| self.shelf.find(wanted);
         let installed = |_, wanted: &_| self.shelf.find(wanted);
-        let uses_recordings = desk::uses_recordings(|name| question.number(name));
-        let old = self
-            .shelf
-            .old(question.id(), uses_recordings, &find, &installed)?;
+        let choices = Choices::read(|name| question.number(name));
+        let old = self.shelf.old(question.id(), choices, &find, &installed)?;
         work(&old)
     }
 
@@ -182,9 +181,8 @@ impl App {
     fn start(&mut self, question: &Question) -> Result<Start, String> {
         self.run = None;
         let choice = Choice::read(|name| question.number(name), question.content)?;
-        let uses_recordings = desk::uses_recordings(|name| question.number(name));
-        let (run, moments) =
-            Run::start(self.shelf.clone(), question.id(), uses_recordings, choice)?;
+        let choices = Choices::read(|name| question.number(name));
+        let (run, moments) = Run::start(self.shelf.clone(), question.id(), choices, choice)?;
         self.run = Some(run);
         self.runs += 1;
         Ok(Start {

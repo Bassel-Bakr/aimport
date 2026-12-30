@@ -6,7 +6,6 @@
 mod tests;
 
 use crate::AIMBEAST;
-use crate::common::weapons::first_weapon;
 use crate::zone::movers;
 use contracts::report::{Chapter, Note, Report};
 use contracts::scenario::map::Map;
@@ -32,6 +31,8 @@ pub(crate) fn lift(scenario: &Scenario, report: &mut Report) -> Option<Scenario>
     let rise = middle - bodies.half_player - body.feet;
     let mut new = scenario.clone();
     let new_map = &mut new.geometry.as_mut()?.value;
+    show_walls(&mut new_map.solids);
+    body.lay_plates(&mut new_map.solids);
     let wider = body.radius - bodies.player_radius;
     let walls = map.solids.iter().filter(|solid| body.meets(solid));
     let copies = walls.map(|solid| raised(solid, rise, wider));
@@ -88,19 +89,9 @@ fn narrow(scenario: &Scenario, above: f64, report: &mut Report) -> Scenario {
 
 /// Tells whether a hit of the player on a bot ends the run: because no damage may be done at all, or because in the source the bot kills the only life of a player who is that near.
 pub(crate) fn ends_run(scenario: &Scenario, bot: &Bot) -> bool {
-    let Some(player) = &scenario.player else {
-        return false;
-    };
-    let is_above = player.value.above.is_some();
-    let damage = first_weapon(scenario).map_or(0.0, |weapon| weapon.damage.body);
-    let limit = scenario.damage_limit.value;
-    let is_over = limit.is_some_and(|limit| damage > 0.0 && damage >= limit);
-    let is_last = scenario
-        .player_lives
-        .value
-        .is_some_and(|lives| lives <= 1.0);
-    is_over
-        || is_above && is_last && bot.bite >= player.value.character.health.max(f64::MIN_POSITIVE)
+    let player = scenario.player.as_ref();
+    let is_above = player.is_some_and(|player| player.value.above.is_some());
+    scenario.ends_at_a_hit() || is_above && scenario.ends_at_a_bite(bot)
 }
 
 /// The body of the player in the source while the player stands or floats at the start.
@@ -243,7 +234,7 @@ fn widened(field: f64, share: f64) -> f64 {
     new.min(AIMBEAST.write_overhead.widest)
 }
 
-/// Makes one wall out of each that everybody sees but that stops nothing, and another one at the same place that nobody sees but that stops the player. Nobody shoots here, so it does not matter that the new one stops shots.
+/// Makes one wall out of each that everybody sees but that stops nothing, and another one at the same place that nobody sees but that stops the player. Shots go straight down here, if at all, so it does not matter that the new one stops them.
 fn show_walls(solids: &mut Vec<Solid>) {
     let near = AIMBEAST.write_overhead.same;
     let is_twin = |one: &Solid, other: &Solid| {

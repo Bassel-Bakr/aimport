@@ -1,24 +1,49 @@
-@if (session.pair(); as pair) { @if (pair.can_record) {
-<label class="mb-3.5 flex items-start justify-between gap-3 rounded-lg border p-3 text-sm">
-  <span>
-    <span class="font-semibold">Use recordings</span>
-    <span class="text-muted-foreground mt-0.5 block">
-      Its bots repeat recorded movement. Without this, they move at random with similar times. With
-      it, they repeat the recording, but don’t turn around at walls, so it is not closer in every
-      scenario: compare the pictures. You get a second file, .bin, which has to stay next to the
-      scenario.
-    </span>
-  </span>
-  <input
-    #recordings
-    class="switch mt-0.5 shrink-0"
-    type="checkbox"
-    role="switch"
-    [checked]="session.usesRecordings()"
-    [disabled]="session.isBusy()"
-    (change)="session.setRecordings(recordings.checked)"
-  />
-</label>
+@if (session.pair(); as pair) { @if (offers().length) {
+<section class="mb-4" aria-labelledby="choices">
+  <h2 id="choices" class="flex items-center gap-2 text-sm font-semibold">
+    <span class="icon icon-[lucide--list-checks] text-muted-foreground"></span>
+    Your choice
+  </h2>
+  <p class="text-muted-foreground mt-0.5 mb-2 text-sm">
+    This part cannot be the same in the other game. Tick what suits you. Each choice counts on its
+    own.
+  </p>
+  <ul class="flex flex-col gap-2">
+    @for (offer of offers(); track offer.key) {
+    <li>
+      <label
+        class="has-checked:border-primary/60 has-checked:bg-muted/40 flex items-start gap-3 rounded-lg border p-3 text-sm"
+      >
+        <input
+          #box
+          class="accent-primary mt-0.5 size-4.5 shrink-0"
+          type="checkbox"
+          [checked]="offer.is_on"
+          [disabled]="session.isBusy()"
+          (change)="session.setChoice(offer.key, box.checked)"
+        />
+        <span class="min-w-0">
+          <span class="flex flex-wrap items-center gap-2">
+            <span class="font-semibold">{{ offer.words.title }}</span>
+            <span
+              class="badge"
+              [class]="offer.is_on === offer.is_recommended ? 'bg-primary text-primary-foreground' : ''"
+              >{{ offer.is_recommended ? 'Recommended' : 'Recommended: off' }}</span
+            >
+          </span>
+          <span class="text-muted-foreground mt-0.5 block">{{ offer.words.reason }}</span>
+          <span class="mt-1.5 block" [class.text-muted-foreground]="!offer.is_on"
+            ><b class="font-semibold">Ticked:</b> {{ offer.words.on }}</span
+          >
+          <span class="mt-0.5 block" [class.text-muted-foreground]="offer.is_on"
+            ><b class="font-semibold">Not ticked:</b> {{ offer.words.off }}</span
+          >
+        </span>
+      </label>
+    </li>
+    }
+  </ul>
+</section>
 } @if (notes().length) { @let newer = pair.games.toReversed();
 <section class="mb-4" aria-labelledby="notes">
   <h2 id="notes" class="mb-2 flex items-center gap-2 text-sm font-semibold">

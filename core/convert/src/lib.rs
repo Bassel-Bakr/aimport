@@ -92,23 +92,26 @@ impl<'a> Conversion<'a> {
         new_name: &str,
         options: impl Into<Options>,
     ) -> Result<Self, Box<dyn Error>> {
-        let (mut scenario, mut report, file) = fitting::read(&source, target)?;
+        let options = options.into();
+        let choices = options.choices;
+        let (mut scenario, mut report, file) = fitting::read(&source, target, choices)?;
         let source = Played {
             file: &file,
             ..source
         };
         controls::keep(&mut scenario, &mut report, |scenario, report| {
-            touches::settle(source, scenario);
-            doors::settle(source, scenario, report);
+            touches::settle(source, scenario, choices, report);
+            doors::settle(source, scenario, choices, report);
             None
         });
-        controls::keep(&mut scenario, &mut report, |scenario, _| {
-            dives::settle(scenario, target.body());
-            None
+        controls::keep(&mut scenario, &mut report, |scenario, report| {
+            dives::settle(scenario, target.body(), choices, report)
         });
         let course = courses::course(source, &scenario);
+        let mirrors = courses::mirrors(source, &scenario);
         if let Some(player) = &mut scenario.player {
             player.value.course = course;
+            player.value.mirrors = mirrors;
         }
         let new = Self::new(scenario, report, target, new_name, options);
         Ok(new.watch(source))

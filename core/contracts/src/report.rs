@@ -3,11 +3,13 @@
 #[cfg(test)]
 mod tests;
 
+use crate::choices::Choice;
 use std::collections::HashSet;
 use std::hash::Hash;
 use std::{fmt, mem};
 
 use crate::scenario::Sourced;
+use crate::scenario::profiles::Bot;
 use serde::Serialize;
 
 /// Reason for a setting that the writer did not report, because its game has
@@ -25,6 +27,8 @@ pub const NO_POINTS: &str = "nothing that gives points was converted, so every r
 pub struct Report {
     /// How something of the scenario works now that works in another way in the new file's game.
     pub notes: Vec<Note>,
+    /// The choices that make a difference for this scenario, each once.
+    pub offers: Vec<Choice>,
     /// What the writer multiplies all points by, if it does.
     pub factor: Option<f64>,
     /// Everything that is not at its default.
@@ -41,6 +45,13 @@ impl Report {
         match self.notes.iter_mut().find(|known| known.key == note.key) {
             Some(known) => known.join(note),
             None => self.notes.push(note),
+        }
+    }
+
+    /// Says that a choice makes a difference for this scenario.
+    pub fn offer(&mut self, choice: Choice) {
+        if !self.offers.contains(&choice) {
+            self.offers.push(choice);
         }
     }
 
@@ -68,6 +79,44 @@ impl Report {
         if !value.sources.is_empty() {
             let reasons = [value.caveats.as_slice(), reasons].concat();
             self.add(&value.sources, target, &reasons);
+        }
+    }
+
+    /// Adds what became of a bot that is something else in the new file, or nothing. All that it moves and shoots with is gone with it, for the first of the reasons.
+    pub fn add_bot(
+        &mut self,
+        bot: &Sourced<Bot>,
+        target: Option<String>,
+        reasons: &[&'static str],
+    ) {
+        self.add_value(bot, target, reasons);
+        let first = &reasons[..reasons.len().min(1)];
+        self.add_patterns(&bot.value, first);
+        let Bot {
+            boost,
+            dash,
+            freeze,
+            gun,
+            ..
+        } = &bot.value;
+        if let Some(boost) = boost {
+            self.add_value(boost, None, first);
+        }
+        if let Some(dash) = dash {
+            self.add_value(dash, None, first);
+        }
+        if let Some(freeze) = freeze {
+            self.add_value(freeze, None, first);
+        }
+        if let Some(gun) = gun {
+            self.add_value(gun, None, first);
+        }
+    }
+
+    /// Says why the new file does not have the ways in which a bot moves.
+    pub fn add_patterns(&mut self, bot: &Bot, reasons: &[&'static str]) {
+        for pattern in &bot.patterns {
+            self.add_value(pattern, None, reasons);
         }
     }
 

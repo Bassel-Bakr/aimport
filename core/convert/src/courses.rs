@@ -8,17 +8,34 @@ mod tests;
 use crate::numbers::CONVERT;
 use crate::rebounds::Played;
 use contracts::scenario::Scenario;
-use contracts::scenario::profiles::Bend;
+use contracts::scenario::map::Effect;
+use contracts::scenario::profiles::{Bend, Mirror};
 use contracts::scene::{Scene, Show, Wish};
+use geometry::maths::Maths;
 use geometry::space::Point;
 use simulation::session::finish;
 
 /// Returns the bends of a run of a source, if others push its player and nothing else moves them. The speeds are those per second of the game, which can go faster than a run.
 pub(crate) fn course(source: Played, scenario: &Scenario) -> Vec<Bend> {
-    let numbers = &CONVERT.courses;
-    if !is_pushed(scenario) {
-        return Vec::new();
+    if is_pushed(scenario) {
+        run(source, scenario)
+    } else {
+        Vec::new()
     }
+}
+
+/// Returns where walls throw the player of a source back in the air, if zones throw about a player without own movement.
+pub(crate) fn mirrors(source: Played, scenario: &Scenario) -> Vec<Mirror> {
+    if is_thrown(scenario) {
+        mirrored(&run(source, scenario))
+    } else {
+        Vec::new()
+    }
+}
+
+/// Plays a source, and returns the bends on the way of its player.
+fn run(source: Played, scenario: &Scenario) -> Vec<Bend> {
+    let numbers = &CONVERT.courses;
     let limit = scenario.time_limit.value;
     let wish = Wish {
         time: limit.min(numbers.longest),
@@ -38,6 +55,38 @@ pub(crate) fn course(source: Played, scenario: &Scenario) -> Vec<Bend> {
         let rate = scene.rate / scenario.time_scale.value;
         bends(&track(&scene), rate, numbers.same)
     })
+}
+
+/// Tells whether zones throw a player who does not move by themselves, and whom walls throw back.
+fn is_thrown(scenario: &Scenario) -> bool {
+    let is_adrift = scenario.player.as_ref().is_some_and(|player| {
+        let movement = &player.value.character.movement;
+        let is_still = movement.speed <= 0.0 || movement.acceleration <= 0.0;
+        movement.bounces && is_still && player.value.possession.is_none()
+    });
+    let map = scenario.geometry.as_ref();
+    let mut zones = map.into_iter().flat_map(|map| &map.value.zones);
+    is_adrift && zones.any(|zone| matches!(zone.effect, Effect::Throw(_)))
+}
+
+/// Returns the bends at which the speed on the level stays the same. One that is only stopped by a wall keeps the part along the wall, so it gets slower by the cosine of the turn, and a zone makes the player faster.
+fn mirrored(course: &[Bend]) -> Vec<Mirror> {
+    let numbers = &CONVERT.courses;
+    let level = |speed: Point| Point::new(speed.x, speed.y, 0.0);
+    let pairs = course.windows(2);
+    let found = pairs.filter_map(|pair| {
+        let [before, after] = [level(pair[0].speed), level(pair[1].speed)];
+        let turn = before.unit().dot(after.unit());
+        let kept = after.length() / before.length();
+        let is_turned = turn < numbers.turned.to_radians().cosine();
+        let is_whole = kept > f64::midpoint(1.0, turn) && kept < numbers.thrown;
+        (is_turned && is_whole).then(|| Mirror {
+            place: pair[1].place,
+            out: (after - before).unit(),
+            speed: pair[1].speed,
+        })
+    });
+    found.collect()
 }
 
 /// Tells whether bots push a player who does not move by themselves, and whom nothing pulls down.

@@ -21,6 +21,9 @@ const LIFTED: &str = ", lifted by ";
 /// Start of the reason for a player whose lives limit the misses.
 const MORTAL: &str = "the run now ends when the player has no life left";
 
+/// Part of the reason for a bot that a touch takes away.
+const TOUCHED: &str = "gone as soon as it touches anything";
+
 /// A value of the neutral scenario that a game can keep or lose.
 struct Field {
     /// Name of the value.
@@ -171,6 +174,12 @@ fn is_limited_by_misses(report: &Report, name: &str) -> bool {
     name == "player lives" && reasons.any(|reason| reason.contains(MORTAL))
 }
 
+/// Tells whether a value is the points of a kill, and a report says that a touch takes bots away. In a race, each touch gives a point then, because the time that is left would not count without any (C-121).
+fn is_point_of_a_touch(report: &Report, name: &str) -> bool {
+    let mut reasons = report.entries.iter().flat_map(|entry| &entry.reasons);
+    name == "kill" && reasons.any(|reason| reason.contains(TOUCHED))
+}
+
 /// Returns the factor that a report says all points were multiplied by, which its text only shows rounded.
 fn factor(report: &Report) -> f64 {
     report.factor.unwrap_or(1.0)
@@ -292,6 +301,7 @@ pub fn check_round_trip(
         if !is_converted(&report, &before.sources)
             || !is_converted(&report_back, &between.sources)
             || is_limited_by_misses(&report, before.name)
+            || is_point_of_a_touch(&report, before.name)
         {
             continue;
         }

@@ -16,6 +16,7 @@ fn cast(is_helper: bool) -> Cast {
         is_invincible: false,
         only_headshots: false,
         waits: false,
+        is_deadly: false,
     }
 }
 

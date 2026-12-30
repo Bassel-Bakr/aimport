@@ -146,6 +146,7 @@ fn block((container, changes): (&Container, Vec<BlockChange>)) -> Block {
         things: container.shape.iter().map(thing).chain(hurt).collect(),
         state: state(&container.place, [true; 2]),
         changes,
+        ball: container.ball.map(|radius| radius as f32),
     }
 }
 
@@ -187,7 +188,7 @@ pub(crate) fn describe(scenario: &Scenario, film: Film) -> Scene {
         blocks: Vec::new(),
         eyes: numbers(eyes),
         ahead: [ahead.x, ahead.y, ahead.z].map(|part| part as f32),
-        bots: bots.kinds.iter().map(cast).collect(),
+        bots: bots.kinds.iter().map(|kind| cast(scenario, kind)).collect(),
         arms: player.and_then(|player| Some(held(&player.weapons.first()?.value, speed))),
         others: Vec::new(),
         score: score(scenario),
@@ -351,8 +352,8 @@ fn boxed(kind: &'static str, (middle, turn): (Point, Rotation), size: Point) -> 
     }
 }
 
-/// Describes a kind of bot.
-fn cast(kind: &BotKind) -> Cast {
+/// Describes a kind of bot of a scenario.
+fn cast(scenario: &Scenario, kind: &BotKind) -> Cast {
     let bot = kind.profile.as_ref().map(|bot| &bot.value);
     let hitbox = bot.map(|bot| &bot.character.hitbox);
     let head = hitbox.and_then(|hitbox| {
@@ -375,6 +376,7 @@ fn cast(kind: &BotKind) -> Cast {
         is_invincible: bot.is_some_and(|bot| bot.character.invincible),
         only_headshots: hitbox.is_some_and(|hitbox| hitbox.only_headshots),
         waits: bot.is_some_and(|bot| bot.waits),
+        is_deadly: bot.is_some_and(|bot| scenario.is_deadly(bot)),
     }
 }
 

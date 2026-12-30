@@ -85,6 +85,7 @@ It has the neutral scenario (`scenario`), the report, what can be wrong in a fil
 be in the report. A reader notes every value of the scenario with `Report::expect`, and `Report::finish` reports each one that the
 writer left out. So a new trainer is honest from its first day, and gets better feature by feature. A test converts to a trainer
 that writes nothing, and finds every setting in the report.
+If a bot becomes something else, such as a launch pad or a block, `Report::add_bot` also says that its movement and its weapon are gone.
 
 ## Feature folders
 

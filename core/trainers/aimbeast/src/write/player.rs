@@ -14,6 +14,7 @@ use crate::jump::air::time_in_air;
 use crate::movement::takes;
 use crate::reaction::{knockback, slowing};
 use crate::weapon;
+use contracts::choices::{Choice, Choices};
 use contracts::report::Report;
 use contracts::scenario::profiles::{Character, Player, Possession, Range, Weapon};
 use contracts::scenario::{Scenario, Sourced};
@@ -22,6 +23,7 @@ use contracts::scenario::{Scenario, Sourced};
 pub(crate) fn write(
     scenario: &Scenario,
     player: &Sourced<Player>,
+    choices: Choices,
     parts: &mut Parts,
     report: &mut Report,
 ) -> Result<String, Box<dyn Error>> {
@@ -33,6 +35,7 @@ pub(crate) fn write(
         above: _,
         rocket,
         course: _,
+        mirrors: _,
         touches: _,
         bite: _,
     } = &player.value;
@@ -62,7 +65,8 @@ pub(crate) fn write(
     }
     if let Some(leap) = rocket.and_then(|rocket| Leap::new(rocket, character)) {
         leap.change(&mut changes);
-        report.note(leap.note());
+        report.note(leap.note(choices.has(Choice::Leap)));
+        report.offer(Choice::Leap);
     }
     let name = parts.add(&CHARACTER, &character.name, &CHARACTER_RECORDS, changes)?;
     let mut target = format!("{name}.{}", CHARACTER.extension);

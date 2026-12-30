@@ -154,8 +154,6 @@ pub struct All {
     pub score_systems: ScoreSystems,
     /// Those of `session::write`.
     pub session_write: SessionWrite,
-    /// Those of `spawn::corners`.
-    pub spawn_corners: SpawnCorners,
     /// Those of `spawn::crowds`.
     pub spawn_crowds: SpawnCrowds,
     /// Those of `spawn::heights`.
@@ -210,6 +208,8 @@ pub struct All {
     pub zone_springs: ZoneSprings,
     /// Those of `zone::walls`.
     pub zone_walls: ZoneWalls,
+    /// Those of `zone::mirrors`.
+    pub zone_mirrors: ZoneMirrors,
     /// Those of `zone::shoves`.
     pub zone_shoves: ZoneShoves,
     /// Those of `zone::route`.
@@ -1171,16 +1171,6 @@ pub struct SessionWrite {
     pub rounding_error: f64,
 }
 
-/// The numbers of `spawn::corners`.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SpawnCorners {
-    /// Way in centimetres from a corner to where the new side begins.
-    pub cut: f64,
-    /// Thickness in centimetres of a new side.
-    pub plate: f64,
-}
-
 /// The numbers of `spawn::crowds`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1524,6 +1514,24 @@ pub struct ZoneWalls {
     pub thickness: f64,
 }
 
+/// The numbers of `zone::mirrors`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZoneMirrors {
+    /// Which part of all moments a place needs at least to get a launch pad.
+    pub least: f64,
+    /// Which part of them all these places need together.
+    pub whole: f64,
+    /// By how many degrees the ways after that may differ at the same wall.
+    pub angle: f64,
+    /// How far above the head of a player on the ground the launch pad begins, and how high it is at least, in centimetres.
+    pub above: f64,
+    /// How thick it is.
+    pub thickness: f64,
+    /// How far it reaches along the wall.
+    pub wide: f64,
+}
+
 /// The numbers of `zone::shoves`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1600,8 +1608,20 @@ pub struct ZoneThings {
 pub struct ZoneMovers {
     /// Half the width that a moving block has at least, in centimetres.
     pub thinnest: f64,
-    /// How many seconds a moving block waits at most at an end before it goes back.
+    /// Seconds between two ends of the timer of a block that goes on as soon as it has arrived.
     pub often: f64,
+    /// How many seconds a moving block may stand still at first where it turns.
+    pub patience: f64,
+    /// How many seconds earlier than its timer a moving block arrives. That has to be more than two frames.
+    pub spare: f64,
+    /// By how many seconds the first ways of a moving block may miss its second turn.
+    pub uneven: f64,
+    /// In how many steps it goes to its first turn at most.
+    pub steps: usize,
+    /// How far below the floor a moving block is while another one stands in for it, in centimetres.
+    pub sunk: f64,
+    /// By how many centimetres a plate may differ from a square and from its thickness, because files have 32 bits.
+    pub even: f64,
     /// How thick the plate on the floor is that shows how wide something deadly looks, in centimetres.
     pub plate: f64,
     /// How high the block above it reaches that ends the run.

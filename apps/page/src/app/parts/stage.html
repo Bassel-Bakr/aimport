@@ -44,6 +44,14 @@
   >
     Click to start. Esc ends the run.
   </p>
-  } }
+  } } @if (session.loading().includes(side)) {
+  <div
+    class="pointer-events-none absolute inset-0 grid place-content-center justify-items-center gap-4 bg-black/65 p-4 text-center text-base font-medium"
+    aria-hidden="true"
+  >
+    <span class="icon icon-[lucide--loader-circle] size-14 animate-spin"></span>
+    {{ notice.text() }}
+  </div>
+  }
 </figure>
 }

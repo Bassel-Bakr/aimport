@@ -1,10 +1,11 @@
 //! Plays a small cave whose diver only moves the mouse in the source (docs/porting-followup.md, C-121).
 
 use aimbeast::Aimbeast;
-use contracts::Effort;
+use contracts::choices::{Choice, Choices};
 use contracts::run::{Later, Moment, Talk, Turn};
 use contracts::scene::Show;
 use contracts::trainer::{FileName, FindFile, Trainer};
+use contracts::{Effort, Options};
 use geometry::maths::Maths;
 use kovaaks::Kovaaks;
 use simulation::session::finish;
@@ -98,14 +99,15 @@ struct Run {
     score: Option<f64>,
 }
 
-/// Plays a scenario without any key: the view turns to the nearest bot ahead, over the wall until the player is behind that.
-fn swim(game: &dyn Trainer, file: &[u8], find_file: FindFile) -> Run {
+/// Plays a scenario with the key for ahead, or without any: the view turns to the nearest bot ahead, over the wall until the player is behind that.
+fn swim(game: &dyn Trainer, file: &[u8], find_file: FindFile, ahead: f64) -> Run {
     let run: Rc<Cell<Run>> = Rc::default();
     let (seen, mut now) = (run.clone(), 0.0);
     let mut talk = move |moments: Vec<Moment>| {
         now += 1.0 / 60.0;
         let mut turn = Turn {
             until: now,
+            keys: [ahead, 0.0],
             ..Turn::default()
         };
         if let Some(moment) = moments.last() {
@@ -116,13 +118,13 @@ fn swim(game: &dyn Trainer, file: &[u8], find_file: FindFile) -> Run {
                 score: moment.score,
             });
             let eyes = moment.eyes.unwrap_or_default().map(f64::from);
-            let ahead = moment
+            let next = moment
                 .bots
                 .iter()
                 .flatten()
                 .map(|bot| bot.place.map(f64::from));
-            let ahead = ahead.min_by(|one, other| one[0].total_cmp(&other[0]));
-            let mut way = ahead.unwrap_or(eyes);
+            let next = next.min_by(|one, other| one[0].total_cmp(&other[0]));
+            let mut way = next.unwrap_or(eyes);
             if eyes[0] < 150.0 && way[0] > 0.0 {
                 way = [
                     eyes[0] + 100.0,
@@ -153,7 +155,7 @@ fn divers_only_turn_the_view() {
     let source = scenario(TAPE);
     let file = tape();
     let find_file = |name: &FileName| (name.to_string() == "File.bin").then(|| file.clone());
-    let old = swim(&Kovaaks, source.as_bytes(), &find_file);
+    let old = swim(&Kovaaks, source.as_bytes(), &find_file, 0.0);
     assert!(old.left == 0 && old.end.is_some(), "{old:?}");
     let converted = convert::convert(
         &Kovaaks,
@@ -170,9 +172,45 @@ fn divers_only_turn_the_view() {
         let part = parts.find(|part| part.file_name().eq_ignore_ascii_case(&name.to_string()));
         part.map(|part| part.content.clone())
     };
-    let run = swim(&Aimbeast, &new.content, &parts);
+    let run = swim(&Aimbeast, &new.content, &parts, 0.0);
     assert!(run.left == 0 && run.end.is_some(), "{run:?}\n{report}");
     assert!(run.score.is_some_and(|score| score > 0.0), "{run:?}");
     let [old, new] = [old, run].map(|run| run.end.unwrap_or_default());
     assert!((new - old).abs() < 0.25 * old, "{new} instead of {old} s");
+}
+
+/// Whoever chooses to hold the key for ahead gets nowhere without it, and to all bots with it. The report says why another key is needed (C-122, C-123).
+#[test]
+fn divers_can_choose_to_hold_the_key() {
+    let source = scenario(TAPE);
+    let file = tape();
+    let find_file = |name: &FileName| (name.to_string() == "File.bin").then(|| file.clone());
+    let options = Options {
+        effort: Effort::Quick,
+        choices: Choices::default().with(Choice::Carried, false),
+    };
+    let converted = convert::convert(
+        &Kovaaks,
+        &Aimbeast,
+        source.as_bytes(),
+        "File",
+        "File",
+        &find_file,
+        options,
+    );
+    let (new, report) = converted.expect("the scenario is valid");
+    assert_eq!(report.offers, [Choice::Carried]);
+    let mut reasons = report.entries.iter().flat_map(|entry| &entry.reasons);
+    assert!(
+        reasons.any(|reason| reason.contains("as chosen")),
+        "{report}"
+    );
+    let parts = |name: &FileName| {
+        let mut parts = new.parts.iter();
+        let part = parts.find(|part| part.file_name().eq_ignore_ascii_case(&name.to_string()));
+        part.map(|part| part.content.clone())
+    };
+    let [with, without] = [1.0, 0.0].map(|key| swim(&Aimbeast, &new.content, &parts, key));
+    assert!(with.left == 0 && with.end.is_some(), "{with:?}");
+    assert!(without.left == 2 && without.end.is_none(), "{without:?}");
 }

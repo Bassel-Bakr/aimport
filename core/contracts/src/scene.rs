@@ -97,6 +97,8 @@ pub struct Block {
     pub state: BlockState,
     /// How it changes while somebody watches.
     pub changes: Vec<BlockChange>,
+    /// The radius of the ball on the floor that it stands for in a conversion, if it shows where a bot is that ends the run at a touch (docs/porting-followup.md, C-118).
+    pub ball: Option<f32>,
 }
 
 /// A change of a block of the map while somebody watches.
@@ -233,4 +235,6 @@ pub struct Cast {
     pub only_headshots: bool,
     /// Whether it does not move before the first hit.
     pub waits: bool,
+    /// Whether it moves and the run ends when the player hits or touches it.
+    pub is_deadly: bool,
 }

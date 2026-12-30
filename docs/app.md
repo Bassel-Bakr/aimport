@@ -64,14 +64,12 @@ game on the same computer.
    number plays the same way again. "New seed" chooses another one.
 7. **Play it yourself.** Each picture has a button for that (see below).
 8. **Report.** What the conversion lost, with the same reasons that `aimport convert` prints (see below).
-9. **Use recordings.** A switch above the report, which is only there if the bots of an Aimbeast scenario repeat recorded
-   movement that KovaaKs can repeat too (C-089). It is off at first, and the bots move at random with similar times. With it, they
-   repeat the recording, but don't turn around at walls, and the conversion has a second file. The text beside the switch
-   says that. The switch counts for watching, playing, installing and copies, and goes off with another scenario.
+9. **Choices.** Checkboxes above the report, one for each reason why this conversion cannot be the same (C-123), and none if there is no such reason. Each says the reason, what it does and what happens without it. The way that is recommended is marked
+   and chosen at first. They do not depend on each other. They count for watching, playing, installing and copies, and go back to what is recommended with another scenario.
 10. **Edit a copy.** Changes the settings and the map of a copy (docs/builder.md).
 11. **Convert or not.** The switch "Convert to …" at the top is on at first, and the page remembers it. Without it, the
-   app is only about the scenario itself: one large picture, the numbers and runs of its own game, and no report, "Use
-   recordings" or "Install". Nothing is converted then, so a scenario is there sooner, and it also opens if its conversion
+   app is only about the scenario itself: one large picture, the numbers and runs of its own game, and no report, choices
+   or "Install". Nothing is converted then, so a scenario is there sooner, and it also opens if its conversion
    would fail. Copies are saved without a conversion.
 12. **Score.** How many points a run can give at most, and what sets that limit (see below).
 13. **Install.** Writes the conversion into the folders of the other game, named `Kov2Beast …` or `Beast2Kov …`. Nothing
@@ -88,6 +86,8 @@ A button in the bar at the top switches between dark and light, and the page rem
   with "Report", "Numbers", "Playing", "Score" and "Similar". Without a conversion, there is one picture with all the room and no "Report".
   Both sides can be made wider or narrower at their edge, and closed until only a bar of icons is left (docs/builder.md, "The panels").
 - **Messages.** One line above the pictures says how things go, and what went wrong.
+- **Loading.** A large spinner lies over each picture that is not ready yet. If only the conversion changes, as with a choice or the switch for
+  converting, the picture of the original stays free and goes on.
 - **Narrow windows.** Below 1280 pixels, the panel with the report is below the pictures and scrolls with them. The pictures
   leave room for its first lines, so that everybody sees that it is there, and its tabs stay at the top. After a run, the
   page scrolls to its results. Below 768 pixels, a switch shows either the list or the pictures with the report, and "About"

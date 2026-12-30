@@ -40,7 +40,7 @@ pub struct Door {
     pub place: Point,
     /// How long it is along each axis.
     pub size: Point,
-    /// The number of kills after which it is gone.
+    /// The number of kills after which it is gone. With 0, it never was there.
     pub kills: u32,
 }
 
@@ -53,16 +53,16 @@ pub struct Way {
     pub rotation: Rotation,
     /// Where it leads.
     pub passage: Passage,
-    /// The number of kills after which it is open.
+    /// The number of kills after which it is open. With 0, it always is.
     pub kills: u32,
 }
 
 /// Something that goes back and forth on a straight line for the whole run, and ends it when the player touches it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Mover {
-    /// The two places between which it moves. It begins at the first one.
+    /// The two places between which it moves.
     pub ends: [Point; 2],
-    /// How many seconds of the game it waits there at first.
+    /// After how many seconds of the game it first turns, at the first of them. Until then, it comes from the second one.
     pub wait: f64,
     /// How many seconds of the game it takes from one end to the other.
     pub time: f64,

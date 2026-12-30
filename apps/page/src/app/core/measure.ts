@@ -2,7 +2,7 @@
 
 import type { Scene } from './data';
 import { PARTS, eyesOf, momentOf } from './tracks';
-import { type Vec3, length, minus } from './vectors';
+import { type Vec3, length, minus, plus } from './vectors';
 
 const QUICKEST = 20000;
 
@@ -83,7 +83,7 @@ export function measure(scene: Scene): Measures {
   return { speed, far: range(far), high: range(high), wide: range(widths) };
 }
 
-/** Returns the box around the eyes of the player and all places of targets. */
+/** Returns the box around the eyes of the player and all places of targets. Blocks that stand for one count on the level: while another one stands in for them, they are far below. */
 export function bounds(scene: Scene): Bounds {
   const low: Vec3 = [...scene.eyes];
   const high: Vec3 = [...scene.eyes];
@@ -95,5 +95,45 @@ export function bounds(scene: Scene): Bounds {
     place?.forEach(grow);
   }
   scene.player.forEach((value, i) => grow(value, i % 3));
+  for (const { state, changes } of scene.blocks.filter(({ ball }) => ball !== null)) {
+    for (const { place } of [state, ...changes.map((change) => change.state)])
+      place.slice(0, 2).forEach(grow);
+  }
   return { low, high };
+}
+
+/** The least span of a map that is seen from above, in cm. */
+const LEAST_SPAN = 600;
+/** How high above the map the camera is, as a share of its span. */
+const RISE = 0.85;
+/** How far above the map things are still shown, in cm. */
+const CUT = 150;
+
+/** Where a camera above a scene sees all of it. */
+export interface Overview {
+  /** Where the camera is, measured from the eyes of the player. */
+  offset: Vec3;
+  /** How far the longer side of the map goes. */
+  span: number;
+  /** How far the lowest thing is above the eyes, or below them if it is negative. */
+  lowest: number;
+  /** How far above the eyes the highest things are that the picture shows. */
+  highest: number;
+}
+
+/** Returns where a camera above a scene sees all of it. */
+export function overview(scene: Scene): Overview {
+  const { low, high } = bounds(scene);
+  const span = Math.max(high[0] - low[0], high[1] - low[1], LEAST_SPAN);
+  const middle = (axis: number) => (low[axis] + high[axis]) / 2 - scene.eyes[axis];
+  const [lowest, top] = [low[2] - scene.eyes[2], high[2] - scene.eyes[2]];
+  const offset: Vec3 = [middle(0), middle(1), top + RISE * span];
+  return { offset, span, lowest, highest: top + CUT };
+}
+
+/** Returns where the camera is above another scene, measured from the eyes there, so that it shows the same part of the map in the same size. The heights count from the lowest things, because a player can be far above them in only one of the two. */
+export function above(camera: Vec3, first: Overview, own: Overview): Vec3 {
+  const share = own.span / first.span;
+  const [x, y] = plus(own.offset, minus(camera, first.offset), share);
+  return [x, y, own.lowest + share * (camera[2] - first.lowest)];
 }

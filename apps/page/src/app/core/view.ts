@@ -77,6 +77,8 @@ const COLOURS: Record<ThingKind, Colour> = {
 const BOT: Colour = [1, 0.62, 0.2, 1];
 const GLOW: Colour = [1, 0.95, 0.8, 1];
 const HEAD: Colour = [1, 0.36, 0.3, 1];
+/** Of what ends the run at a touch. */
+const DEADLY: Colour = [0.95, 0.22, 0.18, 1];
 const HELPER: Colour = [0.4, 0.65, 1, 0.45];
 const TRAIL_COLOUR: Colour = [1, 0.85, 0.5, 1];
 const WHITE: Colour = [1, 1, 1, 1];
@@ -475,6 +477,7 @@ export class View {
     this.states = now;
     const all = scene.blocks.map((block, i) => {
       const state = now[i];
+      if (block.ball !== null) return { state, things: [] };
       const things = placed(block, state).map((thing, j) => ({ thing, colour: colours[i][j] }));
       return { state, things };
     });
@@ -547,10 +550,11 @@ export class View {
     gl.depthMask(true);
     this.put(map.solid, { grid: 1 });
     if (moving) this.put(moving.solid, { grid: 1 });
-    const isHelper = (bot: Shown) => scene.bots[bot.kind].is_helper;
+    const isHelper = ({ kind }: Shown) => scene.bots[kind].is_helper && !scene.bots[kind].is_deadly;
     for (const bot of bots) {
-      if (!isHelper(bot)) this.putBot(scene, bot, bot.glow ? GLOW : tired(bot.share ?? 1));
+      if (!isHelper(bot)) this.putBot(scene, bot, this.paint(scene, bot));
     }
+    this.putBalls(scene);
     if (trails !== undefined) this.putTrails(scene, trails);
     if (marks) this.putMarks(marks, false);
     gl.enable(gl.BLEND);
@@ -562,6 +566,28 @@ export class View {
     if (clips && moving) this.put(moving.hidden);
     gl.depthMask(true);
     if (marks) this.putMarks(marks.top, true);
+  }
+
+  /** Returns the colour of a bot. */
+  private paint({ bots }: Scene, { kind, glow, share }: Shown): Colour {
+    if (glow) return GLOW;
+    return bots[kind].is_deadly ? DEADLY : tired(share ?? 1);
+  }
+
+  /** Draws the balls for which blocks stand that end the run at a touch, each on the lower side of its block. */
+  private putBalls({ blocks }: Scene): void {
+    blocks.forEach(({ things, state, ball }, i) => {
+      const { place, axes: own, is_seen } = this.states?.[i] ?? state;
+      if (ball === null || !is_seen) return;
+      const corners = things.flatMap(({ sides }) => sides.flat());
+      const middle = (axis: number) => {
+        const all = corners.map((corner) => corner[axis]);
+        return (Math.min(...all) + Math.max(...all)) / 2;
+      };
+      const base = own.reduce((sum, axis, n) => plus(sum, axis, middle(n)), place);
+      const move: Vec3 = [base[0], base[1], place[2] + ball];
+      this.put(this.shapes.sphere, { move, size: [ball, ball, ball], paint: DEADLY });
+    });
   }
 
   /** Draws lines and balls, on top of everything if wanted. */

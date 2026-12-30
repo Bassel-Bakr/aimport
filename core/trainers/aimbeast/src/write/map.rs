@@ -29,6 +29,7 @@ use crate::spawn::write::point_records;
 use crate::wall::slopes::with_ends;
 use crate::write::bots::NewBots;
 use crate::zone::arrivals::arrivals;
+use crate::zone::mirrors::{self, MIRRORED, SLOWED};
 use crate::zone::shoves::Shoves;
 use crate::zone::springs::Spring;
 use crate::zone::trapdoors::Trapdoor;
@@ -133,7 +134,7 @@ pub(crate) fn write(
     if let Some(hole) = &start.hole {
         invisible = hole.cut(&invisible);
     }
-    invisible.extend(start.ground.iter().chain(&start.corners).flat_map(build));
+    invisible.extend(start.ground.iter().flat_map(build));
     let fates = bots
         .kinds
         .iter()
@@ -185,6 +186,12 @@ pub(crate) fn write(
     let back = back.map_or_else(Vec::new, |it| walls::pads(&it.value, &map, &obstacles));
     reasons.extend((!back.is_empty()).then_some(BACK));
     things.add_pads(&back);
+    let thrown = player.zip(start.guided_way());
+    let mirrors = thrown.map(|(player, way)| mirrors::pads(player, way));
+    let mirrors = mirrors.unwrap_or_default();
+    things.add_pads(&mirrors);
+    let bounces = thrown.is_some_and(|(player, _)| player.character.movement.bounces);
+    reasons.extend(bounces.then_some(if mirrors.is_empty() { SLOWED } else { MIRRORED }));
     things.add_rooms(sides.map_or(&[], |sides| &sides.portals));
     for shaft in &shafts {
         things.add_trapdoor(shaft, &map, visitor.as_ref());

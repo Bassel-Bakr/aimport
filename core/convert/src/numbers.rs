@@ -100,6 +100,10 @@ pub struct Courses {
     pub still: f64,
     /// How little two ways differ, as a part of the square of their speeds, if they count as parallel.
     pub parallel: f64,
+    /// By how many degrees a wall has to turn the player at least to throw them back.
+    pub turned: f64,
+    /// Up to which multiple of the speed before it is still that of the player, and not that of a zone which throws them.
+    pub thrown: f64,
 }
 
 /// The numbers of `touches`.
@@ -112,8 +116,6 @@ pub struct Touches {
     pub seed: u64,
     /// For how many seconds it is played at most.
     pub longest: f64,
-    /// How many seconds of the game something may stand still at the begin.
-    pub patience: f64,
     /// How far from its ends a bot may turn, as a part of its way.
     pub near: f64,
     /// How far beside its line a bot may be, as a part of its way.

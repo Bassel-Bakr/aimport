@@ -139,6 +139,11 @@ pub(crate) async fn play(
     scene.time_limit = customs.end.limit;
     scene.camera = customs.camera;
     hide_pads(&mut scene, &map);
+    let casts = scene.bots.iter_mut().zip(&scenario.bots.value.kinds);
+    for (cast, kind) in casts {
+        let own = name(kind).and_then(|name| owns.get(name));
+        cast.is_deadly |= own.is_some_and(|own| ends_run(kind, &own.acts));
+    }
     let field = scenario.field_of_view.value;
     scene.fields = field.map(|range| [range.min, range.max].map(|it| it as f32));
     scene.unplayed.extend(grounds::unplayed(&map));
@@ -146,6 +151,14 @@ pub(crate) async fn play(
     let is_silent = names.any(|name| customs::is_silent(&files.load(&BOT, &BOT_RECORDS, name)));
     scene.unplayed.extend(is_silent.then(|| SILENT.to_owned()));
     scene
+}
+
+/// Tells whether a bot moves and one of its events ends the run at a hit or a touch.
+fn ends_run(kind: &BotKind, acts: &[Act]) -> bool {
+    let moves = kind.profile.as_ref().is_some_and(|bot| bot.value.moves());
+    let is_end = |act: &Act| matches!(act.deed, Deed::Ask(Ask::End, _));
+    let is_cue = |act: &Act| matches!(act.cue, Cue::Hit | Cue::Touch);
+    moves && acts.iter().any(|act| is_cue(act) && is_end(act))
 }
 
 /// Says of the launch pads of a scene that nobody sees them, unless the map shows some of them (`Jump_Pad_Struct`).

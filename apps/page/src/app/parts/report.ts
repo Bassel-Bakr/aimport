@@ -3,6 +3,7 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 
+import { WORDS } from '../core/choices';
 import { LOOKS } from '../core/looks';
 import { ORDER, partsOf, read } from '../core/report';
 import { Panes } from '../state/panes';
@@ -26,6 +27,13 @@ export class Report {
   protected readonly session = inject(Session);
   /** What is open. */
   protected readonly panes = inject(Panes);
+  /** What somebody can choose for the conversion, with the words for it. */
+  protected readonly offers = computed(() =>
+    (this.session.pair()?.offers ?? []).flatMap((offer) => {
+      const words = WORDS[offer.key];
+      return words ? [{ ...offer, words }] : [];
+    }),
+  );
   /** How the conversion does what its game does in another way. */
   protected readonly notes = computed(() =>
     (this.session.pair()?.notes ?? []).map((note) => ({ ...note, parts: partsOf(note) })),

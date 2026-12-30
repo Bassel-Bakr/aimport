@@ -24,6 +24,7 @@ fn player(bounces: bool) -> Player {
         above: None,
         rocket: None,
         course: Vec::new(),
+        mirrors: Vec::new(),
         touches: false,
         bite: 0.0,
         possession: Some(Sourced::unsourced(Possession {

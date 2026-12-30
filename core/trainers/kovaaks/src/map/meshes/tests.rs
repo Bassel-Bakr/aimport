@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::KOVAAKS;
+use crate::map::shells;
 
 use contracts::scenario::map::Map;
 use geometry::mesh::Placement;
@@ -123,13 +124,18 @@ const MESHES: [(&str, [Heights; 2]); 33] = [
     ),
 ];
 
-/// Places a mesh with another length along each axis.
-fn place(mesh: &str, rotation: Rotation) -> Map {
-    let brush = Placement {
+/// Returns the place of a brush with another length along each axis.
+fn brush(rotation: Rotation) -> Placement {
+    Placement {
         position: Point::new(1000.0, 2000.0, 300.0),
         rotation,
         scale: Point::new(2.0, 4.0, 1.0) * KOVAAKS.file_json.length,
-    };
+    }
+}
+
+/// Places a mesh with another length along each axis.
+fn place(mesh: &str, rotation: Rotation) -> Map {
+    let brush = brush(rotation);
     let parts = parts(mesh).expect("the mesh is known");
     let solids = parts.iter().map(|part| part.place(&brush, Surface::Wall));
     Map {
@@ -190,4 +196,57 @@ fn flat_brushes_are_solid() {
     };
     let solid = parts("Cube").expect("a cube is known")[0].place(&brush, Surface::Wall);
     assert_eq!(solid.size, Point::new(100.0, 1.0, 200.0));
+}
+
+/// Meshes whose solids still have other sides than the game (docs/porting-followup.md, "Sides of the blocks"). Whoever makes one of them the same takes it out here. No other one may come in without a reason there.
+const COARSE: &[&str] = &[
+    "Concave",
+    "Cone",
+    "Cylinder",
+    "Dome",
+    "Hemisphere",
+    "NarrowCapsule",
+    "Pipe180",
+    "Pipe90",
+    "QuarterHemisphere",
+    "RampConcave",
+    "RampConvex",
+    "Sphere",
+    "StairsConvex",
+    "StairsSpiral",
+    "Torus",
+    "Trim90In",
+    "Trim90Out",
+    "WideCapsule",
+];
+
+/// The solids of a mesh end where the sides of the game's own mesh are, which `constants/kovaaks/shells.json` has from its files. Until 2026-12-30, a tube had 16 sides and not 32, so a curved wall stood up to 40 cm too far in the room, and the player of "Anti-Centering" was slower along it.
+#[test]
+fn walls_are_where_the_game_has_them() {
+    const BESIDE: f64 = 0.3;
+    KOVAAKS.load();
+    let mut coarse: Vec<&str> = Vec::new();
+    for mesh in names() {
+        let brush = brush(Rotation::default());
+        let Some(sides) = shells::of_mesh(mesh, &brush) else {
+            continue;
+        };
+        let map = place(mesh, Rotation::default());
+        let solids = Obstacles::of(&map);
+        let is_beside = |side: &Vec<Point>| {
+            let middle = side.iter().fold(Point::default(), |sum, it| sum + *it);
+            let middle = middle * (1.0 / side.len() as f64);
+            let out = (side[1] - side[0]).cross(side[2] - side[0]).unit() * BESIDE;
+            solids.contains(middle + out) == solids.contains(middle - out)
+        };
+        if sides.iter().any(is_beside) {
+            coarse.push(mesh);
+        }
+    }
+    coarse.sort_unstable();
+    coarse.dedup();
+    assert_eq!(
+        coarse, COARSE,
+        "BLOCKED: the solids of these meshes are not where the game has their sides. Measure them in the game's files (constants/kovaaks/shells.json) and give the solid the same sides, do not choose a number of sides. If the other game has no such block, write the reason into docs/porting-followup.md and the name into COARSE."
+    );
 }

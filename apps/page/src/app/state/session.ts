@@ -2,12 +2,13 @@
 
 import { Service, computed, inject, signal } from '@angular/core';
 
+import { isTicked } from '../core/choices';
 import type { Change, Line, Pair, Plan } from '../core/data';
 import { advice } from '../core/download';
-import { bounds } from '../core/measure';
+import { overview } from '../core/measure';
 import { type Count, type Mouse, Run } from '../core/run';
 import type { Stretch } from '../core/stretch';
-import { type Vec3, clamp, eyeOf } from '../core/vectors';
+import { clamp, eyeOf } from '../core/vectors';
 import { Builder } from './builder';
 import { Catalog } from './catalog';
 import { Grip } from './grip';
@@ -47,8 +48,10 @@ export class Session {
   readonly id = signal<number | null>(null);
   /** The scenario and its conversion. */
   readonly pair = signal<Pair | null>(null);
+  /** The numbers of the pictures that the server works on. */
+  readonly loading = signal<number[]>([]);
   /** Whether the server is at work. */
-  readonly isBusy = signal(false);
+  readonly isBusy = computed(() => this.loading().length > 0);
   /** Whether the versions belong to the scenario and everything went well. */
   readonly isReady = signal(false);
   /** Count of installed files that would be replaced. The next click does that. */
@@ -101,8 +104,8 @@ export class Session {
     const other = this.other();
     return other ? [this.title(), other.name] : this.games();
   });
-  /** Whether the conversion may use recordings. */
-  readonly usesRecordings = this.server.usesRecordings.asReadonly();
+  /** Where a camera above each version sees all of it. */
+  readonly overviews = computed(() => (this.pair()?.scenes ?? []).map(overview));
   /** Whether somebody can play. */
   readonly canPlay = computed(() => Boolean(this.pair()) && !this.isBusy() && !this.run());
   /** The name above the pictures. */
@@ -115,6 +118,8 @@ export class Session {
   begin: (side: number) => void = () => undefined;
   /** Counts the questions to the server, so that late answers do not matter. */
   private asked = 0;
+  /** What the first picture shows: the wish and the changes that it was played with. */
+  private first = '';
 
   /** Connects the copy with the pictures. */
   constructor() {
@@ -138,24 +143,26 @@ export class Session {
     this.id.set(id);
     this.conflicts.set(0);
     if (isNew) {
-      this.server.usesRecordings.set(false);
+      this.server.choices.set({});
       this.results.set([null, null]);
       this.other.set(null);
       this.stretch.set(null);
       this.panes.place.set('stage');
     }
     this.isReady.set(false);
-    this.isBusy.set(true);
+    const first = JSON.stringify([this.wish, this.plan]);
+    this.loading.set(first === this.first ? [1] : [0, 1]);
     const work = this.showsConversion() ? 'Converting and playing' : 'Playing';
     this.notice.say(`${work}. Some scenarios take a few seconds.`);
     try {
       const pair = await this.server.play(this.wish, this.plan, this.other()?.id);
       if (number !== this.asked) return;
-      this.isBusy.set(false);
+      this.loading.set([]);
+      this.first = first;
       this.show(pair, isNew);
     } catch (error) {
       if (number !== this.asked) return;
-      this.isBusy.set(false);
+      this.loading.set([]);
       this.grip.settle();
       if (this.builder.isOn() && error instanceof Error) this.builder.refuse(error.message);
       else this.notice.complain(error);
@@ -178,7 +185,8 @@ export class Session {
     this.pair.set(pair);
     if (isCopy) this.builder.accept(pair);
     this.grip.settle();
-    if (isNew) this.aim('eyes');
+    const isFromAbove = pair.offers.some(({ key }) => key === 'touch');
+    if (isNew) this.aim(isFromAbove ? 'above' : 'eyes');
     const waits = pair.scenes[0].bots.some((bot) => bot.waits) && !this.life();
     const hint = ' Its bots wait for the first hit, which they get after a second here.';
     const [, name] = pair.names;
@@ -210,9 +218,9 @@ export class Session {
     this.reload();
   }
 
-  /** Lets the conversion use recordings, or not. */
-  setRecordings(isOn: boolean): void {
-    this.server.usesRecordings.set(isOn);
+  /** Ticks a choice for the conversion, or not. All others stay as they are. */
+  setChoice(key: string, isOn: boolean): void {
+    this.server.choices.update((choices) => ({ ...choices, [key]: isOn }));
     this.reload();
   }
 
@@ -325,13 +333,10 @@ export class Session {
     camera.offset = [0, 0, 0];
     camera.highest = null;
     if (mode !== 'above') return;
-    const { low, high } = bounds(scene);
-    const span = Math.max(high[0] - low[0], high[1] - low[1], 600);
-    const middle = (axis: number) => (low[axis] + high[axis]) / 2 - scene.eyes[axis];
-    const top = high[2] - scene.eyes[2];
-    camera.offset = [middle(0), middle(1), top + 0.85 * span] satisfies Vec3;
+    const { offset, highest } = overview(scene);
+    camera.offset = offset;
     camera.pitch = -Math.PI / 2 + 0.001;
-    camera.highest = top + 150;
+    camera.highest = highest;
   }
 
   /** Gets a run of a version ready. The page calls back when it is over. */
@@ -339,7 +344,7 @@ export class Session {
     const scene = this.pair()?.scenes[side];
     const { id } = this.wish;
     if (!scene) return;
-    this.isBusy.set(true);
+    this.loading.set([side]);
     this.notice.say('Getting the run ready.');
     try {
       const other = side ? this.other() : null;
@@ -359,14 +364,15 @@ export class Session {
       const { views, keys } = this.pictures;
       const mouse = { ...this.mouse(), field: clamp(this.mouse().field, 40, 150) };
       const tell = (run: number, turn: object) => this.server.turn(run, turn);
+      const leaps = side === 1 && !other && isTicked(this.pair()?.offers ?? [], 'leap');
       this.run.set({
         side,
-        run: new Run({ view: views[side], scene, begin, tell, keys, mouse, done }),
+        run: new Run({ view: views[side], scene, begin, tell, keys, mouse, leaps, done }),
       });
       this.notice.say('Click into the picture to start.');
     } catch (error) {
       this.notice.complain(error);
     }
-    this.isBusy.set(false);
+    this.loading.set([]);
   }
 }

@@ -18,6 +18,7 @@ use std::sync::{LazyLock, Mutex};
 
 use aimbeast::file::format::{Container, SaveObject, StructArray, Tag, TagValue, Value};
 use aimbeast::file::schema::{BOT, CHARACTER, CLASSES, Class, MAP, SCENARIO};
+use contracts::choices::{Choice, Choices};
 use contracts::report::Report;
 use contracts::scene::{Scene, Show, Wish};
 use contracts::trainer::{FileName, FindFile, Trainer, find_nothing};
@@ -1049,7 +1050,7 @@ fn recordings_come_closer() {
     let [from, to] = [SCENARIO.extension, KOVAAKS].map(|it| find(it).expect("the game is known"));
     let options = Options {
         effort: Effort::Usual,
-        uses_recordings: true,
+        choices: Choices::default().with(Choice::Recordings, true),
     };
     let looks = for_all(&find_files(&AIMBEAST_PATHS, SCENARIO.extension), |path| {
         let file = fs::read(path).expect("the file is readable");

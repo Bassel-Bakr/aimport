@@ -57,22 +57,6 @@ fn other_ways_are_no_movers() {
     assert!(mover(&aside, 0.0, RATE).is_none());
 }
 
-/// A short wait stays. Who would stand still for longer begins at the other end at once.
-#[test]
-fn everything_moves_from_the_begin() {
-    let waiting = |wait: f64| Mover {
-        ends: [Point::new(100.0, 0.0, 0.0), Point::new(2100.0, 0.0, 0.0)],
-        wait,
-        time: 2.0,
-        reach: 52.0,
-        look: 26.0,
-        power: 1.0,
-    };
-    assert_eq!(begun(waiting(0.1)), waiting(0.1));
-    let begun = begun(waiting(1.4));
-    assert_eq!((begun.ends[0].x, begun.wait), (2100.0, 0.0));
-}
-
 /// Reads a scenario whose player sees themselves from above and walks with 750 cm/s, with two bots of a kind that move with some speed.
 fn arena(speed: f64, lives: &str) -> Scenario {
     let text = format!(
@@ -89,14 +73,18 @@ fn arena(speed: f64, lives: &str) -> Scenario {
     scenario
 }
 
-/// Bots that are much slower than the player stand still and wait for a touch, and the report says so. If they come back in the source, their order stays the same as there. Faster ones are nothing to collect.
+/// Bots that are much slower than the player stand still and wait for a touch, and the report says so, also about their way to move. If they come back in the source, their order stays the same as there. Faster ones are nothing to collect.
 #[test]
 fn slow_bots_are_collected() {
     CONVERT.load();
     for (lives, order, kinds) in [("0;0", Order::Fixed, 1), ("1;1", Order::Rounds, 2)] {
         let mut scenario = arena(100.0, lives);
         assert!(is_by_touch(&scenario));
-        change(&mut scenario, Vec::new());
+        let mut report = Report::default();
+        change(&mut scenario, Vec::new(), &mut report);
+        let mut told = report.entries.iter();
+        let sources = ["[Dodge Profile] D".to_owned()];
+        assert!(told.any(|it| it.sources == sources && it.reasons == [UNMOVED]));
         let bots = &scenario.bots.value;
         assert_eq!((bots.order, bots.kinds.len()), (order, kinds), "{lives}");
         let bot = bots.kinds[0].profile.as_ref().expect("it has one");
@@ -105,4 +93,28 @@ fn slow_bots_are_collected() {
         assert!(bot.value.patterns.is_empty() && bot.caveats.contains(&STILL));
     }
     assert!(!is_by_touch(&arena(400.0, "0;0")));
+}
+
+/// A bot that is something else in the new file is told with its way to move and its weapon, so nothing of it is left for the end of the report.
+#[test]
+fn replaced_bots_are_told_whole() {
+    let text = "PlayerProfile=Me\nAddedBots=A.bot\nMapName=Box.map\nPlayerTeam=1\nBotTeams=2\n\
+                [Bot Profile]\nName=A\nCharacterProfile=A\nDodgeProfileNames=D\nUseWeapons=true\nAimingProfileNames=W\n\
+                [Dodge Profile]\nName=D\nToggleLeftRight=true\n[Aim Profile]\nName=W\nShootFov=30\n\
+                [Character Profile]\nName=A\nMaxHealth=1\nMaxSpeed=100\nWeaponProfileNames=Claw\n\
+                [Character Profile]\nName=Me\nMaxHealth=100\n\
+                [Weapon Profile]\nName=Claw\nType=Hitscan\nDamagePerShot=1\n[Map Data]\nreflex map version 8";
+    let game = crate::find("sce").expect("it is known");
+    let read = game.read(text.as_bytes(), "File", &|_| None);
+    let (scenario, _) = read.expect("the scenario is valid");
+    let bot = scenario.bots.value.kinds[0].profile.as_ref();
+    let bot = bot.expect("it has one");
+    let mut report = Report::default();
+    report.add_bot(bot, Some("a block".to_owned()), &["it is a door", "more"]);
+    for source in ["[Dodge Profile] D", "[Weapon Profile] Claw"] {
+        let mut told = report.entries.iter();
+        let told = told.find(|it| it.sources.iter().any(|it| it == source));
+        let told = told.map(|it| (&it.target, it.reasons.as_slice()));
+        assert_eq!(told, Some((&None, &["it is a door"][..])), "{source}");
+    }
 }

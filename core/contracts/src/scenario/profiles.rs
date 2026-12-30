@@ -587,6 +587,8 @@ pub struct Player {
     pub rocket: Option<Rocket>,
     /// Where a player without gravity and without own movement gets another speed, one after the other, if others push them around.
     pub course: Vec<Bend>,
+    /// Where walls throw a player back in the air whom zones throw about, one after the other in a run.
+    pub mirrors: Vec<Mirror>,
     /// Whether the player touches bots instead of shooting at them.
     pub touches: bool,
     /// The damage that the player does to whom they touch, if an ability does that.
@@ -611,6 +613,17 @@ pub struct Bend {
     pub speed: Point,
     /// Seconds of the game from the begin of the run until then.
     pub time: f64,
+}
+
+/// A moment in which a wall throws a player back without a loss of speed.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Mirror {
+    /// Where the eyes are.
+    pub place: Point,
+    /// The direction out of the wall, on the level.
+    pub out: Point,
+    /// The speed after that.
+    pub speed: Point,
 }
 
 /// How an explosion pushes whoever shot, away from its middle.
@@ -815,6 +828,12 @@ impl Bot {
         let length = |time: Range| time.mean().max(SCENARIO.profiles.shortest_pattern);
         let usual = length(self.pattern_time);
         pattern.weight * pattern.time.map_or(1.0, |time| length(time) / usual)
+    }
+
+    /// Tells whether the bot has a pattern and a speed for that.
+    pub fn moves(&self) -> bool {
+        let movement = &self.character.movement;
+        !self.patterns.is_empty() && movement.speed > 0.0 && movement.acceleration > 0.0
     }
 
     /// Tells whether the bot wants to move to a side, ahead or back with any of its patterns, even if

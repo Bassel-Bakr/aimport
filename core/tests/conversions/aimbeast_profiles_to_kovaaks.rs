@@ -9,6 +9,7 @@ use super::*;
 use aimbeast::Aimbeast;
 use aimbeast::file::format::{Container, FString, SaveObject, StructArray, Tag, TagValue, Value};
 use aimbeast::file::schema::{BOT, CLASSES, Class, SCENARIO, WEAPON};
+use contracts::choices::{Choice, Choices};
 use contracts::trainer::FileName;
 use contracts::{Effort, Options};
 use kovaaks::file::format::{Document, Line, Map};
@@ -1330,7 +1331,7 @@ fn convert_tape(changes: &[Named], uses_recordings: bool) -> New {
     let files = [("A.bot", bot), ("Tape.tds", tape)];
     let options = Options {
         effort: Effort::Quick,
-        uses_recordings,
+        choices: Choices::default().with(Choice::Recordings, uses_recordings),
     };
     let (document, report) = convert_by(&[], &|name| find_file(&files, name), options);
     New { document, report }

@@ -410,10 +410,6 @@
   "session_write": {
     "rounding_error": 0.001
   },
-  "spawn_corners": {
-    "cut": 50.0,
-    "plate": 10.0
-  },
   "spawn_crowds": {
     "most_points": 2000,
     "most_single": 5000,
@@ -579,12 +575,26 @@
     "apart": 30.0,
     "thickness": 10.0
   },
+  "zone_mirrors": {
+    "least": 0.1,
+    "whole": 0.9,
+    "angle": 10.0,
+    "above": 10.0,
+    "thickness": 20.0,
+    "wide": 300.0
+  },
   "zone_things": {
     "pad_middle": 10.0
   },
   "zone_movers": {
     "thinnest": 1.0,
     "often": 0.01,
+    "patience": 0.25,
+    "spare": 0.04,
+    "uneven": 0.1,
+    "steps": 5,
+    "sunk": 5000.0,
+    "even": 0.001,
     "plate": 1.0,
     "high": 20.0,
     "floats": 2.15,

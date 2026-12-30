@@ -54,6 +54,7 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Sourced<Player> {
         above: None,
         rocket: rocket(first, shooter),
         course: Vec::new(),
+        mirrors: Vec::new(),
         touches: false,
         bite: pushes::jaws(profiles, profile)[0],
     };

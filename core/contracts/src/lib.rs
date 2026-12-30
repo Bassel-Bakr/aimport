@@ -1,5 +1,6 @@
 //! What the parts of the program agree on.
 
+pub mod choices;
 pub mod controls;
 pub mod draft;
 pub mod numbers;
@@ -31,8 +32,8 @@ pub enum Effort {
 pub struct Options {
     /// How much time it may take.
     pub effort: Effort,
-    /// Whether bots may repeat recorded movement if nothing else comes as close (docs/porting-followup.md, C-089).
-    pub uses_recordings: bool,
+    /// Which way it goes where nothing does the same (docs/porting-followup.md, C-123).
+    pub choices: choices::Choices,
 }
 
 impl From<Effort> for Options {

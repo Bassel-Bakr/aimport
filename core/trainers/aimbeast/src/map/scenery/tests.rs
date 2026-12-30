@@ -57,6 +57,7 @@ fn settle_last(map: &Map, [player, bot]: [f64; 2]) -> (bool, [usize; 2]) {
         above: None,
         rocket: None,
         course: Vec::new(),
+        mirrors: Vec::new(),
         touches: false,
         bite: 0.0,
     };

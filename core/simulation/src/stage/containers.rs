@@ -2,6 +2,9 @@
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
+#[cfg(test)]
+mod tests;
+
 use super::events::News;
 use super::fields::Field;
 use super::numbers;
@@ -31,6 +34,8 @@ pub struct Container {
     pub cue: Option<Cue>,
     /// How it changes.
     pub change: Option<Change>,
+    /// The radius of the ball on the floor that it stands for, if it shows where a bot is that ends the run at a touch.
+    pub ball: Option<f64>,
 }
 
 /// What a block does to whoever touches it: it takes them away or ends the run.
@@ -334,7 +339,7 @@ pub(crate) fn state(place: &Placement, [is_seen, is_solid]: [bool; 2]) -> BlockS
     let long = place.scale;
     BlockState {
         place: numbers(place.position),
-        axes: [x * long.x, y * long.y, z * long.z].map(numbers),
+        axes: [x * long.x, y * long.y, z * long.z].map(|axis| axis.axes().map(|part| part as f32)),
         is_seen,
         is_solid,
     }

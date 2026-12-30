@@ -115,6 +115,28 @@ impl Scenario {
         self.kill_limit.value.or_else(|| self.total_bot_lives())
     }
 
+    /// Tells whether a hit of the first weapon does as much damage as ends the run.
+    pub fn ends_at_a_hit(&self) -> bool {
+        let player = self.player.as_ref();
+        let weapon = player.and_then(|player| player.value.weapons.first());
+        let damage = weapon.map_or(0.0, |weapon| weapon.value.damage.body);
+        let limit = self.damage_limit.value;
+        limit.is_some_and(|limit| damage > 0.0 && damage >= limit)
+    }
+
+    /// Tells whether the bite of a bot takes the only life of the player.
+    pub fn ends_at_a_bite(&self, bot: &Bot) -> bool {
+        let is_last = self.player_lives.value.is_some_and(|lives| lives <= 1.0);
+        let player = self.player.as_ref();
+        let health = player.map_or(f64::INFINITY, |it| it.value.character.health);
+        is_last && bot.bite >= health.max(f64::MIN_POSITIVE)
+    }
+
+    /// Tells whether a bot moves and ends the run as soon as the player hits it or it bites them.
+    pub fn is_deadly(&self, bot: &Bot) -> bool {
+        bot.moves() && (self.ends_at_a_hit() || self.ends_at_a_bite(bot))
+    }
+
     /// Returns the lives of all bots together, if every slot has a limit.
     pub fn total_bot_lives(&self) -> Option<f64> {
         let lives = &self.bot_lives.value;

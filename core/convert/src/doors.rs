@@ -11,6 +11,7 @@ use crate::numbers::CONVERT;
 use crate::reach::{Ground, Reach};
 use crate::rebounds::Played;
 use contracts::NewScenario;
+use contracts::choices::{Choice, Choices};
 use contracts::report::Report;
 use contracts::run::{Hit, Later, Moment, Talk, Turn};
 use contracts::scenario::map::{Area, Door, Effect, Map, Passage, SpawnGroup, Way};
@@ -31,6 +32,9 @@ const DOOR: &str = "nobody can kill it, so a block takes its place that is gone 
 
 /// Reason for a bot that opens a door or a way out.
 const OPENER: &str = "nothing reacts to a certain bot in the new game, so what it does happens when all bots before it are dead";
+
+/// Reason for doors, and for what opens them, if somebody wants all of them to be open.
+const OPEN: &str = "all doors and ways back are open from the begin, as chosen";
 
 /// Reason for a bot that would fall or be gone without a kill.
 const STILL: &str =
@@ -74,7 +78,12 @@ struct Lock {
 }
 
 /// Changes a scenario in which bots are doors. Nothing changes if it has none, or if one of them never opens.
-pub(crate) fn settle(source: Played, scenario: &mut Scenario, report: &mut Report) {
+pub(crate) fn settle(
+    source: Played,
+    scenario: &mut Scenario,
+    choices: Choices,
+    report: &mut Report,
+) {
     if !has_doors(scenario) {
         return;
     }
@@ -87,9 +96,23 @@ pub(crate) fn settle(source: Played, scenario: &mut Scenario, report: &mut Repor
     let Some((locks, reach)) = counted(scenario, &lives, locks) else {
         return;
     };
-    if let Some(new) = changed(scenario, &lives, &locks, &reach) {
-        tell(scenario, &lives, &locks, report);
-        *scenario = new;
+    let Some(mut new) = changed(scenario, &lives, &locks, &reach) else {
+        return;
+    };
+    let is_shut = choices.has(Choice::Doors);
+    report.offer(Choice::Doors);
+    tell(scenario, &lives, &locks, is_shut, report);
+    if !is_shut {
+        open(&mut new);
+    }
+    *scenario = new;
+}
+
+/// Opens all doors and ways back from the begin on.
+fn open(scenario: &mut Scenario) {
+    if let Some(map) = &mut scenario.geometry {
+        map.value.doors.iter_mut().for_each(|door| door.kills = 0);
+        map.value.ways.iter_mut().for_each(|way| way.kills = 0);
     }
 }
 
@@ -443,11 +466,16 @@ fn changed(scenario: &Scenario, lives: &[Life], locks: &[Lock], reach: &Reach) -
 }
 
 /// Says what became of the bots that were doors or opened one.
-fn tell(scenario: &Scenario, lives: &[Life], locks: &[Lock], report: &mut Report) {
+fn tell(scenario: &Scenario, lives: &[Life], locks: &[Lock], is_shut: bool, report: &mut Report) {
     let mut told: Vec<&str> = Vec::new();
     let doors = locks.iter().flat_map(|lock| &lock.doors);
-    let doors = doors.map(|life| (life, DOOR, "a block"));
-    let openers = locks.iter().map(|lock| (&lock.opener, OPENER, "nothing"));
+    let [door, opener] = if is_shut {
+        [(DOOR, "a block"), (OPENER, "nothing")]
+    } else {
+        [(OPEN, "nothing"); 2]
+    };
+    let doors = doors.map(|life| (life, door.0, door.1));
+    let openers = locks.iter().map(|lock| (&lock.opener, opener.0, opener.1));
     for (life, reason, target) in doors.chain(openers) {
         let name = lives[*life].name.as_str();
         let mut kinds = scenario.bots.value.kinds.iter();
@@ -455,7 +483,7 @@ fn tell(scenario: &Scenario, lives: &[Life], locks: &[Lock], report: &mut Report
         if let Some(bot) = kind.and_then(|kind| kind.profile.as_ref())
             && !told.contains(&name)
         {
-            report.add_value(bot, Some(target.to_owned()), &[reason]);
+            report.add_bot(bot, Some(target.to_owned()), &[reason]);
             told.push(name);
         }
     }

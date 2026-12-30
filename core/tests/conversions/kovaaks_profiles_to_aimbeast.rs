@@ -5626,7 +5626,7 @@ fn block_count(files: &Files, list: &str, kind: &str) -> usize {
 }
 
 /// Walls that Aimbeast does not have are in the report, and only boxes can be
-/// invisible. One more is below the player.
+/// invisible. A tube has 32 sides in the game's files. One more is below the player.
 #[test]
 fn invisible_walls_are_converted() {
     for (name, mesh, walls, invisible, target) in [
@@ -5644,7 +5644,7 @@ fn invisible_walls_are_converted() {
             "Clip",
             "Tube",
             0,
-            17,
+            33,
             "1 invisible walls built from several",
         ),
     ] {

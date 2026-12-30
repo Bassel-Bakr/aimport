@@ -77,7 +77,7 @@ These workarounds are in the converted files, so a change of the rules behind th
 | Spawn points that stay closed as long as their bot lives, with a timer that goes on through the list | One slot in `AddedBots` for each point, with the pause as `MinRespawnDelay` and `MaxRespawnDelay` | Not tried in the game |
 | Bots that keep a distance from one end to the other | Times ahead and back, found by playing both games, with which the bot is as often at each distance | It turns at other moments |
 | Bots that turn around before a wall | They turn at the wall | They press against walls ahead and behind |
-| Movement that plays parts of a recording in a random order | Random strafes with similar times, or a recording if somebody turns on "Use recordings". For the player, always one long recording | A recording is the same in each run |
+| Movement that plays parts of a recording in a random order | Random strafes with similar times, or a recording if somebody ticks "Let bots repeat the recording". For the player, always one long recording | A recording is the same in each run |
 | Runs that end after some misses | A weapon with very fast projectiles that explode at walls and kill the player | Only a miss that hits a wall counts |
 | Bots whose speed to the sides falls while they fly up or down | The mean of their speeds to the sides | The speed no longer changes during the flight |
 | Friction while stopping | The whole `Friction` | Players and bots stop a little later |

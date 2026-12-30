@@ -64,6 +64,7 @@ fn plain_player(name: &str) -> Player {
         above: None,
         rocket: None,
         course: Vec::new(),
+        mirrors: Vec::new(),
         touches: false,
         bite: 0.0,
     }

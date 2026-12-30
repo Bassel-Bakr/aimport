@@ -6,6 +6,7 @@ use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
 
 use crate::shelf::Shelf;
+use contracts::choices::Choices;
 use contracts::run::{Later, Moment, Turn};
 use desk::Choice;
 
@@ -34,7 +35,7 @@ impl Run {
     pub fn start(
         shelf: Shelf,
         id: Option<f64>,
-        uses_recordings: bool,
+        choices: Choices,
         choice: Choice,
     ) -> Result<(Self, Vec<Moment>), String> {
         let shared = Rc::default();
@@ -42,7 +43,7 @@ impl Run {
             rest: Some(Box::pin(play(
                 shelf,
                 id,
-                uses_recordings,
+                choices,
                 choice,
                 Rc::clone(&shared),
             ))),
@@ -75,7 +76,7 @@ impl Run {
 async fn play(
     shelf: Shelf,
     id: Option<f64>,
-    uses_recordings: bool,
+    choices: Choices,
     choice: Choice,
     shared: Rc<RefCell<Shared>>,
 ) -> Result<(), String> {
@@ -89,6 +90,6 @@ async fn play(
     };
     let find = |wanted: &_| shelf.find(wanted);
     let installed = |_, wanted: &_| shelf.find(wanted);
-    let old = shelf.old(id, uses_recordings, &find, &installed)?;
+    let old = shelf.old(id, choices, &find, &installed)?;
     old.play(choice, &mut talk).await
 }

@@ -10,6 +10,8 @@ mod line;
 
 use crate::numbers::CONVERT;
 use crate::touches;
+use contracts::choices::{Choice, Choices};
+use contracts::report::Report;
 use contracts::scenario::map::{Area, SpawnGroup};
 use contracts::scenario::profiles::{Bot, Half, Player, Range, Recording, Step, Touch};
 use contracts::scenario::{Order, Scenario};
@@ -30,11 +32,29 @@ const EVEN: &str = "a slope makes the player faster, so the whole way takes as l
 const WAITS: &str =
     "it waits at the height of the player, who does not get up and down by themselves";
 
-/// Changes a scenario whose player dives past bots and bites them. Nothing changes if somebody with the new body cannot walk past all of them.
-pub(crate) fn settle(scenario: &mut Scenario, body: Option<Figure>) {
-    if let Some(new) = body.and_then(|body| walked(scenario, body)) {
-        *scenario = new;
+/// Reason for a player who holds a key that a recording holds in the source.
+const OWN_KEY: &str =
+    "the player holds the key for ahead, as chosen, while a recording does that in the source";
+
+/// Changes a scenario whose player dives past bots and bites them. Nothing changes if somebody with the new body cannot walk past all of them. Returns why the player needs another key, if somebody wants that.
+pub(crate) fn settle(
+    scenario: &mut Scenario,
+    body: Option<Figure>,
+    choices: Choices,
+    report: &mut Report,
+) -> Option<&'static str> {
+    let mut new = walked(scenario, body?, report)?;
+    let player = new.player.as_mut()?;
+    let is_led = player.value.possession.is_some();
+    let is_carried = choices.has(Choice::Carried);
+    if is_led {
+        report.offer(Choice::Carried);
     }
+    if !is_carried {
+        player.value.possession = None;
+    }
+    *scenario = new;
+    (is_led && !is_carried).then_some(OWN_KEY)
 }
 
 /// Tells whether the player flies where they look, and whether a bite kills each bot, which are all slow and come once.
@@ -59,7 +79,7 @@ fn dives(scenario: &Scenario, player: &Player) -> bool {
 }
 
 /// Returns the scenario with a floor through the cave, and with a player who walks on it.
-fn walked(scenario: &Scenario, body: Figure) -> Option<Scenario> {
+fn walked(scenario: &Scenario, body: Figure, report: &mut Report) -> Option<Scenario> {
     let player = scenario.player.as_ref()?;
     if !dives(scenario, &player.value) {
         return None;
@@ -115,7 +135,7 @@ fn walked(scenario: &Scenario, body: Figure) -> Option<Scenario> {
         ends: false,
     };
     let bots = &mut new.bots.value;
-    let mut kind = touches::waiting(only.clone(), touch);
+    let mut kind = touches::waiting(only.clone(), touch, report);
     if let Some(bot) = &mut kind.profile {
         bot.caveats.push(WAITS);
     }

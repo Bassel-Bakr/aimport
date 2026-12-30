@@ -15,6 +15,7 @@ use std::sync::{Arc, PoisonError, RwLock};
 
 use crate::game_file::GameFile;
 use catalog::Found;
+use contracts::choices::Choices;
 use contracts::run::Start;
 use contracts::scene::{Traits, Wish};
 use contracts::trainer::Trainer;
@@ -194,7 +195,7 @@ impl App {
     fn likes(&self) -> Vec<Like> {
         let scenarios = self.scenarios.read();
         let scenarios = scenarios.unwrap_or_else(PoisonError::into_inner).clone();
-        let look = |found: &Found| self.open(found, false, look).ok()?;
+        let look = |found: &Found| self.open(found, Choices::default(), look).ok()?;
         let looks = self.likes.of(&scenarios, look).into_iter().enumerate();
         let looks = looks.filter_map(|(id, look)| Some(Like { id, look: look? }));
         looks.collect()
@@ -228,15 +229,15 @@ impl App {
         request: &Request,
         work: impl FnOnce(&Old) -> Result<T, String>,
     ) -> Result<T, String> {
-        let uses_recordings = desk::uses_recordings(|name| request.number(name));
-        self.open(&*self.found(request)?, uses_recordings, work)
+        let choices = Choices::read(|name| request.number(name));
+        self.open(&*self.found(request)?, choices, work)
     }
 
     /// Does something with a scenario.
     fn open<T>(
         &self,
         found: &Found,
-        uses_recordings: bool,
+        choices: Choices,
         work: impl FnOnce(&Old) -> Result<T, String>,
     ) -> Result<T, String> {
         let file = GameFile::load(&found.path)?;
@@ -247,7 +248,7 @@ impl App {
             content: &file.content,
             find: &|wanted| library.find(wanted),
             installed: &|game, wanted| self.library(game).find(wanted),
-            uses_recordings,
+            choices,
         })
     }
 
@@ -264,7 +265,9 @@ impl App {
             return Ok(());
         };
         let found = self.at(Some(id))?;
-        let other = self.open(&found, false, |old| old.pair(wish(request), false))?;
+        let other = self.open(&found, Choices::default(), |old| {
+            old.pair(wish(request), false)
+        })?;
         pair.names.extend(other.names);
         pair.scenes.extend(other.scenes);
         Ok(())

@@ -33,18 +33,19 @@ use crate::write::map::Helpers;
 use crate::write::trials::Trials;
 use crate::zone::{movers, shoves, springs, trapdoors};
 use crate::{session, spawn};
+use contracts::choices::Choices;
 use contracts::report::Report;
 use contracts::scenario::Scenario;
-use contracts::{Effort, NewScenario};
+use contracts::{Effort, NewScenario, Options};
 
 /// Writes a scenario with the files that it needs, and reports what each value
 /// became.
 pub(crate) fn write(
     scenario: &Scenario,
-    effort: Effort,
+    options: impl Into<Options>,
     report: &mut Report,
 ) -> Result<NewScenario, Box<dyn Error>> {
-    let written = files(scenario, (effort, false), &scenario.name.value, report)?;
+    let written = files(scenario, (options, false), &scenario.name.value, report)?;
     Ok(written.new)
 }
 
@@ -60,10 +61,11 @@ pub(crate) struct Written {
 /// movement of any of them.
 pub(crate) fn files(
     scenario: &Scenario,
-    (effort, is_stage): (Effort, bool),
+    (options, is_stage): (impl Into<Options>, bool),
     name: &str,
     report: &mut Report,
 ) -> Result<Written, Box<dyn Error>> {
+    let Options { effort, choices } = options.into();
     let (plain, rebounds) = rebounds::apart(scenario);
     let scenario = plain.as_ref().unwrap_or(scenario);
     let source = scenario;
@@ -105,7 +107,7 @@ pub(crate) fn files(
     let scenario = tied.as_ref().unwrap_or(scenario);
     let mut parts = Parts::new(name);
     let score = Score::new(scenario, ends_by_kills(scenario), report);
-    let character = convert_character(scenario, &mut parts, report)?;
+    let character = convert_character(scenario, choices, &mut parts, report)?;
     let choosing = Choosing {
         effort,
         movement,
@@ -185,12 +187,13 @@ fn replace(records: &mut [NamedValue], changes: Vec<NamedValue>) {
 /// character.
 fn convert_character(
     scenario: &Scenario,
+    choices: Choices,
     parts: &mut Parts,
     report: &mut Report,
 ) -> Result<String, Box<dyn Error>> {
     let (name, reasons) = match &scenario.player {
         Some(player) => (
-            player::write(scenario, player, parts, report)?,
+            player::write(scenario, player, choices, parts, report)?,
             [].as_slice(),
         ),
         None => (

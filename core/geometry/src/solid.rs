@@ -96,9 +96,13 @@ impl Shape {
                     .collect();
                 vec![prism(&outline)]
             }
-            Self::Tube(inner) => (0..GEOMETRY.solid.circle_sides)
+            Self::Tube(inner) => (0..GEOMETRY.solid.tube_sides)
                 .map(|side| {
-                    let edge = |radius, side| circle(radius, side);
+                    let turn = |side: usize| TAU * side as f64 / GEOMETRY.solid.tube_sides as f64;
+                    let edge = |radius: f64, side: usize| {
+                        let (sin, cos) = turn(side).sine_cosine();
+                        (radius * cos, radius * sin)
+                    };
                     let inner = inner / 2.0;
                     prism(&[
                         edge(inner, side),

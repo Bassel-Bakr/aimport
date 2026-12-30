@@ -253,11 +253,13 @@ impl Shaft {
     }
 }
 
-/// How a visible block that ends the run goes on and on from one place to the next.
-#[derive(Debug, Clone, Copy)]
+/// How a visible block that ends the run goes from one place to the next.
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Turning {
     /// The places to which it goes, one after the other.
-    pub places: [Block; 2],
+    pub places: Vec<Block>,
+    /// Whether it goes to the first one again after the last one.
+    pub repeats: bool,
     /// Seconds between two ends of its timer.
     pub every: f64,
     /// How much later the first one is.
@@ -302,7 +304,7 @@ pub(crate) fn container(block: &Block, turning: &Turning) -> Vec<Tag> {
             list(FIELDS[9], "Rotator", of(|_| TagValue::Rotator([0.0; 3]))),
         ),
         (10, list(FIELDS[10], "Vector", of(|it| vector(it.scale)))),
-        (11, words("LOOP")),
+        (11, words(if turning.repeats { "LOOP" } else { "NONE" })),
         (13, TagValue::Float(turning.time as f32)),
         (
             19,

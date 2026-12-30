@@ -20,6 +20,7 @@ use crate::file::text::clean;
 use crate::score::{headshots, write as scores};
 use crate::session::write as sessions;
 use contracts::Options;
+use contracts::choices::Choice;
 use contracts::report::Report;
 use contracts::scenario::Scenario;
 
@@ -45,7 +46,10 @@ pub(crate) fn write(
         &mut sections,
         &mut recordings,
     );
-    let allowed = options.uses_recordings.then_some(&mut recordings);
+    let allowed = options
+        .choices
+        .has(Choice::Recordings)
+        .then_some(&mut recordings);
     let effort = options.effort;
     let bots = bots::write(
         &mut header,

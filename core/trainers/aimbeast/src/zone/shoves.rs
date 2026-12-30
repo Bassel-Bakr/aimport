@@ -144,9 +144,9 @@ pub(crate) fn lay(scenario: &Scenario, report: &mut Report) -> Option<Shoves> {
     for kind in kinds {
         let Some(bot) = &kind.profile else { continue };
         if is_shover(kind) {
-            report.add_value(bot, Some("launch pads".to_owned()), &[reason]);
+            report.add_bot(bot, Some("launch pads".to_owned()), &[reason]);
         } else if is_gone(kind) {
-            report.add_value(bot, None, &[GONE]);
+            report.add_bot(bot, None, &[GONE]);
         }
     }
     let mut new = scenario.clone();

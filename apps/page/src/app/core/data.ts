@@ -1,5 +1,6 @@
 // What the server sends and takes (apps/desktop/src/app.rs, core/simulation/src/scene.rs, core/support/src/draft.rs).
 
+import type { Offer } from './choices';
 import type { Vec3 } from './vectors';
 
 /** A scenario in the list. */
@@ -82,6 +83,8 @@ export interface Cast {
   only_headshots: boolean;
   /** Whether it waits for the first hit. */
   waits: boolean;
+  /** Whether it moves and the run ends when the player hits or touches it. */
+  is_deadly: boolean;
 }
 
 /** How wide and how high something is, as multiples of what it usually is. */
@@ -101,6 +104,8 @@ export interface Block {
   state: BlockState;
   /** How it changes while somebody watches. */
   changes: BlockChange[];
+  /** The radius of the ball on the floor that it stands for, if it shows where a bot is that ends the run at a touch. */
+  ball: number | null;
 }
 
 /** A change of a block of a map while somebody watches. */
@@ -439,8 +444,8 @@ export interface Pair {
   factor: number | null;
   /** The report of the conversion. */
   report: string;
-  /** Whether recordings bring the conversion closer. */
-  can_record: boolean;
+  /** What somebody can choose for the conversion. */
+  offers: Offer[];
   /** What can be changed, if it is a copy. */
   sheet?: Sheet;
 }

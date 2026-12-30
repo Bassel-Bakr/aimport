@@ -16,6 +16,7 @@ import { FIRE, type Run, SIGHTS } from '../core/run';
 import { looped } from '../core/stretch';
 import { SAMPLE, clockOf, panelOf } from '../core/tally';
 import { blocksAt, eyesAt } from '../core/tracks';
+import { above } from '../core/measure';
 import { type Colour, type Vec3, axes, clamp, length, minus, plus } from '../core/vectors';
 import { type Marks, type Shown, View, placeAt } from '../core/view';
 import { Builder } from '../state/builder';
@@ -73,7 +74,7 @@ export class Stage {
   /** What is open on the page. */
   private readonly panes = inject(Panes);
   /** What says that something does not work. */
-  private readonly notice = inject(Notice);
+  protected readonly notice = inject(Notice);
   /** The boxes of both pictures. */
   private readonly figures = viewChildren<ElementRef<HTMLElement>>('figure');
   /** The canvas of each picture. */
@@ -173,14 +174,18 @@ export class Stage {
       .map((_, slot) => placeAt(scene, slot, time))
       .filter((bot): bot is Shown => bot !== null);
     const eyes = eyesAt(scene, time);
-    const place = plus(this.base(scene, bots, eyes), camera.offset);
+    const [first, own] = [session.overviews()[0], session.overviews()[side]];
+    const isAbove = session.mode() === 'above' && first && own;
+    const offset = isAbove ? above(camera.offset, first, own) : camera.offset;
+    const place = plus(this.base(scene, bots, eyes), offset);
+    const highest = isAbove ? own.highest : camera.highest;
     pictures.views[side].move(blocksAt(scene, time));
     pictures.views[side].draw(place, camera, {
       bots,
       field: clamp(session.mouse().field, 40, 150),
       clips: session.showsClips(),
       trails: session.showsTrails() ? time : undefined,
-      highest: camera.highest === null ? null : scene.eyes[2] + camera.highest,
+      highest: highest === null ? null : scene.eyes[2] + highest,
       marks: this.marks(scene, side, eyes, place),
     });
   }

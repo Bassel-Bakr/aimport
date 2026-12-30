@@ -57,8 +57,8 @@ export interface Movement {
 export class Server {
   /** Whether scenarios are converted. The browser remembers it. */
   readonly converts = signal(localStorage.getItem(KEY) !== String(false));
-  /** Whether conversions may use recordings. */
-  readonly usesRecordings = signal(false);
+  /** What somebody has chosen for conversions, by the short names of the choices. All others are as recommended. */
+  readonly choices = signal<Record<string, boolean>>({});
 
   /** Converts scenarios from now on, or not. */
   setConverts(isOn: boolean): void {
@@ -68,7 +68,8 @@ export class Server {
 
   /** What a question about a conversion begins with after the question mark. */
   private about(id: number): string {
-    return `id=${id}&recordings=${Number(this.usesRecordings())}`;
+    const choices = Object.entries(this.choices());
+    return [`id=${id}`, ...choices.map(([key, isOn]) => `${key}=${Number(isOn)}`)].join('&');
   }
 
   /** Asks for something. */

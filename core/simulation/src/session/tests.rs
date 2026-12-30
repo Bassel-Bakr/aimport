@@ -37,6 +37,7 @@ fn scenario() -> Scenario {
             above: None,
             rocket: None,
             course: Vec::new(),
+            mirrors: Vec::new(),
             touches: false,
             bite: 0.0,
         })),

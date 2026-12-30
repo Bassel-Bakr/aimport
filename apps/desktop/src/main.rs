@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
+use contracts::choices::{Choice, Choices};
 use contracts::{Effort, Options};
 use desktop::convert_all::{Request, convert_all};
 use desktop::game_file::{self, GameFile};
@@ -189,7 +190,7 @@ fn options(thorough: bool, uses_recordings: bool) -> Options {
         } else {
             Effort::default()
         },
-        uses_recordings,
+        choices: Choices::default().with(Choice::Recordings, uses_recordings),
     }
 }
 

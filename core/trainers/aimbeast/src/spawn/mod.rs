@@ -1,7 +1,6 @@
 //! Where and when the player and the bots appear, and what keeps them out of blocks.
 
 pub(crate) mod blocked;
-pub(crate) mod corners;
 pub(crate) mod crowds;
 pub(crate) mod heights;
 pub(crate) mod level;

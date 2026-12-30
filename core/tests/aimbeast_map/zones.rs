@@ -4,7 +4,7 @@
 use super::*;
 
 /// Number of fields of a launch pad and of a teleporter.
-const FIELDS: [usize; 2] = [11, 8];
+const FIELDS: [usize; 3] = [11, 8, 24];
 
 /// Returns the things of a list, each with its place and its other values.
 fn things<'a>(
@@ -50,8 +50,15 @@ pub fn check(map: &SaveObject, blocks: &mut Vec<Block>) -> Result<Vec<String>, S
         }
     }
     let doors = things(map, "Teleporters", FIELDS[1])?;
+    let mut seen = 0;
     for (number, (_, values)) in (1..).zip(&doors) {
         check_teleporter(number, values, doors.len())?;
+        seen += usize::from(values[0] == &TagValue::Bool(true));
+    }
+    if seen > 0 && seen > gates(map)? {
+        return Err(format!(
+            "{seen} teleporters can be seen, and not all of them open after some kills"
+        ));
     }
     let counts = [
         (pads.len(), "launch pads"),
@@ -60,6 +67,17 @@ pub fn check(map: &SaveObject, blocks: &mut Vec<Block>) -> Result<Vec<String>, S
     ];
     let counts = counts.iter().filter(|(count, _)| *count > 0);
     Ok(counts.map(|(_, name)| format!("Map: {name}")).collect())
+}
+
+/// Counts the containers that change after some kills. Such a block keeps the player away from a teleporter that everybody sees (docs/porting-followup.md, C-120).
+fn gates(map: &SaveObject) -> Result<usize, String> {
+    let closed = things(map, "Containers", FIELDS[2])?;
+    let is_gate = |values: &&Vec<&TagValue>| values[2] == &TagValue::Str("KILL COUNT".into());
+    Ok(closed
+        .iter()
+        .map(|(_, values)| values)
+        .filter(is_gate)
+        .count())
 }
 
 /// Checks that a teleporter has its own number, and that all its ways out are others, each with a weight.
@@ -76,8 +94,7 @@ fn check_teleporter(number: i32, values: &[&TagValue], count: usize) -> Result<(
         let leads = all.all(|to| to != number && (1..=count as i32).contains(&to));
         ways.len() == weights.len() && ways.len().is_multiple_of(4) && is_whole && leads
     });
-    let is_hidden = values[0] == &TagValue::Bool(false);
-    if values[4] != &TagValue::Int(number) || !usable || !is_hidden {
+    if values[4] != &TagValue::Int(number) || !usable {
         return Err(format!("teleporter {number} has {values:?}"));
     }
     Ok(())

@@ -7,6 +7,8 @@ mod tests;
 
 use crate::numbers::CONVERT;
 use crate::rebounds::Played;
+use contracts::choices::{Choice, Choices};
+use contracts::report::Report;
 use contracts::scenario::map::Mover;
 use contracts::scenario::profiles::{Bot, Touch};
 use contracts::scenario::{BotKind, Order, Scenario};
@@ -18,6 +20,8 @@ use simulation::session::finish;
 
 /// Reason for a bot that moves slowly in the source and stands still.
 const STILL: &str = "it stands still, because it is gone as soon as it touches anything, and that could be a wall as well";
+/// Reason for a way to move of a bot that waits for a touch.
+const UNMOVED: &str = "the bot with it stands still, because it waits for a touch";
 
 /// Returns how near the axis of the player comes to the middle of a bot that ends the run at a touch, if the player only touches bots.
 pub(crate) fn contact(scenario: &Scenario) -> Option<f64> {
@@ -29,14 +33,19 @@ pub(crate) fn contact(scenario: &Scenario) -> Option<f64> {
     let reaches = kinds.filter_map(|kind| {
         let bot = &kind.profile.as_ref()?.value;
         let area = map.areas(&kind.name).first()?;
-        let is_deadly = moves(bot) && is_deadly(scenario, bot);
+        let is_deadly = scenario.is_deadly(bot);
         is_deadly.then(|| touch(scenario, bot, area.position, area.rotation).1)
     });
     reaches.reduce(f64::max)
 }
 
-/// Changes a scenario in which the player only touches bots: those that end the run become things that go back and forth, and all others wait for a touch. Nothing changes if one of them moves in another way in a run of the source.
-pub(crate) fn settle(source: Played, scenario: &mut Scenario) {
+/// Changes a scenario in which the player only touches bots: those that end the run become things that go back and forth, and all others wait for a touch. Nothing changes if one of them moves in another way in a run of the source, or if somebody wants to shoot from where the camera is.
+pub(crate) fn settle(
+    source: Played,
+    scenario: &mut Scenario,
+    choices: Choices,
+    report: &mut Report,
+) {
     if !is_by_touch(scenario) {
         return;
     }
@@ -46,7 +55,10 @@ pub(crate) fn settle(source: Played, scenario: &mut Scenario) {
     let Some(movers) = movers(scenario, &scene) else {
         return;
     };
-    change(scenario, movers);
+    report.offer(Choice::Touch);
+    if choices.has(Choice::Touch) {
+        change(scenario, movers, report);
+    }
 }
 
 /// Tells whether the player walks below a camera that looks straight down, and whether each bot stands still, is much slower than the player or ends the run.
@@ -64,7 +76,7 @@ fn is_by_touch(scenario: &Scenario) -> bool {
     let player = scenario.player.as_ref();
     let speed = player.map_or(0.0, |it| it.value.character.movement.speed);
     let is_slow = |bot: &Bot| bot.character.movement.speed <= speed * CONVERT.touches.slow;
-    let fits = |bot: &Bot| !moves(bot) || is_deadly(scenario, bot) || is_slow(bot);
+    let fits = |bot: &Bot| !bot.moves() || scenario.is_deadly(bot) || is_slow(bot);
     walks && is_known && scenario.geometry.is_some() && bots(scenario).all(fits)
 }
 
@@ -74,46 +86,13 @@ fn bots(scenario: &Scenario) -> impl Iterator<Item = &Bot> {
     kinds.filter_map(|kind| Some(&kind.profile.as_ref()?.value))
 }
 
-/// Tells whether a bot can move.
-fn moves(bot: &Bot) -> bool {
-    let movement = &bot.character.movement;
-    !bot.patterns.is_empty() && movement.speed > 0.0 && movement.acceleration > 0.0
-}
-
-/// Tells whether a hit on a bot does as much damage as ends the run.
-fn ends_run(scenario: &Scenario) -> bool {
-    let weapon = scenario
-        .player
-        .as_ref()
-        .and_then(|it| it.value.weapons.first());
-    let damage = weapon.map_or(0.0, |weapon| weapon.value.damage.body);
-    let limit = scenario.damage_limit.value;
-    limit.is_some_and(|limit| damage > 0.0 && damage >= limit)
-}
-
-/// Tells whether the bite of a bot takes the only life of the player.
-fn takes_life(scenario: &Scenario, bot: &Bot) -> bool {
-    let is_last = scenario
-        .player_lives
-        .value
-        .is_some_and(|lives| lives <= 1.0);
-    let player = scenario.player.as_ref();
-    let health = player.map_or(f64::INFINITY, |it| it.value.character.health);
-    is_last && bot.bite >= health.max(f64::MIN_POSITIVE)
-}
-
-/// Tells whether a touch of a bot ends the run.
-fn is_deadly(scenario: &Scenario, bot: &Bot) -> bool {
-    ends_run(scenario) || takes_life(scenario, bot)
-}
-
 /// Returns how far beside a bot at a place the middle is of where it is touched, and how near the axis of the player comes to that. A shot or its explosion has to meet the bot. A bite only reaches a ball right in front of the bot, where it looks.
 fn touch(scenario: &Scenario, bot: &Bot, place: Point, view: Rotation) -> (Point, f64) {
     let own = bot.character.hitbox.radius;
     let Some(player) = scenario.player.as_ref().map(|player| &player.value) else {
         return (Point::default(), own);
     };
-    if takes_life(scenario, bot) {
+    if scenario.ends_at_a_bite(bot) {
         let body = &player.character.hitbox;
         let [front, ..] = view.axes();
         let ball = front * (own + bot.jaw);
@@ -174,7 +153,7 @@ fn movers(scenario: &Scenario, scene: &Scene) -> Option<Vec<Mover>> {
         let kinds = &mut scenario.bots.value.kinds.iter();
         let kind = kinds.find(|kind| kind.name == *name)?;
         let bot = &kind.profile.as_ref()?.value;
-        if !(moves(bot) && is_deadly(scenario, bot)) {
+        if !scenario.is_deadly(bot) {
             continue;
         }
         let there = moments[first..].iter();
@@ -195,12 +174,12 @@ fn movers(scenario: &Scenario, scene: &Scene) -> Option<Vec<Mover>> {
             look: bot.character.hitbox.radius,
             ..mover
         };
-        movers.push(begun(slowed(mover, scenario.time_scale.value)));
+        movers.push(slowed(mover, scenario.time_scale.value));
     }
     Some(movers)
 }
 
-/// Returns how something moves that was at these places, so many in a second, the first one after some seconds, if it goes back and forth on a straight line. It waits at the first end until it turns there. The times are counted from where it passes the middle between both ends.
+/// Returns how something moves that was at these places, so many in a second, the first one after some seconds, if it goes back and forth on a straight line. It first turns at the first end. The times are counted from where it passes the middle between both ends.
 fn mover(places: &[Point], late: f64, rate: f64) -> Option<Mover> {
     let far = |from: Point| {
         let places = places.iter().copied();
@@ -305,26 +284,14 @@ fn slowed(mover: Mover, time_scale: f64) -> Mover {
     }
 }
 
-/// Lets something begin at its other end at once if it would have to wait for long at the first one. Everything moves from the begin on in the source, but here nothing can begin in the middle of its way.
-fn begun(mover: Mover) -> Mover {
-    if mover.wait <= CONVERT.touches.patience {
-        return mover;
-    }
-    let [first, second] = mover.ends;
-    Mover {
-        ends: [second, first],
-        wait: 0.0,
-        ..mover
-    }
-}
-
-/// Returns a kind of bot that stands still and waits for a touch. It has no speed either, because a bot without a pattern that has one creeps to the middle of the map in the new game.
-pub(crate) fn waiting(mut kind: BotKind, touch: Touch) -> BotKind {
+/// Returns a kind of bot that stands still and waits for a touch. It has no speed either, because a bot without a pattern that has one creeps to the middle of the map in the new game. The report says that it does not move anymore.
+pub(crate) fn waiting(mut kind: BotKind, touch: Touch, report: &mut Report) -> BotKind {
     kind.places = Vec::new();
     if let Some(bot) = &mut kind.profile {
-        if moves(&bot.value) {
+        if bot.value.moves() {
             bot.caveats.push(STILL);
         }
+        report.add_patterns(&bot.value, &[UNMOVED]);
         bot.value.touch = Some(touch);
         bot.value.patterns = Vec::new();
         let movement = &mut bot.value.character.movement;
@@ -334,13 +301,11 @@ pub(crate) fn waiting(mut kind: BotKind, touch: Touch) -> BotKind {
 }
 
 /// Puts the movers into the map and lets all other bots wait for a touch. The run ends when as many of them are gone as may die in the source.
-fn change(scenario: &mut Scenario, movers: Vec<Mover>) {
-    let is_over = ends_run(scenario);
+fn change(scenario: &mut Scenario, movers: Vec<Mover>, report: &mut Report) {
+    let is_over = scenario.ends_at_a_hit();
     let has_end = !is_over && scenario.kills_to_end().is_some();
     let points = scenario.points.per_kill.value;
-    let deadly: Vec<_> = bots(scenario)
-        .map(|bot| moves(bot) && is_deadly(scenario, bot))
-        .collect();
+    let deadly: Vec<_> = bots(scenario).map(|bot| scenario.is_deadly(bot)).collect();
     let bots = &mut scenario.bots.value;
     bots.count -= movers.len() as i32;
     let kinds = std::mem::take(&mut bots.kinds).into_iter().zip(deadly);
@@ -350,7 +315,7 @@ fn change(scenario: &mut Scenario, movers: Vec<Mover>) {
         ends: is_over,
     };
     for (kind, _) in kinds.filter(|(_, is_deadly)| !is_deadly) {
-        left.push(waiting(kind, touch));
+        left.push(waiting(kind, touch, report));
     }
     if let ([only], true) = (left.as_slice(), has_end) {
         left = vec![only.clone(); bots.count.max(1) as usize];
