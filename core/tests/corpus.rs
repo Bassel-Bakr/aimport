@@ -37,6 +37,7 @@ mod drift;
 mod feel;
 mod replay;
 mod sense;
+mod sight;
 mod starts;
 
 /// KovaaKs scenario locations, the same as in `scripts/check_kovaaks.py`.
@@ -330,6 +331,8 @@ fn check_conversion(
 ) -> Result<(BTreeSet<String>, Vec<feel::Difference>), String> {
     let target = find(target).expect("the game is known");
     let game = find(source.extension).expect("the game is known");
+    let settled = game.settled(file).map(|(file, _)| file);
+    let file = settled.as_deref().unwrap_or(file);
     let find_file = |name: &_| find_part(game, path, name);
     let (new, report) = common::check_conversion(game, target, file, &find_file)?;
     let mut found = BTreeSet::new();
@@ -855,6 +858,16 @@ fn corpora_convert() {
         }
     }
     assert!(ONLY.is_none() || checked > 0, "no scenario has {:?}", *ONLY);
+}
+
+/// The targets of every installed scenario move like those of its conversion, as far as somebody who stands still sees that. This takes about 10 minutes.
+#[test]
+#[ignore = "plays the installed scenarios of KovaaKs"]
+fn targets_look_alike() {
+    let games = ["sce", "scen"].map(|extension| find(extension).expect("the game is known"));
+    check_corpus(&KOVAAKS_PATHS, "sce", |path, file| {
+        sight::check(games, path, file, &|name| find_part(games[0], path, name))
+    });
 }
 
 /// Prints in how many scenarios of a game each of [`sense::NAMES`] is true, and returns those that
