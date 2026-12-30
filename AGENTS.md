@@ -47,6 +47,8 @@ Start with `docs/known-gaps.md` for what is missing, `docs/porting-followup.md` 
 - **Each crate only uses those above it** in the table: a trainer knows the physics and the simulation, but these don't know
   any trainer.
 - **No numbers in the code.** What somebody chose or measured is in `constants/`, so that a change needs no compiling (docs/constants.md).
+- **Read the game before you use a number, also one that the program already has.** A number only stands for what it was read for. For another use, read what the game does at that place, and give what you find a name and a source of its own. If
+  the game has nothing, stop and ask before you build it. `core/tests/constants.rs` checks this.
 - **No new decisions of bots in the code.** They are rules in `constants/` too, and older ones move there when they are changed (docs/logic.md).
 - **Tests are in `tests.rs` beside their module.** Those that cross features or crates are in `core/tests`.
 - **Doc comments** on every module, type, function, field and variant, tests included. Inside of functions, only

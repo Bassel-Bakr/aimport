@@ -63,6 +63,9 @@ Nothing turns this off. There are only three lists, in `core/sources/lists`:
 | `allowed.tsv` | numbers that no game has, and that the user allowed, each with why it was picked, what it changes, the day and the words of the user. The question to the user shows all of that. Nobody else adds one |
 | `unsourced.tsv` | numbers from before 29 December 2026, 18:00, for which nobody has looked yet. It only gets shorter |
 
+A number that is right in one place is a guess in another one, and that check only sees new numbers. So the test `numbers_are_only_used_for_what_they_are` in `core/tests/constants.rs` stops each part of a trainer from using a number of another part, or of the simulation and the converter. Uses from before 30 December 2026 are in
+`core/tests/constants/borrowed.tsv`, which only gets shorter.
+
 The places in `read.tsv` are in the folder `decompiled`, which git does not have:
 
 | Place | Where the build looks |
