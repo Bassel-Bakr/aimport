@@ -31,7 +31,7 @@ What changed for players and scenario creators in each version of AimPort. The p
 
 - **Each bot comes back at its own place** with the same kind of bot, as in KovaaKs, for up to four kinds of bots and a player who cannot walk. Bots that never die get a place each, and nobody takes the place of one that is gone.
 - **Flying bots of KovaaKs** rest between up and down and have the right share of their speed for each direction in Aimbeast.
-- **Paths:** bots on waypoints now ride on an invisible block along the way of a played run, so they are at the same place at the same time. Several spawn points with a path each work too.
+- **Paths:** bots on waypoints that nobody can kill now ride on an invisible block along the way of a played run. On a straight path, they stay in step with KovaaKs. On a path with corners, they go the same way but fall behind bit by bit, by about 1 s after 20 s in ZigZag Tracking and TSK - Box Tracking. Several spawn points with a path each work too.
 - **Points** stay as close to the original as whole numbers allow. A hit for 0.77 points gives 1 now, not 77.
 - **Our simulation** follows the code of both games in many more places: timers, blinks, explosions, health, projectiles, what bots see around them, and when they shoot.
 - Blocks that kill or end the run are only drawn with "Invisible walls", because one of them could colour the whole picture.
