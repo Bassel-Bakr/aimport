@@ -202,6 +202,32 @@ impl<'a> Hands<'a> {
         self.camera.tilt = self.mouse[1];
     }
 
+    /// Begins the next run with a weapon that the player has then, in a frame of some seconds. The end of the last run may have stopped the timer of the one before. The magazine is full and the recoil is gone, but what
+    /// a click and a burst wait for goes on, and so does all that flies (`Reset Weapon If Overwritten` 0 to 4306, `ResetStats` 643, `ForceStopFire` 33110). A key that is still held
+    /// only sets the timer anew that already runs (3551 to 3704).
+    pub(super) fn begin_anew(&mut self, gun: &'a Firearm, arm: usize, is_halted: bool, beat: f64) {
+        self.watch.pass(beat);
+        if is_halted {
+            self.timer.clear();
+        }
+        if arm != self.arm {
+            (self.arm, self.gun) = (arm, gun);
+            self.shake.take(&gun.recoil);
+            match (self.timer.runs(), gun.mode == Some(Mode::Auto)) {
+                (true, true) => self.timer.set(&self.watch, gun.interval),
+                (true, false) => self.let_go(),
+                (false, _) => {}
+            }
+        }
+        self.shake.forget();
+        self.shake.turn();
+        self.fill();
+        (self.deaths, self.counted, self.offset) = (0, [0; 2], [0.0; 2]);
+        (self.is_new, self.flown) = (true, 0);
+        self.shots.clear();
+        self.strikes.clear();
+    }
+
     /// Hears whether the key for shooting is held until a picture, if no stroke says when that began. The game only hears presses, so a button that the player
     /// has held since before the run only counts for a weapon that goes on by itself, which shoots since then (`InpActEvt_Fire` 62342 to 32604).
     pub(super) fn hear(&mut self, turn: &Turn) {

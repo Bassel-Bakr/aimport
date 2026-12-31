@@ -300,7 +300,7 @@ fn hold(course: &Course, turn: &Turn, weapon: Option<usize>) -> Hold {
 }
 
 /// Plays until the player ends it. The game has its own speed, which can change. The frames until the end of a turn, in whole pictures, share what it
-/// says of the mouse and the keys.
+/// says of the mouse and the keys. Nothing here goes on in another run.
 async fn host(arena: &mut Arena<'_>, talk: &mut Talk<'_>) {
     let (mut frame, mut spent) = (0, 0.0);
     let (mut course, mut weapon) = (Course::default(), None);
@@ -309,6 +309,9 @@ async fn host(arena: &mut Arena<'_>, talk: &mut Talk<'_>) {
     let mut moments = Vec::new();
     moments.extend([arena.moment(0.0, field)]);
     while let Some(turn) = talk(std::mem::take(&mut moments)).await {
+        if turn.restarts {
+            return;
+        }
         field = turn.field.unwrap_or(field);
         arena.screen = [field, turn.wide.unwrap_or(SIMULATION.arena.wide)];
         arena.take(&turn);

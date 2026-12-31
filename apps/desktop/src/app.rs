@@ -180,6 +180,7 @@ impl App {
     /// Reads the folders again, and lists all scenarios that are there now. The others keep their places in the list, because the
     /// page and the runs name a scenario by its place.
     fn reread(&self) -> Vec<Line> {
+        self.runs.forget();
         let now = catalog::list(&self.steam);
         let all = self.scenarios.write();
         let mut all = all.unwrap_or_else(PoisonError::into_inner);
@@ -254,6 +255,7 @@ impl App {
 
     /// Plays a scenario, and its conversion too if the page wants one.
     fn play(&self, request: &Request) -> Result<Pair, String> {
+        self.runs.forget();
         let mut pair = self.with(request, |old| old.pair(wish(request), converts(request)))?;
         self.add_other(request, &mut pair)?;
         Ok(pair)
@@ -275,6 +277,7 @@ impl App {
 
     /// Makes a copy of a scenario and plays it, and its conversion too if the page wants one.
     fn build(&self, request: &Request) -> Result<Built, String> {
+        self.runs.forget();
         let plan = Plan::read(&request.content)?;
         let mut built = self.with(request, |old| {
             old.build(&plan, wish(request), converts(request))
@@ -283,13 +286,13 @@ impl App {
         Ok(built)
     }
 
-    /// Begins a run of a scenario or of its conversion. If the page changes a copy, that is the scenario.
+    /// Begins a run of a scenario or of its conversion, or begins the last one again. If the page changes a copy, that is the scenario.
     fn start(self: &Arc<Self>, request: &Request) -> Result<Start, String> {
         self.found(request)?;
         let choice = Choice::read(|name| request.number(name), &request.content)?;
-        let (app, request) = (Arc::clone(self), request.clone());
-        self.runs.start(move |talk| {
-            app.with(&request, |old| {
+        let (app, wish) = (Arc::clone(self), request.clone());
+        self.runs.start(request, move |talk| {
+            app.with(&wish, |old| {
                 let run = finish(old.play(choice, talk));
                 run.ok_or("the run waits for nobody")?
             })

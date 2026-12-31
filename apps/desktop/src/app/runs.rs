@@ -22,6 +22,8 @@ struct Current {
     number: u64,
     /// The way to it, if it is not over.
     line: Option<Line>,
+    /// What the page asked for as it began, unless the page has loaded a scenario since then.
+    wish: Option<Request>,
 }
 
 /// The way to a run.
@@ -33,11 +35,16 @@ struct Line {
 }
 
 impl Runs {
-    /// Begins a run, which ends the one before it. The player of it gets something to talk with.
+    /// Begins a run, which ends the one before it. The player of it gets something to talk with. If the page wants the same run once more, that one begins again, as long as its game keeps something of
+    /// it for the next one.
     pub fn start(
         &self,
+        request: &Request,
         play: impl FnOnce(&mut Talk) -> Result<(), String> + Send + 'static,
     ) -> Result<Start, String> {
+        if let Some(start) = self.again(request) {
+            return Ok(start);
+        }
         let (turns, next) = channel();
         let (answer, answers) = channel();
         thread::spawn(move || {
@@ -53,10 +60,38 @@ impl Runs {
         let mut current = self.0.lock().map_err(|_| OVER)?;
         current.number += 1;
         current.line = Some(Line { turns, answers });
+        current.wish = Some(request.clone());
         Ok(Start {
             number: current.number,
             moments,
         })
+    }
+
+    /// Begins the last run again if the page wants the same one, and if there is still something of it.
+    fn again(&self, request: &Request) -> Option<Start> {
+        let mut current = self.0.lock().ok()?;
+        let line = current.line.as_ref()?;
+        if current.wish.as_ref() != Some(request) {
+            return None;
+        }
+        let turn = Turn {
+            restarts: true,
+            ..Turn::default()
+        };
+        line.turns.send(turn).ok()?;
+        let moments = line.answers.recv().ok()?.ok()?;
+        current.number += 1;
+        Some(Start {
+            number: current.number,
+            moments,
+        })
+    }
+
+    /// Lets the next run be a first one, because the page has loaded a scenario.
+    pub fn forget(&self) {
+        if let Ok(mut current) = self.0.lock() {
+            current.wish = None;
+        }
     }
 
     /// Plays the next turn of the run with a number.
@@ -70,3 +105,6 @@ impl Runs {
         line.answers.recv().map_err(|_| OVER)?
     }
 }
+
+#[cfg(test)]
+mod tests;

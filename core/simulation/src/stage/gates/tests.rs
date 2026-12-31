@@ -128,7 +128,7 @@ fn bots_without_a_file_are_missing_at_the_end() {
         assert_eq!((stage.spawned.len(), stage.most), (1, 1));
         stage.run(Task::End, 1.0);
         assert_eq!((stage.spawned.len(), stage.most), (0, 5));
-        assert!(stage.slots[0].husk.is_none() && stage.pool.contains(&0));
+        assert!(stage.slots[0].husk.is_none() && stage.pool.contains(&Some(0)));
     });
 }
 

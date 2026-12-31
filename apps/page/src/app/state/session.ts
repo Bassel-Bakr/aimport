@@ -296,6 +296,7 @@ export class Session {
 
   /** Opens files. Shows the last scenario among them, or the current one again if it may have needed them. */
   async open(files: Iterable<File>): Promise<void> {
+    this.notice.say('Opening the files.');
     const line = await this.catalog.open(files);
     if (this.notice.isWrong()) return;
     const id = line?.id ?? this.id();

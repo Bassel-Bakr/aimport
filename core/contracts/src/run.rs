@@ -76,6 +76,10 @@ pub struct Turn {
     /// frames. Otherwise it is there from the first frame on, unless a stroke says where it was.
     #[serde(default)]
     pub glides: bool,
+    /// Whether the player begins the run again instead of doing anything in it. If its game keeps something of it for the next one, the answer is the begin of that,
+    /// whose times count from there. Otherwise the run is over, and the next one has to begin like the first. Only the app says this, never the page.
+    #[serde(skip)]
+    pub restarts: bool,
 }
 
 /// A key that the player presses or lets go of.

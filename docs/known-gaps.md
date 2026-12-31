@@ -262,7 +262,8 @@ These places play simplified bots in all conversions, in the order in which they
   machine code, where the check of numbers cannot look them up, so they are left out. With an acceleration below 0, a flight leaves its goal here, but not in the game.
 - **Weights below 0** for the directions of leaps and blinks only drop out in the game if they are exactly 0, so one below 0 moves the ranges of the others (`GetDirectionFromMap` 6880 to 7041). Here it drops out too, which can
   lead to another direction. The rule for it needs numbers that the check of numbers cannot look up.
-- **Files that are missing.** The game fills what a missing file would say with the first values of its class, or does not start the scenario at all. Here, a missing file is a new one, and a missing weapon or profile the usual one.
+- **Files that are missing.** The game does not start a scenario without a file that it needs: the map, the character, a bot, or a weapon or a movement profile that one of them uses. Nobody can play such a scenario here either, and the page says which files these are (docs/app.md, "Files that are missing"). Three things are left: a name with a folder in it is not looked for, so the
+  file counts as a new one, a scenario of the workshop also gets files from the folders of the game, which the game does not do, and a damaged file that the game would still open counts as a new one, if AimPort cannot read it. Conversions still take a new file for each one that is missing, and their report names it.
 - **Routines** can give a scenario another time limit, kill limit and factors for the score (`Main_GI` 20116 to 22086). Only scenarios are played here.
 - **A bot with an unknown `BotType`.** The game hides all parts of it and reads nothing about its size, so it keeps the kind and the sizes that the same body had in its last life, or those of a human in the first one (`LoadBotModel` 950 to 1239). Here, it is a capsule.
 - **Where bots of the kind HUMAN look from.** The game begins their looks at marks on the skeleton of their model: `Left`, `Right`, `Forward`, `Back`, `Up` and `Down` of `Mesh` (`Get Wall Detection Vectors New` 432 to 3491, `Check Ceiling Clearance` 94, `Check Floor Clearance` 75). The mesh `Char_arena_rigged`
@@ -283,8 +284,11 @@ These places play simplified bots in all conversions, in the order in which they
   goes on.
 - **Small things about touches.** The game leaves out a step of a container of up to 0.0004 cm, which counts here. Which part or bot comes first if a ball touches several at once is not known: here it is the body before the head,
   and then the first bot of the list. A ball that begins deep inside of a bot hits it at once here. By the triangles of the bot, it would probably fly out in the game **[inferred]**.
-- **A run that begins anew.** With an odd number of living bots at its end, an empty place stays in the list of the bots that wait, and living ones are in it twice (`Reset Bots Pool` 344 to 757). So some tries of the next run
-  bring nobody. Only first runs are played here.
+- **A run that begins again.** The app plays what Aimbeast keeps for it (docs/app.md). These parts of it are not as in the game:
+  - A bot that still lives and that chance takes for another life goes away if it finds no room there. In the game, it goes on without a file, and nothing touches it any more (`Respawn Bot At Location & Initiate` 2658).
+  - A container goes back to its first place at once. The game moves it there until something stops it, and its first place for the next run is where it is then (`ResetContainer` 2234, `InitiateContainer` 3424).
+  - A bot that has left the world leaves an empty place in the list of those that wait. The game keeps the destroyed bot there, which is not valid (`Spawn AI` 3530), so nobody comes for that either. So only a smaller number of bots could tell both apart.
+  - Whether an event of a bot that still lives comes twice after its new life, because the game binds it once more (`Load Bot Config`), was not read in the engine. Here, each comes once.
 - **The keys to crouch.** The game lets the player hold the key or switch with it (`CrouchMethod`, `AB_C_Trainer` 16406 and 19839). That is a setting of the player and not of a scenario, and crouches in the same way. The page only knows holding.
 
 ## What was never tried in a game

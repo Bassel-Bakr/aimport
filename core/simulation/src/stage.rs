@@ -1,6 +1,7 @@
 //! The bots that are there at the same time, which appear, live and die (docs/app.md).
 
 pub(crate) mod alarms;
+mod anew;
 mod chain;
 mod clock;
 pub mod containers;
@@ -336,6 +337,8 @@ pub struct Stage<'a, R> {
     most: usize,
     /// The number of bots for which the scenario or its last event has asked, which can be below 0 (`BotNumber` in `AI_Spawner_Manager`).
     asked: i64,
+    /// This number and how many bots are there at the same time at most, as a run begins (`InitialBotNumber`).
+    initial: (i64, usize),
     /// When the timer of each event of the scenario ends.
     timers: Vec<f64>,
     /// How many bots the player has killed.
@@ -345,8 +348,8 @@ pub struct Stage<'a, R> {
     /// The number of the weapon that the player has.
     pub(crate) arm: usize,
     /// The numbers of the slots whose bots wait for another life, in the order in which they began to (`Available Bots Pool` of `AI_Spawner_Manager`).
-    /// A bot can be there several times.
-    pool: Vec<usize>,
+    /// A bot can be there several times. The end of a run also leaves empty places there, and bots that still live.
+    pool: Vec<Option<usize>>,
     /// The numbers of the slots whose bots the game counts among those that are there, in the order in which they appeared (`Spawned Bots`).
     spawned: Vec<usize>,
     /// Copies of that list, one after the other, for each time that an event takes bots away meanwhile.
@@ -519,6 +522,7 @@ impl<'a, R: Rule> Stage<'a, R> {
             tally: Tally::default(),
             most: count as usize,
             asked: i64::from(count),
+            initial: (i64::from(count), count as usize),
             timers: Vec::new(),
             kills: 0,
             mark: None,
@@ -554,6 +558,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         let count = customs.spawning.count.unwrap_or(i64::from(self.bots.count));
         self.asked = if customs.spawning.is_off { 0 } else { count };
         self.most = self.most.min(amount(self.asked));
+        self.initial = (self.asked, self.most);
         let events = &customs.events.all;
         let feats = events.iter().flat_map(|event| &event.feats);
         let counts = feats.filter_map(|feat| match feat {
@@ -576,7 +581,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         Self {
             customs: Some(customs),
             timers: vec![f64::INFINITY; events.len()],
-            pool: (0..self.most).collect(),
+            pool: (0..self.most).map(Some).collect(),
             locks: vec![Lock::default(); points],
             spawner: Some(Spawner::new(
                 &customs.spawning,

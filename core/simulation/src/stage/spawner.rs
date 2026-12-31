@@ -30,6 +30,8 @@ pub(super) struct Spawner<'a> {
     pub(super) current: i64,
     /// The kind that chance chose last for a new bot (`Spawn AI` 148).
     pub(super) drawn: i64,
+    /// The one that chance chose last for the first bot, if only events choose the others (`Init Events` 8046).
+    pub(super) opened: i64,
     /// Whether only events choose the next bot.
     is_led: bool,
     /// Whether the events of the scenario have begun.
@@ -58,6 +60,7 @@ impl<'a> Spawner<'a> {
             is_chosen: false,
             current: -1,
             drawn: 0,
+            opened: 0,
             is_led,
             has_begun: false,
             count: 0,
@@ -66,6 +69,19 @@ impl<'a> Spawner<'a> {
             has_waited: false,
             skips: rules.skips_first,
             is_open: false,
+        }
+    }
+
+    /// Begins the next run at a moment. The last answers of chance stay, and so does the try that is still to come because the last bots have just gone away: its delay ends after the
+    /// timer has begun again (`Start Spawning AI` 5971 to 6663, `OnBotDisabled` 7823).
+    pub(super) fn begin_anew(self, now: f64, beat: f64) -> Self {
+        let fresh = Self::new(self.rules, self.is_led, beat);
+        Self {
+            next: now + fresh.next,
+            again: self.again,
+            drawn: self.drawn,
+            opened: self.opened,
+            ..fresh
         }
     }
 
@@ -231,7 +247,7 @@ impl<'a, R: Rule> Stage<'a, R> {
     }
 
     /// Stops the spawner and the events of the scenario, which only hear about bots that go away then (`Stop AI Spawner`).
-    fn stop_spawning(&mut self) {
+    pub(super) fn stop_spawning(&mut self) {
         self.timers.fill(f64::INFINITY);
         if let Some(spawner) = &mut self.spawner {
             spawner.stop();
@@ -287,7 +303,7 @@ impl<'a, R: Rule> Stage<'a, R> {
     }
 
     /// Lets the chosen bot appear at the next spawn point, or tries again later (`Spawn AI` 3296). The point comes first, also for a number that
-    /// belongs to no bot, and only if nobody is there does chance take a bot from the pool (`Spawn Bot From Pool` L1121). Such a number lets that one appear
+    /// belongs to no bot, and only if nobody is there does chance take a bot from the pool (`Spawn Bot From Pool` L1121). An empty place there lets nobody appear in this try. Such a number lets that one appear
     /// without a file.
     pub(super) fn place(&mut self, now: f64) {
         let current = self.spawner.as_ref().map(|spawner| spawner.current);
@@ -301,9 +317,10 @@ impl<'a, R: Rule> Stage<'a, R> {
             return;
         }
         let number = self.dice.pick(self.pool.len());
-        let Some(index) = self.pool.get(number).copied() else {
+        let Some(index) = self.pool.get(number).copied().flatten() else {
             return;
         };
+        self.leave_life(index, now);
         let is_empty = kind.is_none();
         let Some(kind) = kind.or(self.slots[index].ghost.as_ref().map(|ghost| ghost.kind)) else {
             if self.come_empty(index, gate, now) {
@@ -349,7 +366,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         slot.ghost = None;
         self.blockers[index] = slot.blocker();
         self.spawned.extend([index]);
-        self.pool.retain(|other| *other != index);
+        self.pool.retain(|other| *other != Some(index));
         self.rise(index, now);
         self.cross(index, Came::Appears, now);
         self.close_behind(index, gate, now);

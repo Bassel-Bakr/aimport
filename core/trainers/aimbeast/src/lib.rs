@@ -200,6 +200,11 @@ impl Trainer for Aimbeast {
                 Show::Watch(wish) if wish.is_plain => Purpose::Trial,
                 _ => Purpose::Play,
             };
+            if let Show::Play { .. } = &show {
+                read::settled(&file, purpose, |settings| {
+                    play::needs::check(&file, settings, find_file)
+                })?;
+            }
             let (scenario, _) = read::read(&file, name, find_file, purpose)?;
             let customs = read::settled(&file, purpose, |settings| {
                 (

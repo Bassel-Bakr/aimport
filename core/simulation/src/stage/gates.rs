@@ -255,6 +255,11 @@ pub(super) struct Search {
 }
 
 impl Search {
+    /// Lets the points that come in turn begin with the first one again. All else stays as it is (`Start Spawning AI` 6530).
+    pub(super) fn begin_anew(&mut self) {
+        self.turn = None;
+    }
+
     /// Notes a point for a kind of bot. A closed one is none. Without a bot, the last place and the last answer stay.
     fn note(&mut self, gate: usize, is_closed: bool, kind: Option<usize>) {
         self.gate = gate;
@@ -423,7 +428,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         body.middle = place + way;
         self.slots[index].husk = Some(Husk { gate, body });
         self.spawned.extend([index]);
-        self.pool.retain(|other| *other != index);
+        self.pool.retain(|other| *other != Some(index));
         self.close_behind(index, gate, now);
         true
     }

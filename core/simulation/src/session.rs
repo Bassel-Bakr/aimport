@@ -6,6 +6,8 @@
 use crate::SIMULATION;
 use contracts::run::{Key, Moment, Seen, Talk, Turn};
 use geometry::maths::Maths;
+/// Begins a run again.
+mod anew;
 /// What explosions find.
 mod blast;
 /// What the timers of the player and of the weapons of bots do.
@@ -25,6 +27,7 @@ use crate::zones::acts::Ask;
 use crate::zones::hero::{Hero, Keys, Stand};
 use contracts::run::Shot;
 
+use anew::Cast;
 use crew::Band;
 pub(crate) use crew::Guard;
 use hands::Hands;
@@ -44,7 +47,8 @@ pub fn finish<T>(work: impl Future<Output = T>) -> Option<T> {
 }
 
 /// Plays until the player ends it. The game has its own speed. The frames until the end of a turn, in whole pictures, share what it says of the mouse and the keys,
-/// and each picture tells what has happened since the one before.
+/// and each picture tells what has happened since the one before. If the player begins the run again, the world goes on from where it is, and all times count from there. That is not possible once the body of the
+/// player has left the world, because the game then has nobody to begin with (`RestartSession` 7328 to 7393 in `T_HUD`).
 pub async fn host<R: Rule>(
     mut stage: Stage<'_, R>,
     stand: Option<&Stand<'_>>,
@@ -75,7 +79,7 @@ pub async fn host<R: Rule>(
     let mut hands = gun
         .zip(hero.as_ref())
         .map(|(gun, hero)| Hands::new(gun, stage.arm, hero));
-    let mut past = Past::new(&stage, hero.as_ref());
+    let mut past = Past::new(&stage, hero.as_ref(), 0.0);
     let shots = hero
         .as_mut()
         .map(|hero| std::mem::take(fire.shots(&mut stage, hero)));
@@ -86,21 +90,46 @@ pub async fn host<R: Rule>(
         0.0,
     )];
     let mut course = Course::default();
+    let mut first = frame;
     while let Some(turn) = talk(std::mem::take(&mut moments)).await {
+        if turn.restarts {
+            if hero.as_ref().is_some_and(Hero::is_lost) {
+                return;
+            }
+            let cast = Cast {
+                stage: &mut stage,
+                hero: hero.as_mut(),
+                fire: &mut fire,
+                hands: hands.as_mut(),
+                walls,
+            };
+            let times = [frame, frame + 1].map(|frame| f64::from(frame) * beat);
+            past = cast.begin_anew(times, speed);
+            (frame, first) = (frame + 1, frame + 1);
+            course = Course::default();
+            let shots = hero
+                .as_mut()
+                .map(|hero| std::mem::take(fire.shots(&mut stage, hero)));
+            let shots = shots.unwrap_or_default();
+            moments.push(moment(&stage, hero.as_ref(), shots, 0.0));
+            continue;
+        }
+        let begun = f64::from(first) * beat;
         let mut now = f64::from(frame) * beat;
         for hit in turn.hits.iter().filter(|hit| hit.damage >= 0.0) {
-            let time = (hit.time * speed).clamp((now - SIMULATION.session.longest).max(0.0), now);
+            let time =
+                (hit.time * speed + begun).clamp((now - SIMULATION.session.longest).max(0.0), now);
             stage.hit(hit.slot, hit.number, hit.damage, time);
         }
         let has_sights = !stage.customs.is_some_and(|customs| customs.has_no_sights);
         course.hear(&turn);
         if let Some(hands) = &mut hands {
-            if frame == 0 {
+            if frame == first {
                 hands.begin(course.now().view);
             }
             hands.hear(&turn);
         }
-        let end = (turn.until * speed).min(now + SIMULATION.session.longest * speed);
+        let end = (turn.until * speed + begun).min(now + SIMULATION.session.longest * speed);
         while now < end && !stage.is_over() {
             let mut shots = Vec::new();
             let left = frames_until(frame, end, beat);
@@ -108,8 +137,8 @@ pub async fn host<R: Rule>(
                 if stage.is_over() {
                     break;
                 }
-                let late = lag(&course, now, speed);
-                if let Some(hero) = hero.as_mut().filter(|_| frame == 0) {
+                let late = lag(&course, now - begun, speed);
+                if let Some(hero) = hero.as_mut().filter(|_| frame == first) {
                     let before = now - beat;
                     let (keys, held) = hold(&course, &turn, has_sights);
                     let keys = hero.hear(keys, [false; 2]);
@@ -160,7 +189,7 @@ pub async fn host<R: Rule>(
                 stage.hurry(now);
                 stage.grow(now);
                 let begin = now;
-                let late = lag(&course, now + beat, speed);
+                let late = lag(&course, now + beat - begun, speed);
                 if let Some(hero) = &mut hero {
                     hero.hold();
                     suffer(&mut stage, &mut fire, hero);
@@ -254,7 +283,7 @@ pub async fn host<R: Rule>(
                 stage.glide_on();
                 stage.end_by_kills(hero.as_ref().map_or(0, |hero| hero.deaths));
             }
-            let mut moment = moment(&stage, hero.as_ref(), shots, now / speed);
+            let mut moment = moment(&stage, hero.as_ref(), shots, (now - begun) / speed);
             if let Some(hands) = &mut hands {
                 hands.tell(&mut moment);
             }

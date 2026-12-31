@@ -100,13 +100,13 @@ pub(in crate::session) struct Past {
 }
 
 impl Past {
-    /// Begins with the first moment.
-    pub fn new<R: Rule>(stage: &Stage<R>, hero: Option<&Hero>) -> Self {
+    /// Begins with the first moment of a run, which is at some time.
+    pub fn new<R: Rule>(stage: &Stage<R>, hero: Option<&Hero>, now: f64) -> Self {
         let frames = (0..SIMULATION.session_hands.frames * stage.frames()).map(|_| {
             let mut bots = Vec::new();
             bots.reserve_exact(stage.slots.len());
             Still {
-                time: 0.0,
+                time: now,
                 eyes: Point::default(),
                 bots,
             }
@@ -116,7 +116,7 @@ impl Past {
             last: 0,
         };
         past.frames.extend(frames);
-        (0..past.frames.len()).for_each(|_| past.write(stage, hero, 0.0));
+        (0..past.frames.len()).for_each(|_| past.write(stage, hero, now));
         past
     }
 

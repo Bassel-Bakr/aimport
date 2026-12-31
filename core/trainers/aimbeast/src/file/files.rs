@@ -5,7 +5,7 @@
 mod tests;
 
 use crate::AIMBEAST;
-use crate::file::format::{Container, Record, SaveObject, Value};
+use crate::file::format::{Container, Record, SaveObject, Value, opens};
 use crate::file::presets::{MODEL, Preset, UNREAD, firsts};
 use crate::file::schema::{BOT, Class};
 use contracts::problem::Problem;
@@ -49,7 +49,7 @@ pub(crate) enum Purpose {
     /// A run on which a conversion depends. It has the events of a run, but the files are read like for the conversion itself, so that both speak of the same bots.
     Trial,
     /// A run of it, in which events come like in the game. So the bots are without them. All files are read exactly like in the game: what one lacks has the first value of its class, and
-    /// all numbers stay as they are (docs/app.md, "What a file says for a run").
+    /// all numbers stay as they are (docs/app.md, "What a file says for a run"). Without a file that the game needs, there is no run.
     Play,
 }
 
@@ -104,6 +104,26 @@ impl<'a> Files<'a> {
             presets,
             is_exact: self.purpose == Purpose::Play,
         }
+    }
+
+    /// Tells whether the game gets something from a file that it needs (docs/app.md, "Files that are missing"). Nobody looks for a name with a folder in it, so that counts as there.
+    pub fn has(&self, class: &'static Class, name: &str) -> bool {
+        let Some(file) = FileName::new(name, class.extension) else {
+            return name.contains(['/', '\\']);
+        };
+        (self.find_file)(&file).is_some_and(|file| opens(&file, class))
+    }
+
+    /// Reads a file like the game before it starts a scenario, unless it cannot be read. It then takes all records of a bot, also of one from which it only takes the body later.
+    pub fn whole(&self, class: &'static Class, name: &str) -> Option<Profile> {
+        let object = self.find(class, name).ok()?;
+        Some(Profile {
+            source: format!("{}.{}", shorten(name), class.extension),
+            records: object.records,
+            problem: None,
+            presets: firsts(class),
+            is_exact: true,
+        })
     }
 
     /// Finds and decodes a file, or says why that does not work.

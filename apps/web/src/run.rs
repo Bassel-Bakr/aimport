@@ -53,6 +53,15 @@ impl Run {
         Ok((run, moments))
     }
 
+    /// Begins it again, and returns where everything is at first. There is nothing if its game keeps nothing of it for the next one.
+    pub fn again(&mut self) -> Option<Vec<Moment>> {
+        let turn = Turn {
+            restarts: true,
+            ..Turn::default()
+        };
+        self.turn(turn).ok()
+    }
+
     /// Plays a turn, and returns what happened.
     pub fn turn(&mut self, turn: Turn) -> Result<Vec<Moment>, String> {
         self.shared.borrow_mut().turn = Some(turn);

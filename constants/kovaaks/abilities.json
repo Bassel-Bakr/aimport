@@ -8,6 +8,11 @@
     "own.min", "own.max", "target.min", "target.max", "away.min", "away.max", "angle.most",
     "hit.counts", "hit.ignored", "hit.delay.min", "hit.delay.max", "hit.least", "hit.memory"
   ],
+  "values": {
+    "charge.one": 1.0,
+    "line.whole": 1.0,
+    "line.end": 1.0
+  },
   "state": {
     "charges": 0.0,
     "is_ready": 1.0,
@@ -28,10 +33,10 @@
     "frame": [
       { "if": "charges < charge.most", "then": ["charges = min(charge.most, frame / charge.time + charges)"] },
       { "if": "is_on and ends_by_frames", "then": [
-        "line = either(goes_back, -(1 / time), 1 / time) * frame + line",
-        "part = clamp(line, 0, 1)",
+        "line = either(goes_back, -(line.whole / time), line.whole / time) * frame + line",
+        "part = clamp(line, 0, line.end)",
         "tell move",
-        { "if": "line < 0 or line > 1", "then": ["is_on = false", "tell end"] }
+        { "if": "line < 0 or line > line.end", "then": ["is_on = false", "tell end"] }
       ] }
     ],
 
@@ -52,8 +57,8 @@
     "open": ["can_try = true"],
 
     "use": [
-      { "if": "charges >= 1 and is_ready and not is_blocked", "then": [
-        "charges = charges - 1",
+      { "if": "charges >= charge.one and is_ready and not is_blocked", "then": [
+        "charges = charges - charge.one",
         { "if": "use.gap > 0", "then": ["is_ready = false", { "wait": "use.gap", "then": "ready" }] },
         "tell use",
         { "if": "ends_by_frames", "then": [

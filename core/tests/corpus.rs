@@ -12,6 +12,7 @@ use geometry::maths::Maths;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::future::ready;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{LazyLock, Mutex};
@@ -20,6 +21,7 @@ use aimbeast::file::format::{Container, SaveObject, StructArray, Tag, TagValue, 
 use aimbeast::file::schema::{BOT, CHARACTER, CLASSES, Class, MAP, SCENARIO};
 use contracts::choices::{Choice, Choices};
 use contracts::report::Report;
+use contracts::run::Later;
 use contracts::scene::{Scene, Show, Wish};
 use contracts::trainer::{FileName, FindFile, Trainer, find_nothing};
 use contracts::{Effort, NewScenario, Options};
@@ -999,6 +1001,45 @@ fn conversions_play_the_same() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// Shows each installed scenario of Aimbeast for a moment and prints which ones are refused because of missing files. Each file that a refusal names must really be missing, or be one that
+/// nobody can read (docs/app.md, "Files that are missing").
+#[test]
+#[ignore = "reads the installed Aimbeast scenarios"]
+fn only_scenarios_without_files_are_refused() {
+    let game = find(SCENARIO.extension).expect("the game is known");
+    let paths = find_files(&AIMBEAST_PATHS, SCENARIO.extension);
+    let refused = for_all(&paths, |path| {
+        let file = fs::read(path).expect("the file is readable");
+        let find_file = |name: &FileName| find_part(game, path, name);
+        let mut talk = |_| -> Later<_> { Box::pin(ready(None)) };
+        let show = Show::Play {
+            seed: 1,
+            talk: &mut talk,
+        };
+        let scene = finish(game.play(&file, "File", &find_file, show));
+        let problem = scene.expect("it ends at once").err()?.to_string();
+        let files = problem.split_once("damaged: ");
+        let files = files.and_then(|(_, rest)| rest.rsplit_once(". Aimbeast"));
+        let files = files.map_or("", |(files, _)| files).split(", ");
+        let is_there = |name: &str| {
+            let name = name.split(" (for ").next()?;
+            let (name, extension) = name.rsplit_once('.')?;
+            let mut known = game.part_extensions().iter();
+            let extension = known.find(|known| **known == extension)?;
+            let file = find_file(&FileName::new(name, extension)?)?;
+            game.check(&file, extension).ok()
+        };
+        let is_wrong = files.into_iter().any(|name| is_there(name).is_some());
+        Some((path.display().to_string(), problem, is_wrong))
+    });
+    let refused: Vec<_> = refused.into_iter().flatten().collect();
+    println!("{} of {} are refused", refused.len(), paths.len());
+    for (path, problem, _) in &refused {
+        println!("{path}: {problem}");
+    }
+    assert!(refused.iter().all(|(_, _, is_wrong)| !is_wrong));
 }
 
 /// Runs of a scenario that are measured to compare how its bots look.

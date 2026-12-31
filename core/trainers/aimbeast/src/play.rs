@@ -9,6 +9,7 @@ mod firearms;
 pub(crate) mod gaits;
 pub(crate) mod gates;
 pub(crate) mod legs;
+pub(crate) mod needs;
 pub(crate) mod trails;
 
 use crate::AIMBEAST;

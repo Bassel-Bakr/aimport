@@ -31,6 +31,7 @@
     "reload.end": 1.0,
     "sights.end": 1.0,
     "recoil.least": 1e-8,
+    "kick.whole": 1.0,
     "kick.end": 1.0,
     "kick.longest": 0.016666999086737633,
     "kick.curve.middle": 0.5,
@@ -425,7 +426,7 @@
     "kick_on": [
       "kick.frame = frame.before",
       { "if": "kick.runs", "then": [
-        "kick.at = 1 / kick.time * frame + kick.at",
+        "kick.at = kick.whole / kick.time * frame + kick.at",
         { "if": "kick.at < 0 or kick.at > kick.end", "then": ["kick.at = clamp(kick.at, 0, kick.end)", "kick.runs = 0", "go kick_step", "go kick_end"], "else": [
           "go kick_step"
         ] }

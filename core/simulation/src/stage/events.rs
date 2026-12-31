@@ -124,7 +124,8 @@ impl<'a, R: Rule> Stage<'a, R> {
         }
     }
 
-    /// Returns the kind of the first bot if only events choose the others (`Init Events` L343).
+    /// Returns the kind of the first bot if only events choose the others (`Init Events` L343). If the draw chooses nothing, that is the last answer at this place, also one from the
+    /// run before (8046 to 8078).
     fn first(&mut self) -> i64 {
         if self
             .customs
@@ -132,7 +133,12 @@ impl<'a, R: Rule> Stage<'a, R> {
         {
             0
         } else {
-            self.drawn(0)
+            let last = self.spawner.as_ref().map_or(0, |spawner| spawner.opened);
+            let drawn = self.drawn(last);
+            if let Some(spawner) = &mut self.spawner {
+                spawner.opened = drawn;
+            }
+            drawn
         }
     }
 
@@ -214,8 +220,8 @@ impl<'a, R: Rule> Stage<'a, R> {
 
     /// Lets so many bots be there at the same time. The last ones go away without a death if there are more, and then those that have
     /// been dead for the shortest time. All of them close spawn points as if they died, also the dead ones. New ones take their places when there
-    /// are more again. A number below 0 lets no bot be there, and stays as it is: the next larger one brings as many new bots as the difference to it (`Update Bots Number` L1178 to L1241).
-    fn limit(&mut self, asked: i64, now: f64) {
+    /// are more again. If an empty place of the list of the dead goes away, all of them do (`Array_RemoveItem` at 1701). A number below 0 lets no bot be there, and stays as it is: the next larger one brings as many new bots as the difference to it (`Update Bots Number` L1178 to L1241).
+    pub(super) fn limit(&mut self, asked: i64, now: f64) {
         let last = std::mem::replace(&mut self.asked, asked);
         let count = amount(asked);
         let there = self.spawned.len();
@@ -225,12 +231,20 @@ impl<'a, R: Rule> Stage<'a, R> {
             }
             let first = count.saturating_sub(there);
             for place in first..self.pool.len() {
-                self.shut(self.pool[place], now);
+                if let Some(index) = self.pool[place] {
+                    self.shut(index, now);
+                }
             }
             (count..there).for_each(|place| self.destroy_one(self.spawned[place]));
-            (first..self.pool.len()).for_each(|place| self.destroy_one(self.pool[place]));
+            for place in first..self.pool.len() {
+                if let Some(index) = self.pool[place] {
+                    self.destroy_one(index);
+                }
+            }
             self.spawned.truncate(count);
-            self.pool.retain(|index| !self.slots[*index].is_out);
+            let loses_gaps = self.pool.iter().skip(first).any(Option::is_none);
+            self.pool
+                .retain(|entry| entry.map_or(!loses_gaps, |index| !self.slots[index].is_out));
         } else {
             self.enlist(amount(asked - last));
         }
@@ -256,7 +270,7 @@ impl<'a, R: Rule> Stage<'a, R> {
             .filter(|(_, slot)| slot.is_out);
         for (index, slot) in slots.take(count) {
             slot.is_out = false;
-            self.pool.extend([index]);
+            self.pool.extend([Some(index)]);
         }
     }
 }

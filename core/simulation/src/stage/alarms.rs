@@ -240,7 +240,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         let never = f64::INFINITY;
         let spawner = self.spawner.as_ref();
         match alarm {
-            Alarm::Stride(number) => self.tally.stride_ends(number, self.beat),
+            Alarm::Stride(number) => self.begun() + self.tally.stride_ends(number, self.beat),
             Alarm::Container(number) => self.containers.rings(number),
             Alarm::Event(number) => self.timers[number],
             Alarm::Delay => spawner.and_then(|spawner| spawner.ready).unwrap_or(never),

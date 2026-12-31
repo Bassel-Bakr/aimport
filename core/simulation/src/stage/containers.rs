@@ -415,12 +415,24 @@ impl<'a> Containers<'a> {
         self.rooms = Some(rooms);
     }
 
-    /// Begins them with a run (`ToggleContainerBlocks` 1178 in `T_HUD`).
+    /// Begins them with a run (`ToggleContainerBlocks` 1178 in `T_HUD`). Those of the run before go back to their first places, and only the last answer of chance stays (`ResetContainer` 2209 to
+    /// 2576, `ResetDoOnes` 5869, `GetRandomWeight` 4010).
     pub fn begin(&mut self, all: &[Container], now: f64) {
+        let beat = self.beat;
+        for (state, container) in self.states.iter_mut().zip(all) {
+            let fresh = State::new(container, now, beat);
+            *state = State {
+                drawn: state.drawn,
+                known: state.known,
+                shifts: state.shifts,
+                ..fresh
+            };
+        }
+        let known = self.states.len();
         let states = all
             .iter()
-            .map(|container| State::new(container, now, self.beat));
-        self.states.clear();
+            .skip(known)
+            .map(|container| State::new(container, now, beat));
         self.states.extend(states);
         self.settle();
     }

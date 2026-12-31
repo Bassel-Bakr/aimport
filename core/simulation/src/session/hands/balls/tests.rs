@@ -61,7 +61,7 @@ fn flown(from: Point, is_model: bool, frames: usize) -> Option<End> {
         .expect("it is there")
         .actor
         .target();
-    let past = Past::new(&stage, None);
+    let past = Past::new(&stage, None, 0.0);
     let ground = Ground {
         stage: &mut stage,
         walls: [&obstacles; 2],

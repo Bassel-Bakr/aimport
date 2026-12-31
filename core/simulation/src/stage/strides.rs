@@ -176,7 +176,7 @@ impl Strides {
         self.timers[bell as usize].set(&self.watch, time);
     }
 
-    /// Returns when the timer with a number ends in a run whose frames have some seconds.
+    /// Returns when the timer with a number ends in a run whose frames have some seconds, since its begin.
     pub(super) fn end(&self, number: usize, beat: f64) -> f64 {
         end(&self.timers[number], beat)
     }

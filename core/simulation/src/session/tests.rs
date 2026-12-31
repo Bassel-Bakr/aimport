@@ -8,13 +8,13 @@ use crate::stage::customs::{Armed, Customs, Pull, Rifle, Toss};
 use crate::stage::firearms::{Firearm, Kick, Mode, Recoil, Refill};
 use crate::zones::actor::{Height, Manner};
 use contracts::run::{Glance, Hit, Key, Later, Moment, Seen, Stroke, Turn};
-use contracts::scenario::map::Map;
+use contracts::scenario::map::{Effect, Exit, Gate, Map};
 use contracts::scenario::profiles::{Player, Range, Swing};
 use contracts::scenario::{BotKind, Bots, Scenario, Sourced};
 use contracts::scene::Show;
 use geometry::maths::Maths;
 use geometry::solid::Surface;
-use geometry::space::Point;
+use geometry::space::{Point, Rotation};
 use physics::walls::Turning;
 use std::future::ready;
 use std::sync::Arc;
@@ -422,4 +422,153 @@ fn only_models_that_move_into_balls_are_missed() {
         "{others:?} {models:?}"
     );
     assert!(others[1] == 0 && models[1] > 0, "{others:?} {models:?}");
+}
+
+/// Returns a turn with which the player begins the run again.
+fn again() -> Turn {
+    Turn {
+        restarts: true,
+        ..Turn::default()
+    }
+}
+
+/// A run that somebody begins again has its own times, but every other bot of the last one is still there. The first try of the spawner comes in its first frame, because bots have just gone away
+/// (`OnBotDisabled` 7823), so without a delay, there are two at once here (`RestartSession` 7080 to 8482 in `T_HUD`, `Reset Bots Pool` 344 to 757 in `AI_Spawner_Manager`).
+#[test]
+fn bots_of_the_last_run_are_still_there() {
+    let mut scenario = scenario();
+    scenario.bots.value.count = 2;
+    let mut rules = rules(&scenario);
+    rules.spawning.skips_first = false;
+    let whole = [1.0, 2.0, 3.0].map(|until| turn(until, None));
+    let first = play_by(&rules, &scenario, &whole);
+    let there = |moment: &Moment| moment.bots.iter().flatten().count();
+    assert_eq!((there(&first[0]), there(&first[3])), (0, 2));
+    let both = [&whole[..], &[again()], &whole].concat();
+    let moments = play_by(&rules, &scenario, &both);
+    assert_eq!(moments[..4], first[..]);
+    assert_eq!((moments[4].time, there(&moments[4])), (0.0, 1));
+    let numbers = |moment: &Moment| -> Vec<u64> {
+        moment.bots.iter().flatten().map(|bot| bot.number).collect()
+    };
+    assert!(numbers(&moments[3]).contains(&numbers(&moments[4])[0]));
+    assert!((moments[7].time - 3.0).abs() < 0.02);
+    assert_eq!(there(&moments[7]), 2);
+    rules.spawning.skips_first = true;
+    let moments = play_by(&rules, &scenario, &both);
+    assert_eq!((moments[4].time, there(&moments[4])), (0.0, 2));
+}
+
+/// The player appears at the spawn point with all health back, without the speed and the deaths of the last run (`TPMainSpawn` 66803 to 67572 and `ResetStats` in `AB_C_Trainer`).
+#[test]
+fn the_player_begins_at_the_spawn_point_again() {
+    let (scenario, mut rules) = duel();
+    let rifle = rules.bots[0].rifle.as_mut().expect("it has one");
+    rifle.damage = [40.0; 2];
+    let walk = |until| Turn {
+        keys: [0.0, 1.0],
+        ..turn(until, None)
+    };
+    let turns = [walk(0.8), again(), turn(0.1, None)];
+    let moments = play_by(&rules, &scenario, &turns);
+    let eyes = |index: usize| moments[index].eyes.expect("there is a player");
+    assert!(eyes(1)[1] > 50.0 && (moments[1].deaths > 0 || moments[1].health < 1.0));
+    assert_eq!(eyes(2), eyes(0));
+    assert_eq!((moments[2].health, moments[2].deaths), (1.0, 0));
+    assert_eq!(eyes(3)[1], eyes(0)[1]);
+}
+
+/// What a click waits for goes on over the begin of a run, and the count of the shots does not (`ResetStats` 0 to 703, `CanFire?` 12779).
+#[test]
+fn the_weapon_still_waits_in_the_next_run() {
+    let scenario = scenario();
+    let mut rules = rules(&scenario);
+    let mut arm = pistol();
+    arm.firearm.as_mut().expect("it shoots").interval = 1.0;
+    rules.arms = vec![arm];
+    let click = |time: f64| Turn {
+        strokes: vec![
+            stroke(Key::Fire, true, [time, 0.0]),
+            stroke(Key::Fire, false, [time + 0.05, 0.0]),
+        ],
+        ..turn(time + 0.1, None)
+    };
+    for (time, expected) in [(0.2, 0), (1.2, 1)] {
+        let turns = [click(0.5), again(), click(time)];
+        let moments = play_by(&rules, &scenario, &turns);
+        let shots = [1, 2, 3].map(|index: usize| moments[index].counted[0]);
+        assert_eq!(shots, [1, 0, expected], "{time}");
+    }
+}
+
+/// A teleporter with several ways out in turn goes on with the next one, because nothing in the begin of a run asks it to begin anew (`Teleporter`, `RestartSession` in `T_HUD`).
+#[test]
+fn teleporters_go_on_with_the_next_way_out() {
+    let mut scenario = scenario();
+    let begin = Point::new(3000.0, 0.0, 50.0);
+    let ends = [-3000.0, 3000.0].map(|y| Point::new(6000.0, y, 50.0));
+    let gate = |exits| {
+        Effect::Gate(Gate {
+            exits,
+            is_random: false,
+            speed: Some(0.0),
+            pause: 0.1,
+        })
+    };
+    let beside = Point::new(100.0, 0.0, 0.0);
+    let mut place = map(&[
+        (begin + beside, gate([0, 2])),
+        (ends[0] + beside, gate([2, 0])),
+        (ends[1] + beside, gate([2, 0])),
+    ]);
+    let exits = [1, 2].into_iter().zip(ends);
+    place.exits = exits
+        .map(|(gate, place)| Exit {
+            gate: Some(gate),
+            place,
+            rotation: Rotation::default(),
+            weight: 1.0,
+        })
+        .collect();
+    scenario.geometry = Some(Sourced::unsourced(place));
+    let rules = rules(&scenario);
+    let wait = || turn(0.5, None);
+    let turns = [wait(), again(), wait(), again(), wait()];
+    let moments = play_by(&rules, &scenario, &turns);
+    let sides = [1, 3, 5].map(|index: usize| moments[index].eyes.expect("there is a player")[1]);
+    assert_eq!(sides, [-3000.0, 3000.0, -3000.0]);
+}
+
+/// A weapon that goes on by itself does so if the player begins the run again while its key is held, in the same steps, unless the run was over (`Full Auto Timer`, which only `ForceStopFire` 33110 in
+/// `AB_C_Trainer` clears).
+#[test]
+fn held_weapons_go_on_in_the_next_run() {
+    let scenario = scenario();
+    let mut arm = pistol();
+    let gun = arm.firearm.as_mut().expect("it shoots");
+    (gun.mode, gun.pulls) = (Some(Mode::Auto), Some(Mode::Auto));
+    let held = |until| Turn {
+        fires: true,
+        ..turn(until, None)
+    };
+    for (limit, expected) in [(None, true), (Some(0.4), false)] {
+        let mut rules = rules(&scenario);
+        rules.arms = vec![arm.clone()];
+        (rules.end.limit, rules.end.whole) = (limit, limit.unwrap_or_default());
+        let moments = play_by(&rules, &scenario, &[held(0.5), again(), held(0.3)]);
+        let counts = [1, 2, 3].map(|index: usize| moments[index].counted[0]);
+        assert_eq!((counts[0] > 2, counts[1] > 0), (true, false), "{counts:?}");
+        assert_eq!(counts[2] > 0, expected, "{counts:?}");
+    }
+}
+
+/// The game has nobody to begin with once the player has left the world, so the run is over and the next one is a first one (`RestartSession` 7328 to 7393 in `T_HUD`).
+#[test]
+fn nobody_begins_again_outside_of_the_world() {
+    let mut scenario = scenario();
+    let map = &mut scenario.geometry.as_mut().expect("there is one").value;
+    map.player_spawns[0].position.z = 2.0 * SIMULATION.zones_hero.deepest;
+    let rules = rules(&scenario);
+    let turns = [turn(0.1, None), again(), turn(0.1, None)];
+    assert_eq!(play_by(&rules, &scenario, &turns).len(), 2);
 }

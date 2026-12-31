@@ -83,3 +83,31 @@ fn a_power_of_nothing_moves_a_container_at_once() {
         assert!(containers.states[0].is_busy);
     }
 }
+
+/// A container is back at its first place as a run begins again, seen and with all that happens only once still to come, but chance keeps its last answer (`ResetContainer` 2209 to 2576, `ResetDoOnes` 5869,
+/// `GetRandomWeight` at 4010). Whoever touched it hears that it has gone away.
+#[test]
+fn containers_go_back_for_the_next_run() {
+    let mut all = [crate::samples::trap(
+        [Point::default(), Point::new(500.0, 0.0, 0.0)],
+        false,
+    )];
+    let mut containers = Containers::new(0.01);
+    containers.begin(&all, 0.0);
+    containers.hear(&all, News::Kills(1), &mut Dice(1));
+    while containers.states[0].is_busy {
+        containers.states[0].glide(&all[0], 0.01);
+    }
+    containers.settle();
+    assert_eq!(containers.states[0].place.position.x, 500.0);
+    let shifts = containers.states[0].shifts;
+    containers.states[0].drawn = 1;
+    all[0].change = Some(Change::Vanish);
+    containers.states[0].play(&all[0], &mut Dice(1));
+    containers.begin(&all, 1.0);
+    let state = &containers.states[0];
+    assert_eq!(state.place, all[0].place);
+    assert!(state.is_seen && state.is_solid && !state.is_spent && !state.is_busy);
+    assert_eq!((state.drawn, state.shifts), (1, shifts + 1));
+    assert_eq!(containers.states.len(), 1);
+}

@@ -203,3 +203,53 @@ fn leaps_after_a_death_lead_up() {
     let [alive, reborn] = [leap(false), leap(true)];
     assert!(alive > 900.0 && reborn < 500.0, "{alive} {reborn}");
 }
+
+/// A run that begins again puts the player at the first spawn point with all health back and without a speed or a count of deaths, but the wait for the next leap goes on (`TPMainSpawn` 66803 to 67572 in
+/// `AB_C_Trainer`, which asks nothing of `AbilityCooldown`). In a map without a spawn point, the player stays as they are (67071).
+#[test]
+fn players_keep_their_wait_for_a_leap() {
+    let mut map = map(&[]);
+    map.player_spawns[0].position.z = 5000.0;
+    let mut character = runner().character;
+    character.health = 100.0;
+    character.movement.gravity = 980.0;
+    character.movement.rules.leap = Some(Leap {
+        way: Range::new(1000.0, 1000.0),
+        up: Some(Range::new(300.0, 300.0)),
+        time: 0.0,
+        pause: 1.0,
+        bonuses: [0.0; 2],
+    });
+    let obstacles = Obstacles::of(&map);
+    let beat = SIMULATION.play.beat;
+    let leaps = Keys {
+        jumps: true,
+        pressed: [true, false],
+        ..Keys::default()
+    };
+    for stays in [false, true] {
+        let room = (&map, &obstacles);
+        let stand = Stand::new(&character, &map.player_spawns[0], room, beat);
+        let stand = if stays { stand.staying() } else { stand };
+        let mut hero = Hero::new(&stand);
+        let begin = hero.middle();
+        assert!(!hero.suffer(50.0, Point::default(), false));
+        hero.step(leaps, 0.0);
+        assert!(hero.speed().z > 200.0);
+        hero.step(Keys::default(), beat);
+        hero.slow(Some(0.5));
+        hero.deaths = 3;
+        let (last, health) = (hero.middle(), hero.health());
+        hero.restart(2.0 * beat);
+        assert_eq!(hero.deaths, 0);
+        if stays {
+            assert_eq!((hero.middle(), hero.health()), (last, health));
+            assert_eq!(hero.slowdown, Some(0.5));
+            continue;
+        }
+        assert_eq!((hero.middle(), hero.health()), (begin, 1.0));
+        assert_eq!((hero.speed(), hero.slowdown), (Point::default(), None));
+        hero.step(leaps, 2.0 * beat);
+        assert!(hero.speed().z < 0.0, "{:?}", hero.speed());
+    }
+}

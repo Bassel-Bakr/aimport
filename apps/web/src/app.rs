@@ -13,6 +13,9 @@ use serde::Serialize;
 /// What the path of an opened file begins with. The rest of it is the name of the file.
 const OPEN: &str = "/api/open?name=";
 
+/// The paths of the questions that load a scenario or the installed game, so that the next run is a first one.
+const LOADS: [&str; 3] = ["/api/game", "/api/play", "/api/build"];
+
 /// The app.
 #[derive(Default)]
 pub struct App {
@@ -22,6 +25,8 @@ pub struct App {
     run: Option<Run>,
     /// How many runs there were.
     runs: u64,
+    /// The query and the content with which the page asked for the last one, unless it has loaded a scenario or a file since then.
+    wish: Option<(String, Vec<u8>)>,
 }
 
 /// A question of the page.
@@ -86,9 +91,13 @@ impl App {
     pub fn answer(&mut self, question: &[u8]) -> Vec<u8> {
         let name = question.strip_prefix(OPEN.as_bytes());
         if let Some(rest) = name {
+            self.wish = None;
             return json(&self.open(rest));
         }
         let question = Question::read(question);
+        if LOADS.contains(&question.path) {
+            self.wish = None;
+        }
         match question.path {
             "/api/scenarios" => json(&Ok(self.shelf.lines())),
             "/api/archive" => json(&Ok(&ARCHIVE.file)),
@@ -177,8 +186,18 @@ impl App {
         self.with(question, |old| old.path(plan.as_ref(), &stretch))
     }
 
-    /// Begins a run, which ends the one before it.
+    /// Begins a run, which ends the one before it. If the page wants the same run once more, that one begins again, as long as its game keeps something of it for the next one.
     fn start(&mut self, question: &Question) -> Result<Start, String> {
+        let wish = (question.query.to_owned(), question.content.to_vec());
+        let is_same = self.wish.replace(wish.clone()) == Some(wish);
+        let again = self.run.as_mut().filter(|_| is_same).and_then(Run::again);
+        if let Some(moments) = again {
+            self.runs += 1;
+            return Ok(Start {
+                number: self.runs,
+                moments,
+            });
+        }
         self.run = None;
         let choice = Choice::read(|name| question.number(name), question.content)?;
         let choices = Choices::read(|name| question.number(name));

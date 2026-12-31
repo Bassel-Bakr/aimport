@@ -55,6 +55,36 @@ fn scenarios_are_converted() {
     assert!(ask(&mut app, "/api/other")["error"].is_string());
 }
 
+/// A scenario of Aimbeast is played as soon as all files are open that it needs, one after the other. Until then, the page hears which ones it still needs.
+#[test]
+fn files_can_follow_one_by_one() {
+    let mut app = app();
+    let question = Question::read(b"/api/install?id=0");
+    let new = app.with(&question, |old| old.convert());
+    let files = new.expect("it is converted").fresh.places();
+    let mut files = files.expect("each has its place").into_iter();
+    let open = |app: &mut App, (path, content): (String, Vec<u8>)| {
+        let (_, name) = path.rsplit_once('/').expect("it has a folder");
+        let question = [OPEN.as_bytes(), name.as_bytes(), b"\n", &content].concat();
+        let answer = String::from_utf8(app.answer(&question)).expect("it is a line");
+        assert!(!answer.contains("error"), "{answer}");
+        name.to_owned()
+    };
+    open(&mut app, files.next().expect("the scenario is the first"));
+    let play = |app: &mut App| ask(app, "/api/play?id=1&time=1&seed=1&convert=0");
+    let start = |app: &mut App| ask(app, "/api/start?id=1&side=0&seed=1");
+    for file in files {
+        assert_eq!(play(&mut app)["scenes"].as_array().map(Vec::len), Some(1));
+        let refused = start(&mut app)["error"].to_string();
+        assert!(refused.contains("are missing"), "{refused}");
+        let name = open(&mut app, file);
+        let answer = start(&mut app)["error"].to_string();
+        assert!(!answer.contains(&name), "{name}: {answer}");
+    }
+    assert_eq!(play(&mut app)["scenes"].as_array().map(Vec::len), Some(1));
+    assert!(start(&mut app)["moments"].is_array());
+}
+
 /// Without a conversion, there is only the scenario, and the name of the other game.
 #[test]
 fn scenarios_are_shown_alone() {
@@ -128,5 +158,25 @@ fn runs_wait_for_the_page() {
         }
         let old = ask(&mut app, &format!("/api/turn?run={}\n{{}}", number - 1));
         assert!(old["error"].is_string());
+    }
+}
+
+/// If the page wants the same run once more, one of Aimbeast goes on with the bots of the last one, and one of KovaaKs is like the first, whose bots have numbers from 0 on. After the page has loaded the scenario, both are.
+#[test]
+fn runs_begin_again() {
+    let mut app = app();
+    let play = |app: &mut App, side: usize| {
+        let start = ask(app, &format!("/api/start?id=0&side={side}&seed=1"));
+        let number = start["number"].as_u64().expect("it has begun");
+        let turn = r#"{"until":1.0,"yaw":0,"keys":[0,0],"jumps":false}"#;
+        let moments = ask(app, &format!("/api/turn?run={number}\n{turn}"));
+        let last = moments.as_array().and_then(|all| all.last()).cloned();
+        last.expect("something has happened")["bots"][0]["number"].as_u64()
+    };
+    for (side, [first, next]) in [(0, [0, 0]), (1, [1, 2])] {
+        let numbers = [1, 2].map(|_| play(&mut app, side));
+        assert_eq!(numbers, [Some(first), Some(next)]);
+        ask(&mut app, "/api/play?id=0&time=1&convert=0");
+        assert_eq!(play(&mut app, side), Some(first));
     }
 }

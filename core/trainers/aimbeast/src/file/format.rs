@@ -137,6 +137,32 @@ fn inflate(stream: &[u8], size: u64) -> Result<Vec<u8>, String> {
     Ok(output)
 }
 
+/// Tells whether the game makes an object of a class from a file (`RamaSave_LoadStaticDataFromFile`, 0x1408787c0). It only needs the beginning for that, and starts with what it could read if
+/// anything further on is damaged.
+pub(crate) fn opens(file: &[u8], class: &Class) -> bool {
+    let payload = beginning(file).unwrap_or_default();
+    let mut reader = Reader::new(&payload, Location::PayloadOffset);
+    reader.begins(class).unwrap_or_default()
+}
+
+/// Returns the payload of the first compressed record without its size, up to the first damage. A file that does not begin like a compressed one is a payload itself (0x1408756d0).
+fn beginning(file: &[u8]) -> Result<Vec<u8>, Problem> {
+    let mut reader = Reader::new(file, Location::FileOffset);
+    if reader.u64()? != MAGIC {
+        return Ok(file.to_vec());
+    }
+    let [_, _, _, _, size] = [(); 5].map(|()| reader.u64());
+    let mut decoder = ZlibDecoder::new(reader.rest).take(size?);
+    let mut content = Vec::new();
+    let mut byte = [0];
+    while matches!(decoder.read(&mut byte), Ok(1)) {
+        content.extend(byte);
+    }
+    let mut reader = Reader::new(&content, Location::PayloadOffset);
+    let size = reader.length()?;
+    Ok(reader.rest.iter().copied().take(size).collect())
+}
+
 /// A decoded payload.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SaveObject {
@@ -655,6 +681,20 @@ impl<'a> Reader<'a> {
             unknown_1: self.u8()?,
             class_path: self.class_path(class)?,
         })
+    }
+
+    /// Reads the beginning of a payload without its size like the game, and tells whether an object of a class follows: the versions, a list of texts, whether there is an object, and the path
+    /// of its class, which the game finds in any case.
+    fn begins(&mut self, class: &Class) -> Result<bool, Problem> {
+        self.u32()?;
+        self.u32()?;
+        self.u16()?;
+        self.u16()?;
+        self.u16()?;
+        self.u32()?;
+        self.string()?;
+        self.list(Self::string)?;
+        Ok(self.u8()? != 0 && self.string()?.is(class.path))
     }
 
     /// Reads the class path, which must be the one of the class.

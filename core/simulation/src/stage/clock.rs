@@ -6,6 +6,7 @@ use super::Stage;
 use super::chain::Task;
 use super::customs::End;
 use super::events::News;
+use super::tally::Tally;
 use crate::SIMULATION;
 use crate::zones::acts::Ask;
 use logic::beats::lasting;
@@ -20,6 +21,8 @@ pub(super) struct Clock {
     speed: f64,
     /// Seconds of a frame of the game.
     beat: f64,
+    /// When the run began, by the clock of the world. All that follows counts from there, but for the timer.
+    begun: f64,
     /// When the time is over. A run without a limit has such a moment too, but nobody looks at it there (`ResetTimer` 14212).
     ends: f64,
     /// When something has ended the run.
@@ -44,17 +47,18 @@ pub(super) struct Clock {
 }
 
 impl Clock {
-    /// Begins a run of a game with its own speed and with frames of some seconds.
-    fn new(rules: End, speed: f64, beat: f64) -> Self {
+    /// Begins a run of a game with its own speed and with frames of some seconds, at a moment in the time of the game.
+    fn new(rules: End, speed: f64, beat: f64, now: f64) -> Self {
         let every = (lasting(SIMULATION.stage.look, beat) / beat).floor() as u32 + 1;
         Self {
             rules,
             speed,
             beat,
+            begun: now / speed,
             ends: rules.whole,
             over: None,
             is_ending: false,
-            rings: lasting(SIMULATION.stage.look, beat),
+            rings: now + lasting(SIMULATION.stage.look, beat),
             look: f64::from(every) * beat / speed,
             seen: 0.0,
             left: rules.length.trunc(),
@@ -62,6 +66,11 @@ impl Clock {
             deaths: 0,
             is_full: false,
         }
+    }
+
+    /// Returns when a moment of the game is, since the run began.
+    fn at(&self, now: f64) -> f64 {
+        now / self.speed - self.begun
     }
 
     /// Returns the seconds that are left at a moment. The game reads them from the clock of the computer, which has gone on a bit meanwhile.
@@ -93,7 +102,7 @@ impl Clock {
     /// Looks at the time, and returns the whole seconds that are left if there is a limit and they have changed since the last look (12681 to 13464).
     fn check(&mut self, now: f64) -> Option<f64> {
         let pause = lasting(SIMULATION.stage.look, self.beat);
-        (self.rings, self.seen) = (now * self.speed + pause, now);
+        (self.rings, self.seen) = ((now + self.begun) * self.speed + pause, now);
         self.rules.limit?;
         let left = self.rest(now).trunc();
         let last = std::mem::replace(&mut self.left, left);
@@ -171,10 +180,16 @@ impl<R: Rule> Stage<'_, R> {
     /// the clock comes after these (6822).
     pub(crate) fn begin_clock(&mut self, speed: f64) {
         let rules = self.customs.map(|customs| customs.end).unwrap_or_default();
-        self.clock = Some(Clock::new(rules, speed, self.beat));
+        self.clock = Some(Clock::new(rules, speed, self.beat, self.until));
+        self.tally = Tally::default();
         if let Some(pace) = self.pace() {
             self.tally.begin(pace, self.beat);
         }
+    }
+
+    /// Returns when the run began, in the time of the game.
+    pub(super) fn begun(&self) -> f64 {
+        self.clock.map_or(0.0, |clock| clock.begun * clock.speed)
     }
 
     /// Returns when the timer for the next look at the clock ends. The end of the run stops it.
@@ -184,7 +199,7 @@ impl<R: Rule> Stage<'_, R> {
             .map_or(f64::INFINITY, |clock| clock.rings)
     }
 
-    /// Returns when the run ends in real seconds, if anything ends it.
+    /// Returns when the run ends in real seconds since its begin, if anything ends it.
     pub(crate) fn ends(&self) -> Option<f64> {
         self.clock.as_ref()?.ends()
     }
@@ -194,7 +209,7 @@ impl<R: Rule> Stage<'_, R> {
         self.clock.is_some_and(|clock| clock.over.is_some())
     }
 
-    /// Returns the real time of the last look at the clock (`T_HUD` 10833, 11761).
+    /// Returns the real time of the last look at the clock since the begin of the run (`T_HUD` 10833, 11761).
     pub(crate) fn looked(&self) -> f64 {
         self.clock.map_or(0.0, |clock| clock.seen)
     }
@@ -202,7 +217,7 @@ impl<R: Rule> Stage<'_, R> {
     /// Notes for the bots which part of the time is left at a moment of the game.
     pub(crate) fn hurry(&mut self, now: f64) {
         if let Some(clock) = &self.clock {
-            self.left = clock.share(now / clock.speed);
+            self.left = clock.share(clock.at(now));
         }
     }
 
@@ -211,7 +226,8 @@ impl<R: Rule> Stage<'_, R> {
         let Some(clock) = &mut self.clock else {
             return false;
         };
-        change(clock, self.until / clock.speed);
+        let now = clock.at(self.until);
+        change(clock, now);
         std::mem::take(&mut clock.is_ending)
     }
 
@@ -293,7 +309,7 @@ impl<R: Rule> Stage<'_, R> {
         let left = self
             .clock
             .as_mut()
-            .and_then(|clock| clock.check(now / clock.speed));
+            .and_then(|clock| clock.check(clock.at(now)));
         if let Some(left) = left {
             self.notice(News::Left(left), now);
         }

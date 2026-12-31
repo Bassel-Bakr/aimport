@@ -125,8 +125,9 @@ impl<'a> Reins<'a> {
         }
     }
 
-    /// Begins with the run. From then on it goes on over all deaths (`StartPossession` 52355 to 52461).
+    /// Begins with a run, also with one that somebody begins again. From then on it goes on over all deaths (`StartPossession` 52355 to 52461).
     pub(super) fn start(&mut self, around: &Around) {
+        self.is_still = false;
         self.answer(Bell::Look, around);
         self.set(Bell::Turn, self.beat);
         self.answer(Bell::Feel, around);

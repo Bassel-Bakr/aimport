@@ -134,12 +134,12 @@ impl<'a> Stand<'a> {
         self
     }
 
-    /// Begins a life after some others, exactly where a spawn point is, also if something solid is there (`AB_C_Trainer` 66240 and 67387).
-    fn life(&'a self, deaths: u32) -> Run<'a> {
-        let number = self.seed.wrapping_add(u64::from(deaths));
+    /// Begins a life after some others, exactly where a spawn point is, also if something solid is there (`AB_C_Trainer` 66240 and 67387). It can be the first one of a run.
+    fn life(&'a self, others: u32, is_first: bool) -> Run<'a> {
+        let number = self.seed.wrapping_add(u64::from(others));
         let number = self.draws.map_or(0, |_| number);
-        let is_first = self.draws == Some(false) && deaths == 0;
-        let kept = self.traveler.starts.first().filter(|_| is_first);
+        let is_kept = self.draws == Some(false) && is_first;
+        let kept = self.traveler.starts.first().filter(|_| is_kept);
         let kept = kept.map(|area| (area, Point::default()));
         let mut run = Run::new(&self.traveler, number, kept);
         run.keep_time(self.beat);
@@ -183,6 +183,10 @@ pub struct Hero<'a> {
     leaps: Leaps,
     /// Whether something still holds the player at the begin of the run.
     is_held: bool,
+    /// Whether the run has just begun, so that a recording begins with it.
+    is_new: bool,
+    /// How many lives there were in the runs before this one.
+    before: u32,
     /// How old the player was as the body moved in this frame, and whether they aimed, until the own step of that.
     moved: Option<(f64, bool)>,
     /// Whether the player held the jump key in the last frame.
@@ -233,7 +237,7 @@ impl<'a> Hero<'a> {
     pub fn new(stand: &'a Stand<'a>) -> Self {
         let mut hero = Self {
             stand,
-            run: stand.life(0),
+            run: stand.life(0, true),
             reins: stand.reins(),
             stance: Stance::default(),
             nod: 0.0,
@@ -243,6 +247,8 @@ impl<'a> Hero<'a> {
             },
             leaps: Leaps::new(),
             is_held: true,
+            is_new: true,
+            before: 0,
             jump_held: false,
             stale: [true; 4],
             moved: None,
@@ -523,16 +529,7 @@ impl<'a> Hero<'a> {
         if self.stand.stays {
             return;
         }
-        self.born = now;
-        let mut last = std::mem::replace(&mut self.run, self.stand.life(self.deaths));
-        self.run.inherit(&last);
-        self.run.pending = last.pending;
-        self.run.climb.stands = last.climb.stands;
-        if let Some((feet, old)) = self.run.feet.as_mut().zip(last.feet.as_mut()) {
-            feet.remember(old);
-        }
-        self.run.climb.come_back();
-        self.stance = Stance::default();
+        self.appear(now);
         self.leaps.last.acceleration = 0.0;
         let count = self.stand.views.len();
         let place = self.dice.pick(count);
@@ -541,6 +538,39 @@ impl<'a> Hero<'a> {
             self.view = Some(view.apply(Point::new(1.0, 0.0, 0.0)));
             (self.turns, self.tilt) = (self.view, aside);
         }
+    }
+
+    /// Begins the first life of a run at a moment that somebody has begun again. The player appears with all health back and without a speed, and nothing holds them any more: whoever fell goes on
+    /// falling. Their pushes, the wait for the next leap and a blink on its way stay (`RestartSession` 7531 to 7603 in `T_HUD`, `TPMainSpawn` 66803 to 67572). In a map without a spawn
+    /// point, the player stays where they are, as they are (67071). The view begins where that of the first run did.
+    pub(crate) fn restart(&mut self, now: f64) {
+        self.before = self.before.wrapping_add(self.deaths).wrapping_add(1);
+        (self.deaths, self.falls, self.is_new) = (0, 0, true);
+        if self.stand.stays {
+            return;
+        }
+        self.appear(now);
+        self.slowdown = None;
+        (self.view, self.turns) = (None, None);
+        let [yaw, _, aside] = self.turn();
+        self.tilt = aside;
+        self.hold_camera(yaw);
+    }
+
+    /// Puts the player at a spawn point at a moment, where the next life begins.
+    fn appear(&mut self, now: f64) {
+        self.born = now;
+        let others = self.before.wrapping_add(self.deaths);
+        let life = self.stand.life(others, self.deaths == 0);
+        let mut last = std::mem::replace(&mut self.run, life);
+        self.run.inherit(&last);
+        self.run.pending = last.pending;
+        self.run.climb.stands = last.climb.stands;
+        if let Some((feet, old)) = self.run.feet.as_mut().zip(last.feet.as_mut()) {
+            feet.remember(old);
+        }
+        self.run.climb.come_back();
+        self.stance = Stance::default();
     }
 
     /// Tells whether the body has left the world. One that is too low is destroyed at once (0x142a37df0), and one that is too far to a side a moment later
@@ -580,6 +610,7 @@ impl<'a> Hero<'a> {
             waits,
             others,
             is_held,
+            is_new: is_begin,
             jump_held,
             ..
         } = self;
@@ -593,9 +624,9 @@ impl<'a> Hero<'a> {
         if std::mem::take(is_held) {
             run.thaw(movement);
             run.face([x, y]);
-            if let Some(reins) = reins {
-                reins.start(&around(run, targets));
-            }
+        }
+        if let Some(reins) = reins.as_mut().filter(|_| std::mem::take(is_begin)) {
+            reins.start(&around(run, targets));
         }
         let middle = run.middle();
         run.feet

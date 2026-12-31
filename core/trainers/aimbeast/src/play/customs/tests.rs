@@ -2,12 +2,12 @@
 
 mod exact;
 
-use crate::Aimbeast;
 use crate::file::format::{StructArray, Tag, TagValue, Value};
 use crate::file::parts::{NamedValue, encode, fill, number, text};
 use crate::file::presets::{BOT_RECORDS, CHARACTER_RECORDS, MOVEMENT_RECORDS, WEAPON_RECORDS};
 use crate::file::schema::{BOT, CHARACTER, Class, MAP, MOVEMENT, SCENARIO, WEAPON};
 use crate::map::read::containers::{CONTAINERS, NUMBER, PLACE};
+use crate::{AIMBEAST, Aimbeast};
 use contracts::run::{Later, Moment, Shot, Turn};
 use contracts::scene::{Scene, Show};
 use contracts::trainer::{FileName, Trainer};
@@ -74,6 +74,12 @@ fn things(list: &'static str, places: &[([f32; 3], [f32; 3])]) -> NamedValue {
     (list, Value::Structs(things))
 }
 
+/// Returns the damage of the weapon of the player, which kills a new bot with one shot.
+fn deadly() -> Vec<NamedValue> {
+    let damage = number(AIMBEAST.weapon_read.plain_damage);
+    vec![("BodyDamage", damage.clone()), ("HeadDamage", damage)]
+}
+
 impl Duel {
     /// Returns the content of a file that the scenario names, with all records of a new one.
     fn part(&self, name: &FileName) -> Option<Vec<u8>> {
@@ -117,6 +123,7 @@ impl Duel {
                 ];
                 (&WEAPON, fill(&WEAPON_RECORDS, changed(own, &self.weapon)))
             }
+            "LG.weap" => (&WEAPON, fill(&WEAPON_RECORDS, deadly())),
             "Go.lmp" => {
                 let own = vec![
                     ("LeftWeight", number(1.0)),
@@ -183,6 +190,11 @@ impl Duel {
 
     /// Plays it for some pictures, and returns what each of them tells, and the scene.
     fn play(&self, pictures: usize) -> (Vec<Moment>, Scene) {
+        self.play_runs(&[pictures])
+    }
+
+    /// Plays several runs of it one after the other, each for some pictures, and returns what each of these and each begin tell, and the scene.
+    fn play_runs(&self, runs: &[usize]) -> (Vec<Moment>, Scene) {
         let records = vec![
             ("CharacterProfile", text("Me")),
             ("Map", text("Room")),
@@ -196,10 +208,17 @@ impl Duel {
         ];
         let file = self.written(&SCENARIO, changed(records, &self.scenario));
         let frames = SIMULATION.play.frames();
-        let mut turns = (1..=pictures).map(|picture| Turn {
-            until: (picture * frames) as f64 * SIMULATION.play.beat,
-            ..Turn::default()
+        let runs = runs.iter().enumerate().flat_map(|(run, pictures)| {
+            let again = (run > 0).then(|| Turn {
+                restarts: true,
+                ..Turn::default()
+            });
+            again.into_iter().chain((1..=*pictures).map(|picture| Turn {
+                until: (picture * frames) as f64 * SIMULATION.play.beat,
+                ..Turn::default()
+            }))
         });
+        let mut turns = runs.collect::<Vec<_>>().into_iter();
         let mut all = Vec::new();
         let mut talk = |moments: Vec<Moment>| {
             all.extend(moments);
@@ -614,5 +633,35 @@ fn bots_without_slopes_walk_where_the_game_lets_them() {
         let picture = SIMULATION.play.frames() as f64 * SIMULATION.play.beat;
         let slowest = f64::from(steps.fold(f32::INFINITY, f32::min)) / picture;
         assert_eq!(slowest > 450.0, walks, "{turn:?}: {slowest}");
+    }
+}
+
+/// Of two bots, one lives on when a run begins again: it keeps its health and shoots before the first bot of the new run can, whose delay is 1 s. Then it gets a new life like any other (`Reset Bots Pool` 344 to 757 in
+/// `AI_Spawner_Manager`, `Respawn Bot At Location & Initiate` in `AB_M_BOT`).
+#[test]
+fn bots_that_live_on_still_shoot() {
+    let duel = Duel {
+        scenario: vec![
+            ("BotNumber", Value::Int(2)),
+            ("CustomSpawnDelay?", Value::Bool(true)),
+            ("CustomSpawnDelay", number(1.0)),
+            ("CustomSpawnDelayMax", number(1.0)),
+            ("DisableSpawnOverlapProtection?", Value::Bool(true)),
+        ],
+        ..Duel::default()
+    };
+    let (first, _) = duel.play(180);
+    let (moments, _) = duel.play_runs(&[180, 180, 180]);
+    assert_eq!(moments[..first.len()], first[..]);
+    let there = |moment: &Moment| moment.bots.iter().flatten().count();
+    for begin in [181, 362] {
+        assert_eq!(there(&moments[begin - 1]), 2);
+        assert_eq!((moments[begin].time, there(&moments[begin])), (0.0, 1));
+        assert_eq!(moments[begin].health, 1.0);
+        let early = &moments[begin..begin + 58];
+        assert!(early.iter().all(|moment| there(moment) == 1));
+        assert!(!shots(early).is_empty());
+        let mut later = moments[begin..begin + 180].iter();
+        assert!(later.any(|moment| there(moment) == 2));
     }
 }

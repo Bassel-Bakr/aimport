@@ -50,13 +50,15 @@ pub(super) enum Task {
     End,
     /// Puts the bots back into the pool from a place of their list on, inside of so many others that go away.
     Reset(usize, usize),
+    /// Puts whoever is at a place of that list now into the pool too, or nobody.
+    Keep(usize),
     /// Reckons the score.
     Reckon,
 }
 
 /// How many kinds of these there are. No bot has more than one of each waiting if it goes away once, so this is how many places a run needs for each of them. Only bots
 /// that die again and again need more.
-pub(super) const TASKS: usize = 18;
+pub(super) const TASKS: usize = 19;
 
 impl<'a, R: Rule> Stage<'a, R> {
     /// Does something at a moment, with all that comes of it.
@@ -111,6 +113,7 @@ impl<'a, R: Rule> Stage<'a, R> {
             Task::Destroy(feat, places) => self.destroy(feat, places, now),
             Task::End => self.end_session(now),
             Task::Reset(place, outer) => self.reset_pool(place, outer, now),
+            Task::Keep(place) => self.keep(place),
             Task::Reckon => self.reckon(),
         }
     }
@@ -217,7 +220,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         if self.spawner.is_none() {
             return;
         }
-        self.pool.extend([index]);
+        self.pool.extend([Some(index)]);
         self.spawned.retain(|other| *other != index);
         self.plan(Task::Miss, now);
         self.plan(Task::Tell(News::Bots(self.there())), now);
@@ -305,10 +308,19 @@ impl<'a, R: Rule> Stage<'a, R> {
             return self.spawned.clear();
         };
         self.plan(Task::Reset(place + 1, outer), now);
+        self.plan(Task::Keep(place), now);
         if !(self.leaving.contains(&index) && self.always_ends(index)) {
             self.leaving.extend([index]);
             self.plan(Task::Disable(index), now);
         }
+    }
+
+    /// Puts the bot into the pool that has moved up to a place of the list since the one there has gone. It lives on. At the end of the list, that leaves an empty place in the pool, and so does a
+    /// bot that the game has destroyed (`Reset Bots Pool` 630 to 689, `Array_Get` behind the end of a list).
+    fn keep(&mut self, place: usize) {
+        let next = self.spawned.get(place).copied();
+        let is_there = |index: &usize| !self.slots[*index].is_lost && !self.slots[*index].is_out;
+        self.pool.extend([next.filter(is_there)]);
     }
 
     /// Tells whether the death of the bot in a slot always ends the run.

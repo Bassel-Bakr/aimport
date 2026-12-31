@@ -196,7 +196,7 @@ impl Tally {
         }
     }
 
-    /// Returns when the timer with a number ends that counts how the player moves.
+    /// Returns when the timer with a number ends that counts how the player moves, since the begin of the run.
     pub(super) fn stride_ends(&self, number: usize, beat: f64) -> f64 {
         self.strides.end(number, beat)
     }

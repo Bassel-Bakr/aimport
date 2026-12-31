@@ -1,13 +1,13 @@
 //! Tests for paths in copies, which play the copy.
 
-use crate::Aimbeast;
 use crate::editing::edit;
 use crate::editing::tests::things;
 use crate::file::files::parse;
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, encode, fill, number, text};
-use crate::file::presets::{BOT_RECORDS, CHARACTER_RECORDS};
-use crate::file::schema::{BOT, CHARACTER, Class, MAP, SCENARIO};
+use crate::file::presets::{BOT_RECORDS, CHARACTER_RECORDS, WEAPON_RECORDS};
+use crate::file::schema::{BOT, CHARACTER, Class, MAP, SCENARIO, WEAPON};
+use crate::{AIMBEAST, Aimbeast};
 use contracts::draft::{Change, Draft, Order};
 use contracts::scene::{Show, Wish};
 use contracts::trainer::{FileName, Trainer};
@@ -24,6 +24,12 @@ const SQUARE: [[f64; 3]; 4] = [
 
 /// Count of numbers for each moment of a bot.
 const PARTS: usize = 6;
+
+/// Returns the damage of the weapon of the player, which kills a new bot with one shot.
+fn deadly() -> Vec<NamedValue> {
+    let damage = number(AIMBEAST.weapon_read.plain_damage);
+    vec![("BodyDamage", damage.clone()), ("HeadDamage", damage)]
+}
 
 /// Returns the content of a file that the scenario names, with all records of a new one.
 fn part(name: &FileName) -> Option<Vec<u8>> {
@@ -48,6 +54,7 @@ fn part(name: &FileName) -> Option<Vec<u8>> {
                 ],
             ),
         ),
+        "LG.weap" => (&WEAPON, fill(&WEAPON_RECORDS, deadly())),
         "Room.map" => (
             &MAP,
             vec![
