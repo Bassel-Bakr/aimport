@@ -175,7 +175,7 @@ export interface Picture {
   bots: Shown[];
   /** The field of view of a 16:9 screen from left to right, in degrees. */
   field: number;
-  /** Whether invisible walls are drawn. */
+  /** Whether invisible walls and what kills or ends the run are drawn. */
   clips?: boolean;
   /** The time until which bots have trails, if they have any. */
   trails?: number;
@@ -359,12 +359,15 @@ function link(gl: WebGL2RenderingContext): WebGLProgram {
   return program;
 }
 
+/** Tells whether something is only in the picture with "Invisible walls", such as what ends the run (docs/app.md). */
+export const isHidden = ({ kind }: Pick<Thing, 'kind'>): boolean =>
+  ['clip', 'shots', 'pad', 'hurt'].includes(kind);
+
 /** Returns the numbers of the meshes of some things with their colours. */
 function listsOf(things: Thing[], colours = things.map(colourOf)): Record<Layer, number[]> {
   const lists: Record<Layer, number[]> = { solid: [], clear: [], hidden: [] };
   things.forEach((thing, i) => {
-    const isHidden = ['clip', 'shots', 'pad'].includes(thing.kind);
-    const layer = isHidden ? 'hidden' : COLOURS[thing.kind][3] < 1 ? 'clear' : 'solid';
+    const layer = isHidden(thing) ? 'hidden' : COLOURS[thing.kind][3] < 1 ? 'clear' : 'solid';
     addSides(lists[layer], thing.sides, colours[i]);
   });
   return lists;

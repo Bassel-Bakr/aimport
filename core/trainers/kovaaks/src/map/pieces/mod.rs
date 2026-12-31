@@ -120,7 +120,7 @@ pub(crate) struct Shown {
     kind: &'static str,
     /// Its name.
     name: String,
-    /// Whether nobody sees it in the game.
+    /// Whether it is only in the picture with "Invisible walls".
     is_hidden: bool,
 }
 

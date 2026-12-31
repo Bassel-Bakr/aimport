@@ -21,6 +21,11 @@ const DEADLY: Kind = Kind::corner("Kill_Block", 100.0);
 /// A box that ends the run.
 const LAST: Kind = Kind::corner("End_Game_Block", 100.0);
 
+/// Tells whether a block of a map kills the player or ends the run.
+pub(crate) fn is_deadly(name: &str) -> bool {
+    [DEADLY, LAST].iter().any(|kind| kind.name == name)
+}
+
 /// Reason for blocks that end the run.
 const SHOWN: &str = "what ends the run is visible in Aimbeast";
 

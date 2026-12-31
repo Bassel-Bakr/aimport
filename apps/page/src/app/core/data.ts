@@ -248,7 +248,7 @@ export interface Item {
   axes: [Vec3, Vec3, Vec3];
   /** Whether its size can change. */
   can_size: boolean;
-  /** Whether nobody sees it in the game. */
+  /** Whether it is only in the picture with "Invisible walls". */
   is_hidden: boolean;
   /** Whether a shape can take its place. */
   can_hide: boolean;

@@ -98,7 +98,7 @@ pub(crate) fn read(object: &Value, origin: f64, scale: f64) -> Option<Shown> {
         body,
         kind,
         name: title(object, name),
-        is_hidden: ["Clip", "WeaponClip"].contains(&name),
+        is_hidden: ["Clip", "WeaponClip", "Hurt"].contains(&name),
     })
 }
 

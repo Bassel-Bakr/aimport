@@ -213,7 +213,7 @@ pub struct Item {
     pub axes: [[f64; 3]; 3],
     /// Whether its size can change.
     pub can_size: bool,
-    /// Whether nobody sees it in the game.
+    /// Whether it is only in the picture with "Invisible walls", because nobody sees it in the game or because it kills or ends the run.
     pub is_hidden: bool,
     /// Whether a shape can take its place.
     pub can_hide: bool,

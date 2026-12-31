@@ -149,3 +149,13 @@ impl Map<'_> {
         }
     }
 }
+
+/// Only "Invisible walls" shows a zone that hurts, so nothing else lets somebody select it.
+#[test]
+fn zones_that_hurt_are_hidden() {
+    let map = Map::Json(JSON.into());
+    let items = Pieces::read(&map, 1.0).items();
+    let hidden: Vec<_> = items.iter().filter(|item| item.is_hidden).collect();
+    assert_eq!(hidden.len(), 1);
+    assert_eq!(hidden[0].kind, "zone");
+}

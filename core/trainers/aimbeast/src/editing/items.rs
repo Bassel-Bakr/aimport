@@ -10,7 +10,7 @@ use crate::file::format::{FString, Record, Tag, TagValue, Value};
 use crate::spawn::write::marker;
 use crate::zone::things::{PAD, PAD_FIELDS, PADS, PORTAL_FIELDS, PORTALS};
 use crate::zone::trapdoors::CONTAINERS;
-use crate::zone::write::Things;
+use crate::zone::write::{Things, is_deadly};
 use contracts::draft::{Item, Kind, Model};
 use contracts::scenario::map::Spawn;
 use geometry::mesh::Placement;
@@ -236,7 +236,7 @@ impl Items<'_> {
             (0..count).filter_map(move |index| {
                 let (body, kind, name) = self.read(list, index)?;
                 Some(Item {
-                    is_hidden: list == LISTS[1].0,
+                    is_hidden: list == LISTS[1].0 || is_deadly(&name),
                     change: self.1.of(list, index),
                     ..body.item(format!("{list}:{index}"), kind, name, 1.0)
                 })

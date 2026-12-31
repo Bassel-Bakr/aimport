@@ -1223,6 +1223,7 @@ of the scenario.
   launch pads in Revolving Tracking do. If you die, you start again at the spawn point.
 - **Not played yet.** The page lists what the scenario has and the server leaves out (`Scene.unplayed`), next to the
   settings of the mouse.
+- **Blocks that kill or end the run** (`Kill_Block` and `End_Game_Block` of Aimbeast, `Hurt` of KovaaKs, and containers that do that) are only in both pictures with "Invisible walls" too, although Aimbeast shows its own. One of them can stand right in front of the player and colour the whole view, as in PRESSURE AIMING - 2 TARGETS HARD. They work the same without being in the picture.
 - **Launch pads of Aimbeast** are only in the picture with "Invisible walls", unless the map shows one of them (`ShowinGame?`), because nobody sees them in the game.
 - **The field of view of Aimbeast.** With `FixedHFOVRange?`, the page keeps yours between `HFOVRangeMin` and `HFOVRangeMax`, as the game does (`AB_C_Trainer` 1538).
 - **The camera behind the player in Aimbeast.** The T key puts it there and back, like the key for it in the game (`SwitchFPSTPS`), if the scenario allows it (`DisableThirdPerson?`). It is as far away as the settings of the game allow: 500 cm behind the eyes and 100 cm above them (`Camera_Offset_X_Spin` and `Camera_Pivot_Offset_Z_Spin` in `Settings` **[read]**).

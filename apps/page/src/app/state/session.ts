@@ -68,7 +68,7 @@ export class Session {
   readonly plays = signal(true);
   /** How fast it goes. */
   readonly speed = signal(1);
-  /** Whether invisible walls are drawn. */
+  /** Whether invisible walls and what kills or ends the run are drawn. */
   readonly showsClips = signal(false);
   /** Whether bots have trails. */
   readonly showsTrails = signal(true);

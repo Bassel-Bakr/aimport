@@ -13,7 +13,7 @@ The page of `aimport app` (docs/app.md) can also change a scenario. It always wo
    the game uses. The mouse wheel changes numbers, and settings that change how a bot moves show that (see "What a setting does").
 4. **Map.** A click in the upper picture selects a block, a spawn point, a zone or another mark, such as a waypoint. Spawn points are
    green and the other marks are grey, each with a line to where it looks. A volume in which bots appear also has the edges of its box, as large and as turned
-   as it is. Behind walls, they are faint. What is selected has a light blue box in the picture, and its part of the panel is a card in the same colour with "Selected" above its name. A mark less than 50 cm from the camera is not drawn, because it would hide everything. Invisible walls can only be selected while "Invisible walls"
+   as it is. Behind walls, they are faint. What is selected has a light blue box in the picture, and its part of the panel is a card in the same colour with "Selected" above its name. A mark less than 50 cm from the camera is not drawn, because it would hide everything. Invisible walls, and blocks that kill or end the run, can only be selected while "Invisible walls"
    is on. Then:
    - Dragging it moves it on its height. With Shift, it moves up and down.
    - Dragging one of the six handles makes it longer or shorter at that side.

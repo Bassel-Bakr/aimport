@@ -440,3 +440,22 @@ fn items_are_copied_into_a_shape() {
     assert!(change(&[copies(Model::Change(0))]).is_err());
     assert!(change(&[copies(Model::Item("StaticMeshes:999".to_owned()))]).is_err());
 }
+
+/// Only "Invisible walls" shows what kills the player or ends the run, so nothing else lets somebody select it.
+#[test]
+fn deadly_blocks_are_hidden() {
+    let classes = [
+        "/Game/SM_Cube_1x1.SM_Cube_1x1_C",
+        "/Game/Kill_Block.Kill_Block_C",
+        "/Game/End_Game_Block.End_Game_Block_C",
+    ];
+    let records = vec![
+        ("Objects", Value::Strs(classes.map(Into::into).to_vec())),
+        things("ObjectsTransform", &[0.0, 100.0, 200.0]),
+    ];
+    let map = encode(&schema::MAP, records).expect("the records are small");
+    let mut map = parse(&map, &schema::MAP).expect("it is a map");
+    let items = Items(&mut map.records, &mut Marks::default()).all();
+    let hidden: Vec<_> = items.iter().map(|item| item.is_hidden).collect();
+    assert_eq!(hidden, [false, true, true]);
+}
