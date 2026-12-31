@@ -1187,13 +1187,17 @@ fn bots_stop_in_their_distance() {
     }
 }
 
-/// A bot without friction slides on whatever its keys are, so it gets no way back to its distance.
+/// A bot without friction gets the same short way back to its distance as any other. Without it, nothing holds the bot when it is too far away, until one long push sends it past its distance.
 #[test]
-fn bots_without_friction_get_no_way_back() {
+fn bots_without_friction_get_a_short_way_back() {
     let ice = with(PROFILES, "Body", "Friction=0");
     let band = "MinTargetDistance=0\nMaxTargetDistance=2000";
     let files = convert_start(&with(&ice, "Dodge", band), 3000);
-    files.assert_records("Box - Dodge.lmp", &[("ForwardMaxTime", float(0.0))]);
+    let expected = [
+        ("ForwardMinTime", float(0.05)),
+        ("ForwardMaxTime", float(0.05)),
+    ];
+    files.assert_records("Box - Dodge.lmp", &expected);
 }
 
 /// A bot that does not aim only finds the player once a hit hurts it. If that hit kills it, it never keeps a distance.

@@ -6,7 +6,7 @@ use crate::lift::lift;
 use crate::story::{self, Run};
 use aimbeast::file::format::{Container, SaveObject, Value};
 use aimbeast::file::schema::{CLASSES, SCENARIO};
-use contracts::trainer::FileName;
+use contracts::trainer::{FileName, Trainer};
 use contracts::{Effort, NewScenario};
 use kovaaks::file::format::{Document, Line, Section, decode_text};
 use serde::Deserialize;
@@ -31,9 +31,27 @@ pub struct Conversion {
     /// How far the eyes of the player may be from those of the source at the end, in centimetres.
     #[serde(default)]
     pub eyes: Option<f64>,
+    /// How far its bots get from the player.
+    #[serde(default)]
+    pub reach: Option<Reach>,
     /// Why there is no way into the other game yet.
     #[serde(default)]
     pub open: String,
+}
+
+/// How far its bots get from the eyes of the player in several runs. On average, they come no nearer than in the nearest run of the source and get no farther than in the farthest one, and
+/// their mean distance is one that the source has too.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Reach {
+    /// How many runs there are of both, each with other random numbers.
+    pub runs: u64,
+    /// Which of the three distances is not one of the source yet: `nearest`, `mean` or `farthest`.
+    #[serde(default)]
+    pub off: Vec<String>,
+    /// Why that is so.
+    #[serde(default)]
+    pub because: String,
 }
 
 /// A new file or section: its kind, its name and its settings.
@@ -163,6 +181,75 @@ fn eyes_apart(old: &Run, new: &Run, lift: f64) -> Option<f64> {
     Some(distance(old?, new?, lift))
 }
 
+/// Returns the nearest, the mean and the farthest distance of the bots of a run from the eyes of the player, if there are any.
+fn distances(run: &Run) -> Option<[f64; 3]> {
+    let moments = run.as_ref().ok()?.iter();
+    let all: Vec<_> = moments
+        .flat_map(|moment| {
+            let bots = moment.bots.iter().flatten();
+            bots.filter_map(|bot| Some(distance(moment.eyes?, bot.place, 0.0)))
+        })
+        .collect();
+    let nearest = all.iter().copied().min_by(f64::total_cmp)?;
+    let farthest = all.iter().copied().max_by(f64::total_cmp)?;
+    Some([
+        nearest,
+        all.iter().sum::<f64>() / all.len() as f64,
+        farthest,
+    ])
+}
+
+/// Returns these distances for several runs, each with other random numbers.
+fn all_distances(game: &dyn Trainer, files: &Files, case: &Case, runs: u64) -> Vec<[f64; 3]> {
+    let seeds = case.seed..case.seed + runs;
+    seeds
+        .filter_map(|seed| distances(&story::play_again(game, files, case, seed)))
+        .collect()
+}
+
+/// Compares how far the bots of a case and of its conversion get from the player. Returns what is written down about that, and what the source never does.
+fn check_reach(reach: &Reach, case: &Case, files: [&Files; 2]) -> (String, Vec<String>) {
+    let games = [case.trainer(), case.other()];
+    let [old, new] = [0, 1].map(|side| all_distances(games[side], files[side], case, reach.runs));
+    if old.is_empty() || new.is_empty() {
+        return (String::new(), vec!["no bot is there".to_owned()]);
+    }
+    let found = [0, 1, 2].map(|at| {
+        let of = |runs: &[[f64; 3]]| runs.iter().map(|run| run[at]).collect::<Vec<_>>();
+        let (old, new) = (of(&old), of(&new));
+        let least = old.iter().copied().fold(f64::INFINITY, f64::min);
+        let most = old.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        (least, most, new.iter().sum::<f64>() / new.len() as f64)
+    });
+    let names = ["nearest", "mean", "farthest"];
+    let lines = names.iter().zip(found).map(|(name, (least, most, new))| {
+        format!("{name} distance {least:.3} to {most:.3} cm, converted {new:.3} cm\n")
+    });
+    let lines: Vec<_> = lines.collect();
+    let [nearest, mean, farthest] = found;
+    let is_wrong = [
+        nearest.2 < nearest.0,
+        mean.2 < mean.0 || mean.2 > mean.1,
+        farthest.2 > farthest.1,
+    ];
+    let all = names.iter().zip(&lines).zip(is_wrong);
+    let wrong = all.filter_map(|((name, line), is_wrong)| {
+        let is_known = reach.off.iter().any(|off| off == name);
+        match (is_wrong, is_known) {
+            (true, false) => Some(format!("too far off: {}", line.trim_end())),
+            (false, true) => Some(format!(
+                "the {name} distance is right now. FIX: take it out of `off`"
+            )),
+            _ => None,
+        }
+    });
+    let mut wrong: Vec<_> = wrong.collect();
+    if reach.off.is_empty() != reach.because.is_empty() {
+        wrong.push("a distance that is off has a reason".to_owned());
+    }
+    (lines.concat(), wrong)
+}
+
 /// Converts a case. Returns what is written down about that, and what does not come out as it should.
 pub fn check(
     case: &Case,
@@ -197,13 +284,13 @@ pub fn check(
         wrong.push("a conversion names its rules, and why its bots are apart".to_owned());
     }
     let parts = new.parts.iter();
-    let files = Files {
+    let converted = Files {
         scenario: new.content.clone(),
         parts: parts
             .map(|part| (part.file_name().to_lowercase(), part.content.clone()))
             .collect(),
     };
-    let run = story::play(other, &files, case);
+    let run = story::play(other, &converted, case);
     let gap = gap(old, &run, lift(&report));
     let (far, picture) = gap.unwrap_or_default();
     if conversion
@@ -223,6 +310,10 @@ pub fn check(
             "the eyes are {eyes:?} cm from those of the source at the end"
         ));
     }
+    let reach = conversion.reach.as_ref();
+    let reach = reach.map(|reach| check_reach(reach, case, [files, &converted]));
+    let (reached, broken) = reach.unwrap_or_default();
+    wrong.extend(broken);
     if !conversion.open.is_empty() {
         wrong = match wrong.is_empty() {
             true => {
@@ -232,6 +323,7 @@ pub fn check(
         };
     }
     let story = story::tell(&run);
-    let text = format!("\nconverted, at most {far:.3} cm apart in picture {picture}:\n{story}");
+    let text =
+        format!("\n{reached}converted, at most {far:.3} cm apart in picture {picture}:\n{story}");
     (text, wrong)
 }

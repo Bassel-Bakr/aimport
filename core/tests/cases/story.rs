@@ -68,6 +68,11 @@ pub fn is_over(moment: &Moment) -> bool {
 
 /// Plays files like a case says.
 pub fn play(game: &dyn Trainer, files: &Files, case: &Case) -> Run {
+    play_again(game, files, case, case.seed)
+}
+
+/// Plays files like a case says, but with other random numbers.
+pub fn play_again(game: &dyn Trainer, files: &Files, case: &Case, seed: u64) -> Run {
     let pictures = (case.seconds * RATE).round() as usize;
     let mut all: Vec<Moment> = Vec::new();
     let mut picture = 0;
@@ -80,10 +85,7 @@ pub fn play(game: &dyn Trainer, files: &Files, case: &Case) -> Run {
     };
     let talk: &mut Talk = &mut talk;
     let find = |name: &FileName| files.parts.get(&name.to_string().to_lowercase()).cloned();
-    let show = Show::Play {
-        seed: case.seed,
-        talk,
-    };
+    let show = Show::Play { seed, talk };
     let scene = finish(game.play(&files.scenario, "File", &find, show));
     scene
         .expect("no turn has to wait")

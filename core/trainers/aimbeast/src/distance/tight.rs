@@ -54,6 +54,11 @@ fn part(directions: &Directions) -> f64 {
     f64::midpoint(aside(1.0, 1.0), aside(-1.0, directions.back_sideways))
 }
 
+/// Returns for how many seconds the game does not look at an end of the distance again after a bot has turned there (`AB_M_BOT` 6865 and 6957).
+pub(crate) fn blind() -> f64 {
+    AIMBEAST.distance_tight.blind
+}
+
 /// Gives a bot the speed to its sides that two keys leave it, for the share of its time in which it holds both, and room that is as wide as it gets ahead or back with two keys while the game does not look at an end where it has just turned. With less, it could leave at both ends within that time.
 fn loosen(bot: &mut Bot) {
     let shares = bot.patterns.iter().map(|pattern| {
@@ -68,7 +73,7 @@ fn loosen(bot: &mut Bot) {
     movement.speed *= 1.0 - lost * often;
     movement.directions.sideways = 1.0;
     let along = movement.speed / 2.0_f64.sqrt();
-    let room = along * AIMBEAST.distance_tight.blind / 2.0;
+    let room = along * blind() / 2.0;
     let patterns = bot.patterns.iter_mut().map(|pattern| &mut pattern.value);
     for pattern in patterns.filter(|pattern| is_single(pattern)) {
         pattern.distance = pattern

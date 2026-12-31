@@ -1,0 +1,24 @@
+{
+  "tests": "A bot without friction that gets too far away is only pushed back for a moment, so it hardly gets nearer than its shortest distance. The bot holds the key ahead in the frames in which it is outside, and in none after that (0x141039240 to 0x14103925f, 0x1410392f0).",
+  "state": "unchecked",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "InvinciblePlayer": true},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 0, "MainBBType": "Cylindrical", "MainBBRadius": 50, "MainBBHeight": 200, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": false, "AimingProfileNames": "Fast"},
+    "Aim Profile: Fast": {"AimingStyle": "Simple", "AimingSpeed": 20},
+    "Dodge Profile: Go": {"ToggleLeftRight": true, "ToggleForwardBack": false, "MinLRTimeChange": 0.3, "MaxLRTimeChange": 0.6, "JumpFrequency": 0, "MinTargetDistance": 1700, "MaxTargetDistance": 2100, "BlockedMovementPercent": 0},
+    "Character Profile: Foe": {"MaxHealth": 1000, "MaxSpeed": 1000, "Acceleration": 6000, "Friction": 0, "AerialFriction": 0, "Gravity": 0, "MainBBType": "Cylindrical", "MainBBRadius": 50, "MainBBHeight": 200, "MainBBHasHead": false, "WeaponProfileNames": ";;", "AbilityProfileNames": ";;;"}
+  },
+  "map": [
+    {"thing": "SpawnPoint", "at": [0, 0, 500], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [2000, 0, 500], "turn": [0, 0, 180], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 40,
+  "seed": 1,
+  "expects": [
+    {"there": 1, "at": 0.5}
+  ],
+  "conversion": {"rules": ["C-038"], "reach": {"runs": 8, "off": ["nearest", "mean", "farthest"], "because": "Aimbeast pushes a bot for 0.05 s and KovaaKs only while it is outside, and one that slides keeps that speed (C-038)."}}
+}

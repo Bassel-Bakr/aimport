@@ -2434,10 +2434,23 @@ All 280 combinations of the two switches, the version of the file and the weight
 timer compares its end with a clock of 64 bits (0x143078f58). At 60, 144 and 480 frames per second the look comes first, and at 120, 240 and 360 the time. The new bot of "Close Auto Balanced Strafes Bot 5" goes ahead and back with 58 cm/s at 60 frames per second and with 147 at 240, and the old one with 82. A time drawn between 0.025 and 0.05 s would be a bit closer on
 average (87.2% instead of 86.5% in 424 scenarios), but it is in neither game, so the user has decided against it.
 
-A bot that starts too close gets that time for its way back instead. One with a friction below 1 gets none, because it slides on
-whatever its keys are: in the 122 installed scenarios with such bots, the time made 8 worse and 4 better, and VT Snake Track Entry S5 fell from
-75% to 55%. Limit: if it leaves its distance at the other end later, which needs a player who
-moves, it can still go on from there to the other one.
+A bot that starts too close gets that time for its way back instead. Limit: if it leaves its distance at the other end later, which needs a player who moves or a bot that slides, it can still go on from there to the other one.
+
+**Bots with a friction below 1 [read, 2026-12-31].** They get the 0.05 s like all others. That number is in the game: outside, the bot chooses its way, and the game does not look at that end again for 0.05 s (`AB_M_BOT` 6851 to 6865). So each push lasts until the next look, and no longer. From 29 to 31 December 2026 they got none, because that only looked at the mean distance, which was 8 times worse and 4 times better with it. But without a time, the bot is not held when it is too far
+away, until one long push sends it far past its distance: "VT Aether Novice S5 Bot 2" was 1,561 to 2,357 cm away instead of 1,750 to 2,129 cm, with nearly the same mean. So the nearest and the farthest distance of each run count too now, as a mean over 8 runs. Off in percent of the mean distance, all three added up, for the 127 installed
+scenarios and one of our own. The other times are in neither game, so they were only tried and are not used:
+
+| Time ahead | Near end | Off | Closer by more than 3 | Farther by more than 3 |
+|---|---|---|---|---|
+| none | stays | 18.3 | | |
+| 0.05 s | stays | 14.4 | 38 | 3 |
+| 0.01 s | stays | 14.0 | 37 | 9 |
+| 0.05 s | left out | 17.1 | 37 | 25 |
+| 0.02 s | left out | 15.0 | 49 | 18 |
+| 0.01 s | left out | 15.6 | 48 | 19 |
+
+With 60 to 2,040 frames per second, 0.05 s was closer than none at each of six rates, in 7 of them. Without the near end, the bots of Pasu come much too close. What is left: a push lasts longer than in KovaaKs, which only holds the key while the bot is outside. A bot that slides keeps that speed, so it can leave its distance at the near end, and
+from there it flies out with all of its speed, because it has no time for its way back (`kovaaks_sliding_bot_keeps_its_distance` in our own scenarios).
 
 **Bots that slide [both rules read, chosen by playing, 2026-12-29].** Outside of its distance, a bot of KovaaKs holds its key back all the time, and inside, it holds none (`FUN_1411d9b10`). A new bot
 that goes ahead and rests by turns only pushes half of the time, so it needs longer to come back. With friction, that hardly matters. One that walks without friction swings through its distance and out at the other
@@ -4765,6 +4778,8 @@ installed scenarios the bots flew up and down with less than a third of their sp
 
 **Conversion.** Every bot that flies up and down gets the switch, so the weights only count for the first direction, as
 those of the sides do (C-040).
+A bot of KovaaKs only begins upwards in its first life. A later one goes on with the other key than the last one (C-023). So one that lives more than once gets both weights and begins at random, and the others the weights 1 and 0. Until
+2026-12-31, the report said so, but the file always had 1 and 0, and such bots were mostly above the player: those of "VT Aether Novice S5 Bot 2" 466 cm after one second on average instead of 71 cm.
 
 **Ways by events [read in the code]** (`FlyUp/Down` in `AB_M_BOT`, 74059 to 74329). A `TIMER` with `FLY UP/DOWN` gives the target a way as long as its power, but at least `MinimumDistanceThreshold`, up if
 the power is above 0 and else down. So with powers from -500 to 500 and a threshold of 200, 40% of all ways have 200 cm, and the mean is 290 cm. The conversion flies up and down for times with this mean, from the shortest

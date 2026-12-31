@@ -1,0 +1,654 @@
+picture 0: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 0: the points are 0
+picture 0: the bullets are Some([30, 30])
+picture 2: bot 0 life 0 of kind 0 begins at 2000 -0.5 700, health 1000, size 1 1
+picture 15: bot 0 at 2000 -46.6 700, health 1000
+picture 15: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 30: bot 0 at 1997.7 -187.3 700, health 1000
+picture 30: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 45: bot 0 at 1993.2 -375.7 700, health 1000
+picture 45: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 60: bot 0 at 2001.6 -493.5 700, health 1000
+picture 60: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 75: bot 0 at 1994.9 -666.9 700, health 1000
+picture 75: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 90: bot 0 at 1944.9 -863.1 700, health 1000
+picture 90: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 105: bot 0 at 1859.9 -974.4 700, health 1000
+picture 105: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 120: bot 0 at 1779.9 -1002.5 700, health 1000
+picture 120: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 135: bot 0 at 1684.4 -1056.3 700, health 1000
+picture 135: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 150: bot 0 at 1569.3 -1145.1 700, health 1000
+picture 150: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 165: bot 0 at 1505.9 -1162.6 700, health 1000
+picture 165: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 180: bot 0 at 1438.8 -1184 700, health 1000
+picture 180: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 195: bot 0 at 1333.5 -1253.6 700, health 1000
+picture 195: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 210: bot 0 at 1281.5 -1266.9 700, health 1000
+picture 210: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 225: bot 0 at 1262.9 -1246.2 700, health 1000
+picture 225: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 240: bot 0 at 1184.1 -1286.1 700, health 1000
+picture 240: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 255: bot 0 at 1036.1 -1389.3 700, health 1000
+picture 255: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 270: bot 0 at 880.6 -1502.7 700, health 1000
+picture 270: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 285: bot 0 at 785.3 -1579.1 700, health 1000
+picture 285: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 300: bot 0 at 627 -1685.4 700, health 1000
+picture 300: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 315: bot 0 at 445.8 -1803.9 700, health 1000
+picture 315: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 330: bot 0 at 353.3 -1900 700, health 1000
+picture 330: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 345: bot 0 at 279.2 -1991.4 700, health 1000
+picture 345: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 360: bot 0 at 115.9 -2095.3 700, health 1000
+picture 360: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 375: bot 0 at -31.4 -2170.7 700, health 1000
+picture 375: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 390: bot 0 at -159.6 -2178.9 700, health 1000
+picture 390: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 405: bot 0 at -321.5 -2119.3 700, health 1000
+picture 405: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 420: bot 0 at -421.4 -2009.4 700, health 1000
+picture 420: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 435: bot 0 at -563.7 -1879.6 700, health 1000
+picture 435: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 450: bot 0 at -767.9 -1740.9 700, health 1000
+picture 450: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 465: bot 0 at -919.2 -1634.1 700, health 1000
+picture 465: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 480: bot 0 at -989.7 -1572.1 700, health 1000
+picture 480: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 495: bot 0 at -1077 -1497.9 700, health 1000
+picture 495: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 510: bot 0 at -1240.3 -1369 700, health 1000
+picture 510: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 525: bot 0 at -1431.4 -1212.2 700, health 1000
+picture 525: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 540: bot 0 at -1578.4 -1104.9 700, health 1000
+picture 540: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 555: bot 0 at -1694 -1039.3 700, health 1000
+picture 555: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 570: bot 0 at -1850.5 -906.6 700, health 1000
+picture 570: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 585: bot 0 at -1985.6 -802.2 700, health 1000
+picture 585: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 600: bot 0 at -2047.7 -719 700, health 1000
+picture 600: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 615: bot 0 at -2065.1 -562.2 700, health 1000
+picture 615: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 630: bot 0 at -2032.1 -364.7 700, health 1000
+picture 630: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 645: bot 0 at -1972.7 -248.2 700, health 1000
+picture 645: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 660: bot 0 at -1908.5 -160 700, health 1000
+picture 660: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 675: bot 0 at -1851.6 18.3 700, health 1000
+picture 675: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 690: bot 0 at -1798 181.5 700, health 1000
+picture 690: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 705: bot 0 at -1752.7 255.2 700, health 1000
+picture 705: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 720: bot 0 at -1701.4 362.1 700, health 1000
+picture 720: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 735: bot 0 at -1648.2 490.5 700, health 1000
+picture 735: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 750: bot 0 at -1620.8 530.3 700, health 1000
+picture 750: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 765: bot 0 at -1607.5 561 700, health 1000
+picture 765: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 780: bot 0 at -1593.4 653.8 700, health 1000
+picture 780: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 795: bot 0 at -1607.5 678.7 700, health 1000
+picture 795: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 810: bot 0 at -1657.7 617.2 700, health 1000
+picture 810: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 825: bot 0 at -1708.1 559.8 700, health 1000
+picture 825: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 840: bot 0 at -1743.2 547.9 700, health 1000
+picture 840: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 855: bot 0 at -1803.4 454.5 700, health 1000
+picture 855: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 870: bot 0 at -1876.2 319.5 700, health 1000
+picture 870: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 885: bot 0 at -1934.3 270.4 700, health 1000
+picture 885: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 900: bot 0 at -1979 314.1 700, health 1000
+picture 900: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 915: bot 0 at -2011.2 438.3 700, health 1000
+picture 915: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 930: bot 0 at -2053.2 508.7 700, health 1000
+picture 930: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 945: bot 0 at -2063.7 499.9 700, health 1000
+picture 945: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 960: bot 0 at -2008.3 506.8 700, health 1000
+picture 960: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 975: bot 0 at -1922.2 590.2 700, health 1000
+picture 975: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 990: bot 0 at -1850.7 630.1 700, health 1000
+picture 990: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1005: bot 0 at -1809 581.2 700, health 1000
+picture 1005: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1020: bot 0 at -1773.7 515.7 700, health 1000
+picture 1020: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1035: bot 0 at -1721.2 508.4 700, health 1000
+picture 1035: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1050: bot 0 at -1690.5 426.6 700, health 1000
+picture 1050: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1065: bot 0 at -1681.1 261.4 700, health 1000
+picture 1065: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1080: bot 0 at -1698.3 133.8 700, health 1000
+picture 1080: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1095: bot 0 at -1736.9 90.7 700, health 1000
+picture 1095: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1110: bot 0 at -1775.5 39.7 700, health 1000
+picture 1110: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1125: bot 0 at -1815.9 -105 700, health 1000
+picture 1125: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1140: bot 0 at -1850 -336.1 700, health 1000
+picture 1140: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1155: bot 0 at -1880.5 -548 700, health 1000
+picture 1155: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1170: bot 0 at -1936.4 -670.2 700, health 1000
+picture 1170: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1185: bot 0 at -2016 -704.1 700, health 1000
+picture 1185: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1200: bot 0 at -2062.6 -664.1 700, health 1000
+picture 1200: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1215: bot 0 at -2032.8 -645.7 700, health 1000
+picture 1215: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1230: bot 0 at -1936.7 -652.3 700, health 1000
+picture 1230: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1245: bot 0 at -1858.8 -585.1 700, health 1000
+picture 1245: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1260: bot 0 at -1808.7 -428.3 700, health 1000
+picture 1260: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1275: bot 0 at -1780.4 -193.2 700, health 1000
+picture 1275: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1290: bot 0 at -1753.4 -9.5 700, health 1000
+picture 1290: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1305: bot 0 at -1725.1 87.3 700, health 1000
+picture 1305: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1320: bot 0 at -1693.2 227.2 700, health 1000
+picture 1320: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1335: bot 0 at -1655.3 428 700, health 1000
+picture 1335: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1350: bot 0 at -1637.6 553.5 700, health 1000
+picture 1350: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1365: bot 0 at -1618.2 678.4 700, health 1000
+picture 1365: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1380: bot 0 at -1562.8 888.6 700, health 1000
+picture 1380: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1395: bot 0 at -1514 1088.5 700, health 1000
+picture 1395: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1410: bot 0 at -1488.7 1252 700, health 1000
+picture 1410: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1425: bot 0 at -1421.2 1467.1 700, health 1000
+picture 1425: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1440: bot 0 at -1395.2 1633.5 700, health 1000
+picture 1440: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1455: bot 0 at -1324.5 1761.5 700, health 1000
+picture 1455: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1470: bot 0 at -1171.4 1869.5 700, health 1000
+picture 1470: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1485: bot 0 at -1021.3 1898.5 700, health 1000
+picture 1485: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1500: bot 0 at -839.4 1873.7 700, health 1000
+picture 1500: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1515: bot 0 at -593.2 1874 700, health 1000
+picture 1515: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1530: bot 0 at -344.3 1897.6 700, health 1000
+picture 1530: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1545: bot 0 at -111.1 1926.4 700, health 1000
+picture 1545: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1560: bot 0 at 37.4 1950.7 700, health 1000
+picture 1560: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1575: bot 0 at 145.8 1974.2 700, health 1000
+picture 1575: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1590: bot 0 at 340.9 1990.9 700, health 1000
+picture 1590: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1605: bot 0 at 517.7 2013.8 700, health 1000
+picture 1605: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1620: bot 0 at 605.5 2043.7 700, health 1000
+picture 1620: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1635: bot 0 at 661.5 2017.1 700, health 1000
+picture 1635: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1650: bot 0 at 766 1915.2 700, health 1000
+picture 1650: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1665: bot 0 at 855.4 1814.5 700, health 1000
+picture 1665: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1680: bot 0 at 860.1 1753.1 700, health 1000
+picture 1680: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1695: bot 0 at 874.1 1687 700, health 1000
+picture 1695: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1710: bot 0 at 940.4 1594.8 700, health 1000
+picture 1710: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1725: bot 0 at 937.9 1543.3 700, health 1000
+picture 1725: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1740: bot 0 at 910.4 1507.2 700, health 1000
+picture 1740: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1755: bot 0 at 960.6 1423.8 700, health 1000
+picture 1755: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1770: bot 0 at 1078.5 1305.8 700, health 1000
+picture 1770: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1785: bot 0 at 1185.2 1255 700, health 1000
+picture 1785: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1800: bot 0 at 1231.3 1265.8 700, health 1000
+picture 1800: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1815: bot 0 at 1307.3 1246.9 700, health 1000
+picture 1815: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1830: bot 0 at 1447.7 1160 700, health 1000
+picture 1830: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1845: bot 0 at 1596.3 1068.1 700, health 1000
+picture 1845: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1860: bot 0 at 1694.7 1049.6 700, health 1000
+picture 1860: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1875: bot 0 at 1811.8 999.6 700, health 1000
+picture 1875: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1890: bot 0 at 1950.1 888.9 700, health 1000
+picture 1890: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1905: bot 0 at 2010.8 802.3 700, health 1000
+picture 1905: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1920: bot 0 at 1995.9 724.9 700, health 1000
+picture 1920: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1935: bot 0 at 1955 568.5 700, health 1000
+picture 1935: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1950: bot 0 at 1910.8 419.3 700, health 1000
+picture 1950: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1965: bot 0 at 1846.1 361.7 700, health 1000
+picture 1965: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1980: bot 0 at 1763 395.9 700, health 1000
+picture 1980: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 1995: bot 0 at 1660.5 516.7 700, health 1000
+picture 1995: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 2010: bot 0 at 1573.9 603.5 700, health 1000
+picture 2010: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 2025: bot 0 at 1557.1 645.9 700, health 1000
+picture 2025: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 2040: bot 0 at 1571.9 745.2 700, health 1000
+picture 2040: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 2055: bot 0 at 1569.5 893.2 700, health 1000
+picture 2055: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 2070: bot 0 at 1607.9 969.5 700, health 1000
+picture 2070: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 2085: bot 0 at 1640.7 1054.2 700, health 1000
+picture 2085: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 2100: bot 0 at 1635.3 1199.6 700, health 1000
+picture 2100: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 2115: bot 0 at 1670.6 1289.9 700, health 1000
+picture 2115: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 2130: bot 0 at 1708.1 1312 700, health 1000
+picture 2130: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 2145: bot 0 at 1659.8 1336.5 700, health 1000
+picture 2145: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 2160: bot 0 at 1523 1380 700, health 1000
+picture 2160: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 2175: bot 0 at 1324.3 1481.5 700, health 1000
+picture 2175: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 2190: bot 0 at 1159.4 1556.6 700, health 1000
+picture 2190: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 2205: bot 0 at 1055.3 1584.9 700, health 1000
+picture 2205: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 2220: bot 0 at 898.4 1647.1 700, health 1000
+picture 2220: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 2235: bot 0 at 680.9 1744.4 700, health 1000
+picture 2235: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 2250: bot 0 at 525.9 1819.3 700, health 1000
+picture 2250: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 2265: bot 0 at 442.5 1872.2 700, health 1000
+picture 2265: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 2280: bot 0 at 295.4 1939.1 700, health 1000
+picture 2280: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 2295: bot 0 at 107.6 2014.9 700, health 1000
+picture 2295: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 2310: bot 0 at 7.2 2085.9 700, health 1000
+picture 2310: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 2325: bot 0 at -53 2136.7 700, health 1000
+picture 2325: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 2340: bot 0 at -156.4 2122.5 700, health 1000
+picture 2340: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 2355: bot 0 at -201.1 2053.7 700, health 1000
+picture 2355: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 2370: bot 0 at -186.8 1981 700, health 1000
+picture 2370: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 2385: bot 0 at -249.3 1900.8 700, health 1000
+picture 2385: the eyes of the player are at 0 0 700, health 1, deaths 0
+picture 2400: bot 0 at -404.6 1808.2 700, health 1000
+picture 2400: the eyes of the player are at 0 0 700, health 1, deaths 0
+
+nearest distance 1513.670 to 1699.081 cm, converted 1042.615 cm
+mean distance 1921.109 to 2015.364 cm, converted 1871.216 cm
+farthest distance 2137.080 to 2333.520 cm, converted 2634.308 cm
+converted, at most 4168.091 cm apart in picture 376:
+picture 0: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 0: the points are 0
+picture 0: the bullets are None
+picture 1: the bullets are Some([30, 30])
+picture 2: bot 0 life 1 of kind 0 begins at 1999.9 0 800, health 1000, size 1 1
+picture 15: bot 0 at 1994.5 3.3 800, health 1000
+picture 15: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 30: bot 0 at 1988.2 75.2 800, health 1000
+picture 30: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 45: bot 0 at 1979.9 225.8 800, health 1000
+picture 45: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 60: bot 0 at 1978.9 316.8 800, health 1000
+picture 60: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 75: bot 0 at 1983.3 364.8 800, health 1000
+picture 75: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 90: bot 0 at 1971.1 498.3 800, health 1000
+picture 90: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 105: bot 0 at 1947.1 682.5 800, health 1000
+picture 105: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 120: bot 0 at 1948.7 787.5 800, health 1000
+picture 120: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 135: bot 0 at 1925.8 857.5 800, health 1000
+picture 135: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 150: bot 0 at 1823.2 968 800, health 1000
+picture 150: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 165: bot 0 at 1709.5 1080.4 800, health 1000
+picture 165: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 180: bot 0 at 1646.6 1114.5 800, health 1000
+picture 180: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 195: bot 0 at 1618.5 1099.7 800, health 1000
+picture 195: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 210: bot 0 at 1547.5 1150.9 800, health 1000
+picture 210: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 225: bot 0 at 1421.9 1278.3 800, health 1000
+picture 225: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 240: bot 0 at 1299.1 1408.1 800, health 1000
+picture 240: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 255: bot 0 at 1243.9 1473.7 800, health 1000
+picture 255: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 270: bot 0 at 1178.3 1545.6 800, health 1000
+picture 270: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 285: bot 0 at 1043.2 1670 800, health 1000
+picture 285: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 300: bot 0 at 945.1 1771.6 800, health 1000
+picture 300: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 315: bot 0 at 926.7 1827.3 800, health 1000
+picture 315: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 330: bot 0 at 886.2 1891.2 800, health 1000
+picture 330: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 345: bot 0 at 764.8 1974.7 800, health 1000
+picture 345: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 360: bot 0 at 650.9 1990.4 800, health 1000
+picture 360: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 375: bot 0 at 538.2 1958.2 800, health 1000
+picture 375: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 390: bot 0 at 339.2 1939.3 800, health 1000
+picture 390: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 405: bot 0 at 130 1928.9 800, health 1000
+picture 405: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 420: bot 0 at 13.9 1912.6 800, health 1000
+picture 420: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 435: bot 0 at -15.2 1895.8 800, health 1000
+picture 435: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 450: bot 0 at -87.5 1879.3 800, health 1000
+picture 450: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 465: bot 0 at -253.5 1859.2 800, health 1000
+picture 465: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 480: bot 0 at -419.9 1842.2 800, health 1000
+picture 480: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 495: bot 0 at -494.6 1844.1 800, health 1000
+picture 495: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 510: bot 0 at -510.8 1860.1 800, health 1000
+picture 510: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 525: bot 0 at -599.1 1854.9 800, health 1000
+picture 525: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 540: bot 0 at -655.2 1860.1 800, health 1000
+picture 540: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 555: bot 0 at -628.6 1892.7 800, health 1000
+picture 555: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 570: bot 0 at -642.9 1910.7 800, health 1000
+picture 570: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 585: bot 0 at -745.6 1897.6 800, health 1000
+picture 585: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 600: bot 0 at -879.9 1872.7 800, health 1000
+picture 600: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 615: bot 0 at -941.1 1879.3 800, health 1000
+picture 615: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 630: bot 0 at -1019.8 1837.8 800, health 1000
+picture 630: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 645: bot 0 at -1076.5 1758.4 800, health 1000
+picture 645: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 660: bot 0 at -1066.9 1719.9 800, health 1000
+picture 660: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 675: bot 0 at -1107.8 1652.2 800, health 1000
+picture 675: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 690: bot 0 at -1131 1600 800, health 1000
+picture 690: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 705: bot 0 at -1078.3 1602.9 800, health 1000
+picture 705: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 720: bot 0 at -977.2 1641.4 800, health 1000
+picture 720: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 735: bot 0 at -944.4 1640.5 800, health 1000
+picture 735: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 750: bot 0 at -957.2 1614.4 800, health 1000
+picture 750: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 765: bot 0 at -898.6 1631.4 800, health 1000
+picture 765: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 780: bot 0 at -761.7 1692.8 800, health 1000
+picture 780: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 795: bot 0 at -656.5 1742.1 800, health 1000
+picture 795: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 810: bot 0 at -619.4 1764.4 800, health 1000
+picture 810: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 825: bot 0 at -518.7 1807.9 800, health 1000
+picture 825: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 840: bot 0 at -376.8 1864.7 800, health 1000
+picture 840: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 855: bot 0 at -319.8 1902.6 800, health 1000
+picture 855: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 870: bot 0 at -344.7 1924.8 800, health 1000
+picture 870: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 885: bot 0 at -318 1954.8 800, health 1000
+picture 885: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 900: bot 0 at -199.1 1998.4 800, health 1000
+picture 900: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 915: bot 0 at -92.2 2041.1 800, health 1000
+picture 915: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 930: bot 0 at -78.7 2076.9 800, health 1000
+picture 930: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 945: bot 0 at -66.7 2107.3 800, health 1000
+picture 945: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 960: bot 0 at 18.8 2088.4 800, health 1000
+picture 960: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 975: bot 0 at 126.9 2039.2 800, health 1000
+picture 975: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 990: bot 0 at 145.2 1995.3 800, health 1000
+picture 990: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1005: bot 0 at 96.7 1958.7 800, health 1000
+picture 1005: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1020: bot 0 at 121.6 1920.5 800, health 1000
+picture 1020: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1035: bot 0 at 229.8 1879.5 800, health 1000
+picture 1035: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1050: bot 0 at 286.5 1847.2 800, health 1000
+picture 1050: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1065: bot 0 at 284.1 1825 800, health 1000
+picture 1065: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1080: bot 0 at 359.7 1791.6 800, health 1000
+picture 1080: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1095: bot 0 at 468.9 1754.5 800, health 1000
+picture 1095: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1110: bot 0 at 491.1 1740.5 800, health 1000
+picture 1110: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1125: bot 0 at 433.2 1749.4 800, health 1000
+picture 1125: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1140: bot 0 at 428.1 1746.1 800, health 1000
+picture 1140: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1155: bot 0 at 516.6 1719.8 800, health 1000
+picture 1155: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1170: bot 0 at 628 1688.9 800, health 1000
+picture 1170: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1185: bot 0 at 652.8 1689 800, health 1000
+picture 1185: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1200: bot 0 at 628.8 1707.6 800, health 1000
+picture 1200: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1215: bot 0 at 682.8 1696.7 800, health 1000
+picture 1215: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1230: bot 0 at 809.9 1656.5 800, health 1000
+picture 1230: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1245: bot 0 at 883 1642.6 800, health 1000
+picture 1245: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1260: bot 0 at 925.5 1643.1 800, health 1000
+picture 1260: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1275: bot 0 at 1045.8 1598.2 800, health 1000
+picture 1275: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1290: bot 0 at 1231.8 1509.9 800, health 1000
+picture 1290: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1305: bot 0 at 1370.6 1458.7 800, health 1000
+picture 1305: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1320: bot 0 at 1438.9 1468.6 800, health 1000
+picture 1320: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1335: bot 0 at 1512.9 1467.5 800, health 1000
+picture 1335: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1350: bot 0 at 1607 1382.6 800, health 1000
+picture 1350: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1365: bot 0 at 1646.3 1266 800, health 1000
+picture 1365: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1380: bot 0 at 1609.6 1190.9 800, health 1000
+picture 1380: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1395: bot 0 at 1558.6 1131.1 800, health 1000
+picture 1395: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1410: bot 0 at 1559.1 1008 800, health 1000
+picture 1410: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1425: bot 0 at 1535.2 931 800, health 1000
+picture 1425: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1440: bot 0 at 1468.5 930 800, health 1000
+picture 1440: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1455: bot 0 at 1428.8 895.4 800, health 1000
+picture 1455: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1470: bot 0 at 1417.5 857.8 800, health 1000
+picture 1470: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1485: bot 0 at 1380.7 902.7 800, health 1000
+picture 1485: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1500: bot 0 at 1370 967.6 800, health 1000
+picture 1500: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1515: bot 0 at 1424.2 973.9 800, health 1000
+picture 1515: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1530: bot 0 at 1512 931.7 800, health 1000
+picture 1530: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1545: bot 0 at 1556.1 954.9 800, health 1000
+picture 1545: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1560: bot 0 at 1563 1034 800, health 1000
+picture 1560: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1575: bot 0 at 1606.1 1053.7 800, health 1000
+picture 1575: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1590: bot 0 at 1628.6 1100.2 800, health 1000
+picture 1590: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1605: bot 0 at 1612.1 1201.3 800, health 1000
+picture 1605: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1620: bot 0 at 1633.4 1247.4 800, health 1000
+picture 1620: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1635: bot 0 at 1626.2 1326.3 800, health 1000
+picture 1635: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1650: bot 0 at 1544.3 1447.2 800, health 1000
+picture 1650: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1665: bot 0 at 1402.7 1539.7 800, health 1000
+picture 1665: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1680: bot 0 at 1312.6 1564.2 800, health 1000
+picture 1680: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1695: bot 0 at 1223.3 1589.5 800, health 1000
+picture 1695: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1710: bot 0 at 1064.2 1671.7 800, health 1000
+picture 1710: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1725: bot 0 at 935.3 1738.4 800, health 1000
+picture 1725: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1740: bot 0 at 888.7 1760.2 800, health 1000
+picture 1740: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1755: bot 0 at 899.9 1752.7 800, health 1000
+picture 1755: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1770: bot 0 at 836.7 1783.2 800, health 1000
+picture 1770: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1785: bot 0 at 707.5 1845.7 800, health 1000
+picture 1785: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1800: bot 0 at 640.9 1884.2 800, health 1000
+picture 1800: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1815: bot 0 at 662.7 1891.3 800, health 1000
+picture 1815: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1830: bot 0 at 706.5 1890.7 800, health 1000
+picture 1830: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1845: bot 0 at 663.7 1921.2 800, health 1000
+picture 1845: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1860: bot 0 at 598.9 1959.8 800, health 1000
+picture 1860: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1875: bot 0 at 620.2 1970.6 800, health 1000
+picture 1875: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1890: bot 0 at 619.1 1987.9 800, health 1000
+picture 1890: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1905: bot 0 at 585.7 2014.9 800, health 1000
+picture 1905: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1920: bot 0 at 622.1 1996.1 800, health 1000
+picture 1920: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1935: bot 0 at 698.7 1923.4 800, health 1000
+picture 1935: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1950: bot 0 at 705.5 1843.9 800, health 1000
+picture 1950: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1965: bot 0 at 673.3 1769.4 800, health 1000
+picture 1965: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1980: bot 0 at 723.9 1667.9 800, health 1000
+picture 1980: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 1995: bot 0 at 824.6 1551.2 800, health 1000
+picture 1995: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 2010: bot 0 at 853 1476 800, health 1000
+picture 2010: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 2025: bot 0 at 814.7 1455.9 800, health 1000
+picture 2025: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 2040: bot 0 at 817.5 1442.8 800, health 1000
+picture 2040: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 2055: bot 0 at 905.1 1411.9 800, health 1000
+picture 2055: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 2070: bot 0 at 1011.4 1388 800, health 1000
+picture 2070: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 2085: bot 0 at 1090.3 1449.4 800, health 1000
+picture 2085: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 2100: bot 0 at 1168.2 1591 800, health 1000
+picture 2100: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 2115: bot 0 at 1325.9 1746 800, health 1000
+picture 2115: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 2130: bot 0 at 1487.4 1877 800, health 1000
+picture 2130: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 2145: bot 0 at 1556.8 1993.1 800, health 1000
+picture 2145: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 2160: bot 0 at 1557 2076.8 800, health 1000
+picture 2160: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 2175: bot 0 at 1564.2 2071.8 800, health 1000
+picture 2175: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 2190: bot 0 at 1583.7 1974.2 800, health 1000
+picture 2190: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 2205: bot 0 at 1555.4 1833.7 800, health 1000
+picture 2205: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 2220: bot 0 at 1448.5 1677.8 800, health 1000
+picture 2220: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 2235: bot 0 at 1352.4 1453.1 800, health 1000
+picture 2235: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 2250: bot 0 at 1328.8 1205.8 800, health 1000
+picture 2250: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 2265: bot 0 at 1302.7 1004.4 800, health 1000
+picture 2265: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 2280: bot 0 at 1266.4 870.3 800, health 1000
+picture 2280: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 2295: bot 0 at 1290.9 701.7 800, health 1000
+picture 2295: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 2310: bot 0 at 1361.7 470.1 800, health 1000
+picture 2310: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 2325: bot 0 at 1455.2 274.3 800, health 1000
+picture 2325: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 2340: bot 0 at 1559.9 164.9 800, health 1000
+picture 2340: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 2355: bot 0 at 1675.4 108.9 800, health 1000
+picture 2355: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 2370: bot 0 at 1811.6 -18.6 800, health 1000
+picture 2370: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 2385: bot 0 at 1998.4 -181.5 800, health 1000
+picture 2385: the eyes of the player are at 0 0 800, health 1, deaths 0
+picture 2400: bot 0 at 2221.3 -276.7 800, health 1000
+picture 2400: the eyes of the player are at 0 0 800, health 1, deaths 0

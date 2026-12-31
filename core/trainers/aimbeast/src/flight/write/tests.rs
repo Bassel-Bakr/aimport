@@ -26,6 +26,7 @@ fn written(flight: Flight, swing: Swing) -> Vec<NamedValue> {
     records(
         &pattern,
         &movement,
+        pattern.first.upward,
         (None, false),
         &mut Vec::new(),
         &mut Vec::new(),
@@ -82,6 +83,7 @@ fn bots_that_only_fly_up_fall_in_between() {
     let records = records(
         &pattern,
         &movement,
+        pattern.first.upward,
         (None, false),
         &mut Vec::new(),
         &mut Vec::new(),
@@ -272,6 +274,7 @@ fn pauses_go_by_the_speed_that_a_bot_reaches() {
         let records = records(
             &pattern,
             &movement,
+            pattern.first.upward,
             (None, false),
             &mut Vec::new(),
             &mut Vec::new(),

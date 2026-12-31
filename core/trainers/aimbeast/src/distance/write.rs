@@ -6,6 +6,7 @@ use crate::common::steering::back_factor;
 use crate::common::trials::Trial;
 use crate::distance::read::speed_ahead;
 use crate::distance::search::{Far, Plan, Target};
+use crate::distance::tight::blind;
 use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number};
 use contracts::Effort;
@@ -36,8 +37,6 @@ pub(crate) struct NewDistance {
     target: Option<Target>,
     /// Whether it starts closer to the player than that.
     is_too_close: bool,
-    /// Whether it has the friction to stop.
-    can_brake: bool,
 }
 
 impl NewDistance {
@@ -83,7 +82,6 @@ impl NewDistance {
             reason: (distance.min < distance.max).then_some(reason),
             target,
             is_too_close: start.is_some_and(|start| start.max < distance.min),
-            can_brake: movement.friction >= AIMBEAST.distance_write.least_friction,
         })
     }
 
@@ -114,15 +112,15 @@ impl NewDistance {
     }
 
     /// Returns the records of a movement profile without a movement of its own ahead and back, with which the bot stops as
-    /// soon as it is back in its distance (docs/porting-followup.md, C-038). One that slides on without friction has none.
-    pub fn stop(&self) -> Option<[NamedValue; 2]> {
+    /// soon as it is back in its distance (docs/porting-followup.md, C-038). Its way back takes as long as the game does not look at that end again (`AB_M_BOT` 6851 to 6865).
+    pub fn stop(&self) -> [NamedValue; 2] {
         let keys = if self.is_too_close {
             ["BackMinTime", "BackMaxTime"]
         } else {
             ["ForwardMinTime", "ForwardMaxTime"]
         };
-        let time = number(AIMBEAST.distance_write.last_way);
-        self.can_brake.then(|| keys.map(|key| (key, time.clone())))
+        let time = number(blind());
+        keys.map(|key| (key, time.clone()))
     }
 
     /// Returns the search for something better, if there is one.

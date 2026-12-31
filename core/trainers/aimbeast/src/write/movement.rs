@@ -153,8 +153,20 @@ pub(crate) fn write(
     let flown = flown.as_ref().unwrap_or(main);
     let is_begun = is_led && flight::write::begins_shorter(main);
     let is_loose = is_free || lead.is_some();
-    let mut records =
-        flight::write::records(flown, movement, (height, is_loose), &mut events, reasons);
+    let start = movement::write::start(main, life.can_end);
+    let climbs = if lead.is_some() {
+        main.first.upward
+    } else {
+        start.upward
+    };
+    let mut records = flight::write::records(
+        flown,
+        movement,
+        climbs,
+        (height, is_loose),
+        &mut events,
+        reasons,
+    );
     events.extend(lead.map(|lead| lead.event()));
     if patterns.iter().any(|it| it.value.jumps.is_some()) {
         let jumps = bot_records(main.jumps, bot, turns.strength(), &mut events, reasons);
@@ -181,7 +193,7 @@ pub(crate) fn write(
     let is_forced = |pattern: &&Sourced<Pattern>| movement::write::is_forced(&pattern.value);
     let can_stop = !patterns.iter().any(is_forced);
     let stop = distance.as_ref().filter(|_| can_stop);
-    let stop = stop.and_then(|distance| distance.stop());
+    let stop = stop.map(|distance| distance.stop());
     let keeping = distance.map(|distance| distance.settle(reasons));
     if let Some(keeping) = &keeping {
         records.extend(distance::write::records(keeping));
@@ -217,7 +229,6 @@ pub(crate) fn write(
     let is_flying = movement.flight.is_some() && main.upward.is_some();
     let looks = turns.looks() || keeping.is_some() || (is_flying && bot.keeps_view);
     let is_risky = |first| speed > 0.0 && looks && is_known(first);
-    let start = movement::write::start(main, life.can_end);
     let waits = must_wait(bot) && can_hurt;
     let is_alone = patterns.len() == 1 && speed > 0.0;
     let timers = Timers::new(bot);

@@ -10,7 +10,7 @@ use crate::file::format::Value;
 use crate::file::parts::{NamedValue, number, text};
 use crate::flight::floors;
 use crate::flight::floors::{SLOWER, Way, fit};
-use contracts::scenario::profiles::{Flight, Half, Movement, Pattern, Range, Swing};
+use contracts::scenario::profiles::{Flight, Half, Movement, Pattern, Range, Start, Swing};
 use geometry::maths::Maths;
 
 /// Reason for a bot that flies up and down (docs/porting-followup.md, C-076).
@@ -291,10 +291,12 @@ fn joined(swing: &Swing) -> Swing {
 /// Returns the records of a bot for its flight, which count for all its movement profiles. It takes up
 /// and down in turns (docs/porting-followup.md, C-075). Before it turns around, a flying bot of the
 /// game first slows down. One that makes no pause does so with the acceleration of its next
-/// direction, as in the source. It turns around in time before the floor and the ceiling of its room, unless it never gets there.
+/// direction, as in the source. It turns around in time before the floor and the ceiling of its room, unless it never gets there. Its first direction is only
+/// the same in each life if it is known.
 pub(crate) fn records(
     pattern: &Pattern,
     movement: &Movement,
+    known: Option<Start>,
     (height, is_free): (Option<f64>, bool),
     events: &mut Vec<NewEvent>,
     reasons: &mut Vec<&'static str>,
@@ -345,7 +347,7 @@ pub(crate) fn records(
     events.extend(begun);
     let [up, down] = match pattern.upward {
         Some(own) if falls => [own.there, own.back].map(Range::mean),
-        own => weights(own, pattern.first.upward),
+        own => weights(own, known.or(pattern.first.upward.filter(|_| is_begun))),
     };
     let mut records = vec![
         ("Fly System", text("V2 (LMP)")),
