@@ -291,7 +291,7 @@ impl Fire<'_> {
         let bodies = others.filter_map(|other| {
             let (middle, form) = Form::of(&other.actor);
             let turn = other.actor.turned().inverse();
-            faces(turn.apply(from - middle), turn.apply(way), &form)
+            faces(turn.apply(from - middle), turn.apply(way), 0.0, &form)
                 .into_iter()
                 .flatten()
                 .reduce(f64::min)

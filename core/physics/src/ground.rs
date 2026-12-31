@@ -578,7 +578,7 @@ impl Walker {
 
     /// Moves it until it meets something, which this returns. If it is already in something, that is ignored as long as the way leads out of
     /// it, and it stays where it is otherwise. A first try ignores nothing, and does not tell that. It passes what it touches before what stops
-    /// it, but if it does not move at all, only what counts as met at the start of its way (0x142b6e5d0 and 0x142b78d80).
+    /// it, but nothing if it does not move at all (0x142b6e5d0, 0x142b6ea3d and 0x142b78d80, and 0x142b8fd81 in the program of Aimbeast).
     fn shift(&mut self, ground: &mut impl Ground, way: Point, is_first: bool) -> Option<Hit> {
         let length = way.length();
         if length * length <= PHYSICS.ground.still {
@@ -597,16 +597,16 @@ impl Walker {
             self.capsule.middle = self.capsule.middle + way;
             return None;
         };
-        let mut reach = if hit.is_inside { 1.0 } else { hit.time };
-        hit.time = set_back(hit.time, length);
+        let reach = hit.time;
+        hit.time = set_back(reach, length);
         if (hit.time * length).whole_power(2) <= PHYSICS.ground.still {
-            reach = reach.min(back(length));
             hit.time = 0.0;
+        } else {
+            ground.pass(Way {
+                capsule,
+                step: way * reach,
+            });
         }
-        ground.pass(Way {
-            capsule,
-            step: way * reach,
-        });
         self.capsule.middle = self.capsule.middle + way * hit.time;
         if !(is_first && hit.is_inside) {
             ground.tell(&hit, way);

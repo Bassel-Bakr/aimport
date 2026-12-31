@@ -555,7 +555,7 @@ fn watch<R: Rule>(
         if let Some(guest) = guest.as_mut().filter(|_| frame > 0) {
             guest.end_frame(&mut stage, &mut fire);
         }
-        stage.glide_on(guest.as_mut().map(|guest| &mut guest.hero), now);
+        stage.glide_on();
         if frame.is_multiple_of(every) {
             for ((slot, track), turns) in stage.slots.iter().zip(&mut tracks).zip(&mut turns) {
                 let bot = slot.bot.as_ref().filter(|bot| !bot.shell.is_hidden);
@@ -584,8 +584,7 @@ fn watch<R: Rule>(
         }
         stage.wake(now, SIMULATION.scene.wake * speed);
         stage.open(now + beat);
-        let hero = guest.as_mut().map(|guest| &mut guest.hero);
-        stage.glide(hero, now + beat);
+        stage.glide();
         stage.grow(now);
         if let Some(guest) = &mut guest {
             guest.step(&mut stage, &mut fire, now);
@@ -598,7 +597,7 @@ fn watch<R: Rule>(
                 fire: &mut fire,
             },
         );
-        stage.end_moves(guest.as_mut().map(|guest| &mut guest.hero), now + beat);
+        stage.end_moves();
         if let Some(guest) = &mut guest {
             guest.end_moves(&mut stage, &mut fire);
         }

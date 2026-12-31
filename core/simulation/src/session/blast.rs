@@ -152,15 +152,15 @@ impl Blast {
     }
 
     /// Returns what it finds of the parts of a bot that are seen. If it reaches the head and the body, the body counts here. A model has
-    /// simple shapes, of which all sides count, and it is one part, so nobody knows about its head.
-    fn seen<R: Rule>(&self, actor: &Actor<R>, is_model: bool) -> Option<Found> {
+    /// simple shapes, of which all sides count, and it is one part, so nobody knows about its head. The game looks for it in a direction.
+    fn seen<R: Rule>(&self, actor: &Actor<R>, is_model: bool, way: Point) -> Option<Found> {
         let (middle, form) = Form::of(actor);
         let turn = actor.turned();
         let back = turn.inverse();
         let direction = if is_model {
             Point::default()
         } else {
-            back.apply(Self::direction())
+            back.apply(way)
         };
         let mut parts = parts(&form)
             .into_iter()
@@ -201,7 +201,22 @@ impl Blast {
         let mut bots = stage.slots.iter().filter_map(|slot| slot.bot.as_ref());
         let is_model = |kind| stage.custom(kind).is_some_and(|custom| custom.is_model);
         screens.faces_back(self.middle, self.radius, Self::direction())
-            || bots.any(|bot| self.seen(&bot.actor, is_model(bot.kind)).is_some())
+            || bots.any(|bot| {
+                self.seen(&bot.actor, is_model(bot.kind), Self::direction())
+                    .is_some()
+            })
+    }
+
+    /// Returns what something round of its size touches of the bot at a place of the list as its way in a direction begins there. The game asks the same of a ball that flies as of an
+    /// explosion (0x142b4efed and 0x142b4f4d1).
+    pub fn meets<R: Rule>(&self, stage: &Stage<R>, slot: usize, way: Point) -> Option<Found> {
+        let bot = stage.slots.get(slot)?.bot.as_ref()?;
+        let custom = stage.custom(bot.kind);
+        self.seen(
+            &bot.actor,
+            custom.is_some_and(|custom| custom.is_model),
+            way,
+        )
     }
 
     /// Returns what it finds of the bot at a place of the list. What is seen of a bot comes before the body with which it moves
@@ -209,7 +224,7 @@ impl Blast {
     pub fn finds<R: Rule>(&self, stage: &Stage<R>, slot: usize) -> Option<Found> {
         let bot = stage.slots.get(slot)?.bot.as_ref()?;
         let custom = stage.custom(bot.kind)?;
-        self.seen(&bot.actor, custom.is_model)
+        self.seen(&bot.actor, custom.is_model, Self::direction())
             .or_else(|| self.body(&bot.actor.trunk(custom.body)))
     }
 }

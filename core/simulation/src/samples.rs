@@ -1,5 +1,6 @@
 //! A bot, a map, a weapon and the rules of a game for tests.
 
+use crate::stage::containers::{Change, Container, Cue, Cycle, Ease, Touch};
 use crate::stage::customs::{Custom, Customs, Spawning};
 use crate::stage::gates::{Fitting, Gate, Gates};
 use crate::zones::gait::Build;
@@ -9,6 +10,7 @@ use contracts::scenario::profiles::{
     Bot, First, Half, Movement, Pattern, Range, Spread, Start, Swing, Weapon,
 };
 use contracts::scenario::{HitDamage, Sourced};
+use geometry::mesh::Placement;
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::{Point, Rotation};
 use physics::heights::pushed::samples::sphere;
@@ -148,6 +150,33 @@ pub fn customs(map: &Map, kinds: usize, delay: f64) -> Customs {
             ..Gates::default()
         },
         ..Customs::default()
+    }
+}
+
+/// Returns a box of 200 cm that does something to whoever touches its sides: it takes them away or ends the run. With the first kill of the run, it moves from a place to another one
+/// within 0.1 s.
+pub fn trap([from, to]: [Point; 2], ends_run: bool) -> Container {
+    let at = |position| Placement {
+        position,
+        rotation: Rotation::default(),
+        scale: Point::new(1.0, 1.0, 1.0),
+    };
+    Container {
+        place: at(from),
+        shape: Vec::new(),
+        touch: Some(Touch {
+            ends: [-100.0, 100.0].map(|side| Point::new(side, side, side)),
+            ends_run,
+            spares_player: false,
+        }),
+        cue: Some(Cue::Kills(1.0)),
+        change: Some(Change::Cycle(Cycle {
+            places: vec![at(to)],
+            is_random: false,
+            repeats: false,
+            time: 0.1,
+            ease: Ease::Even,
+        })),
     }
 }
 

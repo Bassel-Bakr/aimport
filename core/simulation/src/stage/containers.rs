@@ -214,6 +214,10 @@ struct State {
     is_solid: bool,
     /// Whether the obstacles do not know yet how it is.
     is_new: bool,
+    /// Where the obstacles know it, if it stops and notices others there.
+    known: Option<Placement>,
+    /// How often that has changed.
+    shifts: u32,
     /// Whether nobody who asked what has changed knows yet how it is.
     is_untold: Cell<bool>,
 }
@@ -246,6 +250,8 @@ impl State {
             drawn: 0,
             is_solid: true,
             is_new: true,
+            known: None,
+            shifts: 0,
             is_untold: Cell::new(true),
         }
     }
@@ -419,13 +425,16 @@ impl<'a> Containers<'a> {
         self.settle();
     }
 
-    /// Tells the obstacles about those that have changed.
+    /// Tells the obstacles about those that have changed. Whoever touched one of them does not do so any more, wherever it is now: it asks for that itself, but it only has
+    /// triangles, and the game does not look for others with these (0x142e8bf3d to 0x142e8bf41, 0x142b9c5cb).
     pub fn settle(&mut self) {
         let states = self.states.iter_mut().enumerate();
         for (number, state) in states.filter(|(_, state)| state.is_new) {
             state.is_new = false;
             state.is_untold.set(true);
-            let place = state.is_solid.then_some(&state.place);
+            let last = std::mem::replace(&mut state.known, state.is_solid.then_some(state.place));
+            state.shifts += u32::from(state.known != last);
+            let place = state.known.as_ref();
             self.rooms
                 .iter()
                 .flatten()
@@ -499,11 +508,11 @@ impl<'a> Containers<'a> {
         self.settle();
     }
 
-    /// Returns what each of them does to whoever touches it now, if it does something.
-    pub fn fields(&self, all: &[Container]) -> impl Iterator<Item = Option<Field>> {
+    /// Returns what each of them does to whoever touches it now, if it does something, and how often it has changed.
+    pub fn fields(&self, all: &[Container]) -> impl Iterator<Item = (Option<Field>, u32)> {
         self.states.iter().zip(all).map(|(state, container)| {
-            let touch = container.touch.filter(|_| state.is_solid)?;
-            Some(touch.field(&state.place))
+            let touch = container.touch.filter(|_| state.is_solid);
+            (touch.map(|touch| touch.field(&state.place)), state.shifts)
         })
     }
 }

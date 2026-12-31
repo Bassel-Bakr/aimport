@@ -4,12 +4,12 @@ use super::*;
 use crate::samples::{customs, map, runner};
 use crate::scene::perform;
 use crate::stage::containers::Ease;
-use crate::stage::customs::{Armed, Customs, Pull, Rifle};
+use crate::stage::customs::{Armed, Customs, Pull, Rifle, Toss};
 use crate::stage::firearms::{Firearm, Kick, Mode, Recoil, Refill};
 use crate::zones::actor::{Height, Manner};
 use contracts::run::{Glance, Hit, Key, Later, Moment, Seen, Stroke, Turn};
 use contracts::scenario::map::Map;
-use contracts::scenario::profiles::Player;
+use contracts::scenario::profiles::{Player, Range, Swing};
 use contracts::scenario::{BotKind, Bots, Scenario, Sourced};
 use contracts::scene::Show;
 use geometry::maths::Maths;
@@ -294,6 +294,7 @@ fn keys_lead_from_their_frame_on() {
 fn pistol() -> Armed {
     let firearm = Firearm {
         mode: Some(Mode::Single),
+        pulls: Some(Mode::Single),
         shoots: true,
         bullets: 1,
         burst: (0, 0.0),
@@ -311,7 +312,7 @@ fn pistol() -> Armed {
             places: Vec::new(),
             kick: Kick::Random([[0.0; 2]; 2]),
             scales: [[0.0; 2]; 2],
-            time: 0.0,
+            rate: 0.0,
             ease: Ease::Even,
             back: None,
         },
@@ -353,4 +354,72 @@ fn clicks_shoot_where_the_mouse_was_before_their_frame() {
         let share = frame as f64 / count as f64;
         assert!((angle - 0.4 * share).abs() < 1e-6, "{frame}: {angle}");
     }
+}
+
+/// Shoots a ball of the player so many frames later across the way of a bot that goes about 200 cm to one side and back, or of a model that does, through the middle of that way. Returns how many
+/// hits and misses the game counts until the ball has passed the bot.
+fn crossed(is_model: bool, late: u32) -> [u32; 2] {
+    let mut scenario = scenario();
+    let bot = &mut scenario.bots.value.kinds[0].profile;
+    let bot = &mut bot.as_mut().expect("there is one").value;
+    (bot.waits, bot.character.movement.speed) = (false, 900.0);
+    let time = Range::new(0.25, 0.25);
+    let pattern = &mut bot.patterns[0].value;
+    (pattern.forward, pattern.first.forward) = (None, None);
+    pattern.sideways = Some(Swing {
+        there: time,
+        back: time,
+        ..Swing::default()
+    });
+    let mut rules = rules(&scenario);
+    rules.bots[0].is_model = is_model;
+    let mut arm = pistol();
+    let gun = arm.firearm.as_mut().expect("it shoots");
+    gun.toss = Some(Toss {
+        speed: 3000.0,
+        gravity: 0.0,
+        pull: 0.0,
+        radius: 10.0,
+        predicts: false,
+        lift: 0.0,
+        splash: 0.0,
+        fades: false,
+    });
+    rules.arms = vec![arm];
+    let begin = 0.5 + f64::from(late) * SIMULATION.play.beat;
+    let view = Turn {
+        yaw: 120.0_f64.arctangent_over(-3000.0),
+        ..Turn::default()
+    };
+    let turns = [
+        Turn {
+            until: begin,
+            ..view.clone()
+        },
+        Turn {
+            until: begin + 1.5,
+            strokes: vec![stroke(Key::Fire, true, [begin, view.yaw])],
+            fires: true,
+            ..view
+        },
+    ];
+    let moments = play_by(&rules, &scenario, &turns);
+    let [all, hits] = moments[2].counted;
+    [hits, all - hits]
+}
+
+/// A ball hits a bot also if the bot has moved into it, because only the next flight of the ball notices that. Only a model notices the ball by itself, which counts as a miss
+/// (0x142e8bf3d to 0x142e8bf41, `AB_Projectile` 2677 to 5771).
+#[test]
+fn only_models_that_move_into_balls_are_missed() {
+    let [others, models] = [false, true].map(|is_model| {
+        let all = (0..120).map(|late| crossed(is_model, late));
+        all.reduce(|one, other| [one[0] + other[0], one[1] + other[1]])
+            .expect("there are some")
+    });
+    assert!(
+        others[0] > models[0] && models[0] > 0,
+        "{others:?} {models:?}"
+    );
+    assert!(others[1] == 0 && models[1] > 0, "{others:?} {models:?}");
 }

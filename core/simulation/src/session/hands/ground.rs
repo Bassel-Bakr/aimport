@@ -2,9 +2,9 @@
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
-use super::super::shapes::{Form, faces, nearest, parts};
+use super::super::shapes::{Form, faces, nearest};
 use crate::SIMULATION;
-use crate::session::blast::Found;
+use crate::session::blast::{Blast, Found};
 use crate::stage::Stage;
 use crate::stage::events::News;
 use crate::zones::hero::Hero;
@@ -40,6 +40,8 @@ struct Target {
     turn: Rotation,
     /// Its shape.
     form: Form,
+    /// Whether it is a model with simple shapes.
+    is_model: bool,
 }
 
 impl Target {
@@ -59,15 +61,12 @@ impl Target {
         self.turn.inverse().apply(place - self.middle)
     }
 
-    /// Returns how far the middle of a ball moves in a direction until it touches the target, and whether that is at the head. A ray is one without a radius.
+    /// Returns how far the middle of a ball moves in a direction until it touches the target, and whether that is at the head. A ray is one without a radius. What it touches
+    /// already does not count.
     fn meets(&self, from: Point, way: Point, radius: f64) -> Option<(f64, bool)> {
         let way = self.turn.inverse().apply(way);
         let inside = self.inside(from);
-        let [body, head] = if radius == 0.0 {
-            faces(inside, way, &self.form)
-        } else {
-            parts(inside, way, radius, &self.form)
-        };
+        let [body, head] = faces(inside, way, radius, &self.form);
         let is_head = head.is_some_and(|head| body.is_none_or(|body| head <= body));
         Some((if is_head { head } else { body }?, is_head))
     }
@@ -223,6 +222,10 @@ impl<R: Rule> Ground<'_, '_, R> {
                 middle,
                 turn: bot.actor.turned(),
                 form,
+                is_model: self
+                    .stage
+                    .custom(bot.kind)
+                    .is_some_and(|custom| custom.is_model),
             })
         })
     }
@@ -246,10 +249,20 @@ impl<R: Rule> Ground<'_, '_, R> {
         first(self.targets(false), (from, way, radius), near)
     }
 
-    /// Tells whether a ball touches any bot.
-    pub(super) fn is_touched(&self, middle: Point, radius: f64) -> bool {
+    /// Tells whether a bot has noticed a ball that it touches. Only a model does, because it asks for that with its own simple shapes, and all other parts of bots have nothing but
+    /// triangles (0x142e8bf3d to 0x142e8bf41).
+    pub(super) fn is_noticed(&self, middle: Point, radius: f64) -> bool {
         self.targets(false)
-            .any(|target| target.is_touched(middle, radius))
+            .any(|target| target.is_model && target.is_touched(middle, radius))
+    }
+
+    /// Returns the bot that a ball touches already as its way in a direction begins, if it does. The first one of the list counts here.
+    pub(super) fn touched(&self, middle: Point, way: Point, radius: f64) -> Option<Mark> {
+        let ball = Blast { middle, radius };
+        let mut found = (0..self.stage.slots.len())
+            .filter_map(|slot| Some((slot, ball.meets(self.stage, slot, way)?)));
+        let (slot, found) = found.next()?;
+        self.found(slot, found)
     }
 
     /// Returns the bot in which a ball begins, if it does in any. If it begins in the body and in the head, the body counts here.
@@ -264,7 +277,7 @@ impl<R: Rule> Ground<'_, '_, R> {
         Some(target.mark(Point::default(), !is_body))
     }
 
-    /// Returns the place where an explosion has found the bot at a place of the list.
+    /// Returns the place where an explosion or a ball has found the bot at a place of the list.
     pub(super) fn found(&self, slot: usize, found: Found) -> Option<Mark> {
         let target = self.targets(false).find(|target| target.slot == slot)?;
         Some(target.mark(found.place, found.is_head))

@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::samples::{RATES, TIMES, customs, due, map, runner};
+use crate::stage::customs::Customs;
 use crate::stage::{Living, Stage};
 use crate::zones::acts::{Axis, Deed};
 use crate::zones::bursts::Bursting;
@@ -32,6 +33,7 @@ use std::sync::LazyLock;
 
 mod begins;
 mod blinks;
+mod traps;
 
 /// Lets a bot live for some seconds in a map, and returns where it is after each frame, until it dies.
 fn live(bot: Bot, map: &Map, height: Height, time: f64) -> Vec<Point> {
@@ -2224,8 +2226,19 @@ fn staged<T>(
 
 /// Does the same in a run in which each later bot appears some time after the last one has died, or never without that.
 fn staged_again<T>(
-    (bot, map): (Bot, &Map),
+    room: (Bot, &Map),
     (rate, pause): (f64, f64),
+    change: impl Fn(&mut Manner<Turning>),
+    act: impl FnOnce(&mut Stage<Turning>, f64) -> T,
+) -> T {
+    let rules = customs(room.1, 1, pause);
+    staged_by(room, (rate, &rules), change, act)
+}
+
+/// Does the same in a run with some rules.
+fn staged_by<T>(
+    (bot, map): (Bot, &Map),
+    (rate, rules): (f64, &Customs),
     change: impl Fn(&mut Manner<Turning>),
     act: impl FnOnce(&mut Stage<Turning>, f64) -> T,
 ) -> T {
@@ -2249,8 +2262,7 @@ fn staged_again<T>(
         change(&mut manner);
         manner
     };
-    let rules = customs(map, 1, pause);
-    let mut stage = Stage::new(&bots, &roles, &manners, (1, beat), false).ruled_by(&rules);
+    let mut stage = Stage::new(&bots, &roles, &manners, (1, beat), false).ruled_by(rules);
     stage.fill(0.0, &mut ());
     let mut frames = (1..).map(|frame| [frame - 1, frame].map(|frame| f64::from(frame) * beat));
     while stage.slots[0].bot.is_none() {

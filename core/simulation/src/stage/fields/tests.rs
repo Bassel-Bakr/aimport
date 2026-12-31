@@ -1,13 +1,17 @@
 //! Tests for the things of a map that do something to the player.
 
 use super::*;
-use crate::samples::{customs, map, runner};
+use crate::samples::{customs, map, runner, trap};
+use crate::stage::containers::{Change, Cue};
+use crate::stage::events::News;
 use crate::zones::actor::Manner;
 use crate::zones::hero::{Keys, Stand};
 use contracts::scenario::Bots;
 use contracts::scenario::map::{Map, Pad};
 use contracts::scenario::profiles::{Bot, Pattern, Range};
+use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::Rotation;
+use physics::heights::dice::Dice;
 use physics::obstacles::Obstacles;
 use physics::walls::Turning;
 
@@ -110,5 +114,124 @@ fn deaths_without_a_spawn_point_lead_nowhere() {
         assert_eq!((hero.middle(), hero.speed()), before);
         assert!((hero.health() - 0.7).abs() < 1e-6);
         assert_eq!((hero.deaths, hero.falls), (2, 1));
+    });
+}
+
+/// Lets a player come to rest at the only spawn point of a map with a container, and then do something. A wall may be 60 cm ahead of the player.
+fn standing(
+    container: Container,
+    is_walled: bool,
+    act: impl FnOnce(&mut Stage<Turning>, &mut Hero),
+) {
+    let mut map: Map = map(&[]);
+    if is_walled {
+        map.solids.push(Solid {
+            shape: Shape::Box,
+            position: Point::new(3110.0, 0.0, 500.0),
+            rotation: Rotation::default(),
+            size: Point::new(100.0, 1000.0, 1000.0),
+            surface: Surface::Wall,
+        });
+    }
+    let mut character = runner().character;
+    (character.movement.speed, character.movement.gravity) = (400.0, 980.0);
+    let obstacles = Obstacles::of(&map);
+    let beat = SIMULATION.play.beat;
+    let stand = Stand::new(&character, &map.player_spawns[0], (&map, &obstacles), beat);
+    let (bots, mut rules) = (Bots::default(), customs(&map, 1, 0.0));
+    rules.containers = vec![container];
+    let manners = |_: &Bot, _: Option<&Pattern>| -> Manner<Turning> { unreachable!("no bot") };
+    let mut stage = Stage::new(&bots, &[], &manners, (1, beat), false).ruled_by(&rules);
+    stage.begin_clock(1.0);
+    stage.fill(0.0, &mut ());
+    act(&mut stage, &mut Hero::new(&stand));
+}
+
+/// Lets a second go by from a moment on, in which the player holds some keys and turns to a side all the time.
+fn pass(stage: &mut Stage<Turning>, hero: &mut Hero, (start, spin): (f64, f64), keys: Keys) {
+    let beat = SIMULATION.play.beat;
+    for frame in 0..(1.0 / beat).round() as usize {
+        let now = start + frame as f64 * beat;
+        stage.glide();
+        let yaw = spin * now;
+        hero.step(Keys { yaw, ..keys }, now);
+        stage.meet(hero, Came::Moved, now + beat);
+        stage.end_moves();
+    }
+}
+
+/// Where a trap is that nobody touches, and where one is whose side goes through a player at the only spawn point.
+const PLACES: [Point; 2] = [
+    Point::new(3080.0, 1000.0, 50.0),
+    Point::new(3080.0, 0.0, 50.0),
+];
+
+/// A container that moves onto a player does nothing before the player moves, and turning the view is no movement (0x142e8bf3d to 0x142e8bf41, 0x142bac46e to 0x142bac499, 0x142b8fdb1).
+#[test]
+fn traps_only_notice_players_who_move() {
+    for (ends_run, spin) in [(false, 0.0), (false, 3.0), (true, 0.0), (true, 3.0)] {
+        standing(trap(PLACES, ends_run), false, |stage, hero| {
+            pass(stage, hero, (0.0, spin), Keys::default());
+            stage.notice(News::Kills(1), 1.0);
+            pass(stage, hero, (1.0, spin), Keys::default());
+            assert_eq!(
+                (hero.falls, stage.is_over()),
+                (0, false),
+                "{ends_run} {spin}"
+            );
+            pass(stage, hero, (2.0, spin), ahead());
+            assert_eq!((hero.falls > 0, stage.is_over()), (!ends_run, ends_run));
+        });
+    }
+}
+
+/// A player whom a wall holds where they are does not move either, whatever keys they hold (0x142b8fd81, 0x142bb1d0b).
+#[test]
+fn traps_do_not_notice_players_at_a_wall() {
+    standing(trap(PLACES, false), true, |stage, hero| {
+        pass(stage, hero, (0.0, 0.0), ahead());
+        let before = hero.middle();
+        assert!(before.x > 3005.0, "{before:?}");
+        stage.notice(News::Kills(1), 1.0);
+        pass(stage, hero, (1.0, 0.0), ahead());
+        assert_eq!((hero.falls, hero.middle()), (0, before));
+        let back = Keys {
+            ways: [-1.0, 0.0],
+            ..Keys::default()
+        };
+        pass(stage, hero, (2.0, 0.0), back);
+        assert!(hero.falls > 0);
+    });
+}
+
+/// A hidden container that appears around a player does nothing before the player moves (`Container` 3743 to 3980, 0x142b9bbd0).
+#[test]
+fn traps_that_appear_only_notice_players_who_move() {
+    let mut container = trap([PLACES[1]; 2], false);
+    container.change = Some(Change::Toggle { stays: false });
+    container.cue = Some(Cue::Timer {
+        time: 0.1,
+        delay: 0.0,
+        chance: 1.0,
+    });
+    standing(container, false, |stage, hero| {
+        let change = |stage: &mut Stage<Turning>, now: f64| {
+            stage
+                .containers
+                .tick(stage.changing(), 0, now, &mut Dice(1));
+            stage
+                .containers
+                .fields(stage.changing())
+                .next()
+                .and_then(|(field, _)| field)
+                .is_some()
+        };
+        assert!(!change(stage, 0.15));
+        pass(stage, hero, (1.0, 0.0), Keys::default());
+        assert!(change(stage, 0.25));
+        pass(stage, hero, (2.0, 0.0), Keys::default());
+        assert_eq!(hero.falls, 0);
+        pass(stage, hero, (3.0, 0.0), ahead());
+        assert!(hero.falls > 0);
     });
 }

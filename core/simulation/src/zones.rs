@@ -405,6 +405,12 @@ struct Run<'a> {
     health: f64,
     /// Which zones it is in.
     inside: Vec<bool>,
+    /// How often each box of the map had ended all of its touches when its body last heard about them.
+    shifts: Vec<u32>,
+    /// The body with which it last asked what it touches.
+    asked: Option<Capsule>,
+    /// Whether it has got a size since then, also if that is the same one.
+    is_sized: bool,
     /// When each zone can hurt it again.
     ready: Vec<f64>,
     /// When it gets to other places, and to which.
@@ -470,6 +476,9 @@ impl<'a> Run<'a> {
             reach: 0.0,
             health: traveler.character.health,
             inside: vec![false; zones],
+            shifts: Vec::new(),
+            asked: None,
+            is_sized: false,
             ready: vec![0.0; zones],
             passages: Vec::with_capacity(zones),
             beat: PHYSICS.clock.frame,

@@ -187,7 +187,7 @@ impl Glide {
         self.last = way;
         self.leg = Some(Leg { way, from, reel });
         let first = glider.curve.map_or(0.0, Curve::first);
-        (self.can_fly && first != 0.0).then(|| from + way * first)
+        (self.can_fly && first != 0.0).then_some(from + way * first)
     }
 
     /// Looks up and then down from the target, which is at a place and some way from the floor and from the ceiling. With each of them that is too close, it begins a way of

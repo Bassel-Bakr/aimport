@@ -70,7 +70,7 @@ pub async fn host<R: Rule>(
         },
     );
     stage.look_at_clock();
-    stage.glide_on(hero.as_mut(), 0.0);
+    stage.glide_on();
     let gun = stage.firearm();
     let mut hands = gun
         .zip(hero.as_ref())
@@ -156,7 +156,7 @@ pub async fn host<R: Rule>(
                     walls,
                     times: [now, late],
                 });
-                stage.glide(hero.as_mut(), now + beat);
+                stage.glide();
                 stage.hurry(now);
                 stage.grow(now);
                 let begin = now;
@@ -184,7 +184,7 @@ pub async fn host<R: Rule>(
                 );
                 frame += 1;
                 now = f64::from(frame) * beat;
-                stage.end_moves(hero.as_mut(), now);
+                stage.end_moves();
                 if let Some(hero) = &mut hero {
                     suffer(&mut stage, &mut fire, hero);
                     fire.pass(&mut stage, hero);
@@ -251,7 +251,7 @@ pub async fn host<R: Rule>(
                     walls,
                     times: [begin, late],
                 });
-                stage.glide_on(hero.as_mut(), now);
+                stage.glide_on();
                 stage.end_by_kills(hero.as_ref().map_or(0, |hero| hero.deaths));
             }
             let mut moment = moment(&stage, hero.as_ref(), shots, now / speed);

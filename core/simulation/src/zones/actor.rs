@@ -2040,6 +2040,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.heads[0] = self.heads[1];
         self.put_on(scale);
         self.settle_down();
+        self.run.is_sized = true;
     }
 
     /// Returns how much lower the place is that the game keeps of its target (`RelativeLocation`) than what [`Perch::raised`] says. That of a model is where its feet are, and these are at the
@@ -2147,6 +2148,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.acts.go_at(speed);
         if let Some([wide, long]) = squat.from.filter(|_| gait.build.bends) {
             self.trunk = [wide, long * height];
+            self.run.is_sized = true;
         }
     }
 

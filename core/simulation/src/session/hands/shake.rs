@@ -76,8 +76,8 @@ impl Shake {
     /// Comes from another weapon from now on (`Override Weapon` 2493 to 3204).
     pub(super) fn take(&mut self, recoil: &Recoil) {
         self.forget();
-        self.rise.last(recoil.time);
-        self.fall.last(recoil.back.map_or(0.0, |back| back.time));
+        self.rise.run_at(recoil.rate);
+        self.fall.run_at(recoil.back.map_or(0.0, |back| back.rate));
     }
 
     /// Turns the view because of a shot (11244, 76691). The number of the point goes up before that, if it goes by points.

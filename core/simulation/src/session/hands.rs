@@ -587,7 +587,7 @@ impl<'a> Hands<'a> {
 
     /// Shoots the bullets of a shot (22029).
     fn pull<R: Rule>(&mut self, ground: &mut Ground<'_, 'a, R>) {
-        match self.gun.mode {
+        match self.gun.pulls {
             Some(Mode::Auto) => self.shoot(ground),
             Some(Mode::Single) => {
                 self.present.0 = 1;

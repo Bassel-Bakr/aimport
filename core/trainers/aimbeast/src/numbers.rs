@@ -136,6 +136,8 @@ pub struct All {
     pub path_write: PathWrite,
     /// Those of `play`.
     pub play: Play,
+    /// Those of `play::firearms`.
+    pub play_firearms: PlayFirearms,
     /// Those of `reaction::hits`.
     pub reaction_hits: ReactionHits,
     /// Those of `reaction::jetpack`.
@@ -1001,6 +1003,14 @@ pub struct PathWays {
 pub struct PathWrite {
     /// Most launch pads of all tracks.
     pub most_pads: usize,
+}
+
+/// The numbers of `play::firearms`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlayFirearms {
+    /// How much of the way of the recoil passes in a second with a `RecoilSpeed` of 1 (`UpdateCharacter` 9814 in `AB_C_Trainer`).
+    pub recoil_rate: f32,
 }
 
 /// The numbers of `play`.

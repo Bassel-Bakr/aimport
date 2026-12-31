@@ -62,11 +62,16 @@ pub(crate) struct Round {
 }
 
 impl Round {
-    /// Begins it for a body that has only appeared or been moved without a way, or that something else has moved to.
+    /// Begins it for a body that has only appeared or been moved without a way.
     pub fn begin(&mut self) {
+        self.clear();
+        self.look();
+    }
+
+    /// Forgets everything that is still to happen.
+    fn clear(&mut self) {
         self.again.clear();
         self.steps.clear();
-        self.look();
     }
 
     /// Lets the map compare what the body touches before anything else.
@@ -80,13 +85,21 @@ impl Round {
     }
 }
 
+/// A box of a map that takes somebody away or ends the run, as it is now.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Snare {
+    /// Its sides, if it does something now.
+    pub trigger: Option<Trigger>,
+    /// How often it has ended all of its touches, which it does whenever it changes (0x142b9c5cb).
+    pub shifts: u32,
+}
+
 /// What a map has for those who move in it, and the body of one of them.
 pub(crate) struct Things<'a> {
     /// What the teleporters remember.
     pub doors: &'a mut Doors,
-    /// The boxes that take somebody away or end the run. Their numbers come after those of the zones of the map. Those that do nothing now
-    /// are missing.
-    pub boxes: &'a [Option<Trigger>],
+    /// The boxes that take somebody away or end the run. Their numbers come after those of the zones of the map.
+    pub boxes: &'a [Snare],
     /// The bodies that this one cannot get into where a teleporter leads.
     pub others: &'a [Capsule],
     /// The way from the middle of the run to that of the body which the things notice.
@@ -115,7 +128,7 @@ impl Things<'_> {
     fn trigger(&self, map: &Map, number: usize) -> Option<Trigger> {
         match map.zones.get(number) {
             Some(zone) => Trigger::of(zone),
-            None => self.boxes[number - map.zones.len()],
+            None => self.boxes[number - map.zones.len()].trigger,
         }
     }
 }
@@ -127,9 +140,19 @@ fn is_shared(map: &Map, number: usize) -> bool {
 }
 
 impl Run<'_> {
-    /// Begins a round for all that the body came to on the ways of its last movement (0x142b9bcc1 to 0x142b9bcfe).
+    /// Tells whether anything of its body has moved since it last asked what it touches. If not, it does not ask (0x142bac46e to 0x142bac499 in the program of
+    /// Aimbeast).
+    fn has_moved(&self, things: &Things) -> bool {
+        self.is_sized || !self.ways.is_empty() || self.asked != Some(things.body(self.middle()))
+    }
+
+    /// Begins a round for all that the body came to on the ways of its last movement (0x142b9bcc1 to 0x142b9bcfe). Nothing happens to one that has not moved.
     pub(crate) fn pass_by(&mut self, round: &mut Round, things: &Things) {
-        round.begin();
+        round.clear();
+        if !self.has_moved(things) {
+            return;
+        }
+        round.look();
         let map = self.traveler.map;
         let body = things.body(Point::default());
         let ways = self.ways.iter().map(|way| Way {
@@ -159,6 +182,7 @@ impl Run<'_> {
         let map = self.traveler.map;
         self.inside
             .resize(map.zones.len() + things.boxes.len(), false);
+        self.forget_changed(things);
         things.doors.fit(map);
         while let Some(step) = round.steps.pop() {
             match step {
@@ -203,6 +227,17 @@ impl Run<'_> {
         None
     }
 
+    /// Forgets that it touches the boxes that have ended that by a change of their own (0x142b9c5cb).
+    fn forget_changed(&mut self, things: &Things) {
+        self.shifts.resize(things.boxes.len(), 0);
+        let inside = &mut self.inside[self.traveler.map.zones.len()..];
+        let own = self.shifts.iter_mut().zip(inside);
+        for ((shifts, is_inside), snare) in own.zip(things.boxes) {
+            *is_inside &= *shifts == snare.shifts;
+            *shifts = snare.shifts;
+        }
+    }
+
     /// Lets the launch pad with a number throw it again, if its body touches that.
     pub(super) fn throw_again(&mut self, number: usize) {
         let zone = self.traveler.map.zones.get(number);
@@ -232,12 +267,15 @@ impl Run<'_> {
         self.inside.clear();
         self.inside
             .extend(touched.map(|(number, is_inside)| *is_inside && is_shared(map, number)));
+        self.shifts.clear();
+        self.shifts.extend(&last.shifts);
     }
 
     /// Lets the body first leave what it does not touch any more, and then come to what it did not touch before (0x142b9c5cb, 0x142b9c6bb).
-    fn compare(&self, round: &mut Round, things: &Things) {
+    fn compare(&mut self, round: &mut Round, things: &Things) {
         let map = self.traveler.map;
         let body = things.body(self.middle());
+        (self.asked, self.is_sized) = (Some(body), false);
         let count = self.inside.len();
         round.near.clear();
         round.near.extend((0..count).map(|number| {

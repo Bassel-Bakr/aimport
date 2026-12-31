@@ -324,6 +324,9 @@
   "path_write": {
     "most_pads": 5000
   },
+  "play_firearms": {
+    "recoil_rate": 5.0
+  },
   "play": {
     "camera_behind": 500.0,
     "camera_above": 100.0,

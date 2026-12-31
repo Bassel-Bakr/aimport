@@ -22,8 +22,8 @@ use crate::zones::actor::{Actor, Manners, Past};
 use crate::zones::agenda::DELAYS;
 use crate::zones::carried::Carried;
 use crate::zones::crowd::Blocker;
-use crate::zones::doors::{Doors, Trigger};
-use crate::zones::passing::Round;
+use crate::zones::doors::Doors;
+use crate::zones::passing::{Round, Snare};
 use crate::zones::role::Role;
 use chain::{TASKS, Task};
 use contracts::scenario::{Bots, Order};
@@ -371,8 +371,8 @@ pub struct Stage<'a, R> {
     bodies: Vec<Capsule>,
     /// The numbers of the slots of those that one of them has touched in its movement.
     touched: Vec<usize>,
-    /// The boxes of the map that take somebody away or end the run, as they are now. Those that do nothing now are missing.
-    boxes: Vec<Option<Trigger>>,
+    /// The boxes of the map that take somebody away or end the run, as they are now.
+    boxes: Vec<Snare>,
     /// What is still to happen to somebody who has moved.
     round: Round,
     /// What the teleporters of the map remember.

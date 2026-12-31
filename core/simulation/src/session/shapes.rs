@@ -43,18 +43,18 @@ pub(super) fn entry(from: Point, way: Point, hitbox: &Hitbox) -> Option<f64> {
         .reduce(f64::min)
 }
 
-/// Returns the same for a ray and the shape that a bot shows, first for the body and then for the head. These have only an outside, so a ray that begins in one
-/// of them leaves it (flags 0x607 at 0x142b4eb28, and 0x180030350 of `PhysX3Common_x64.dll`).
-pub(super) fn faces(from: Point, way: Point, form: &Form) -> [Option<f64>; 2] {
-    let [body, head] = parts(from, way, 0.0, form);
-    let [in_body, in_head] =
-        nearest(from, form).map(|place| place.is_some_and(|place| (place - from).length() == 0.0));
+/// Returns the same for a ray or a ball with a radius and the shape that a bot shows, first for the body and then for the head. These have only an outside, so what begins in
+/// one of them leaves it (flags 0x607 at 0x142b4eb28 and 0x142b4efed, 0x180030350 of `PhysX3Common_x64.dll` for a ray and 0x180112500 for a ball).
+pub(super) fn faces(from: Point, way: Point, radius: f64, form: &Form) -> [Option<f64>; 2] {
+    let [body, head] = parts(from, way, radius, form);
+    let [in_body, in_head] = nearest(from, form)
+        .map(|place| place.is_some_and(|place| (place - from).length() <= radius));
     [body.filter(|_| !in_body), head.filter(|_| !in_head)]
 }
 
 /// Returns the same for the middle of a ball with a radius, first until it touches the body and then until it touches the head. A box has
 /// no head (AB_M_BOT 8898, 9216), and is not turned here.
-pub(super) fn parts(from: Point, way: Point, radius: f64, form: &Form) -> [Option<f64>; 2] {
+fn parts(from: Point, way: Point, radius: f64, form: &Form) -> [Option<f64>; 2] {
     if form.hitbox.shape == Shape::Box {
         return [boxed(from, way, radius, form.sides()), None];
     }

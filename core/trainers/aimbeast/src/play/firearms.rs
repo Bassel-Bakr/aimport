@@ -26,12 +26,8 @@ pub(super) fn firearm(weapon: &Profile, player: &Profile) -> Firearm {
         .iter()
         .any(|name| kind.eq_ignore_ascii_case(name));
     Firearm {
-        mode: match weapon.text("WeaponCategory").as_str() {
-            "FULL AUTO" => Some(Mode::Auto),
-            "SEMI AUTO" => Some(Mode::Single),
-            "BURST" => Some(Mode::Burst),
-            _ => None,
-        },
+        mode: mode(&weapon.text("WeaponCategory")),
+        pulls: mode(&weapon.text("WeaponCategory").to_ascii_uppercase()),
         shoots,
         bullets: number("BulletsPerShot").trunc() as i32,
         burst: (
@@ -66,9 +62,20 @@ pub(super) fn firearm(weapon: &Profile, player: &Profile) -> Firearm {
     }
 }
 
+/// Returns what a weapon of a category does, if the game knows that.
+fn mode(category: &str) -> Option<Mode> {
+    match category {
+        "FULL AUTO" => Some(Mode::Auto),
+        "SEMI AUTO" => Some(Mode::Single),
+        "BURST" => Some(Mode::Burst),
+        _ => None,
+    }
+}
+
 /// Reads how a weapon turns the view. With a speed below 0, a time line goes back from its start, so it ends at once (`UpdateCharacter` 9814 and 9897, 0x143079cb0).
 fn recoil(weapon: &Profile) -> Recoil {
-    let turn = |key: &str| AIMBEAST.weapon_aiming_write.turn / weapon.signed(key);
+    let rate =
+        |key: &str| f64::from(weapon.signed(key) as f32 * AIMBEAST.play_firearms.recoil_rate);
     let points = points(weapon);
     Recoil {
         is_on: weapon.flag("EnableRecoil?"),
@@ -85,7 +92,7 @@ fn recoil(weapon: &Profile) -> Recoil {
                 weapon.signed("RecoilScaleADSCrouch"),
             ],
         ],
-        time: turn("RecoilSpeed"),
+        rate: rate("RecoilSpeed"),
         ease: ease(
             weapon,
             [
@@ -96,7 +103,7 @@ fn recoil(weapon: &Profile) -> Recoil {
         ),
         back: weapon.flag("ResetRecoil?").then(|| Back {
             pause: weapon.number("RecoilResetDelay"),
-            time: turn("RecoilResetSpeed"),
+            rate: rate("RecoilResetSpeed"),
             ease: ease(
                 weapon,
                 [
@@ -153,3 +160,6 @@ fn ease(weapon: &Profile, [name, power, steps]: [&str; 3]) -> Ease {
     }
     curve(&name, weapon.signed(power)).map_or(Ease::Even, Ease::Curved)
 }
+
+#[cfg(test)]
+mod tests;

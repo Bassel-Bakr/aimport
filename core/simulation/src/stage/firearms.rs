@@ -10,6 +10,9 @@ use physics::walls::Rule;
 pub struct Firearm {
     /// What a click does, if it does anything.
     pub mode: Option<Mode>,
+    /// What a shot does that is under way already, for example by the timer of the last weapon. The game takes the name of the category in any case there (22029 to 22137), but not for a click (32604 to
+    /// 32982).
+    pub pulls: Option<Mode>,
     /// Whether it shoots rays or something that flies.
     pub shoots: bool,
     /// How many bullets one that shoots once has. All weapons have these numbers, because the player can get another one in the middle of a shot.
@@ -78,8 +81,8 @@ pub struct Recoil {
     pub kick: Kick,
     /// By what that is multiplied: first upright and then crouched, each time from the hip and with the sights.
     pub scales: [[f64; 2]; 2],
-    /// How long a turn takes.
-    pub time: f64,
+    /// How much of a turn passes in a second, below 0 for one that is over at once.
+    pub rate: f64,
     /// How evenly it goes.
     pub ease: Ease,
     /// How the view goes back, if it does.
@@ -111,8 +114,8 @@ pub struct Path {
 pub struct Back {
     /// How long after the end of a turn it begins.
     pub pause: f64,
-    /// How long that takes.
-    pub time: f64,
+    /// How much of that passes in a second.
+    pub rate: f64,
     /// How evenly it goes.
     pub ease: Ease,
 }

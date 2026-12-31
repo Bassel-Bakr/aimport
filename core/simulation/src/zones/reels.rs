@@ -47,6 +47,11 @@ impl Reel {
         self.rate = if time == 0.0 { 0.0 } else { 1.0 / time };
     }
 
+    /// Lets so much of its way pass in a second (`SetPlayRate`).
+    pub fn run_at(&mut self, rate: f64) {
+        self.rate = rate as f32;
+    }
+
     /// Begins at its start (0x143073010).
     pub fn play_from_start(&mut self) {
         self.at = 0.0;

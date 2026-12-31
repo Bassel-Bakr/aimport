@@ -281,6 +281,8 @@ These places play simplified bots in all conversions, in the order in which they
   `CollisionCylinder` and `CharacterMesh0`). Here, the capsule stops them, so a ray that just misses the model hits.
 - **Destroyed bots in the list of those that wait.** If the event of a kill destroys the bot that has just died, the game puts it back into that list, and later tries can waste their time on it. Here, only the news of its end
   goes on.
+- **Small things about touches.** The game leaves out a step of a container of up to 0.0004 cm, which counts here. Which part or bot comes first if a ball touches several at once is not known: here it is the body before the head,
+  and then the first bot of the list. A ball that begins deep inside of a bot hits it at once here. By the triangles of the bot, it would probably fly out in the game **[inferred]**.
 - **A run that begins anew.** With an odd number of living bots at its end, an empty place stays in the list of the bots that wait, and living ones are in it twice (`Reset Bots Pool` 344 to 757). So some tries of the next run
   bring nobody. Only first runs are played here.
 - **The keys to crouch.** The game lets the player hold the key or switch with it (`CrouchMethod`, `AB_C_Trainer` 16406 and 19839). That is a setting of the player and not of a scenario, and crouches in the same way. The page only knows holding.

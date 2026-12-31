@@ -14,11 +14,11 @@ fn recoil(time: f64) -> Recoil {
         places: Vec::new(),
         kick: Kick::Random([[0.0; 2]; 2]),
         scales: [[1.0; 2]; 2],
-        time: 1.0,
+        rate: 1.0,
         ease: Ease::Even,
         back: Some(Back {
             pause: 0.0,
-            time,
+            rate: f64::from(1.0 / time as f32),
             ease: Ease::Even,
         }),
     }
@@ -81,5 +81,20 @@ fn a_power_of_nothing_turns_the_view_at_once() {
         let rest = [1.0 - share, 2.0 * (1.0 - share)];
         assert_eq!([shake.lead(), shake.debt], [rest; 2], "{power}");
         assert_eq!((shake.turn(), shake.point), (whole.map(|way| -way), 3));
+    }
+}
+
+/// The rate of a turn is `RecoilSpeed` times 5 in 32 bits (`UpdateCharacter` 9814 in `AB_C_Trainer`), and not one that comes out of a time. So some turns take one frame more at 144 frames a second.
+#[test]
+fn turns_have_the_frames_of_the_game() {
+    for (speed, expected) in [(2.4_f32, 13), (4.8, 7), (9.6, 4)] {
+        let mut reel = Reel::new(1.0);
+        reel.run_at(f64::from(speed * 5.0));
+        reel.play_from_start();
+        let is_over = |_: &usize| {
+            let shown = reel.step(1.0 / 144.0);
+            shown.is_none_or(|shown| shown.ended.is_some())
+        };
+        assert_eq!((1..100).find(is_over), Some(expected), "{speed}");
     }
 }

@@ -28,11 +28,11 @@ pub(super) struct Ball {
 
 /// How the way of a ball ends.
 enum End {
-    /// It meets a bot, after a way in this frame.
-    Bot(Mark, Point),
+    /// It meets a bot, after a way in this frame. The number is how far its middle is from the place that it hits.
+    Bot(Mark, Point, f64),
     /// It meets something else.
     Wall,
-    /// A bot moves into it. The game then knows neither the bot nor the place.
+    /// A bot with a model moves into it and notices that. The game then knows neither the bot nor the place.
     Met,
     /// It leaves the world.
     Lost,
@@ -69,12 +69,12 @@ impl Ball {
         }
     }
 
-    /// Tells whether it touches a bot.
+    /// Tells whether a bot has noticed that it touches it.
     fn is_met<R: Rule>(&self, ground: &Ground<R>) -> bool {
-        ground.is_touched(self.place, self.toss.radius)
+        ground.is_noticed(self.place, self.toss.radius)
     }
 
-    /// Flies for a frame, and tells how its way ends if it does (`AB_Projectile` 5928).
+    /// Flies for a frame, and tells how its way ends if it does (`AB_Projectile` 5928). It hits a bot that has moved into it since the last one where it is (0x142b8f901 to 0x142b8f914).
     fn fly<R: Rule>(&mut self, ground: &Ground<R>) -> Option<End> {
         let radius = self.toss.radius;
         if self.is_met(ground) {
@@ -88,6 +88,10 @@ impl Ball {
         if far <= 0.0 {
             return None;
         }
+        if let Some(mark) = ground.touched(self.place, way.unit(), radius) {
+            let way = mark.place - self.place;
+            return Some(End::Bot(mark, way, way.length()));
+        }
         let wall = ground.walls[1]
             .first_stop(&self.body(), way)
             .map(|(part, _)| part * far);
@@ -96,7 +100,7 @@ impl Ball {
         let from = self.place;
         self.place = from + way.unit() * end;
         match hit {
-            Some((_, mark)) => Some(End::Bot(mark, mark.place - from)),
+            Some((_, mark)) => Some(End::Bot(mark, mark.place - from, radius)),
             None if wall.is_some() => Some(End::Wall),
             None => self.is_lost().then_some(End::Lost),
         }
@@ -179,7 +183,7 @@ impl<'a> Hands<'a> {
         }
     }
 
-    /// Ends the balls into which a bot has moved since they flew.
+    /// Ends the balls of which a bot has noticed that it has moved into them since they flew.
     pub(super) fn collide<R: Rule>(&mut self, ground: &mut Ground<'_, 'a, R>) {
         let mut index = 0;
         while index < self.flown {
@@ -196,8 +200,8 @@ impl<'a> Hands<'a> {
     /// Does what a ball does at the end of its way (`AB_Projectile` 2479 to 7258).
     fn land<R: Rule>(&mut self, ball: &Ball, end: &End, ground: &mut Ground<'_, 'a, R>) {
         match end {
-            End::Bot(mark, way) => {
-                self.ram(ball, mark, (*way, ball.toss.radius), ground);
+            End::Bot(mark, way, far) => {
+                self.ram(ball, mark, (*way, *far), ground);
                 self.burst(ball, (ball.place, Some(mark.slot)), ground);
             }
             End::Met => {
@@ -247,3 +251,6 @@ fn share(toss: &Toss, far: f64) -> f64 {
         far / toss.splash
     }
 }
+
+#[cfg(test)]
+mod tests;

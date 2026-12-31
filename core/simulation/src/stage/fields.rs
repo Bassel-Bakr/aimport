@@ -9,7 +9,7 @@ use super::customs::Customs;
 use crate::SIMULATION;
 use crate::zones::doors::Trigger;
 use crate::zones::hero::{Hero, is_outside};
-use crate::zones::passing::{Round, Things};
+use crate::zones::passing::{Round, Snare, Things};
 use crate::zones::role::Role;
 use contracts::scenario::map::Effect;
 use contracts::scene::BlockNews;
@@ -44,49 +44,45 @@ impl<'a, R: Rule> Stage<'a, R> {
         self.containers.told()
     }
 
-    /// Moves the blocks of the map that change until a time. They do that before anybody else moves in a frame, and at once notice whom they touch.
-    /// Whoever stands on one goes along at the begin of their own movement.
-    pub(crate) fn glide(&mut self, hero: Option<&mut Hero>, now: f64) {
+    /// Moves the blocks of the map that change for a frame. They do that before anybody else moves in it, and notice nobody. Whoever stands on one goes along at the begin of
+    /// their own movement, and whoever touches one hears about that after it.
+    pub(crate) fn glide(&mut self) {
         if self.changing().is_empty() {
             return;
         }
         self.containers.glide(self.changing());
-        self.spread(hero, now);
+        self.spread();
     }
 
     /// Moves the blocks that have begun to since the others moved in this frame.
-    pub(crate) fn glide_on(&mut self, hero: Option<&mut Hero>, now: f64) {
+    pub(crate) fn glide_on(&mut self) {
         if self.containers.glide_on(self.changing()) {
-            self.spread(hero, now);
+            self.spread();
         }
     }
 
     /// Ends the first movements of a frame: blocks that have begun to move meanwhile do so too, and then the physics knows how fast all of them were.
-    pub(crate) fn end_moves(&mut self, hero: Option<&mut Hero>, now: f64) {
-        self.glide_on(hero, now);
+    pub(crate) fn end_moves(&mut self) {
+        self.glide_on();
         self.containers.measure();
     }
 
     /// Lets the obstacles and all others know where the blocks are now.
-    fn spread(&mut self, hero: Option<&mut Hero>, now: f64) {
+    fn spread(&mut self) {
         self.containers.settle();
         self.note_blockers();
-        for index in 0..self.slots.len() {
-            self.cross(index, Came::Stays, now);
-        }
-        if let Some(hero) = hero {
-            self.meet(hero, Came::Stays, now);
-        }
     }
 
     /// Notes which boxes of the map do something now: first the still ones and then those that change. Some of them spare the player.
     fn note_boxes(&mut self, is_player: bool) {
-        let still = self.fields().iter().copied().map(Some);
+        let still = self.fields().iter().map(|field| (Some(*field), 0));
         let boxes = still.chain(self.containers.fields(self.changing()));
         let counts = |field: &Field| !(is_player && field.spares_player);
         self.boxes.clear();
-        self.boxes
-            .extend(boxes.map(|field| Some(field.filter(counts)?.trigger)));
+        self.boxes.extend(boxes.map(|(field, shifts)| Snare {
+            trigger: field.filter(counts).map(|field| field.trigger),
+            shifts,
+        }));
     }
 
     /// Lets the things of the map do what they do to a bot that has come somewhere. One that a box takes away is no kill, and only a
@@ -267,7 +263,6 @@ impl<'a, R: Rule> Stage<'a, R> {
         };
         match came {
             Came::Moved => hero.pass_by(&mut round, &things),
-            Came::Stays => round.begin(),
             Came::Appears => {
                 round.begin();
                 round.look_and_throw();
@@ -328,8 +323,6 @@ impl<'a, R: Rule> Stage<'a, R> {
 pub(crate) enum Came {
     /// By their own movement.
     Moved,
-    /// Not at all, but the things around them have moved.
-    Stays,
     /// They have just appeared there.
     Appears,
 }
