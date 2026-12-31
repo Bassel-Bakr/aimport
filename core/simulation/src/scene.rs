@@ -21,7 +21,7 @@ use contracts::scenario::map::{Effect, Map, Patch, Spawn};
 use contracts::scenario::profiles::{Bot, Pattern, Player, Shape, Weapon};
 use contracts::scenario::{BotKind, Bots, Scenario};
 use contracts::scene::{
-    Arms, Block, BlockChange, BlockNews, Bullet, Cast, Press, Scene, Show, Thing, Wish,
+    Arms, Block, BlockChange, BlockNews, Bullet, Cast, Press, Scene, Seat, Show, Thing, Wish,
 };
 use geometry::maths::Maths;
 use geometry::solid::{Solid, Surface};
@@ -193,6 +193,7 @@ pub(crate) fn describe(scenario: &Scenario, film: Film) -> Scene {
         turns,
         player: player_track,
         keys,
+        seat,
     } = film;
     let empty = Map::default();
     let map = scenario.geometry.as_ref().map_or(&empty, |map| &map.value);
@@ -220,6 +221,12 @@ pub(crate) fn describe(scenario: &Scenario, film: Film) -> Scene {
         player: player_track,
         fields: None,
         camera: None,
+        seat: seat.zip(player).map(|([place, turns], player)| Seat {
+            place,
+            turns,
+            radius: player.character.hitbox.radius as f32,
+            depth: player.character.eye_height as f32,
+        }),
         looks_back: false,
         unplayed: Vec::new(),
         frame: PHYSICS.clock.frame,
@@ -497,6 +504,8 @@ pub(crate) struct Film {
     pub(crate) player: Vec<f32>,
     /// What the bots press.
     pub(crate) keys: Vec<Vec<Option<Press>>>,
+    /// Where the camera of the player is after the first frame, measured from the eyes, and how it is turned, if the game was asked.
+    pub(crate) seat: Option<[[f32; 3]; 2]>,
 }
 
 impl Film {
@@ -507,6 +516,7 @@ impl Film {
             turns: vec![Vec::new(); bots],
             player: Vec::new(),
             keys: (0..bots).map(|_| Vec::with_capacity(frames)).collect(),
+            seat: None,
         }
     }
 }
@@ -613,6 +623,7 @@ fn watch<R: Rule>(
         turns,
         player: guest.map(Guest::finish).unwrap_or_default(),
         keys,
+        seat: None,
     };
     (film, changes)
 }

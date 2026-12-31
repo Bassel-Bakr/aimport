@@ -19,6 +19,23 @@
       </label>
       }
     </div>
+    <label class="mt-3 flex items-center justify-between gap-3 text-sm">
+      <span>
+        Auto fire in Aimbeast
+        <span class="text-muted-foreground block">
+          Shoots all the time with automatic weapons that never have to be reloaded, as the setting
+          "Auto Fire" of the game does.
+        </span>
+      </span>
+      <input
+        #alone
+        class="switch"
+        type="checkbox"
+        role="switch"
+        [checked]="session.firesAlone()"
+        (change)="session.setFiresAlone(alone.checked)"
+      />
+    </label>
   </section>
   <section>
     <h2 class="mb-2 font-semibold">Your last runs</h2>

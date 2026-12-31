@@ -106,6 +106,13 @@ export function turnOf([ahead, right]: [Vec3, Vec3, Vec3]): Vec3 {
   return each([roll, eye.pitch, eye.yaw], (angle) => (angle * 180) / Math.PI);
 }
 
+/** Returns the camera that is turned by some degrees: to the right, up and to its right side. */
+export const eyeAt = ([yaw, pitch, roll]: Vec3): Eye => ({
+  yaw: (yaw * Math.PI) / 180,
+  pitch: (pitch * Math.PI) / 180,
+  roll: (roll * Math.PI) / 180,
+});
+
 /** Returns the camera that looks along a way. */
 export const eyeOf = (way: Vec3): Eye => ({
   yaw: Math.atan2(way[1], way[0]),

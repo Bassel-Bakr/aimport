@@ -9,16 +9,19 @@ mod beats;
 mod clicks;
 
 use super::*;
+use crate::Kovaaks;
 use crate::common::times::hidden;
 use crate::file::kinds::BOT;
 use crate::file::recordings::Step as Moment;
 use crate::spawn::respawns;
 use contracts::scenario::map::{Area, Effect, Harm, Zone};
+use contracts::trainer::Trainer;
 use geometry::maths::Maths;
 use geometry::space::{Point, Rotation};
 use simulation::arena::places::Place;
 use simulation::arena::recorders::Step;
 use simulation::arena::{Arena, Stage};
+use simulation::session::finish;
 use simulation::zones::figure::hands::{Grips, Wish};
 use simulation::zones::pilot::{Route, Stop};
 
@@ -789,4 +792,40 @@ fn bots_take_another_mate_after_a_frame() {
         });
     }
     assert!(count > 0);
+}
+
+/// Somebody who watches starts at the camera of the game as it is after the first frame: in the eyes or behind them, and turned like the spawn point (C-112).
+#[test]
+fn pictures_start_at_the_camera_of_the_game() {
+    let seat = |more: &'static str, turn: &str| {
+        let case = Case {
+            more: ["", "", more],
+            ..Case::default()
+        };
+        let text = case.text();
+        let map = r#"{"version":"1.0.0","objects":[{"type":"gameObject","name":"SpawnPoint","location":"0.0, 0.0, 1000.0","rotation":"TURN","scale":"1.0, 1.0, 1.0","properties":[{"name":"TeamMask","value":1}]}]}"#.replace("TURN", turn);
+        let source = format!("Name=File\nMapScale=1.0\n{text}\n[Map Data]\n{map}");
+        let wish = contracts::scene::Wish {
+            time: 1.0,
+            life: None,
+            seed: 1,
+            frames: None,
+            is_plain: true,
+            is_uneven: false,
+        };
+        let show = Show::Watch(wish);
+        let scene = finish(Kovaaks.play(source.as_bytes(), "File", &|_| None, show));
+        let scene = scene.expect("nobody plays").expect("it is valid");
+        scene.seat.expect("there is a player")
+    };
+    assert_eq!(seat("", "0.0, 0.0, 0.0").place, [0.0; 3]);
+    assert_eq!(seat("", "0.0, 0.0, 0.0").turns, [0.0; 3]);
+    let turned = seat("", "0.0, 0.0, 90.0").turns;
+    assert!((turned[0] - 90.0).abs() < 0.01, "{turned:?}");
+    let behind = seat(
+        "ThirdPersonCamera=true\nTPSArmLength=300\nCharacterGravity=0",
+        "0.0, 0.0, 0.0",
+    );
+    assert!((behind.place[0] + 300.0).abs() < 1.0, "{behind:?}");
+    assert_eq!((behind.turns, behind.radius), ([0.0; 3], 30.0));
 }

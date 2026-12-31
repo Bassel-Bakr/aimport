@@ -160,7 +160,7 @@ fn note(above: f64) -> Note {
         key: "from-above",
         chapter: Chapter::Player,
         title: "The player floats above the map and looks down".to_owned(),
-        summary: "Move the mouse all the way down, and hold the button for shooting all the time.".to_owned(),
+        summary: "Move the mouse all the way down, and turn on \"Auto Fire\" in Aimbeast, or hold the button for shooting all the time.".to_owned(),
         before: vec![format!(
             "The camera is {above:.0} cm above the player and always looks straight down. The weapon always shoots by itself, down on the player, so it hits whoever touches them."
         )],
@@ -169,6 +169,7 @@ fn note(above: f64) -> Note {
             "The view cannot go lower than straight down. So with the mouse all the way down, the crosshair is where the player was in the original. What it is on is touched.".to_owned(),
         ],
         differences: vec![
+            "\"Auto Fire\" is a setting of Aimbeast for the person who plays, with a key of its own. A scenario cannot turn it on. If you play here, it is a switch under \"Playing\".".to_owned(),
             "Nothing stops you from looking elsewhere or from not shooting.".to_owned(),
             "You do not see a body where you are, only the crosshair.".to_owned(),
         ],

@@ -168,6 +168,8 @@ export interface Scene {
   fields: [number, number] | null;
   /** How far behind the eyes the camera can be, and how far above them the point is from which that counts, if the player may move it there. */
   camera: [number, number] | null;
+  /** Where the camera of the game is once a run has begun, and where it looks. Without it, it is in the eyes and looks ahead. */
+  seat: Seat | null;
   /** Whether shots meet the bots where the picture showed them, even between two moments. Otherwise, only the last moment counts. */
   looks_back: boolean;
   /** What the scenario has and nobody plays yet. */
@@ -621,6 +623,18 @@ export interface Strike {
   is_head: boolean;
   /** Whether the bot died of it. */
   is_kill: boolean;
+}
+
+/** The camera of a game after the first frame of a run. */
+export interface Seat {
+  /** Where it is, measured from the eyes. */
+  place: Vec3;
+  /** How far it is turned to the right of the x axis, up, and to its right side, in degrees. */
+  turns: Vec3;
+  /** The radius of the player's body. */
+  radius: number;
+  /** How far the middle of that is below the eyes. */
+  depth: number;
 }
 
 /** What the camera of a player shows, if the game decides more of that than the mouse. */

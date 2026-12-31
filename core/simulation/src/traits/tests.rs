@@ -48,6 +48,7 @@ fn scene(tracks: &[Vec<Option<[f32; 4]>>]) -> Scene {
         fields: None,
         turns: Vec::new(),
         camera: None,
+        seat: None,
         looks_back: false,
         unplayed: Vec::new(),
         frame: 0.1,

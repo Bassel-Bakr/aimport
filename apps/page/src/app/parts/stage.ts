@@ -176,7 +176,7 @@ export class Stage {
     const eyes = eyesAt(scene, time);
     const [first, own] = [session.overviews()[0], session.overviews()[side]];
     const isAbove = session.mode() === 'above' && first && own;
-    const offset = isAbove ? above(camera.offset, first, own) : camera.offset;
+    const offset = isAbove ? above(camera.offset, first, own) : this.seated(side);
     const place = plus(this.base(scene, bots, eyes), offset);
     const highest = isAbove ? own.highest : camera.highest;
     pictures.views[side].move(blocksAt(scene, time));
@@ -193,9 +193,19 @@ export class Stage {
   /** Returns what a picture shows besides its scene: what somebody edits, and a player who moves if the camera is not there. */
   private marks(scene: Scene, side: number, eyes: Vec3, from: Vec3): Marks | null {
     const marks = side ? null : this.grip.marks();
-    if (!scene.player.length || length(minus(from, eyes)) < APART) return marks;
+    const seat = scene.seat && length(scene.seat.place) ? scene.seat : null;
+    if ((!seat && !scene.player.length) || length(minus(from, eyes)) < APART) return marks;
     const { lines, balls, top } = marks ?? { lines: [], balls: [], top: { lines: [], balls: [] } };
-    return { lines, balls: [...balls, { place: eyes, radius: 25, paint: PLAYER }], top };
+    const body = { place: plus(eyes, [0, 0, -(seat?.depth ?? 0)]), radius: seat?.radius ?? 25 };
+    return { lines, balls: [...balls, { ...body, paint: PLAYER }], top };
+  }
+
+  /** Returns how far a picture is taken from where it is measured. Both start at the cameras of their games, which can be somewhere else in each. */
+  private seated(side: number): Vec3 {
+    const { offset } = this.pictures.camera;
+    if (this.session.mode() !== 'eyes') return offset;
+    const [first, own] = [0, side].map((it) => this.session.pair()?.scenes[it].seat?.place);
+    return plus(minus(offset, first ?? [0, 0, 0]), own ?? [0, 0, 0]);
   }
 
   /** Returns the point of a scene from which the camera is measured. */

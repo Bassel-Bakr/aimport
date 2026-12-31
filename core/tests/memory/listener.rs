@@ -116,6 +116,7 @@ fn unpack(mut all: &[u8]) -> Option<Scene> {
         is_fixed: false,
         fields: None,
         camera: None,
+        seat: None,
         looks_back: false,
         unplayed: Vec::new(),
         frame: f64::NAN,

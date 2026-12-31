@@ -53,7 +53,7 @@ game on the same computer.
    same spot of the screen shows the same place even if the converter moved the whole map. The player touches no key, but
    the scenario may move the player: launch pads, teleporters, steep slopes and the shots of bots do, as in Anti-Centering.
    Then the pictures move along, and the distances next to them count from where the player is at that moment.
-3. **Camera.** It starts at the eyes of the player. The mouse turns it, the keys W A S D move it, Q and E move it down
+3. **Camera.** It starts at the eyes of the player and looks where they look. For KovaaKs, both are what the run has after its first frame (`Scene::seat`): a spawn point or a recording can turn the view, and `ThirdPersonCamera` puts the camera behind or above the player. In "Infernal Maze", that is 80 m above the map, and the picture looks straight down. A green ball as wide as the player's body shows where that is. If only the original has such a camera, the conversion begins at its player's eyes, turned in the same way. The mouse turns it, the keys W A S D move it, Q and E move it down
    and up, and Shift makes it faster. Buttons bring it back to the eyes of the player, above the map, or behind a bot.
    The view from above stays where it is, and a green ball shows a player who moves.
 4. **Time.** Pause, a slider for the time, and speeds from a quarter to double.
@@ -1183,7 +1183,6 @@ conversions.
 
     | Setting or key | What it changes | What a scenario says about it |
     |---|---|---|
-    | `Auto Fire Enabled?`, key `ToggleAutoFire` (64187 and 79046) | a `FULL AUTO` weapon with endless bullets shoots without a key from the begin on, and also after `Override Weapon` | only the weapon file: `WeaponCategory` and `InfiniteAmmo?` |
     | third person, key `SwitchFPSTPS`, `DefaultCameraMode` (31434 to 32603) | moves the camera behind the player by `TPCameraOffsetX`, `TPCameraOffsetY`, `TPCameraOffsetZ` and `TPCameraPivotOffset…`. Rays and projectiles begin at the camera, so they come from there too (5126) | `DisableThirdPerson?` forbids it |
     | `ADSMethod` `SWITCH` (76251) | the sights stay until the key is pressed again | `FixedHFOVRange?` forbids sights |
     | `CrouchMethod` `SWITCH` (16406) | the same for crouching | `DisablePlayerMovement?` and a recording that moves the player forbid crouching |
@@ -1210,6 +1209,8 @@ of the scenario.
 - **Bots.** The server plays them frame by frame, by the same rules and the same seed as in the pictures, but they
   follow you instead of a player who touches no key. A hit takes away health, wakes a bot that waits for the first hit,
   and a kill lets the next bot appear after its delay.
+- **Auto fire in Aimbeast [read]** (`AB_C_Trainer` 64187 and 79046). The game has this as a setting of the player, `Auto Fire Enabled?`, with a key of its own, and no scenario can turn it on. A `FULL AUTO` weapon with endless bullets then shoots from the begin on, as if the button was held, and the button does nothing. "Playing" has the same as a switch, which is off at first, because
+  "Infernal Maze", "Worm The Eater" and "The World's Hardest Scenario" need it (C-118).
 - **Weapon.** The server plays it by the rules of the game, with magazine, reloading, bursts, spread, recoil and
   projectiles, and turns the view for that. The score at the top shows the bullets that are left. Walls stop shots, and
   invisible walls for characters do not.
@@ -1229,7 +1230,7 @@ of the scenario.
 - **The camera behind the player in Aimbeast.** The T key puts it there and back, like the key for it in the game (`SwitchFPSTPS`), if the scenario allows it (`DisableThirdPerson?`). It is as far away as the settings of the game allow: 500 cm behind the eyes and 100 cm above them (`Camera_Offset_X_Spin` and `Camera_Pivot_Offset_Z_Spin` in `Settings` **[read]**).
   A green ball shows where you are. If the weapon does no damage, a run begins like that, with the view straight down, because such a scenario is played by walking. No wall holds this camera back, unlike in the game.
 - **KovaaKs.** Your keys do the same as in the game, in the order in which you press them, and the view turns by the recoil, hits, landings and sights
-  of the scenario. A scenario with the camera behind the character shows it from there, but without your own body. The weapon only helps you to aim or shoots by itself if the
+  of the scenario. A scenario with the camera behind the character shows it from there, also before your click, with a green ball in place of your own body. The weapon only helps you to aim or shoots by itself if the
   scenario allows cheats, as in a challenge of the game. The details and limits are in C-112.
 - **Result.** Kills, accuracy, damage and time, for the last run of each version next to each other, so that you can
   compare how hard they are. For KovaaKs, the accuracy, the damage and the score are written like in the result of the game, and count for all weapons

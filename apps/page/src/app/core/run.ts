@@ -2,8 +2,18 @@
 
 import type { Begin, BlockState, Living, Moment, Scene, Shot, Sums } from './data';
 import { JUMP, between, turning } from './tracks';
-import { type Colour, type Eye, type Vec3, clamp, eyeOf, length, minus, plus } from './vectors';
-import { type Marks, type View, addLine } from './view';
+import {
+  type Colour,
+  type Eye,
+  type Vec3,
+  clamp,
+  eyeAt,
+  eyeOf,
+  length,
+  minus,
+  plus,
+} from './vectors';
+import { type Ball, type Marks, type View, addLine } from './view';
 
 const BEHIND = 1 / 60;
 const STALL = 0.1;
@@ -176,6 +186,8 @@ export interface Setup {
   mouse: Mouse;
   /** Whether the button for shooting also jumps and leaps. */
   leaps: boolean;
+  /** Whether automatic weapons that never have to be reloaded shoot all the time. */
+  fires: boolean;
   /** What to do at the end, with what the run has brought if it had begun, and with what went wrong. */
   done: (count: Count | null, message?: string) => void;
 }
@@ -339,6 +351,7 @@ export class Run {
     const stroke = STROKES.get(code);
     if (!stroke) return;
     const [key, index] = stroke;
+    if (key === 'fire' && this.firesAlone) return;
     const { yaw, pitch } = this.mouse;
     const time = this.clock + Math.max(0, when - this.drawn) / 1000;
     this.strokes.push({ key, index, is_down, at: { time, yaw, pitch, steps: this.steps } });
@@ -363,8 +376,9 @@ export class Run {
       ...bot,
       glow: (this.flashes.get(nameOf(bot.slot, bot.number)) ?? 0) > this.clock,
     }));
-    const eye = this.eye();
-    const place = this.behind(eyes, eye);
+    const seat = this.isOn ? null : scene.seat;
+    const eye = seat ? eyeAt(seat.turns) : this.eye();
+    const place = seat ? plus(eyes, seat.place) : this.behind(eyes, eye);
     view.draw(place, eye, { bots: shown, field: this.zoomed(), marks: this.marks(place, eyes) });
     if (this.isOn) this.tell();
     this.count.time = this.clock;
@@ -411,6 +425,21 @@ export class Run {
     ]);
   }
 
+  /** Returns the body of a player whose game has its camera somewhere else. */
+  private seated(): Ball[] {
+    const { seat } = this.setup.scene;
+    const { eyes } = this.moments[0];
+    if (!seat || !eyes || !length(seat.place)) return [];
+    const place = plus(eyes, [0, 0, -seat.depth]);
+    return [{ place, radius: seat.radius, paint: BODY }];
+  }
+
+  /** Whether the weapon shoots without a key, as with "Auto Fire" of Aimbeast (`Update Auto Firing` 79046). */
+  private get firesAlone(): boolean {
+    const { fires, scene } = this.setup;
+    return fires && Boolean(scene.arms?.is_automatic) && !this.ammo;
+  }
+
   /** Returns the field of view with the sights. */
   private zoomed(): number {
     const zoom = this.newest.view?.zoom ?? 1;
@@ -436,7 +465,7 @@ export class Run {
     }));
     const [x, y, z] = eyes;
     const place: Vec3 = [x, y, z - BODY_DEPTH];
-    const body = this.isBehind ? [{ place, radius: BODY_RADIUS, paint: BODY }] : [];
+    const body = this.isBehind ? [{ place, radius: BODY_RADIUS, paint: BODY }] : this.seated();
     return { lines, balls: [...balls, ...dents, ...body], top: { lines: [], balls: [] } };
   }
 
@@ -503,7 +532,7 @@ export class Run {
         crouches: keys.has(CROUCH),
         blinks: keys.has(SKILLS[0]),
         aims: keys.has(SIGHTS),
-        fires: keys.has(FIRE),
+        fires: keys.has(FIRE) || this.firesAlone,
         reloads: keys.has('KeyR'),
         weapon,
         helps: keys.has('KeyX'),

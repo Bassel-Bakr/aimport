@@ -183,6 +183,17 @@ impl Arena<'_> {
         }
     }
 
+    /// Returns where the camera of the player is, measured from the eyes, and how it is turned.
+    fn seat(&self) -> Option<[[f32; 3]; 2]> {
+        let index = self.player?;
+        let being = &self.all[index];
+        let place = self.camera(index) - being.figure.eyes();
+        Some([
+            numbers(place),
+            being.figure.camera().map(|angle| angle as f32),
+        ])
+    }
+
     /// Returns a hit of the player as others know it, if it was one at a bot.
     pub(crate) fn told(&self, strike: &tale::Strike) -> Option<Strike> {
         self.all[strike.victim].wits.as_ref()?;
@@ -244,6 +255,9 @@ fn watch(arena: &mut Arena, wish: &Wish) -> Film {
         index += 1;
         let rest = arena.rest();
         spent += arena.pass(f64::from(index) * frame, |_| rest);
+        if index == 1 {
+            film.seat = arena.seat();
+        }
         for (being, keys) in arena.bots().zip(&mut film.keys) {
             keys.extend([being.press()]);
         }

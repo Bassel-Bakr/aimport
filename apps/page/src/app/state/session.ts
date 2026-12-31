@@ -8,7 +8,7 @@ import { advice } from '../core/download';
 import { overview } from '../core/measure';
 import { type Count, type Mouse, Run } from '../core/run';
 import type { Stretch } from '../core/stretch';
-import { clamp, eyeOf } from '../core/vectors';
+import { clamp, eyeAt, eyeOf } from '../core/vectors';
 import { Builder } from './builder';
 import { Catalog } from './catalog';
 import { Grip } from './grip';
@@ -19,6 +19,7 @@ import { Pictures } from './pictures';
 import { Server, type Wish } from './server';
 
 const MOST_SEEDS = 2 ** 32;
+const FIRES = 'fires';
 const MOUSE: Mouse = { dpi: 800, cm: 40, field: 103 };
 
 /** From where the pictures are taken. */
@@ -80,6 +81,8 @@ export class Session {
     cm: remembered('cm'),
     field: remembered('field'),
   });
+  /** Whether automatic weapons of Aimbeast shoot all the time, as with its "Auto Fire". */
+  readonly firesAlone = signal(localStorage.getItem(FIRES) === 'true');
   /** The run that somebody plays, and the number of its picture. */
   readonly run = signal<{ side: number; run: Run } | null>(null);
   /** The last run of each version. */
@@ -242,6 +245,12 @@ export class Session {
     this.setSeed(Math.random() * MOST_SEEDS);
   }
 
+  /** Turns "Auto Fire" on or off, and remembers it. */
+  setFiresAlone(isOn: boolean): void {
+    localStorage.setItem(FIRES, String(isOn));
+    this.firesAlone.set(isOn);
+  }
+
   /** Changes a setting of the mouse, and remembers it. */
   setMouse(key: keyof Mouse, input: HTMLInputElement): void {
     if (!input.value || !input.checkValidity()) {
@@ -330,8 +339,10 @@ export class Session {
     this.mode.set(mode);
     const scene = this.pair()?.scenes[0];
     if (!scene) return;
-    const camera = Object.assign(this.pictures.camera, eyeOf(scene.ahead));
-    camera.offset = [0, 0, 0];
+    const seat = mode === 'eyes' ? scene.seat : null;
+    const eye = seat ? eyeAt(seat.turns) : { roll: 0, ...eyeOf(scene.ahead) };
+    const camera = Object.assign(this.pictures.camera, eye);
+    camera.offset = seat ? [...seat.place] : [0, 0, 0];
     camera.highest = null;
     if (mode !== 'above') return;
     const { offset, highest } = overview(scene);
@@ -366,10 +377,9 @@ export class Session {
       const mouse = { ...this.mouse(), field: clamp(this.mouse().field, 40, 150) };
       const tell = (run: number, turn: object) => this.server.turn(run, turn);
       const leaps = side === 1 && !other && isTicked(this.pair()?.offers ?? [], 'leap');
-      this.run.set({
-        side,
-        run: new Run({ view: views[side], scene, begin, tell, keys, mouse, leaps, done }),
-      });
+      const fires = this.firesAlone() && this.games()[side] === 'Aimbeast';
+      const setup = { view: views[side], scene, begin, tell, keys, mouse, leaps, fires, done };
+      this.run.set({ side, run: new Run(setup) });
       this.notice.say('Click into the picture to start.');
     } catch (error) {
       this.notice.complain(error);

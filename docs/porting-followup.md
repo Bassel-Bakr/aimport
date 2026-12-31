@@ -8038,6 +8038,7 @@ the trigger. The shots go straight down from the eyes, so they hit whoever is wh
 
 - The start, the zones, and invisible copies of all walls and floors that the player can touch are as much higher as the arm is long, minus what the eyes of both bodies differ. The copies are as much wider to each side as the old body was wider than the new one.
 - What everybody sees and nothing stops at stays visible, as for a player who touches: twins become one wall, and flat things that the player walks through lie on the floor. Shots go straight down here, so neither is in their way. Until 2026-12-30, C-024 left them out, so "The World's Hardest Scenario" had no floor to see.
+- The weapon is `FULL AUTO` with endless bullets, so "Auto Fire" of Aimbeast works with it and stands for the recording that holds the trigger. That is a setting of the person who plays (`Auto Fire Enabled?`), and no scenario can turn it on (`AB_C_Trainer` 64187 and 79046). The report says so.
 - The weapon hits at once. With the mouse all the way down, it hits what is right below, which is where the player was.
 - A bot ends the run at the first hit (`ON HIT`, `END MATCH`) if a single hit does as much damage as `EndChallengeAfterDamage` allows, or if its bite kills a player who has only one life. The first of these holds for all scenarios, also without such a camera.
 

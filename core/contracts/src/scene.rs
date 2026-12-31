@@ -36,6 +36,19 @@ pub enum Show<'a> {
     },
 }
 
+/// The camera of a game after the first frame of a run.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Seat {
+    /// Where it is, measured from the eyes.
+    pub place: [f32; 3],
+    /// How far it is turned to the right of the x axis, up, and to its right side, as angles.
+    pub turns: [f32; 3],
+    /// The radius of the player's body, which it sees if it is not in the eyes.
+    pub radius: f32,
+    /// How far the middle of that is below the eyes.
+    pub depth: f32,
+}
+
 /// A scenario that has been played.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Scene {
@@ -79,6 +92,8 @@ pub struct Scene {
     pub fields: Option<[f32; 2]>,
     /// How far behind the eyes the camera of the game can be, and how far above them the point is from which that counts, if somebody who plays may move it there.
     pub camera: Option<[f32; 2]>,
+    /// Where the camera of the game is once a run has begun, and where it looks, if the game was asked. Otherwise, it is in the eyes and looks ahead.
+    pub seat: Option<Seat>,
     /// Whether shots of somebody who plays meet the bots where the picture showed them, even between two moments. Otherwise, only the
     /// last moment counts.
     pub looks_back: bool,
