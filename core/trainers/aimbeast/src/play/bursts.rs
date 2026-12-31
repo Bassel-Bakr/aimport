@@ -26,9 +26,10 @@ const WAYS: [(&str, &str); 8] = [
     ("right_ahead", "RightForward"),
 ];
 
-/// Returns how a bot leaps and blinks, if it does.
+/// Returns how a bot leaps and blinks, if it does. In a run, each bot begins the delays of its first blink and leap, and only looks at their end whether it does any of that
+/// (`InitializeBot` 72840 to 73101, 86628 and 86930 in `AB_M_BOT`).
 pub(crate) fn bursts(bot: &Profile) -> Option<Bursts> {
-    if !bot.flag("EnableLeap?") && !bot.flag("EnableBlink?") {
+    if !bot.is_exact() && !bot.flag("EnableLeap?") && !bot.flag("EnableBlink?") {
         return None;
     }
     let numbers = &AIMBEAST.play_bursts;

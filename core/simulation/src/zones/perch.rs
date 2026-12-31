@@ -20,8 +20,6 @@ pub(super) struct Perch {
     ahead: f64,
     /// The lowest and the highest place that its middle can have.
     levels: [f64; 2],
-    /// The place of the map over which it was then, and how far down and up it reached from its middle, unless one of its ends was in something.
-    measured: Option<[[f64; 2]; 2]>,
     /// The outlines that are near it.
     pub near: Near,
     /// Where its middle was when it looked for all that.
@@ -87,10 +85,9 @@ impl Perch {
         traveler.collect(middle, ends, reach, &mut self.near);
     }
 
-    /// Looks for the floor and the ceiling around the target of a body along that, as its game does in each frame (`CheckWallDistance`, 76240 in `AB_M_BOT`).
+    /// Looks for the floor and the ceiling around the target of a body along that, as its game does anew in each frame (`CheckWallDistance` 76265 to 76417 in `AB_M_BOT`).
     /// It looks from the lower and from the upper end of the target, which are so far from its middle, so nothing between these counts (`Get Wall Detection
-    /// Vectors New` 2875 and 3424). Both stay the same as long as the target of an upright body is between them at the same place of the map, with no end in
-    /// something.
+    /// Vectors New` 2875 and 3424).
     pub fn measure(
         &mut self,
         traveler: &Traveler,
@@ -100,18 +97,8 @@ impl Perch {
         let middle = self.middle(body, axes);
         let up = axes.map_or(Point::new(0.0, 0.0, 1.0), |[_, up]| up);
         let height = axes.map_or(middle.z, |[_, up]| middle.dot(up));
-        let is_between = self.levels[0] < height && height < self.levels[1];
-        let measured = Some([[middle.x, middle.y], ends]);
-        let is_same = axes.is_none() && self.measured == measured && is_between;
-        if is_same && !traveler.obstacles.can_change() {
-            return;
-        }
-        self.measured = measured;
         for ((level, way), end) in self.levels.iter_mut().zip([-1.0, 1.0]).zip(ends) {
             let start = middle + up * (way * end);
-            if traveler.obstacles.contains(start) {
-                self.measured = None;
-            }
             let far = traveler.obstacles.way(start, up * way);
             *level = height + way * far.unwrap_or(SIMULATION.zones.endless);
         }

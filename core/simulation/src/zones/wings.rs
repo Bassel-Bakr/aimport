@@ -25,6 +25,8 @@ pub struct Flying {
     begin: Rule,
     /// How it flies for a frame, what comes after all that this has led to, and how the rules tell that it does so.
     moves: (Rule, Rule, usize),
+    /// What it does after a step that may have ended the way of an event.
+    arrive: Rule,
     /// That it does not count as alive while it appears, and that it does then.
     lives_on: [Rule; 2],
     /// How it looks up and down.
@@ -105,6 +107,7 @@ impl TryFrom<Program> for Flying {
                 program.rule("end_move")?,
                 program.tell("moves")?,
             ),
+            arrive: program.rule("arrive")?,
             lives_on: rules(&program, ["wait", "live"])?,
             looks: rules(&program, ["look_up", "look_down"])?,
             delays: rules(
@@ -176,11 +179,10 @@ impl Flying {
         Wings {
             flying: self,
             memory,
-            looked: None,
-            seen: [0.0; 2],
             cooled: None,
             has_flown: false,
             has_moved: false,
+            begun: None,
             frame: SIMULATION.play.beat,
         }
     }
@@ -193,16 +195,14 @@ pub struct Wings {
     flying: &'static Flying,
     /// What these know about it.
     memory: Memory,
-    /// Where it was when it looked for the floor and the ceiling.
-    looked: Option<[f64; 2]>,
-    /// The heights of both.
-    seen: [f64; 2],
     /// By which time a new direction delays the other axes, once there is one.
     pub cooled: Option<f64>,
     /// Whether it has already flown in this frame.
     has_flown: bool,
     /// Whether that has moved it, and it has not finished that yet.
     has_moved: bool,
+    /// How far up its first step has led it, if it has just begun to fly.
+    begun: Option<f64>,
     /// Seconds of one of its frames.
     frame: f64,
 }
@@ -277,25 +277,17 @@ impl Wings {
         self.flying.ends.measure(&mut self.memory, marks);
     }
 
-    /// Looks for the floor and the ceiling around the middle of the bot, if it has moved. One that is around the
-    /// place from which it looks is just there, and moves with that place, so the bot looks again each time. The body of the player
-    /// can be such a floor or ceiling too.
+    /// Looks for the floor and the ceiling around the middle of the bot, as its game does anew in each frame (`CheckWallDistance` 76265 to 76417 in `AB_M_BOT`). One that is around the
+    /// place from which it looks is just there. The body of the player can be such a floor or ceiling too.
     pub fn look(&mut self, obstacles: &Obstacles, guest: Option<Capsule>, middle: Point) {
         let Flying {
             surfaces, marks, ..
         } = self.flying;
         let [down, up] = marks.map(|place| self.memory.get(place));
         let starts = [middle.z - down, middle.z + up];
-        let [floor, ceiling] = self.seen;
-        let is_between = floor < starts[0] && starts[1] < ceiling;
-        let is_near = self.looked == Some([middle.x, middle.y]);
-        if !(is_near && is_between) || obstacles.can_change() {
-            self.search(obstacles, middle, starts);
-        }
-        for (((place, seen), start), way) in
-            surfaces.iter().zip(self.seen).zip(starts).zip(self.ways())
-        {
+        for ((place, start), way) in surfaces.iter().zip(starts).zip(self.ways()) {
             let start = Point::new(middle.x, middle.y, start);
+            let seen = seen(obstacles, start, way);
             let guest = guest.and_then(|guest| guest.way(start, Point::new(0.0, 0.0, way)));
             let height = guest.map_or(seen, |far| way * (way * seen).min(way * start.z + far));
             self.memory.set(*place, height);
@@ -324,7 +316,6 @@ impl Wings {
             lean,
             ..
         } = self.flying;
-        self.looked = None;
         self.memory.set(*lean, up.z);
         let looks = self.ways();
         for (((place, mark), out), way) in surfaces.iter().zip(marks).zip([-1.0, 1.0]).zip(looks) {
@@ -342,23 +333,6 @@ impl Wings {
                 .fold(SIMULATION.zones.endless, f64::min);
             self.memory
                 .set(*place, middle.z + mark.copysign(out.z) + way.z * far);
-        }
-    }
-
-    /// Looks for the floor and the ceiling around a place, from two heights.
-    fn search(&mut self, obstacles: &Obstacles, middle: Point, starts: [f64; 2]) {
-        self.looked = Some([middle.x, middle.y]);
-        let ways = self.ways();
-        for ((seen, start), way) in self.seen.iter_mut().zip(starts).zip(ways) {
-            let start = Point::new(middle.x, middle.y, start);
-            let far = if obstacles.contains(start) {
-                self.looked = None;
-                0.0
-            } else {
-                let far = obstacles.way(start, Point::new(0.0, 0.0, way));
-                far.unwrap_or(SIMULATION.zones.endless)
-            };
-            *seen = start.z + way * far;
         }
     }
 
@@ -381,7 +355,26 @@ impl Wings {
         let (moves, _, told) = flying.moves;
         self.run(moves, now, dice);
         self.has_moved = self.memory.has_told(told);
+        self.begun = None;
+        if self.has_moved {
+            self.run(flying.arrive, now, dice);
+        }
         Some(self.memory.get(flying.place))
+    }
+
+    /// Tells its rules how high it is and the factor for its speed, as long as it has not begun to fly. Its first step comes as it does so, and leads on from there.
+    pub(super) fn wait_at(&mut self, height: f64, lift: f64) {
+        let flying = self.flying;
+        if self.memory.get(flying.flies) == 0.0 {
+            self.memory.set(flying.height, height);
+            self.memory.set(flying.lift, lift);
+        }
+    }
+
+    /// Returns how far up its first step has led it, if it has begun to fly since the last time. The time line sends an update as it begins, and still runs for the whole frame after that
+    /// (`PlayFromStart` 77934 and 77967 in `AB_M_BOT`, 0x143073010).
+    pub(super) fn take_off(&mut self) -> Option<f64> {
+        self.begun.take()
     }
 
     /// Finds out which part of the whole speed it takes, once all is done that has come of its last step. If a way ended with that on which an event has sent it, it already has the speed of the next
@@ -416,6 +409,7 @@ impl Wings {
         let flown = self.fly(middle.z, 1.0, now, dice).unwrap_or(middle.z);
         self.settle(now, dice);
         self.end_move(now, dice);
+        self.wait_at(flown, 1.0);
         self.look(obstacles, None, Point { z: flown, ..middle });
         for rule in self.looks(flown) {
             self.run(*rule, now, dice);
@@ -435,6 +429,7 @@ impl Wings {
             self.settle(now, dice);
             self.end_time();
         }
+        let flown = flown + self.take_off().unwrap_or_default();
         let flown = self.fly(flown, 1.0, now, dice).unwrap_or(flown);
         self.settle(now, dice);
         self.end_move(now, dice);
@@ -541,8 +536,17 @@ impl Wings {
         self.memory.get(self.flying.normalizes) != 0.0
     }
 
-    /// Notes by which time a new direction delays the other axes.
+    /// Notes by which time a new direction delays the other axes, and how far up a first step has led it.
     fn note(&mut self) {
+        let Flying {
+            moves: (_, _, moved),
+            place,
+            height,
+            ..
+        } = self.flying;
+        if self.memory.has_told(*moved) {
+            self.begun = Some(self.memory.get(*place) - self.memory.get(*height));
+        }
         let [cooldown, told] = self.flying.cooled;
         if self.memory.has_told(told) {
             self.cooled = Some(self.memory.get(cooldown));
@@ -590,6 +594,17 @@ impl Wings {
         program.run(rule, &mut self.memory, now, &mut || dice.roll());
         self.note();
     }
+}
+
+/// Returns the height of the first thing up or down from a place, which is that of the place itself if something is around that.
+fn seen(obstacles: &Obstacles, start: Point, way: f64) -> f64 {
+    let far = if obstacles.contains(start) {
+        0.0
+    } else {
+        let far = obstacles.way(start, Point::new(0.0, 0.0, way));
+        far.unwrap_or(SIMULATION.zones.endless)
+    };
+    start.z + way * far
 }
 
 /// Returns how fast a bot is on the level if its whole speed is limited and it flies up or down this fast, in numbers of 32 bits (`Update Movement Speed` 118 to 689 in

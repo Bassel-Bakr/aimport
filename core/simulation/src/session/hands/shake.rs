@@ -95,6 +95,28 @@ impl Shake {
         self.pulled = 0.0;
         self.done = [0.0; 2];
         self.rise.play_from_start();
+        self.lift(recoil.ease.first());
+    }
+
+    /// Turns the view until a part of the way of the last shot is over (39926). The time line for that sends an update as it begins, and then one in each frame (0x143073010).
+    fn lift(&mut self, part: f64) {
+        let way = self.go(self.kick, part);
+        for (axis, way) in way.into_iter().enumerate() {
+            self.turn[axis] += way;
+            self.debt[axis] += way;
+            self.lead[axis] += way;
+        }
+    }
+
+    /// Turns the view back until a part of the way for that is over (27181), of which the time line shows a share. That sends an update as it begins too.
+    fn sink(&mut self, part: f64, share: f64) {
+        for (axis, way) in self.go(self.back.0, part).into_iter().enumerate() {
+            self.turn[axis] -= way;
+            self.debt[axis] -= way;
+            self.lead[axis] *= 1.0 - part;
+        }
+        let point = self.back.1 as f32;
+        self.point = (share as f32 * -point + point).trunc() as i32;
     }
 
     /// Counts a bullet, which goes to the next point.
@@ -172,10 +194,14 @@ impl Shake {
 
     /// Lets the way back wait for a frame, and begin if it is time for that (16242, 76861).
     pub(super) fn wait(&mut self, recoil: &Recoil, frame: f64) {
-        if self.next.pass(frame) && recoil.back.is_some() && !self.rise.runs() {
+        if self.next.pass(frame)
+            && let Some(back) = recoil.back
+            && !self.rise.runs()
+        {
             self.back = (self.debt, self.point);
             self.done = [0.0; 2];
             self.fall.play_from_start();
+            self.sink(back.ease.first(), 0.0);
         }
     }
 
@@ -185,12 +211,7 @@ impl Shake {
             && let Some(shown) = self.rise.step(frame)
         {
             self.have_run[0] = true;
-            let way = self.go(self.kick, recoil.ease.part(shown.share));
-            for (axis, way) in way.into_iter().enumerate() {
-                self.turn[axis] += way;
-                self.debt[axis] += way;
-                self.lead[axis] += way;
-            }
+            self.lift(recoil.ease.part(shown.share));
             if shown.ended.is_some() {
                 self.next
                     .begin_anew(recoil.back.map_or(0.0, |back| back.pause));
@@ -201,14 +222,7 @@ impl Shake {
         };
         if let Some(shown) = self.fall.step(frame) {
             self.have_run[1] = true;
-            let part = back.ease.part(shown.share);
-            for (axis, way) in self.go(self.back.0, part).into_iter().enumerate() {
-                self.turn[axis] -= way;
-                self.debt[axis] -= way;
-                self.lead[axis] *= 1.0 - part;
-            }
-            let point = self.back.1 as f32;
-            self.point = (shown.share as f32 * -point + point).trunc() as i32;
+            self.sink(back.ease.part(shown.share), shown.share);
         }
     }
 

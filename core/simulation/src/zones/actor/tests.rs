@@ -6,6 +6,7 @@ use crate::stage::{Living, Stage};
 use crate::zones::acts::{Axis, Deed};
 use crate::zones::bursts::Bursting;
 use crate::zones::gait::{Build, Gait, Leftover, Low, Markers, Profiles};
+use crate::zones::glide::Curve;
 use crate::zones::growth::End;
 use crate::zones::hops::Hops;
 use crate::zones::legs::Walking;
@@ -29,6 +30,7 @@ use physics::walls::Turning;
 use serde_json::{Value, from_value};
 use std::sync::LazyLock;
 
+mod begins;
 mod blinks;
 
 /// Lets a bot live for some seconds in a map, and returns where it is after each frame, until it dies.
@@ -1433,7 +1435,7 @@ fn sent_flights_delay_the_others_after_the_events() {
 }
 
 /// Only the target flies by rules. The body goes on below it by its own gravity (`AB_M_BOT` 15639 to 16080), and the target keeps its way from that. So not even the floor stops a
-/// target that does not look for it. It begins to fly in frame 36, so it has flown for 421 of 456 frames, each of which rounds its height to 32 bits.
+/// target that does not look for it. It begins to fly in frame 36 of 456, in which it goes two steps, so it has flown 422 of them, each of which rounds its height to 32 bits.
 #[test]
 fn bodies_stay_behind_flying_targets() {
     let mut map = map(&[]);
@@ -1449,9 +1451,9 @@ fn bodies_stay_behind_flying_targets() {
         });
         let (target, body) = places[places.len() - 1];
         assert!((body - expected).abs() < 1.0, "{gravity}: {body}");
-        let flown = body - target - 421.0 * 300.0 * SIMULATION.play.beat;
+        let flown = body - target - 422.0 * 300.0 * SIMULATION.play.beat;
         let grain = f64::from(expected as f32).max(256.0) * f64::from(f32::EPSILON);
-        assert!(flown.abs() < 421.0 * grain, "{gravity}: {target}");
+        assert!(flown.abs() < 422.0 * grain, "{gravity}: {target}");
     }
 }
 
@@ -2551,6 +2553,30 @@ fn looks_begin_at_the_ends_of_a_target() {
     );
 }
 
+/// A bot with `V1` looks down anew in each frame, also while its body stays where it is (`CheckWallDistance` 76265 to 76417 in `AB_M_BOT`). So a plate that is within its target at first is the floor of
+/// that once all of the target is above it.
+#[test]
+fn plates_become_floors_of_targets_on_the_way_up() {
+    let mut map = map(&[]);
+    map.spawn_groups[0].areas[0].position.z = 450.0;
+    for height in [460.0, 1001.0] {
+        let middle = Point::new(0.0, 0.0, height);
+        map.solids.push(plate(middle, 200.0, Rotation::default()));
+    }
+    let mut bot = resting();
+    bot.character.movement.gravity = 0.0;
+    let change = |manner: &mut Manner<Turning>| {
+        falling(None)(manner);
+        manner.acts = act(Cue::Spawn, Deed::Glide(always(300.0)));
+    };
+    let rooms = beast(bot, &map, change, 1.0, |actor| {
+        let perch = actor.perch.as_ref().expect("its target is away from it");
+        perch.room(actor.run.middle(), None)
+    });
+    assert!(rooms[0][0] > 400.0);
+    assert_eq!(rooms[rooms.len() - 1], [239.0, 200.0]);
+}
+
 /// A bot looks for the room above it each time that it asks for it, so a ceiling counts from the first frame in which the bot is below it (`Check Ceiling Clearance` 466 in
 /// `AB_M_BOT`).
 #[test]
@@ -2653,45 +2679,68 @@ fn models_move_with_their_own_capsule() {
     assert!((middle - (509.0 - 18.0)).abs() < 1e-6, "{middle}");
 }
 
-/// Each change of the size of a model puts its target back to where it began (`Update Bot Size By Multiplier` 3839 to 4089 in `AB_M_BOT`), which nothing does with that of a ball. So
-/// its flight only goes on once its size stays the same. A way of `V1` puts the target where it wants to have it in each frame.
-#[test]
-fn changes_of_the_size_put_models_back() {
+/// Returns how a target flies down 400 cm in a second from the begin of its life on, along a curve or evenly.
+fn falling(curve: Option<Curve>) -> impl Fn(&mut Manner<Turning>) {
+    move |manner| {
+        manner.acts = act(Cue::Spawn, Deed::Glide(always(-400.0)));
+        manner.glider = Some(Glider {
+            turns: true,
+            speed: Some(400.0),
+            shortest: 0.0,
+            ends: [1.0; 2],
+            curve,
+            is_whole: false,
+            ranges: [0.0; 2],
+            shares: [f64::INFINITY; 2],
+        });
+    }
+}
+
+/// Returns how far the target of a bot is below its body after each frame, and its size then, which grows to 1.5 in a second.
+fn grown(is_model: bool, flies: impl Fn(&mut Manner<Turning>)) -> Vec<[f64; 2]> {
     let mut map = map(&[]);
     map.spawn_groups[0].areas[0].position.z = 2000.0;
-    let flown = |is_model: bool, is_first: bool| {
-        let change = move |manner: &mut Manner<Turning>| {
-            if is_model {
-                be_model(manner);
-            }
-            if is_first {
-                manner.acts = act(Cue::Spawn, Deed::Glide(always(-400.0)));
-                manner.glider = Some(Glider {
-                    turns: true,
-                    speed: Some(400.0),
-                    shortest: 0.0,
-                    ends: [1.0; 2],
-                    curve: None,
-                    is_whole: false,
-                    ranges: [0.0; 2],
-                    shares: [f64::INFINITY; 2],
-                });
-            } else {
-                manner.wings = flight("down", "is_blind");
-            }
-            manner.growth = Some(Growth {
-                sizes: [1.0, 1.5, 1.5],
-                times: [1.0, 1.0, 1.0],
-                end: End::Stays,
-            });
-        };
-        let ways = beast(model(0.0), &map, change, 0.9, |actor| {
-            actor.run.middle().z - actor.middle().z
+    let change = |manner: &mut Manner<Turning>| {
+        if is_model {
+            be_model(manner);
+        }
+        flies(manner);
+        manner.growth = Some(Growth {
+            sizes: [1.0, 1.5, 1.5],
+            times: [1.0, 1.0, 1.0],
+            end: End::Stays,
         });
-        ways[ways.len() - 1]
     };
-    assert!(flown(false, false) > 200.0);
-    assert!((0.0..5.0).contains(&flown(true, false)));
-    assert!(flown(false, true) > 300.0);
-    assert_eq!(flown(true, true), flown(false, true));
+    beast(model(0.0), &map, change, 0.9, |actor| {
+        [actor.run.middle().z - actor.middle().z, actor.scale]
+    })
+}
+
+/// Each change of the size of a model puts its target back to where it began (`Update Bot Size By Multiplier` 3839 to 4089 in `AB_M_BOT`), which nothing does with that of a ball. So
+/// its flight only goes on once its size stays the same.
+#[test]
+fn changes_of_the_size_put_models_back() {
+    let flown = |is_model: bool| {
+        let ways = grown(is_model, |manner| manner.wings = flight("down", "is_blind"));
+        ways[ways.len() - 1][0]
+    };
+    assert!(flown(false) > 200.0);
+    assert!((0.0..5.0).contains(&flown(true)));
+}
+
+/// A way of `V1` puts the feet of a model where it wants to have them in each frame, however large the model is meanwhile (`LastFlyLocation` 7100, 74968, 75348 and 75673 in `AB_M_BOT`). They
+/// are 90 cm times its size below the middle of its capsule. No time line begins for a curve that the game does not know (8204), so the size puts such a model back.
+#[test]
+fn ways_lead_the_feet_of_models() {
+    let [ball, model] = [false, true].map(|is_model| grown(is_model, falling(None)));
+    let begin = 2;
+    let start = ball[begin][0];
+    assert!(ball[ball.len() - 1][0] > 300.0);
+    for (ball, now) in ball.iter().zip(&model).skip(begin) {
+        let [way, size] = [0, 1].map(|part| now[part] - model[begin][part]);
+        let feet = way + 90.0 * size;
+        assert!((feet - (ball[0] - start)).abs() < 1e-9, "{feet}");
+    }
+    let stays = grown(true, falling(Some(Curve::Unknown)));
+    assert!(stays.iter().all(|[way, _]| *way == 0.0));
 }

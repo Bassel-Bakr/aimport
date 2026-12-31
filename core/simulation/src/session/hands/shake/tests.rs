@@ -4,6 +4,7 @@ use super::*;
 use crate::samples::RATES;
 use crate::stage::containers::Ease;
 use crate::stage::firearms::Back;
+use crate::zones::glide::{Curve, Form, Side};
 
 /// Returns a recoil that goes back for a time.
 fn recoil(time: f64) -> Recoil {
@@ -55,4 +56,30 @@ fn points_go_back_like_in_the_game() {
         }
     }
     assert!(differs > 0);
+}
+
+/// Both time lines send an update as they begin (`AB_C_Trainer` 41151, 25574, 0x143073010). With a power of 0, that already turns the view by the whole way, and with any other one by nothing. A power below 0
+/// has no number at the begin.
+#[test]
+fn a_power_of_nothing_turns_the_view_at_once() {
+    for (power, share) in [(0.0, 1.0), (2.0, 0.0), (-1.0, 0.0)] {
+        let ease = Ease::Curved(Curve::Eased(Form::Power(power), Side::Start));
+        let mut recoil = recoil(1.0);
+        recoil.kick = Kick::Random([[1.0; 2], [2.0; 2]]);
+        recoil.ease = ease;
+        recoil.back = recoil.back.map(|back| Back { ease, ..back });
+        let mut shake = Shake::new(&recoil);
+        shake.point = 3;
+        shake.kick(&recoil, [0; 2], &mut Dice(1));
+        let whole = [share, 2.0 * share];
+        assert_eq!([shake.lead(), shake.debt], [whole; 2], "{power}");
+        assert_eq!(shake.turn(), whole, "{power}");
+        shake.rise.stop();
+        (shake.debt, shake.lead) = ([1.0, 2.0], [1.0, 2.0]);
+        shake.next.begin_anew(0.0);
+        shake.wait(&recoil, 0.1);
+        let rest = [1.0 - share, 2.0 * (1.0 - share)];
+        assert_eq!([shake.lead(), shake.debt], [rest; 2], "{power}");
+        assert_eq!((shake.turn(), shake.point), (whole.map(|way| -way), 3));
+    }
 }

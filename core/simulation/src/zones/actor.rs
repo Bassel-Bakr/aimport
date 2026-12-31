@@ -631,8 +631,9 @@ impl<'a, R: Rule> Actor<'a, R> {
             self.grow(self.run.beat * self.haste());
         }
         if ticks {
+            let middle = self.middle();
             self.look_upright(0.0);
-            self.walk(self.middle(), 0.0);
+            self.walk(middle, 0.0);
             self.fire_up();
             self.tick(-self.run.beat);
             if counts {
@@ -643,9 +644,10 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
     }
 
-    /// Ends that frame after its delays, if it has taken a step of its own in it.
+    /// Ends that frame after its delays, if it has taken a step of its own in it. A flight that it has begun by that runs in the same frame.
     pub(crate) fn end_arising(&mut self, ticks: bool) {
         if ticks && self.manner.gait.is_some() {
+            self.flap(0.0);
             self.finish_acts(0.0, self.stood);
             self.warm();
         }
@@ -1376,10 +1378,11 @@ impl<'a, R: Rule> Actor<'a, R> {
 
     /// Looks up, down and to all sides at once, because it takes a movement profile (`CheckWallDistance` 76240 in `AB_M_BOT`).
     fn look_around(&mut self, now: f64) {
+        let middle = self.middle();
         if self.manner.gait.is_some() {
             self.look_upright(now);
         }
-        self.walk(self.middle(), now);
+        self.walk(middle, now);
     }
 
     /// Goes to another place in its recorded movement, if it repeats one.
@@ -1426,7 +1429,8 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.run.ahead.hold(ends, 0.0);
     }
 
-    /// Looks around at the end of a frame, from where its target is then.
+    /// Looks around at the end of a frame, from where its target was before it looked up and down. The game has found the begin of all six looks before the first one, so a flight that begins by
+    /// one of them does not move the others (`CheckWallDistance` 76265 in `AB_M_BOT`).
     fn walk(&mut self, middle: Point, now: f64) {
         let stand = Stand {
             middle,
@@ -1462,9 +1466,11 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// `AB_M_BOT`). It does so before anybody moves, or at the end of the frame in which it begins. Nothing solid holds its target back.
     fn flap(&mut self, now: f64) {
         let (frame, axes) = (self.run.beat * self.haste(), self.axes());
+        let feet = self.sole();
         let Some(perch) = &mut self.perch else { return };
-        if let Some(glider) = &self.manner.glider {
-            perch.raised += self.glide.fly(glider, frame);
+        let glider = self.manner.glider.as_ref();
+        if let Some(place) = glider.and_then(|glider| self.glide.fly(glider, frame)) {
+            perch.raised = place + feet;
         }
         let height = perch.middle(self.run.middle(), axes).z;
         let Some(wings) = &mut self.wings else { return };
@@ -1474,6 +1480,19 @@ impl<'a, R: Rule> Actor<'a, R> {
             if let Some(wings) = &mut self.wings {
                 wings.end_move(now, &mut self.chances.flight);
             }
+            self.hurry();
+        }
+    }
+
+    /// Lets its flight do something. If it begins to fly by that, its target already goes a first step at once, and the bot only keeps what that leaves of its speed. Whatever follows
+    /// in the same frame goes on from there (`PlayFromStart` 77934, 77967 and 78569 in `AB_M_BOT`, 0x143073010).
+    pub(super) fn fly_by(&mut self, act: impl FnOnce(&mut Wings, &mut Dice)) {
+        let (axes, middle) = (self.axes(), self.middle());
+        let Some(wings) = &mut self.wings else { return };
+        wings.wait_at(middle.z, self.acts.lift);
+        act(wings, &mut self.chances.flight);
+        if let (Some(way), Some(perch)) = (wings.take_off(), &mut self.perch) {
+            perch.lift(way, axes);
             self.hurry();
         }
     }
@@ -1489,15 +1508,14 @@ impl<'a, R: Rule> Actor<'a, R> {
                 None => wings.look(obstacles, guest, middle),
             }
             for rule in wings.looks(middle.z) {
-                if let Some(wings) = &mut self.wings {
-                    wings.run(*rule, now, &mut self.chances.flight);
-                }
+                self.fly_by(|wings, dice| wings.run(*rule, now, dice));
                 self.turn_upright(now);
             }
         }
         let up = self.up();
         let [down, high] = marks.ends;
         let guests = [self.guest_way(down, up * -1.0), self.guest_way(high, up)];
+        let feet = self.sole();
         if let (Some(glider), Some(perch)) = (&self.manner.glider, &mut self.perch) {
             let body = self.run.middle();
             perch.measure(self.run.traveler, (body, axes), marks.ends);
@@ -1510,8 +1528,12 @@ impl<'a, R: Rule> Actor<'a, R> {
                     f64::INFINITY
                 };
             }
-            self.glide
-                .look(glider, room, self.movement.speed, &mut self.chances.acts);
+            let from = perch.raised - feet;
+            let speed = self.movement.speed;
+            let place = self
+                .glide
+                .look(glider, room, (from, speed), &mut self.chances.acts);
+            perch.raised = place.map_or(perch.raised, |place| place + feet);
         }
     }
 
@@ -1705,9 +1727,7 @@ impl<'a, R: Rule> Actor<'a, R> {
                 self.finish_acts(now, self.stood);
             }
             Delay::Wing(number) => {
-                if let Some(wings) = &mut self.wings {
-                    wings.go_on(number, now, &mut self.chances.flight);
-                }
+                self.fly_by(|wings, dice| wings.go_on(number, now, dice));
                 self.turn_upright(now);
                 self.hurry();
             }
@@ -1827,9 +1847,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             }
             Timer::Hop => self.hop(now),
             Timer::Wing => {
-                if let Some(wings) = &mut self.wings {
-                    wings.end_timer(now, &mut self.chances.flight);
-                }
+                self.fly_by(|wings, dice| wings.end_timer(now, dice));
                 self.turn_upright(now);
                 self.wings.iter_mut().for_each(Wings::end_time);
                 self.hurry();
@@ -1939,20 +1957,21 @@ impl<'a, R: Rule> Actor<'a, R> {
     }
 
     /// Takes the first one of its own changes of its size. Those by its health begin at its own size (`InitializeBot` 72674 and `Reset Bot Variables` 707 in
-    /// `AB_M_BOT`). A time line that begins them takes its first step in the frame in which the bot appears: before the bot itself if that has read its settings
-    /// anew, whose frames last 0.05 s until then (5489, 5800), and else after it (5509).
+    /// `AB_M_BOT`). A time line that begins them sends an update at once, when the frames of the bot last 0.05 s (5800, 58112, 0x143073010). It takes its first step in the frame in which the bot
+    /// appears: before the bot itself if that has read its settings anew, whose frames still last 0.05 s until then (5489), and else after it (5509).
     fn take_size(&mut self) {
         self.scale = 1.0;
         if let Some(growth) = &self.manner.growth {
             let first = self.sizes.begin(growth);
             self.wear(first);
         }
-        let frame = if self.is_again {
+        let first = SIMULATION.zones_glide.first;
+        self.shrink(first);
+        self.shrink(if self.is_again {
             self.run.beat * self.haste()
         } else {
-            SIMULATION.zones_glide.first
-        };
-        self.shrink(frame);
+            first
+        });
         self.measure();
         self.fit(0.0);
     }
@@ -2023,16 +2042,20 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.settle_down();
     }
 
-    /// Puts its target back to where it was at first, because a model gets its place anew with each change of its size, unless a way of `V1` puts it somewhere else in each
-    /// frame anyway (`Update Bot Size By Multiplier` 3839 to 4089 and 74886 to 74968 in `AB_M_BOT`).
+    /// Returns how much lower the place is that the game keeps of its target (`RelativeLocation`) than what [`Perch::raised`] says. That of a model is where its feet are, and these are at the
+    /// lower end of the capsule that moves it if the model is not raised (`Update Bot Size By Multiplier` 3839 to 4089 in `AB_M_BOT`). That of all others is their middle.
+    fn sole(&self) -> f64 {
+        let gait = self.manner.gait.as_ref();
+        let capsule = gait.and_then(|gait| gait.build.capsule);
+        capsule.map_or(0.0, |[_, half]| half * self.tall())
+    }
+
+    /// Puts its target back to where it was at first, because a model gets its place anew with each change of its size. A way of `V1` puts it somewhere else later in the frame
+    /// (`Update Bot Size By Multiplier` 3839 to 4089 and 74886 to 74968 in `AB_M_BOT`).
     fn settle_down(&mut self) {
         let gait = self.manner.gait.as_ref();
         let is_model = gait.is_some_and(|gait| gait.build.capsule.is_some());
-        if let Some(perch) = self
-            .perch
-            .as_mut()
-            .filter(|_| is_model && !self.glide.moves())
-        {
+        if let Some(perch) = self.perch.as_mut().filter(|_| is_model) {
             perch.settle();
         }
     }
@@ -2075,7 +2098,8 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.manner.gait.as_ref().map_or(1.0, |gait| gait.haste)
     }
 
-    /// Lets its size follow its health or the time for a frame, if it does that.
+    /// Lets its size follow its health or the time for a frame, if it does that. A whole health below 0 is a share of 1 of itself, and one of 0 is none (`Divide_FloatFloat`, 58265 in
+    /// `AB_M_BOT`).
     fn shrink(&mut self, frame: f64) {
         if self.is_hollow {
             return;
@@ -2087,7 +2111,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         };
         let left = match shrinking.leader {
             Leader::Time => self.left,
-            Leader::Health if whole > 0.0 => f64::from(self.run.health as f32 / whole as f32),
+            Leader::Health if whole != 0.0 => f64::from(self.run.health as f32 / whole as f32),
             Leader::Health => 0.0,
         };
         self.wear(shrinking.size(self.scale, left, frame));
@@ -2389,8 +2413,9 @@ impl<'a, R: Rule> Actor<'a, R> {
         if !self.is_ahead() {
             self.flap_anew(end);
         }
+        let middle = self.middle();
         self.look_upright(end);
-        self.walk(self.middle(), end);
+        self.walk(middle, end);
         self.tick(now);
         self.pass_delays(others);
     }
@@ -2694,8 +2719,14 @@ impl<'a, R: Rule> Actor<'a, R> {
                         self.cool(now);
                     }
                 } else if let Some(glider) = &self.manner.glider {
+                    let from = self.perch.as_ref().map_or(0.0, |perch| perch.raised);
                     let speed = self.movement.speed;
-                    self.glide.begin(glider, way, speed);
+                    let feet = self.sole();
+                    if let Some(place) = self.glide.begin(glider, way, from - feet, speed) {
+                        self.perch
+                            .iter_mut()
+                            .for_each(|perch| perch.raised = place + feet);
+                    }
                 }
             }
             Done::Turn(axis) => {

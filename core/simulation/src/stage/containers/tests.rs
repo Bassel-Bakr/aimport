@@ -1,6 +1,7 @@
 //! Tests for blocks that change during a run (docs/app.md).
 
 use super::*;
+use crate::zones::glide::{Form, Side};
 use geometry::space::Rotation;
 
 /// The page gets a block as long and as thin as it is. Until 2026-12-30, its axes were rounded to a tenth like places, so a plate of 1 cm had no thickness, lay in the floor and flickered.
@@ -49,4 +50,36 @@ fn jumps_have_32_bits() {
         }
     }
     assert!(differs > 0);
+}
+
+/// The time line of a move sends an update as it begins (`Container` 74 and 6452, 0x143073010). With a power of 0, that already puts the container to its goal, also in a move of 0 s, which never goes on. With
+/// any other power, it stays where it is.
+#[test]
+fn a_power_of_nothing_moves_a_container_at_once() {
+    let at = |x: f64| Placement {
+        position: Point::new(x, 0.0, 0.0),
+        rotation: Rotation::default(),
+        scale: Point::new(1.0, 1.0, 1.0),
+    };
+    for (power, expected) in [(0.0, 100.0), (2.0, 0.0), (-1.0, 0.0)] {
+        let cycle = Cycle {
+            places: vec![at(100.0)],
+            is_random: false,
+            repeats: false,
+            time: 0.0,
+            ease: Ease::Curved(Curve::Eased(Form::Power(power), Side::Start)),
+        };
+        let all = [Container {
+            place: at(0.0),
+            shape: Vec::new(),
+            touch: None,
+            cue: Some(Cue::Kills(1.0)),
+            change: Some(Change::Cycle(cycle)),
+        }];
+        let mut containers = Containers::new(0.01);
+        containers.begin(&all, 0.0);
+        containers.hear(&all, News::Kills(1), &mut Dice(1));
+        assert_eq!(containers.states[0].place, at(expected), "{power}");
+        assert!(containers.states[0].is_busy);
+    }
 }

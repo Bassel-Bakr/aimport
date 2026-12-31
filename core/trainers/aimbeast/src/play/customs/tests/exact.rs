@@ -400,10 +400,10 @@ fn players_with_less_than_no_health_die_of_each_hit() {
 }
 
 /// Events only let a target fly whose flight has one of two names, in any letters (AB_M_BOT 73905 to 74005). For `STEP` and for names that the game does not know, no time line begins, so nothing moves the target
-/// (7373 to 8204).
+/// (7373 to 8204). So also a power of 0, with which a way is over as it begins, does nothing then.
 #[test]
 fn targets_fly_by_the_names_of_the_game() {
-    let flies = |system: &'static str, curve: &'static str| {
+    let goes = |system: &'static str, curve: &'static str, power: f64| {
         let duel = Duel {
             bot: ringing(
                 "FLY UP/DOWN",
@@ -411,6 +411,7 @@ fn targets_fly_by_the_names_of_the_game() {
                 vec![
                     ("Fly System", text(system)),
                     ("FlyInterpType", text(curve)),
+                    ("FlyEaseBlendExp", number(power)),
                     ("DisableWallDetection?", Value::Bool(true)),
                 ],
             ),
@@ -418,12 +419,15 @@ fn targets_fly_by_the_names_of_the_game() {
         };
         way(&duel, 1.5).z > 100.0
     };
+    let flies = |system, curve| goes(system, curve, 2.0);
     let systems = ["V1", "v1", "DISABLED", "JETPACK", "SOMETHING"];
     let flown = systems.map(|system| flies(system, "LINEAR"));
     assert_eq!(flown, [true, true, false, false, false]);
     let curves = ["", "smooth 1", "EASE IN OUT", "EASEINOUT", "STEP", "BOUNCE"];
     let flown = curves.map(|curve| flies("V1", curve));
     assert_eq!(flown, [true, true, true, false, false, false]);
+    let flown = ["EASE IN", "EASEIN"].map(|curve| goes("V1", curve, 0.0));
+    assert_eq!(flown, [true, false]);
 }
 
 /// The game copies nothing of a bot whose kind of movement profiles it does not know (`Load Bot Config` 48 to 191), so it neither moves nor shoots nor falls.

@@ -142,8 +142,8 @@ impl<R: Rule> Actor<'_, R> {
                 }
             }
             Link::Wings(time) => {
-                if let Some(wings) = &mut self.wings {
-                    wings.cool(time, now, &mut self.chances.flight);
+                if self.wings.is_some() {
+                    self.fly_by(|wings, dice| wings.cool(time, now, dice));
                     self.plan(Link::Turn, now);
                 }
             }
@@ -166,11 +166,7 @@ impl<R: Rule> Actor<'_, R> {
             }
             Link::Land => self.land_again(),
             Link::Free(held) => self.acts.let_go(held),
-            Link::Answer(rest) => {
-                if let Some(wings) = &mut self.wings {
-                    wings.answer(rest, now, &mut self.chances.flight);
-                }
-            }
+            Link::Answer(rest) => self.fly_by(|wings, dice| wings.answer(rest, now, dice)),
             Link::Finish => {
                 if let Some(wings) = &mut self.wings {
                     wings.finish(now, &mut self.chances.flight);

@@ -123,6 +123,14 @@ impl Ease {
             Self::Curved(curve) => curve.part(time),
         }
     }
+
+    /// Returns which part of a way is already behind something as its time line begins, which sends an update at once ([`Curve::first`]).
+    pub(crate) fn first(self) -> f64 {
+        match self {
+            Self::Even | Self::Steps(_) => 0.0,
+            Self::Curved(curve) => curve.first(),
+        }
+    }
 }
 
 /// Returns which part of a way is behind something that jumps so often, less one, in numbers of 32 bits (0x142d32697 to 0x142d326f2).
@@ -301,6 +309,7 @@ impl State {
                 self.reel.last(cycle.time);
                 self.reel.play_from_start();
                 self.has_begun = self.is_busy;
+                self.leave(cycle.ease.first());
             }
             Some(Change::Hide { lots, stays }) => {
                 self.drawn = lots.draw(dice).unwrap_or(self.drawn);
@@ -309,6 +318,14 @@ impl State {
             Some(Change::Toggle { stays }) => self.show(!self.is_seen, *stays),
             Some(Change::Vanish) => self.show(false, false),
             None => {}
+        }
+    }
+
+    /// Puts it to a first part of its new way, if there is one (`TransformTranslation_TL` 74 and 6452).
+    fn leave(&mut self, part: f64) {
+        if let Some(goal) = self.goal.filter(|_| part != 0.0) {
+            self.place = between(&self.from, &goal, part);
+            self.is_new = true;
         }
     }
 

@@ -249,6 +249,51 @@ fn blinker(weights: &[f64; 8], others: Vec<NamedValue>) -> Bursts {
     })
 }
 
+/// A bot that neither leaps nor blinks waits for its first leap and its first blink all the same, once in each life (`InitializeBot` 72840 to 72941 and 73000 to 73101 in `AB_M_BOT`). Nothing comes after
+/// that, because only then it looks whether they are on (86628 and 86930). A conversion does not need to know about these.
+#[test]
+fn bots_without_leaps_and_blinks_wait_for_them() {
+    let records = || {
+        vec![
+            ("MovementProfilesType", text("LEGACY")),
+            ("GameVersion", number(2.0)),
+            ("EnableBlink?", Value::Bool(false)),
+            ("EnableLeap?", Value::Bool(false)),
+            ("BlinkInterval", number(1.0)),
+            ("BlinkChance", number(1.0)),
+            ("LeapInterval", number(2.0)),
+            ("LeapChance", number(1.0)),
+        ]
+    };
+    let read = |purpose: Purpose| {
+        with_files_for(purpose, &[file(&BOT, records())], |files| {
+            bursts(&files.load(&BOT, &BOT_RECORDS, NAME))
+        })
+    };
+    assert!(read(Purpose::Conversion).is_none());
+    assert!(read(Purpose::Trial).is_none());
+    let mut bursts = read(Purpose::Play).expect("it waits for both");
+    let (sense, mut dice) = (
+        Sense {
+            ways: [0.0; 2],
+            close: [false; 4],
+        },
+        Dice(1),
+    );
+    bursts.step(Moment::Spawn, sense, 0.0, &mut dice);
+    let mut ended = Vec::new();
+    for half in 1..=10 {
+        let (over, _) = bursts.count_down(0.5);
+        for number in (0..over.len()).filter(|number| over[*number]) {
+            ended.push((half, number));
+            let burst = bursts.step(Moment::Delay(number), sense, 0.0, &mut dice);
+            assert!(!burst.jumps && burst.aim.is_none());
+        }
+    }
+    assert_eq!(ended, [(2, 0), (4, 1)]);
+    assert_eq!(bursts.ends(), [f64::INFINITY; 2]);
+}
+
 /// The game compares the whole name of how evenly a blink goes with its letters (`EqualEqual_StrStr`, 84043 to 84085 in `AB_M_BOT`), so one that only begins like `EASE IN`, or that has small letters, is an
 /// even blink.
 #[test]

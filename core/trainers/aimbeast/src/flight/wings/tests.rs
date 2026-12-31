@@ -104,7 +104,8 @@ const STEP: f64 = 1.0 / 960.0;
 const EARLY: usize = 3;
 
 /// Lets a bot take a step in the order of the table: it looks up and down, flies, and then does what its delays and its timer are for that are over. A run has the
-/// order of the engine instead ([`Wings::step`]). Returns its height then.
+/// order of the engine instead ([`Wings::step`]). The table only has what the Blueprint does, so it leaves out the update that the engine sends as the time line begins (0x143073010). Nobody tells the
+/// flight where it is before that, so its first step leads nowhere here too. Returns its height then.
 fn step(wings: &mut Wings, room: &Obstacles, height: f64, now: f64, dice: &mut Dice) -> f64 {
     wings.look(room, None, Point::new(0.0, 0.0, height));
     for rule in wings.looks(height) {
@@ -190,7 +191,7 @@ fn bots_fly_like_in_the_game() {
 
 /// With the switch, a bot keeps what the speed of its flight leaves of its whole speed: `sqrt(speed² - v²)`, or nothing, after each step
 /// (`Update Movement Speed` 27 to 1739). Without it, it always keeps all. The speed of the flight grows as in `Update Fly V2 Acceleration` (971 and 1953 to 2843), in numbers of 32 bits, until it flies
-/// 360 cm/s.
+/// 360 cm/s. In the frame in which it begins, it does so twice (AB_M_BOT 77934, 0x143073010).
 #[test]
 fn flights_take_their_part_of_the_speed() {
     let cases = [(true, false), (true, true), (false, false)];
@@ -229,7 +230,11 @@ fn flights_take_their_part_of_the_speed() {
                 number as f64 * SIMULATION.play.beat,
                 &mut dice,
             );
-            if next != height {
+            let steps = match (next != height, height == 0.0) {
+                (true, true) => 2,
+                (is_flying, _) => usize::from(is_flying),
+            };
+            for _ in 0..steps {
                 own += (frame * 500.0).min(360.0 - own);
                 share += (frame * (500.0 / 1000.0 * 2.0)).min(1.0 - share);
             }
@@ -417,8 +422,9 @@ fn flights_take_weights_below_zero() {
     assert_ne!(fly([-1.0, -3.0]), fly([0.0, 0.0]));
 }
 
-/// With a range below 0, a bot looks for its ceiling below the highest point of its body, so the floor is one. As soon as it flies, it is below that (`Get Wall Detection Vectors New` 3003 to 3263,
-/// AB_M_BOT 52204 to 52989 and `Resolve Next Fly Location`).
+/// With a range below 0, a bot looks for its ceiling below the highest point of its body, so the floor is one. As soon as it flies, its first step leads below that. The second one of the same frame leads
+/// back above the floor, because the lower end of its way is now the higher one and counts first (`Get Wall Detection Vectors New` 3003 to 3263, AB_M_BOT 52204 to 52989, 77934 and `Resolve Next Fly
+/// Location` 308, 0x143073010).
 #[test]
 fn flights_look_the_other_way_with_a_range_below_zero() {
     let first = |range: f64| {
@@ -435,5 +441,5 @@ fn flights_look_the_other_way_with_a_range_below_zero() {
         heights.find(|height| *height != 0.0)
     };
     assert!(first(200.0).is_some_and(|height| height > 0.0));
-    assert_eq!(first(-200.0), Some(-100.0 - BALL.radius - 2.0));
+    assert_eq!(first(-200.0), Some(-100.0 + BALL.radius + 2.0));
 }

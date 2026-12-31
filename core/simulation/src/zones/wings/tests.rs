@@ -64,7 +64,7 @@ fn flown(start: f64, factor: f32, frames: usize) -> f64 {
     f64::from(height)
 }
 
-/// A bot flies where the rules lead it, after the delay before its first choice, which ends in frame 36. An event sends it the other way until it has flown that, which is
+/// A bot flies where the rules lead it, after the delay before its first choice, which ends in frame 36. It goes two steps in that, one of them as its time line begins (0x143073010). An event sends it the other way until it has flown that, which is
 /// after 480 frames.
 #[test]
 fn bots_fly_by_rules() {
@@ -74,7 +74,7 @@ fn bots_fly_by_rules() {
     let way = 300.0 * SIMULATION.play.beat;
     assert_eq!(
         [heights[35], heights[275]],
-        [1, 241].map(|frames| flown(0.0, -1.0, frames))
+        [2, 242].map(|frames| flown(0.0, -1.0, frames))
     );
     assert!(wings.direction() < 0.0);
     wings.send(600.0, 0.0, &mut Dice(1));
@@ -136,6 +136,25 @@ fn a_floor_at_the_height_for_none_is_none() {
     };
     assert_eq!([lowest(-52.0), lowest(-50.0)], [0.0, 2.0]);
     assert!(lowest(-51.0) < 0.0, "{}", lowest(-51.0));
+}
+
+/// A bot looks anew in each frame, also if it only flies up and down (`CheckWallDistance` 76265 to 76417 in `AB_M_BOT`). So a plate that is in its body at first is its floor once all of it is above
+/// that, and it stays 2 cm above it on its way back.
+#[test]
+fn plates_become_floors_on_the_way_up() {
+    let plate = Solid {
+        shape: Shape::Box,
+        position: Point::new(0.0, 0.0, 1011.0),
+        rotation: Rotation::default(),
+        size: Point::new(1000.0, 1000.0, 2.0),
+        surface: Surface::Wall,
+    };
+    let (mut wings, plate) = (flier("down"), Obstacles::new(&[plate]));
+    wings.send(200.0, 0.0, &mut Dice(1));
+    let heights = fly(&mut wings, &plate, 1000.0, 480);
+    let highest = heights.iter().copied().fold(0.0, f64::max);
+    assert!(highest > 1190.0, "{highest}");
+    assert_eq!(heights[479], 1064.0);
 }
 
 /// Rules without something that the simulation needs are a mistake. A program with compiled rules already stops because they are not its own ones.
@@ -243,7 +262,7 @@ impl Flight {
     }
 }
 
-/// A flight has the same digits as in the game: each step of its speed and of its height has 32 bits. High above the middle of the map, a short step gets lost, and then the flight begins anew.
+/// A flight has the same digits as in the game, also in the step that it takes as it begins: each step of its speed and of its height has 32 bits. High above the middle of the map, a short step gets lost, and then the flight begins anew.
 #[test]
 fn flights_have_the_digits_of_the_game() {
     let mut dice = Dice(5);
@@ -280,21 +299,26 @@ fn flights_have_the_digits_of_the_game() {
         let mut wings = FLIGHT.wings(&settings);
         let (chance, rate) = (&mut Dice(case as u64), RATES[case % RATES.len()]);
         wings.keep_time(1.0 / rate);
+        let (mut flight, mut height) = (Flight::default(), start as f32);
+        let singles = own.map(|pair| pair.map(|value| value as f32));
+        let mut fly = |way: f64, height: f32| {
+            let next = flight.fly(way, height, (1.0 / rate) as f32, is_scaled, singles);
+            (next, flight.speed != 0.0)
+        };
         wings.begin(0.0, chance);
+        wings.wait_at(f64::from(height), 1.0);
         wings.go_on(0, 0.0, chance);
         wings.settle(0.0, chance);
-        let (mut flight, mut height) = (Flight::default(), start as f32);
+        let (first, _) = fly(wings.direction(), height);
+        let begun = wings.take_off();
+        assert_eq!(begun.is_some(), wings.direction() != 0.0, "{case}");
+        let way = f64::from(first) - f64::from(height);
+        assert_eq!(begun.unwrap_or_default(), way, "{case}");
+        height = first;
         for frame in 1..300 {
             let now = f64::from(frame) / rate;
-            let singles = own.map(|pair| pair.map(|value| value as f32));
-            let next = flight.fly(
-                wings.direction(),
-                height,
-                (1.0 / rate) as f32,
-                is_scaled,
-                singles,
-            );
-            lost += usize::from(next == height && flight.speed != 0.0);
+            let (next, has_speed) = fly(wings.direction(), height);
+            lost += usize::from(next == height && has_speed);
             wings.begin_frame();
             let found = wings.fly(f64::from(height), 1.0, now, chance);
             height = next;
@@ -338,6 +362,103 @@ fn flights_wait_as_many_frames_as_in_the_game() {
         let found = (1..).find(|_: &usize| wings.count_down(1.0 / rate)[2]);
         assert_eq!(found, expected, "{rate}");
         assert!(rate != 240.0 || found == Some(4));
+    }
+}
+
+/// Returns a flight that goes up with a speed that it draws anew with each direction and that it reaches at once, or down in one of 1000 cases. It does not look for anything.
+fn drawing(others: &[(&str, f64)]) -> Wings {
+    let own = [
+        ("is_blind", 1.0),
+        ("is_scaled", 1.0),
+        ("up.weight", 0.999),
+        ("up.time.min", 0.1),
+        ("up.time.max", 0.1),
+        ("up.speed.min", 100.0),
+        ("up.speed.max", 600.0),
+        ("up.speed.varies", 1.0),
+        ("up.speed.by_turn", 1.0),
+        ("up.acceleration", 1e6),
+        ("down.weight", 0.001),
+        ("down.speed.min", 100.0),
+        ("down.acceleration", 1e6),
+    ];
+    let all: Vec<_> = own.into_iter().chain(others.iter().copied()).collect();
+    FLIGHT.wings(&all)
+}
+
+/// Returns a value that the rules remember.
+fn value(wings: &Wings, name: &str) -> f64 {
+    let place = FLIGHT.program.place(name).expect("it is there");
+    wings.memory.get(place)
+}
+
+/// The first step of a flight comes before its direction gives it another speed, so it still has the least one (AB_M_BOT 23691 before 23753).
+#[test]
+fn first_steps_come_before_a_new_speed() {
+    let (mut wings, dice) = (drawing(&[]), &mut Dice(1));
+    wings.begin(0.0, dice);
+    wings.wait_at(0.0, 1.0);
+    wings.go_on(0, 0.0, dice);
+    let step = f64::from(100.0 * SIMULATION.play.beat as f32);
+    assert_eq!(wings.take_off(), Some(step));
+    assert!(value(&wings, "up.speed") > 101.0);
+}
+
+/// A way of an event can end with the first step of a flight already. If the bot is about to turn then, it only forgets that way, and the choice that would follow changes nothing but which direction it tries
+/// first (AB_M_BOT 78554, 23972, 50524).
+#[test]
+fn first_steps_can_end_a_way_within_a_turn() {
+    let (mut wings, dice) = (drawing(&[]), &mut Dice(1));
+    wings.begin(0.0, dice);
+    wings.send(0.1, 0.0, dice);
+    wings.settle(0.0, dice);
+    assert_eq!(value(&wings, "is_sent"), 1.0);
+    wings.wait_at(0.0, 1.0);
+    wings.go_on(0, 0.0, dice);
+    let tries = ["is_sent", "first_is_down", "second_is_down"].map(|name| value(&wings, name));
+    assert_eq!(tries, [0.0; 3]);
+    assert_eq!(wings.direction(), 1.0);
+    assert!(wings.take_off().is_some_and(|way| way >= 0.1));
+}
+
+/// Without such a turn, it chooses its next direction at once. That is so for a new life, in which a timer or a pause of the last one goes on: a new direction to the side delays the timer (`Add Movement Dodge
+/// Cooldowns` 866 in `AB_M_BOT`), and the pause ends (23691).
+#[test]
+fn first_steps_can_end_a_way_with_a_new_direction() {
+    let pausing = [
+        ("pauses", 1.0),
+        ("pause.min", 0.1),
+        ("pause.max", 0.1),
+        ("ignores_surfaces", 1.0),
+    ];
+    let dice = &mut Dice(1);
+    for is_pause in [false, true] {
+        let settings = if is_pause { &pausing[..] } else { &[] };
+        let mut last = drawing(settings);
+        last.begin(0.0, dice);
+        last.go_on(0, 0.0, dice);
+        last.settle(0.0, dice);
+        if is_pause {
+            let direction = FLIGHT.program.place("direction").expect("it is there");
+            last.memory.set(direction, -1.0);
+            last.end_timer(0.1, dice);
+        }
+        let mut wings = drawing(settings);
+        wings.begin(0.0, dice);
+        wings.keep(&last, true);
+        wings.send(0.1, 0.0, dice);
+        wings.settle(0.0, dice);
+        wings.wait_at(0.0, 1.0);
+        let tries = value(&wings, "first_is_down");
+        if is_pause {
+            wings.go_on(1, 0.0, dice);
+        } else {
+            wings.cool(1.0, 0.0, dice);
+        }
+        assert!(wings.take_off().is_some(), "{is_pause}");
+        assert_eq!(value(&wings, "is_sent"), 0.0, "{is_pause}");
+        assert_eq!(value(&wings, "first_is_down"), 1.0 - tries, "{is_pause}");
+        assert_eq!(wings.direction(), 1.0, "{is_pause}");
     }
 }
 

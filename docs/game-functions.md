@@ -2154,7 +2154,7 @@ Every function and event of the Blueprints that take part in a run. "only shown"
 | `AB_M_BOT` `InitTDS`, `UpdateMovementTDS`, `AdjustMovementTDS` | a recording moves the bot | `zones/takes.rs`, `adjust` in `walk.json` | whole |
 | `AB_M_BOT` `IsBotInCover?` | whether it sees the player | `fire/rifle.rs` | whole but for the type HUMAN |
 | `AB_M_BOT` `FlyUp/Down`, `ForceNextFlyMovement`, `UnlockFlyChecking` | ways up and down by events (V1) | `zones/glide.rs`, `Wings::send` | whole |
-| `AB_M_BOT` `FlyUp/Down_TL` | the frame of a flight by times | `move`, `fly`, `find_drain` in `flight.json` | whole |
+| `AB_M_BOT` `FlyUp/Down_TL` | the frame of a flight by times, and its begin | `move`, `take_off`, `fly`, `find_drain` in `flight.json`, `Actor::fly_by` | whole |
 | `AB_M_BOT` `UpdateNextMovementUD`, `UpdateNextMovementTimeUD`, `Update Next Fly Movement`, `Initiate Fly Up/Down`, `Force Next Fly Movement V2`, `InitFlySystem` | the next way up or down and its time (V2) | `choose` to `plan_up`, `take_next`, `begin` in `flight.json` | whole |
 | `AB_M_BOT` `Force Fly Up/Down V2` | an event sends a bot up or down | `send` in `flight.json`, `Done::Glide` | whole |
 | `AB_M_BOT` `Fly_TL_Linear`, `Fly_TL_Smooth_N` | how such a way goes on | `Glide::fly`, `Curve::part` | whole |

@@ -90,7 +90,7 @@
     "cool": [
       { "left": "time_is_over", "in": "time.end" },
       { "if": "time.runs and time.end <= cooldown.asked", "then": [
-        { "if": "joins", "then": ["go choose"], "else": ["time = time.end + cooldown.asked", "go start_timer"] }
+        { "if": "joins", "then": ["go choose"], "else": ["time = time.end + cooldown.asked", "go start_timer", "go arrive_at_once"] }
       ] }
     ],
     "cool_others": [
@@ -183,9 +183,10 @@
         ] }
       ] }
     ],
-    "turn_at_once": ["direction = next", "go start_timer", "renews = true", "then = after.turn", "go tell_turn"],
+    "turn_at_once": ["direction = next", "go start_timer", "go begin_turn"],
+    "begin_turn": ["renews = true", "then = after.turn", "go tell_turn"],
     "pause_is_over": [
-      { "if": "ignores_surfaces", "then": ["go turn_at_once"], "else": [
+      { "if": "ignores_surfaces", "then": ["direction = next", "go start_timer", "go arrive_at_once", "go begin_turn"], "else": [
         "direction = next",
         "then = after.pause",
         "go tell_turn"
@@ -202,7 +203,21 @@
         "stop time_is_over",
         "time.runs = time > 0",
         { "if": "time > 0", "then": [{ "wait": "time", "then": "time_is_over" }] },
-        "flies = true"
+        { "if": "not flies", "then": ["flies = true", "go take_off"] }
+      ] }
+    ],
+    "take_off": [
+      "go move",
+      { "if": "is_turning and is_sent and sent and flown >= abs(sent.way)", "then": ["go recall", "go choose_in_vain"] },
+      "go end_move"
+    ],
+    "arrive_at_once": [{ "if": "is_sent and sent and flown >= abs(sent.way)", "then": ["go recall", "go choose", "go end_move"] }],
+    "choose_in_vain": [
+      { "if": "not only_turns and not (alternates and direction)", "then": [
+        "first_is_down = not first_is_down",
+        { "if": "not (first_is_down and weighted(down.share)) and not weighted(up.share) and (first_is_down or not weighted(down.share))", "then": [
+          "second_is_down = not second_is_down"
+        ] }
       ] }
     ],
     "tell_turn": [{ "if": "has_turned", "then": ["tell turned"], "else": ["has_turned = true", "go answer"] }],
@@ -237,6 +252,7 @@
         "tell moves"
       ] }
     ],
+    "arrive": [{ "if": "is_sent and flown >= abs(sent.way)", "then": ["go recall", "go choose"] }],
     "end_move": [{ "if": "normalizes", "then": ["go find_drain"] }],
     "find_drain": [
       "go find_aim",
@@ -266,10 +282,7 @@
       "place = clamp(height + speed * step, floor.limit, ceiling.limit)",
       "way = abs(place - height)",
       { "if": "place == height", "then": ["acceleration = 0"] },
-      { "if": "is_sent", "then": [
-        { "if": "sent * acceleration > 0", "then": ["flown = flown + way"] },
-        { "if": "flown >= abs(sent.way)", "then": ["go recall", "go choose"] }
-      ] }
+      { "if": "is_sent and sent * acceleration > 0", "then": ["flown = flown + way"] }
     ],
 
     "send": [

@@ -371,16 +371,15 @@ fn glider(bot: &Profile) -> Glider {
     let ends = curves.get(name.as_str());
     let is_blind = wings::is_blind(bot);
     let stays = bot.is_exact() && !begins(&name);
-    let speed = if stays {
-        Some(0.0)
-    } else {
-        (!bot.flag("FlyIndipendedSpeed?")).then_some(speed)
-    };
     Glider {
-        speed,
+        speed: (!bot.flag("FlyIndipendedSpeed?")).then_some(speed),
         shortest: bot.number("MinimumDistanceThreshold"),
         ends: ends.copied().unwrap_or(AIMBEAST.play.usual_curve),
-        curve: curve(&name, bot.number("FlyEaseBlendExp")),
+        curve: if stays {
+            Some(Curve::Unknown)
+        } else {
+            curve(&name, bot.number("FlyEaseBlendExp"))
+        },
         is_whole: bot.flag("ForceFullMovement?"),
         ranges: heights(bot).map(|range| if is_blind { f64::NEG_INFINITY } else { range }),
         shares: [wings::share(bot).unwrap_or(f64::INFINITY); 2],
