@@ -621,6 +621,8 @@ pub struct Possession {
 pub struct Whims {
     /// All that a person recorded. A step whose action has no direction that the game knows ends the recording.
     pub steps: Vec<Option<Step>>,
+    /// How many times the recording has, which decide where it can begin. There can be more steps than that.
+    pub times: usize,
     /// How many steps follow each other from a drawn place.
     pub run: usize,
     /// After how many times the length of a frame it takes its direction and the turn of the body anew.

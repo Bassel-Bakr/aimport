@@ -144,6 +144,10 @@ pub struct Build {
     pub is_restless: bool,
     /// Whether its middle part gets shorter while it crouches.
     pub bends: bool,
+    /// The radius of the capsule with which it moves and half of the height of that, at its usual size, if these are not those of its body. The feet of both are at the same
+    /// place. That is so for a bot with a model, and each change of its size puts that back to where it was at first (`LoadBotModel` 3439 to 3892 and `Update Bot Size By
+    /// Multiplier` 3636 to 4089 in `AB_M_BOT`).
+    pub capsule: Option<[f64; 2]>,
 }
 
 impl Build {

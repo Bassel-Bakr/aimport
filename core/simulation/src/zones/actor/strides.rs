@@ -17,9 +17,10 @@ use physics::walls::Rule;
 impl<R: Rule> Actor<'_, R> {
     /// Moves as a capsule from now on, if its game does that. The same body may have walked at the end of its last life.
     pub(super) fn step_up(&mut self, has_walked: Option<bool>) {
-        let hitbox = self.hitbox();
         let gait = self.manner.gait.as_ref();
-        self.run.feet = gait.map(|gait| Feet::new(hitbox, PHYSICS.ground.peaks, gait.jump));
+        let ([_, half], size) = (self.block(), self.walker());
+        let mount = size[1] - half;
+        self.run.feet = gait.map(|gait| Feet::new((size, mount), PHYSICS.ground.peaks, gait.jump));
         let blank = gait.map(|gait| gait.blank);
         let has_walked =
             has_walked.unwrap_or_else(|| blank.is_some_and(|blank| self.run.has_lain(blank)));
@@ -235,13 +236,9 @@ impl<R: Rule> Actor<'_, R> {
         }
     }
 
-    /// Returns how much room there is on a line down from the lower end of its target (`Check Floor Clearance` 75 to 539 in `AB_M_BOT`).
-    fn legroom(&self) -> f64 {
-        let obstacles = self.run.traveler.obstacles;
-        let way = obstacles.way(self.middle(), Point::new(0.0, 0.0, -1.0));
-        let low = self.marks().ends[0];
-        let far = way.map_or(SIMULATION.zones.endless, |way| (way - low).max(0.0));
-        far.min(self.guest_way(low, Point::new(0.0, 0.0, -1.0)))
+    /// Returns how much room there is on a line down along its body, from the lower end of its target (`Check Floor Clearance` 75 to 539 in `AB_M_BOT`).
+    pub(super) fn legroom(&self) -> f64 {
+        self.room_along(self.marks().ends[0], self.up() * -1.0)
     }
 }
 

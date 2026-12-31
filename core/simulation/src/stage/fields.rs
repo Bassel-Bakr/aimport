@@ -291,10 +291,12 @@ impl<'a, R: Rule> Stage<'a, R> {
     }
 
     /// Hurts the player, and tells whether they die of it. The things of the map do at the place of the next life what they do there before anything else happens, so a throw of a launch pad is the
-    /// last push until then, and the push of the hit itself comes after it (AB_C_Trainer 64898, 66240 and 66788, AB_M_BOT 1799 and 2065).
+    /// last push until then, and the push of the hit itself comes after it (AB_C_Trainer 64898, 66240 and 66788, AB_M_BOT 1799 and 2065). A death that ends the run leads to no new place
+    /// (AB_C_Trainer 65065).
     pub(crate) fn hurt(&mut self, hero: &mut Hero, damage: f64) -> bool {
-        let is_dead = hero.suffer(damage, Point::default());
-        if is_dead && hero.comes_back() {
+        let is_last = self.dies_once();
+        let is_dead = hero.suffer(damage, Point::default(), is_last);
+        if is_dead && !is_last && hero.comes_back() {
             let old = hero.drop_pushes();
             self.meet(hero, Came::Appears, hero.next());
             hero.keep_pushes(old);

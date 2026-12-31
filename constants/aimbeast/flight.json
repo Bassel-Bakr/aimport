@@ -22,6 +22,7 @@
     "frames.before_looking_again": 3.0,
     "gap.ceiling": 2.0,
     "gap.floor": 2.0,
+    "height.unknown": -1.0,
     "last_try.down": 0.5,
     "share.gain": 2.0,
     "share.whole": 1000.0
@@ -106,13 +107,13 @@
 
     "look_up": [
       "ceiling.way = max(sign(ceiling.sight) * (ceiling.height - height - up.mark), 0)",
-      "ceiling.limit = either(ceiling.sight and ceiling.way <= abs(ceiling.sight) * lean, ceiling.height - up.mark - gap.ceiling, endless)",
+      "ceiling.limit = either(ceiling.sight and ceiling.way <= abs(ceiling.sight) * lean and ceiling.height - up.mark != height.unknown, ceiling.height - up.mark - gap.ceiling, endless)",
       "ceiling.is_close = ceiling.way <= ceiling.sight * lean and ceiling.way < ceiling.range * lean",
       { "if": "ceiling.is_close", "then": ["go surface_is_close"] }
     ],
     "look_down": [
       "floor.way = max(sign(floor.sight) * (height - down.mark - floor.height), 0)",
-      "floor.limit = either(floor.sight and floor.way <= abs(floor.sight) * lean, floor.height + down.mark + gap.floor, -endless)",
+      "floor.limit = either(floor.sight and floor.way <= abs(floor.sight) * lean and floor.height + down.mark != height.unknown, floor.height + down.mark + gap.floor, -endless)",
       "floor.is_close = floor.way <= floor.sight * lean and floor.way < floor.range * lean",
       { "if": "floor.is_close", "then": ["go surface_is_close"] }
     ],

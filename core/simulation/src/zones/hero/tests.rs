@@ -130,7 +130,7 @@ fn health_has_32_bits() {
         SIMULATION.play.beat,
     );
     let mut hero = Hero::new(&stand);
-    let hits = (1..).find(|_: &usize| hero.suffer(1.2, Point::default()));
+    let hits = (1..).find(|_: &usize| hero.suffer(1.2, Point::default(), false));
     let mut left = 150.0_f32;
     let expected = (1..).find(|_: &usize| {
         left -= 1.2;
@@ -190,7 +190,7 @@ fn leap(dies: bool) -> f64 {
     };
     hero.step(ahead, 0.0);
     if dies {
-        assert!(hero.suffer(1000.0, Point::default()));
+        assert!(hero.suffer(1000.0, Point::default(), false));
     }
     hero.step(leaps, SIMULATION.play.beat);
     let speed = hero.speed();

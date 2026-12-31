@@ -83,9 +83,16 @@ impl Fitting {
     /// any, it may not appear. Half of its height is only added if something lifts it, which can be another answer than that for its usual place.
     fn step(&self, free: Option<Point>, half: f64, lifts: bool) -> Option<Point> {
         let own = if self.lifts { self.body[1] } else { 0.0 };
-        let raised = Point::new(0.0, 0.0, if lifts { half - own } else { -own });
+        let way = self.way(free, if lifts { half } else { 0.0 })?;
+        Some(way - Point::new(0.0, 0.0, own))
+    }
+
+    /// Returns how far from the place where the game asks for room the middle of a body appears that is lifted so far, for the step to a free place if there is one. Without any, it may
+    /// not appear.
+    fn way(&self, free: Option<Point>, lift: f64) -> Option<Point> {
+        let raised = Point::new(0.0, 0.0, lift);
         match free.filter(|_| self.asks) {
-            Some(step) if self.moves => Some(step - Point::new(0.0, 0.0, own)),
+            Some(step) if self.moves => Some(step),
             Some(step) if step == Point::default() => Some(raised),
             _ => self.stays.then_some(raised),
         }
@@ -347,20 +354,18 @@ impl<'a, R: Rule> Stage<'a, R> {
         let turn = Some(exact(quaternion(
             [pitch, yaw, roll].map(|angle| angle as f32),
         )));
-        let room = || {
-            role.room(
-                &Capsule {
-                    middle,
-                    radius,
-                    half,
-                    axis,
-                    turn,
-                    coat: 0.0,
-                },
-                &self.bodies,
-            )
+        let body = Capsule {
+            middle,
+            radius,
+            half,
+            axis,
+            turn,
+            coat: 0.0,
         };
-        let free = fitting.asks.then(room).flatten();
+        let free = fitting
+            .asks
+            .then(|| role.room(&body, &self.bodies))
+            .flatten();
         let step = fitting.step(free, half, fitting.lifts || is_empty)? + (middle - own);
         Some(Entrance { area, step, build })
     }
@@ -379,20 +384,19 @@ impl<'a, R: Rule> Stage<'a, R> {
     }
 
     /// Lets the bot of a slot appear without a file in its first life. The class says nothing about its size, so that is 0 if it has not read the body of a file before
-    /// (`Respawn Bot At Location & Initiate` 5472 to 5496).
-    pub(super) fn come_empty(&mut self, index: usize, gate: usize, now: f64) {
+    /// (`Respawn Bot At Location & Initiate` 5472 to 5496). It also asks for room at its place, and tells whether it may appear (1442 to 1626 and 2658).
+    pub(super) fn come_empty(&mut self, index: usize, gate: usize, now: f64) -> bool {
         let Some(gates) = self.gates() else {
-            return;
+            return false;
         };
         let [kind, point] = self.search.origin;
-        let Some(place) = gates
-            .fittings
-            .get(kind)
-            .and_then(|fitting| fitting.places.get(point))
-            .copied()
-        else {
-            return;
+        let Some((fitting, role)) = gates.fittings.get(kind).zip(self.roles[kind].as_ref()) else {
+            return false;
         };
+        let Some(place) = fitting.places.get(point).copied() else {
+            return false;
+        };
+        self.gather_bodies(Some(index), self.slots[index].bulk.is_solid);
         let turn = gates.points[point].turn.upright();
         let axis = turn.axes()[2];
         let guise = self.slots[index]
@@ -400,18 +404,28 @@ impl<'a, R: Rule> Stage<'a, R> {
             .guise
             .and_then(|kind| self.custom(kind));
         let [radius, half] = guise.map_or([0.0; 2], |custom| custom.body);
-        let body = Capsule {
-            middle: place + Point::new(0.0, 0.0, half),
+        let mut body = Capsule {
+            middle: place,
             radius,
             half,
             axis,
             turn: Some(turn),
             coat: 0.0,
         };
+        let free = fitting
+            .asks
+            .then(|| role.room(&body, &self.bodies))
+            .flatten();
+        let Some(way) = fitting.way(free, half) else {
+            self.slots[index].fail(gate, None);
+            return false;
+        };
+        body.middle = place + way;
         self.slots[index].husk = Some(Husk { gate, body });
         self.spawned.extend([index]);
         self.pool.retain(|other| *other != index);
         self.close_behind(index, gate, now);
+        true
     }
 
     /// Tells whether the body of a bot or of the player touches the ball around a point (`AI_Spawn` `IsAnyBotInRange?`). A bot has the size that it has

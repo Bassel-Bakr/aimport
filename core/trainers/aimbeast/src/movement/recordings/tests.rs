@@ -47,15 +47,42 @@ fn recordings_play_the_same_steps() {
 /// Reads a recording with these directions.
 fn tape(directions: &[(f64, &str)]) -> Recording {
     let actions = directions.iter().map(|(_, name)| name.replace('+', " "));
-    let actions = actions.map(|name| FString::new(&name)).collect();
-    let starts = directions.iter().map(|(time, _)| *time as f32).collect();
+    let actions: Vec<_> = actions.collect();
+    let starts: Vec<_> = directions.iter().map(|(time, _)| *time as f32).collect();
+    let pattern = read(&recorded(&actions, &starts)).value;
+    pattern.recording.expect("the game can play it")
+}
+
+/// Reads the file of a recording with these actions, which begin at these times.
+fn recorded(actions: &[String], starts: &[f32]) -> Profile {
+    let actions = actions.iter().map(|name| FString::new(name)).collect();
     let records = vec![
         ("A_Idle_Actions", Value::Strs(actions)),
-        ("A_Idle_Times", Value::Floats(starts)),
+        ("A_Idle_Times", Value::Floats(starts.to_vec())),
     ];
-    let profile = with_files(&[file(&RECORDING, records)], |files| {
+    with_files(&[file(&RECORDING, records)], |files| {
         files.load(&RECORDING, &MOVEMENT_RECORDS, NAME)
-    });
-    let pattern = read(&profile).value;
-    pattern.recording.expect("the game can play it")
+    })
+}
+
+/// An action behind the last time is a step too. Each time that is missing is 0, so such a step ends with the next frame (`AB_C_Trainer` 15468 to 15674). How many places the
+/// game can draw depends on the times alone (58753).
+#[test]
+fn actions_without_a_time_are_steps() {
+    let actions = ["Left", "Right", "Left", "Nowhere", "Right"].map(str::to_owned);
+    let [usual, ..] = takes(&recorded(&actions, &[0.0, 1.5])).lists;
+    let steps = usual
+        .steps
+        .iter()
+        .map(|step| step.map(|step| (step.sideways, step.time)));
+    let [left, right] = [Some(Half::There), Some(Half::Back)];
+    let expected = [
+        Some((left, 1.5)),
+        Some((right, -1.5)),
+        Some((left, 0.0)),
+        None,
+        Some((right, 0.0)),
+    ];
+    assert_eq!(steps.collect::<Vec<_>>(), expected);
+    assert_eq!(usual.times, 2);
 }

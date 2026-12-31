@@ -94,9 +94,11 @@ fn possession(profile: &Profile, files: &mut Files) -> Option<Sourced<Possession
 /// Reads what a recording does with a player in a scenario that is played (`AB_C_Trainer` 48973 to 51842).
 fn whims(player: &Profile, recording: &Profile) -> Whims {
     let takes = recordings::takes(recording);
+    let [usual, ..] = takes.lists;
     let stops = player.number("GameVersion") as f32 >= AIMBEAST.zone_read.stopping_player as f32;
     Whims {
-        steps: takes.usual.into_vec(),
+        steps: usual.steps.into_vec(),
+        times: usual.times,
         run: takes.run,
         frames: AIMBEAST.zone_read.led_frames,
         pause: AIMBEAST.play_gaits.recorded_timer,
@@ -107,6 +109,6 @@ fn whims(player: &Profile, recording: &Profile) -> Whims {
             0.0
         },
         time: recording.signed_range("IdleMinTime", "IdleMaxTime"),
-        is_empty: takes.led.is_some(),
+        is_empty: takes.is_led,
     }
 }

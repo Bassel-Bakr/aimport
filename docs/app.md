@@ -328,6 +328,8 @@ game's own code with the random numbers of ours, and a test compares them. In sh
 - **Limit.** A surface within a range also stops the middle of the body 2 cm before the place where the body would touch it, whatever its direction and its speed
   are. One that is further away than the range at one look and passed at the next one does not. If the body is in a surface already, because a slope came
   to it, the limit moves it out by 2 cm in each frame (C-076). Until 2026-12-27, the pictures only did that 60 times a second.
+- **A height of -1** **[read]**. The game notes -1 for the height at which a floor or a ceiling stops the bot if it has seen none (53268, 54398). So one that would stop the middle of the body at a height of exactly -1 does not stop it (`Resolve Next Fly Location` 130 and 164),
+  but still turns the bot around (53188, 54318).
 - **Speed.** With `FlySpeedScaledAccelerationDeceleration`, the speed changes by the accelerations and decelerations in cm/s². Without it, a share from -1 to 1
   of the full speed changes by 2/1000 of them in a second. Random speeds are drawn at a change of the direction, and with `ON TIMER` also when the bot
   goes on in the same one. With any other text than `ON SWAP` and `ON TIMER`, in these letters, only a flight that an event asks for draws them (`Update Current Fly Up / Down Speed` 7688 and 7705, 1031) **[read]**.
@@ -388,7 +390,10 @@ direction in all, and a test compares them. In short:
   the highest speed of a fall (2456), the way to its place, blinks and other delays, and last all timers, the one that ended first before the others. A time line that begins on the way still runs in the same frame.
 - **From where a bot looks** **[read]** (`Get Wall Detection Vectors New` 8487 to 8582, `Check Ceiling Clearance` 7866, 8124, `core/simulation/src/zones/marks.rs`). Each look begins at the
   edge of the part of the body that is there, so it follows every change of the size at once. The look up and the room for a jump begin at the top of the head, if the bot shows one. In files before
-  version 1.9, a look is a multiple of the size of that part instead of the range from the settings, so it gets longer with the body too.
+  version 1.9, a look is a multiple of the size of that part instead of the range from the settings, so it gets longer with the body too. What is between the middle of the target and that edge is no wall, no floor
+  and no ceiling, also for `V1` (2875 and 3424), for a jump and for a jetpack, and a look that begins inside of a block leaves it freely.
+- **The room for jumps and jetpacks** **[read]** (`Check Ceiling Clearance` 94 to 466, `Check Floor Clearance` 75 to 403). The bot looks for it anew each time that it wants to jump, and with a jetpack in each frame, so a ceiling counts from its edge on. A bot
+  that leans looks up and down along its body. The player's body counts as well.
 - **Boxes** **[read]** (7396, 7411). `BoxWidth` leads ahead and back, and `BoxLength` to the sides. Their looks begin there, and the capsule with which a box moves is as wide as its `BoxWidth`. Shots
   and explosions meet the box with both sides, turned like the bot (`core/simulation/src/session/shapes.rs`), and the page shows it like that (see "How the page shows bots").
 - **Numbers of 32 bits** **[read]**. The game reckons with these alone, and rounds after each step, so the simulation does that too, in the order of the Blueprints. It changes what a bot or the player does here:
@@ -464,6 +469,7 @@ direction in all, and a test compares them. In short:
   and 930 to 1098) once more is left of the time on the other level axis than the delay that is drawn, once nothing runs there, as with a time of 0, and at a pause between two directions. Without `EnableJoinDirectionsBelowCooldown`, a new direction only makes the time of the others longer, so there is no chain. A bot
   without a movement of its own never sets a new time (65415, 72568), so there it matters what is left of the old one. If none of that can happen any more on both level axes, the chain never ends, and the game closes with a full stack **[inferred]**.
   - A direction up or down that an event gives the flight (`FLY UP/DOWN` with `V2 (LMP)`) does this last, too: first all events answer to it with all that comes of them, and only then does it delay the level axes **[read]** (`Force Fly Up/Down V2` 102834, 24214 and 24190).
+    If several events answer to the same thing, such as a hit, the next one of them only comes after all of that. **Limit.** An event that still waits for a direction up or down, and that a new one lets come first, comes once here and twice in the game.
   - **Only ours.** The chain goes on as in the game, however long it is. At its 2nd, 4th, 8th direction and so on, `Legs::can_end` (`core/simulation/src/zones/legs.rs`) looks whether it can still end: it plays the rules of the game (`cool_sides`, `cool_ends`) on a copy of each level axis with the shortest delay, and with the lowest and the highest number for
     each draw. If neither axis can end the chain, no direction of that moment leads to another one any more. In the game, such a run would be over.
 - After a blink with `OverrideMovementDirToBlinkDir?`, a bot goes on in the direction of the blink at once, also with a recorded movement, and nothing is left of a pause between two
@@ -471,12 +477,13 @@ direction in all, and a test compares them. In short:
   the bot takes the direction that it has noted for then **[read]** (13549 to 13698, 104224, 106058).
 - A bot with a recorded movement turns away from walls, too (`AdjustMovementTDS` 79399). In each frame, only the first of these counts: a wall to the left, to the right, back, and ahead, or the ends of its
   distance instead of the last two. It then goes the opposite way until its next step, also if the step does not lead to that side at all. Each of its lists has one delay that nothing ends, so a new movement
-  profile draws another place at once, but the step there ends when the last one would have ended. With `FinishDodgeBeforeSwap?`, it goes on at the same place in the new recording.
+  profile draws another place at once, but the step there ends when the last one would have ended. With `FinishDodgeBeforeSwap?`, it goes on at the same place in the new recording. The step after that is in the same list as the last one, also if the player does not choose the list in
+  the new recording. If the new recording has nothing at that place of that list, the recording ends there until something else draws a place **[read]** (`LoadMovementProfile` 217 to 2053, 20578 to 21258).
 - A chance is met if the random number from 0 to 1 is not above it, and one of 0 never is (`RandomBoolWithWeight`, 0x142d40860). If a drawn number is on the border of two weights, the
   later one counts (`GetDirectionFromMap` 7031, `InRange_FloatFloat` 0x142d3d1a0).
 - `constants/aimbeast/tries.json` has the looping timers for stops, for crouching and for several jumps in the air. A recorded movement tries to stop, crouch and
   jump every 0.2 s. It crouches with the factors of the last movement profile that the same bot had, which are 0 at first.
-- Recorded movement can have a list for each direction of the keys of the player. If the player stands still when the bot draws the next part, the recording ends.
+- Recorded movement can have a list for each direction of the keys of the player. If the player stands still when the bot draws the next part, the recording ends. While the game has no player any more, the bot takes the usual list **[read]** (79690).
   With opposite keys, the right one and the one ahead count, and two or four of them are like none **[read]** (`CheckIfIdle` in `AB_C_Trainer`).
 - With `SizeShiftingType` = `Health Based`, the size follows the health, and a bot without any has the smallest size. With `Session Time`, it follows the share of the
   time limit that is left, which is all of it without a limit, and more than that after enough `TIME BONUS`. Every type with another name is a sequence. A change
@@ -573,7 +580,8 @@ direction in all, and a test compares them. In short:
   movement profile of the same body said, also if that was another kind of bot, or 0 of its height and speed if there was none, which is the default of the class.
 - A recording that moves the player goes on over a death **[read]** (`StartPossession` 52355 in `AB_C_Trainer`), and any file of a recording does that, whatever is in it. Without its file, the keys of the player work
   (48853 to 52330). It runs with the same steps, delays and timers as those of bots (`core/simulation/src/zones/reins.rs` and `takes.rs`):
-  - Each step is a `Delay` (1085 to 15674), so it lasts whole frames.
+  - Each step is a `Delay` (1085 to 15674), so it lasts whole frames. An action without a time is a step as well, for the player and for bots. Each missing time is 0, so it ends with the next frame (15468 to 15674). Only the number of times
+    decides at which places a part can begin (58753).
   - A timer takes the direction of the step and the turn of the body (`UpdateNextMovementPosition` 53067). It sets itself anew with the length of three frames, which is a bit more than three
     frames in numbers of 32 bits, so it rings in every fourth one. `ReceiveTick` (52947) hands that to the movement, but only after the one of its frame. A step without a direction leads
     away from the middle of the map.
@@ -590,7 +598,7 @@ direction in all, and a test compares them. In short:
 - A jump gives a bot its speed only if it does not already rise faster **[read]** (`DoJump`, 0x1429f9990 in the program). With `JumpMaxCount` = 0, it never jumps, but
   its events hear `ON JUMP` all the same (`JumpTimerEvent` 104021). The
   room above a bot is measured from the top of its target or of its head (`Check Ceiling Clearance`). The room below it, which only a jetpack minds, is measured on a line down
-  from the lower end of its target, and nothing within 10,000 cm is enough room **[read]** (`Check Floor Clearance`).
+  from the lower end of its target, and nothing within 10,000 cm is enough room **[read]** (`Check Floor Clearance`). **Limit.** Here, something that is farther away still counts, which only matters to a bot that wants more room than that.
 - A bot that comes back is the same one in the game (`Reset Bot Variables`, `core/simulation/src/zones/carried.rs`). It still knows how likely its directions were
   because of walls, which try came first, which profile chance last found and when its jetpack may stop. It begins with its own
   speed, because its death puts the time line of the crouch back to the begin, which sets it (`Disable Bot` 1431).
@@ -771,7 +779,8 @@ conversions.
   shots, and a hit can kill it (`Disable Bot` 434, 5455 to 5603). If the last life had no file either, the game begins that life as usual with all settings that the bot still knows, and still nobody sees it (1442 to 2054). One that has never lived
   keeps its place among those that are there and its spawn point until `UPDATE BOT AMOUNT` takes it away. `DESTROY BOTS` spares all of them, because they have no name. A body of a last life
   stands still, unless something has begun after its death (see above). A try to appear that fails takes the file away as well (2658), so the
-  next bot of that slot begins without one, with the body that the game had read for the failed try. A bot without a file never appears in the air, and closes the spawn point where it has appeared when it goes away, like
+  next bot of that slot begins without one, with the body that the game had read for the failed try. A bot without a file asks for room like all others (1514 and 2658). It is missing at the end of a run too, so the events for `BOT COUNT` hear of it
+  (`Reset Bots Pool` 592, `OnBotDisabled` 10413). It never appears in the air, and closes the spawn point where it has appeared when it goes away, like
   one from before version 1.4 (922, `Disable Spawn` 687). A number without a bot has the group that `BotsGroups` says for it, or 0 behind its end (3296). A body without any size still is one for the engine, 0.0001 cm large (0x142e8e0cb to 0x142e8e0ed), so it keeps its spawn point taken.
   A dead bot that goes away once more, because of its events, loses the delays that its timers have begun meanwhile (636).
 - **A scenario without bots or points [read].** With a `BotNumber` of 0, nobody appears until `UPDATE BOT AMOUNT` asks for more (`Spawn AI` 4828 to 4967). Without any spawn point in the map, the game does not even begin the events of the scenario
@@ -953,6 +962,9 @@ conversions.
   begins at the ground if the height that it really got is at most 0.5 cm (`AB_M_BOT` 366 to 3214). With `OnlyHeadshot?`, a
   hit of the body does not count, but still pushes (34222). The page tells the way of each hit for that.
 - **Turning.** Bots only turn to the sides **[read]** (0x142e935b0, 0x142b2c250): nothing in `AB_M_BOT` changes that rule of the engine for characters.
+- **Bots of the kind HUMAN [read]** (`LoadBotModel` 3439 to 3892, `Update Bot Size By Multiplier` 3636 to 4089). They walk with a capsule of 45 cm in radius and 180 cm in height, times `HumanBodyScale` and all changes of the size, whose lower end is where the feet of the model are. Shots
+  meet the model and not this capsule. The capsule keeps its middle while the size changes, so the model goes up or down with its feet. Each change also puts the model back to `HeightFromGround`, where it was at first. So the flight of a bot whose size changes begins anew in each frame.
+  Only a way of `V1` puts the model where it wants to have it in each frame (74968). **Limit.** While a leaning bot turns, its capsule turns around the middle of the model and not the other way around, which is up to 9 cm times the scale.
 - **Leaning [read]** (`core/simulation/src/zones/lean.rs`). A spawn point that looks up or down leans its bot by this angle, for its whole life (`GetNextSpawnPoint` 1361 to 1407 in
   `AI_Spawner_Manager`, which leaves out a turn to the side like that of a head, and `AB_M_BOT` 922). The bot turns to the player all the same, so it leans to the player or away from them. Nothing stands
   it up again (0x142a03831 only does that for characters that turn to where they move) but a teleporter, whose way out has no turn at all (`Teleporter` 1150), and with `LockRotationOnSpawn?` that
@@ -991,7 +1003,7 @@ conversions.
   same frame hurts the new life already, and the player moves on in the next frame. The things of the map at the new place act within the hit as well: what the player touches there comes as they are put there (66240), and
   then each launch pad there throws them, also one that they touched already (`LaunchpadFix` 66788). The push of the hit comes after that and takes the place of the throw, also if it is 0 (`AB_M_BOT` 1799, 2065 and
   `ApplyKnockback` 363). Damage by the end of a size pushes nobody, so there the throw stays. In a map without a spawn point, a death leads nowhere **[read]** (65734 to 65963): it counts, and one by a hit gives all health back (64912),
-  but one in a `Kill_Block` does not even do that (65349), and the player just goes on.
+  but one in a `Kill_Block` does not even do that (65349), and the player just goes on. With `OnPlayerDeath` = `END SESSION`, the run ends within the hit, and there is no next life: the player stays where they are and has all health again (65065 to 65101).
 - **Shaken views [read]** (`AB_C_Trainer` 28690, `Aimpunch_TL`). A shot that hits turns the view of the player up for 0.1 s: in each frame by
   `AimPunchBody` or `AimPunchHead` times 0.025°, times the part of this time that is over. So a computer with more frames turns it further, as in the game. A
   later hit begins this anew. Balls never do it. The server turns the view, so such a turn does not count as a move of the mouse, which would take some of the

@@ -55,6 +55,22 @@ fn random_capsules_have_random_heads() {
     assert_eq!([heads(false, false), heads(true, true)], [None; 2]);
 }
 
+/// Only a human moves with a capsule that has another size than its body (`LoadBotModel` 3507 to 3591 in `AB_M_BOT`).
+#[test]
+fn humans_move_with_their_own_capsule() {
+    let capsule = |kind: &'static str| {
+        let records = vec![("BotType", text(kind)), ("HumanBodyScaleMin", number(1.5))];
+        with_files(&[file(&BOT, records)], |files| {
+            let bot = files.load(&BOT, &BOT_RECORDS, NAME);
+            let hitbox = hitbox(&bot, &mut Vec::new());
+            build(&bot, &hitbox).capsule
+        })
+    };
+    let [radius, half] = capsule("Human").expect("it has its own");
+    assert!((radius - 67.5).abs() < 1e-9 && (half - 135.0).abs() < 1e-9);
+    assert_eq!(["SPHERE", "CAPSULE", "BOX"].map(capsule), [None; 3]);
+}
+
 /// A body has the same size, and so does its head. Its target is as high above the point where it
 /// appears. AimPort takes the mean of random sizes.
 #[test]

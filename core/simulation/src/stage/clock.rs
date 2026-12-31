@@ -262,9 +262,14 @@ impl<R: Rule> Stage<'_, R> {
         }
     }
 
+    /// Tells whether a death of the player by a hit ends the run (`On Player Death` in `AB_C_Trainer`).
+    pub(crate) fn dies_once(&self) -> bool {
+        self.clock.is_some_and(|clock| clock.rules.dies_once)
+    }
+
     /// Ends the run if the player has died by a hit and that is enough (`AB_C_Trainer` L2325 and L2334).
     pub(crate) fn look_at_deaths(&mut self, deaths: u32) {
-        if self.clock.is_some_and(|clock| clock.rules.dies_once) {
+        if self.dies_once() {
             self.wind(|clock, now| clock.mourn(deaths, now));
         }
     }

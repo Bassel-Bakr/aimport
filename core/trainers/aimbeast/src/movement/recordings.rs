@@ -8,7 +8,7 @@ use crate::file::files::Profile;
 use crate::file::format::{FString, Value};
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::{Half, Pattern, Recording, Step, recorded_swing};
-use simulation::zones::takes::{List, Takes};
+use simulation::zones::takes::{LISTS, List, Takes};
 
 /// Reason for a bot that repeats the movement of a player.
 pub(crate) const RECORDED: &str = "the game plays short parts of the recorded movement in a random order, so it becomes a random one with similar times";
@@ -51,8 +51,9 @@ pub(crate) fn read(profile: &Profile) -> Sourced<Pattern> {
     profile.sourced(pattern, caveats)
 }
 
-/// The names of the lists for the directions of the player, in the order of [`Takes::led`].
-const LED: [&str; 8] = [
+/// The names of the lists, in the order of [`Takes::lists`].
+const NAMES: [&str; LISTS] = [
+    "Idle",
     "Right",
     "Left",
     "Forward",
@@ -69,35 +70,39 @@ pub(crate) fn is_led(profile: &Profile) -> bool {
 }
 
 /// Reads everything that a person recorded, for a scenario that is played (`UpdateMovementTDS` in `AB_M_BOT`). The lists for the
-/// directions of the player count if that for the left has more than one step.
+/// directions of the player count if that for the left has more than one step. All others are there too, because a step of the last recording can go on in one of them.
 pub(crate) fn takes(profile: &Profile) -> Takes {
     Takes {
-        usual: list(profile, "Idle"),
-        led: is_led(profile).then(|| LED.map(|name| list(profile, name))),
+        lists: NAMES.map(|name| list(profile, name)),
+        is_led: is_led(profile),
         run: AIMBEAST.movement_recordings.run,
     }
 }
 
-/// Reads a list of steps. What is missing in it counts as 0, so the last step has no time.
+/// Reads a list of steps, with one for each action and each time. A time that is missing counts as 0, so the last step has no time, and neither has an action behind
+/// all times (21307 to 21467 in `AB_M_BOT`, 15468 to 15628 in `AB_C_Trainer`).
 fn list(profile: &Profile, name: &str) -> List {
-    let Some(Value::Floats(times)) = profile.value(&format!("A_{name}_Times")) else {
-        return List::default();
+    let times = match profile.value(&format!("A_{name}_Times")) {
+        Some(Value::Floats(times)) => times.as_slice(),
+        _ => &[],
     };
     let actions = match profile.value(&format!("A_{name}_Actions")) {
         Some(Value::Strs(actions)) => actions.as_slice(),
         _ => &[],
     };
-    let ends = times.iter().skip(1).copied().chain([0.0]);
-    let steps = times.iter().zip(ends).enumerate();
-    let steps = steps.map(|(number, (start, end))| {
+    let time = |number: usize| times.get(number).copied().unwrap_or_default();
+    let steps = (0..times.len().max(actions.len())).map(|number| {
         let [sideways, forward] = ways(&actions.get(number)?.to_string())?;
         Some(Step {
             sideways,
             forward,
-            time: f64::from(end - start),
+            time: f64::from(time(number + 1) - time(number)),
         })
     });
-    steps.collect()
+    List {
+        steps: steps.collect(),
+        times: times.len(),
+    }
 }
 
 /// Returns where an action leads to the sides and ahead or back, if the game knows it.

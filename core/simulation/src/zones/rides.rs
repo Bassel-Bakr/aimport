@@ -73,11 +73,11 @@ impl Run<'_> {
         let (base, before) = self.carrier?;
         let obstacles = self.traveler.obstacles;
         let after = obstacles.place(base).filter(|after| *after != before)?;
-        let body = self.shape();
+        let (middle, body) = (self.middle(), self.shape());
         let places = [before, after];
         let way = carried(body.middle - Point::new(0.0, 0.0, body.half), places);
         if let Some(feet) = &mut self.feet {
-            let middle = feet.go_along((obstacles, base), body.middle, way, &mut self.ways);
+            let middle = feet.go_along((obstacles, base), middle, way, &mut self.ways);
             self.shift(middle);
             return Some(places);
         }

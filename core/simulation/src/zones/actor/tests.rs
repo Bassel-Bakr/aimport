@@ -1384,19 +1384,19 @@ fn flights_come_before_the_movement() {
     }
 }
 
-/// An event that sends a flight another way lets the others answer to that before it delays the axes of the walk (`Force Fly Up/Down V2` 24214 and 24190 in `AB_M_BOT`). So a new direction to the side
-/// that comes of it already has its own time of 0.3 s then, and gets the delay of 0.5 s on top. No event hears of the first direction of a flight (24165).
-#[test]
-fn sent_flights_delay_the_others_after_the_events() {
+/// Lets an event give a bot's flight a direction as it is hit, and another one turn the bot to the other side as something happens. Returns after which time it chooses a side anew then,
+/// if a new direction to the side has 0.3 s and one of the flight delays that by 0.5 s.
+fn left_after_a_flight(cue: Cue) -> f64 {
+    let mut left = 0.0;
     let cools = [("cools", 1.0), ("cooldown.min", 0.5), ("cooldown.max", 0.5)];
-    let change = |manner: &mut Manner<Turning>| {
+    let change = move |manner: &mut Manner<Turning>| {
         let flight = [("is_blind", 1.0)].into_iter().chain(cools);
         manner.wings = Some(Arc::new(FLIGHT.wings(&flight.collect::<Vec<_>>())));
         let mut sides = striding(0.3, 100.0);
         sides.push(("cools", 0.0));
         manner.legs = walk(&sides);
         let glide = act(Cue::Hit, Deed::Glide(always(100.0)))[0];
-        let turn = act(Cue::Upright, Deed::Turn(Axis::Aside))[0];
+        let turn = act(cue, Deed::Turn(Axis::Aside))[0];
         manner.acts = Arc::new([glide, turn]);
     };
     staged((strafer(), &map(&[])), 240.0, change, |stage, now| {
@@ -1416,9 +1416,20 @@ fn sent_flights_delay_the_others_after_the_events() {
         hit(actor);
         let (after, end) = side(actor).expect("it walks");
         assert_ne!(before, after);
-        let left = end - now;
-        assert!((0.79..0.82).contains(&left), "{left}");
+        left = end - now;
     });
+    left
+}
+
+/// An event that sends a flight another way lets the others answer to that before it delays the axes of the walk (`Force Fly Up/Down V2` 24214 and 24190 in `AB_M_BOT`). So a new direction to the side
+/// that comes of it already has its own time of 0.3 s then, and gets the delay of 0.5 s on top. No event hears of the first direction of a flight (24165).
+/// Another event of the same hit only comes after all of that, so its new direction has the time of 0.3 s alone.
+#[test]
+fn sent_flights_delay_the_others_after_the_events() {
+    for (cue, least) in [(Cue::Upright, 0.79), (Cue::Hit, 0.29)] {
+        let left = left_after_a_flight(cue);
+        assert!((least..least + 0.03).contains(&left), "{cue:?}: {left}");
+    }
 }
 
 /// Only the target flies by rules. The body goes on below it by its own gravity (`AB_M_BOT` 15639 to 16080), and the target keeps its way from that. So not even the floor stops a
@@ -2489,4 +2500,198 @@ fn short_timers_begin_their_rests_anew() {
         let ends = rests[first..].iter().any(|rests| !rests);
         assert_eq!(ends, goes_on, "{name} each {timer} s");
     }
+}
+
+/// Returns a plate that is 2 cm thick, so high above the ground, and turned.
+fn plate(middle: Point, side: f64, rotation: Rotation) -> Solid {
+    Solid {
+        shape: Shape::Box,
+        position: middle,
+        rotation,
+        size: Point::new(side, side, 2.0),
+        surface: Surface::Wall,
+    }
+}
+
+/// Bots look down and up from the ends of their targets, so a plate that is within one is neither a floor nor a ceiling for a flight (`Get Wall Detection Vectors New` 2875 and
+/// 3424 in `AB_M_BOT`), for a jump (`Check Ceiling Clearance` 94) or for a jetpack (`Check Floor Clearance` 75).
+#[test]
+fn looks_begin_at_the_ends_of_a_target() {
+    let mut map = map(&[]);
+    map.spawn_groups[0].areas[0].position.z = 450.0;
+    for height in [430.0, 470.0] {
+        let middle = Point::new(0.0, 0.0, height);
+        map.solids.push(plate(middle, 200.0, Rotation::default()));
+    }
+    let ceiling = Point::new(0.0, 0.0, 1001.0);
+    map.solids.push(plate(ceiling, 200.0, Rotation::default()));
+    let mut bot = resting();
+    bot.character.movement.gravity = 0.0;
+    let change = |manner: &mut Manner<Turning>| {
+        manner.glider = Some(Glider {
+            turns: true,
+            speed: Some(400.0),
+            shortest: 0.0,
+            ends: [1.0; 2],
+            curve: None,
+            is_whole: false,
+            ranges: [0.0; 2],
+            shares: [f64::INFINITY; 2],
+        });
+    };
+    let rooms = beast(bot, &map, change, 0.5, |actor| {
+        let perch = actor.perch.as_ref().expect("its target is away from it");
+        let flight = perch.room(actor.run.middle(), None);
+        (flight, [actor.legroom(), actor.headroom()])
+    });
+    assert!(
+        rooms
+            .iter()
+            .all(|it| *it == ([400.0, 500.0], [400.0, 500.0]))
+    );
+}
+
+/// A bot looks for the room above it each time that it asks for it, so a ceiling counts from the first frame in which the bot is below it (`Check Ceiling Clearance` 466 in
+/// `AB_M_BOT`).
+#[test]
+fn ceilings_count_from_their_edge_on() {
+    let (mut map, edge) = (map(&[]), 23.0);
+    let ceiling = Point::new(edge + 500.0, 0.0, 301.0);
+    map.solids.push(plate(ceiling, 1000.0, Rotation::default()));
+    let change = |manner: &mut Manner<Turning>| manner.legs = walk(&AHEAD);
+    let mut bot = strafer();
+    bot.character.movement.speed = 100.0;
+    let looks = beast(bot, &map, change, 1.0, |actor| {
+        (actor.middle().x, actor.headroom() < 300.0)
+    });
+    assert!(looks.iter().any(|(place, _)| *place > edge));
+    for (place, is_below) in looks {
+        assert_eq!(is_below, place > edge, "{place}");
+    }
+}
+
+/// A bot that leans looks down along its body for the room below it, and up along it for that above (`Check Floor Clearance` 278 to 403 and `Check Ceiling Clearance` 341 in
+/// `AB_M_BOT`).
+#[test]
+fn leaning_bots_look_along_their_bodies() {
+    let mut map = map(&[]);
+    let area = &mut map.spawn_groups[0].areas[0];
+    area.position.z = 500.0;
+    area.rotation = Rotation::from_degrees(0.0, 60.0, 0.0);
+    let mut bot = resting();
+    bot.character.movement.gravity = 0.0;
+    let rooms = beast(
+        bot,
+        &map,
+        |_| {},
+        0.2,
+        |actor| (actor.legroom(), actor.up().z),
+    );
+    let (room, up) = rooms[rooms.len() - 1];
+    assert!((up - 0.5).abs() < 1e-6, "{up}");
+    assert!((room - (500.0 / up - 50.0)).abs() < 1.0, "{room}");
+}
+
+/// Returns a bot with a model that is 162 cm high, above the ground or on it, and falls or not.
+fn model(gravity: f64) -> Bot {
+    let mut bot = strafer();
+    (bot.character.hitbox.radius, bot.character.hitbox.height) = (23.0, 162.0);
+    bot.character.movement.gravity = gravity;
+    bot
+}
+
+/// Lets a bot move with a capsule that is wider and higher than its model.
+fn be_model(manner: &mut Manner<Turning>) {
+    let mut own = gait();
+    own.build.capsule = Some([45.0, 90.0]);
+    own.build.is_restless = true;
+    manner.gait = Some(Arc::new(own));
+}
+
+/// A bot with a model walks with a capsule of its own, whose feet are where those of the model are (`LoadBotModel` 3439 to 3892 in `AB_M_BOT`). So a wall stops it earlier, and a
+/// change of its size leaves the middle of that capsule where it is (`Update Bot Size By Multiplier` 3636 to 4089).
+#[test]
+fn models_move_with_their_own_capsule() {
+    let mut walled = map(&[]);
+    walled.spawn_groups[0].areas[0].position.z = 81.0;
+    walled.solids.push(Solid {
+        shape: Shape::Box,
+        position: Point::new(510.0, 0.0, 500.0),
+        rotation: Rotation::default(),
+        size: Point::new(20.0, 9000.0, 1000.0),
+        surface: Surface::Wall,
+    });
+    let change = |manner: &mut Manner<Turning>| {
+        be_model(manner);
+        manner.legs = walk(&AHEAD);
+    };
+    let places = beast(model(980.0), &walled, change, 3.0, |actor| actor.middle());
+    let last = places[places.len() - 1];
+    assert!((last.x - 455.0).abs() < 0.5, "{last:?}");
+    assert!((last.z - standing(81.0)).abs() < 1.0, "{last:?}");
+    let mut map = map(&[]);
+    map.spawn_groups[0].areas[0].position.z = 500.0;
+    let change = |manner: &mut Manner<Turning>| {
+        be_model(manner);
+        manner.growth = Some(Growth {
+            sizes: [1.0, 2.0, 2.0],
+            times: [1.0, 100.0, 1.0],
+            end: End::Stays,
+        });
+    };
+    let sizes = beast(model(0.0), &map, change, 1.5, |actor| {
+        let trunk = actor.trunk([45.0, 90.0]);
+        let feet = actor.run.feet.as_ref().expect("it has a capsule");
+        let own = feet.capsule(actor.run.middle());
+        assert!((own.middle - trunk.middle).length() < 1e-6);
+        assert!((own.half - trunk.half).abs() < 1e-6 && own.radius == trunk.radius);
+        (own, actor.middle().z)
+    });
+    let (own, middle) = sizes[sizes.len() - 1];
+    assert!((own.middle.z - 509.0).abs() < 1e-6, "{own:?}");
+    assert!((own.half - 180.0).abs() < 1e-6 && (own.radius - 90.0).abs() < 1e-6);
+    assert!((middle - (509.0 - 18.0)).abs() < 1e-6, "{middle}");
+}
+
+/// Each change of the size of a model puts its target back to where it began (`Update Bot Size By Multiplier` 3839 to 4089 in `AB_M_BOT`), which nothing does with that of a ball. So
+/// its flight only goes on once its size stays the same. A way of `V1` puts the target where it wants to have it in each frame.
+#[test]
+fn changes_of_the_size_put_models_back() {
+    let mut map = map(&[]);
+    map.spawn_groups[0].areas[0].position.z = 2000.0;
+    let flown = |is_model: bool, is_first: bool| {
+        let change = move |manner: &mut Manner<Turning>| {
+            if is_model {
+                be_model(manner);
+            }
+            if is_first {
+                manner.acts = act(Cue::Spawn, Deed::Glide(always(-400.0)));
+                manner.glider = Some(Glider {
+                    turns: true,
+                    speed: Some(400.0),
+                    shortest: 0.0,
+                    ends: [1.0; 2],
+                    curve: None,
+                    is_whole: false,
+                    ranges: [0.0; 2],
+                    shares: [f64::INFINITY; 2],
+                });
+            } else {
+                manner.wings = flight("down", "is_blind");
+            }
+            manner.growth = Some(Growth {
+                sizes: [1.0, 1.5, 1.5],
+                times: [1.0, 1.0, 1.0],
+                end: End::Stays,
+            });
+        };
+        let ways = beast(model(0.0), &map, change, 0.9, |actor| {
+            actor.run.middle().z - actor.middle().z
+        });
+        ways[ways.len() - 1]
+    };
+    assert!(flown(false, false) > 200.0);
+    assert!((0.0..5.0).contains(&flown(true, false)));
+    assert!(flown(false, true) > 300.0);
+    assert_eq!(flown(true, true), flown(false, true));
 }

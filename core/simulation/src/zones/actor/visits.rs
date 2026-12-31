@@ -23,7 +23,7 @@ impl<R: Rule> Actor<'_, R> {
         let above = half - self.hitbox().height / 2.0;
         let axis = self.up();
         Capsule {
-            middle: self.run.middle() + seen - self.middle() + axis * above,
+            middle: self.run.middle() + seen - self.middle() + axis * (above * tall),
             radius: radius * wide,
             half: half * tall,
             axis,

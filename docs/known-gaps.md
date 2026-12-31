@@ -264,6 +264,7 @@ These places play simplified bots in all conversions, in the order in which they
   lead to another direction. The rule for it needs numbers that the check of numbers cannot look up.
 - **Files that are missing.** The game fills what a missing file would say with the first values of its class, or does not start the scenario at all. Here, a missing file is a new one, and a missing weapon or profile the usual one.
 - **Routines** can give a scenario another time limit, kill limit and factors for the score (`Main_GI` 20116 to 22086). Only scenarios are played here.
+- **A bot with an unknown `BotType`.** The game hides all parts of it and reads nothing about its size, so it keeps the kind and the sizes that the same body had in its last life, or those of a human in the first one (`LoadBotModel` 950 to 1239). Here, it is a capsule.
 - **Bots of the kind HUMAN do not shoot**, and balls of bots aim at the middle of the player and not at a bone of the back (`AB_Projectile` 7599 to 7717). Both places are only in the models.
 - **`SWITCH WEAPON` in the middle of an event.** The game gives the player the other weapon at once, and one that holds the trigger can shoot before the rest of the event happens (`AI_Spawner_Manager` 1643, `AB_C_Trainer`
   5279 to 5347). Here, all of the event happens first, and then the player gets the weapon.

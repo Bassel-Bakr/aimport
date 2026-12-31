@@ -336,6 +336,8 @@ pub struct Acts {
     is_dead: bool,
     /// The number of the act that has just come.
     last: Option<usize>,
+    /// Which of the acts wait until all has come of something else that one before them has led to.
+    held: [bool; MOST],
 }
 
 impl Acts {
@@ -354,7 +356,33 @@ impl Acts {
             life: 1,
             is_dead: false,
             last: None,
+            held: [false; MOST],
         }
+    }
+
+    /// Lets something happen because of an act, and returns which of the others have waited until now. All that something else has already led to come after what comes of this, because
+    /// the game goes through the events for one thing after the other, and through those for the new one within that (0x140873730).
+    pub(super) fn hear_within(&mut self, cue: Cue, now: f64) -> [bool; MOST] {
+        let waits = from_fn(|number| {
+            let due = self.all[number].as_ref().filter(|due| due.is_called(now));
+            self.held[number] || due.is_some_and(|due| due.act.cue != cue && !due.recalls(cue))
+        });
+        self.hear(cue, now);
+        std::mem::replace(&mut self.held, waits)
+    }
+
+    /// Lets the others go on that have waited since then.
+    pub(super) fn let_go(&mut self, held: [bool; MOST]) {
+        self.held = held;
+    }
+
+    /// Returns those that something other than a timer has led to until a moment and that do not wait for others, with their numbers.
+    fn called(&self, now: f64) -> impl Iterator<Item = (usize, &Due)> {
+        let all = self.all.iter().zip(self.held).enumerate();
+        all.filter_map(move |(number, (due, is_held))| {
+            let due = due.as_ref().filter(|due| !is_held && due.is_called(now))?;
+            Some((number, due))
+        })
     }
 
     /// Goes on answering to what the events with the same numbers have answered to in so many earlier lives.
@@ -645,6 +673,11 @@ impl Acts {
         Some(self.asks.remove(place))
     }
 
+    /// Tells whether something other than a timer has led to one of them until a moment.
+    pub fn is_called(&self, now: f64) -> bool {
+        self.called(now).next().is_some()
+    }
+
     /// Tells whether there are none that ever do something.
     pub fn is_empty(&self) -> bool {
         self.all.iter().flatten().all(Due::is_silent)
@@ -747,11 +780,9 @@ impl Acts {
     /// Takes the next thing that the bot does until a moment because of anything but a timer, if there is one. What is bound for longer comes first. It may stand on a
     /// floor, and has some room above its body.
     pub fn next(&mut self, now: f64, stands: bool, above: f64) -> Option<Done> {
-        let all = self.all.iter().enumerate();
-        let all = all.filter_map(|(number, due)| {
-            Some((number, due.as_ref().filter(|due| due.is_called(now))?))
-        });
-        let (number, _) = all.min_by_key(|(number, due)| (due.turn, *number))?;
+        let (number, _) = self
+            .called(now)
+            .min_by_key(|(number, due)| (due.turn, *number))?;
         self.last = Some(number);
         let done = self.act(number, None, stands, above);
         self.all[number].iter_mut().for_each(|due| due.go_on(now));

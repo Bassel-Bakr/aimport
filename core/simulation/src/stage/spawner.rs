@@ -306,8 +306,9 @@ impl<'a, R: Rule> Stage<'a, R> {
         };
         let is_empty = kind.is_none();
         let Some(kind) = kind.or(self.slots[index].ghost.as_ref().map(|ghost| ghost.kind)) else {
-            self.come_empty(index, gate, now);
-            self.end_try();
+            if self.come_empty(index, gate, now) {
+                self.end_try();
+            }
             return;
         };
         self.hand_over(index, now);

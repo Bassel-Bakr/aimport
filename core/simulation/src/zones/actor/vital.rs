@@ -227,8 +227,8 @@ impl<'a, R: Rule> Actor<'a, R> {
 
     /// Does what it is time for at the end of its life. A jump is for its next one.
     fn conclude(&mut self, now: f64) {
-        let (stands, above) = (self.run.climb.stands, self.headroom());
-        while let Some(done) = self.acts.next(now, stands, above) {
+        let stands = self.run.climb.stands;
+        while let Some(done) = self.next_act(now, stands) {
             self.keep(done, now);
         }
     }

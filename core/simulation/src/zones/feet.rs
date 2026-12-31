@@ -8,7 +8,7 @@ use super::gait::Blank;
 use super::rides::pull;
 use super::{Run, footing};
 use crate::SIMULATION;
-use contracts::scenario::profiles::{Hitbox, Movement};
+use contracts::scenario::profiles::Movement;
 use geometry::maths::Maths;
 use geometry::space::{Point, Rotation};
 use geometry::turns::{exact, quaternion};
@@ -25,6 +25,8 @@ pub(super) struct Feet {
     walker: Walker,
     /// The radius of its capsule, and half of its height.
     size: [f64; 2],
+    /// How far the middle of its capsule is above that of its body, along its body.
+    mount: f64,
     /// How many times in a frame the highest point of a jump divides its fall.
     peaks: usize,
     /// The speed of its jumps (`JumpVelocity`).
@@ -72,16 +74,16 @@ fn facing([x, y]: [f64; 2], up: Point) -> Rotation {
 }
 
 impl Feet {
-    /// Returns those of somebody with the size of a hitbox who has not moved yet, whose fall the highest point of a jump can divide so
-    /// often, and who jumps with a speed.
-    pub(super) fn new(hitbox: &Hitbox, peaks: usize, jump: f64) -> Self {
-        let size = [hitbox.radius, hitbox.height / 2.0];
+    /// Returns those of somebody with a capsule of this radius and half of a height, whose middle is so far above that of the body, who has not moved yet, whose fall the
+    /// highest point of a jump can divide so often, and who jumps with a speed.
+    pub(super) fn new((size, mount): ([f64; 2], f64), peaks: usize, jump: f64) -> Self {
         let mut walker = Walker::new(Capsule::upright(Point::default(), size));
         walker.is_player = true;
         Self {
             walker,
             axis: walker.capsule.axis,
             size,
+            mount,
             peaks,
             jump,
             others: Vec::new(),
@@ -95,17 +97,25 @@ impl Feet {
         }
     }
 
-    /// Takes another size around its middle. It is never lower than it is wide, and nothing moves it out of what it is in then but its next
-    /// movement (`SetCapsuleSize`, 0x142b6a0e0).
-    pub(super) fn fit(&mut self, [radius, half]: [f64; 2]) {
+    /// Takes another size around its middle, which is so far above that of its body from now on, and returns the way of the body that this is. It is never lower than it is
+    /// wide, and nothing moves it out of what it is in then but its next movement (`SetCapsuleSize`, 0x142b6a0e0).
+    pub(super) fn fit(&mut self, [radius, half]: [f64; 2], mount: f64) -> Point {
         self.size = [radius.max(0.0), half.max(0.0).max(radius)];
+        let way = self.axis * (std::mem::replace(&mut self.mount, mount) - mount);
+        self.start = self.start.map(|start| start + way);
+        way
     }
 
-    /// Returns its capsule around a point.
+    /// Returns where the middle of its body is if that of its capsule is there.
+    fn below(&self, middle: Point) -> Point {
+        middle - self.axis * self.mount
+    }
+
+    /// Returns its capsule if the middle of its body is there.
     pub(super) fn capsule(&self, middle: Point) -> Capsule {
         let [radius, half] = self.size;
         Capsule {
-            middle,
+            middle: middle + self.axis * self.mount,
             radius,
             half,
             axis: self.axis,
@@ -227,7 +237,8 @@ impl Feet {
             without: Some(thing),
         };
         walker.ride(&mut solids, way);
-        walker.capsule.middle
+        let middle = walker.capsule.middle;
+        self.below(middle)
     }
 
     /// Goes on with what it met in the last life of the same body, about which the game only tells after that has begun a new one (0x142bac76d).
@@ -502,7 +513,8 @@ impl Run<'_> {
             mode,
             ..
         } = walker;
-        self.shift(capsule.middle);
+        let feet = self.feet.as_ref();
+        self.shift(feet.map_or(capsule.middle, |feet| feet.below(capsule.middle)));
         self.body.speed = [speed.x, speed.y];
         self.body.wanted = [wanted.x, wanted.y];
         (self.climb.speed, self.climb.wanted) = (speed.z, wanted.z);

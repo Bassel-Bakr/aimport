@@ -163,8 +163,12 @@ impl<'a, R: Rule> Stage<'a, R> {
         false
     }
 
-    /// Ends the life of a bot, or once more that of a dead one.
+    /// Ends the life of a bot, or once more that of a dead one. One that has never had a file has nothing that could end, but the spawner hears of it too (`Spawn AI` 3724 in
+    /// `AI_Spawner_Manager`, `Disable Bot` 1510 in `AB_M_BOT`).
     fn disable(&mut self, index: usize, now: f64) {
+        if self.slots[index].husk.take().is_some() {
+            return self.plan(Task::Pool(index), now);
+        }
         self.take_away(index, now);
         self.plan(Task::Clear(index), now);
         if self.slots[index].ghost.is_some() {

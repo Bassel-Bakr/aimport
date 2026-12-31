@@ -2,7 +2,7 @@
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
-use super::takes::{Take, Takes};
+use super::takes::{LISTS, List, Take, Takes};
 use crate::SIMULATION;
 use crate::stage::alarms::{REINS, end};
 use contracts::scenario::profiles::{Half, Step, Whims};
@@ -98,12 +98,17 @@ pub(super) struct Reins<'a> {
 impl<'a> Reins<'a> {
     /// Returns a recording that has not begun yet, in a game with frames of some seconds.
     pub(super) fn new(whims: &'a Whims, seed: u64, beat: f64) -> Self {
+        let mut lists: [List; LISTS] = Default::default();
+        lists[0] = List {
+            steps: whims.steps.clone().into_boxed_slice(),
+            times: whims.times,
+        };
         Self {
             whims,
             beat,
             takes: Takes {
-                usual: whims.steps.clone().into_boxed_slice(),
-                led: None,
+                lists,
+                is_led: false,
                 run: whims.run,
             },
             take: Take::default(),
@@ -126,7 +131,7 @@ impl<'a> Reins<'a> {
         self.set(Bell::Turn, self.beat);
         self.answer(Bell::Feel, around);
         if !self.whims.is_empty {
-            let step = self.take.draw(&self.takes, [false; 4], &mut self.dice);
+            let step = self.take.draw(&self.takes, None, &mut self.dice);
             self.lead_on(step);
         }
         self.answer(Bell::Stop, around);
@@ -152,7 +157,7 @@ impl<'a> Reins<'a> {
         self.input = self.way;
         let [is_over, ..] = self.take.count_down(frame);
         if is_over {
-            let step = self.take.go_on(0, &self.takes, [false; 4], &mut self.dice);
+            let step = self.take.go_on(0, &self.takes, None, &mut self.dice);
             self.lead_on(step);
         }
         self.is_still &= !self.rest.pass(frame);

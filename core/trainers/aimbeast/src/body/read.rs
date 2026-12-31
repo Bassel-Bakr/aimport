@@ -2,7 +2,7 @@
 
 use crate::AIMBEAST;
 use crate::body::write::capsule_height;
-use crate::common::bodies::HUMAN_HEAD;
+use crate::common::bodies::{HUMAN_HEAD, mover};
 use crate::common::engine::pull;
 use crate::file::files::Profile;
 use contracts::scenario::profiles::{
@@ -212,6 +212,7 @@ pub(crate) fn build(profile: &Profile, hitbox: &Hitbox) -> Build {
         is_random,
         is_restless,
         bends: !is_restless && round < 1.0,
+        capsule: (kind == "HUMAN").then(|| mover(true, hitbox)),
     }
 }
 

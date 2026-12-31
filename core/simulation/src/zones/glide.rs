@@ -197,6 +197,11 @@ impl Glide {
         self.is_close
     }
 
+    /// Tells whether one of its ways puts the target somewhere in each frame.
+    pub fn moves(&self) -> bool {
+        self.can_fly && self.leg.is_some()
+    }
+
     /// Begins a frame, in which it has not flown yet.
     pub fn begin_frame(&mut self) {
         self.has_flown = false;

@@ -775,6 +775,13 @@ impl<'a, R: Rule> Actor<'a, R> {
         [hitbox.radius, hitbox.height / 2.0]
     }
 
+    /// Returns the same for the capsule with which it moves.
+    fn walker(&self) -> [f64; 2] {
+        let gait = self.manner.gait.as_ref();
+        gait.and_then(|gait| gait.build.capsule)
+            .unwrap_or_else(|| self.block())
+    }
+
     /// Tells it that another bot has lived in its place before.
     pub fn come_back(&mut self) {
         self.run.climb.come_back();
@@ -898,6 +905,11 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Tells it which keys the player holds: ahead, back, left and right.
     pub fn heed(&mut self, held: [bool; 4]) {
         self.led = held;
+    }
+
+    /// Returns which keys the player holds, unless the player is gone.
+    fn led_by(&self) -> Option<[bool; 4]> {
+        (!self.is_alone).then_some(self.led)
     }
 
     /// Returns its body if others cannot move through it.
@@ -1372,13 +1384,14 @@ impl<'a, R: Rule> Actor<'a, R> {
 
     /// Goes to another place in its recorded movement, if it repeats one.
     fn record(&mut self) {
+        let player = self.led_by();
         let takes = self
             .manner
             .gait
             .as_ref()
             .and_then(|gait| gait.takes.as_ref());
         if let (Some(take), Some(takes)) = (&mut self.take, takes) {
-            let step = take.draw(takes, self.led, &mut self.chances.sides);
+            let step = take.draw(takes, player, &mut self.chances.sides);
             self.follow_step(step);
         }
     }
@@ -1393,13 +1406,14 @@ impl<'a, R: Rule> Actor<'a, R> {
 
     /// Goes on in a list of its recorded movement, because the time of a step is over. A wall may turn the bot around until the next one.
     fn replay_list(&mut self, list: usize) {
+        let player = self.led_by();
         let takes = self
             .manner
             .gait
             .as_ref()
             .and_then(|gait| gait.takes.as_ref());
         if let (Some(take), Some(takes)) = (&mut self.take, takes) {
-            let step = take.go_on(list, takes, self.led, &mut self.chances.sides);
+            let step = take.go_on(list, takes, player, &mut self.chances.sides);
             self.follow_step(step);
         }
     }
@@ -2006,6 +2020,21 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
         self.heads[0] = self.heads[1];
         self.put_on(scale);
+        self.settle_down();
+    }
+
+    /// Puts its target back to where it was at first, because a model gets its place anew with each change of its size, unless a way of `V1` puts it somewhere else in each
+    /// frame anyway (`Update Bot Size By Multiplier` 3839 to 4089 and 74886 to 74968 in `AB_M_BOT`).
+    fn settle_down(&mut self) {
+        let gait = self.manner.gait.as_ref();
+        let is_model = gait.is_some_and(|gait| gait.build.capsule.is_some());
+        if let Some(perch) = self
+            .perch
+            .as_mut()
+            .filter(|_| is_model && !self.glide.moves())
+        {
+            perch.settle();
+        }
     }
 
     /// Takes a multiple of the size that it has drawn last. One below 0 mirrors its shape, which is as large then as with the same one above 0 (0x142eb4d50).
@@ -2114,12 +2143,16 @@ impl<'a, R: Rule> Actor<'a, R> {
             tall * self.stance.height(now),
         ];
         if self.manner.gait.is_some() {
-            let hitbox = self.hitbox();
-            self.run.fit(hitbox.height * (1.0 - self.size[1]));
+            let ([_, own], [radius, half]) = (self.block(), self.walker());
+            self.run.fit(2.0 * own * (1.0 - self.size[1]));
             let is_mirrored = self.scale < 0.0;
             if let Some(feet) = &mut self.run.feet {
-                let size = [hitbox.radius * wide, hitbox.height / 2.0 * self.size[1]];
-                feet.fit(size.map(|side| if is_mirrored { -side } else { side }));
+                let size = [radius * wide, half * self.size[1]];
+                let size = size.map(|side| if is_mirrored { -side } else { side });
+                let way = feet.fit(size, (half - own) * self.size[1]);
+                if way != Point::default() {
+                    self.run.shift(self.run.middle() + way);
+                }
             }
         }
     }
@@ -2403,7 +2436,12 @@ impl<'a, R: Rule> Actor<'a, R> {
 
     /// Jumps if it is time for that.
     fn hop(&mut self, now: f64) {
-        let Some(hops) = &self.manner.hops else {
+        let Some(hops) = self
+            .manner
+            .hops
+            .as_ref()
+            .filter(|_| self.hopper.is_due(now))
+        else {
             return;
         };
         let above = self.headroom();
@@ -2537,31 +2575,30 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
     }
 
-    /// Returns how much room there is above it. Its game can measure that from the top of its head or of its target instead of its body
-    /// (`Check Ceiling Clearance` in `AB_M_BOT`).
+    /// Returns how much room there is above it. Aimbeast looks for that anew each time that it asks, from the top of the head or of the target instead of
+    /// the body, and along that (`Check Ceiling Clearance` 94 to 466 in `AB_M_BOT`).
     fn headroom(&self) -> f64 {
-        if let Some([_, up]) = self.axes() {
-            return self.room_along(up);
-        }
-        let above = self.run.above();
         if self.manner.gait.is_none() {
-            return above;
+            return self.run.above();
         }
-        let raised = self.middle().z - self.run.middle().z;
-        let top = self.marks().ends[1];
-        (above - raised - (top - self.run.half()))
-            .min(self.guest_way(top, Point::new(0.0, 0.0, 1.0)))
-            .max(0.0)
+        self.room_along(self.marks().ends[1], self.up())
     }
 
-    /// Returns the same for one that leans in a direction, along which its game looks (`Check Ceiling Clearance` 341).
-    fn room_along(&self, up: Point) -> f64 {
-        let traveler = self.run.traveler;
-        let top = self.middle() + up * self.marks().ends[1];
-        traveler
-            .obstacles
-            .way(top, up)
-            .unwrap_or(SIMULATION.zones.endless)
+    /// Returns how far it is in a direction to the next wall or to the player, from a point that is some way that way from the middle of its target. What this
+    /// point is already in does not count.
+    fn room_along(&self, far: f64, way: Point) -> f64 {
+        let start = self.middle() + way * far;
+        let wall = self.run.traveler.obstacles.way(start, way);
+        wall.unwrap_or(SIMULATION.zones.endless)
+            .min(self.guest_way(far, way))
+    }
+
+    /// Takes the next thing that its events let it do until a moment at which it stands or not. Only then it looks how much room there is above it.
+    pub(super) fn next_act(&mut self, now: f64, stands: bool) -> Option<Done> {
+        if !self.acts.is_called(now) {
+            return None;
+        }
+        self.acts.next(now, stands, self.headroom())
     }
 
     /// Does what the timer of one of its acts wants, and then what that has led to.
@@ -2576,7 +2613,7 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Does what it is time for at a moment at which it stands or not. It only notices then that it lands again, so each of its
     /// acts answers each time that it lands.
     fn finish_acts(&mut self, now: f64, stands: bool) {
-        while let Some(done) = self.acts.next(now, stands, self.headroom()) {
+        while let Some(done) = self.next_act(now, stands) {
             self.fall_by_act(now);
             self.perform(done, now);
         }

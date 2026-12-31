@@ -269,6 +269,7 @@ fn led(time: f64) -> Scenario {
     };
     let whims = Whims {
         steps: vec![Some(step); 6],
+        times: 6,
         run: 5,
         frames: 3.0,
         pause: 0.2,

@@ -6,7 +6,7 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use super::Actor;
-use crate::zones::acts::{Axis, Cue};
+use crate::zones::acts::{Axis, Cue, MOST};
 use physics::walls::Rule;
 
 /// Something that is still to be done because of a new direction.
@@ -26,6 +26,8 @@ pub(super) enum Link {
     Act(bool),
     /// Notices that the bot lands again.
     Land,
+    /// Lets the events go on that have waited since something before that.
+    Free([bool; MOST]),
     /// Does what is left of a new direction up or down after its events.
     Answer(f64),
     /// Ends that direction once the others have answered to it.
@@ -87,12 +89,13 @@ impl<R: Rule> Actor<'_, R> {
         self.link(Link::Sent, now);
     }
 
-    /// Lets the events answer to a new direction up or down, and then does what is left of that.
+    /// Lets the events answer to a new direction up or down, and then does what is left of that. Those that have waited for their turn since something else has happened come after all of it.
     fn answer_upright(&mut self, now: f64) {
         if let Some(wings) = &mut self.wings {
             let rest = wings.hold();
-            self.acts.hear(Cue::Upright, now);
+            let held = self.acts.hear_within(Cue::Upright, now);
             self.plan(Link::Answer(rest), now);
+            self.plan(Link::Free(held), now);
             self.plan(Link::Land, now);
             self.plan(Link::Act(self.stood), now);
         }
@@ -155,13 +158,14 @@ impl<R: Rule> Actor<'_, R> {
                 self.answer_upright(now);
             }
             Link::Act(stands) => {
-                if let Some(done) = self.acts.next(now, stands, self.headroom()) {
+                if let Some(done) = self.next_act(now, stands) {
                     self.plan(Link::Act(stands), now);
                     self.fall_by_act(now);
                     self.perform(done, now);
                 }
             }
             Link::Land => self.land_again(),
+            Link::Free(held) => self.acts.let_go(held),
             Link::Answer(rest) => {
                 if let Some(wings) = &mut self.wings {
                     wings.answer(rest, now, &mut self.chances.flight);

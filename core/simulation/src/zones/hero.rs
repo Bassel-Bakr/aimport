@@ -145,7 +145,8 @@ impl<'a> Stand<'a> {
         run.keep_time(self.beat);
         let character = self.traveler.character;
         let jump = character.movement.jump_speed.max;
-        let mut feet = Feet::new(&character.hitbox, SIMULATION.zones_hero.peaks, jump);
+        let size = [character.hitbox.radius, character.hitbox.height / 2.0];
+        let mut feet = Feet::new((size, 0.0), SIMULATION.zones_hero.peaks, jump);
         feet.has_walked = None;
         let [aside, up, _] = run.area.rotation.degrees();
         run.lean = Lean::turned([up, aside]);
@@ -403,8 +404,8 @@ impl<'a> Hero<'a> {
     /// Takes health away unless nothing can do that, and adds a speed. That only lifts it off the ground if it is faster than
     /// what gravity takes away in a frame (docs/porting-followup.md, C-009). Tells whether the player dies of it. The next life begins at
     /// once, so what comes after that in the same frame hurts it already (AB_C_Trainer 64427 to 64912). Who has no health at all dies of each damage, but the
-    /// engine tells nobody about a damage of 0 (0x142c8b8a8).
-    pub fn suffer(&mut self, damage: f64, speed: Point) -> bool {
+    /// engine tells nobody about a damage of 0 (0x142c8b8a8). If a death ends the run, there is no next life: the player stays where they are with all health back (65065 to 65101).
+    pub fn suffer(&mut self, damage: f64, speed: Point, is_last: bool) -> bool {
         let is_hurt = damage != 0.0 && !self.stand.traveler.character.invincible;
         let is_dead = is_hurt && self.run.lose(damage);
         if speed != Point::default() {
@@ -415,7 +416,11 @@ impl<'a> Hero<'a> {
             climb.lift(movement, climb.speed + speed.z);
         }
         if is_dead {
-            self.renew(self.next);
+            if is_last {
+                self.deaths += 1;
+            } else {
+                self.renew(self.next);
+            }
             self.run.health = self.stand.traveler.character.health;
         }
         is_dead

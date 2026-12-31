@@ -7,23 +7,29 @@ use contracts::scenario::profiles::Step;
 use logic::beats::{Delay, Since};
 use physics::heights::dice::Dice;
 
-/// All steps of a list in their order. One whose action has no direction that the game knows ends the recording.
-pub type List = Box<[Option<Step>]>;
+/// A list of steps.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct List {
+    /// All of them in their order. One whose action has no direction that the game knows ends the recording.
+    pub steps: Box<[Option<Step>]>,
+    /// How many times the list has, which decide where it can begin. There can be more actions than that.
+    pub times: usize,
+}
 
 /// What a person recorded.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Takes {
-    /// The list that does not depend on the player.
-    pub usual: List,
-    /// Those for the directions of the player, if there are some: right, left, ahead, back, right and ahead, left and ahead, right and
-    /// back, left and back.
-    pub led: Option<[List; 8]>,
+    /// The list that does not depend on the player, and then those for the directions of the player: right, left, ahead, back, right and ahead, left and
+    /// ahead, right and back, left and back.
+    pub lists: [List; LISTS],
+    /// Whether the direction of the player chooses the list.
+    pub is_led: bool,
     /// How many steps follow each other from a drawn place.
     pub run: usize,
 }
 
 /// How many lists a recording can have: the usual one, and one for each direction of the player.
-pub(super) const LISTS: usize = 9;
+pub const LISTS: usize = 9;
 
 /// Where a bot is in its recording. Each of its lists has a delay of its own, which waits only once at a time (`Delay`, 0x1431c4600 in the program of
 /// Aimbeast). So a new pattern, which draws another place at once, does not end the delay that already runs.
@@ -48,14 +54,19 @@ impl Default for Take {
 }
 
 impl Take {
-    /// Draws a place in its recording and begins the step there, with the keys that the player holds: ahead, back, left and right. Without a list for
-    /// them it does nothing (`UpdateMovementTDS`, 79599 in `AB_M_BOT`).
-    pub fn draw(&mut self, takes: &Takes, player: [bool; 4], dice: &mut Dice) -> Option<Step> {
-        let list = match takes.led {
-            Some(_) => 1 + place(player)?,
+    /// Draws a place in its recording and begins the step there, with the keys that the player holds, if there is a player: ahead, back, left and right. Without a
+    /// list for them it does nothing. While the player is gone, it takes the usual list (`UpdateMovementTDS`, 79599 to 79797 in `AB_M_BOT`).
+    pub fn draw(
+        &mut self,
+        takes: &Takes,
+        player: Option<[bool; 4]>,
+        dice: &mut Dice,
+    ) -> Option<Step> {
+        let list = match player.filter(|_| takes.is_led) {
+            Some(keys) => 1 + place(keys)?,
             None => 0,
         };
-        let places = takes.list(list).len().saturating_sub(takes.run).max(1);
+        let places = takes.lists[list].times.saturating_sub(takes.run).max(1);
         self.index = dice.pick(places);
         self.end = self.index + takes.run - 1;
         self.begin(takes, list)
@@ -63,7 +74,7 @@ impl Take {
 
     /// Begins the step at its place in a list. One whose action the game does not know ends that list.
     fn begin(&mut self, takes: &Takes, list: usize) -> Option<Step> {
-        let step = takes.list(list).get(self.index).copied().flatten()?;
+        let step = takes.lists[list].steps.get(self.index).copied().flatten()?;
         self.delays[list].begin(step.time);
         Some(step)
     }
@@ -92,12 +103,13 @@ impl Take {
         self.delayed().iter().any(Option::is_some)
     }
 
-    /// Goes on in a list whose delay is over, and returns the next step if there is one.
+    /// Goes on in a list whose delay is over, and returns the next step if there is one. That is the same list of a new recording too, also if the player no
+    /// longer chooses the list there (20578 to 21467 in `AB_M_BOT`).
     pub fn go_on(
         &mut self,
         list: usize,
         takes: &Takes,
-        player: [bool; 4],
+        player: Option<[bool; 4]>,
         dice: &mut Dice,
     ) -> Option<Step> {
         if self.index == self.end {
@@ -105,14 +117,6 @@ impl Take {
         }
         self.index += 1;
         self.begin(takes, list)
-    }
-}
-
-impl Takes {
-    /// Returns one of its lists: the usual one, and then those for the directions of the player.
-    fn list(&self, list: usize) -> &List {
-        let led = self.led.as_ref().zip(list.checked_sub(1));
-        led.map_or(&self.usual, |(led, place)| &led[place])
     }
 }
 
@@ -132,3 +136,6 @@ fn place([ahead, back, left, right]: [bool; 4]) -> Option<usize> {
         _ => 2 + across / 2,
     })
 }
+
+#[cfg(test)]
+mod tests;

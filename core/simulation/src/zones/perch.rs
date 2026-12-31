@@ -14,11 +14,13 @@ use physics::obstacles::Near;
 pub(super) struct Perch {
     /// How far its middle is above that of the body, along the body.
     pub raised: f64,
+    /// The same as its life begins (`HeightFromGround` in `AB_M_BOT`).
+    first: f64,
     /// How far it is ahead of the body. Only a target that flies up while its body leans gets there.
     ahead: f64,
     /// The lowest and the highest place that its middle can have.
     levels: [f64; 2],
-    /// The place of the map over which it was then, and how far down and up it reached from its middle.
+    /// The place of the map over which it was then, and how far down and up it reached from its middle, unless one of its ends was in something.
     measured: Option<[[f64; 2]; 2]>,
     /// The outlines that are near it.
     pub near: Near,
@@ -31,8 +33,14 @@ impl Perch {
     pub fn new(raised: f64) -> Self {
         Self {
             raised,
+            first: raised,
             ..Self::default()
         }
+    }
+
+    /// Puts the target back to where it is as its life begins.
+    pub fn settle(&mut self) {
+        (self.ahead, self.raised) = (0.0, self.first);
     }
 
     /// Returns the middle of the target of a body, with the directions ahead and up of one that leans.
@@ -80,8 +88,9 @@ impl Perch {
     }
 
     /// Looks for the floor and the ceiling around the target of a body along that, as its game does in each frame (`CheckWallDistance`, 76240 in `AB_M_BOT`).
-    /// Both stay the same as long as the target of an upright body is between them at the same place of the map. The target reaches so far down and up from its
-    /// middle.
+    /// It looks from the lower and from the upper end of the target, which are so far from its middle, so nothing between these counts (`Get Wall Detection
+    /// Vectors New` 2875 and 3424). Both stay the same as long as the target of an upright body is between them at the same place of the map, with no end in
+    /// something.
     pub fn measure(
         &mut self,
         traveler: &Traveler,
@@ -99,8 +108,12 @@ impl Perch {
         }
         self.measured = measured;
         for ((level, way), end) in self.levels.iter_mut().zip([-1.0, 1.0]).zip(ends) {
-            let far = traveler.obstacles.way(middle, up * way);
-            *level = height + way * (far.unwrap_or(SIMULATION.zones.endless) - end);
+            let start = middle + up * (way * end);
+            if traveler.obstacles.contains(start) {
+                self.measured = None;
+            }
+            let far = traveler.obstacles.way(start, up * way);
+            *level = height + way * far.unwrap_or(SIMULATION.zones.endless);
         }
     }
 }

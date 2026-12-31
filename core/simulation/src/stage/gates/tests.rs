@@ -84,6 +84,54 @@ fn bots_without_a_file_close_their_point() {
     });
 }
 
+/// A bot without a file asks for room at its place like all others, with the body that the game has read last, and does not appear where something is (`Respawn Bot At Location &
+/// Initiate` 1442 to 1626 and 2658).
+#[test]
+fn bots_without_a_file_need_room() {
+    let there = |height: f64, asks: bool| {
+        let mut count = 0;
+        let rules = |rules: &mut Customs, _: &mut Bot| {
+            let fitting = &mut rules.gates.fittings[0];
+            fitting.places[0].z = height;
+            (fitting.asks, fitting.stays) = (asks, !asks);
+        };
+        within(rules, |stage| {
+            stage.slots[0].shell.guise = Some(0);
+            stage.search.is_found = true;
+            stage.choose(-1);
+            stage.place(0.0);
+            count = stage.spawned.len();
+            assert_eq!(stage.slots[0].husk.is_some(), count == 1);
+            assert_eq!(stage.pool.is_empty(), count == 1);
+        });
+        count
+    };
+    let cases = [(20.0, true), (80.0, true), (20.0, false)];
+    assert_eq!(cases.map(|(height, asks)| there(height, asks)), [0, 1, 1]);
+}
+
+/// The end of a run takes a bot away that has never had a file, and the events for the count of the bots hear of that (`Reset Bots Pool` 592 and `OnBotDisabled` 10413 in
+/// `AI_Spawner_Manager`).
+#[test]
+fn bots_without_a_file_are_missing_at_the_end() {
+    let rules = |rules: &mut Customs, _: &mut Bot| {
+        rules.events.all = vec![Event {
+            cue: Cue::Bots(0.0),
+            chance: 1.0,
+            feats: vec![Feat::Count(5)],
+        }];
+    };
+    within(rules, |stage| {
+        stage.search.is_found = true;
+        stage.choose(-1);
+        stage.place(0.0);
+        assert_eq!((stage.spawned.len(), stage.most), (1, 1));
+        stage.run(Task::End, 1.0);
+        assert_eq!((stage.spawned.len(), stage.most), (0, 5));
+        assert!(stage.slots[0].husk.is_none() && stage.pool.contains(&0));
+    });
+}
+
 /// `END SESSION` after a round stops the spawner and the events first, and only then asks the player to end the run. So both are over too if nobody is there to do that (`Spawn AI`
 /// 2745 to 3001).
 #[test]

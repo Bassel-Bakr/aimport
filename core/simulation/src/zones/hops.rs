@@ -143,6 +143,11 @@ impl Hopper {
         }
     }
 
+    /// Tells whether it is time for the next try now.
+    pub fn is_due(&self, now: f64) -> bool {
+        now + PHYSICS.heights.soon >= self.next
+    }
+
     /// Tells whether the bot wants to jump now (`JumpTimerEvent`, 104021 in `AB_M_BOT`). It has jumped so often since it walked, may stand on a floor, and has some
     /// room above its body. If it does not jump, the time until the next try begins at once.
     pub fn wants(
@@ -153,7 +158,7 @@ impl Hopper {
         (now, beat): (f64, f64),
         dice: &mut Dice,
     ) -> bool {
-        if now + PHYSICS.heights.soon < self.next {
+        if !self.is_due(now) {
             return false;
         }
         let is_lucky = dice.chance(hops.chance);

@@ -20,6 +20,7 @@ fn flier(direction: &str) -> Wings {
         ("up.mark", 50.0),
         ("down.mark", 50.0),
         ("ceiling.sight", 10.0),
+        ("floor.sight", 10.0),
     ];
     let both = ["up", "down"].map(|name| {
         let parts = [
@@ -116,6 +117,25 @@ fn ceilings_push_bots_out_in_each_frame() {
         [heights[35], heights[36], heights[45], heights[99]],
         [78.0, 78.0, 60.0, 48.0]
     );
+}
+
+/// A floor stops a flight 2 cm above the place where the bot would touch it. The game notes a height of -1 for the bot there if it has seen no floor, so one that really has this
+/// height does not count (`Resolve Next Fly Location` 130 to 253 in `AB_M_BOT`).
+#[test]
+fn a_floor_at_the_height_for_none_is_none() {
+    let lowest = |top: f64| {
+        let floor = Solid {
+            shape: Shape::Box,
+            position: Point::new(0.0, 0.0, top - 100.0),
+            rotation: Rotation::default(),
+            size: Point::new(1000.0, 1000.0, 200.0),
+            surface: Surface::Wall,
+        };
+        let heights = fly(&mut flier("down"), &Obstacles::new(&[floor]), 5.0, 60);
+        heights.into_iter().fold(f64::INFINITY, f64::min)
+    };
+    assert_eq!([lowest(-52.0), lowest(-50.0)], [0.0, 2.0]);
+    assert!(lowest(-51.0) < 0.0, "{}", lowest(-51.0));
 }
 
 /// Rules without something that the simulation needs are a mistake. A program with compiled rules already stops because they are not its own ones.
