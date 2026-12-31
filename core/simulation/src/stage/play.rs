@@ -12,9 +12,10 @@ use super::strides::{Pace, Step};
 use super::{Blow, Living, Shell, Slot, Stage, Vitals};
 use crate::SIMULATION;
 use crate::zones::actor::Actor;
-use crate::zones::agenda::{ARMED, Delay, OTHERS, Other};
+use crate::zones::agenda::{ARMED, Delay, OTHERS, Other, Others};
 use crate::zones::hero::Hero;
 use geometry::space::Point;
+use logic::beats::Since;
 use physics::PHYSICS;
 use physics::distances::draw;
 use physics::heights::dice::Dice;
@@ -351,16 +352,12 @@ impl<'a, R: Rule> Stage<'a, R> {
     }
 
     /// Lets a frame pass for the delays of a bot that others know, and tells which of them waited and which are over, in the order of [`Other`].
-    pub(super) fn count_down(
-        &mut self,
-        index: usize,
-        crew: &mut impl Crew<'a, R>,
-    ) -> [[bool; OTHERS]; 2] {
+    pub(super) fn count_down(&mut self, index: usize, crew: &mut impl Crew<'a, R>) -> Others {
         let waits = self.others(index, crew);
         let [pause, refill, slow] = crew.count_down(self, index);
         let living = self.slots[index].bot.as_mut();
         let [life, hurt] = living.map_or([false; 2], |living| living.vitals.count_down(self.beat));
-        [waits, [pause, refill, slow, life, hurt]]
+        (waits, [pause, refill, slow, life, hurt])
     }
 
     /// Does what a bot has waited for with all delays that are over in a frame, until its end.
@@ -416,7 +413,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         let end = self.until;
         let delays = self.count_down(index, crew);
         if let Some(ghost) = &mut self.slots[index].ghost {
-            ghost.actor.pass_dead(end - ghost.born, delays);
+            ghost.actor.pass_dead(delays);
         }
         self.settle_dead(index, end);
         self.go_on_dead(index, end, crew);
@@ -424,14 +421,14 @@ impl<'a, R: Rule> Stage<'a, R> {
             .ghost
             .as_ref()
             .is_some_and(|ghost| ghost.actor.is_waiting());
-        self.slots[index].has_passed = waits || crew.delayed(index).contains(&true);
+        self.slots[index].has_passed = waits || crew.delayed(index).iter().any(Option::is_some);
     }
 
-    /// Tells which delays of a bot wait that others know, in the order of [`Other`].
-    pub(super) fn others(&self, index: usize, crew: &impl Crew<'a, R>) -> [bool; OTHERS] {
+    /// Tells which delays of a bot wait that others know, and since when, in the order of [`Other`].
+    pub(super) fn others(&self, index: usize, crew: &impl Crew<'a, R>) -> [Since; OTHERS] {
         let [pause, refill, slow] = crew.delayed(index);
         let living = self.slots[index].bot.as_ref();
-        let [life, hurt] = living.map_or([false; 2], |living| living.vitals.delayed());
+        let [life, hurt] = living.map_or([None; 2], |living| living.vitals.delayed());
         [pause, refill, slow, life, hurt]
     }
 
@@ -525,8 +522,13 @@ impl<'a, R: Rule> Stage<'a, R> {
     }
 
     /// Takes a bot away that the player has killed, after the events for that (AB_M_BOT 47860 to 47941). If a shot that came out of these events has already
-    /// done so, it goes away once more.
+    /// done so, it goes away once more. If one of these events has destroyed it, the game still tells the others that it has gone (`OnBotDisabled` 10413 to 7800 in `AI_Spawner_Manager`).
     pub(crate) fn finish(&mut self, index: usize, now: f64) {
+        let is_destroyed = self.slots.get(index).is_some_and(|slot| slot.is_out);
+        if is_destroyed && self.spawner.is_some() {
+            let left = Task::Tell(News::Bots(self.there()));
+            return self.run_both([Task::Miss, left], now);
+        }
         self.run(Task::Die(index), now);
     }
 

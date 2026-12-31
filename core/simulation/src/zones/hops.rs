@@ -3,7 +3,7 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use contracts::scenario::profiles::Range;
-use logic::beats::ending;
+use logic::beats::{Delay, Since, ending};
 use physics::PHYSICS;
 use physics::heights::dice::Dice;
 
@@ -67,15 +67,15 @@ impl Spring {
 pub struct Hopper {
     /// When it tries to jump.
     next: f64,
-    /// Whether a delay without a time waits before the time until the next try begins, after a jump and after a landing (85963 and 105979 in `AB_M_BOT`).
-    waits: [bool; 2],
+    /// The delays without a time after which the time until the next try begins, after a jump and after a landing (85963 and 105979 in `AB_M_BOT`).
+    waits: [Delay; 2],
 }
 
 impl Default for Hopper {
     fn default() -> Self {
         Self {
             next: f64::INFINITY,
-            waits: [false; 2],
+            waits: [Delay::default(); 2],
         }
     }
 }
@@ -104,14 +104,19 @@ impl Hopper {
         self.next
     }
 
-    /// Tells which of its delays wait.
-    pub(super) fn delayed(&self) -> [bool; 2] {
-        self.waits
+    /// Tells which of its delays wait, and since when.
+    pub(super) fn delayed(&self) -> [Since; 2] {
+        self.waits.map(|delay| delay.since())
     }
 
-    /// Ends these delays with the next step of the bot, and tells which of them those are.
-    pub(super) fn count_down(&mut self) -> [bool; 2] {
-        std::mem::take(&mut self.waits)
+    /// Lets a frame pass for these delays, and tells which of them are over. The time until the next try begins anew then.
+    pub(super) fn count_down(&mut self, frame: f64) -> [bool; 2] {
+        self.waits.each_mut().map(|delay| delay.pass(frame))
+    }
+
+    /// Goes on with the delays that have begun since the last death.
+    pub(super) fn keep(&mut self, last: &Self) {
+        self.waits = last.waits;
     }
 
     /// Forgets some of these delays. A timer that the bot has set by itself goes on.
@@ -120,7 +125,7 @@ impl Hopper {
             .iter_mut()
             .zip(which)
             .filter(|it| it.1)
-            .for_each(|(waits, _)| *waits = false);
+            .for_each(|(delay, _)| *delay = Delay::default());
     }
 
     /// Returns it with its time counted from a moment on.
@@ -131,11 +136,10 @@ impl Hopper {
         }
     }
 
-    /// Notes that the bot has landed at a moment of a game with frames of some seconds (`Reset Jump Timer`, 105935 in `AB_M_BOT`).
-    pub fn land(&mut self, hops: Option<&Hops>, count: u32, times: (f64, f64), dice: &mut Dice) {
+    /// Notes that the bot has landed (`Reset Jump Timer`, 105935 in `AB_M_BOT`).
+    pub fn land(&mut self, hops: Option<&Hops>) {
         if hops.is_some_and(|hops| hops.restarts) {
-            self.waits[1] = true;
-            self.begin(hops, count, times, dice);
+            self.waits[1].begin(0.0);
         }
     }
 
@@ -165,16 +169,11 @@ impl Hopper {
         jumps
     }
 
-    /// Begins the time until the next try after a jump, once the events have answered to that. It only begins in the next frame, which has a length (85944, 85963 and
-    /// 25084 in `AB_M_BOT`).
-    pub fn jump(&mut self, hops: &Hops, count: u32, [now, frame]: [f64; 2], dice: &mut Dice) {
-        self.waits[0] = true;
-        self.begin(
-            Some(hops),
-            count + u32::from(count < hops.most),
-            (now + frame, frame),
-            dice,
-        );
+    /// Notes that the bot has tried to jump, once the events have answered to that. The time until the next try only begins in the next frame, whatever began meanwhile (85944 to 86017 and 25084 in
+    /// `AB_M_BOT`).
+    pub fn jump(&mut self) {
+        self.next = f64::INFINITY;
+        self.waits[0].begin(0.0);
     }
 }
 

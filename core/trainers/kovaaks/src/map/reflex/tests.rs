@@ -279,3 +279,32 @@ fn unknown_kinds_change_nothing() {
     assert_eq!(read("Foo"), plain);
     assert_ne!(read("PlayerSpawn"), plain);
 }
+
+/// A brush that kills and has no height is still a box in the game, but one without a turn, because one of its axes has no direction (0x1411166e0, 0x14094ba30).
+#[test]
+fn flat_boxes_have_no_turn() {
+    let turned = [
+        ("900 50 ", "1000 100 "),
+        ("1100 50 ", "1100 0 "),
+        ("1100 -50 ", "1000 -100 "),
+        ("900 -50 ", "900 0 "),
+    ];
+    let zone = |heights: [&str; 2]| {
+        let mut text = cube("common/materials/misc/blackout");
+        for (from, to) in turned {
+            for (height, other) in ["150", "-150"].into_iter().zip(heights) {
+                text = text.replace(
+                    &format!("\t\t\t{from}{height}\n"),
+                    &format!("\t\t\t{to}{other}\n"),
+                );
+            }
+        }
+        let layout = read(&format!("reflex map version 8\nglobal\n{text}"));
+        layout.zones.first().map(|zone| zone.rotation)
+    };
+    let upright = zone(["150", "-150"]).expect("it is a box");
+    let is_turned = |part: f64| (0.6..0.8).contains(&part.abs());
+    let mut parts = upright.axes().into_iter().flat_map(Point::axes);
+    assert!(parts.any(is_turned), "{upright:?}");
+    assert_eq!(zone(["150", "150"]), Some(Rotation::default()));
+}

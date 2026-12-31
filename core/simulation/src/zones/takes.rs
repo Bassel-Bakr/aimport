@@ -4,7 +4,7 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use contracts::scenario::profiles::Step;
-use logic::beats::Delay;
+use logic::beats::{Delay, Since};
 use physics::heights::dice::Dice;
 
 /// All steps of a list in their order. One whose action has no direction that the game knows ends the recording.
@@ -82,9 +82,14 @@ impl Take {
             .for_each(|(delay, _)| *delay = Delay::default());
     }
 
-    /// Tells which of its delays wait.
-    pub(super) fn delayed(&self) -> [bool; LISTS] {
-        self.delays.map(|delay| delay.waits())
+    /// Tells which of its delays wait, and since when.
+    pub(super) fn delayed(&self) -> [Since; LISTS] {
+        self.delays.map(|delay| delay.since())
+    }
+
+    /// Tells whether one of them waits.
+    pub(super) fn is_waiting(&self) -> bool {
+        self.delayed().iter().any(Option::is_some)
     }
 
     /// Goes on in a list whose delay is over, and returns the next step if there is one.

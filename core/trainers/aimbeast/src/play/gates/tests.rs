@@ -9,9 +9,9 @@ use crate::read::settled;
 use contracts::report::Report;
 use contracts::trainer::FileName;
 
-/// Only two shapes close anything around a bot. A run closes nothing for any other number, and a conversion still takes a ball for it (`Get Spawns In Disable Range` 0 to 82 in `AI_Spawn`).
+/// Any other shape than a ball and a box is a ball too, but not for a bot that appears (`Get Spawns In Disable Range` 0 to 96 and `DisableSpawn` 57 to 170 in `AI_Spawn`). A conversion only knows balls and boxes.
 #[test]
-fn unknown_shapes_close_nothing() {
+fn unknown_shapes_are_balls() {
     let reach = |shape: i32, purpose: Purpose| {
         let records = vec![
             ("SpawnOverlapProtectionShape", Value::Int(shape)),
@@ -23,8 +23,8 @@ fn unknown_shapes_close_nothing() {
     };
     let ball = Reach::Ball(300.0);
     let shapes = [0, 1, 2, -1].map(|shape| reach(shape, Purpose::Play));
-    let nothing = Reach::Ball(f64::NEG_INFINITY);
-    assert_eq!(shapes, [ball, Reach::Box([1.0; 3]), nothing, nothing]);
+    let other = Reach::Unknown(300.0);
+    assert_eq!(shapes, [ball, Reach::Box([1.0; 3]), other, other]);
     assert_eq!(reach(2, Purpose::Trial), ball);
 }
 

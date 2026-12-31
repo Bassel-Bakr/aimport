@@ -91,6 +91,8 @@ pub struct Glider {
     pub ranges: [f64; 2],
     /// How far it looks for them, as multiples of the sizes of the parts of its body from which it does.
     pub shares: [f64; 2],
+    /// Whether these turn it around. If not, it only knows that they are too close.
+    pub turns: bool,
 }
 
 impl Glider {
@@ -181,13 +183,18 @@ impl Glide {
     pub fn look(&mut self, glider: &Glider, room: [f64; 2], speed: f64, dice: &mut Dice) {
         for side in [1, 0] {
             self.is_close[side] = room[side] < glider.ranges[side];
-            if self.is_close[side] {
+            if self.is_close[side] && glider.turns {
                 let turns = self.is_close[usize::from(self.last > 0.0)];
                 let factor = dice.span(SIMULATION.zones_glide.renewed);
                 let way = if turns { -self.last } else { self.last };
                 self.start(glider, way * factor, speed);
             }
         }
+    }
+
+    /// Tells whether a floor and a ceiling were too close when it last looked for them.
+    pub(super) fn close(&self) -> [bool; 2] {
+        self.is_close
     }
 
     /// Begins a frame, in which it has not flown yet.

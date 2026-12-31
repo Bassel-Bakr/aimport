@@ -103,13 +103,7 @@ impl<R: Rule> Actor<'_, R> {
         }
         self.stood = self.run.climb.stands;
         if has_landed {
-            let hops = self.manner.hops.as_ref();
-            self.hopper.land(
-                hops,
-                self.run.spring.count,
-                (now + self.run.beat, self.run.beat),
-                &mut self.chances.height,
-            );
+            self.hopper.land(self.manner.hops.as_ref());
         }
     }
 

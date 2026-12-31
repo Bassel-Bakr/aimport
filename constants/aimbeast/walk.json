@@ -93,7 +93,11 @@
     "switch.ahead.is_locked": 0.0,
     "switch.back.is_locked": 0.0
   },
-  "tells": ["sides_cool", "ends_cool"],
+  "tells": [
+    "sides_cool", "ends_cool",
+    "waits_left", "waits_right", "waits_back", "waits_ahead",
+    "waits_switch_left", "waits_switch_right", "waits_switch_ahead", "waits_switch_back"
+  ],
   "rules": {
     "begin": [{ "if": "not is_recorded", "then": ["go find_shares"] }],
     "change": [
@@ -167,7 +171,8 @@
         ] }
       ], "else": ["left.is_close = false", "left.factor = whole"] }
     ],
-    "turn_from_left": ["go choose_sides", { "delay": "delay.left.after_turn", "then": "free_left" }],
+    "turn_from_left": ["go choose_sides", "tell waits_left"],
+    "wait_left": [{ "delay": "delay.left.after_turn", "then": "free_left" }],
     "free_left": ["left.has_turned = false"],
     "look_right": [
       "right.gap = either(right.way <= right.sight, right.way, nothing)",
@@ -186,7 +191,8 @@
         ] }
       ], "else": ["right.is_close = false", "right.factor = whole"] }
     ],
-    "turn_from_right": ["go choose_sides", { "delay": "delay.right.after_turn", "then": "free_right" }],
+    "turn_from_right": ["go choose_sides", "tell waits_right"],
+    "wait_right": [{ "delay": "delay.right.after_turn", "then": "free_right" }],
     "free_right": ["right.has_turned = false"],
     "look_back": [
       "back.gap = either(back.way <= back.sight, back.way, nothing)",
@@ -227,7 +233,8 @@
         ] }
       ] }
     ],
-    "turn_from_back": ["go choose_ends", { "delay": "delay.back.after_turn", "then": "free_back" }],
+    "turn_from_back": ["go choose_ends", "tell waits_back"],
+    "wait_back": [{ "delay": "delay.back.after_turn", "then": "free_back" }],
     "free_back": ["back.has_turned = false"],
     "leave_ahead": [
       "ahead.factor = 0",
@@ -239,7 +246,8 @@
         ] }
       ] }
     ],
-    "turn_from_ahead": ["go choose_ends", { "delay": "delay.ahead.after_turn", "then": "free_ahead" }],
+    "turn_from_ahead": ["go choose_ends", "tell waits_ahead"],
+    "wait_ahead": [{ "delay": "delay.ahead.after_turn", "then": "free_ahead" }],
     "free_ahead": ["ahead.has_turned = false"],
 
     "sides_time_is_over": [{ "if": "is_dead", "then": ["sides.runs = false"] }, "go choose_sides"],
@@ -450,7 +458,7 @@
         { "if": "not switch.right.is_locked", "then": [
           "switch.right.is_locked = true",
           "go choose_sides",
-          { "delay": "delay.right.after_switch", "then": "free_switch_right" }
+          "tell waits_switch_right"
         ] }
       ], "else": [{ "if": "sides < 0", "then": [
         "left.factor = 0",
@@ -458,7 +466,7 @@
         { "if": "not switch.left.is_locked", "then": [
           "switch.left.is_locked = true",
           "go choose_sides",
-          { "delay": "delay.left.after_switch", "then": "free_switch_left" }
+          "tell waits_switch_left"
         ] }
       ] }] }
     ],
@@ -470,7 +478,7 @@
         { "if": "not switch.ahead.is_locked", "then": [
           "switch.ahead.is_locked = true",
           "go choose_ends",
-          { "delay": "delay.ahead.after_switch", "then": "free_switch_ahead" }
+          "tell waits_switch_ahead"
         ] }
       ], "else": [{ "if": "ends < 0", "then": [
         "back.factor = 0",
@@ -478,13 +486,17 @@
         { "if": "not switch.back.is_locked", "then": [
           "switch.back.is_locked = true",
           "go choose_ends",
-          { "delay": "delay.back.after_switch", "then": "free_switch_back" }
+          "tell waits_switch_back"
         ] }
       ] }] }
     ],
+    "wait_switch_left": [{ "delay": "delay.left.after_switch", "then": "free_switch_left" }],
     "free_switch_left": ["switch.left.is_locked = false"],
+    "wait_switch_right": [{ "delay": "delay.right.after_switch", "then": "free_switch_right" }],
     "free_switch_right": ["switch.right.is_locked = false"],
+    "wait_switch_ahead": [{ "delay": "delay.ahead.after_switch", "then": "free_switch_ahead" }],
     "free_switch_ahead": ["switch.ahead.is_locked = false"],
+    "wait_switch_back": [{ "delay": "delay.back.after_switch", "then": "free_switch_back" }],
     "free_switch_back": ["switch.back.is_locked = false"]
   }
 }

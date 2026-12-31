@@ -33,7 +33,15 @@ fn jumps(hops: &Hops, above: f64, flight: f64) -> Vec<f64> {
         if lands > 0.0 && now >= lands {
             lands = 0.0;
             spring.land();
-            hopper.land(Some(hops), 0, (now, SIMULATION.play.beat), &mut dice);
+            hopper.land(Some(hops));
+        }
+        if hopper.count_down(SIMULATION.play.beat).contains(&true) {
+            hopper.begin(
+                Some(hops),
+                spring.count,
+                (now, SIMULATION.play.beat),
+                &mut dice,
+            );
         }
         if hopper.wants(
             hops,
@@ -42,7 +50,7 @@ fn jumps(hops: &Hops, above: f64, flight: f64) -> Vec<f64> {
             (now, SIMULATION.play.beat),
             &mut dice,
         ) {
-            hopper.jump(hops, spring.count, [now, SIMULATION.play.beat], &mut dice);
+            hopper.jump();
             found.push(now);
             spring.press(hops.speed);
         }

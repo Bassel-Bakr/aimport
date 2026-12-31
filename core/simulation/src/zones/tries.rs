@@ -5,6 +5,7 @@
 
 use super::legs::rules;
 use crate::SIMULATION;
+use logic::beats::Since;
 use logic::{Memory, Program, Rule};
 use physics::heights::dice::Dice;
 use serde::Deserialize;
@@ -173,7 +174,7 @@ impl Tries {
     }
 
     /// Tells which of its delays wait.
-    pub(super) fn delayed(&self) -> [bool; 3] {
+    pub(super) fn delayed(&self) -> [Since; 3] {
         self.memory.delayed(&self.trying.delays)
     }
 

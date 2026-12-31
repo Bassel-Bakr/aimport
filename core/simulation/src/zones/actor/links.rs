@@ -32,10 +32,12 @@ pub(super) enum Link {
     Finish,
     /// Goes where the walk leads now.
     Tread,
+    /// Begins the delay with a number after which the bot can turn away from the same side again.
+    Wait(usize),
 }
 
 /// How many kinds of these there are.
-const LINKS: usize = 10;
+const LINKS: usize = 11;
 
 /// The new directions of one moment.
 #[derive(Debug, Default)]
@@ -61,9 +63,18 @@ impl Links {
 
 impl<R: Rule> Actor<'_, R> {
     /// Lets a new direction on one axis of its movement delay the next ones of the others, or join them at once, if its game does that. Each of these does the
-    /// same again before the next axis is looked at.
+    /// same again before the next axis is looked at. What is left of a turn away from a wall comes after all of that (6667 and 6681 in `AB_M_BOT`).
     pub(super) fn cool(&mut self, now: f64) {
+        self.plan_wait(now);
         self.link(Link::Take, now);
+    }
+
+    /// Notes that the bot still has to do what is left of a turn, if it has just turned.
+    fn plan_wait(&mut self, now: f64) {
+        let turned = self.legs.as_mut().and_then(|legs| legs.turned.take());
+        if let Some(number) = turned {
+            self.plan(Link::Wait(number), now);
+        }
     }
 
     /// Notices that its flight has another direction, and what that leads to.
@@ -91,9 +102,10 @@ impl<R: Rule> Actor<'_, R> {
     pub(super) fn cool_and_tread(&mut self, now: f64) {
         if self.links.runs {
             self.plan(Link::Tread, now);
+            self.plan_wait(now);
             self.plan(Link::Take, now);
         } else {
-            self.link(Link::Take, now);
+            self.cool(now);
             self.tread();
         }
     }
@@ -161,6 +173,11 @@ impl<R: Rule> Actor<'_, R> {
                 }
             }
             Link::Tread => self.tread(),
+            Link::Wait(number) => {
+                if let Some(legs) = &mut self.legs {
+                    legs.wait(number, now, &mut self.chances.walk);
+                }
+            }
         }
     }
 

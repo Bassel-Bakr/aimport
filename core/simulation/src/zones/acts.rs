@@ -5,7 +5,7 @@
 use crate::SIMULATION;
 use crate::zones::run::mended;
 use contracts::scenario::profiles::Range;
-use logic::beats::{Delay, ending};
+use logic::beats::{Delay, Since, ending};
 use physics::heights::dice::Dice;
 use std::array::from_fn;
 
@@ -666,23 +666,20 @@ impl Acts {
         from_fn(|number| self.all[number].as_ref().map_or(f64::INFINITY, Due::end))
     }
 
-    /// Tells which of its delays wait: those after which each of its acts lets the bot move again and that after a hit, those of a spawn, and those after a touch.
-    pub(super) fn delayed(&self) -> ([bool; MOST + 1], [bool; MOST], [bool; MOST]) {
-        let waits = |delay: fn(&Due) -> &Delay| {
-            from_fn(|number| {
-                self.all[number]
-                    .as_ref()
-                    .is_some_and(|due| delay(due).waits())
-            })
-        };
-        let rests: [bool; MOST] = waits(|due| &due.rest);
+    /// Tells which of its delays wait, and since when: those after which each of its acts lets the bot move again and that after a hit, those of a spawn, and those after a touch, also of
+    /// the last life.
+    pub(super) fn delayed(&self) -> ([Since; MOST + 1], [Since; MOST], [Since; MOST]) {
+        let waits =
+            |delay: fn(&Due) -> Since| from_fn(|number| self.all[number].as_ref().and_then(delay));
+        let rests: [Since; MOST] = waits(|due| due.rest.since());
         let rests = from_fn(|number| {
             rests
                 .get(number)
                 .copied()
-                .unwrap_or_else(|| self.slowness.waits())
+                .unwrap_or_else(|| self.slowness.since())
         });
-        (rests, waits(|due| &due.spawn), waits(|due| &due.touch))
+        let touches = waits(|due| due.touch.since().or(due.late.since()));
+        (rests, waits(|due| due.spawn.since()), touches)
     }
 
     /// Lets a frame pass for these delays, and tells which of them are over. Those after a touch only let the same event come again.
@@ -698,8 +695,10 @@ impl Acts {
             })
         };
         let rests: [bool; MOST] = over(|due| &mut due.rest);
-        let _: [bool; MOST] = over(|due| &mut due.late);
-        let (spawns, touches) = (over(|due| &mut due.spawn), over(|due| &mut due.touch));
+        let late: [bool; MOST] = over(|due| &mut due.late);
+        let (spawns, touches): (_, [bool; MOST]) =
+            (over(|due| &mut due.spawn), over(|due| &mut due.touch));
+        let touches = from_fn(|number| touches[number] || late[number]);
         let rests = from_fn(|number| {
             rests
                 .get(number)

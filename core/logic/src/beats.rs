@@ -5,32 +5,72 @@
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
-/// Something that waits for a time (0x1408416d0 in Aimbeast). It counts from the next frame on in which its owner ends delays.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct Delay(Option<f32>);
+use std::fmt;
+use std::num::NonZeroU64;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// When something has begun to wait, if it does: a number that is higher than those of all that has begun before.
+pub type Since = Option<NonZeroU64>;
+
+/// The number of what begins next.
+static NEXT: AtomicU64 = AtomicU64::new(1);
+
+/// Returns the number of something that begins to wait now. Only the order of these counts, so all runs of a program can share them.
+pub fn begin() -> Since {
+    NonZeroU64::new(NEXT.fetch_add(1, Ordering::Relaxed))
+}
+
+/// Something that waits for a time (0x1408416d0 in Aimbeast). It counts from the next frame on in which its owner ends delays. Two of them are equal, and look the same, if the same time is left of them,
+/// because they get another number in each run.
+#[derive(Clone, Copy, Default)]
+pub struct Delay {
+    /// How much is left of the time, if it waits.
+    left: Option<f32>,
+    /// When it has begun.
+    since: Since,
+}
+
+impl fmt::Debug for Delay {
+    fn fmt(&self, text: &mut fmt::Formatter) -> fmt::Result {
+        text.debug_tuple("Delay").field(&self.left).finish()
+    }
+}
+
+impl PartialEq for Delay {
+    fn eq(&self, other: &Self) -> bool {
+        self.left == other.left
+    }
+}
 
 impl Delay {
     /// Begins to wait, unless it waits already (`Delay`, 0x142a14cf0).
     pub fn begin(&mut self, time: f64) {
-        self.0 = self.0.or(Some(time as f32));
+        if !self.waits() {
+            self.begin_anew(time);
+        }
     }
 
     /// Begins to wait anew (`RetriggerableDelay`).
     pub fn begin_anew(&mut self, time: f64) {
-        self.0 = Some(time as f32);
+        (self.left, self.since) = (Some(time as f32), begin());
     }
 
     /// Tells whether it waits.
     pub fn waits(&self) -> bool {
-        self.0.is_some()
+        self.left.is_some()
+    }
+
+    /// Returns when it has begun, if it waits.
+    pub fn since(&self) -> Since {
+        self.since.filter(|_| self.waits())
     }
 
     /// Lets a frame pass, and tells whether it has waited long enough. Then it waits no more.
     pub fn pass(&mut self, frame: f64) -> bool {
-        self.0 = self.0.map(|left| left - frame as f32);
-        let is_over = self.0.is_some_and(|left| left <= 0.0);
+        self.left = self.left.map(|left| left - frame as f32);
+        let is_over = self.left.is_some_and(|left| left <= 0.0);
         if is_over {
-            self.0 = None;
+            self.left = None;
         }
         is_over
     }

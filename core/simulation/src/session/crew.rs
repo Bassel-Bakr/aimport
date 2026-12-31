@@ -10,6 +10,7 @@ use crate::stage::alarms::{Alarm, Crew};
 use crate::stage::fields::Came;
 use crate::zones::agenda::ARMED;
 use crate::zones::hero::Hero;
+use logic::beats::Since;
 use physics::obstacles::Obstacles;
 use physics::walls::Rule;
 
@@ -62,7 +63,7 @@ impl<'a, R: Rule> Crew<'a, R> for Guard<'_, '_, '_> {
         }
     }
 
-    fn delayed(&self, slot: usize) -> [bool; ARMED] {
+    fn delayed(&self, slot: usize) -> [Since; ARMED] {
         self.fire.delayed(slot)
     }
 
@@ -169,7 +170,7 @@ impl<'a, R: Rule> Crew<'a, R> for Band<'_, 'a, '_> {
         }
     }
 
-    fn delayed(&self, slot: usize) -> [bool; ARMED] {
+    fn delayed(&self, slot: usize) -> [Since; ARMED] {
         self.guard.fire.delayed(slot)
     }
 

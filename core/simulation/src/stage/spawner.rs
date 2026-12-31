@@ -173,7 +173,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         let delays = if counts {
             self.count_down(index, crew)
         } else {
-            [self.others(index, crew), Default::default()]
+            (self.others(index, crew), Default::default())
         };
         let Some(living) = &mut self.slots[index].bot else {
             return;

@@ -5,6 +5,7 @@ use crate::SIMULATION;
 use crate::samples::{customs, map, runner};
 use crate::stage::chain::Task;
 use crate::stage::customs::Customs;
+use crate::stage::events::{Cue, Event, Feat};
 use crate::zones::actor::{Height, Manner};
 use crate::zones::role::Role;
 use contracts::scenario::profiles::{Bot, Pattern};
@@ -162,5 +163,30 @@ fn explosions_hit_bots_that_are_gone() {
         assert!(!stage.wound(0, number, (4.0, None), 0.0));
         assert!(stage.wound(0, number, (6.0, None), 0.0));
         assert_eq!(stage.kills, 1);
+    });
+}
+
+/// The event of a kill can destroy the bot that has just died. The game still tells the others that it has gone (`AB_M_BOT` 47851 to 47941, `OnBotDisabled` 10413 to 7800 in
+/// `AI_Spawner_Manager`).
+#[test]
+fn destroyed_bots_still_count_as_gone() {
+    let event = |cue: Cue, feat: Feat| Event {
+        cue,
+        chance: 1.0,
+        feats: vec![feat],
+    };
+    let rules = |rules: &mut Customs, bot: &mut Bot| {
+        (bot.character.health, bot.character.invincible) = (10.0, false);
+        rules.events.all = vec![
+            event(Cue::Kills(1.0), Feat::Count(0)),
+            event(Cue::Bots(0.0), Feat::Arm(1)),
+        ];
+    };
+    within(rules, |stage| {
+        stage.choose(0);
+        stage.place(0.0);
+        stage.hit(0, stage.slots[0].last, 10.0, 0.0);
+        assert_eq!((stage.kills, stage.there()), (1, 0));
+        assert_eq!(stage.arm, 1);
     });
 }

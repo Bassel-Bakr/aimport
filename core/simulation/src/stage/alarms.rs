@@ -11,7 +11,7 @@ use crate::SIMULATION;
 use crate::arena::timers::{Name, Timers};
 use crate::zones::actor::Actor;
 use crate::zones::agenda::{ARMED, TIMED, TIMERS, Timer as Own};
-use logic::beats::{Timer, lasting};
+use logic::beats::{Since, Timer, lasting};
 use logic::{Entry, When};
 use physics::walls::Rule;
 
@@ -189,8 +189,8 @@ pub(crate) trait Crew<'a, R: Rule> {
     /// Hears what any timer has changed.
     fn follow(&mut self, stage: &mut Stage<'a, R>, now: f64);
 
-    /// Tells which delays of the weapon of the bot in a slot wait.
-    fn delayed(&self, slot: usize) -> [bool; ARMED];
+    /// Tells which delays of the weapon of the bot in a slot wait, and since when.
+    fn delayed(&self, slot: usize) -> [Since; ARMED];
 
     /// Lets a frame pass for these, also if no bot is there, and tells which of them are over.
     fn count_down(&mut self, stage: &Stage<'a, R>, slot: usize) -> [bool; ARMED];
@@ -219,8 +219,8 @@ impl<'a, R: Rule> Crew<'a, R> for () {
 
     fn follow(&mut self, _: &mut Stage<'a, R>, _: f64) {}
 
-    fn delayed(&self, _: usize) -> [bool; ARMED] {
-        [false; ARMED]
+    fn delayed(&self, _: usize) -> [Since; ARMED] {
+        [None; ARMED]
     }
 
     fn count_down(&mut self, _: &Stage<'a, R>, _: usize) -> [bool; ARMED] {

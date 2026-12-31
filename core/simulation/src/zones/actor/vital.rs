@@ -5,10 +5,10 @@
 use super::{Actor, Height};
 use crate::stage::posture;
 use crate::zones::acts::{Cue, Done, Wish};
-use crate::zones::agenda::OTHERS;
-use crate::zones::bursts::Moment;
+use crate::zones::agenda::Others;
 use crate::zones::carried::Carried;
 use crate::zones::gait::Gait;
+use crate::zones::glide::Glide;
 use crate::zones::reels::Squat;
 use crate::zones::role::Role;
 use crate::zones::run::mended;
@@ -131,6 +131,9 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.bursts
             .iter_mut()
             .for_each(|bursts| bursts.keep_time(beat));
+        if let Some((bursts, last)) = self.bursts.as_mut().zip(carried.bursts.as_ref()) {
+            bursts.go_on_from(last);
+        }
         self.share_order();
         self.burner = self.burner.take().map(Burner::idle);
         if self.burner.is_none() && matches!(self.manner.height, Height::Lifted(_)) {
@@ -140,6 +143,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             (self.manner.hops, self.hopper) = (Some(hops), hopper);
         }
         self.manner.growth = None;
+        self.glide = Glide::after(carried.flown);
         self.hurry();
         (self.scale, self.build, self.trunk) = (last.scale, last.build, last.trunk);
         (self.ends, self.aside, self.heads) = (last.ends, last.aside, last.heads);
@@ -185,20 +189,17 @@ impl<'a, R: Rule> Actor<'a, R> {
     }
 
     /// Lets a frame pass for what has begun since its death: the time of its place, a blink, a crouch and all delays. Others tell which of theirs wait and are over.
-    pub(crate) fn pass_dead(&mut self, now: f64, others: [[bool; OTHERS]; 2]) {
+    pub(crate) fn pass_dead(&mut self, others: Others) {
         self.goal.begin_frame(self.run.beat);
         self.squat(self.run.beat * self.haste());
         self.squat.iter_mut().for_each(Squat::rest);
         self.pass_dead_delays(others);
-        if self.blink.is_some() {
-            self.burst(Moment::Frame, self.front(), now);
-        }
         self.goal.end_frame();
     }
 
     /// Tells whether one of its delays waits, or a blink goes on.
     pub(crate) fn is_waiting(&self) -> bool {
-        self.blink.is_some() || self.delayed().contains(&true)
+        self.delayed().iter().any(Option::is_some)
     }
 
     /// Returns the next event after another one that notices that it has died, of those that the game has bound before the spawner or after it.

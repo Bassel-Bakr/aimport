@@ -209,10 +209,10 @@ fn own(bot: &Bot, file: &Profile, rule: Option<Rule>, files: &mut Files) -> Own 
         ranges: ranges(file),
         height,
         wings,
-        bursts: bursts::bursts(file, &bot.character.hitbox).map(Arc::new),
+        bursts: bursts::bursts(file).map(Arc::new),
         growth: growth(file),
         acts,
-        glider: (glides && !has_wings).then(|| glider(file)),
+        glider: ((glides || looks_for_blinks(file)) && !has_wings).then(|| glider(file)),
         hops: by_profile(bot, file, files, |way| match way {
             Way::Chosen(profile) => hops::hops(profile, file),
             Way::Recorded(profile) => Some(hops::recorded(profile, file)),
@@ -340,6 +340,11 @@ fn can_glide(bot: &Profile) -> bool {
     !bot.is_exact() || bot.text("Fly System").eq_ignore_ascii_case("V1")
 }
 
+/// Tells whether a bot has a target that only events move, and looks for a floor and a ceiling for its blinks even without such an event (`CheckWallDistance` 52103 and 53296 in `AB_M_BOT`).
+fn looks_for_blinks(bot: &Profile) -> bool {
+    bot.flag("EnableBlink?") && bot.text("Fly System").eq_ignore_ascii_case("V1")
+}
+
 /// The curves of the game that are none of the 13 of its program, by the names that it takes in any letters (`OnRep_ForcingFlying?` 7300 to 7516 in `AB_M_BOT`).
 const CURVES: [&str; 4] = ["", "LINEAR", "SMOOTH 1", "SMOOTH 2"];
 
@@ -364,7 +369,7 @@ fn glider(bot: &Profile) -> Glider {
     let curves = &AIMBEAST.play.curves;
     let name = bot.text("FlyInterpType").to_ascii_uppercase();
     let ends = curves.get(name.as_str());
-    let is_blind = wings::is_blind(bot) || !turns_around(bot);
+    let is_blind = wings::is_blind(bot);
     let stays = bot.is_exact() && !begins(&name);
     let speed = if stays {
         Some(0.0)
@@ -379,6 +384,7 @@ fn glider(bot: &Profile) -> Glider {
         is_whole: bot.flag("ForceFullMovement?"),
         ranges: heights(bot).map(|range| if is_blind { f64::NEG_INFINITY } else { range }),
         shares: [wings::share(bot).unwrap_or(f64::INFINITY); 2],
+        turns: turns_around(bot),
     }
 }
 

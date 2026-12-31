@@ -8,14 +8,13 @@
     "leap.speed.min", "leap.speed.max", "leap.up.min", "leap.up.max",
     "leap.ahead.weight", "leap.back.weight", "leap.right.weight", "leap.left.weight",
     "leap.left_ahead.weight", "leap.left_back.weight", "leap.right_back.weight", "leap.right_ahead.weight",
-    "looks_up_and_down", "blink.is_on", "blink.is_by_hit", "blink.chance", "blink.pause.min", "blink.pause.max", "blink.follows", "blink.avoids_walls",
+    "blink.is_on", "blink.is_by_hit", "blink.chance", "blink.pause.min", "blink.pause.max", "blink.follows", "blink.avoids_walls",
     "blink.way.min", "blink.way.max", "blink.tilt.min", "blink.tilt.max", "blink.time.min", "blink.time.max", "blink.speed.min", "blink.speed.max",
     "blink.has_speed", "blink.starts_slowly", "blink.ends_slowly", "blink.is_open", "blink.steers",
     "blink.ahead.part", "blink.back.part", "blink.is_even", "blink.tilts_first", "blink.is_shortened",
     "blink.ahead.weight", "blink.back.weight", "blink.right.weight", "blink.left.weight",
     "blink.left_ahead.weight", "blink.left_back.weight", "blink.right_back.weight", "blink.right_ahead.weight",
-    "ceiling.range", "ceiling.sight", "ceiling.share", "up.mark", "floor.range", "floor.sight", "floor.share", "down.mark",
-    "aim.up", "ceiling.way", "floor.way", "trace.part", "trace.way", "blink.gone"
+    "ceiling.is_close", "floor.is_close", "aim.up", "trace.part", "trace.way", "blink.gone", "blink.is_stopped"
   ],
   "values": {
     "blink.gap": 2.0,
@@ -66,7 +65,7 @@
     "speed.ahead": 0.0,
     "speed.up": 0.0
   },
-  "tells": ["jump", "leap", "aim", "blink", "move", "arrive", "steer"],
+  "tells": ["jump", "leap", "aim", "move", "end", "arrive", "steer"],
   "rules": {
     "begin": [
       "blink.pause = random(blink.pause.min, blink.pause.max)",
@@ -76,7 +75,6 @@
     ],
     "blink_begins": ["go blink_timer"],
     "leap_begins": ["go leap_timer"],
-    "frame": ["go blink_moves"],
     "hit": [
       { "if": "blink.is_on and blink.is_by_hit", "then": ["go try_blink"] },
       { "if": "leap.is_on and leap.is_by_hit", "then": ["go try_leap"] }
@@ -141,12 +139,12 @@
         "right_back.weight = blink.right_back.weight",
         "right_ahead.weight = blink.right_ahead.weight",
         "go choose_way",
+        "steer.sides = way.right",
+        "steer.ends = way.ahead",
         { "if": "is_known", "then": ["go aim_blink"], "else": ["blink.is_locked = false"] }
       ] }
     ],
     "aim_blink": [
-      "steer.sides = way.right",
-      "steer.ends = way.ahead",
       "aim.right = way.right",
       "aim.ahead = way.ahead",
       { "if": "blink.is_even", "then": [
@@ -168,37 +166,34 @@
     ],
     "turn": [
       "blink.up = aim.up",
-      { "if": "looks_up_and_down and blink.avoids_walls and blink.tilts_first", "then": [
-        { "if": "ceiling.way <= ceiling.sight and ceiling.way < ceiling.range", "then": ["blink.up = -abs(aim.up)"] },
-        { "if": "floor.way <= floor.sight and floor.way < floor.range", "then": ["blink.up = abs(aim.up)"] }
+      { "if": "blink.avoids_walls and blink.tilts_first", "then": [
+        { "if": "ceiling.is_close", "then": ["blink.up = -abs(aim.up)"] },
+        { "if": "floor.is_close", "then": ["blink.up = abs(aim.up)"] }
       ] }
     ],
     "blink": [
       "blink.reach = trace.part * trace.way - blink.gap",
       "blink.drawn_time = random(blink.time.min, blink.time.max)",
       "blink.drawn_speed = random(blink.speed.min, blink.speed.max)",
-      { "if": "blink.has_speed", "then": ["blink.asked = abs(blink.reach) / blink.drawn_speed"], "else": [
+      { "if": "blink.has_speed", "then": ["blink.asked = either(blink.drawn_speed, abs(blink.reach) / blink.drawn_speed, blink.drawn_speed)"], "else": [
         "blink.asked = blink.drawn_time * either(blink.is_shortened, trace.part, 1)"
       ] },
-      { "if": "not blink.is_moving", "then": [
-        "blink.is_moving = true",
-        "blink.time = blink.asked",
-        "tell blink"
-      ] },
+      "blink.is_moving = true",
+      "blink.time = blink.asked",
       { "if": "blink.is_open", "then": ["blink.is_locked = false"] }
     ],
     "blink_moves": [
       { "if": "blink.is_moving", "then": [
         "blink.share = either(blink.gone >= blink.time, 1, blink.gone / blink.time)",
         "blink.part = either(blink.starts_slowly, either(blink.ends_slowly, either(blink.share < 0.5, 2 * blink.share * blink.share, 1 - 2 * (1 - blink.share) * (1 - blink.share)), blink.share * blink.share), either(blink.ends_slowly, sqrt(blink.share), blink.share))",
-        "tell move",
-        { "if": "blink.share >= 1", "then": [
-          "blink.is_moving = false",
-          "blink.is_locked = false",
-          "tell arrive",
-          { "if": "blink.steers", "then": ["tell steer"] }
-        ] }
+        { "if": "not blink.is_stopped", "then": ["tell move"] },
+        { "if": "blink.share >= 1 or blink.is_stopped", "then": ["blink.is_moving = false", "tell end"] }
       ] }
+    ],
+    "blink_ends": [
+      "blink.is_locked = false",
+      "tell arrive",
+      { "if": "blink.steers", "then": ["tell steer"] }
     ],
 
     "choose_way": [

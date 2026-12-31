@@ -3,13 +3,12 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use super::legs::rules;
-use super::marks::{Ends, Marks};
 use crate::SIMULATION;
 use geometry::maths::Maths;
 use geometry::space::Point;
+use logic::beats::{self, Since};
 use logic::{Memory, Program, Rule};
 use physics::heights::dice::Dice;
-use physics::obstacles::{Capsule, Obstacles};
 use serde::Deserialize;
 
 /// The rules by which bots of a game leap and blink, and the names in them that the simulation uses.
@@ -19,26 +18,24 @@ pub struct Bursting {
     /// All rules.
     program: Program,
     /// What a bot does at each moment that matters here.
-    moments: [Rule; 3],
+    moments: [Rule; 2],
     /// What its timers do.
     timers: [Rule; 2],
     /// What it does some time after something else, before the timers of a frame run.
     delays: [Rule; 3],
+    /// How the way of a blink goes on for a frame, and what comes once it has ended.
+    ways_on: [Rule; 2],
     /// Whether a blink leads up or down.
     turn: Rule,
     /// How a blink begins whose end is known.
     blink: Rule,
-    /// Where it says from where the bot looks down and up, and how far.
-    looks: Ends,
     /// Where the length of a frame is.
     frame: usize,
     /// Where the directions are in which it goes: to the right or left, and ahead or back.
     ways: [usize; 2],
     /// Where it says whether a wall is close: to the left, to the right, ahead and back.
     close: [usize; 4],
-    /// Where the distances of the lowest and the highest part of its target from its middle are.
-    marks: [usize; 2],
-    /// Where it says how far the floor and the ceiling are from these.
+    /// Where it says whether the bot has last found a floor and a ceiling too close.
     surfaces: [usize; 2],
     /// Where the speed of a leap is: to the right, ahead and up.
     speed: [usize; 3],
@@ -52,11 +49,11 @@ pub struct Bursting {
     reach: usize,
     /// Where it says which part of its way is behind it.
     part: usize,
-    /// Where it says whether a blink moves the bot, and how long it has done that.
-    moves: [usize; 2],
+    /// Where it says whether the way of a blink goes on, how long it has done that, and whether it moves nothing any more.
+    moves: [usize; 3],
     /// Where the direction of the last blink is: to the right and ahead.
     steer: [usize; 2],
-    /// How the rules tell what the bot does: that it jumps, leaps, looks for the end of a blink, begins it, moves by it,
+    /// How the rules tell what the bot does: that it jumps, leaps, looks for the end of a blink, moves by it, that the way of that ends, that the bot
     /// arrives, and goes on in its direction.
     tells: [usize; 7],
 }
@@ -67,16 +64,12 @@ impl TryFrom<Program> for Bursting {
     fn try_from(program: Program) -> Result<Self, String> {
         let place = |name: &str| program.place(name);
         Ok(Self {
-            moments: [
-                program.rule("begin")?,
-                program.rule("frame")?,
-                program.rule("hit")?,
-            ],
+            moments: rules(&program, ["begin", "hit"])?,
             timers: rules(&program, ["blink_timer", "leap_timer"])?,
             delays: rules(&program, ["blink_begins", "leap_begins", "leap_goes"])?,
+            ways_on: rules(&program, ["blink_moves", "blink_ends"])?,
             turn: program.rule("turn")?,
             blink: program.rule("blink")?,
-            looks: Ends::of(&program)?,
             frame: place("frame")?,
             ways: [place("sides")?, place("ends")?],
             close: [
@@ -85,8 +78,7 @@ impl TryFrom<Program> for Bursting {
                 place("ahead.is_close")?,
                 place("back.is_close")?,
             ],
-            marks: [place("down.mark")?, place("up.mark")?],
-            surfaces: [place("floor.way")?, place("ceiling.way")?],
+            surfaces: [place("floor.is_close")?, place("ceiling.is_close")?],
             speed: [
                 place("speed.right")?,
                 place("speed.ahead")?,
@@ -103,14 +95,18 @@ impl TryFrom<Program> for Bursting {
             trace: [place("trace.part")?, place("trace.way")?],
             reach: place("blink.reach")?,
             part: place("blink.part")?,
-            moves: [place("blink.is_moving")?, place("blink.gone")?],
+            moves: [
+                place("blink.is_moving")?,
+                place("blink.gone")?,
+                place("blink.is_stopped")?,
+            ],
             steer: [place("steer.sides")?, place("steer.ends")?],
             tells: [
                 program.tell("jump")?,
                 program.tell("leap")?,
                 program.tell("aim")?,
-                program.tell("blink")?,
                 program.tell("move")?,
+                program.tell("end")?,
                 program.tell("arrive")?,
                 program.tell("steer")?,
             ],
@@ -133,6 +129,7 @@ impl Bursting {
         Bursts {
             bursting: self,
             memory,
+            way: None,
             jump,
         }
     }
@@ -143,11 +140,9 @@ impl Bursting {
 pub enum Moment {
     /// It appears.
     Spawn,
-    /// A frame of the game ends, and it has not turned away from walls yet.
-    Frame,
     /// Something hits it.
     Hit,
-    /// The delay with a number is over.
+    /// The delay with a number is over, or the way of a blink, which has the last one.
     Delay(usize),
     /// The timer with a number is over.
     Timer(usize),
@@ -169,6 +164,8 @@ pub struct Bursts {
     bursting: &'static Bursting,
     /// What these know about it.
     memory: Memory,
+    /// When the way of a blink has begun that goes on.
+    way: Since,
     /// Its speed up when it jumps before a leap.
     pub jump: f64,
 }
@@ -182,8 +179,6 @@ pub struct Burst {
     pub leap: Option<[f64; 3]>,
     /// Where it wants to blink, if it does.
     pub aim: Option<Aim>,
-    /// Which part of its blink is behind it, if it is on its way.
-    pub part: Option<f64>,
     /// Whether its blink ends.
     pub arrives: bool,
     /// The direction in which it goes on after that, if it takes the one of the blink: to the right and ahead.
@@ -222,22 +217,19 @@ impl Bursts {
         for (place, is_close) in bursting.close.iter().zip(sense.close) {
             self.memory.set(*place, f64::from(u8::from(is_close)));
         }
-        let [spawn, frame, hit] = bursting.moments;
+        let [spawn, hit] = bursting.moments;
+        let [_, ends] = bursting.ways_on;
         let rule = match moment {
             Moment::Spawn => spawn,
-            Moment::Frame => frame,
             Moment::Hit => hit,
-            Moment::Delay(number) => bursting.delays[number],
+            Moment::Delay(number) => bursting.delays.get(number).copied().unwrap_or(ends),
             Moment::Timer(number) => bursting.timers[number],
         };
         if matches!(moment, Moment::Timer(_)) {
             self.memory.end(rule);
         }
-        if moment == Moment::Frame {
-            self.go_on();
-        }
         self.run(rule, now, dice);
-        let [jump, leap, aim, _, moves, arrive, steer] = bursting.tells;
+        let [jump, leap, aim, _, _, arrive, steer] = bursting.tells;
         let has = |tell: usize| self.memory.has_told(tell);
         Burst {
             jumps: has(jump),
@@ -251,24 +243,50 @@ impl Bursts {
                     lift,
                 }
             }),
-            part: has(moves).then(|| self.memory.get(bursting.part)),
             arrives: has(arrive),
             steer: has(steer).then(|| self.values(bursting.steer)),
         }
     }
 
-    /// Adds a frame to the time of a blink that moves it, in numbers of 32 bits (`MoveComponentTo` 85257 in `AB_M_BOT`, 0x142a1cbd2 to 0x142a1cbee).
-    fn go_on(&mut self) {
-        let [moves, gone] = self.bursting.moves;
-        if self.memory.get(moves) != 0.0 {
-            let time = self.memory.get(gone) + self.memory.get(self.bursting.frame);
-            self.memory.set(gone, time);
+    /// Lets the way of a blink go on for a frame, whose time adds up in numbers of 32 bits (`MoveComponentTo` 85257 in `AB_M_BOT`, 0x142a1cbd2 to 0x142a1cbee). Tells whether it ends,
+    /// and returns which part of it is behind the bot, if that moves.
+    fn go_on(&mut self) -> (bool, Option<f64>) {
+        let Bursting {
+            moves: [_, gone, stopped],
+            ways_on: [goes_on, _],
+            tells: [_, _, _, moves, ends, ..],
+            frame,
+            part,
+            program,
+            ..
+        } = self.bursting;
+        if self.way.is_none() {
+            return (false, None);
         }
+        let time = self.memory.get(*gone) + self.memory.get(*frame);
+        self.memory.set(*gone, time);
+        program.run(*goes_on, &mut self.memory, 0.0, &mut || 0.0);
+        let is_over = self.memory.has_told(*ends);
+        let part = self.memory.has_told(*moves).then(|| self.memory.get(*part));
+        if is_over {
+            self.way = None;
+            self.memory.set(*stopped, 0.0);
+        }
+        (is_over, part)
     }
 
-    /// Tells which of its delays wait.
-    pub(super) fn delayed(&self) -> [bool; 3] {
-        self.memory.delayed(&self.bursting.delays)
+    /// Ends the way of a blink at once, as if it had never begun.
+    fn give_up_way(&mut self) {
+        let [moves, _, stopped] = self.bursting.moves;
+        self.way = None;
+        self.memory.set(moves, 0.0);
+        self.memory.set(stopped, 0.0);
+    }
+
+    /// Tells which of its delays wait, and since when. The last one is the way of a blink.
+    pub(super) fn delayed(&self) -> [Since; 4] {
+        let [blink, leap, goes] = self.memory.delayed(&self.bursting.delays);
+        [blink, leap, goes, self.way]
     }
 
     /// Lets it play in a game with frames of some seconds.
@@ -282,14 +300,20 @@ impl Bursts {
         &mut self.memory
     }
 
-    /// Lets a frame pass for its delays, and tells which of them are over. Those that begin while it looks around already lose the frame in which it does so.
-    pub fn count_down(&mut self, frame: f64) -> [bool; 3] {
-        self.memory.count_down(&self.bursting.delays, frame)
+    /// Lets a frame pass for its delays and for the way of a blink, which is the last one, and tells which of them are over. Those that begin while it looks around already lose the frame in which it
+    /// does so. Also returns which part of that way is behind the bot, if that moves.
+    pub fn count_down(&mut self, frame: f64) -> ([bool; 4], Option<f64>) {
+        let [blink, leap, goes] = self.memory.count_down(&self.bursting.delays, frame);
+        let (ends, part) = self.go_on();
+        ([blink, leap, goes, ends], part)
     }
 
     /// Forgets some of its delays, as if they had never begun.
-    pub(super) fn halt(&mut self, which: [bool; 3]) {
-        self.memory.halt(&self.bursting.delays, which);
+    pub(super) fn halt(&mut self, [blink, leap, goes, way]: [bool; 4]) {
+        self.memory.halt(&self.bursting.delays, [blink, leap, goes]);
+        if way {
+            self.give_up_way();
+        }
     }
 
     /// Ends what a death ends: all of its delays and timers, and the way of a blink (`Disable Bot` 636 in `AB_M_BOT`).
@@ -298,13 +322,13 @@ impl Bursts {
         for rule in self.bursting.timers {
             self.memory.give_up(rule);
         }
-        let [moves, _] = self.bursting.moves;
-        self.memory.set(moves, 0.0);
+        self.give_up_way();
     }
 
     /// Returns what the next life takes over from a dead bot at an age, if that goes on blinking or leaping.
     pub(super) fn left(&self, age: f64) -> Option<Self> {
-        let runs = self.ends().iter().any(|end| end.is_finite()) || self.delayed().contains(&true);
+        let runs = self.ends().iter().any(|end| end.is_finite())
+            || self.delayed().iter().any(Option::is_some);
         runs.then(|| {
             let mut left = self.clone();
             left.memory.pass(age);
@@ -312,7 +336,8 @@ impl Bursts {
         })
     }
 
-    /// Goes on with the timers and the delay of a leap that have begun since the last death. Its own first blink and leap begin these anew.
+    /// Goes on with the timers and the delay of a leap that have begun since the last death. Its own first blink and leap begin these anew. The way of a blink moves nothing any more, but still ends
+    /// with its next step, and then has the last direction that a blink has drawn (`Cancel Blink` 103860 in `AB_M_BOT`, 0x142a1a054 and 0x142a1d144 to 0x142a1d165).
     pub(super) fn go_on_from(&mut self, last: &Self) {
         let [blink, leap] = self.bursting.timers;
         let [_, _, goes] = self.bursting.delays;
@@ -322,6 +347,14 @@ impl Bursts {
                 self.memory.take(&last.memory, self.bursting.frame, rule);
             }
         }
+        if last.way.is_some() {
+            let [moves, _, stopped] = self.bursting.moves;
+            self.way = last.way;
+            for place in self.bursting.steer.iter().chain([&moves]) {
+                self.memory.set(*place, last.memory.get(*place));
+            }
+            self.memory.set(stopped, 1.0);
+        }
     }
 
     /// Returns when its timers end.
@@ -329,35 +362,12 @@ impl Bursts {
         self.memory.ends(&self.bursting.timers)
     }
 
-    /// Tells its rules how large the body is now.
-    pub fn measure(&mut self, marks: &Marks) {
-        self.bursting.looks.measure(&mut self.memory, marks);
-    }
-
-    /// Returns how far up a blink leads that wants to lead so far up from a place, where its target is, with the direction up of its body. The body of the player can be a floor or a ceiling too
-    /// (`CheckWallDistance`, 76240 in `AB_M_BOT`).
-    pub fn turn(
-        &mut self,
-        height: f64,
-        (middle, up): (Point, Point),
-        (obstacles, guest): (&Obstacles, Option<Capsule>),
-        dice: &mut Dice,
-    ) -> f64 {
+    /// Returns how far up a blink leads that wants to lead so far up, if the bot has found a floor and a ceiling too close when it last looked for them (`Get Blink End Location` 584 and 639 in
+    /// `AB_M_BOT`).
+    pub fn turn(&mut self, height: f64, close: [bool; 2], dice: &mut Dice) -> f64 {
         let bursting = self.bursting;
-        let marks = self.values(bursting.marks);
-        for ((place, mark), way) in bursting.surfaces.iter().zip(marks).zip([-1.0, 1.0]) {
-            let start = middle + up * (way * mark);
-            let far = if obstacles.contains(start) {
-                0.0
-            } else {
-                let far = obstacles
-                    .way(start, up * way)
-                    .unwrap_or(SIMULATION.zones.endless);
-                guest
-                    .and_then(|guest| guest.way(start, up * way))
-                    .map_or(far, |guest| guest.min(far))
-            };
-            self.memory.set(*place, far);
+        for (place, is_close) in bursting.surfaces.iter().zip(close) {
+            self.memory.set(*place, f64::from(u8::from(is_close)));
         }
         let [before, after] = bursting.up;
         self.memory.set(before, height);
@@ -365,20 +375,18 @@ impl Bursts {
         self.memory.get(after)
     }
 
-    /// Begins a blink on a way of which only a part is free. Returns how far it leads, unless another one is still on its way.
-    pub fn blink(&mut self, part: f64, way: f64, now: f64, dice: &mut Dice) -> Option<f64> {
+    /// Begins a blink on a way of which only a part is free, and returns how far it leads. If another one is still on its way, that begins anew with the new way and keeps its place among the delays (0x142a1a01b to 0x142a1a095
+    /// in the program of Aimbeast).
+    pub fn blink(&mut self, part: f64, way: f64, now: f64, dice: &mut Dice) -> f64 {
         let bursting = self.bursting;
         for (place, value) in bursting.trace.iter().zip([part, way]) {
             self.memory.set(*place, value);
         }
         self.run(bursting.blink, now, dice);
-        let [_, _, _, begins, ..] = bursting.tells;
-        let begins = self.memory.has_told(begins);
-        let [_, gone] = bursting.moves;
-        begins.then(|| {
-            self.memory.set(gone, 0.0);
-            self.memory.get(bursting.reach)
-        })
+        let [_, gone, _] = bursting.moves;
+        self.memory.set(gone, 0.0);
+        self.way = self.way.or_else(beats::begin);
+        self.memory.get(bursting.reach)
     }
 
     /// Returns what is at some places.

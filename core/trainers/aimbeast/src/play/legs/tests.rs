@@ -209,6 +209,7 @@ impl Walk {
                     Pair::Ends => Axis::Along,
                 };
                 legs.switch(axis, now, &mut dice);
+                legs.settle(now, &mut dice);
             }
             let name = name(&legs);
             if found.last().is_none_or(|(_, last)| *last != name) {
@@ -221,9 +222,10 @@ impl Walk {
 
 /// Lets a bot do something step by step, whose directions do not delay each other.
 fn run(legs: &mut Legs, part: Part, now: f64, dice: &mut Dice) {
-    legs.steps(part)
-        .iter()
-        .for_each(|rule| legs.run(*rule, now, dice));
+    for rule in legs.steps(part) {
+        legs.run(*rule, now, dice);
+        legs.settle(now, dice);
+    }
 }
 
 /// How much earlier a time is over here. A step of the file ends a delay and a timer whose time is up, but in 32 bits, 48 steps can leave a rest of a delay of 0.05 s,
@@ -249,9 +251,10 @@ fn step_once(
         run(legs, Part::Live, now, dice);
     }
     let delays = legs.count_down(frame + ROUNDED).into_iter().enumerate();
-    delays
-        .filter(|it| it.1)
-        .for_each(|(number, _)| legs.go_on(number, now, dice));
+    for (number, _) in delays.filter(|it| it.1) {
+        legs.go_on(number, now, dice);
+        legs.settle(now, dice);
+    }
     for _ in legs.ends() {
         let ends = legs.ends().into_iter().enumerate();
         let first = ends.min_by(|one, other| one.1.total_cmp(&other.1));

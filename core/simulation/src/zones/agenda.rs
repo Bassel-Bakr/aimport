@@ -7,7 +7,9 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use super::acts::MOST;
+use logic::beats::Since;
 use std::array::from_fn;
+use std::num::NonZeroU64;
 
 /// A timer of a bot, by what it is for. The numbers are those that each part gives them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -75,7 +77,7 @@ impl Timer {
 pub(crate) enum Delay {
     /// One of its flight.
     Wing(usize),
-    /// One of its blinks and leaps.
+    /// One of its blinks and leaps. The last one is no delay but the way of a blink, which is in the same list (`MoveComponentTo` 85257 in `AB_M_BOT`, 0x142a19e50).
     Burst(usize),
     /// That of one of the lists of its recorded movement.
     Take(usize),
@@ -118,26 +120,29 @@ pub(crate) const OTHERS: usize = 5;
 /// How many of these its weapon has, which come first.
 pub(crate) const ARMED: usize = 3;
 
-/// What the parts of a bot say about their delays.
-pub(crate) struct Told {
+/// What others say about their delays in a frame: which of them wait, since when, and which are over.
+pub(crate) type Others = ([Since; OTHERS], [bool; OTHERS]);
+
+/// What the parts of a bot say about each of their delays.
+pub(crate) struct Told<T = bool> {
     /// Those of its walk.
-    pub legs: [bool; 12],
+    pub legs: [T; 12],
     /// Those of its flight.
-    pub wings: [bool; 3],
+    pub wings: [T; 3],
     /// Those of its blinks and leaps.
-    pub bursts: [bool; 3],
+    pub bursts: [T; 4],
     /// Those of its stops, crouches and jumps.
-    pub tries: [bool; 3],
+    pub tries: [T; 3],
     /// Those of its recorded movement.
-    pub take: [bool; 9],
+    pub take: [T; 9],
     /// That of its jetpack.
-    pub jet: bool,
+    pub jet: T,
     /// Those of its events: those after which it moves again, those of its spawn, and those after a touch.
-    pub acts: ([bool; MOST + 1], [bool; MOST], [bool; MOST]),
+    pub acts: ([T; MOST + 1], [T; MOST], [T; MOST]),
     /// Those around its jumps by a timer.
-    pub hops: [bool; 2],
+    pub hops: [T; 2],
     /// Those of others.
-    pub others: [bool; OTHERS],
+    pub others: [T; OTHERS],
 }
 
 impl Told {
@@ -165,13 +170,15 @@ impl Told {
             others: from_fn(|number| has(Delay::Other(number))),
         }
     }
+}
 
+impl<T: Copy> Told<T> {
     /// Returns what all parts say in the order of [`DELAYED`], which takes each of them from where [`Told::apart`] puts it. That happens several times in each frame.
     #[inline]
-    pub fn all(&self) -> [bool; DELAYS] {
+    pub fn all(&self) -> [T; DELAYS] {
         let [l0, l1, l2, l3, l4, l5, l6, l7, l8, l9, l10, l11] = self.legs;
         let [w0, w1, w2] = self.wings;
-        let [b0, b1, b2] = self.bursts;
+        let [b0, b1, b2, b3] = self.bursts;
         let [y0, y1, y2] = self.tries;
         let [k0, k1, k2, k3, k4, k5, k6, k7, k8] = self.take;
         let ([a0, a1, a2, a3, a4, a5], [s0, s1, s2, s3, s4], [t0, t1, t2, t3, t4]) = self.acts;
@@ -179,14 +186,14 @@ impl Told {
         let [pause, refill, slow, life, hurt] = self.others;
         [
             pause, refill, s0, s1, s2, s3, s4, w0, life, b0, b1, k0, k1, k2, k3, k4, k5, k6, k7,
-            k8, h1, w1, w2, l0, l1, l2, l3, l4, l5, l6, l7, l8, l9, l10, l11, self.jet, b2, y0, y1,
-            y2, h0, a0, a1, a2, a3, a4, a5, t0, t1, t2, t3, t4, hurt, slow,
+            k8, h1, w1, w2, l0, l1, l2, l3, l4, l5, l6, l7, l8, l9, l10, l11, self.jet, b2, b3, y0,
+            y1, y2, h0, a0, a1, a2, a3, a4, a5, t0, t1, t2, t3, t4, hurt, slow,
         ]
     }
 }
 
 /// How many delays a bot has.
-pub(crate) const DELAYS: usize = 34 + 3 * MOST + OTHERS;
+pub(crate) const DELAYS: usize = 35 + 3 * MOST + OTHERS;
 
 /// All delays, in the order in which a new bot begins them (`InitializeBot` 72750 to 73101), and then in that in which it looks around and does what the timers want.
 pub(super) const DELAYED: [Delay; DELAYS] = [
@@ -227,6 +234,7 @@ pub(super) const DELAYED: [Delay; DELAYS] = [
     Delay::Leg(11),
     Delay::Jet,
     Delay::Burst(2),
+    Delay::Burst(3),
     Delay::Try(0),
     Delay::Try(1),
     Delay::Try(2),
@@ -246,6 +254,17 @@ pub(super) const DELAYED: [Delay; DELAYS] = [
     Delay::Other(Other::Slow as usize),
 ];
 
+impl Delay {
+    /// Tells whether a new bot begins it before it chooses any direction (`InitializeBot` 72750 to 73101 in `AB_M_BOT`).
+    fn is_first(self) -> bool {
+        let others = [Other::Pause, Other::Refill, Other::Life];
+        matches!(self, Self::Spawn(_) | Self::Wing(0) | Self::Burst(0 | 1))
+            || others
+                .map(|other| Self::Other(other as usize))
+                .contains(&self)
+    }
+}
+
 /// The delays of a bot in their list.
 #[derive(Debug, Clone)]
 pub(crate) struct Queue {
@@ -253,14 +272,16 @@ pub(crate) struct Queue {
     places: [Option<usize>; DELAYS],
     /// The place of each delay.
     seats: [Option<usize>; DELAYS],
-    /// Which delays have a place.
-    waits: [bool; DELAYS],
+    /// Which delays have a place, and since when they wait.
+    waits: [Since; DELAYS],
     /// The free places before the last one that was ever used, in the order in which they became free.
     holes: [usize; DELAYS],
     /// How many of these there are.
     free: usize,
     /// How many places were ever used.
     used: usize,
+    /// When a life has begun, until it hears of the first delays of that.
+    birth: Since,
 }
 
 impl Default for Queue {
@@ -268,31 +289,49 @@ impl Default for Queue {
         Self {
             places: [None; DELAYS],
             seats: [None; DELAYS],
-            waits: [false; DELAYS],
+            waits: [None; DELAYS],
             holes: [0; DELAYS],
             free: 0,
             used: 0,
+            birth: None,
         }
     }
 }
 
 impl Queue {
-    /// Learns which of all delays wait. Those that have begun get a place, and then those that somebody has stopped lose theirs, because the engine only takes these out with its
-    /// next step (0x142d573f0).
-    pub fn note(&mut self, waits: [bool; DELAYS]) {
+    /// Notices that a life begins now, whose first delays come in the order of [`DELAYED`], in whatever order its parts are made.
+    pub fn begin_life(&mut self) {
+        self.birth = logic::beats::begin();
+    }
+
+    /// Learns which of all delays wait, and since when. Those that have begun get a place, one after the other as they have begun (0x142a14cf0, 0x142d4b740), and then those that somebody has stopped
+    /// lose theirs, because the engine only takes these out with its next step (0x142d573f0).
+    pub fn note(&mut self, waits: [Since; DELAYS]) {
+        let birth = self.birth.take();
         if waits == self.waits {
             return;
         }
-        for number in 0..DELAYS {
-            if waits[number] && self.seats[number].is_none() {
-                self.enter(number);
-            }
+        while let Some(number) = self.first(&waits, birth) {
+            self.enter(number);
         }
-        for (number, waits) in waits.into_iter().enumerate() {
-            if let Some(place) = self.seats[number].filter(|_| !waits) {
+        for (number, since) in waits.into_iter().enumerate() {
+            if let Some(place) = self.seats[number].filter(|_| since.is_none()) {
                 self.leave(place);
             }
         }
+        self.waits = waits;
+    }
+
+    /// Returns the first one of all delays that wait and have no place yet, in a life that has begun at some time if that is new.
+    fn first(&self, waits: &[Since; DELAYS], birth: Since) -> Option<usize> {
+        let rank = |number: usize, since: NonZeroU64| {
+            let birth = birth.filter(|birth| since > *birth && DELAYED[number].is_first());
+            (birth.unwrap_or(since), number)
+        };
+        let new = waits.iter().zip(&self.seats).enumerate();
+        let new = new.filter(|(_, (_, seat))| seat.is_none());
+        let new = new.filter_map(|(number, (since, _))| Some(rank(number, (*since)?)));
+        new.min().map(|(_, number)| number)
     }
 
     /// Tells whether nothing waits in the list, although something has.
@@ -310,14 +349,13 @@ impl Queue {
             self.used - 1
         };
         (self.places[place], self.seats[number]) = (Some(number), Some(place));
-        self.waits[number] = true;
     }
 
     /// Frees a place.
     fn leave(&mut self, place: usize) {
         if let Some(number) = self.places[place].take() {
             self.seats[number] = None;
-            self.waits[number] = false;
+            self.waits[number] = None;
         }
         self.holes[self.free] = place;
         self.free += 1;

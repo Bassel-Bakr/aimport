@@ -49,13 +49,14 @@ pub(crate) fn gates(scenario: &SaveObject, settings: &Settings) -> Gates {
     }
 }
 
-/// Reads how far around a bot spawn points are closed, in a ball or in a box with such sides. No others are for any other shape (`Get Spawns In Disable Range` 0 to 82 in `AI_Spawn`).
+/// Reads how far around a bot spawn points are closed, in a ball or in a box with such sides. Any other shape is a ball too (`Get Spawns In Disable Range` 0 to 96 in `AI_Spawn`, `Disable Spawn` 757 to
+/// 853 in `AB_M_BOT`).
 fn reach(settings: &Settings, sides: [f64; 3]) -> Reach {
     let number = |key: &str| settings.number(key).unwrap_or_default();
     if blocks_a_box(settings) {
         Reach::Box(sides)
     } else if settings.is_exact() && number("SpawnOverlapProtectionShape") != 0.0 {
-        Reach::Ball(f64::NEG_INFINITY)
+        Reach::Unknown(number("SpawnOverlapProtectionRadius"))
     } else {
         Reach::Ball(number("SpawnOverlapProtectionRadius"))
     }

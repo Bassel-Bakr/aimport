@@ -269,6 +269,10 @@ These places play simplified bots in all conversions, in the order in which they
   5279 to 5347). Here, all of the event happens first, and then the player gets the weapon.
 - **Keys that are pressed and let go between two frames.** The score of the game counts each press of a key to move in its order (`AB_C_Trainer` 1423 to 1470 and 2849 to 2888). The simulation only knows which keys are held at the
   end of a frame.
+- **What rays of bots hit.** Their looks and their shots without a flight pass the capsule of the player, which only overlaps with them, and end at the boxes and capsules on the bones of the player's model (`AB_C_Trainer`,
+  `CollisionCylinder` and `CharacterMesh0`). Here, the capsule stops them, so a ray that just misses the model hits.
+- **Destroyed bots in the list of those that wait.** If the event of a kill destroys the bot that has just died, the game puts it back into that list, and later tries can waste their time on it. Here, only the news of its end
+  goes on.
 - **A run that begins anew.** With an odd number of living bots at its end, an empty place stays in the list of the bots that wait, and living ones are in it twice (`Reset Bots Pool` 344 to 757). So some tries of the next run
   bring nobody. Only first runs are played here.
 - **The keys to crouch.** The game lets the player hold the key or switch with it (`CrouchMethod`, `AB_C_Trainer` 16406 and 19839). That is a setting of the player and not of a scenario, and crouches in the same way. The page only knows holding.

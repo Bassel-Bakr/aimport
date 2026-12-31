@@ -23,7 +23,14 @@ fn flight(system: &'static str) -> (bool, Option<[f64; 2]>) {
     with_files(&[file(&BOT, records())], |files| {
         let profile = files.load(&BOT, &BOT_RECORDS, NAME);
         let own = own(&bot, &profile, None, files);
-        (own.wings.is_some(), own.glider.map(|glider| glider.ranges))
+        let ranges = own.glider.map(|glider| {
+            if glider.turns {
+                glider.ranges
+            } else {
+                [f64::NEG_INFINITY; 2]
+            }
+        });
+        (own.wings.is_some(), ranges)
     })
 }
 

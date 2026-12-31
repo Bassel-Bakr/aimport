@@ -1,6 +1,6 @@
 //! Rules that are ready to run, and what they remember.
 
-use crate::beats::{Clock, Delay};
+use crate::beats::{Clock, Delay, Since};
 use crate::expression::Expression;
 use crate::ledger::Ledger;
 use crate::maths::single;
@@ -363,9 +363,9 @@ impl Memory {
         rules.map(|Rule(rule)| self.waits[rule])
     }
 
-    /// Tells which of some rules wait for a delay.
-    pub fn delayed<const COUNT: usize>(&self, rules: &[Rule; COUNT]) -> [bool; COUNT] {
-        rules.map(|Rule(rule)| self.left[rule].waits())
+    /// Tells which of some rules wait for a delay, and since when.
+    pub fn delayed<const COUNT: usize>(&self, rules: &[Rule; COUNT]) -> [Since; COUNT] {
+        rules.map(|Rule(rule)| self.left[rule].since())
     }
 
     /// Notes that the time of a rule has come before that runs. One that repeats waits for its next time.

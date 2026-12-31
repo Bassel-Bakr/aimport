@@ -146,6 +146,8 @@ pub enum Closing {
 pub enum Reach {
     /// In a ball with a radius.
     Ball(f64),
+    /// The same for a shape that the game does not know. A bot that appears then closes only its own point (`DisableSpawn` 57 to 170 in `AI_Spawn`).
+    Unknown(f64),
     /// In a box whose sides are so far away.
     Box([f64; 3]),
 }
@@ -158,10 +160,11 @@ impl Default for Reach {
 }
 
 impl Reach {
-    /// Tells whether it has no size, so that only the point itself closes (`AI_Spawn` `DisableSpawn`).
+    /// Tells whether only the point itself closes as a bot appears, because it has no size or no known shape (`AI_Spawn` `DisableSpawn`).
     fn is_none(self) -> bool {
         match self {
             Self::Ball(radius) => radius == 0.0,
+            Self::Unknown(_) => true,
             Self::Box(sides) => sides.into_iter().fold(f64::NEG_INFINITY, f64::max) == 0.0,
         }
     }
@@ -170,7 +173,7 @@ impl Reach {
     fn touches(self, place: Point, turn: Rotation, point: Point, mark: f64) -> bool {
         let way = turn.inverse().apply(point - place);
         match self {
-            Self::Ball(radius) => way.length() <= radius + mark,
+            Self::Ball(radius) | Self::Unknown(radius) => way.length() <= radius + mark,
             Self::Box([x, y, z]) => {
                 let beside = |far: f64, side: f64| (far.abs() - side).max(0.0);
                 let beside = Point::new(beside(way.x, x), beside(way.y, y), beside(way.z, z));

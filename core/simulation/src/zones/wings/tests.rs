@@ -320,3 +320,66 @@ fn flights_wait_as_many_frames_as_in_the_game() {
         assert!(rate != 240.0 || found == Some(4));
     }
 }
+
+/// A flight takes the part of the speed that it has after all that a frame has led to. If the way ends in it on which an event has sent the bot, that is the speed of the direction that it draws then (AB_M_BOT
+/// 23972 before 78569).
+#[test]
+fn flights_take_the_speed_of_their_next_direction() {
+    let both = ["up", "down"].map(|name| {
+        let parts = [
+            ("weight", 1.0),
+            ("time.min", 100.0),
+            ("time.max", 100.0),
+            ("speed.min", 100.0),
+            ("speed.max", 600.0),
+            ("speed.varies", 1.0),
+            ("speed.by_turn", 1.0),
+            ("acceleration", 1e6),
+            ("deceleration", 1e6),
+        ];
+        parts.map(|(part, value)| (format!("{name}.{part}"), value))
+    });
+    let both = both.as_flattened().iter();
+    let names = ["is_blind", "normalizes", "alternates", "is_forced"];
+    let settings: Vec<_> = both
+        .map(|(name, value)| (name.as_str(), *value))
+        .chain(names.map(|name| (name, 1.0)))
+        .collect();
+    let place = |name| FLIGHT.program.place(name).expect("it is there");
+    let [drain, up, down, share, sent] =
+        ["drain", "up.speed", "down.speed", "acceleration", "is_sent"].map(place);
+    let mut changes = 0;
+    for seed in 1..=20 {
+        let (mut wings, dice) = (FLIGHT.wings(&settings), &mut Dice(seed));
+        wings.begin(0.0, dice);
+        wings.go_on(0, 0.0, dice);
+        wings.settle(0.0, dice);
+        let way = -50.0 * wings.direction();
+        let speed = if way > 0.0 { up } else { down };
+        wings.send(way, 0.0, dice);
+        wings.settle(0.0, dice);
+        let mut height = 0.0;
+        for frame in 1..=240 {
+            let (now, last) = (
+                f64::from(frame) * SIMULATION.play.beat,
+                wings.memory.get(speed),
+            );
+            let was_sent = wings.memory.get(sent) != 0.0;
+            wings.begin_frame();
+            height = wings.fly(height, 1.0, now, dice).expect("it flies");
+            wings.settle(now, dice);
+            wings.end_move(now, dice);
+            let next = wings.memory.get(speed);
+            assert_eq!(
+                wings.memory.get(drain),
+                next * wings.memory.get(share).abs(),
+                "{frame}"
+            );
+            if was_sent && wings.memory.get(sent) == 0.0 {
+                changes += usize::from(next != last);
+                break;
+            }
+        }
+    }
+    assert!(changes > 10, "{changes} of them have another speed");
+}

@@ -7,7 +7,7 @@ use crate::distances::draw;
 use crate::easing::Following;
 use crate::heights::dice::Dice;
 use contracts::scenario::profiles::Range;
-use logic::beats::ending;
+use logic::beats::{Since, begin, ending};
 
 /// When a jetpack starts and stops, and what it does.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -57,8 +57,11 @@ pub struct Hop {
 pub struct Burner {
     /// Its full acceleration since its last start, if it is on.
     force: Option<f64>,
-    /// Which part of that is there.
+    /// How far the time line for that has come, as a part of the whole.
     share: f64,
+    /// Whether a new try with a jump has just taken all of the force away. That comes back with the next step of the time line, or once the jetpack starts anew (`Jetpack Current Force` 104725 and 51066
+    /// in `AB_M_BOT`).
+    is_cut: bool,
     /// Whether that part still grows (`Jetpack_Acceleration_TL` in `AB_M_BOT`).
     grows: bool,
     /// Whether it has already grown in this frame.
@@ -69,6 +72,8 @@ pub struct Burner {
     stop: f64,
     /// How much is left until it starts after a jump, which is endless without one. Each frame takes its length from that (0x1408416d0).
     follows: f32,
+    /// When that has begun.
+    since: Since,
     /// Whether the last try to start it could jump. This decides at the end of the time after the first jump.
     could_jump: bool,
     /// Seconds of a frame of the game, whose timers add these up (0x143078f43).
@@ -97,11 +102,13 @@ impl Burner {
         Self {
             force: None,
             share: 0.0,
+            is_cut: false,
             grows: false,
             has_grown: false,
             start: now + ending(draw(jet.interval, dice), beat),
             stop: f64::INFINITY,
             follows: f32::INFINITY,
+            since: None,
             could_jump: true,
             beat,
         }
@@ -194,6 +201,7 @@ impl Burner {
             return;
         }
         self.has_grown = true;
+        self.is_cut = false;
         self.share += frame / jet.ramp;
         self.grows = self.share <= 1.0;
         self.share = self.share.min(1.0);
@@ -231,7 +239,8 @@ impl Burner {
             self.turn_off(jet, now, dice);
             return Boost { speed, ..still };
         }
-        let launch = (speed + force * self.share * frame).min(jet.speed);
+        let share = if self.is_cut { 0.0 } else { self.share };
+        let launch = (speed + force * share * frame).min(jet.speed);
         Boost {
             speed,
             launch: Some(launch),
@@ -270,9 +279,9 @@ impl Burner {
         [self.start, self.stop]
     }
 
-    /// Tells whether it waits for the end of the delay between a jump and its start.
-    pub fn is_delayed(&self) -> bool {
-        self.follows < f32::INFINITY
+    /// Tells whether it waits for the end of the delay between a jump and its start, and since when.
+    pub fn delayed(&self) -> Since {
+        self.since.filter(|_| self.follows < f32::INFINITY)
     }
 
     /// Lets a frame pass for that delay, and tells whether it is over (0x1408416d0).
@@ -331,13 +340,11 @@ impl Burner {
                 false
             }
             Some(hop) => {
-                self.could_jump = true;
+                (self.could_jump, self.is_cut) = (true, true);
                 let delay = draw(hop.delay, dice) as f32;
-                self.follows = if self.follows == f32::INFINITY {
-                    delay
-                } else {
-                    self.follows
-                };
+                if self.follows == f32::INFINITY {
+                    (self.follows, self.since) = (delay, begin());
+                }
                 true
             }
         }
@@ -345,7 +352,7 @@ impl Burner {
 
     /// Starts it (4959 to 5075 in `AB_M_BOT`).
     fn turn_on(&mut self, jet: &Jet, now: f64, dice: &mut Dice) {
-        self.force = Some(draw(jet.force, dice));
+        (self.force, self.is_cut) = (Some(draw(jet.force, dice)), false);
         self.stop = now + ending(draw(jet.duration, dice), self.beat);
         self.grows = jet.ramp > 0.0;
         self.share = if self.grows { 0.0 } else { 1.0 };

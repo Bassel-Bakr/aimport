@@ -411,7 +411,8 @@ impl Brush {
     }
 
     /// Returns the box that the corners make in a map with this scale, if all edges along each of its axes are the same. The game tells by the
-    /// order of the corners in the file which edges these are (0x1411161a0 and 0x1411166e0).
+    /// order of the corners in the file which edges these are (0x1411161a0 and 0x1411166e0). Edges without a length have no direction that a comparison could refuse, and a box with such an axis has
+    /// no turn (0x14094ba30).
     fn frame(&self, scale: f64) -> Option<Frame> {
         let is_closed = self.faces.len() == FACES && self.faces.iter().all(|face| face.len() == 4);
         let corners: Vec<_> = self.corners.iter().copied().collect::<Option<_>>()?;
@@ -429,8 +430,9 @@ impl Brush {
         let [ahead, right, up] = EDGES.map(|edges| {
             let [first, others @ ..] = edges.map(|[from, to]| place(to) - place(from));
             let is_same = |other: &Point| {
+                let is_flat = first.length() == 0.0 || other.length() == 0.0;
                 let turned = first.unit().dot(other.unit()) - 1.0;
-                (first.length() - other.length()).abs() <= near && turned.abs() <= near
+                (first.length() - other.length()).abs() <= near && (is_flat || turned.abs() <= near)
             };
             others.iter().all(is_same).then_some(first)
         });
@@ -440,7 +442,11 @@ impl Brush {
         let sum = corners.iter().fold(Point::default(), |sum, it| sum + *it);
         Some(Frame {
             position: sum * (1.0 / corners.len() as f64),
-            rotation: Rotation::from_axes(axes.map(|axis| axis.unit())),
+            rotation: if axes.iter().any(|axis| axis.length() == 0.0) {
+                Rotation::default()
+            } else {
+                Rotation::from_axes(axes.map(|axis| axis.unit()))
+            },
             size: Point::from(axes.map(|axis| axis.length() / scale)),
         })
     }

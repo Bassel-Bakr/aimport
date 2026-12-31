@@ -29,6 +29,8 @@ use physics::walls::Turning;
 use serde_json::{Value, from_value};
 use std::sync::LazyLock;
 
+mod blinks;
+
 /// Lets a bot live for some seconds in a map, and returns where it is after each frame, until it dies.
 fn live(bot: Bot, map: &Map, height: Height, time: f64) -> Vec<Point> {
     watch(bot, map, (height, None), time, |actor| actor.middle())
@@ -1283,6 +1285,7 @@ fn only_the_targets_of_raised_bots_fly() {
             is_whole: false,
             ranges: [0.0; 2],
             shares: [f64::INFINITY; 2],
+            turns: true,
         });
     };
     let places = beast(strafer(), &map, change, 1.9, |actor| {
@@ -2198,8 +2201,18 @@ fn jumps_and_events_have_the_frames_of_the_game() {
 
 /// Lets a bot of Aimbeast appear in a run with so many frames per second, does something with that as the next frame begins, and returns what that finds.
 fn staged<T>(
-    (bot, map): (Bot, &Map),
+    room: (Bot, &Map),
     rate: f64,
+    change: impl Fn(&mut Manner<Turning>),
+    act: impl FnOnce(&mut Stage<Turning>, f64) -> T,
+) -> T {
+    staged_again(room, (rate, 0.0), change, act)
+}
+
+/// Does the same in a run in which each later bot appears some time after the last one has died, or never without that.
+fn staged_again<T>(
+    (bot, map): (Bot, &Map),
+    (rate, pause): (f64, f64),
     change: impl Fn(&mut Manner<Turning>),
     act: impl FnOnce(&mut Stage<Turning>, f64) -> T,
 ) -> T {
@@ -2223,7 +2236,7 @@ fn staged<T>(
         change(&mut manner);
         manner
     };
-    let rules = customs(map, 1, 0.0);
+    let rules = customs(map, 1, pause);
     let mut stage = Stage::new(&bots, &roles, &manners, (1, beat), false).ruled_by(&rules);
     stage.fill(0.0, &mut ());
     let mut frames = (1..).map(|frame| [frame - 1, frame].map(|frame| f64::from(frame) * beat));
@@ -2400,7 +2413,8 @@ fn locked_after_death(pause: usize) -> Option<[usize; 2]> {
         };
         let living = stage.slots[0].bot.as_ref();
         let next = living.filter(|living| living.number != number);
-        let Some(living) = next.filter(|it| !it.actor.acts.delayed().1.contains(&true)) else {
+        let Some(living) = next.filter(|it| it.actor.acts.delayed().1.iter().all(Option::is_none))
+        else {
             continue;
         };
         if side(living) == from {

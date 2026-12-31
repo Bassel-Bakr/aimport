@@ -11,6 +11,7 @@ const EVEN: Glider = Glider {
     is_whole: false,
     ranges: [20.0; 2],
     shares: [f64::INFINITY; 2],
+    turns: true,
 };
 
 /// Lets a target fly for some seconds between a floor and a ceiling that are so far away, and returns how far up it is then.

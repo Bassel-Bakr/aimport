@@ -11,7 +11,7 @@ use crate::zones::agenda::{ARMED, Other};
 use crate::zones::hero::Hero;
 use contracts::run::Shot;
 use geometry::space::Point;
-use logic::beats::{Delay, ending};
+use logic::beats::{Delay, Since, ending};
 use physics::walls::Rule;
 use std::array::from_fn;
 
@@ -109,10 +109,10 @@ impl Trigger {
 }
 
 impl Fire<'_> {
-    /// Tells which delays of the weapon of a bot wait, in the order of [`Other`].
-    pub(crate) fn delayed(&self, index: usize) -> [bool; ARMED] {
+    /// Tells which delays of the weapon of a bot wait, and since when, in the order of [`Other`].
+    pub(crate) fn delayed(&self, index: usize) -> [Since; ARMED] {
         let Trigger { pause, fills, .. } = &self.triggers[index];
-        [pause.waits(), fills.waits(), self.slows[index].waits()]
+        [pause.since(), fills.since(), self.slows[index].since()]
     }
 
     /// Notices which bots have died, and forgets what their weapons still wait for (AB_M_BOT `Disable Bot` 636).

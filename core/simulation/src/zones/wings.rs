@@ -7,6 +7,7 @@ use super::marks::{Ends, Marks};
 use crate::SIMULATION;
 use crate::stage::alarms::before;
 use geometry::space::Point;
+use logic::beats::Since;
 use logic::{Memory, Program, Rule};
 use physics::heights::dice::Dice;
 use physics::obstacles::{Capsule, Obstacles};
@@ -22,8 +23,10 @@ pub struct Flying {
     shares: Rule,
     /// What a new bot does.
     begin: Rule,
-    /// How it flies for a frame.
-    moves: Rule,
+    /// How it flies for a frame, what comes after all that this has led to, and how the rules tell that it does so.
+    moves: (Rule, Rule, usize),
+    /// That it does not count as alive while it appears, and that it does then.
+    lives_on: [Rule; 2],
     /// How it looks up and down.
     looks: [Rule; 2],
     /// What the bot does some time after something else, before the timers of a frame run.
@@ -48,6 +51,8 @@ pub struct Flying {
     height: usize,
     /// Where the heights of the floor and of the ceiling are.
     surfaces: [usize; 2],
+    /// Where it says whether these are too close.
+    close: [usize; 2],
     /// Where it says how far below and above its middle the bot looks for them.
     marks: [usize; 2],
     /// Where it says that, and how far these looks lead.
@@ -95,7 +100,12 @@ impl TryFrom<Program> for Flying {
         Ok(Self {
             shares: program.rule("find_shares")?,
             begin: program.rule("begin")?,
-            moves: program.rule("move")?,
+            moves: (
+                program.rule("move")?,
+                program.rule("end_move")?,
+                program.tell("moves")?,
+            ),
+            lives_on: rules(&program, ["wait", "live"])?,
             looks: rules(&program, ["look_up", "look_down"])?,
             delays: rules(
                 &program,
@@ -113,6 +123,10 @@ impl TryFrom<Program> for Flying {
             surfaces: [
                 program.place("floor.height")?,
                 program.place("ceiling.height")?,
+            ],
+            close: [
+                program.place("floor.is_close")?,
+                program.place("ceiling.is_close")?,
             ],
             marks: [program.place("down.mark")?, program.place("up.mark")?],
             ends: Ends::of(&program)?,
@@ -166,6 +180,7 @@ impl Flying {
             seen: [0.0; 2],
             cooled: None,
             has_flown: false,
+            has_moved: false,
             frame: SIMULATION.play.beat,
         }
     }
@@ -186,6 +201,8 @@ pub struct Wings {
     pub cooled: Option<f64>,
     /// Whether it has already flown in this frame.
     has_flown: bool,
+    /// Whether that has moved it, and it has not finished that yet.
+    has_moved: bool,
     /// Seconds of one of its frames.
     frame: f64,
 }
@@ -361,8 +378,25 @@ impl Wings {
         self.memory.set(flying.height, height);
         self.memory.set(flying.place, height);
         self.memory.set(flying.lift, lift);
-        self.run(flying.moves, now, dice);
+        let (moves, _, told) = flying.moves;
+        self.run(moves, now, dice);
+        self.has_moved = self.memory.has_told(told);
         Some(self.memory.get(flying.place))
+    }
+
+    /// Finds out which part of the whole speed it takes, once all is done that has come of its last step. If a way ended with that on which an event has sent it, it already has the speed of the next
+    /// direction (`Update Movement Speed` 78569 after 23972 in `AB_M_BOT`).
+    pub fn end_move(&mut self, now: f64, dice: &mut Dice) {
+        if std::mem::take(&mut self.has_moved) {
+            let (_, ends, _) = self.flying.moves;
+            self.run(ends, now, dice);
+        }
+    }
+
+    /// Counts as alive from now on, or not yet. Until then, a new direction neither begins its time nor delays the other axes (`Is Disabled?`, 51950 and `Add Movement Dodge Cooldowns` 7963 in
+    /// `AB_M_BOT`).
+    pub(super) fn count_as_alive(&mut self, lives: bool, now: f64, dice: &mut Dice) {
+        self.run(self.flying.lives_on[usize::from(lives)], now, dice);
     }
 
     /// Returns the steps in which it looks up and down from a height, unless it is blind.
@@ -381,6 +415,7 @@ impl Wings {
         self.begin_frame();
         let flown = self.fly(middle.z, 1.0, now, dice).unwrap_or(middle.z);
         self.settle(now, dice);
+        self.end_move(now, dice);
         self.look(obstacles, None, Point { z: flown, ..middle });
         for rule in self.looks(flown) {
             self.run(*rule, now, dice);
@@ -400,7 +435,10 @@ impl Wings {
             self.settle(now, dice);
             self.end_time();
         }
-        self.fly(flown, 1.0, now, dice).unwrap_or(flown)
+        let flown = self.fly(flown, 1.0, now, dice).unwrap_or(flown);
+        self.settle(now, dice);
+        self.end_move(now, dice);
+        flown
     }
 
     /// Ends what it does with a new direction if there are no events and no other axes that answer to that.
@@ -415,7 +453,7 @@ impl Wings {
     }
 
     /// Tells which of its delays wait.
-    pub(super) fn delayed(&self) -> [bool; 3] {
+    pub(super) fn delayed(&self) -> [Since; 3] {
         self.memory.delayed(&self.flying.delays)
     }
 
@@ -491,6 +529,11 @@ impl Wings {
     /// Tells whether what it did last has given it another direction.
     pub fn has_turned(&self) -> bool {
         self.memory.has_told(self.flying.turned)
+    }
+
+    /// Tells whether it has found a floor and a ceiling too close when it last looked for them.
+    pub(super) fn close(&self) -> [bool; 2] {
+        self.flying.close.map(|place| self.memory.get(place) != 0.0)
     }
 
     /// Tells whether its flight takes a part of its whole speed (`Fly Normalize Movement Speed`).

@@ -111,14 +111,16 @@ fn begin_delays(legs: &mut Legs, now: f64) {
     let dice = &mut Dice(1);
     for axis in [Axis::Aside, Axis::Along, Axis::Aside, Axis::Along] {
         legs.switch(axis, now, dice);
+        legs.settle(now, dice);
     }
     for number in [0, 2, 4, 6] {
         legs.go_on(number, now, dice);
+        legs.settle(now, dice);
     }
     for rule in legs.steps(Part::Look) {
         legs.run(*rule, now, dice);
     }
-    assert_eq!(legs.delayed(), [true; DELAYS.len()]);
+    assert!(legs.delayed().iter().all(Option::is_some));
 }
 
 /// Returns after how many frames all delays of a bot are over, which has to be the same one.
@@ -277,7 +279,7 @@ fn shares_of_ranges_have_32_bits() {
         for rule in legs.steps(Part::Look) {
             legs.run(*rule, 0.0, &mut Dice(1));
         }
-        legs.delayed().contains(&true)
+        legs.delayed().iter().any(Option::is_some)
     };
     for (way, others) in WAYS.into_iter().zip([1, 0, 3, 2].map(|other| WAYS[other])) {
         assert!(!turns(way, 60.0), "{way} and not {others}");

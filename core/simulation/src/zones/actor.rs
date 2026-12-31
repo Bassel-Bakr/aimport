@@ -6,7 +6,7 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use super::acts::{Act, Acts, Axis, Cue, Done};
-use super::agenda::{DELAYED, DELAYS, Delay, OTHERS, Queue, TIMED, TIMERS, Timer, Told};
+use super::agenda::{DELAYED, DELAYS, Delay, OTHERS, Others, Queue, TIMED, TIMERS, Timer, Told};
 use super::bursts::{Aim, Bursts, Moment, Sense};
 use super::carried::Carried;
 use super::crowd::Blocker;
@@ -39,7 +39,7 @@ use geometry::maths::Maths;
 use geometry::mesh::Placement;
 use geometry::space::Point;
 use links::Links;
-use logic::beats::lasting;
+use logic::beats::{Since, lasting};
 use logic::{Ledger, Memory};
 use physics::PHYSICS;
 use physics::distances::Rise;
@@ -262,7 +262,6 @@ pub struct Actor<'a, R> {
     stood: bool,
     /// How its new directions lead to each other.
     links: Links,
-    /// Its timers in the order in which they end.
     /// Its delays in the order in which they end.
     queue: Queue,
     /// Whether it waits for the first hit.
@@ -363,8 +362,8 @@ pub struct Actor<'a, R> {
     stays: bool,
     /// Whether it has taken its own step in this frame, whose end is still to come.
     has_acted: bool,
-    /// Which delays of others wait.
-    others: [bool; OTHERS],
+    /// Which delays of others wait, and since when.
+    others: [Since; OTHERS],
     /// Those of all its delays that are over in this frame, until they do what they have waited for.
     ended: [Option<Delay>; DELAYS],
     /// In which order it sets the timers for its directions and its place, if somebody wants to know that.
@@ -413,6 +412,8 @@ impl<'a, R: Rule> Actor<'a, R> {
         (area, build, player): Known<'a>,
         carried: Option<&Carried>,
     ) -> Self {
+        let mut queue = carried.map(|it| it.queue.clone()).unwrap_or_default();
+        queue.begin_life();
         let mut run = Run::new(&role.traveler, seed, area);
         let sleeps = can_wait && role.bot.waits;
         let last = past.and_then(|past| role.traveler.patterns.get(past.turn));
@@ -505,7 +506,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             is_alone: false,
             stood: true,
             links: Links::new(),
-            queue: carried.map(|it| it.queue.clone()).unwrap_or_default(),
+            queue,
             sleeps,
             fate: Fate::default(),
             turn: place.or(past.map(|past| past.turn)).unwrap_or_default(),
@@ -551,9 +552,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             stays: false,
             low: [0.0; 2],
             found: carried.map_or(0, |it| it.found),
-            take: carried
-                .and_then(|it| it.take)
-                .filter(|take| take.delayed().contains(&true)),
+            take: carried.and_then(|it| it.take).filter(Take::is_waiting),
             led: [false; 4],
             scale: 1.0,
             left: 1.0,
@@ -566,7 +565,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             sizes: Sizes::default(),
             is_hollow: false,
             has_acted: false,
-            others: [false; OTHERS],
+            others: [None; OTHERS],
             ended: [None; DELAYS],
             ledger: Ledger::default(),
         };
@@ -595,7 +594,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         actor.lower();
         actor.dress(build, carried.map_or(1.0, |it| it.scale));
         actor.faced = actor.as_put();
-        actor.walk(actor.middle(), 0.0);
+        actor.look_first();
         actor.bursts = actor.manner.bursts.as_deref().cloned();
         if let Some(bursts) = &mut actor.bursts {
             bursts.keep_time(actor.manner.beat);
@@ -617,12 +616,7 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// one too, in which it looks around and its delays already lose that frame (`SetActorTickEnabled` 5489 and 5509, 0x142a4a280, 0x14306a100, 0x142d60613). Others
     /// tell which of their delays wait and are over.
     /// Its delays only lose that frame if the dead one had none, because the engine counts them once in a frame (0x142d577b1).
-    pub(crate) fn arise(
-        &mut self,
-        [asks, ticks]: [bool; 2],
-        others: [[bool; OTHERS]; 2],
-        counts: bool,
-    ) {
+    pub(crate) fn arise(&mut self, [asks, ticks]: [bool; 2], others: Others, counts: bool) {
         let Some(gait) = &self.manner.gait else {
             return self.pass_delays(others);
         };
@@ -633,7 +627,6 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
         self.run.wake(&self.movement);
         self.stood = self.run.climb.stands;
-        let front = self.front();
         if self.manner.growth.is_some() {
             self.grow(self.run.beat * self.haste());
         }
@@ -645,9 +638,8 @@ impl<'a, R: Rule> Actor<'a, R> {
             if counts {
                 self.pass_delays(others);
             } else {
-                self.wait_on(others[0]);
+                self.wait_on(others.0);
             }
-            self.burst(Moment::Frame, front, 0.0);
         }
     }
 
@@ -675,6 +667,9 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// or up again (`Load Bot Config` 15639 in `AB_M_BOT`).
     fn carry_on(&mut self, carried: Option<&Carried>) {
         let Some(last) = carried else { return };
+        if let Some((_, hopper)) = &last.hops {
+            self.hopper.keep(hopper);
+        }
         if let (Some(legs), Some(last)) = (&mut self.legs, &last.legs) {
             legs.keep(last);
         }
@@ -762,7 +757,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             pushed: died,
             tries: self.tries.clone(),
             bursts: self.bursts.as_ref().and_then(|bursts| bursts.left(age)),
-            take: self.take.filter(|take| take.delayed().contains(&true)),
+            take: self.take.filter(Take::is_waiting),
             queue: self.queue.clone(),
             heard: self.acts.heard(),
             lives: self.acts.lives(),
@@ -1341,8 +1336,38 @@ impl<'a, R: Rule> Actor<'a, R> {
             self.record();
         }
         if !is_new {
-            self.do_steps(Part::Look, now);
+            self.look_around(now);
         }
+    }
+
+    /// Takes its first directions as it appears, and looks around for the first time. Only after that does it count as alive, so a floor or a ceiling that is too close already leads to a direction up
+    /// or down, but that begins no time and delays nothing (`InitLMP` 73586 to 73614, 1415 and 2736 in `AB_M_BOT`).
+    fn look_first(&mut self) {
+        self.count_as_alive(false);
+        let begins = self.legs.as_mut().is_some_and(Legs::begins);
+        if begins {
+            self.do_steps(Part::Begin, 0.0);
+        }
+        self.look_around(0.0);
+        if begins {
+            self.do_steps(Part::Live, 0.0);
+        }
+        self.count_as_alive(true);
+    }
+
+    /// Tells its flight whether it counts as alive.
+    fn count_as_alive(&mut self, lives: bool) {
+        if let Some(wings) = &mut self.wings {
+            wings.count_as_alive(lives, 0.0, &mut self.chances.flight);
+        }
+    }
+
+    /// Looks up, down and to all sides at once, because it takes a movement profile (`CheckWallDistance` 76240 in `AB_M_BOT`).
+    fn look_around(&mut self, now: f64) {
+        if self.manner.gait.is_some() {
+            self.look_upright(now);
+        }
+        self.walk(self.middle(), now);
     }
 
     /// Goes to another place in its recorded movement, if it repeats one.
@@ -1432,6 +1457,9 @@ impl<'a, R: Rule> Actor<'a, R> {
         if let Some(flown) = wings.fly(height, self.acts.lift, now, &mut self.chances.flight) {
             perch.lift(flown - height, axes);
             self.turn_upright(now);
+            if let Some(wings) = &mut self.wings {
+                wings.end_move(now, &mut self.chances.flight);
+            }
             self.hurry();
         }
     }
@@ -1481,9 +1509,16 @@ impl<'a, R: Rule> Actor<'a, R> {
         guest.unwrap_or(f64::INFINITY)
     }
 
-    /// Lets a frame pass for all its delays, and tells which of them are over. They have the time of the world, however fast the bot is (0x142a4d170).
+    /// Lets a frame pass for all its delays, and tells which of them are over. They have the time of the world, however fast the bot is (0x142a4d170). The way of a blink is one of them, and
+    /// moves the bot.
     fn count_down(&mut self, others: [bool; OTHERS]) -> [bool; DELAYS] {
         let frame = self.run.beat;
+        let bursts = self.bursts.as_mut();
+        let (bursts, part) =
+            bursts.map_or_else(Default::default, |bursts| bursts.count_down(frame));
+        if let Some(part) = part {
+            self.travel(part);
+        }
         let told = Told {
             legs: self
                 .legs
@@ -1493,10 +1528,7 @@ impl<'a, R: Rule> Actor<'a, R> {
                 .wings
                 .as_mut()
                 .map_or([false; 3], |wings| wings.count_down(frame)),
-            bursts: self
-                .bursts
-                .as_mut()
-                .map_or([false; 3], |bursts| bursts.count_down(frame)),
+            bursts,
             tries: self
                 .tries
                 .as_mut()
@@ -1510,21 +1542,21 @@ impl<'a, R: Rule> Actor<'a, R> {
                 .as_mut()
                 .is_some_and(|burner| burner.count_down(frame)),
             acts: self.acts.count_down(frame),
-            hops: self.hopper.count_down(),
+            hops: self.hopper.count_down(frame),
             others,
         };
         told.all()
     }
 
-    /// Tells which of its delays wait.
-    fn delayed(&self) -> [bool; DELAYS] {
+    /// Tells which of its delays wait, and since when.
+    fn delayed(&self) -> [Since; DELAYS] {
         let told = Told {
-            legs: self.legs.as_ref().map_or([false; 12], Legs::delayed),
-            wings: self.wings.as_ref().map_or([false; 3], Wings::delayed),
-            bursts: self.bursts.as_ref().map_or([false; 3], Bursts::delayed),
-            tries: self.tries.as_ref().map_or([false; 3], Tries::delayed),
-            take: self.take.as_ref().map_or([false; 9], Take::delayed),
-            jet: self.burner.as_ref().is_some_and(Burner::is_delayed),
+            legs: self.legs.as_ref().map_or([None; 12], Legs::delayed),
+            wings: self.wings.as_ref().map_or([None; 3], Wings::delayed),
+            bursts: self.bursts.as_ref().map_or([None; 4], Bursts::delayed),
+            tries: self.tries.as_ref().map_or([None; 3], Tries::delayed),
+            take: self.take.as_ref().map_or([None; 9], Take::delayed),
+            jet: self.burner.as_ref().and_then(Burner::delayed),
             acts: self.acts.delayed(),
             hops: self.hopper.delayed(),
             others: self.others,
@@ -1534,13 +1566,13 @@ impl<'a, R: Rule> Actor<'a, R> {
 
     /// Ends its own step of a frame, and lets a frame pass for its delays, of which those that are over leave their list at once. Then each of them does what it has waited for, in the order of their
     /// places there. That comes before the timers of a frame (0x142d5faf0, 0x142d60a50). Others tell which of theirs wait and which of these are over.
-    fn pass_delays(&mut self, others: [[bool; OTHERS]; 2]) {
+    fn pass_delays(&mut self, others: Others) {
         self.turn_back();
         self.pass_dead_delays(others);
     }
 
     /// Does the same for its delays alone, also if it is dead and takes no step of its own.
-    fn pass_dead_delays(&mut self, [waits, over]: [[bool; OTHERS]; 2]) {
+    fn pass_dead_delays(&mut self, (waits, over): Others) {
         self.others = waits;
         self.queue.note(self.delayed());
         let over = self.count_down(over);
@@ -1548,7 +1580,7 @@ impl<'a, R: Rule> Actor<'a, R> {
     }
 
     /// Notes which delays of others wait, without letting any of all delays lose time.
-    fn wait_on(&mut self, others: [bool; OTHERS]) {
+    fn wait_on(&mut self, others: [Since; OTHERS]) {
         self.others = others;
         self.queue.note(self.delayed());
         self.ended = [None; DELAYS];
@@ -1564,7 +1596,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         let (waits, last) = (self.delayed(), self.acts.last());
         self.end_all(last, now);
         let waits = from_fn(|place| {
-            waits[place] && last.is_none_or(|last| DELAYED[place] != Delay::Touch(last))
+            waits[place].is_some() && last.is_none_or(|last| DELAYED[place] != Delay::Touch(last))
         });
         self.fallen = self.fallen.or(Some(waits));
         self.falls = deaths;
@@ -1598,9 +1630,9 @@ impl<'a, R: Rule> Actor<'a, R> {
     }
 
     /// Tells which of its delays waited as it died, with those of its life and of its last hit. Its weapon knows its own.
-    pub(crate) fn waiting(&mut self, [life, hurt]: [bool; 2]) -> [bool; DELAYS] {
-        self.others = [false, false, false, life, hurt];
-        let (now, then) = (self.delayed(), self.fallen);
+    pub(crate) fn waiting(&mut self, [life, hurt]: [Since; 2]) -> [bool; DELAYS] {
+        self.others = [None, None, None, life, hurt];
+        let (now, then) = (self.delayed().map(|since| since.is_some()), self.fallen);
         from_fn(|place| {
             if matches!(DELAYED[place], Delay::Other(_)) {
                 now[place]
@@ -1636,7 +1668,7 @@ impl<'a, R: Rule> Actor<'a, R> {
     }
 
     /// Notes which delays of others wait now, and returns the next one of all that are over in this frame.
-    pub(crate) fn next_delay(&mut self, others: [bool; OTHERS]) -> Option<Delay> {
+    pub(crate) fn next_delay(&mut self, others: [Since; OTHERS]) -> Option<Delay> {
         self.others = others;
         self.queue.note(self.delayed());
         self.ended.iter_mut().find_map(Option::take)
@@ -1644,7 +1676,7 @@ impl<'a, R: Rule> Actor<'a, R> {
 
     /// Does everything for which it has waited with its own delays that are over.
     fn end_delays(&mut self, now: f64) {
-        while let Some(delay) = self.next_delay([false; OTHERS]) {
+        while let Some(delay) = self.next_delay([None; OTHERS]) {
             self.go_on_after(delay, now);
         }
     }
@@ -1652,7 +1684,8 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Does what it has waited for with a delay of its own.
     pub(crate) fn go_on_after(&mut self, delay: Delay, now: f64) {
         match delay {
-            Delay::Other(_) | Delay::Touch(_) | Delay::Hop(_) => {}
+            Delay::Other(_) | Delay::Touch(_) => {}
+            Delay::Hop(_) => self.prepare(now),
             Delay::Spawn(number) => {
                 self.acts.begin(number, now);
                 self.finish_acts(now, self.stood);
@@ -2202,7 +2235,7 @@ impl<'a, R: Rule> Actor<'a, R> {
 
     /// Forgets the list of its delays if none waits, as the world does before the timers of a frame run (0x142d57a77 to 0x142d57a86).
     fn leave_list(&mut self) {
-        if self.queue.is_left() && !self.delayed().contains(&true) {
+        if self.queue.is_left() && self.delayed().iter().all(Option::is_none) {
             self.queue = Queue::default();
         }
     }
@@ -2213,7 +2246,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.change_ahead(now);
         let is_dead = self.live_until_moved(&[], now);
         self.touch(now);
-        self.live_on(now, [[false; OTHERS]; 2]);
+        self.live_on(now, Others::default());
         let end = now + self.run.beat;
         self.end_delays(end);
         self.end_delayed();
@@ -2282,7 +2315,7 @@ impl<'a, R: Rule> Actor<'a, R> {
     }
 
     /// Lives on in a frame of its game after its movement, and after what the things have done that it touched on that, until the timers of the frame.
-    pub(crate) fn live_on(&mut self, now: f64, others: [[bool; OTHERS]; 2]) {
+    pub(crate) fn live_on(&mut self, now: f64, others: Others) {
         self.has_acted = self.role.path.is_none() && self.role.bot.approach.is_none();
         if self.has_acted {
             self.act(now, others);
@@ -2307,7 +2340,7 @@ impl<'a, R: Rule> Actor<'a, R> {
 
     /// Does what it does in its own step of a frame, after its movement: it looks around, and its delays end. The game moves the body before that,
     /// so all this only changes how the body moves in the next frame. Others tell which of their delays wait and are over.
-    fn act(&mut self, now: f64, others: [[bool; OTHERS]; 2]) {
+    fn act(&mut self, now: f64, others: Others) {
         let end = now + self.run.beat;
         if !self.decides() {
             self.tick(now);
@@ -2320,7 +2353,6 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
         self.goal.begin_frame(self.run.beat);
         self.squat(frame);
-        let front = self.front();
         if !self.is_ahead() {
             self.flap_anew(end);
         }
@@ -2328,7 +2360,6 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.walk(self.middle(), end);
         self.tick(now);
         self.pass_delays(others);
-        self.burst(Moment::Frame, front, end);
     }
 
     /// Lets its path follower and its behavior tree go on after its delays.
@@ -2388,13 +2419,11 @@ impl<'a, R: Rule> Actor<'a, R> {
             self.run.press(hops.speed);
             self.acts.hear(Cue::Jump, now);
             self.finish_acts(now, self.stood);
-            self.hopper
-                .jump(&hops, count, [now, self.run.beat], &mut self.chances.height);
+            self.hopper.jump();
         }
     }
 
-    /// Jumps, leaps or blinks if its game lets it do that at a moment. Its game turns it before a blink moves it, so it still
-    /// faces where it did before.
+    /// Jumps, leaps or blinks if its game lets it do that at a moment, or ends a blink.
     fn burst(&mut self, moment: Moment, front: [[f64; 2]; 2], now: f64) {
         let [aside, along, _] = self.leads(now);
         let [ahead, right] = self.goal.ways;
@@ -2410,15 +2439,8 @@ impl<'a, R: Rule> Actor<'a, R> {
         let Some(bursts) = &mut self.bursts else {
             return;
         };
-        let front = self
-            .faced
-            .filter(|_| matches!(moment, Moment::Frame))
-            .unwrap_or(front);
         let speed = bursts.jump;
         let burst = bursts.step(moment, sense, now, &mut self.chances.bursts);
-        if let Some(part) = burst.part {
-            self.travel(part);
-        }
         if burst.arrives {
             self.blink = None;
             self.acts.hear(Cue::Dash, now);
@@ -2440,21 +2462,18 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
     }
 
-    /// Begins a blink, which ends before anything that its body meets.
+    /// Begins a blink, which ends before anything that its body meets, or without any way a bit along the first axis of the map (84466 to 84646 in `AB_M_BOT`, 0x1431961c0).
     fn aim(&mut self, aim: Aim, [front, right]: [[f64; 2]; 2], now: f64) {
-        let ([start, target], guest, up) =
-            ([self.run.middle(), self.middle()], self.guest(), self.up());
-        let marks = self.marks();
+        let (start, close) = (self.run.middle(), self.surfaces());
         let Some(bursts) = &mut self.bursts else {
             return;
         };
-        bursts.measure(&marks);
         let [aside, along] = aim.level;
         let way = self.run.lean.ahead(front) * along + Point::new(right[0], right[1], 0.0) * aside;
         let mut way = aim.turned(way);
         let obstacles = self.run.traveler.obstacles;
         let dice = &mut self.chances.bursts;
-        way.z = bursts.turn(way.z, (target, up), (obstacles, guest), dice);
+        way.z = bursts.turn(way.z, close, dice);
         let usual = || capsule(&self.role.bot.character, start);
         let body = self
             .run
@@ -2470,9 +2489,19 @@ impl<'a, R: Rule> Actor<'a, R> {
         } else {
             part
         };
-        if let Some(reach) = bursts.blink(part, way.length(), now, dice) {
-            self.blink = Some([start, start + way.unit() * reach]);
-        }
+        let reach = bursts.blink(part, far, now, dice);
+        let ahead = if far > 0.0 {
+            way.unit()
+        } else {
+            Point::new(-1.0, 0.0, 0.0)
+        };
+        self.blink = Some([start, start + ahead * reach]);
+    }
+
+    /// Tells whether it has found a floor and a ceiling too close when it last looked for them (`TooCloseToGround?` 54370 and `TooCloseToTop?` 53240 in `AB_M_BOT`).
+    fn surfaces(&self) -> [bool; 2] {
+        let wings = self.wings.as_ref().map(Wings::close);
+        wings.unwrap_or_else(|| self.glide.close())
     }
 
     /// Moves its body to a part of the way of its blink, whatever else moved it meanwhile. It stays on its feet as long as the
@@ -2481,10 +2510,10 @@ impl<'a, R: Rule> Actor<'a, R> {
         let Some([start, end]) = self.blink else {
             return;
         };
-        let place = start + (end - start) * part;
+        let [x, y, z] = lerp(start, end, part);
         let run = &mut self.run;
-        run.body.place = [place.x, place.y];
-        run.climb.height = place.z - run.base;
+        run.body.place = [x, y];
+        run.climb.height = z - run.base;
         run.stay();
     }
 
@@ -2557,7 +2586,7 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// Notices that it lands a frame of the game after it was pushed down on the floor.
     fn land_again(&mut self) {
         if let Some(lands) = self.lands.take() {
-            self.land(lands, lands);
+            self.land(lands);
         }
     }
 
@@ -2933,19 +2962,13 @@ impl<'a, R: Rule> Actor<'a, R> {
             self.acts.hear(Cue::Jump, now);
         }
         if climb.stands && !stands && self.frame > 0 {
-            self.land(now, now + self.run.frame);
+            self.land(now);
         }
     }
 
     /// Notices at a moment that it has landed, from when on it waits for its next jump.
-    fn land(&mut self, now: f64, since: f64) {
-        let hops = self.manner.hops.as_ref();
-        self.hopper.land(
-            hops,
-            self.run.spring.count,
-            (since, self.run.beat),
-            &mut self.chances.height,
-        );
+    fn land(&mut self, now: f64) {
+        self.hopper.land(self.manner.hops.as_ref());
         self.acts.hear(Cue::Land, now);
     }
 
@@ -3244,6 +3267,19 @@ fn swap_again(gait: Option<&Gait>, is_again: bool, run: &mut Run, now: f64, dice
 /// Returns when a bot takes its next pattern that takes one now for some time. In the game that has gaits, this is a timer (AB_M_BOT 97116).
 fn swap_end(gait: Option<&Gait>, beat: f64, now: f64, time: f64) -> f64 {
     now + gait.map_or(time, |_| lasting(time, beat))
+}
+
+/// Returns the place after a part of the way from one place to another, in numbers of 32 bits. The whole way leads to its very end (`MoveComponentTo`, 0x142a1ccd1 to 0x142a1cd2e in the program of Aimbeast).
+fn lerp(start: Point, end: Point, part: f64) -> [f64; 3] {
+    let ([start, end], part) = ([start, end].map(Point::axes), part as f32);
+    from_fn(|axis| {
+        let [start, end] = [start[axis] as f32, end[axis] as f32];
+        f64::from(if part < 1.0 {
+            (end - start) * part + start
+        } else {
+            end
+        })
+    })
 }
 
 /// Returns where a movement ahead and back leads.

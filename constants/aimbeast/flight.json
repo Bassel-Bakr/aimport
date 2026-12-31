@@ -68,7 +68,7 @@
     "up.speed": 0.0,
     "way": 0.0
   },
-  "tells": ["turned", "cooled"],
+  "tells": ["turned", "cooled", "moves"],
   "rules": {
     "find_shares": [
       { "if": "up.weight + down.weight != 0", "then": [
@@ -82,6 +82,8 @@
       "down.speed = down.speed.min",
       { "delay": "delay.before_first_choice", "then": "first_choice" }
     ],
+    "wait": ["is_dead = true"],
+    "live": ["is_dead = false"],
     "die": ["is_dead = true", "time.runs = false", "stop time_is_over", "stop first_choice", "stop pause_is_over", "stop wait_until_free"],
     "rest": ["wake first_choice pause_is_over wait_until_free time_is_over"],
     "cool": [
@@ -231,9 +233,10 @@
       { "if": "flies and (aim != 0 or acceleration != 0)", "then": [
         { "if": "is_scaled", "then": ["go change_speed"], "else": ["go change_share"] },
         "go fly",
-        { "if": "normalizes", "then": ["go find_drain"] }
+        "tell moves"
       ] }
     ],
+    "end_move": [{ "if": "normalizes", "then": ["go find_drain"] }],
     "find_drain": [
       "go find_aim",
       { "if": "is_scaled", "then": ["drain = abs(speed)"], "else": [

@@ -8,11 +8,8 @@ use crate::file::parts::{NamedValue, number, text};
 use crate::file::presets::BOT_RECORDS;
 use crate::file::schema::BOT;
 use crate::recorded::{NAME, file, record, with_files, with_files_for};
-use contracts::scenario::profiles::Shape;
-use geometry::solid::{Shape as Form, Solid, Surface};
-use geometry::space::{Point, Rotation};
+use geometry::space::Point;
 use physics::heights::dice::Dice;
-use physics::obstacles::Obstacles;
 use serde::Deserialize;
 use simulation::zones::bursts::{Moment, Sense};
 use std::collections::BTreeMap;
@@ -81,12 +78,6 @@ enum Thing {
 /// The bots in the file.
 static RECORDED: LazyLock<Recorded> = LazyLock::new(|| cases("aimbeast/bursts"));
 
-/// How far below and above its middle a floor and a ceiling are that are close to a bot.
-const CLOSE: f64 = 100.0;
-
-/// The size of the bots.
-const RADIUS: f64 = 50.0;
-
 /// How much a speed or a way may differ from the file, which has whole numbers for speeds.
 const ROUNDED: f64 = 0.51;
 
@@ -107,21 +98,6 @@ impl Known {
             close: ["left", "right", "ahead", "back"].map(|name| self.has(name)),
         }
     }
-
-    /// Returns the floor and the ceiling that are close to the bot.
-    fn obstacles(&self) -> Obstacles {
-        let thick = 2.0 * CLOSE;
-        let sides = [("floor", -1.0), ("ceiling", 1.0)];
-        let solids = sides.into_iter().filter(|(name, _)| self.has(name));
-        let solids = solids.map(|(_, way)| Solid {
-            shape: Form::Box,
-            position: Point::new(0.0, 0.0, way * (CLOSE + thick / 2.0)),
-            rotation: Rotation::default(),
-            size: Point::new(thick, thick, thick),
-            surface: Surface::Wall,
-        });
-        Obstacles::new(&solids.collect::<Vec<_>>())
-    }
 }
 
 impl Case {
@@ -132,6 +108,11 @@ impl Case {
             Some(Cell::Text(kind)) if kind == "SPEED" => ["BlinkDuration", "BlinkDurationMax"],
             _ => ["BlinkSpeedMin", "BlinkSpeedMax"],
         }
+    }
+
+    /// Tells whether it knows about floors and ceilings, which its flight lets it look for (`AB_M_BOT` 52103 and 53296).
+    fn looks(&self) -> bool {
+        matches!(self.bot.get("Fly System"), Some(Cell::Text(system)) if ["V1", "V2 (LMP)"].contains(&system.as_str()))
     }
 
     /// Returns how it leaps and blinks.
@@ -145,17 +126,10 @@ impl Case {
             Cell::Text(text) => record(&BOT, name.clone().leak(), text),
             Cell::Number(number) => record(&BOT, name.clone().leak(), &number.to_string()),
         });
-        let hitbox = Hitbox {
-            shape: Shape::Sphere,
-            radius: RADIUS,
-            height: 2.0 * RADIUS,
-            head: None,
-            only_headshots: false,
-        };
         let files = [file(&BOT, records.collect::<Vec<NamedValue>>())];
         with_files(&files, |files| {
             let bot = files.load(&BOT, &BOT_RECORDS, NAME);
-            bursts(&bot, &hitbox).expect("it leaps or blinks")
+            bursts(&bot).expect("it leaps or blinks")
         })
     }
 
@@ -163,6 +137,7 @@ impl Case {
     fn play(&self, steps: usize, seconds: usize) -> Vec<Thing> {
         let (mut bursts, mut dice) = (self.bursts(), Dice(self.seed));
         bursts.keep_time(1.0 / steps as f64);
+        let looks = self.looks();
         let mut found = Vec::new();
         let mut act = |bursts: &mut Bursts, moment: Moment, known: &Known, now: f64| {
             let burst = bursts.step(moment, known.sense(), now, &mut dice);
@@ -177,12 +152,10 @@ impl Case {
             };
             let [right, ahead] = aim.level;
             let mut way = aim.turned(Point::new(ahead, right, 0.0));
-            let stand = (Point::default(), Point::new(0.0, 0.0, 1.0));
-            way.z = bursts.turn(way.z, stand, (&known.obstacles(), None), &mut dice);
-            if let Some(reach) = bursts.blink(1.0, way.length(), now, &mut dice) {
-                let way = way.unit() * reach;
-                found.push(Thing::Goes(now, "blinks".into(), way.y, way.x, way.z));
-            }
+            let close = ["floor", "ceiling"].map(|name| looks && known.has(name));
+            way.z = bursts.turn(way.z, close, &mut dice);
+            let way = way.unit() * bursts.blink(1.0, way.length(), now, &mut dice);
+            found.push(Thing::Goes(now, "blinks".into(), way.y, way.x, way.z));
         };
         act(&mut bursts, Moment::Spawn, &self.senses[0], 0.0);
         for step in 1..=steps * seconds {
@@ -193,12 +166,8 @@ impl Case {
             for _ in self.hits.iter().filter(is_now) {
                 act(&mut bursts, Moment::Hit, known, before);
             }
-            act(&mut bursts, Moment::Frame, known, now);
-            let delays = bursts
-                .count_down(1.0 / steps as f64 + EARLY)
-                .into_iter()
-                .enumerate();
-            for (number, _) in delays.filter(|it| it.1) {
+            let (delays, _) = bursts.count_down(1.0 / steps as f64 + EARLY);
+            for (number, _) in delays.into_iter().enumerate().filter(|it| it.1) {
                 act(&mut bursts, Moment::Delay(number), known, now);
             }
             for _ in bursts.ends() {
@@ -274,16 +243,9 @@ fn blinker(weights: &[f64; 8], others: Vec<NamedValue>) -> Bursts {
     let names = WAYS.map(|(_, name)| &*format!("Blink{name}Weight").leak());
     records.extend(names.into_iter().zip(weights.map(number)));
     records.extend(others);
-    let hitbox = Hitbox {
-        shape: Shape::Sphere,
-        radius: RADIUS,
-        height: 2.0 * RADIUS,
-        head: None,
-        only_headshots: false,
-    };
     with_files_for(Purpose::Play, &[file(&BOT, records)], |files| {
         let bot = files.load(&BOT, &BOT_RECORDS, NAME);
-        bursts(&bot, &hitbox).expect("it blinks")
+        bursts(&bot).expect("it blinks")
     })
 }
 

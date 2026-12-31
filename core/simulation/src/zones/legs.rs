@@ -9,6 +9,7 @@ use super::marks::see;
 use crate::SIMULATION;
 use contracts::scenario::profiles::Half;
 use geometry::space::Point;
+use logic::beats::Since;
 use logic::{Ledger, Memory, Program, Rule, single};
 use physics::heights::dice::Dice;
 use physics::obstacles::{Capsule, Obstacles};
@@ -36,6 +37,9 @@ pub struct Walking {
     looks: [Rule; 5],
     /// What the bot does some time after something else, before the timers of a frame run.
     delays: [Rule; DELAYS.len()],
+    /// How it begins the delays after which it can turn away from the same side again, and how the rules tell that this comes once all is done that its new direction leads to (`Delay` 6681 after
+    /// `UpdateNextMovementLR` 6667 in `AB_M_BOT`).
+    waits: ([Rule; WAITS.len()], [usize; WAITS.len()]),
     /// What the timers of the bot do.
     timers: [Rule; TIMERS.len()],
     /// What a bot does that an event turns around between the two sides, and between ahead and back.
@@ -103,6 +107,10 @@ impl TryFrom<Program> for Walking {
         for (value, name) in kept.iter_mut().zip(KEPT) {
             *value = place(name)?;
         }
+        let mut waits = [0; WAITS.len()];
+        for (wait, (_, name)) in waits.iter_mut().zip(WAITS) {
+            *wait = program.tell(name)?;
+        }
         Ok(Self {
             begin: rules(&program, ["begin", "choose_ends", "choose_sides"])?,
             lives_on: rules(&program, ["live"])?,
@@ -120,6 +128,7 @@ impl TryFrom<Program> for Walking {
                 ],
             )?,
             delays: rules(&program, DELAYS)?,
+            waits: (rules(&program, WAITS.map(|(rule, _)| rule))?, waits),
             timers: rules(&program, TIMERS)?,
             switches: rules(&program, ["switch_sides", "switch_ends"])?,
             is_blind: place("is_blind")?,
@@ -247,6 +256,18 @@ const DELAYS: [&str; 12] = [
     "free_switch_back",
 ];
 
+/// The names of the rules that begin a delay after a turn, each with that of what tells that it is time for that.
+const WAITS: [(&str, &str); 8] = [
+    ("wait_left", "waits_left"),
+    ("wait_right", "waits_right"),
+    ("wait_back", "waits_back"),
+    ("wait_ahead", "waits_ahead"),
+    ("wait_switch_left", "waits_switch_left"),
+    ("wait_switch_right", "waits_switch_right"),
+    ("wait_switch_ahead", "waits_switch_ahead"),
+    ("wait_switch_back", "waits_switch_back"),
+];
+
 /// The names of what its timers do.
 const TIMERS: [&str; 4] = [
     "sides_time_is_over",
@@ -316,6 +337,7 @@ impl Walking {
             seen: [SIMULATION.zones.endless; 4],
             has_begun: false,
             cooled: None,
+            turned: None,
         }
     }
 }
@@ -371,6 +393,8 @@ pub struct Legs {
     has_begun: bool,
     /// The axis that has just taken a new direction, with the time by which that delays the others.
     pub cooled: Option<(Axis, f64)>,
+    /// The number of the delay that begins once all is done that its last turn has led to.
+    pub(super) turned: Option<usize>,
 }
 
 impl Legs {
@@ -485,7 +509,7 @@ impl Legs {
     }
 
     /// Tells which of its delays wait.
-    pub(super) fn delayed(&self) -> [bool; DELAYS.len()] {
+    pub(super) fn delayed(&self) -> [Since; DELAYS.len()] {
         self.memory.delayed(&self.walking.delays)
     }
 
@@ -534,8 +558,24 @@ impl Legs {
         &mut self.memory
     }
 
-    /// Notes which axis has just taken a new direction.
+    /// Begins the delay with a number after which it can turn away from the same side again.
+    pub(super) fn wait(&mut self, number: usize, now: f64, dice: &mut Dice) {
+        self.run(self.walking.waits.0[number], now, dice);
+    }
+
+    /// Does what is left of its last turn if nothing else answers to new directions.
+    pub fn settle(&mut self, now: f64, dice: &mut Dice) {
+        if let Some(number) = self.turned.take() {
+            self.wait(number, now, dice);
+        }
+    }
+
+    /// Notes which axis has just taken a new direction, and what still has to be done after a turn.
     fn note(&mut self) {
+        let (_, tells) = &self.walking.waits;
+        if let Some(number) = tells.iter().position(|tell| self.memory.has_told(*tell)) {
+            self.turned = Some(number);
+        }
         let axes = [Axis::Aside, Axis::Along]
             .into_iter()
             .zip(self.walking.cooled);

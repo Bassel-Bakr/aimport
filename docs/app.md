@@ -293,7 +293,7 @@ Bots can change their size, and hits count for the size that you see:
   the pool as the difference (`Update Bots Number` 858 to 980).
 - **Versions** are compared in 32 bits, without any margin.
 - **Names** that the game does not know do what the game does then. Nothing moves the target of a flight with a curve of an unknown name or `STEP` (8144 to 8204). A blink is even unless its name is one of the three that the game compares letter by letter (84043). A bot with an unknown
-  `MovementProfilesType` gets nothing but its body from its file (`Load Bot Config` 48 to 191), so it stands still without gravity and dies of its first hit. Protection of spawn points with an unknown shape closes nothing (`Get Spawns In Disable Range` 0 to 82).
+  `MovementProfilesType` gets nothing but its body from its file (`Load Bot Config` 48 to 191), so it stands still without gravity and dies of its first hit. Protection of spawn points with an unknown shape is a ball (`Get Spawns In Disable Range` 0 to 96), but a bot that appears only closes its own point then, unless that lasts for its life (`DisableSpawn` 57 to 170).
 - **Some numbers are cut here because the game or its engine cuts them**: the frictions and the braking (0x1429f2e6f, 0x1429f22a3 to 0x1429f22bb), the steepest slope (0x142a0a530), the size of the body that moves (0x142b6a0f0) and the brake of a jetpack, which only
   works above 0 (`Jetpack Braking` 0). A multiple of a size below 0 mirrors the shape, which is as large as with the same one above 0.
 
@@ -395,12 +395,14 @@ direction in all, and a test compares them. In short:
   - *Rules.* All files of rules of Aimbeast say `is_single` ([logic.md](logic.md)). A wall at 60 of 300 is not below a share of 0.2 (68703). The chance of a direction ahead or back is its part of both sums together, `(ahead + back) + (left + right)` (7034 and 7107, 71372). A step of a flight
     that is too small for its height gets lost, which ends its acceleration (`Resolve Next Fly Location` 418 to 470). After a pause too close to a floor, a flight looks again after three times a frame (4443), which are four frames at most rates (0x1408416d0).
   - *What follows something* (`FInterpTo`, 0x141294680, and `FInterpTo_Constant`, 0x141294620): the brake of a fast fall, that of a jetpack, the size of a bot and the speed of a flight. The game goes the last bit of the way at once, below a square of 1e-8 (0x143bbe774), and here the fall and the size do that too (`core/physics/src/easing.rs`).
-  - *The time of a blink* is a sum of frames, and it ends with the one that gets there (0x142a1cbd2 to 0x142a1cbf3). So one of 1 s takes 61 frames at 60 per second.
+  - *The time of a blink* is a sum of frames, and it ends with the one that gets there (0x142a1cbd2 to 0x142a1cbf3). So one of 1 s takes 61 frames at 60 per second. The place on its way has 32 bits as well (0x142a1cce8 to 0x142a1cd2e).
   - *Health.* 100 health and 0.2 for each hit are 501 hits, and 150 and 1.2 are 126 (`AB_M_BOT` 59499, `AB_C_Trainer` 64573). A step of the health comes whenever it is not the whole one, and leads to nothing below 0 or above that (62293 to 62438).
   - *The way to the player* (67489 to 67609), *the highest speed of the player* (`AB_C_Trainer` 52698), *the way back of the recoil* (28307) and *what goes by* `STEP` (0x142d32697).
-  - **Limits.** A jetpack and a flight go the last bit of their way like the rest of it. Not rounded like that are places and speeds of bodies outside of their movement, how random numbers are drawn between two others, and the second half of a blink with `EASE IN OUT`, which can differ in its last digit (0x142a1cc52). A container is where it wants to be once
+  - **Limits.** A jetpack and a flight go the last bit of their way like the rest of it. Not rounded like that are places and speeds of bodies outside of their movement, how the recoil adds up (the game has 32 bits at each step there, 27374 to 28661, 40082 to 41123 and 77950 to 78517 in `AB_C_Trainer`, but in other units, in which the view turns by 2.5 degrees for each 1), how random numbers are drawn between two others, and the second half of a blink with `EASE IN OUT`, which can differ in its last digit (0x142a1cc52). A container is where it wants to be once
     it is within 0.00001 of its whole way (0x142d4532a), but here it goes the rest too.
 - **The first directions of a life** never delay each other, also with `EnableMovement/FlyDodgeCooldown`, and neither does a direction that its first look around leads to at once (`InitLMP` 73614). The bot only counts as alive after both **[read]** (5495, 5544, 7963).
+  The same look finds a floor and a ceiling (52103, 53296). So a bot that flies by `V2 (LMP)` already goes up or down as it appears if one of them is too close (48294, 102038), but that does not begin its time, which its first step does. A new
+  movement profile looks around in the same way at once, up and down too (3063, 73614).
 - **A pause between two directions** counts as one until everything is done that came of its end **[read]** (0x142a180e0, 0x14306d5e0). So an axis that joins at that moment does not choose again.
 - **Events of a new direction** come first for the sides, with all that they do, and then for ahead and back **[read]** (7889 to 7905).
 - **What goes on over the lives of the same bot** **[read]** (`Disable Bot` 5605, `Respawn Bot At Location & Initiate` 5472 to 5549, `core/simulation/src/zones/carried.rs`):
@@ -440,6 +442,9 @@ direction in all, and a test compares them. In short:
   ends its delays, before the timers of the frame (0x142d57a77 to 0x142d57a86). Then the places are filled from the first one on again. All of them are in that list: the pause between two shots of a burst (341), a new magazine (4052), the events of a spawn, which come after a delay of 0 s (89248), the flight, `LifeTime`
   (62699), blinks and leaps, the lists of recorded movement, the walk, the time in which an event does not answer to a touch again (28830), the time after a hit (48044), and the one until the player is as fast as before (96705). So a bot whose
   `LifeTime` ends in the frame of a shot still shoots if that delay has the place before.
+  - **Each one gets its place as it begins** **[read]** (0x142a14cf0, 0x142d4b740), so all delays of the program are numbered in the order in which they begin (`core/logic/src/beats.rs`). A new life begins its first ones in the order of
+    `InitializeBot` (72750 to 73101). A turn away from a wall first chooses the new direction, with all that this leads to on the other axes and by events, and only then begins the time after which it can turn again (6667, then 6681).
+  - **The way of a blink is in the same list** **[read]** (`MoveComponentTo` 85257, 0x142a19e50, 0x142a1cbc0). It moves the bot as the frame passes for all delays, and what comes at its end waits for its place among those that are over: `ON BLINK` and the direction after it (13370).
 - **Bursts over a death [read]** (`AB_M_BOT` 80 to 341, 29592 to 29668). A bot counts the shots of a burst over all its lives, and a new life only lets it pull the trigger again (`Reset Shooting` 103926), so it does not begin that count anew.
   A bot that dies after 2 of 5 shots only shoots the other 3 in the first burst of its next life. If the pause between two shots is over in the frame in which something else has just ended its life, the burst goes on while the bot is dead, without
   shots (326), and its pauses go on into the next life. That one shoots then whenever such a pause is over, whatever weapon it has.
@@ -486,7 +491,8 @@ direction in all, and a test compares them. In short:
   switched on in a frame already runs for that whole frame, unless it has run in it before **[read]** (0x143079cb0, 0x143073010, 0x142d5faf0, 0x143073d30). The timers of a frame come after both
   **[read]** (0x143078ec0 at 0x142d60503, and 0x143067f67 and 0x142b7539d for their groups). The time lines that already run come before the movement of the
   same frame **[read]**: the movement waits for the controller (0x142bf2720), and what waits comes after all else of its group (0x143073d30, 0x14306bca0, 0x1411e1ac0). So with `FlyNormalizeMovementSpeed`, what a flight takes of the
-  speed counts in the movement of the same frame (78569), and what `ON DIRECTION CHANGED (U/D)` does at the end of a way of the target does too.
+  speed counts in the movement of the same frame (78569), and what `ON DIRECTION CHANGED (U/D)` does at the end of a way of the target does too. If the way ends in it on which an event has sent the target, the next direction comes first, with its own speed,
+  and only then does the bot get what is left for the level (23972, then 78559).
 - The first step of a size that follows the health takes 0.05 s for the frame (`Reset Bot Variables` 5800), but only if the bot has read its settings anew: else its own step in the frame of its spawn comes first (5509 before 5553) and tells the
   real length. All time lines of a size take their first step in that frame. A bot that comes back has the size that it died with until its
   sizes change it.
@@ -591,7 +597,7 @@ direction in all, and a test compares them. In short:
 - A jetpack pushes at the end of a frame, before its timers can start or stop it, and the bot gets that speed when it moves next. So a start counts from the second movement after it on, and with
   `JetpackTimeToFullForce`, its first push already has the force of two frames. The push counts from the speed before `TerminalVelocity` takes some of it, and takes the place of that **[read]**
   (`AB_M_BOT` 104793, 105303, 51015, 8026).
-- A jetpack that jumps first starts at the end of the time after that jump only if the last try to start it could jump. It waits anew otherwise.
+- A jetpack that jumps first starts at the end of the time after that jump only if the last try to start it could jump. It waits anew otherwise. If it is on already, a try with such a jump takes its force away until it starts anew after that time (104725, 54454 to 54523, 5075), or until the next step of its time line while that still runs (51066) **[read]**.
 - **Keys held since before the run** do nothing until the player presses them anew **[read]**: the game only hears presses, those for a jump and a crouch do nothing while it holds the player
   (`DisablePlayerMov?`, `AB_C_Trainer` 16304 and 16657), and loading the character ends the crouch and the sights (`UpdateCharacter` 9980 and 12033). The keys for walking count at once.
   A button to shoot that is held since then does nothing either, but for an automatic weapon, which shoots until it is let go (`InpActEvt_Fire` 62342 to 32604). Its
@@ -657,11 +663,14 @@ with 309 leaps, blinks and ends of blinks, and a test compares them. In short:
 
 - **When.** A timer ends for the first time after a whole interval, and then after a new one each time, whether the chance let the
   bot leap or blink or not. With `LeapOnHit?` or `BlinkOnHit?`, hits do that instead of the timer, and the blink comes before the
-  leap. Nothing begins before the last one of its kind is over, but a blink with `OverrideActiveBlink?` lets the next one be drawn
-  meanwhile.
+  leap. Nothing begins before the last one of its kind is over.
+- **`OverrideActiveBlink?`** **[read]** (85370, 0x142a1a01b to 0x142a1a095). The next blink can come while one still moves the bot. Its way then begins anew from where the bot is, with a new end and a new time, and `ON BLINK` only comes at the end of the last one. If the
+  direction that it draws is none, the old way goes on, but the bot takes that direction after it (83631, 13563).
 - **Order.** In each frame, the body moves first, and then the bot turns to the player and looks for walls. After that, a blink takes
-  it further, a leap that waited gets its speed, the bot turns away from walls, and new leaps and blinks begin last. So a bot that
+  it further. Then come the delays that are over, in the order in which they have begun: the end of a blink, a leap that waited gets its speed, and the bot turns away from walls. New leaps and blinks begin last. So a bot that
   leaps while it blinks past the player still leaps to where it faced before.
+- **A blink over a death** **[read]**. If a hit lets a bot blink whose event has just ended its life, that blink begins after the death and goes on while the bot is dead. A new life stops it (`Cancel Blink` 103860), but that only means that it moves nothing any more: the next step of the
+  delays still ends it, with `ON BLINK` and with its direction (0x142a1a054, 0x142a1d144 to 0x142a1d165). So both come in the first frame of the new life. A blink that begins before that step ends with it too.
 - **Where to.** Along the way of the bot, or in one of eight directions by their weights. With the wall detection of its kind, a bot
   turns away from walls that are close to it (see above). Until `GameVersion` 1.5, it then loses the other part of a direction
   between two sides.
@@ -669,11 +678,12 @@ with 309 leaps, blinks and ends of blinks, and a test compares them. In short:
   random one up. The event `ON LEAP` comes then.
 - **A blink** moves the body along a line in a time, or with a speed, whatever else moves it. The bot has no keys meanwhile, except
   in the frame in which a hit lets it blink. `BlinkInterpolationType` says whether it begins or ends slowly. It ends 2 cm before
-  anything that the body would meet, in less time from `GameVersion` 1.3 on. The event `ON BLINK` comes at its end. With `Override
+  anything that the body would meet, in less time from `GameVersion` 1.3 on. With a speed of 0, it is there in the next frame, because the game divides by 0 to 0 **[read]** (85156, 0x143192711 to 0x14319279c). Without any way, it leads 2 cm along the first axis of the map, which is where
+  the game looks from a place to itself **[read]** (84466, 0x1431961c0, 0x1412984f0, 0x14129c7e0). The event `ON BLINK` comes at its end. With `Override
   Movement Dir To Blink Dir?`, the bot then goes on in that direction.
 - **Up and down.** The angle turns the way around the first axis of the map, whatever the direction is, so blinks along that axis
   stay level. Only bots with `Fly System` = `V1` or `V2 (LMP)` look for a ceiling and a floor, and turn their blinks away from these
-  from `GameVersion` 1.2 on.
+  from `GameVersion` 1.2 on. What counts is whether the last look of the bot itself found them too close, and nothing looks anew for a blink **[read]** (`Get Blink End Location` 584 and 639, 53240 and 54370).
 - **Limits.** The game still pulls the body back to an older place in some frames, which depends on the frame rate. That was seen when its own code ran in the interpreter, and
   why it does so was not read.
 - **How close it is [run in the interpreter, 2026-12-27].** Bots of the pictures and of the game's own code got the same random
@@ -695,7 +705,7 @@ has a timer for its jumps. The pictures play it like the game, and only a conver
 
 - **When.** At the end of the timer, the bot tries to jump with `JumpChance`. That fails if the ceiling is closer to the top of its target (C-010) than
   `MinJumpCeilingClearance`, if the bot is in the air without a jump before, or if it has no jump left of its `JumpMaxCount`. After a
-  try that fails, the timer begins anew at once, and after a jump one frame later.
+  try that fails, the timer begins anew at once. After a jump, it only does so with the delays of the next frame, by the profile that the bot has then **[read]** (85963, 24791). So if a new profile has begun its own timer in the frame of a jump, that begins once more a frame later, with the time in the air.
 - **How long.** From `JumpTimer` to `JumpTimerMax`, which only counts from `GameVersion` 2.1 of the profile on. From 2.2 on, the time after a
   jump is from `InAirJumpTimer` to `InAirJumpTimerMax` until the bot lands, and landing begins the timer anew.
 - **Changes of the movement profile** begin the timer anew too, also if the new profile is the same one. So the first try comes after a whole time.

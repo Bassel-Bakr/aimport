@@ -9,7 +9,7 @@ use super::tally::rounded;
 use crate::SIMULATION;
 use crate::zones::acts::{Ask, Cue};
 use crate::zones::carried::Carried;
-use logic::beats::{Delay, ending};
+use logic::beats::{Delay, Since, ending};
 use physics::walls::Rule;
 
 /// Returns the number with which a bot asks for something. Points are whole, and their sign counts for nothing (AB_M_BOT `Update Points`).
@@ -54,9 +54,9 @@ impl Vitals {
         self.hurts.begin_anew(SIMULATION.stage.hurt);
     }
 
-    /// Tells whether the delay of its life waits (AB_M_BOT `StartLifetime` 62689), and that after a hit.
-    pub(super) fn delayed(&self) -> [bool; 2] {
-        [self.ends.waits(), self.hurts.waits()]
+    /// Tells whether the delay of its life waits (AB_M_BOT `StartLifetime` 62689), and that after a hit, and since when.
+    pub(super) fn delayed(&self) -> [Since; 2] {
+        [self.ends.since(), self.hurts.since()]
     }
 
     /// Forgets some of these delays, as if they had never begun.

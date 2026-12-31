@@ -144,10 +144,10 @@ impl Carried {
         let wings = self.wings.as_ref().map_or(f64::INFINITY, Wings::next);
         let tries = self.tries.as_ref().map_or(f64::INFINITY, Tries::next);
         let resumes = self.resumes.into_iter().fold(f64::INFINITY, f64::min);
-        let hops = self
-            .hops
-            .as_ref()
-            .map_or(f64::INFINITY, |(_, hopper)| hopper.due());
+        let hops = self.hops.as_ref().map_or(f64::INFINITY, |(_, hopper)| {
+            let waits = hopper.delayed().iter().any(Option::is_some);
+            if waits { moment } else { hopper.due() }
+        });
         legs.min(wings)
             .min(tries)
             .min(resumes)
@@ -182,16 +182,14 @@ impl Carried {
             *resumes = f64::INFINITY;
             self.pace = Some(1.0);
         }
-        if let Some((hops, hopper)) = &mut self.hops
-            && hopper.wants(
-                hops,
-                (self.count, self.stood),
-                self.above.0,
-                (moment, self.beat),
-                dice,
-            )
-        {
-            hopper.jump(hops, self.count, [moment, self.beat], dice);
+        if let Some((hops, hopper)) = &mut self.hops {
+            let times = (moment, self.beat);
+            if hopper.count_down(self.beat).contains(&true) {
+                hopper.begin(Some(hops), self.count, times, dice);
+            }
+            if hopper.wants(hops, (self.count, self.stood), self.above.0, times, dice) {
+                hopper.jump();
+            }
         }
         let tried = self.tries.as_mut().map(|tries| tries.step(moment, dice));
         self.answer(tried.unwrap_or_default(), now);

@@ -2,9 +2,8 @@
 
 use crate::AIMBEAST;
 use crate::file::files::Profile;
-use crate::flight::wings::looks;
 use constants::Numbers;
-use contracts::scenario::profiles::{Hitbox, Range};
+use contracts::scenario::profiles::Range;
 use simulation::zones::bursts::{Bursting, Bursts};
 
 /// The rules by which bots leap and blink (docs/logic.md).
@@ -28,17 +27,15 @@ const WAYS: [(&str, &str); 8] = [
 ];
 
 /// Returns how a bot leaps and blinks, if it does.
-pub(crate) fn bursts(bot: &Profile, hitbox: &Hitbox) -> Option<Bursts> {
+pub(crate) fn bursts(bot: &Profile) -> Option<Bursts> {
     if !bot.flag("EnableLeap?") && !bot.flag("EnableBlink?") {
         return None;
     }
     let numbers = &AIMBEAST.play_bursts;
-    let mut settings = looks(bot, hitbox);
-    settings.push((
+    let mut settings = vec![(
         "keeps_own_way".into(),
         is(bot.is_from(numbers.keeps_own_way)),
-    ));
-    settings.push(("looks_up_and_down".into(), is(looks_up_and_down(bot))));
+    )];
     settings.extend(common(bot, "leap", "Leap"));
     settings.extend(common(bot, "blink", "Blink"));
     settings.extend(leap(bot));
@@ -46,16 +43,6 @@ pub(crate) fn bursts(bot: &Profile, hitbox: &Hitbox) -> Option<Bursts> {
     let settings = settings.iter().map(|(name, value)| (name.as_str(), *value));
     let settings = settings.collect::<Vec<_>>();
     Some(BURSTS.bursts(&settings, bot.number("JumpVelocity")))
-}
-
-/// Tells whether a bot looks for a floor and a ceiling. The game only does that for bots with one of two flights, whose names it also knows in small letters there (AB_M_BOT
-/// 52103 and 53296).
-fn looks_up_and_down(bot: &Profile) -> bool {
-    let system = bot.text("Fly System");
-    let flies = ["V1", "V2 (LMP)"]
-        .iter()
-        .any(|it| system.eq_ignore_ascii_case(it));
-    flies && bot.flag("EnableBotMovement?") && !bot.flag("DisableWallDetection?")
 }
 
 /// Returns 1 if something is so, and else 0.

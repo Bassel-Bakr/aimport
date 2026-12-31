@@ -227,3 +227,41 @@ fn jets_without_a_brake_do_not_brake() {
     assert_eq!(fall(-3.0), fall(0.0));
     assert_ne!(fall(3.0), fall(0.0));
 }
+
+/// A jetpack that is on and tries to start again with a jump has no force until the delay after that is over, because the try takes it away (`Jetpack Current Force` 104725 before 54454 to 54523 in
+/// `AB_M_BOT`). While its time line still runs, the next step of that gives it back (51066).
+#[test]
+fn jets_lose_their_force_with_another_jump() {
+    let frame = PHYSICS.clock.frame;
+    let gain = 1200.0 * frame;
+    for (ramp, waits) in [(0.0, true), (100.0, false)] {
+        let jet = Jet {
+            ramp,
+            duration: Range::new(100.0, 100.0),
+            jump: Some(hop(0.0, 0.2)),
+            ..jet()
+        };
+        let mut dice = Dice(1);
+        let mut burner = Burner::new(&jet, 0.0, frame, &mut dice);
+        burner.follow(&jet, 0.0, &mut dice);
+        let push = |burner: &mut Burner| {
+            burner.lead(&jet, frame);
+            let boost = burner.push(&jet, ([500.0; 2], false), 0.0, [0.0, frame], &mut Dice(1));
+            boost.launch.expect("it is on") / gain
+        };
+        let before = push(&mut burner);
+        assert!(before > 0.0 && (!waits || before == 1.0), "{before}");
+        assert!(burner.try_to_start(&jet, false, 0.0, &mut dice));
+        let mut pushes = Vec::new();
+        while !burner.count_down(frame) {
+            pushes.push(push(&mut burner));
+        }
+        assert!(pushes.len() > 5, "{pushes:?}");
+        assert!(
+            pushes.iter().all(|push| (*push == 0.0) == waits),
+            "{pushes:?}"
+        );
+        burner.follow(&jet, 0.0, &mut dice);
+        assert!(push(&mut burner) > 0.0);
+    }
+}
