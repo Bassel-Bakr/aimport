@@ -80,15 +80,16 @@ impl Still {
             .any(gets_to, |place| is_so(place, &self.all[place]))
     }
 
-    /// Returns what a line meets first of them ([`Grove::first`]). It gets each body with the box around it.
+    /// Returns what a line meets first of them within a limit ([`Grove::first`]). It gets each body with the box around it.
     pub fn first<T>(
         &self,
+        limit: f64,
         way_to: impl Fn(&Room) -> f64,
         meet: impl Fn(&Room, &Body, f64) -> Option<(f64, T)>,
     ) -> First<T> {
         let rooms = self.rooms();
         let of = |place: usize, most: f64| meet(&rooms[place], &self.all[place], most);
-        self.grove().first(way_to, of)
+        self.grove().first(limit, way_to, of)
     }
 
     /// Returns their tree.

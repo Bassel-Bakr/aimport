@@ -10,6 +10,7 @@ pub mod acts;
 pub(crate) mod agenda;
 pub mod bursts;
 pub mod carried;
+mod clearing;
 pub mod crowd;
 pub mod doors;
 mod feet;

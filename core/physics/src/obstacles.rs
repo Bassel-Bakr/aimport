@@ -219,13 +219,19 @@ fn turned(rotation: Rotation, corners: &[Point]) -> Room {
     room(middle, half)
 }
 
-/// Returns how far a point is at least from anything that counts as near a box, in a direction that is given by the inverse of each of its
-/// parts. It is not a number if the way misses that.
-fn way_to([low, high]: Room, from: Point, inverse: Point) -> f64 {
+/// Returns the box around anything that counts as near a box.
+fn near([low, high]: Room) -> Room {
     let touch = SCENARIO.map.touch;
     let margin = Point::new(touch, touch, touch) * 2.0;
-    let low = (low - margin - from).scaled(inverse).axes();
-    let high = (high + margin - from).scaled(inverse).axes();
+    [low - margin, high + margin]
+}
+
+/// Returns how far a point is at least from anything that counts as near a box, in a direction that is given by the inverse of each of its
+/// parts. It is not a number if the way misses that.
+fn way_to(room: Room, from: Point, inverse: Point) -> f64 {
+    let [low, high] = near(room);
+    let low = (low - from).scaled(inverse).axes();
+    let high = (high - from).scaled(inverse).axes();
     let ends = low.into_iter().zip(high);
     let (start, end) = ends.fold((0.0_f64, f64::INFINITY), |(start, end), (low, high)| {
         (start.max(low.min(high)), end.min(low.max(high)))
@@ -641,14 +647,39 @@ impl Obstacles {
         self.meet(from, direction).map(|(way, _)| way)
     }
 
-    /// Returns the same, and the direction out of the side that the point meets.
+    /// Returns the same, unless it is farther than a limit.
+    pub fn way_within(&self, from: Point, direction: Point, limit: f64) -> Option<f64> {
+        self.meet_within(from, direction, limit).map(|(way, _)| way)
+    }
+
+    /// Tells whether nothing is in a box between two corners or counts as near it, by the boxes around everything. If so, no line meets anything in it.
+    pub fn is_empty(&self, [low, high]: [Point; 2]) -> bool {
+        let gets_to = |room: &Room| {
+            let [first, last] = near(*room);
+            let axes = first.axes().into_iter().zip(last.axes());
+            let own = low.axes().into_iter().zip(high.axes());
+            axes.zip(own)
+                .all(|((first, last), (low, high))| first <= high && low <= last)
+        };
+        let still = &self.bodies.still;
+        let is_in = |_: usize, body: &Body| gets_to(&[body.low, body.high]);
+        !self.can_change() && !still.any(gets_to, is_in)
+    }
+
+    /// Returns how far that is, and the direction out of the side that the point meets.
     pub fn meet(&self, from: Point, direction: Point) -> Option<(f64, Point)> {
+        self.meet_within(from, direction, f64::INFINITY)
+    }
+
+    /// Returns the same, unless it is farther away than a limit. Whoever only wants to know whether something is that close does not have to look for the rest.
+    fn meet_within(&self, from: Point, direction: Point, limit: f64) -> Option<(f64, Point)> {
         let inverse = Point::from(direction.axes().map(f64::recip));
         let next = |nearest: Option<(f64, Point)>, room: &Room, body: &Body| {
-            let most = nearest.map_or(f64::INFINITY, |(way, _)| way);
+            let most = nearest.map_or(limit, |(way, _)| way);
             let is_open = way_to(*room, from, inverse) <= most;
             let found = is_open.then(|| body.meet(from, direction)).flatten();
-            found.filter(|(way, _)| *way < most).or(nearest)
+            let is_first = |way: f64| way < most || nearest.is_none() && way <= limit;
+            found.filter(|(way, _)| is_first(*way)).or(nearest)
         };
         let still = &self.bodies.still;
         let found = if [direction.x, direction.y] == [0.0; 2] {
@@ -662,7 +693,9 @@ impl Obstacles {
                 let is_open = way(room) <= most;
                 is_open.then(|| body.meet(from, direction)).flatten()
             };
-            still.first(way, meet).map(|(way, _, side)| (way, side))
+            still
+                .first(limit, way, meet)
+                .map(|(way, _, side)| (way, side))
         };
         self.bodies.loose().fold(found, |nearest, body| {
             next(nearest, &[body.low, body.high], &body)

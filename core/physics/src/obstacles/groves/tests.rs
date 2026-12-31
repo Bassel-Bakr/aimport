@@ -27,7 +27,7 @@ fn rooms(dice: &mut Dice) -> Vec<Room> {
     all
 }
 
-/// The first body that a line meets is the same one that a look at each of them finds, also if several are equally near.
+/// The first body that a line meets is the same one that a look at each of them finds, also if several are equally near. With a limit, it is still that one, or none if it is farther away.
 #[test]
 fn the_first_one_is_the_same_as_among_all() {
     PHYSICS.load();
@@ -55,17 +55,21 @@ fn the_first_one_is_the_same_as_among_all() {
         };
         let mut all = None;
         for body in 0..rooms.len() {
-            let found = meet(body, most(&all));
+            let found = meet(body, most(&all, f64::INFINITY));
             take(&mut all, body, found);
         }
         let found = grove
-            .first(way_to, meet)
+            .first(f64::INFINITY, way_to, meet)
             .map(|(way, body, ())| (way.to_bits(), body));
         assert_eq!(
             found,
             all.map(|(way, body, ())| (way.to_bits(), body)),
             "round {round}"
         );
+        let limit = dice.span([0.0, 6000.0]);
+        let near = grove.first(limit, way_to, meet);
+        let all = all.filter(|(way, ..)| *way <= limit);
+        assert_eq!(near, all, "round {round} up to {limit}");
     }
 }
 

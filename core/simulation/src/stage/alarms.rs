@@ -127,6 +127,13 @@ impl Alarms {
         self.timers.note(Entry { name, when });
     }
 
+    /// Tells whether all timers of a kind, from the one with a number on, end when their parts have said it last. The heap has nothing to learn from them then.
+    fn is_said(&self, first: Alarm, ends: impl ExactSizeIterator<Item = f64>) -> bool {
+        let [kind, number] = first.name();
+        let said = self.said[kind].get(number..number + ends.len());
+        said.is_some_and(|said| ends.zip(said).all(|(end, said)| end == *said))
+    }
+
     /// Returns when a timer ends, as far as the heap knows.
     fn end_known(&self, alarm: Alarm) -> f64 {
         let [kind, number] = alarm.name();
@@ -278,19 +285,23 @@ impl<'a, R: Rule> Stage<'a, R> {
         (0..STRIDES).for_each(|number| self.hear_from(crew, Alarm::Stride(number)));
         (0..self.containers.count())
             .for_each(|number| self.hear_from(crew, Alarm::Container(number)));
-        (0..self.timers.len()).for_each(|number| self.hear_from(crew, Alarm::Event(number)));
+        let events = self.timers.iter().copied();
+        if !self.alarms.is_said(Alarm::Event(0), events) {
+            (0..self.timers.len()).for_each(|number| self.hear_from(crew, Alarm::Event(number)));
+        }
         [Alarm::Delay, Alarm::Spawner, Alarm::Look]
             .into_iter()
             .for_each(|alarm| self.hear_from(crew, alarm));
-        (0..self.locks.len()).for_each(|number| self.hear_from(crew, Alarm::Gate(number)));
+        let opens = self.locks.iter().map(|lock| lock.opens);
+        if !self.alarms.is_said(Alarm::Gate(0), opens) {
+            (0..self.locks.len()).for_each(|number| self.hear_from(crew, Alarm::Gate(number)));
+        }
         for slot in bots {
             [Alarm::Shot(slot), Alarm::Heal(slot)]
                 .into_iter()
                 .for_each(|alarm| self.hear_from(crew, alarm));
             self.hear_order(slot);
-            for (number, end) in self.own_ends(slot).into_iter().enumerate() {
-                self.alarms.note(Alarm::Own(slot, number), end);
-            }
+            self.hear_own(slot);
         }
         self.hear_from(crew, Alarm::Weapon);
         self.alarms.looping = None;
@@ -304,6 +315,17 @@ impl<'a, R: Rule> Stage<'a, R> {
             living.actor.take_order(|number, end| {
                 alarms.note(Alarm::Own(slot, number), living.born + end);
             });
+        }
+    }
+
+    /// Tells the heap when the timers of the bot in a slot end, if any of them has changed.
+    fn hear_own(&mut self, slot: usize) {
+        let ends = self.own_ends(slot);
+        if self.alarms.is_said(Alarm::Own(slot, 0), ends.into_iter()) {
+            return;
+        }
+        for (number, end) in ends.into_iter().enumerate() {
+            self.alarms.note(Alarm::Own(slot, number), end);
         }
     }
 

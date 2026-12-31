@@ -18,13 +18,14 @@ Letters: **B** solid blocks of the map, **Z** zones, **N** characters that are t
 |---|---|---|---|
 | Find the blocks near an upright line (movement, floor) | grid of columns, one flat list for all columns (`obstacles/columns.rs`) | O(1 + k) | needs a place inside of the grid and a small radius, else O(B) |
 | Find what a line meets first (looks, shots) | flat tree of boxes with two halves each, a fixed stack (`Grove::first`) | O(log B) if the boxes are apart, O(B) at worst | large walls and floors overlap, so it is often closer to O(B), see the counts below |
+| Is a walking bot near a wall? (`zones/clearing.rs`) | a remembered box around all its looks in which there is nothing | 1 comparison of boxes while it stays in it, else one search of the tree | two thirds of all looks in Aimbeast find nothing within the sight of the bot **[counted]**, and its rules do not ask how far away anything beyond that is |
 | Is something on a line? | the same tree without a stack (`Grove::any`) | the same | ends at the first hit |
 | A line against a box | the two planes along each axis | O(1) | no division, the inverse is worked out once for each line |
 | A line against a block | one plane after the other | O(sides), 6 for a box | up to 2 dot products and 1 division for each side |
 | Exact distance between two bodies (`geometry/src/gaps.rs`) | search for the nearest point, at most a fixed number of steps | O(steps · c), 3 to 5 steps | each step goes through all corners of both bodies: 8 for a box, many more for a round block |
 | A body against zones (`zones/passing.rs`) | **one zone after the other** | **O(Z) for each body and frame** | no structure yet |
 | A body against other bodies | one after the other | O(N) for each body, O(N²) for all | N is mostly below 20 |
-| Timers | a heap like that of the engine | O(log T) for each one that is set or ends | but all timers are told to the heap twice in each frame, which is O(T) |
+| Timers | a heap like that of the engine | O(log T) for each one that is set or ends | all timers are still asked twice in each frame and after each one that ends, which is O(T). Since 31 December 2026, lists in which nothing has changed are only compared, which matters for the hundreds of locks of spawn points |
 | Build the grid and the tree | once for each map | O(B log² B) for the tree, since each part is sorted again | also built anew if a block is added |
 | Memory in the loop | nothing is allocated | – | a lint and tests check that |
 
@@ -100,12 +101,22 @@ Frames per second on one core, measured the same day:
 | Columns | 8 for each entry | one list of starts, one of numbers | next to each other, as in a sort by counting |
 | Characters | – | one large value for each | all that belongs to a character is together, so a loop over one property of all of them jumps far. With N below 20, that matters little |
 
+## What was built
+
+Each step gave the same fingerprint for 1,200 runs of 400 scenarios and the same converted files. Shares are of the processor time against 0.2.0-beta.2, **[measured]** on 31 December 2026 beside other programs, so they are rough.
+
+| Step | Playing Aimbeast | Converting 8 scenarios |
+|---|---|---|
+| Lists of timers are only told if something in them has changed, a remembered box without walls, no list of 512 places that is made empty for each movement | -27% | -17% |
+
+What did not help: ending a look for walls where the sight of the bot ends. It is still there, because the remembered box needs it.
+
 ## Ideas, in the order in which they should be tried
 
 Nothing here is built. Each one needs a count or a measurement first, and has to pass the checks of [simulation.md](simulation.md).
 
-1. **Skip questions.** If the next wall was 300 cm away and the body has moved 40 cm, it is still at least 260 cm away. One number for each bot, forgotten when it teleports or changes its size. Moving blocks are asked separately.
-2. **Tell the heap only the timers that have changed.** Written on 29 December, not built in.
+1. **Skip questions** for flying bots and for the floor, as walking bots do it now. A flying bot uses the height of a ceiling in the next frame, when it is already somewhere else, so its box has to be larger by what it can move until then.
+2. **Do not ask timers that cannot have changed**, instead of comparing them.
 3. **Smaller columns for Aimbeast**, or the height as a third part of the grid, so that blocks far above or below do not come up.
 4. **Exact distances for several blocks at once** with SIMD, or a direct formula for an upright capsule and a straight box, if that gives the same digits.
 5. **A tree with four parts for each branch** (BVH4), whose boxes are tested together with SIMD. It needs numbers of 32 bits that are rounded outwards, so that no block gets lost. The browser has SIMD for four of them, too.

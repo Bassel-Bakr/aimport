@@ -3,6 +3,7 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use super::acts::Axis;
+use super::clearing::Clearing;
 use super::gait::Leftover;
 use super::lean::Lean;
 use super::marks::see;
@@ -335,6 +336,7 @@ impl Walking {
             memory,
             looked: None,
             seen: [SIMULATION.zones.endless; 4],
+            clearing: Clearing::default(),
             has_begun: false,
             cooled: None,
             turned: None,
@@ -389,6 +391,8 @@ pub struct Legs {
     looked: Option<(Point, [[f64; 2]; 2])>,
     /// How far the walls are from there: to the left, to the right, ahead and back.
     seen: [f64; 4],
+    /// The last box around it that it knows about.
+    clearing: Clearing,
     /// Whether it has taken its first directions.
     has_begun: bool,
     /// The axis that has just taken a new direction, with the time by which that delays the others.
@@ -743,9 +747,40 @@ impl Legs {
         }
     }
 
-    /// Looks for walls in some directions.
+    /// Returns how far away a wall can be at most in a direction so that its rules still count it. They compare both in numbers of 32 bits, so this is the
+    /// next one of those after its sight.
+    fn limit(&self, direction: usize) -> f64 {
+        let sight = self.memory.get(self.walking.sights[direction]) as f32;
+        f64::from(sight.max(0.0).next_up())
+    }
+
+    /// Tells whether nothing is on the way of any of its looks, from its marks on and up to their limits.
+    fn is_clear(
+        &mut self,
+        middle: Point,
+        directions: &[Point],
+        (marks, limits): ([f64; 2], [f64; 4]),
+        obstacles: &Obstacles,
+    ) -> bool {
+        let line = |direction: usize| {
+            let way = directions[direction.min(directions.len() - 1)];
+            let start = middle + way * marks[direction / 2];
+            [start, start + way * limits[direction]]
+        };
+        let lines = [0, 1, 2, 3].map(line);
+        let room = f64::midpoint(0.0, marks[0]);
+        self.clearing
+            .is_clear(&lines[..directions.len()], room, obstacles)
+    }
+
+    /// Looks for walls in some directions, as far as its rules want to know.
     fn search(&mut self, middle: Point, directions: &[Point], obstacles: &Obstacles) {
         let marks = self.walking.marks.map(|place| self.memory.get(place));
+        let limits = [0, 1, 2, 3].map(|direction| self.limit(direction));
+        if self.is_clear(middle, directions, (marks, limits), obstacles) {
+            self.seen[..directions.len()].fill(SIMULATION.zones.endless);
+            return;
+        }
         for (number, (seen, way)) in self
             .seen
             .iter_mut()
@@ -756,7 +791,7 @@ impl Legs {
             *seen = if obstacles.contains(start) {
                 0.0
             } else {
-                let far = obstacles.way(start, way);
+                let far = obstacles.way_within(start, way, limits[number]);
                 far.unwrap_or(SIMULATION.zones.endless)
             };
         }

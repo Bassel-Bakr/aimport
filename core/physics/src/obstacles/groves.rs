@@ -31,9 +31,9 @@ struct Branch {
 /// What a line meets first: how far away that is, the place of the body among all, and what else is known about it.
 pub(super) type First<T> = Option<(f64, usize, T)>;
 
-/// Returns how far something that comes later may be away at most, so that it still counts.
-fn most<T>(first: &First<T>) -> f64 {
-    first.as_ref().map_or(f64::INFINITY, |(way, ..)| *way)
+/// Returns how far something that comes later may be away at most, so that it still counts, if nothing farther away than a limit does.
+fn most<T>(first: &First<T>, limit: f64) -> f64 {
+    first.as_ref().map_or(limit, |(way, ..)| *way)
 }
 
 /// Takes over what a line meets of a body, if that is nearer than what it meets first until now. Of two that are equally near, the one counts that comes
@@ -118,16 +118,17 @@ impl Grove {
         self.branches[place].next = self.branches.len();
     }
 
-    /// Returns what a line meets first. It is known how far it is to a box at least, which is not a number if the line misses that, and what it meets of a
+    /// Returns what a line meets first, if that is not farther away than a limit. It is known how far it is to a box at least, which is not a number if the line misses that, and what it meets of a
     /// body that is not farther away than something. The nearer half of a branch comes first, so that the other one often does not count any more.
     pub fn first<T>(
         &self,
+        limit: f64,
         way_to: impl Fn(&Room) -> f64,
         meet: impl Fn(usize, f64) -> Option<(f64, T)>,
     ) -> First<T> {
         let mut first = None;
         for body in &self.bodies[..self.unknown] {
-            let found = meet(*body, most(&first));
+            let found = meet(*body, most(&first, limit));
             take(&mut first, *body, found);
         }
         let mut waiting = [(0, 0.0); usize::BITS as usize];
@@ -135,12 +136,12 @@ impl Grove {
         while count > 0 {
             count -= 1;
             let (place, way) = waiting[count];
-            if way > most(&first) {
+            if way > most(&first, limit) {
                 continue;
             }
             if let Some([start, end]) = self.branches[place].leaves {
                 for body in &self.bodies[start..end] {
-                    let found = meet(*body, most(&first));
+                    let found = meet(*body, most(&first, limit));
                     take(&mut first, *body, found);
                 }
                 continue;
@@ -153,13 +154,13 @@ impl Grove {
                 [other, one]
             };
             for half in halves {
-                if half.1 <= most(&first) {
+                if half.1 <= most(&first, limit) {
                     waiting[count] = half;
                     count += 1;
                 }
             }
         }
-        first
+        first.filter(|(way, ..)| *way <= limit)
     }
 
     /// Tells whether something is so for any body with a box to which something gets. All bodies in a box to which it does not get are left out.

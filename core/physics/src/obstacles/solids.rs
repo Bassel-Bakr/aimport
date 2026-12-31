@@ -453,6 +453,25 @@ impl Solids<'_> {
     }
 }
 
+impl Solids<'_> {
+    /// Returns all that a capsule is in, touches and meets on a way, in the order in which the engine hears of that.
+    fn pile(&self, capsule: &Capsule, way: Point) -> Pile {
+        let mut pile = Pile::default();
+        for (index, hit) in self.hits(capsule, way) {
+            let kind = if hit.is_inside {
+                Kind::Inside
+            } else {
+                Kind::Ahead
+            };
+            pile.add(index, hit.time, kind);
+        }
+        self.touched(capsule, way)
+            .for_each(|(index, time)| pile.add(index, time, Kind::Touched));
+        pile.arrange(&self.obstacles.bodies.order, way);
+        pile
+    }
+}
+
 impl Ground for Solids<'_> {
     /// Tells whether anything is solid for it.
     fn is_solid(&self) -> bool {
@@ -464,28 +483,21 @@ impl Ground for Solids<'_> {
         if !self.is_solid {
             return;
         }
-        let order = &self.obstacles.bodies.order;
-        let mut found = Pile::default();
+        let mut around = None;
+        let mut is_deep = false;
         let next = self.hits(capsule, way).filter_map(|(index, hit)| {
-            found.add(
-                index,
-                hit.time,
-                if hit.is_inside {
-                    Kind::Inside
-                } else {
-                    Kind::Ahead
-                },
-            );
+            if hit.is_inside {
+                is_deep |= around.is_some();
+                around = around.or(Some(index));
+            }
             (!hit.is_inside).then_some((index, hit.time, hit))
         });
-        let next = order.first(way, next);
-        if found.is_deep() {
-            self.touched(capsule, way)
-                .for_each(|(index, time)| found.add(index, time, Kind::Touched));
-            found.arrange(order, way);
-        }
-        found
-            .inside()
+        let next = self.obstacles.bodies.order.first(way, next);
+        let pile = is_deep.then(|| self.pile(capsule, way));
+        let alone = around.filter(|_| !is_deep);
+        pile.iter()
+            .flat_map(Pile::inside)
+            .chain(alone)
             .filter_map(|index| self.hit(index, capsule, way))
             .chain(next)
             .for_each(&mut tell);
