@@ -103,7 +103,7 @@ pub struct Strafes {
 impl Strafes {
     /// Returns the points for a second of a strafe that took some time.
     fn factor(&self, time: f64) -> f64 {
-        let place = self.ends[..2].iter().position(|end| time < *end);
+        let place = self.ends[..2].iter().position(|end| time < single(*end));
         self.factors[place.unwrap_or(2)]
     }
 

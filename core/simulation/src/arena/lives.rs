@@ -6,6 +6,7 @@
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
+use super::health::single;
 use crate::SIMULATION;
 use logic::Ledger;
 use physics::heights::dice::Dice;
@@ -68,9 +69,9 @@ pub struct Lives {
     ledgers: [Ledger; 3],
 }
 
-/// Counts a delay down by a frame, and tells whether it is over.
+/// Counts a delay down by a frame with numbers of 32 bits, and tells whether it is over (0x142d37680).
 fn count(delay: &mut Option<f64>, beat: f64) -> bool {
-    let left = delay.map(|left| left - beat);
+    let left = delay.map(|left| single(single(left) - beat));
     let is_over = left.is_some_and(|left| left <= 0.0);
     *delay = left.filter(|_| !is_over);
     is_over
@@ -203,3 +204,6 @@ impl Lives {
         self.jumps = None;
     }
 }
+
+#[cfg(test)]
+mod tests;

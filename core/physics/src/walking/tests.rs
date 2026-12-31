@@ -565,3 +565,27 @@ fn old_pauses_end_with_a_turn() {
     });
     assert_eq!(ways, [0.0, -1.0, 1.0, 1.0, -1.0]);
 }
+
+/// The fuel of a jetpack loses the length of each frame with numbers of 32 bits, and is empty as soon as nothing is left (0x14106c440). The frames were worked out with these
+/// steps.
+#[test]
+fn fuel_lasts_as_long_as_in_the_game() {
+    for (size, expected) in [(0.2, 49), (0.5, 121), (1.0, 241)] {
+        let fuel = Fuel {
+            size,
+            refill: 1.0,
+            refills_in_air: false,
+            block: 0.25,
+            debt: 0.25,
+            deepest: 1.0,
+        };
+        let mut tank = Tank::default();
+        let beat = single(1.0 / 240.0);
+        let is_empty = |tank: &Tank| tank.ready > f64::NEG_INFINITY;
+        let frames = (1..).find(|frame| {
+            tank.pass(Some(fuel), [true, false], f64::from(*frame) * beat, beat);
+            is_empty(&tank)
+        });
+        assert_eq!(frames, Some(expected), "{size}");
+    }
+}

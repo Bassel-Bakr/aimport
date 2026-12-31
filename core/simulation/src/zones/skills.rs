@@ -607,7 +607,8 @@ impl Skills {
 
     /// Lets the time pass in which no key of a player works (0x141053ef0).
     pub fn pass_rest(&mut self, frame: f64) {
-        self.rest = (self.rest - frame).clamp(0.0, SIMULATION.zones_practice.longest_rest);
+        let rest = f64::from((self.rest - frame) as f32);
+        self.rest = rest.clamp(0.0, SIMULATION.zones_practice.longest_rest);
     }
 
     /// Forgets the key of an ability that begins, unless holding it uses that again and again. A recording that has the keys goes on holding its

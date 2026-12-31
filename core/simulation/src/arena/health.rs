@@ -127,7 +127,7 @@ impl Health {
 
     /// Begins to change by itself in steps, if it does.
     fn begin(&mut self, now: f64) {
-        let next = now + SIMULATION.arena_health.step;
+        let next = now + single(SIMULATION.arena_health.step);
         self.plan(self.vigor.changes().then_some(Next::Gain(next)));
     }
 

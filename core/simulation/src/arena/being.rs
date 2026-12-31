@@ -8,6 +8,7 @@ use super::arms::{Arms, Changer};
 use super::bodies::{Husk, Limbs, Part, Shells, resized, tilted};
 use super::changes::Changes;
 use super::health::Health;
+use super::health::single;
 use super::help::Help;
 use super::jolts::Jolts;
 use super::lives::Lives;
@@ -120,8 +121,8 @@ pub struct Being<'a> {
     pub dice: Dice,
     /// How fast its time passes.
     pub pace: f64,
-    /// How far its time was ahead of that of the game at the start of this frame, and how far it is at the end.
-    pub ahead: [f64; 2],
+    /// What its own clock showed at the start of this frame, and what it does at the end. That adds up its frames, each of which has 32 bits (0x141075300 and 0x143051140).
+    pub clock: [f64; 2],
     /// Which of the aim profiles were simple when it loaded its own.
     pub simple: Vec<bool>,
 }
@@ -238,7 +239,7 @@ impl<'a> Being<'a> {
             dances: slot.members.iter().any(Member::dances),
             dice,
             pace: 1.0,
-            ahead: [0.0; 2],
+            clock: [0.0; 2],
             simple,
         };
         being.wear();
@@ -296,8 +297,8 @@ impl<'a> Being<'a> {
 
     /// Lets its time pass by a frame of this length, after one that was as long.
     pub fn grow_older(&mut self, beat: f64) {
-        let [_, ahead] = self.ahead;
-        self.ahead = [ahead, ahead + beat * (self.pace - 1.0)];
+        let [_, start] = self.clock;
+        self.clock = [start, start + single(beat * single(self.pace))];
     }
 
     /// Becomes the next bot of its rotation, if it has one, and returns the damage that it does to itself by that, if it does. It gets its own

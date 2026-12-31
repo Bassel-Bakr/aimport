@@ -147,7 +147,7 @@ impl Arena<'_> {
         let speed = figure.speed();
         Holder {
             frame: self.beat_of(index),
-            world: self.time,
+            world: self.world,
             is_alive: being.health.is_alive(),
             uses_weapons: being.wits.is_none() || being.member.arsenal.uses_weapons,
             is_stunned: figure.is_stunned(),

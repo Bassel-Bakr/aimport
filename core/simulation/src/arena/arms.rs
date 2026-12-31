@@ -7,6 +7,7 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use super::aim::Trigger;
+use super::health::single;
 use super::help::Assist;
 use crate::clocks::Clock;
 use crate::zones::pilot::places;
@@ -928,7 +929,7 @@ impl Arms {
         if charges == 0.0 {
             0.0
         } else {
-            let part = (world - since) / full;
+            let part = single(single(world - since) / full);
             if part > 0.0 { part.min(1.0) } else { 0.0 }
         }
     }

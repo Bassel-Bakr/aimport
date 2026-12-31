@@ -94,7 +94,7 @@ fn flag(is_set: bool) -> f64 {
     f64::from(u8::from(is_set))
 }
 
-/// Returns after how many seconds a character jumps for the first time that holds its jump key from its appearance on, in steps of 0.001 s. The timer after which that key
+/// Returns after how many seconds a character jumps for the first time that holds its jump key from its appearance on, in steps of 0.001 s, which have 32 bits like the frames of the game. The timer after which that key
 /// counts runs after the keys of its step (0x141073910).
 fn first_jump(settings: &[(&'static str, &'static str)], life: usize) -> f64 {
     let movement = read(&CHARACTER.settings(settings.iter().copied()));
@@ -105,13 +105,13 @@ fn first_jump(settings: &[(&'static str, &'static str)], life: usize) -> f64 {
     if life > 0 {
         climb.come_back();
     }
-    let times = (0_u32..1000).map(|step| f64::from(step) / 1000.0);
-    let mut times = times.filter(|now| {
-        let jumps = climb.spring(&movement, *now, &mut dice).is_some();
-        climb.count(&movement, *now);
+    let mut steps = (0_u32..1000).filter(|step| {
+        let now = f64::from(*step) * f64::from(0.001_f32);
+        let jumps = climb.spring(&movement, now, &mut dice).is_some();
+        climb.count(&movement, now);
         jumps
     });
-    times.next().expect("it jumps")
+    f64::from(steps.next().expect("it jumps")) / 1000.0
 }
 
 /// A character does not jump right after it appeared: the first time not for 0.2 s, and later not before its animation is

@@ -60,6 +60,7 @@ use fate::Blow;
 use geometry::maths::Maths;
 use geometry::mesh::Placement;
 use geometry::space::Point;
+use health::single;
 use help::{Cause, Helping};
 use logic::Ledger;
 use objects::{Deed, Object};
@@ -194,6 +195,9 @@ pub struct Arena<'a> {
     start: f64,
     /// The time of the game at its end.
     time: f64,
+    /// The same as the game tells it to weapons and zones, which adds the frames up with 32 bits (`GetTimeSeconds`, 0x142d51f10). In the game it goes on since the level was loaded, so nobody
+    /// knows its last digits.
+    pub world: f64,
     /// How many seconds the player has left.
     pub(crate) left: f64,
     /// How the scenario has changed its bots.
@@ -270,6 +274,7 @@ impl<'a> Arena<'a> {
             now: 0.0,
             start: 0.0,
             time: 0.0,
+            world: 0.0,
             left: stage.limits.time,
             adapted: Adapted::new(stage.limits.adapting),
             simple,
@@ -354,6 +359,7 @@ impl<'a> Arena<'a> {
         self.frames += 1;
         self.time = self.end_of_frame();
         self.now = self.time;
+        self.world = single(self.world + self.stage.beat);
         for being in &mut self.all {
             being.grow_older(self.stage.beat);
         }
@@ -514,7 +520,7 @@ impl<'a> Arena<'a> {
     /// Lets an object of the map live for a frame. What it does to somebody takes effect before the next one looks.
     fn tick(&mut self, object: usize) {
         let deeds = &mut self.deeds;
-        self.objects[object].tick(self.now, |index, deed| deeds.extend([(index, deed)]));
+        self.objects[object].tick(self.world, |index, deed| deeds.extend([(index, deed)]));
         self.do_deeds();
     }
 
@@ -977,9 +983,8 @@ impl<'a> Arena<'a> {
         let Some((_, gap)) = gap.copied() else {
             return;
         };
-        let time = self.time;
         for being in self.all.iter_mut().filter(|being| !being.has_left) {
-            let [_, ahead] = being.ahead;
+            let [_, now] = being.clock;
             let hears = being
                 .wits
                 .as_ref()
@@ -987,7 +992,7 @@ impl<'a> Arena<'a> {
             if let Mind::Pilot(pilot) = &mut being.figure.mind
                 && hears
             {
-                pilot.hear(gap, time + ahead, &mut being.dice);
+                pilot.hear(gap, now, &mut being.dice);
             }
         }
     }

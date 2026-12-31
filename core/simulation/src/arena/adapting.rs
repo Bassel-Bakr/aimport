@@ -4,6 +4,7 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use super::Arena;
+use super::health::single;
 use crate::SIMULATION;
 
 /// By what a scenario tells how well the player does.
@@ -358,18 +359,18 @@ impl Arena<'_> {
 
     /// Returns the time of a character at the end of this frame.
     pub(super) fn time_of(&self, index: usize) -> f64 {
-        let [_, ahead] = self.all[index].ahead;
-        self.time + ahead
+        let [_, end] = self.all[index].clock;
+        end
     }
 
     /// Returns the time of a character at the start of this frame.
     pub(super) fn start_of(&self, index: usize) -> f64 {
-        let [ahead, _] = self.all[index].ahead;
-        self.start + ahead
+        let [start, _] = self.all[index].clock;
+        start
     }
 
     /// Returns how long a frame is for a character.
     pub(super) fn beat_of(&self, index: usize) -> f64 {
-        self.stage.beat * self.all[index].pace
+        single(self.stage.beat * single(self.all[index].pace))
     }
 }

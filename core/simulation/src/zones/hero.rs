@@ -478,7 +478,8 @@ impl<'a> Hero<'a> {
 
     /// Begins the next life at a moment. The same body goes on walking or falling as it did, but it stands on nothing yet (`RespawnAtRandomSpawnPoint` 65973
     /// to 66724, 0x140b71080). So who fell goes on falling, and who walked has no way to go before the floor there is found. The last throw of a launch pad waits in the
-    /// movement component, which the new life keeps, so it still comes.
+    /// movement component, which the new life keeps, so it still comes. The keys accelerate nobody any more until the next movement (`StopMovementImmediately` at 66724, 0x1411494c0
+    /// and 0x142a0eef0), so a leap before that only leads up.
     fn renew(&mut self, now: f64) {
         self.deaths += 1;
         self.born = now;
@@ -491,6 +492,7 @@ impl<'a> Hero<'a> {
         }
         self.run.climb.come_back();
         self.stance = Stance::default();
+        self.leaps.last.acceleration = 0.0;
         let count = self.stand.views.len();
         let place = self.dice.pick(count);
         if let Some(view) = self.stand.views.get(place) {
@@ -590,7 +592,7 @@ impl<'a> Hero<'a> {
         let led = reins.as_mut().map(Reins::lead);
         let [is_new, _] = own.pressed;
         let was_held = std::mem::replace(jump_held, own.jumps);
-        if is_new || (own.jumps && !was_held) || led.is_some_and(|(_, jumps)| jumps) {
+        if own.jumps && (is_new || !was_held) || led.is_some_and(|(_, jumps)| jumps) {
             run.press(movement.jump_speed.max);
         }
         run.spring(SIMULATION.zones_hero.jumps);

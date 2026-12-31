@@ -27,3 +27,25 @@ fn hits_are_counted_with_32_bits() {
     .map(hits);
     assert_eq!(found, [10, 31, 501, 500, 5]);
 }
+
+/// Health comes back by a timer that repeats after 0.1 s, a number of 32 bits, which counts from the last end and not from the frame (0x1410703a0 and 0x143051140). These are the
+/// frames of a game with 160 of them in a second.
+#[test]
+fn health_comes_back_in_the_frames_of_the_game() {
+    let vigor = Vigor {
+        most: 100.0,
+        gain: 1.0,
+        ..Vigor::default()
+    };
+    let mut health = Health::new(vigor, 0.0, [Ledger::default(), Ledger::default()]);
+    let (beat, mut clock) = (single(1.0 / 160.0), 0.0);
+    let frames = (1..70).filter(|_| {
+        clock += beat;
+        let is_due = matches!(health.next, Some(Next::Gain(time)) if clock > time);
+        if is_due {
+            health.wake(0, clock);
+        }
+        is_due
+    });
+    assert_eq!(frames.collect::<Vec<_>>(), [17, 33, 49, 65]);
+}

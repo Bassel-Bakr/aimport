@@ -12,6 +12,7 @@ mod paths;
 use super::Arena;
 use super::arms::{Arm, Dart, Harm, Path};
 use super::fate::Blow;
+use super::health::single;
 use super::recorders::Fresh;
 use crate::SIMULATION;
 use crate::clocks::Clock;
@@ -95,7 +96,7 @@ impl Flight {
     fn light(&mut self, fuse: Fuse, time: f64, beat: f64) {
         let due = &mut self.fuses[fuse as usize];
         if *due == f64::INFINITY {
-            *due = self.age + beat + time;
+            *due = self.age + beat + single(time);
         }
     }
 

@@ -454,7 +454,7 @@ impl Arena<'_> {
             .apply(being.figure.speed())
             * dart.own;
         let [least, _] = dart.speed;
-        let pace = ((least - dart.start) * being.arms.charge(self.time) + dart.start + own).x;
+        let pace = ((least - dart.start) * being.arms.charge(self.world) + dart.start + own).x;
         let fall = if target.stands {
             0.0
         } else {

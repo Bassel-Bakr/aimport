@@ -363,7 +363,7 @@ impl Used {
     fn count(&mut self, movement: &Movement, now: f64) {
         let is_over = movement
             .jump_key
-            .is_some_and(|key| now >= self.since + key.counts);
+            .is_some_and(|key| now >= self.since + single(key.counts));
         if is_over && !self.counts {
             (self.counts, self.ground) = (true, false);
         }
@@ -1039,6 +1039,11 @@ impl Default for Tank {
     }
 }
 
+/// Returns the nearest number of 32 bits, as KovaaKs has after each step.
+fn single(value: f64) -> f64 {
+    f64::from(value as f32)
+}
+
 impl Tank {
     /// Lets a frame pass in which a body wants to use its jetpack or not, and stands or not. Tells whether the jetpack is on.
     fn pass(
@@ -1051,12 +1056,14 @@ impl Tank {
         let Some(fuel) = fuel else {
             return is_wanted;
         };
-        let is_on = is_wanted && self.missing <= fuel.size;
+        let (is_on, size) = (is_wanted && self.missing <= fuel.size, single(fuel.size));
+        let left = size - self.missing;
         if is_on {
-            self.missing += frame;
+            self.missing = size - single(left - frame);
         } else if stands || fuel.refills_in_air {
             let most = fuel.size + fuel.deepest;
-            self.missing = (self.missing - fuel.refill * frame).min(most).max(0.0);
+            let more = single(single(fuel.refill) * frame);
+            self.missing = (size - single(left + more)).min(most).max(0.0);
         }
         if is_on && self.missing >= fuel.size {
             (self.missing, self.ready) = (fuel.size + fuel.debt, now + fuel.block);

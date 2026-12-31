@@ -4,6 +4,7 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use super::arms::Jab;
+use super::health::single;
 use crate::SIMULATION;
 use geometry::maths::Maths;
 
@@ -98,7 +99,7 @@ impl Jolts {
     pub fn sway(&mut self, time: f64, sway: &Sway) -> f64 {
         let last = self.share;
         if let Some(at) = self.at {
-            let at = at + time / sway.time;
+            let at = single(single(single(1.0 / single(sway.time)) * time) + at);
             let is_over = at > 1.0;
             self.share = if is_over {
                 0.0
@@ -117,7 +118,7 @@ impl Jolts {
             times: [up, back],
             ..
         } = self.jab;
-        self.left -= time;
+        self.left = single(single(self.left) - time);
         let [risen, sunk] = &mut self.turned;
         let before = *risen + *sunk;
         match self.phase {

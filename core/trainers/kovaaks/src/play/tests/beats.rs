@@ -2,6 +2,7 @@
 //! bits, a timer ends once that is beyond its end (0x143051140), and weapons and time lines count with 32 bits (0x141097c80 and 0x143051fe0).
 
 use super::*;
+use simulation::SIMULATION;
 
 /// What a player holds who shoots.
 const SHOOTS: Grips = Grips {
@@ -88,7 +89,7 @@ fn dashes_last_as_long_as_in_the_game() {
     }
 }
 
-/// A player whom an ability takes back does not get faster on the way, although nothing holds him in the air (0x141137f80).
+/// A player whom an ability takes back does not get faster on the way, although nothing holds him in the air (0x141137f80). He only ever has the speed of one frame of gravity.
 #[test]
 fn nobody_falls_on_the_way_back() {
     let recall = "Gravity=1\nAbilityProfileNames=R.abilrecall\n[Recall Ability Profile]\nName=R\nMaxCharges=1\nChargesOnSpawn=1\nChargeTimer=1000\nAbilityDuration=1\n";
@@ -103,5 +104,10 @@ fn nobody_falls_on_the_way_back() {
     let back = falls.iter().filter(|(is_recalled, _)| *is_recalled);
     let speeds: Vec<_> = back.skip(1).map(|(_, up)| up.abs()).collect();
     let most = speeds.iter().copied().fold(0.0, f64::max);
-    assert!(speeds.len() > 200 && most < 10.0, "{} {most}", speeds.len());
+    let fall = 980.0 * SIMULATION.play.beat;
+    assert!(
+        speeds.len() > 200 && most <= fall * 1.001,
+        "{} {most}",
+        speeds.len()
+    );
 }

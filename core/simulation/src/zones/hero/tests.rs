@@ -4,7 +4,7 @@ use super::*;
 use crate::SIMULATION;
 use crate::samples::{map, runner};
 use contracts::scenario::map::{Effect, Harm};
-use contracts::scenario::profiles::Range;
+use contracts::scenario::profiles::{Leap, Range};
 use physics::PHYSICS;
 
 /// Lets a player hold the same keys for some seconds, and returns the player.
@@ -87,4 +87,69 @@ fn players_begin_again() {
         assert_eq!(hero.deaths, 1);
         assert!(hero.middle().x < 3300.0, "{:?}", hero.middle());
     });
+}
+
+/// A jump key that is pressed and let go again between two frames does nothing: letting it go takes the wish for a jump back before the next movement asks for that
+/// (0x142b412e0, 0x142b494b0 and 0x142b33b90).
+#[test]
+fn short_jumps_get_lost() {
+    for (jumps, is_high) in [(false, false), (true, true)] {
+        let keys = Keys {
+            jumps,
+            pressed: [true, false],
+            ..Keys::default()
+        };
+        walk(&map(&[]), keys, 0.2, |hero| {
+            let high = hero.middle().z - standing().z;
+            assert_eq!(high > 1.0, is_high, "{high}");
+        });
+    }
+}
+
+/// Returns how fast a player is on the level right after a leap ahead in the air, in the frame after a death or without one.
+fn leap(dies: bool) -> f64 {
+    let mut map = map(&[]);
+    map.player_spawns[0].position.z = 5000.0;
+    let mut character = runner().character;
+    character.health = 100.0;
+    character.movement.gravity = 980.0;
+    character.movement.speed = 400.0;
+    character.movement.rules.leap = Some(Leap {
+        way: Range::new(1000.0, 1000.0),
+        up: Some(Range::new(300.0, 300.0)),
+        time: 0.0,
+        pause: 1.0,
+        bonuses: [0.0; 2],
+    });
+    let obstacles = Obstacles::of(&map);
+    let stand = Stand::new(
+        &character,
+        &map.player_spawns[0],
+        (&map, &obstacles),
+        SIMULATION.play.beat,
+    );
+    let mut hero = Hero::new(&stand);
+    let ahead = Keys {
+        ways: [1.0, 0.0],
+        ..Keys::default()
+    };
+    let leaps = Keys {
+        jumps: true,
+        pressed: [true, false],
+        ..ahead
+    };
+    hero.step(ahead, 0.0);
+    if dies {
+        assert!(hero.suffer(1000.0, Point::default()));
+    }
+    hero.step(leaps, SIMULATION.play.beat);
+    let speed = hero.speed();
+    speed.x.hypot(speed.y)
+}
+
+/// A new life stops the movement, also what its keys accelerated, so a leap in the frame after that only leads up (`AB_C_Trainer` 66724, 702 and 18244, 0x142a0eef0).
+#[test]
+fn leaps_after_a_death_lead_up() {
+    let [alive, reborn] = [leap(false), leap(true)];
+    assert!(alive > 900.0 && reborn < 500.0, "{alive} {reborn}");
 }

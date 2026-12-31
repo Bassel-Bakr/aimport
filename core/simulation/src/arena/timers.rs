@@ -34,8 +34,11 @@ pub struct Timers {
     holes: Vec<usize>,
     /// Whether the timers have run in this frame.
     has_run: bool,
-    /// What their clock shows: the end of the frame in which they run or have run.
+    /// The end of the frame in which they run or have run, from which the times count.
     time: f64,
+    /// What their clock shows now. It only moves to the end of a frame as the timers of that run, so one that runs with the next tick does so in the same frame if somebody sets it
+    /// before that (0x143049b40).
+    shown: f64,
     /// The one that runs now, as long as nobody stops it or sets it anew.
     running: Option<Name>,
     /// When that one runs again, if it does.
@@ -48,7 +51,7 @@ impl Timers {
         match when {
             When::At(due) => self.set(name, due),
             When::Soon => self.push(Timer {
-                due: self.time,
+                due: self.shown,
                 name,
                 is_off: false,
             }),
@@ -236,6 +239,7 @@ impl Arena<'_> {
         let time = owner.map_or(self.time, |index| self.time_of(index));
         self.heap(owner).time = time;
         self.take_notes(owner);
+        self.heap(owner).shown = time;
         while let Some(name) = self.heap(owner).next(time) {
             self.run_timer(owner, name);
             while self.heap(owner).repeats(time) {
@@ -251,3 +255,6 @@ impl Arena<'_> {
         self.take_notes(owner);
     }
 }
+
+#[cfg(test)]
+mod tests;

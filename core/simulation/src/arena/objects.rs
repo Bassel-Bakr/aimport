@@ -5,6 +5,7 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use super::bodies::{Corners, Limbs, Part, turned};
+use super::health::single;
 use super::skins::Piece;
 use crate::SIMULATION;
 use contracts::scenario::map::{Effect, Harm, Passage, Zone};
@@ -154,7 +155,7 @@ impl Object {
             let Some(ready) = known.ready.filter(|ready| now >= *ready) else {
                 continue;
             };
-            known.ready = known.has_it.then_some(ready + harm.pause);
+            known.ready = known.has_it.then_some(single(ready + single(harm.pause)));
             if known.has_it {
                 tell(index, Deed::Hurt(harm.damage));
             } else {
@@ -212,7 +213,7 @@ impl Object {
             Effect::Hurt(harm) => {
                 known.has_it = true;
                 let is_ready = known.ready.is_none();
-                known.ready = known.ready.or(Some(now + harm.pause));
+                known.ready = known.ready.or(Some(single(now + single(harm.pause))));
                 is_ready.then(|| {
                     self.note(touch.index);
                     Deed::Hurt(harm.damage)

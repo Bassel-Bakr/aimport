@@ -90,6 +90,11 @@ impl Program {
     /// Returns the code that runs those rules whose time has come.
     fn waking(&self, rules: &[Rule]) -> String {
         let early = literal(self.early);
+        let until = if self.is_late {
+            format!("(all[0] + {early}).next_down()")
+        } else {
+            format!("all[0] + {early}")
+        };
         let list: Vec<_> = rules
             .iter()
             .map(|Rule(rule)| format!("Rule({rule})"))
@@ -97,7 +102,7 @@ impl Program {
         let list = list.join(", ");
         let count = rules.len();
         let mut text = format!("for _ in 0..{count} {{\n");
-        text += &format!("let due = memory.due(&[{list}], all[0] + {early});\n");
+        text += &format!("let due = memory.due(&[{list}], {until});\n");
         text += "let Some(Rule(rule)) = due else { break };\nmatch rule {\n";
         for Rule(rule) in rules {
             text += &format!("{rule} => rule_{rule}(all, memory, roll),\n");

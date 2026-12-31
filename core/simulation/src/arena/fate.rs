@@ -108,7 +108,7 @@ impl Arena<'_> {
         if let Some(thief) = thief {
             let being = &mut self.all[thief];
             let share = being.member.traits.theft * SIMULATION.arena_place.share;
-            being.health.heal(blow.damage * share);
+            being.health.heal(single(share) * single(blow.damage));
             self.mark(thief, index);
         }
         if !self.all[index].health.is_alive() {
@@ -296,7 +296,7 @@ impl Arena<'_> {
         if being.wits.is_none() {
             let [least, _] = terms.delay;
             being.again = Some(if least > 0.0 {
-                self.time + least
+                self.time + single(least)
             } else {
                 f64::NEG_INFINITY
             });
@@ -601,7 +601,7 @@ impl Arena<'_> {
             self.met.extend(news);
             for place in base..self.met.len() {
                 let object = &mut self.objects[self.met[place]];
-                if let Some(deed) = object.begin(&touch, part, self.time) {
+                if let Some(deed) = object.begin(&touch, part, self.world) {
                     self.do_deed(index, deed);
                     self.all[index].hang();
                     touch = self.all[index].touch(index, &self.seen[index]);
@@ -635,7 +635,7 @@ impl Arena<'_> {
         let mut touch = self.all[index].touch(index, &self.seen[index]);
         for place in base..self.passed.len() {
             let (_, object) = self.passed[place];
-            if let Some(deed) = self.objects[object].begin(&touch, 0, self.time) {
+            if let Some(deed) = self.objects[object].begin(&touch, 0, self.world) {
                 self.do_deed(index, deed);
                 self.all[index].hang();
                 touch = self.all[index].touch(index, &self.seen[index]);
