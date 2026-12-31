@@ -3174,7 +3174,7 @@ converted file changed.
 
 - A target close to the side of another may overlap it while it grows. In KovaaKs, both fly on their own lines.
 - The time that a bot needs to turn to the player before its first use is not known, so the flight starts one try
-  after the spawn. In the arena, that is 0.3 to 1 s later [played, 2026-12-31]: the balloon of the case `kovaaks_balloon_flies_at_the_player` sets off after 1 s. Its way and its speed are the same then.
+  after the spawn. In the arena, the balloons of the 13 scenarios with pads set off 0.07 to 0.36 s after they appear on average, in seconds of the player [played at 240 frames per second, 2026-12-31], because the bot first needs a target and has to look at it. The pad throws at once. `BlockAbilityOnStartDuration`, which is 1 s if a file leaves it out, only counts for the first life of a run (C-043), and is 0 in all 13.
 - Aimbeast never lets the score fall below 0.
 
 Nothing of it was tried in the game.

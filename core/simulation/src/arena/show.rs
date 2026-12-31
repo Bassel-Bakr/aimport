@@ -150,7 +150,7 @@ impl Arena<'_> {
     }
 
     /// Hurts bots that wait until something does, after they have waited for a while, and kills those that have lived for so many seconds of
-    /// the player.
+    /// the player, whatever time of its own a bot has.
     fn nudge(&mut self, life: Option<f64>) {
         let speed = self.speed();
         let (wait, life) = (SIMULATION.scene.wake * speed, life.map(|life| life * speed));
@@ -160,7 +160,8 @@ impl Arena<'_> {
                 continue;
             }
             let age = being.figure.age(self.time_of(index));
-            if life.is_some_and(|life| age >= life) {
+            let lived = age / being.pace;
+            if life.is_some_and(|life| lived >= life) {
                 self.fall(index);
             } else if age >= wait && being.waits() {
                 self.hurt(index, &Blow::still(0.0, self.player));

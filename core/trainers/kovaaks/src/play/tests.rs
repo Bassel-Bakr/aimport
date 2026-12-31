@@ -830,3 +830,37 @@ fn pictures_start_at_the_camera_of_the_game() {
     assert!((behind.place[0] + 300.0).abs() < 1.0, "{behind:?}");
     assert_eq!((behind.turns, behind.radius), ([0.0; 3], 30.0));
 }
+
+/// Targets that somebody shoots after a time live that long for the player, also if their own time goes by faster.
+#[test]
+fn targets_are_shot_by_the_clock_of_the_player() {
+    let lives = |pace: &str| {
+        let bots = "[Bot Profile]\nName=Bot\nCharacterProfile=Bot\n";
+        let characters = "[Character Profile]\nName=Me\nMaxHealth=100\n[Character Profile]\nName=Bot\nMaxHealth=100\nMaxSpeed=0\nGravity=0\nMinRespawnDelay=0.5\nMaxRespawnDelay=0.5\n";
+        let map = r#"{"version":"1.0.0","objects":[{"type":"gameObject","name":"SpawnPoint","location":"0.0, 0.0, 1000.0","rotation":"0.0, 0.0, 0.0","scale":"1.0, 1.0, 1.0","properties":[{"name":"TeamMask","value":1}]},{"type":"gameObject","name":"SpawnPoint","location":"2000.0, 0.0, 1000.0","rotation":"0.0, 0.0, 0.0","scale":"1.0, 1.0, 1.0","properties":[{"name":"TeamMask","value":2}]}]}"#;
+        let source = format!(
+            "Name=File\nIsChallenge=true\nTimelimit=60\nPlayerProfile=Me\nPlayerTeam=1\nAddedBots=Bot.bot\nBotTeams=2\nBotMaxLives=0\nMapScale=1.0\nTimeDilationBaseMultiplier={pace}\n{bots}{characters}\n[Map Data]\n{map}"
+        );
+        let wish = contracts::scene::Wish {
+            time: 10.0,
+            life: Some(1.0),
+            seed: 1,
+            frames: None,
+            is_plain: true,
+            is_uneven: false,
+        };
+        let scene = finish(Kovaaks.play(source.as_bytes(), "File", &|_| None, Show::Watch(wish)));
+        let scene = scene.expect("nobody plays").expect("it is valid");
+        let track: Vec<_> = scene.tracks[0].chunks(6).map(|it| it[0] >= 0.0).collect();
+        let first = track
+            .iter()
+            .position(|is_there| *is_there)
+            .expect("it appears");
+        let gone = track[first..].iter().position(|is_there| !is_there);
+        gone.expect("somebody shoots it") as f64 - scene.rate
+    };
+    for pace in ["1.0", "1.3", "0.5"] {
+        let late = lives(pace);
+        assert!(late.abs() < 1.5, "{late} pictures late with {pace}");
+    }
+}

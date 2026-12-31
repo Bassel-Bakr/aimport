@@ -2,24 +2,24 @@ picture 0: the eyes of the player are at 0 0 700, health 1, deaths 0
 picture 0: the points are 0
 picture 0: the bullets are Some([30, 30])
 picture 2: bot 0 life 0 of kind 0 begins at 6000 0 600, health 1, size 1 1
-picture 15: bot 0 at 6000 0 600, health 1
+picture 15: bot 0 at 5750.1 -0.1 606.2, health 1
 picture 15: the eyes of the player are at 0 0 700, health 1, deaths 0
-picture 30: bot 0 at 6000 0 600, health 1
+picture 30: bot 0 at 5250.3 -0.3 623, health 1
 picture 30: the eyes of the player are at 0 0 700, health 1, deaths 0
-picture 45: bot 0 at 6000 0 600, health 1
+picture 45: bot 0 at 4750.7 5.8 639.8, health 1
 picture 45: the eyes of the player are at 0 0 700, health 1, deaths 0
-picture 60: bot 0 at 6000 0 600, health 1
+picture 60: bot 0 at 4251.2 1.7 656.7, health 1
 picture 60: the eyes of the player are at 0 0 700, health 1, deaths 0
-picture 75: bot 0 at 5551.8 0.3 614.9, health 1
+picture 75: bot 0 at 3751.6 12.6 673.5, health 1
 picture 75: the eyes of the player are at 0 0 700, health 1, deaths 0
-picture 90: bot 0 at 5052.1 5 631.6, health 1
+picture 90: bot 0 at 3252.1 27 690.4, health 1
 picture 90: the eyes of the player are at 0 0 700, health 1, deaths 0
-picture 105: bot 0 at 4552.4 13.2 648.3, health 1
+picture 105: bot 0 at 2752.6 41.4 707.2, health 1
 picture 105: the eyes of the player are at 0 0 700, health 1, deaths 0
-picture 120: bot 0 at 4052.9 6.4 664.9, health 1
+picture 120: bot 0 at 2253.1 55.8 724.1, health 1
 picture 120: the eyes of the player are at 0 0 700, health 1, deaths 0
 
-converted, at most 1810.817 cm apart in picture 118:
+converted, at most 175.024 cm apart in picture 2:
 picture 0: the eyes of the player are at 0 0 800, health 1, deaths 0
 picture 0: the points are 0
 picture 0: the bullets are None
