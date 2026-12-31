@@ -9,6 +9,9 @@ what has to be read again. It has no code of the games.
 - **How to find it** helps when the fingerprint has changed.
 - **Read** says how much of it the simulation follows.
 
+**What a test looks for.** `core/tests/listed.rs` fails if a function of a Blueprint of Aimbeast that plays a scenario has no line here, or a function of KovaaKs itself that one of the list calls. It takes the addresses from `140f00000` to
+`141500000` for KovaaKs itself, which is only roughly right. A line says that somebody has read the function. It does not prove that the simulation does the same: other tests and `docs/known-gaps.md` are for that.
+
 **Numbers of 32 bits.** Where the rounding of a game decides something, translate its steps with numbers of 32 bits (`f32`) and in the same order. The decompiled text is not enough for that: it leaves out the parentheses in sums and products of floats. `a + b + b` can be `a + (b + b)`
 in the machine code, and `n * d * k` can be `n * (d * k)`. So compare each function on its own with the one of the game, bit by bit and with random numbers, and look into the machine code where both differ. Functions that a library does not export can be called at their address. Such programs and all files of the games stay outside of the repository.
 
@@ -41,20 +44,20 @@ The table of the movement component is at `143de0ff8`. "Movement table +0x740" m
 | `142af9da0` | `48c249ac3463` | the place around which that turns: its own, or that of a bone | called by `142af9c30`, of the engine | `Blocker::around` | whole |
 | `142b8f190` | `66879b400c1c` | the place of a bone, of the engine | called by `142af9da0` | `Hook` | whole |
 | `142b460f0` | `d2732635853f` | makes a floor the base of a character, with its part and its bone, of the engine | called by `141043d50` | `Leaper::leave` | whole |
-| `142b03580` | `eaf7951085fa` | writes down which part and which bone a hit has met, of the engine | called by `142af11e0` | `Sway::body` | what it says about bones |
-| `142e72380` | `3fdcfa5232c1` | works out the mass and the middle of a body, of the engine | called by `142e8b360` through `142e76560` | `skins::core` | the middle |
+| `142b03580` | `eaf7951085fa` | writes down which part and which bone a hit has met, of the engine | called by `142af11e0` | `Sway::body` | whole for a run of a scenario, which needs: what it says about bones |
+| `142e72380` | `3fdcfa5232c1` | works out the mass and the middle of a body, of the engine | called by `142e8b360` through `142e76560` | `skins::core` | whole for a run of a scenario, which needs: the middle |
 | `142ea3e40` | `7168f830b2b3` | adds up the shapes of a body for that, all with one density | called by `142e8fda0` | `skins::core` | whole |
 | `1434d6d70` | `ac4769e8b0fd` | the same with the place of each shape | called by `142ea3e40` | `skins::core` | whole |
-| `1434d9e30` | `d1dc95924752` | volume and middle of a shape | called by `1434d6d70` | `Pad::volume` | balls, capsules and boxes |
-| `142b9e7b0` | `aca92594d587` | moves all that hangs on a part with it, and puts it if that was put, of the engine | called by `142b96690` | `Being::hear_put` | that it passes this on |
-| `142ea5860` | `a9ff999c61f9` | makes a body for the physics, of the engine | called by `142e776a0` | - | the marks: ways see at once where it is, and what leaves it out of the steps |
-| `142e776a0` | `8ecec4391d2e` | makes the bodies of a part, of the engine | called by `142e7d480` and `142e7ec40` | - | when it leaves them out of the steps |
+| `1434d9e30` | `d1dc95924752` | volume and middle of a shape | called by `1434d6d70` | `Pad::volume` | whole for a run of a scenario, which needs: balls, capsules and boxes |
+| `142b9e7b0` | `aca92594d587` | moves all that hangs on a part with it, and puts it if that was put, of the engine | called by `142b96690` | `Being::hear_put` | whole for a run of a scenario, which needs: that it passes this on |
+| `142ea5860` | `a9ff999c61f9` | makes a body for the physics, of the engine | called by `142e776a0` | - | whole for a run of a scenario, which needs: the marks: ways see at once where it is, and what leaves it out of the steps |
+| `142e776a0` | `8ecec4391d2e` | makes the bodies of a part, of the engine | called by `142e7d480` and `142e7ec40` | - | whole for a run of a scenario, which needs: when it leaves them out of the steps |
 | `142efec30`, `142b8db00` | `373be3852058`, `16d86b18e0f7` | the speed that a capsule has been told | in tables of functions at +0x458, of the engine | `Motion::of` | whole |
 | `142b7af10` | - | tells a capsule the speed of its movement | movement table +0x478, not in the decompiled folder | `Motion::tell` | whole [disassembled] |
 | `140f0f8b0` | `a3ce49a8a128` | stops a movement and tells its capsule that | movement table +0x438 | `Figure::stand_still` | whole |
 | `142e7cfc0` | `f6d44c068dc8` | the speed that the physics has for a body, of the engine | called by `142af9ee0` | `Motion::step` | whole |
 | `142e748f0` | `0d4d4335baa2` | tells the physics where a body goes, or puts it there at once, of the engine | only in a table of functions | `Motion::jump` | whole |
-| `142ede310` | `5608cce5a48d` | begins a step of the physics, of the engine | has the string "Physics" | `Motion::step` | how long the step is |
+| `142ede310` | `5608cce5a48d` | begins a step of the physics, of the engine | has the string "Physics" | `Motion::step` | whole for a run of a scenario, which needs: how long the step is |
 | `141043d50` | `13cb0108f1c2` | OnMovementModeChanged | movement table +0x5b0 | `Walker::stand`, `Figure::stand_anew`, `Figure::halt_all` | whole |
 | `141045940` | `92245de9187b` | ProcessLanded | movement table +0x778 | `Walker::reach` | whole. +0x388 is 1, so landing always leads to walking |
 | `1410458c0` | `a35483913a9e` | mode after appearing | movement table +0x7f0 | `Flight::falls` | whole |
@@ -79,7 +82,7 @@ The table of the movement component is at `143de0ff8`. "Movement table +0x740" m
 | `141069620` | `baa5d47557db` | height of the body with its head while crouching | called by `14103a900` | `Being::heights` | whole |
 | `14106e520` | `ac0175978da5` | whether a character has room at a place, without the body or the model of another one | calls `142d36520` with 1.5 times the radius at +0x6f8 | `Arena::is_clear` | whole |
 | `141042480` | `1aa3196b408f` | own frames of a character, also of a dead one | called by `141045dc0`, the tick of the movement | `Tick`, `Figure::go`, `Figure::rest` | whole |
-| `141040e70` | `8809a1bc81c4` | first values of the movement of a character: at most four own frames at once | writes 4 to +0xb38 | `numbers.rs`: `ZonesTick` | that number |
+| `141040e70` | `8809a1bc81c4` | first values of the movement of a character: at most four own frames at once | writes 4 to +0xb38 | `numbers.rs`: `ZonesTick` | whole for a run of a scenario, which needs: that number |
 | `141045b80` | `3af0be69b6a4` | limits of the length of these frames, the only thing that a new profile changes about them | called by `1410715f0` and `1410717e0` | `movement/read.rs`, `Run::keep_time` | whole |
 
 ### Bodies among solids
@@ -102,7 +105,7 @@ The table of the movement component is at `143de0ff8`. "Movement table +0x740" m
 | `142b78d80` | `1ea4591ca87a` | moves a body by a sweep | called by `142b6e5d0`, of the engine | `Walker::shift` | whole |
 | `142b81740` | `a132a352f38e` | ends the group of moves of a frame | called by `142b3c470`, of the engine | `Ground::tell` | whole |
 | `142b8c3c0` | `e9faa812ecfc` | tells what the body touched and met in it, and the physics where it is now | called by `142b81740`, of the engine | `Ground::tell`, `Walker::was_put` | whole |
-| `142b94650` | `1cbfabf74420` | hands that over to the movement around it, unless the body is where it was | called by `142b8c3c0`, of the engine | `Walker::step_up` | the part about putting a body |
+| `142b94650` | `1cbfabf74420` | hands that over to the movement around it, unless the body is where it was | called by `142b8c3c0`, of the engine | `Walker::step_up` | whole for a run of a scenario, which needs: the part about putting a body |
 | `142b96690` | `afefb190600a` | remembers during a movement whether something has put the body | called by `142b8c3c0`, of the engine | `Walker::was_put` | whole |
 | `142b5ed80` | `192f4e765f77` | tells both sides of a hit about it | called by `142b8c3c0`, of the engine | `Ground::tell`, `Arena::run_into` | whole |
 | `1429f3ac0` | `f0a9e86fb2c9` | turns the direction of a hit around for the one that did not move | called by `142b5ed80`, of the engine | `Figure::be_hit` | whole |
@@ -117,23 +120,23 @@ The table of the movement component is at `143de0ff8`. "Movement table +0x740" m
 | `142b393c0` | `3eaf7b7d8001` | keeps slides from getting higher | movement table +0x8a8, of the engine | `unboosted` | whole |
 | `142af11e0` | `24a25d37fa03` | makes a hit out of what the physics tells | calls `142b198e0`, `142b1a870`, of the engine | `Body::hit` | whole |
 | `142af0d30` | `90ef07461628` | hit of what begins inside of something, of the engine | called by `142af11e0`, of the engine | `Body::hit`, `Body::exit`, `Body::graze`, `Stop::around` | whole |
-| `142b17780` | `cad174af381e` | way out of what a body only touches, of the engine | called by `142af0d30` | `Body::way_away` | the part for blocks without a filling |
-| `142b172b0` | `58c6b3845ba1` | the same with a larger body, of the engine | called by `142b17780` | `Body::way_away`, `Body::way_out`, `Capsule::grown` | the part for capsules and balls |
+| `142b17780` | `cad174af381e` | way out of what a body only touches, of the engine | called by `142af0d30` | `Body::way_away` | whole for a run of a scenario. The part for blocks without a filling |
+| `142b172b0` | `58c6b3845ba1` | the same with a larger body, of the engine | called by `142b17780` | `Body::way_away`, `Body::way_out`, `Capsule::grown` | whole for a run of a scenario, which needs: the part for capsules and balls |
 | `142ed0950` | `ceb1aeb70491` | which kind of tree the library builds for the bodies of a scene | of the engine. Its twin in Aimbeast is `142ee4eff` | `Order` | what it says about the trees |
-| `142b80af0` | `9a4a89260475` | sets that a part of an object can move, as those of blocks do | of the engine | - | that part |
-| `141081530` | `4a31ede8e112` | puts the owner of an explosion before all others that it hits | called by `14108aca0` | `Arena::blow_up` | whole |
+| `142b80af0` | `9a4a89260475` | sets that a part of an object can move, as those of blocks do | of the engine | - | whole for a run of a scenario, which needs: that part |
+| `141081530` | `4a31ede8e112` | puts the owner of an explosion before all others that it hits | called by `14108aca0` | `Arena::blow_up` | in part: the game also changes the order of all others by its sort (docs/known-gaps.md) |
 | `142ae72c0` | `9db267d76571` | sorts the hits of a way by the time | of the engine | `Pile::arrange`, `may_stay` | whole |
 | `142ae6550` | `0f29c00e094c` | makes hits of what the library of shapes found on a way, and has them sorted | called by `142b0b9c0`, of the engine | `Ground::meet`, `Arena::trace` | whole |
-| `142b0a7e0` | `c40c05a13d70` | asks the library of shapes for all that a line meets, of the engine | called by `142b23930` | `Part::strike` | up to the question. One of at most 10⁻⁸ cm meets nothing |
+| `142b0a7e0` | `c40c05a13d70` | asks the library of shapes for all that a line meets, of the engine | called by `142b23930` | `Part::strike` | whole for a run of a scenario. Up to the question. One of at most 10⁻⁸ cm meets nothing |
 | `142ae6db0` | `3b3201c46c93` | the same with a heap, by the same order | called by `142ae72c0` | `Ground::meet`, `Pile::arrange` | whole |
-| `142b80c70` | `76464dc1c54e` | first values of a shape without a mesh, such as a box: it touches all kinds of the engine | of the engine | `touch` | that |
+| `142b80c70` | `76464dc1c54e` | first values of a shape without a mesh, such as a box: it touches all kinds of the engine | of the engine | `touch` | whole for a run of a scenario, which needs: that |
 | `14094ba30` | `46f1071c2e34` | makes a turn out of three directions, and none out of those that are nothing or no numbers | called by `1415564b0` | `Frame::least` | whole |
-| `142b6fcc0` | `2f4c694d512d` | makes the body of an object, whose scale is at least a little if it has none on all axes | of the engine | `made_scale` | what it says about scales |
+| `142b6fcc0` | `2f4c694d512d` | makes the body of an object, whose scale is at least a little if it has none on all axes | of the engine | `made_scale` | whole for a run of a scenario, which needs: what it says about scales |
 | `142b58fe0` | `03fccd780bc3` | tells whether a character can stand and step on something, which may ask its owner | of the engine | `Trunk::stop` | whole |
 | `14111a470` | `d28614fb05b4` | puts the mesh of an object where a box is, and as large | called by `141118900` | `Frame::least` | whole |
 | `142b17630` | `f4474cb30bc4` | asks the library for the way out of one shape, with 10⁻⁴ cm more | called by `142b172b0` | `Body::way_away`, `Body::way_out` | whole. The way out has a direction even if it has no length |
-| `142eb3d40` | `7b72e19e899b` | whether a body reaches into another one, and the way out of the first shape that it is in | called by `142eb3c70`, `142eb3d30`, of the engine | `Obstacles::squeeze` | not which shape is the first |
-| `142e9f330` | `d730ee0af614` | way of a body against another one, shape by shape | called with the flags 0x607, of the engine | `Obstacles::hit` | only its call of the library |
+| `142eb3d40` | `7b72e19e899b` | whether a body reaches into another one, and the way out of the first shape that it is in | called by `142eb3c70`, `142eb3d30`, of the engine | `Obstacles::squeeze` | whole for a run of a scenario. Not which shape is the first |
+| `142e9f330` | `d730ee0af614` | way of a body against another one, shape by shape | called with the flags 0x607, of the engine | `Obstacles::hit` | whole for a run of a scenario, which needs: only its call of the library |
 | `142b1a550` | `85ff6b172b90` | triangles that a body touches, of the engine | called by `142b1a3a0` | `Body::ahead_of` | whole |
 | `142b086b0` | `991ecd78eb53` | which of these triangles a body is in front of, of the engine | called by `142b1a550` | `Body::ahead_of` | whole |
 | `142b198e0` | `a63e2b942aa6` | side of a box that was hit | called by `142af11e0`, of the engine | `side` | whole |
@@ -141,7 +144,7 @@ The table of the movement component is at `143de0ff8`. "Movement table +0x740" m
 | `1423200c0` | `75ede2387b23` | which side that is | called by `142ae6350`, `142ae6550`, of the engine | `side` | whole |
 | `142b1a870` | `2fd294fc81e4` | side of a body of triangles that was hit | called by `142af11e0`, of the engine | `Body::side` | whole. Which triangle was hit comes from the library (`18010ebd0` there) |
 | `142b7b730` | `9e10f83c9bed` | tells what a body comes to and leaves | calls `142b578e0`, of the engine | `Object`, `Arena::pass_by` | whole. What a body already touches as it moves counts too, unless it knows that yet (`142b513b0`) |
-| `142a08820` | `39e055905425` | whether anything can touch a thing, of the engine | calls `142a0d6e0` | `Arena::touch` after a death and as an ability hides somebody | that all of its touches end and begin with it |
+| `142a08820` | `39e055905425` | whether anything can touch a thing, of the engine | calls `142a0d6e0` | `Arena::touch` after a death and as an ability hides somebody | whole for a run of a scenario, which needs: that all of its touches end and begin with it |
 | `141042b60` | `c9a3ae0277ce` | speed to which a jump adds its own | called by `14106f620` | `Figure::kept_speed` | whole |
 | `142afe2c0` | `d4af391eb862` | clears the counters of jumps that only the engine uses when the mode changes | character table +0x830, of the engine | - | whole. `AirJumpLeft` of the game stays (`142b01d60`) |
 | `14136c7a0` | `6105410518f2` | gives bots their size | called by `14136a060` | `Being::adapt`, `Adapted::size` | whole |
@@ -155,18 +158,18 @@ The table of the movement component is at `143de0ff8`. "Movement table +0x740" m
 | `142b26770` | `7318786a9a40` | gives a capsule its sizes, and its body the present scale, of the engine | called by `141073510` and `141060350` | `Figure::shrink`, `Figure::grow` | whole |
 | `142bc4230` | `4b211b5ceb22` | the same for a ball, of the engine | called by `14103c790`, `14103db50`, before these hang it on the character | `Skills::resize` | whole |
 | `142b23f20` | `5d12e075ed90` | takes the body of a part away and makes it anew, of the engine | called by `142b9a920`, `142b60b40`, `142e85810` | `Skin::embody`, `Piece::begin` | whole |
-| `142e89a80` | `9d27267e1a37` | takes a body away, which forgets its owner, of the engine | called by `142b6feb0` | - | that it forgets it |
+| `142e89a80` | `9d27267e1a37` | takes a body away, which forgets its owner, of the engine | called by `142b6feb0` | - | whole for a run of a scenario, which needs: that it forgets it |
 | `142b17ba0` | `2a756acfb158` | makes the body of a part if it should have one, of the engine | called by `142b23f20` | - | whole |
 | `142b78b60`, `142e7ae30` | `2d6b768bee5c`, `1664270ac3fa` | whether a part should have a body, and what its collision is, of the engine | called by `142b17ba0`, `142b60b40` | - | whole. A body with an owner has none while the character cannot be touched, one without an owner has what is set for it |
-| `142f8cf50` | `b715ea51b050` | makes the bodies of a mesh with bones, of the engine | called by `142f8eec0` | `Skin::grow` | with which scale |
+| `142f8cf50` | `b715ea51b050` | makes the bodies of a mesh with bones, of the engine | called by `142f8eec0` | `Skin::grow` | whole for a run of a scenario, which needs: with which scale |
 | `14104eb80` | `3dea7e5846d5` | forgets the parts of the last model that show hits (`ResetCustomPrimitiveMeshComponents`, `14104ebc0`), and takes away what hung on it (`ResetTemporaryActorComponents`, `14104ebf0`) | called by `1410705b0`, by way of `1413bba60` and `1413bbac0` | - | whole, nothing of that is part of a run |
 | `1410637a0` | `3dc4e44809df` | whether the models that the player chooses do not count (`AreCharacterSkinOverridesDisabled`): in a challenge with `DisableCharacterSkinOverrides` | called by `141068790`, `1410688d0`, `141066370` | - | whole |
 | `14103c790` | `ce85862e0ff5` | the ball of a melee hit | has the string "&AMeleeAbility::HandleBeginOverlap" | `Figure::ball` | whole |
 | `14103db50` | `743937c1e9e6` | the ball of a dash | - | `Figure::ball` | whole |
 | `142b34b30` | `5dd016ffb5b4` | takes away what leads up or down from the keys of somebody on the ground or in a fall, of the engine | only in a table of functions | `Figure::be_pressed` | whole |
-| `142b34bc0` | `da8f3f197faa` | acceleration by the keys, and how much of a whole key they are (0x1410423e0), of the engine | only in a table of functions | `Figure::be_pressed` | that part |
+| `142b34bc0` | `da8f3f197faa` | acceleration by the keys, and how much of a whole key they are (0x1410423e0), of the engine | only in a table of functions | `Figure::be_pressed` | whole for a run of a scenario, which needs: that part |
 | `1410423e0` | - | how much of a whole key the keys are: the length of +0xb98, 1 if that is within 0.0001 of it, or 0 if it is no more than 0.0001 | movement table +0x5a0, not in the decompiled folder | `Body::pressed` | whole [disassembled] |
-| `142b372b0` | `f668421aa230` | sweeps an upright capsule or box to a floor, of the engine | only in a table of functions | `Gait::floor` | the turn, and the capsule |
+| `142b372b0` | `f668421aa230` | sweeps an upright capsule or box to a floor, of the engine | only in a table of functions | `Gait::floor` | whole for a run of a scenario, which needs: the turn, and the capsule |
 | `142afa770` | `c3336950a1e9` | radius and half of the height of a character, whatever its turn is, of the engine | only in a table of functions | `Walls::sees` | whole |
 
 ### Abilities
@@ -178,11 +181,11 @@ An ability is an object with its owner at +0x240 and the settings for bots at +0
 | `1410294b0` | `2cb70a5a577a` | starts all timers of a bot at the start of a run | the only one that sets +0xc61 | `Arena::lead_in`, `wishes.json`: `block` | whole |
 | `1410322c0` | `a7fed8387037` | begins with a controller: its bot or its rotation, its character, and what it does with that | called by `1410294b0` | `Arena::lead_in`, `Being::load_again` | whole. A bot of a rotation gets its first profile once more by that |
 | `141034450` | `eb1d290cd3d4` | makes the character of a controller | calls `14106f7a0` and `141072150` | `Being::new`, `Arena::lead_in` | whole |
-| `142be3c60` | `c206aacd7129` | lets a controller take a character, of the engine | called by `141034450`, leads to `142be3990`, `141070220` and `142e81e30` | `Being::be_led` | only that it sends `ReceivePossessed` (`1431f1500`) |
+| `142be3c60` | `c206aacd7129` | lets a controller take a character, of the engine | called by `141034450`, leads to `142be3990`, `141070220` and `142e81e30` | `Being::be_led` | whole for a run of a scenario, which needs: only that it sends `ReceivePossessed` (`1431f1500`) |
 | `14106f850` | `4080ed644987` | loads the profile that the controller of a character names | called by `LoadProfileFromCurrentScenario` (`141406750`) and `14109f8b0` | `Being::be_led` | whole |
-| `142a03020` | `ae4f49005961` | lets the parts of a new thing begin, and moves it to a free spot before that, of the engine | asks `142d45350` | `Arena::bear` | the free spot |
+| `142a03020` | `ae4f49005961` | lets the parts of a new thing begin, and moves it to a free spot before that, of the engine | asks `142d45350` | `Arena::bear` | whole for a run of a scenario, which needs: the free spot |
 | `1410300e0` | `f960e04d3344` | tells the controller of a bot that it has changed its weapon | called by `141080570` | - | whole. Its animation does not hear of it |
-| `141063870` | `2f354eba04fe` | a character begins to play | character table +0x330 | `Arena::begin_times` | what it does in a run: its Blueprint sets two timers |
+| `141063870` | `2f354eba04fe` | a character begins to play | character table +0x330 | `Arena::begin_times` | whole for a run of a scenario, which needs: what it does in a run: its Blueprint sets two timers |
 | `141032c70` | `f24fd3331c6d` | starts all timers of a new character | called by `14102ad60` | `Arena::lead_in`, `Arena::give_way` | whole |
 | `14102f7a0` | `8075519a540f` | what a bot starts again after a death | called by the respawn | `Arena::appear`, `Pilot::appear`, `Pilot::have_appeared`, `wishes.json`: `again` | whole |
 | `14102fd40` | `72d2f21d3462` | timer of the tries | uses `AbilityUseTimer` at +0x430 | `wishes.json`: `load`, `plan_try` | whole |
@@ -196,7 +199,7 @@ An ability is an object with its owner at +0x240 and the settings for bots at +0
 | `140d0ddb0` | `5bdcecc06a2e` | limit of the angle | called by the try | `abilities.json`: `try` | whole |
 | `1410a4b10` | `70a9970509d4` | whether a line is free | called by the try and by melee hits | `Actor::sense` | whole |
 | `14102a1f0` | `277526853172` | death of a bot | called by the death of its character | `Arena::give_way`, `Figure::halt_all`, `Pilot::die`, `Pilot::start_anew` | whole |
-| `14102ad60` | `d9aaf271a03f` | next bot of a rotation | called by `14102a1f0` | `Being::turn_over`, `Skills::turn_into` | the abilities |
+| `14102ad60` | `d9aaf271a03f` | next bot of a rotation | called by `14102a1f0` | `Being::turn_over`, `Skills::turn_into` | whole for a run of a scenario, which needs: the abilities |
 | `141053330` | `2ce514b40f06` | makes the abilities of a character | compares with "abilmov" and the like | `play/abilities.rs` | whole |
 | `141052e30` | `a0a6605b4927` | lets the old ones end after 0.01 s and forgets them | called by `141053330` | `Skills::turn_into`, `Being::turn_over` | whole |
 | `142a09d50` | `7c6511c513ea` | how long something still exists, of the engine | called by `141052e30` | `Clock::Relic` | whole |
@@ -209,15 +212,15 @@ An ability is an object with its owner at +0x240 and the settings for bots at +0
 | `141040bd0` | `f16573b1f9ec` | the same for an ability that shoots, whose weapon goes too | table of these abilities, +0x538 | `Arms::lose_gun`, `Arena::forget_weapon` | whole |
 | `1410897d0` | `db6d6fae8b3c` | what a weapon does at its end | table of the weapons, +0x538 | `Arms::lose_gun` | whole. Besides `1429f3050` it only ends the particles of `14108f5c0` (+0x278), which are nothing but a look |
 | `14108f5c0` | `340945c76ce2` | shows the way of a shot by particles between two places, with a colour, a size and a time | called by `14108f860`, `141095ad0`; `14108b880` moves its ends | - | whole. Only a look: `14108c580` picks one of the five effects `Particle Trace - …`, and nobody listens to what they meet |
-| `142de6810` | `620bef7fe40a` | first values of particles (`ParticleSystemComponent`), of the engine | called by `142c77d70`, which `142c94fb0` calls for `14108f5c0` | - | nothing to play: they have the collision `NoCollision` (`142f0c220`) and notice no touches (`142b76950`) |
+| `142de6810` | `620bef7fe40a` | first values of particles (`ParticleSystemComponent`), of the engine | called by `142c77d70`, which `142c94fb0` calls for `14108f5c0` | - | whole for a run of a scenario. Nothing to play: they have the collision `NoCollision` (`142f0c220`) and notice no touches (`142b76950`) |
 | `141054b00` | `c84b72c80afa` | an ability that does nothing | called by `141053330` | `Deed::Nothing` | whole |
 | `1410550e0` | `66d1a43ffd9a` | charges come back | tick of an ability | `abilities.json`: `frame` | whole |
-| `1410532f0` | `54576ec10849` | a kill gives charges back | tells all abilities about a kill | `abilities.json`: `kill` | nobody tells the simulation about kills of bots yet |
+| `1410532f0` | `54576ec10849` | a kill gives charges back | tells all abilities about a kill | `abilities.json`: `kill` | whole for a run of a scenario, which needs: nobody tells the simulation about kills of bots yet |
 | `141054810` | `ef6c7d4a6ce0` | takes a charge, waits for `DelayAfterUse` | called by each ability as it begins | `abilities.json`: `use` | whole |
 | `141053b70` | `7061b6715d4f` | lets go of the key of an ability that begins | called by `141054810` | `Skills::spend` | whole |
 | `14106df80` | `b9cb3cec3534` | whether a recording uses the abilities | called by `141053b70`, `141053b10` | `Deck::casts` | whole |
 | `1410547d0` | `3fa6515fd819` | begins an ability, if it is ready | called by the try | `abilities.json`: `use` | whole |
-| `14102cc10` | `1c16adbca133` | tells a bot about a hit | called by the damage of a character | `Actor::hit` | the abilities |
+| `14102cc10` | `1c16adbca133` | tells a bot about a hit | called by the damage of a character | `Actor::hit` | whole for a run of a scenario, which needs: the abilities |
 | `141054270` | `45ffc0e35d0e` | adds up the hits | called by `14102cc10` | `abilities.json`: `hit` | whole |
 | `14103f120` | `733b2702fce0` | begins a dash | table of the movement ability | `Figure::obey_dash`, `Figure::begin_dash` | whole. It also asks `14139da40` and `14139da80`, which only say no in the mode for experiments (`14139dae0` for weapons of abilities) |
 | `14103e890` | `95cd07feab6d` | frame of a dash | timeline of the movement ability | `Actor::go_on` | whole |
@@ -299,7 +302,7 @@ These belong to the arena, which plays whole scenarios (docs/porting-followup.md
 | `1410493c0` | `b3d9d8ee1b63` | tick of a recording | only in a table of functions | `Deck::step` | whole |
 | `141049590` | `408d800283f2` | passes the moments of a recording in a frame | called by `1410493c0` | `Deck::step` | whole |
 | `141048c90` | `2315c2f96f09` | begins a recording | called by `141049590` | `Deck::start` | whole |
-| `1415566d0` | `173a8c54ed73` | divides a turn into one around an axis and the rest, of the engine | called by `141048c90` | `Lean::twist` | the turn around the axis |
+| `1415566d0` | `173a8c54ed73` | divides a turn into one around an axis and the rest, of the engine | called by `141048c90` | `Lean::twist` | whole for a run of a scenario, which needs: the turn around the axis |
 | `141047860` | `cfa9d0a2c5cc` | place and speed between two moments | called by `141049590` | `Track` | whole |
 | `141047da0` | `0809d71d1d7c` | view between two moments | called by `141049590` | `Track` | whole |
 | `141555880` | `c0d021955200` | turn between two others | called by `141047da0` | `Track` | whole |
@@ -318,57 +321,57 @@ These belong to the arena, which plays whole scenarios (docs/porting-followup.md
 
 | Address | Fingerprint | What it does | How to find it | In AimPort | Read |
 |---|---|---|---|---|---|
-| `14304bf40` | `095e3e54e0b7` | puts a step into the queue, and before it all that it waits for, of the engine | called by `14304b890`, `14304bb50` and itself | `Arena::frame`, `Recorders::find_leads` | order of the queue |
+| `14304bf40` | `095e3e54e0b7` | puts a step into the queue, and before it all that it waits for, of the engine | called by `14304b890`, `14304bb50` and itself | `Arena::frame`, `Recorders::find_leads` | whole for a run of a scenario, which needs: order of the queue |
 | `14304a670` | `68bf23f3a48a` | adds what is new in a group of the frame, of the engine | called by `14304e390` | - | whole, no place in the queue changes for the characters of a run |
 | `143051b80` | `44ee81f02f0f` | lets those live that are no part of a level, if they belong to a world, of the engine. The time of the run and the difficulty belong to none | called by `142d51b00` for its world, and by `142c656a0` without one | `Arena::frame` | whole |
-| `143043ff0` | `d3f8a72b5809` | lets the steps go that waited for others, of the engine | called by `1430451b0`, `14304c710` | `Arena::each` | order of the queue |
-| `14148f970` | `490cad60fa92` | puts one step into the queue, of the engine | only in a table of functions | `Arena::each` | order of the queue |
-| `14148f620` | `89c8b48cb0e9` | adds to the end of the queue, of the engine | called by `14148f7d0`, `14174ae80` | `Arena::each` | order of the queue |
-| `14148e1a0` | `60fb9c692ecb` | lets those go that waited for a step that is done, of the engine | called by `1407bbf20`, `1407bc050` and many others | `Arena::each` | order of the queue |
-| `1430453c0` | `fa2be0b26f5b` | runs one step with the length of the frame, of the engine | only in a table of functions | `Arena::frame` | order of the frame |
+| `143043ff0` | `d3f8a72b5809` | lets the steps go that waited for others, of the engine | called by `1430451b0`, `14304c710` | `Arena::each` | whole for a run of a scenario, which needs: order of the queue |
+| `14148f970` | `490cad60fa92` | puts one step into the queue, of the engine | only in a table of functions | `Arena::each` | whole for a run of a scenario, which needs: order of the queue |
+| `14148f620` | `89c8b48cb0e9` | adds to the end of the queue, of the engine | called by `14148f7d0`, `14174ae80` | `Arena::each` | whole for a run of a scenario, which needs: order of the queue |
+| `14148e1a0` | `60fb9c692ecb` | lets those go that waited for a step that is done, of the engine | called by `1407bbf20`, `1407bc050` and many others | `Arena::each` | whole for a run of a scenario, which needs: order of the queue |
+| `1430453c0` | `fa2be0b26f5b` | runs one step with the length of the frame, of the engine | only in a table of functions | `Arena::frame` | whole for a run of a scenario, which needs: order of the frame |
 | `142bd2a20` | `2a061b0ba78f` | makes the movement of a character wait for its controller, of the engine | only in a table of functions | `Arena::travel` | whole |
 | `142b73050` | `2641ddd6e2d7` | makes a character wait for its movement, of the engine | called by `142b41c20` | `Arena::act` | whole |
 | `142b41c20` | `73e13d11f785` | the same for a character with a body, of the engine | only in a table of functions | `Arena::act` | whole |
-| `1430421f0` | `f083482fef03` | makes one step wait for another, of the engine | called by `140d76b50` and others | `Arena::each` | order of the frame |
-| `142b53dd0` | `5a044aebd11e` | says when movements have their step, of the engine | called by `142b80440` | `Arena::frame` | order of the frame |
-| `142b0e110` | `73a4343d56d5` | says when parts of a thing have their step, of the engine | called by `142b53dd0` and many others | `Arena::frame` | order of the frame |
-| `1429ff920` | `b65ca6545b35` | says when things have their step, of the engine | called by `1429ebce0` | `Arena::frame` | order of the frame |
-| `1429f02f0` | `0ca9e4e36b07` | begins the life of a thing and of its parts, of the engine | called by `1407cf070` and others | `Arena::frame` | order of the frame |
-| `14304b890` | `e0878e309768` | puts all steps of a frame into the queue, in the order of their places, of the engine | called by `143050c30` | `Arena::frame` | order of the queue |
-| `142a04270` | `b0d25004f586` | gives a new thing its place and its owner, of the engine | called by `142d50550` | `Arena::frame` | the order: first the owner |
-| `1429f7680` | `2261d2658c11` | finishes a new thing, whose life begins then if that of the world has, of the engine | called by `142a04270`, `141034450`, `141053330` | `Arena::frame` | the order |
+| `1430421f0` | `f083482fef03` | makes one step wait for another, of the engine | called by `140d76b50` and others | `Arena::each` | whole for a run of a scenario, which needs: order of the frame |
+| `142b53dd0` | `5a044aebd11e` | says when movements have their step, of the engine | called by `142b80440` | `Arena::frame` | whole for a run of a scenario, which needs: order of the frame |
+| `142b0e110` | `73a4343d56d5` | says when parts of a thing have their step, of the engine | called by `142b53dd0` and many others | `Arena::frame` | whole for a run of a scenario, which needs: order of the frame |
+| `1429ff920` | `b65ca6545b35` | says when things have their step, of the engine | called by `1429ebce0` | `Arena::frame` | whole for a run of a scenario, which needs: order of the frame |
+| `1429f02f0` | `0ca9e4e36b07` | begins the life of a thing and of its parts, of the engine | called by `1407cf070` and others | `Arena::frame` | whole for a run of a scenario, which needs: order of the frame |
+| `14304b890` | `e0878e309768` | puts all steps of a frame into the queue, in the order of their places, of the engine | called by `143050c30` | `Arena::frame` | whole for a run of a scenario, which needs: order of the queue |
+| `142a04270` | `b0d25004f586` | gives a new thing its place and its owner, of the engine | called by `142d50550` | `Arena::frame` | whole for a run of a scenario, which needs: the order: first the owner |
+| `1429f7680` | `2261d2658c11` | finishes a new thing, whose life begins then if that of the world has, of the engine | called by `142a04270`, `141034450`, `141053330` | `Arena::frame` | whole for a run of a scenario, which needs: the order |
 | `141080050` | `0c46cdc546a8` | what holds the weapons gets its owner, and makes the weapons | in the table `143deab50`, +0x448 | `Arena::arm` | whole |
 | `14107ee10` | `bfae5f3a56c4` | makes the eight weapons | called by `141080050` | `Arena::arm` | whole |
-| `141053c10` | `21e9764981bb` | the same for abilities | in the table `143de2ff8`, +0x448 | `Arena::press_skills` | the order |
-| `142c83b90` | `597e3e484290` | starts the match: first the character of the player, then the life of the world, of the engine | in the table `1440ec270` | - | the order |
-| `1430d4930` | `b63d5802bfa3` | lets the life of everything in the world begin, of the engine | called through the table, +0x658, by `142c83b90` | -, `Arena::open` | not how the lists of things are sorted |
+| `141053c10` | `21e9764981bb` | the same for abilities | in the table `143de2ff8`, +0x448 | `Arena::press_skills` | whole for a run of a scenario, which needs: the order |
+| `142c83b90` | `597e3e484290` | starts the match: first the character of the player, then the life of the world, of the engine | in the table `1440ec270` | - | whole for a run of a scenario, which needs: the order |
+| `1430d4930` | `b63d5802bfa3` | lets the life of everything in the world begin, of the engine | called through the table, +0x658, by `142c83b90` | -, `Arena::open` | whole for a run of a scenario. Not how the lists of things are sorted |
 | `141045bf0` | `79209d004bbe` | ShouldSkipUpdate: whether the event tick of the Blueprint leaves out moving, jumping, crouching, the jetpack and the highest speed down | only in a table of functions | `Arena::travel`, `Figure::act`, `Arena::foresee` | whole |
-| `1407cc020` | `05cdda90aaea` | collects everything of a class in the world, of the engine | called by `1430d4930`, `1410a7cd0` and many others | `Arena::open` | the order |
-| `1417cc840` | `ff62f8dfb10f` | lists everything of a class and of those below it, class by class, of the engine | called by `1417cec90` and others | `Arena::open`, `targets.json`, `notice` | the order after an earlier run |
-| `1417c4c50` | `875f32bb39f6` | lists the classes below a class, height by height, of the engine | called by `1417cc840` | `Arena::open` | the order |
-| `1417b7900` | `9b74f46e806f` | registers all classes that the start-up functions have put into a list, of the engine | names "ProcessNewlyLoadedUObjects" | `Arena::open` | the order |
-| `1417bc430` | `c96596771d09` | lets the classes that wait join the lists, the first one first, of the engine | names "UObjectProcessRegistrants" | `Arena::open` | the order |
+| `1407cc020` | `05cdda90aaea` | collects everything of a class in the world, of the engine | called by `1430d4930`, `1410a7cd0` and many others | `Arena::open` | whole for a run of a scenario, which needs: the order |
+| `1417cc840` | `ff62f8dfb10f` | lists everything of a class and of those below it, class by class, of the engine | called by `1417cec90` and others | `Arena::open`, `targets.json`, `notice` | in part: only the order in the first run, not that after an earlier one |
+| `1417c4c50` | `875f32bb39f6` | lists the classes below a class, height by height, of the engine | called by `1417cc840` | `Arena::open` | whole for a run of a scenario, which needs: the order |
+| `1417b7900` | `9b74f46e806f` | registers all classes that the start-up functions have put into a list, of the engine | names "ProcessNewlyLoadedUObjects" | `Arena::open` | whole for a run of a scenario, which needs: the order |
+| `1417bc430` | `c96596771d09` | lets the classes that wait join the lists, the first one first, of the engine | names "UObjectProcessRegistrants" | `Arena::open` | whole for a run of a scenario, which needs: the order |
 | `141136c70` | `f2716a25681b` | lets the controller of the player wait for a part of its own, by `InputLagFrameCount` | names "OverrideEventTick" | - | whole. The setting is 0 by default |
 | `142b181d0` | `636feb43b301` | switches a part off, and its step too, of the engine | in many tables of parts | - | whole |
-| `142818ee0` | `11076055f5f9` | step of a widget that hangs on a character, of the engine | in the table `1441dfd50`, +0x348 | - | when it switches itself off |
+| `142818ee0` | `11076055f5f9` | step of a widget that hangs on a character, of the engine | in the table `1441dfd50`, +0x348 | - | whole for a run of a scenario, which needs: when it switches itself off |
 | `141047600` | `5428b504bed4` | lets a recorder wait for the movement of its character | in the table `143de2600`, +0x328 | `Arena::replay` | whole |
-| `141048a40` | `3fa07f054a03` | begins a recording, and switches the step of the recorder on | calls the table, +0x350, with 1 | `Deck::play`, `Arena::hold`, `Arena::replay` | when the step is on |
-| `141231b50` | `86a63f61d562` | makes a platform for a target of an exercise | called by `141231a70` | - | who uses it |
-| `140d41900` | `445238aebf44` | tells that a scenario was chosen, +0x108. The character of the player loads its profile then | called by `1411ed180`, `1411f27f0` | `Arena::open` | the order |
-| `140d41020` | `fe415bbd1e74` | tells that a scenario is loaded, +0x30. The map comes then | called by `1411eb010`, `1411f0c80` | `Arena::open` | the order |
-| `14109f560` | `5f615c8fd942` | loads the map of a scenario for free play, if it is a challenge | the state of the game signs it up in `14109eef0` | `Arena::open`, `Prelude` | the order |
-| `14125aef0` | `081d11a43764` | makes the targets of an exercise with their brains | called by `14123a080` and others | - | who uses it |
-| `1430b1eb0` | `39e3902d3a2c` | starts the world: first the match, and then it tells everybody (+0x640), of the engine | calls the table of the game mode, +0x6b8 | - | the order |
-| `14109eef0` | `e9a4db638d09` | begins the life of the state of the game, which signs up for the events that load the map | in the table `143dedbf8` | `Arena::open` | the order |
+| `141048a40` | `3fa07f054a03` | begins a recording, and switches the step of the recorder on | calls the table, +0x350, with 1 | `Deck::play`, `Arena::hold`, `Arena::replay` | whole for a run of a scenario, which needs: when the step is on |
+| `141231b50` | `86a63f61d562` | makes a platform for a target of an exercise | called by `141231a70` | - | whole. Only the trainer for flicks makes such platforms, which no scenario does |
+| `140d41900` | `445238aebf44` | tells that a scenario was chosen, +0x108. The character of the player loads its profile then | called by `1411ed180`, `1411f27f0` | `Arena::open` | whole for a run of a scenario, which needs: the order |
+| `140d41020` | `fe415bbd1e74` | tells that a scenario is loaded, +0x30. The map comes then | called by `1411eb010`, `1411f0c80` | `Arena::open` | whole for a run of a scenario, which needs: the order |
+| `14109f560` | `5f615c8fd942` | loads the map of a scenario for free play, if it is a challenge | the state of the game signs it up in `14109eef0` | `Arena::open`, `Prelude` | whole for a run of a scenario, which needs: the order |
+| `14125aef0` | `081d11a43764` | makes the targets of an exercise with their brains | called by `14123a080` and others | - | whole. Only the trainer for flicks makes such targets, which no scenario does |
+| `1430b1eb0` | `39e3902d3a2c` | starts the world: first the match, and then it tells everybody (+0x640), of the engine | calls the table of the game mode, +0x6b8 | - | whole for a run of a scenario, which needs: the order |
+| `14109eef0` | `e9a4db638d09` | begins the life of the state of the game, which signs up for the events that load the map | in the table `143dedbf8` | `Arena::open` | whole for a run of a scenario, which needs: the order |
 | `1411ed180` | `00ac7dc56d49` | loads a scenario for free play: tells it (`140d41900`), and makes its bots | called by `1411f0d70` | `Arena::open` | whole |
 | `1411df0b0` | `56b05fcf2717` | changes the way of playing: takes the bots away, gives the player a new life, and lets the map be built anew | called by `1411f6170` | `Arena::leave_free_play` | whole |
 | `1410a7cd0` | `db74c994a72d` | takes all bots away, one after the other | calls `141034ee0` in a loop | `Arena::leave_free_play` | whole |
 | `14109f700` | `8cd18a62d6a3` | builds the map anew as the way of playing changes, always with a score | the state of the game signs it up in `14109eef0` | `Arena::leave_free_play` | whole |
 | `14109f840` | `4e736a0055f0` | builds the map for free play if it or its scale is another one | called by `14109f700` | - | whole |
-| `1409d8490` | `14554449e018` | clears both parts of the map | called by `14109fc50` | `Arena::lay_map` | the order |
-| `1409d8190` | `e6039a6b7ff0` | begins the end of all objects of the map, in the order of their list. Their steps go on until the engine collects garbage | reached through slot +0x5d8 of the map (`141113200`) | `Recorders::lay` | that the steps stay |
+| `1409d8490` | `14554449e018` | clears both parts of the map | called by `14109fc50` | `Arena::lay_map` | whole for a run of a scenario, which needs: the order |
+| `1409d8190` | `e6039a6b7ff0` | begins the end of all objects of the map, in the order of their list. Their steps go on until the engine collects garbage | reached through slot +0x5d8 of the map (`141113200`) | `Recorders::lay` | whole for a run of a scenario, which needs: that the steps stay |
 | `141040b40` | `9d791ffe0201` | makes the weapon that only an ability shoots, right after that ability | calls `141096790` | `Recorders::renew` | whole |
-| `1411f27f0` | `5814081a1541` | loads the last scenario when the level is open, or only the map of one that was chosen before | called by `1411e8be0` | `Arena::open` | the order |
+| `1411f27f0` | `5814081a1541` | loads the last scenario when the level is open, or only the map of one that was chosen before | called by `1411e8be0` | `Arena::open` | whole for a run of a scenario, which needs: the order |
 | `141063610` | `d541112599b8` | brakes a character that is too fast | called by `141402960` | `rein`, `reined` | whole |
 | `141075300` | `21d5d2472c47` | tick of a character | has the string "MetaCharacter.Tick" | `Arena::act`, `Figure::act` | whole |
 | `14106de40` | `5cd940fd609d` | jump key of a recording or of the controller | only in a table of functions | `Figure::leap` | whole |
@@ -383,11 +386,11 @@ These belong to the arena, which plays whole scenarios (docs/porting-followup.md
 | `142b2d290` | `6a85d24d9675` | adds a push divided by the mass, of the engine | only in a table of functions | `Figure::push` | whole |
 | `14106f620` | `31cc98ac2f8c` | gives a character another speed, or adds one to `141042b60` | only in a table of functions; called with a speed in place of its own by all dashes and jump pads | `Figure::throw`, `Figure::jump`, `Figure::rise_up` | whole |
 | `142b3a260` | `e544cee9693d` | keeps that speed for the next step, of the engine | only in a table of functions | `Figure::throw` | whole |
-| `142b3c470` | `9a719838026c` | order inside one step of a movement, of the engine | only in a table of functions | `Figure::be_urged` | the order of the calls |
+| `142b3c470` | `9a719838026c` | order inside one step of a movement, of the engine | only in a table of functions | `Figure::be_urged` | whole for a run of a scenario, which needs: the order of the calls |
 | `142b3a720` | `265f636f198d` | moves somebody with the moving body below, of the engine | movement table +0x610, of the engine | - | whole, nobody stays on another one (0x142aedc30) |
 | `142b4e460` | `d9fee0db0514` | crouching of the engine before a movement | movement table +0x730, of the engine | - | whole, nothing in the game or its Blueprints asks for it (bit 0x10 at +0x38c) |
 | `142b4e410` | `c38545cb9162` | crouching of the engine after a movement | movement table +0x738, of the engine | - | whole, nothing in the game or its Blueprints asks for it (bit 0x10 at +0x38c) |
-| `142b40490` | `ea503d282f32` | turns a body to its movement or its controller, of the engine | movement table +0x7e0, of the engine | - | the start, it does nothing because 0x142b2c560 and the Blueprint leave both of its bits off (+0x1f0) |
+| `142b40490` | `ea503d282f32` | turns a body to its movement or its controller, of the engine | movement table +0x7e0, of the engine | - | whole for a run of a scenario. The start, it does nothing because 0x142b2c560 and the Blueprint leave both of its bits off (+0x1f0) |
 | `142aefd90` | `05b688f217a9` | lets go of the jump key of the engine after a movement | character table +0x848, of the engine | - | whole, nothing that sets its bit was found (4 at +0x330) |
 | `141065ef0` | `63eb2028cd7c` | height while crouching | only in a table of functions | `Stance` | whole |
 
@@ -405,8 +408,8 @@ These belong to the arena, which plays whole scenarios (docs/porting-followup.md
 | `141064560` | `d25336d1ab2e` | protects a character after a respawn | called by `141064600`, `14107f440` | `Health::protect` | whole |
 | `141063480` | `3cf73350859f` | push by damage | called by `14106c3d0`, `14106bbf0` | `Arena::push` | whole |
 | `141070410` | `a25e9f852678` | health for a kill | only in a table of functions | `Arena::credit` | whole |
-| `1411eba20` | `b1178aa3e1d2` | takes all projectiles away, as a run ends or is made ready | called by `1411ec590`, `1411f2d90` and others | `Arena::end_darts` | the projectiles |
-| `141293120` | `0cf0470a17a2` | takes the score at once, as a run ends | on the event +0x120, through `141294860` | `Arena::end_run` | when it does |
+| `1411eba20` | `b1178aa3e1d2` | takes all projectiles away, as a run ends or is made ready | called by `1411ec590`, `1411f2d90` and others | `Arena::end_darts` | whole for a run of a scenario, which needs: the projectiles |
+| `141293120` | `0cf0470a17a2` | takes the score at once, as a run ends | on the event +0x120, through `141294860` | `Arena::end_run` | whole for a run of a scenario, which needs: when it does |
 | `1411f2030` | `b2e1ddff2185` | ends a run after enough kills | - | `Arena::fall` | whole |
 | `1411f1fb0` | `4529b5815dec` | ends a run after enough damage | called by `14106bbf0` | `Arena::strike` | whole |
 | `1411f1e60` | `2446623a52fb` | ends a run when the player has no life left or no bot is left | called by `141065350` | `Arena::end` | whole |
@@ -422,7 +425,7 @@ These belong to the arena, which plays whole scenarios (docs/porting-followup.md
 | `142b46160` | `d37b0d7505f5` | way of moving at the start, of the engine | called by `1410458c0` | `Figure::land`, `Figure::begin_to_walk` | whole |
 | `141073910` | `af06e2fb028e` | what is new after a respawn | called by `141070a60` | `Figure::renew`, `Arena::respawn` | whole, but not what it does outside of a run |
 | `14106f7a0` | `d80e819a0490` | makes a character another bot | called by `14102ad60`, `141034450` | `Figure::turn_into` | whole |
-| `1410717e0` | `74195cd29632` | puts the settings of a profile into a character | called by `14106f7a0` | `Figure::turn_into` | only the settings that the simulation has, and the pause of its health (`Health::turn_into`) |
+| `1410717e0` | `74195cd29632` | puts the settings of a profile into a character | called by `14106f7a0` | `Figure::turn_into` | whole for a run of a scenario, which needs: only the settings that the simulation has, and the pause of its health (`Health::turn_into`) |
 
 #### Keys of the player
 
@@ -453,8 +456,8 @@ does, not a scenario.
 | `14106ce30` | `86bf27a3d606` | gives a character a place as soon as the map is there | calls `141070a60` | `Arena::settle_in` | whole |
 | `14106bb50` | `be128bd20985` | gives the player a place as a run with a score begins | calls `141070a60` | `Arena::begin` | whole |
 | `142c918a0` | `0cf6d7be29be` | looks for the `PlayerStart` of the player | slot +0x788 of the mode of the game | `arena_lives.start` | whole |
-| `142c91990` | `3be3f8100a97` | makes his character at that start | slot +0x790 of the mode of the game | `arena_lives.start` | its place, not how it finds the character |
-| `1411f0d70` | `b5d0af50e5ab` | loads a scenario, and opens the level only if another one is open | compares the name of the level | - | what it does with the level |
+| `142c91990` | `3be3f8100a97` | makes his character at that start | slot +0x790 of the mode of the game | `arena_lives.start` | whole for a run of a scenario. Its place, not how it finds the character |
+| `1411f0d70` | `b5d0af50e5ab` | loads a scenario, and opens the level only if another one is open | compares the name of the level | - | whole for a run of a scenario, which needs: what it does with the level |
 | `1411eb010` | `71279ec5b48e` | loads a scenario into the open level | called by `1411f0d70` | - | whole |
 | `14111aa10` | `c39e8c1466fb` | whether a place is for a character | called by `141110c60` | `Place::is_for` | whole |
 | `141110c60` | `0a6fb20bbcec` | which teams a place is for | called by `141068ac0` | `Slot::mask` | whole |
@@ -506,16 +509,16 @@ does, not a scenario.
 | `142b607a0` | `4d1bc005c1fb` | ends a touch on both sides, of the engine | called by `142b7b730` | `Swings::touch` | whole |
 | `142b96a80` | `2c0b4ee6daf3` | moves the bones of a model, of the engine | - | `Arena::animate` | whole |
 | `142b958a0` | `9f4b4bfc30a3` | makes a pose, or takes the one of the files, of the engine | called by `142b95510` | `skins::rest` | whole |
-| `142b8b8c0` | `89872ae877bf` | lets another thread make a pose, of the engine | called by `142b96a80` | `Arena::animate` | only what waits for what |
+| `142b8b8c0` | `89872ae877bf` | lets another thread make a pose, of the engine | called by `142b96a80` | `Arena::animate` | whole for a run of a scenario, which needs: only what waits for what |
 | `14104b5b0` | `91c310a44550` | gives a character the model with a name, or does nothing if there is none | native `ApplyCharacterModel` | `skins::model`, `Skin::dress` | whole |
 | `1413bb210` | `a37d2fa365f9` | the bone that is the head for projectiles (`GetHeadShotBoneName`, +0xa88) | called by `14106e330`, `141075410` | `Figure::pads` | whole. Only a model with bones sets it |
 | `14104bc80` | `48963114c77f` | all packs with models | called by `14104b5b0` | `skins::model` | whole |
 | `141012a20` | `4c8e443de316` | whether the player owns the Anime pack | native `UserOwnsAnimeDLC` | - | whole |
-| `141068790` | `bbee5d19224a` | which model a character gets | returns the name at +0x7e0 | `skins::model`, `skins::corpse` | the settings of the player that replace a model are missing |
-| `141051840` | `1ccc1ab622e0` | gives all characters their models anew | calls `141068790` and `14104b5b0` for each | `skins::corpse` | what it switches for a body after a death |
-| `1413b7e90` | `191c6ff60356` | makes a model with bones: without a name, and it allows a body after a death | sets +0x28 to 0 and +0xa9 to 1 | `skins::corpse` | these two |
+| `141068790` | `bbee5d19224a` | which model a character gets | returns the name at +0x7e0 | `skins::model`, `skins::corpse` | whole for a run of a scenario. The settings of the player that replace a model are missing |
+| `141051840` | `1ccc1ab622e0` | gives all characters their models anew | calls `141068790` and `14104b5b0` for each | `skins::corpse` | whole for a run of a scenario, which needs: what it switches for a body after a death |
+| `1413b7e90` | `191c6ff60356` | makes a model with bones: without a name, and it allows a body after a death | sets +0x28 to 0 and +0xa9 to 1 | `skins::corpse` | whole for a run of a scenario, which needs: these two |
 | `142d17330` | `c701059f39ac` | makes a name out of a text for a Blueprint, of the engine | native `Conv_StringToName` | `skins::named` | whole |
-| `1415d0e00` | `7ccc2510af56` | makes a name out of a text, of the engine | an empty text gives 0 | `skins::named` | the empty text |
+| `1415d0e00` | `7ccc2510af56` | makes a name out of a text, of the engine | an empty text gives 0 | `skins::named` | whole for a run of a scenario, which needs: the empty text |
 | `141402070` | `0296b14be8e6` | lets the Blueprint put on the model (`SetCharMesh`) | called by `1410717e0` | `Skin::strip`, `Shells::lay`, `Skin::dress` | whole |
 | `141070510` | `888a516dfd6c` | gives all shapes of `MainBB` the meshes of the usual model again (`ResetAllBBComponents`) | called by `SetCharMesh` of the Blueprint | `Shells::lay` | whole |
 | `141050fa0` | `21f0a1c6568b` | does that for each of the 8 shapes | called by `141070510` | `Shells::lay` | whole |
@@ -523,55 +526,55 @@ does, not a scenario.
 | `142bc4a10` | `2c1799b786ea` | gives a piece another mesh and with that a new body, or does nothing if it is the same (`SetStaticMesh`), of the engine | called by `141050fa0` and `ApplyMeshes` of the Blueprint | `Shells::lay` | whole |
 | `14104dad0` | `bbcf3ce180b4` | all 16 shapes of `MainBB` and `ProjBB` | called by `141071190` | `Shells::renew` | whole |
 | `14104d970` | `3305c3ec9a39` | those of them that count, or none with `MeshHitDetection` | called by `141071190` | `Shells::limbs` | whole |
-| `141050cb0` | `4eaf91be04b7` | puts another mesh on a character, which begins its pose anew | called by `DefaultSkeletalCharacterModelBP` | `Skin::strip`, `Skin::dress` | the materials are missing |
+| `141050cb0` | `4eaf91be04b7` | puts another mesh on a character, which begins its pose anew | called by `DefaultSkeletalCharacterModelBP` | `Skin::strip`, `Skin::dress` | whole for a run of a scenario. The materials are missing |
 | `1410705b0` | `0b4392fac087` | forgets the parts of the last model (`ResetCharacterModel`), but not its mesh | called by `SetCharMesh`, table of the character for models at `143de78d8` +0x198 | `Skin::dress` | whole |
 | `14106f0f0` | `67f0369604f6` | the height and the radius for the scale of a model | slot 0x100 of the table at `143de78d8` | `skins::model` | whole |
 | `141075410` | `359c721efc1d` | whether the crosshair of the player is on somebody, and on a head | compares the bone with the name that the model gives | - | whole. It only tells `ColorManager`, which mixes the colours of the shapes from that (`141055780`, `141055210`) |
 | `14106b440` | `1f6bbfc7acb1` | leaves a body behind that falls | called by `141065350`. Its Blueprint events are `GibDummyBP` and `GibDummyBoneBP` | `Arena::leave_corpse`, `Recorders::fall` | whole. The first settings of the game (`HideGibs` in `DefaultUserSettings.json`) hide all bodies, so nobody leaves one. It shows something and takes places in the queue: the body has physics, but nothing that looks for shapes finds it (`SetCollisionEnabled(2)`), and it lets players through |
-| `1410361e0` | `83a2398b6874` | signs a controller up for the places of its new body, +0x578 | slot +0x6a8 of the controller | `Recorders::wake` | the call of `14102f7a0` |
-| `142b781d0` | `011c3a2a6d43` | gives a movement what it moves, or takes that away, of the engine | slot +0x458 of a movement | `Recorders::land` | that it ends the step then |
-| `142b11ee0` | `ae07f76f23cd` | begins a part, which gives it a step, of the engine | called by `1430417a0` | `Recorders::play` | the step |
-| `1410745b0` | `fc61981afa27` | shows a number over a character that is hurt, if the settings want that | reads `FloatingCombatText` and +0x1db | - | the settings |
-| `141088900` | `1f6404be1b0e` | leaves a mark on a wall, if `DecalTime` is above 0 | names "KovDecal" | - | the setting |
-| `14135a5f0` | `c29fe5fe5350` | the first values of the settings that are numbers | called by `14103c0e0` | - | that `DecalTime` is not in it, so it is 0 |
+| `1410361e0` | `83a2398b6874` | signs a controller up for the places of its new body, +0x578 | slot +0x6a8 of the controller | `Recorders::wake` | whole for a run of a scenario, which needs: the call of `14102f7a0` |
+| `142b781d0` | `011c3a2a6d43` | gives a movement what it moves, or takes that away, of the engine | slot +0x458 of a movement | `Recorders::land` | whole for a run of a scenario, which needs: that it ends the step then |
+| `142b11ee0` | `ae07f76f23cd` | begins a part, which gives it a step, of the engine | called by `1430417a0` | `Recorders::play` | whole for a run of a scenario, which needs: the step |
+| `1410745b0` | `fc61981afa27` | shows a number over a character that is hurt, if the settings want that | reads `FloatingCombatText` and +0x1db | - | whole for a run of a scenario, which needs: the settings |
+| `141088900` | `1f6404be1b0e` | leaves a mark on a wall, if `DecalTime` is above 0 | names "KovDecal" | - | whole for a run of a scenario, which needs: the setting |
+| `14135a5f0` | `c29fe5fe5350` | the first values of the settings that are numbers | called by `14103c0e0` | - | whole for a run of a scenario. That `DecalTime` is not in it, so it is 0 |
 | `14135a9c0` | `d1b115696f58` | the first values of the settings that are switches, which is an empty list | called by `141023770` | - | whole |
 | `1410959a0` | `61f0eb80ee75` | whether a player sees the weapon in his hands while he looks through its sights (`ShouldOverrideHideWeapon`) | called by `141080710` | - | whole. It only shows something |
-| `141080710` | `1213fa1dfccd` | the crosshair and the weapon that a player sees | calls the event `UpdateThirdPersonWeaponModel` (`141471900`) | `Being::grasp`, `Dancer::take` | the looks of weapons are missing |
-| `14105d270` | `8cd91857a7e3` | makes a character: the camera in its eyes hangs on what sways after a landing, and the one behind it on that | has the string "CameraViewbobShifter" | `Shells::new`, `Shells::flesh`, `Being::brow`, `Being::lift`, `trunks` | the pieces, where they hang and their first sizes |
+| `141080710` | `1213fa1dfccd` | the crosshair and the weapon that a player sees | calls the event `UpdateThirdPersonWeaponModel` (`141471900`) | `Being::grasp`, `Dancer::take` | whole for a run of a scenario. The looks of weapons are missing |
+| `14105d270` | `8cd91857a7e3` | makes a character: the camera in its eyes hangs on what sways after a landing, and the one behind it on that | has the string "CameraViewbobShifter" | `Shells::new`, `Shells::flesh`, `Being::brow`, `Being::lift`, `trunks` | whole for a run of a scenario, which needs: the pieces, where they hang and their first sizes |
 | `142e93a10` | `e1daac6c490f` | a capsule with a scale, of the engine | called by `142e99a00` | `Pad::size`, `Pad::on` | whole |
-| `142eb99f0` | `486dd9d40c06` | lets all bodies follow the bones, of the engine | called by `142b95d60`, `142f8efe0` | `Skin::hang` | the switches that no character uses are missing |
+| `142eb99f0` | `486dd9d40c06` | lets all bodies follow the bones, of the engine | called by `142b95d60`, `142f8efe0` | `Skin::hang` | whole for a run of a scenario. The switches that no character uses are missing |
 | `142e9ea40` | `44d48d6786fd` | the loop of that, of the engine | called by `142eb99f0` | `Skin::hang` | whole |
 | `142f8efe0` | `1f97bf7e726f` | the model has moved with its character, of the engine | only in a table of functions | `Being::hang` | whole |
 | `142b95d60` | `e00df3f13173` | a new pose is there, of the engine | called by `142b88b40` | `Arena::animate` | whole |
-| `142aff4a0` | `3d043fe0bb16` | lets the model wait for the movement of its character, of the engine | writes the component at +0x288 | `Arena::animate` | only the order |
+| `142aff4a0` | `3d043fe0bb16` | lets the model wait for the movement of its character, of the engine | writes the component at +0x288 | `Arena::animate` | whole for a run of a scenario, which needs: only the order |
 | `142bc6630` | `21950d7cc84a` | whether the model was drawn a short time ago, of the engine | reads +0x284 and the time of the world | `Skin::is_fresh` | whole |
 | `142bc5bf0` | `658f4b55e549` | whether the bones move in this frame, of the engine | only in a table of functions | `Skin::is_fresh` | whole |
 | `142b9c530` | `f3313f878013` | the same for a mesh with bones, of the engine | table of the mesh +0x930, calls `142bc5bf0` | `Skin::is_fresh` | whole. It does not ask whether the character is hidden |
 | `142b9c470` | `3df56fb5e23f` | whether the animation of such a mesh goes on, of the engine | table of the mesh +0x938 | `Skin::dance` | whole. It does not ask that either. With `bPauseAnims` (+0x8c1, 0x40), nothing goes on |
-| `142b9e430` | `01a7b270c522` | lets that animation go on, of the engine | table of the mesh +0x908, calls `142b9cdd0` | `Skin::dance` | the ways to leave out frames, which no character uses, are missing |
+| `142b9e430` | `01a7b270c522` | lets that animation go on, of the engine | table of the mesh +0x908, calls `142b9cdd0` | `Skin::dance` | whole for a run of a scenario. The ways to leave out frames, which no character uses, are missing |
 | `141e51590` | `d0dd9a9d7bcc` | tells a component when it was drawn, of the engine | writes +0x284 and +0x288 of the component at +0x110 | `Arena::draw` | whole |
-| `141ee6c40` | `3b5452568310` | sorts what is in the picture, of the engine | calls `141e51590` with 1 | `Arena::draw` | only when it counts as drawn |
-| `141f14fa0` | `1ee911fda680` | adds something to a shadow, of the engine | calls `141e51590` with 0 | - | depends on the settings of the player |
+| `141ee6c40` | `3b5452568310` | sorts what is in the picture, of the engine | calls `141e51590` with 1 | `Arena::draw` | whole for a run of a scenario, which needs: only when it counts as drawn |
+| `141f14fa0` | `1ee911fda680` | adds something to a shadow, of the engine | calls `141e51590` with 0 | - | in part: with the first settings of the game, there are no shadows (`Shadows` 0) |
 | `141f15640` | `491020aafba4` | the same for lights that move, of the engine | "r.Mobile.EnableStaticAndCSMShadowReceivers" | - | the same |
-| `141ee1450` | `02a897067993` | what is within the sides of the picture, of the engine | one of eight versions, called through `141ee59f0` | `Sight::shows` | the limits for distances are missing |
+| `141ee1450` | `02a897067993` | what is within the sides of the picture, of the engine | one of eight versions, called through `141ee59f0` | `Sight::shows` | whole for a run of a scenario. The limits for distances are missing |
 | `142be1ac0` | `e14d573c535d` | whether a ball reaches into the picture, of the engine | called by `141ee1450` | `Sight::shows` | whole |
 | `142be1800` | `0f37ef836588` | whether a box does, of the engine | called by `141ee1450` | `Sight::shows` | whole |
 | `142ba9240` | `64a47adb7ddc` | the frame around a model, of the engine | called by `142b86f00` | `Skin::measure` | whole for models without another one that leads them |
 | `142b9c330` | `2eab15f1889d` | whether a part can be seen in the game, of the engine | called by `142ba9240`, asks its owner (+0x58) and the marks +0x14c and +0x14d | `Being::hides_mesh` | whole |
 | `142ea3960` | `4c372cbfa0b5` | the frame around the capsules, of the engine | called by `142ba9240` | `Skin::span` | whole |
-| `142b141a0` | `36a07ff1cecf` | the box around the shapes of a body, of the engine | called by `142ea3960` | `Pad::corners` | the part for capsules, and the scale |
+| `142b141a0` | `36a07ff1cecf` | the box around the shapes of a body, of the engine | called by `142ea3960` | `Pad::corners` | whole for a run of a scenario, which needs: the part for capsules, and the scale |
 | `141546de0` | `2239774525a0` | a box and a ball as they are after a change of place, turn and scale, of the engine | called by `142b86f00` | `Frame::led` | whole |
-| `141546f10` | `466f82be059e` | the same with a turn as four numbers, of the engine | called by `142ba9240` | `Spot::frame` | only its result |
+| `141546f10` | `466f82be059e` | the same with a turn as four numbers, of the engine | called by `142ba9240` | `Spot::frame` | whole for a run of a scenario, which needs: only its result |
 | `142be00b0` | `e64e212c6824` | the sides of what a camera sees, of the engine | called by `142f68ff0` and `142be0860` | `Sight::shows` | whole |
 | `142f68ff0` | `615db689952f` | chooses these sides, of the engine | calls `142be00b0` | `Sight::shows` | whole |
-| `142f069c0` | `ff8e32e9e017` | whether a camera is to see something, of the engine | asks for the owner of the view (+0x240) | `Arena::draw` | the part for owners |
+| `142f069c0` | `ff8e32e9e017` | whether a camera is to see something, of the engine | asks for the owner of the view (+0x240) | `Arena::draw` | whole for a run of a scenario, which needs: the part for owners |
 | `142f06800` | `39781c439768` | whether something casts a shadow for a camera, of the engine | the same | `Arena::draw` | the part for owners |
 | `14106fce0` | `d919ba13f887` | hides the meshes of a character from its owner, or shows them | called by `141071380`, takes the list +0xaa0 (`14106f1b0`) | `Arena::draw` | whole |
 | `142b9b0d0` | `88348c816045` | hides a component, of the engine (`SetHiddenInGame`) | slot +0x468 of the table then only draws anew | `Being::worn` | whole |
-| `142b54110` | `6f9455502a51` | what every visible component has at first, of the engine | sets the scale of the frames +0x27c | - | only the flags for shadows |
+| `142b54110` | `6f9455502a51` | what every visible component has at first, of the engine | sets the scale of the frames +0x27c | - | whole for a run of a scenario, which needs: only the flags for shadows |
 | `141e304d0` | `d83f3a8d7c64` | puts components into the scene of the renderer, of the engine | called before each picture | - | only which frames get a padding: those for what is hidden |
 | `141ef7760` | `08801d781b52` | what is hidden behind something, of the engine | calls `141ec1bb0` | - | needs the graphics card |
-| `142ae8470` | `223df44cf764` | what a character has at first, of the engine | called by `14105d270` | `Skin::dance`, `recorders.rs`: `MADE` | the setting for ticks without a picture, and the order of its parts |
+| `142ae8470` | `223df44cf764` | what a character has at first, of the engine | called by `14105d270` | `Skin::dance`, `recorders.rs`: `MADE` | whole for a run of a scenario. The setting for ticks without a picture, and the order of its parts |
 | `142eabd70` | `32c1d575002c` | looks for what the model touches after a new pose, of the engine | called by `142b95d60` | `Arena::animate` | whole |
 | `142f805d0` | `4e0453533314` | what any body of a model touches, of the engine | slot 0x558 of the table | `Object::is_new` | whole |
 | `142b578e0` | `941512466d3e` | two components begin to touch each other, of the engine | has `142b691c0` in it | `Swings::touch`, `Object::begin` | whole for the balls of abilities; objects of maps do not find a model as a whole. After its lists, it tells the components, and then the characters only if no other parts of them touched before (`142a005a0`) |
@@ -587,33 +590,33 @@ How the bones of a model get their places (C-111). Only the functions that the c
 |---|---|---|---|---|---|
 | `140f2adc0` | `e2600710609b` | puts bones together that hang on each other, of the engine | one bone after another by the list of parents | `poses::whole` | the way for scales below 0 is missing |
 | `142a4e730` | `25cf0f2375f5` | moves a pose to another one, of the engine | - | `mixing::lean` | whole |
-| `142a17270` | `70d72383aeef` | mixes several poses, of the engine | calls `1402970a0`, then `140296ff0` for each other one | `mixing::mix` | the curves are missing |
+| `142a17270` | `70d72383aeef` | mixes several poses, of the engine | calls `1402970a0`, then `140296ff0` for each other one | `mixing::mix` | whole for a run of a scenario. The curves are missing |
 | `1402970a0` | `9826f0bec087` | the first pose times its weight | called by `142a17270` | `mixing::mix` | whole |
 | `140296ff0` | `9826f0bec087` | adds a pose times its weight | called by `142a17270` | `mixing::mix` | whole |
 | `1402950e0` | `1fa8f033dd72` | one bone of that | called by `140296ff0` | `mixing::mix` | whole |
-| `142a13f20` | `46ade74f934f` | adds a pose that only says what changes, of the engine | calls `142a13ff0` | `mixing::add` | the one seen from the model is missing |
+| `142a13f20` | `46ade74f934f` | adds a pose that only says what changes, of the engine | calls `142a13ff0` | `mixing::add` | whole for a run of a scenario. The one seen from the model is missing |
 | `142a13ff0` | `b6d29f6ab987` | the bones of that | called by `142a13f20` | `mixing::add` | whole |
 | `140295340` | `f1d9f7e52ef4` | one bone of that | called by `142a13ff0` | `mixing::add` | whole |
 | `142a9eb30` | `ed66ff710b63` | gives all turns their length back, of the engine | called after each mix | `mixing::tidy` | whole |
 | `1404d5f20` | `3560a35d97c7` | one turn of that | - | `mixing::unit` | whole |
-| `142a149f0` | `7de250cb59d8` | the shapes of soft changes, of the engine | a switch with 15 cases | `Easing::at` | the case with a curve is not built |
+| `142a149f0` | `7de250cb59d8` | the shapes of soft changes, of the engine | a switch with 15 cases | `Easing::at` | whole for a run of a scenario. The case with a curve is not built |
 | `142a29220` | `eb5dfa3cc136` | lets a soft change go on, of the engine | called by `142a65530`, `142a64e00` | `Fade::step` | whole |
 | `142a27b50` | `202bf3fa8834` | gives a soft change its length, of the engine | - | `Fade::new` | whole |
 | `142a28f00` | `836ae4b360ef` | gives a soft change its ends, of the engine | - | `Fade::new` | whole |
 | `142a25160` | `f0067f6e1716` | whether a soft change is over, of the engine | - | `Fade::is_over` | whole |
-| `14268c960` | `0562de2aa629` | lets the poses of a list come and go, of the engine | calls `142a50960`, `142a29220` | `Choice::step`, `Choice::turn_to` | changes that go on with the speed of the pose are missing, which no file has. The gun list of `Anime Girl` in `Idle` begins its sequences anew (+0x32), which is missing, but not visible: each of these has a single key |
+| `14268c960` | `0562de2aa629` | lets the poses of a list come and go, of the engine | calls `142a50960`, `142a29220` | `Choice::step`, `Choice::turn_to` | whole for the models of the game, but for the gun list of `Anime Girl` in `Idle`, which begins its sequences anew (+0x32). That is missing, and not visible: each of these has a single key |
 | `142668020` | `efe1c79cbe1d` | the pose of a list, of the engine | calls `142a173e0` | `Choice::mix` | whole |
-| `142a173e0` | `39115348fa9d` | mixes several poses for that, of the engine | called by `142668020` | `Choice::mix` | the weights for each bone are missing |
-| `142a65530` | `59ee2968dda9` | the states of a model in a frame, of the engine | calls `142a50b40`, `142a63b10` | `Machine::step` | what no file uses is missing |
-| `142a50b40` | `3186e653a9af` | which way out of a state is open, of the engine | called by `142a65530` | `Machine::step` | states that only lead on are missing |
+| `142a173e0` | `39115348fa9d` | mixes several poses for that, of the engine | called by `142668020` | `Choice::mix` | whole for a run of a scenario. The weights for each bone are missing |
+| `142a65530` | `59ee2968dda9` | the states of a model in a frame, of the engine | calls `142a50b40`, `142a63b10` | `Machine::step` | whole for the models of the game |
+| `142a50b40` | `3186e653a9af` | which way out of a state is open, of the engine | called by `142a65530` | `Machine::step` | whole for a run of a scenario. States that only lead on are missing |
 | `142a54b90` | `f4cfd11c3288` | how much of the pose comes from a state, of the engine | - | `Machine::weight` | whole |
 | `142a63b10` | `258a6c53d41a` | lets a change of the state go on, of the engine | called by `142a65530` | `Change::step` | whole. The game counts with 32 bits, which decides about the last frame |
 | `142a506c0` | `fcf94eb04ddf` | the pose of all states together, of the engine | calls `142a4e490` | `Machine::mix` | whole |
-| `142a4e490` | `46d2bf809813` | the pose of one change, of the engine | called by `142a506c0` | `Machine::mix` | the weights for each bone are missing |
-| `142a6f660` | `320c64471577` | GetAnimationPose: the pose of a sequence, of the engine | table of sequences at `1443cb948` +0x2c8 | `Sequence::pose` | without the keys that only the editor of the engine has |
-| `142a6ffa0` | `d2f7f0d5fdfa` | GetBonePose: sets the pose before a sequence is unpacked into it, of the engine | "AnimSeq_GetBonePose" | `Sequence::pose` | without curves and notes |
+| `142a4e490` | `46d2bf809813` | the pose of one change, of the engine | called by `142a506c0` | `Machine::mix` | whole for a run of a scenario. The weights for each bone are missing |
+| `142a6f660` | `320c64471577` | GetAnimationPose: the pose of a sequence, of the engine | table of sequences at `1443cb948` +0x2c8 | `Sequence::pose` | whole for a run of a scenario. Without the keys that only the editor of the engine has |
+| `142a6ffa0` | `d2f7f0d5fdfa` | GetBonePose: sets the pose before a sequence is unpacked into it, of the engine | "AnimSeq_GetBonePose" | `Sequence::pose` | whole for a run of a scenario. Without curves and notes |
 | `142a300d0` | `bf8b2f2fe422` | unpacks all bones of a sequence and adapts their places, of the engine | "ExtractPoseFromAnimData" | `Sequence::bone`, `Skeleton::read` | whole, but three ways to adapt places and the root motion are not built, because no file asks for them |
-| `142a26d80` | `632ff0548df0` | adapts the place of the first bone, of the engine | called by `142a300d0` | `Sequence::bone` | the same |
+| `142a26d80` | `632ff0548df0` | adapts the place of the first bone, of the engine | called by `142a300d0` | `Sequence::bone` | whole for a run of a scenario, which needs: the same |
 | `142a35210` | `b31f45d1c954` | the turn of a bone at some second, of the engine | "%i: unknown or unsupported animation compression format" | `archive::sequences`, `Keys::around` | whole, but two formats that no file has are not built |
 | `142a3a230` | `516303729b44` | the place of a bone at some second, of the engine | the same text | `archive::sequences`, `Keys::around` | whole |
 | `142a37bf0` | `c5feae2b5c95` | the scale of a bone at some second, of the engine | the same text | `archive::sequences`, `Keys::around` | whole |
@@ -622,7 +625,7 @@ How the bones of a model get their places (C-111). Only the functions that the c
 | `1403389f0` | `099ea0b94b66` | the turns of all bones on a processor with AVX2, of the engine | called by `14041fb70` | `archive::sequences` | compared, not read |
 | `140340ba0` | `e51c098ea557` | the places of all bones on such a processor, of the engine | called by `14041fea0` | `archive::sequences` | compared, not read |
 | `140348570` | `50f2f8304a0f` | the scales of all bones on such a processor, of the engine | called by `14041fcf0` | `archive::sequences` | compared, not read |
-| `142a810e0` | `30979ee8e3f9` | what a blend space has before its file is read, of the engine | sets 100 and 4 three times | `archive::animations::axis` | the axes |
+| `142a810e0` | `30979ee8e3f9` | what a blend space has before its file is read, of the engine | sets 100 and 4 three times | `archive::animations::axis` | whole for a run of a scenario, which needs: the axes |
 | `142a97350` | `1a774f2553ac` | where a value is on an axis of a blend space, of the engine | - | `Axis::at` | whole |
 | `142a96940` | `935b5518284e` | one corner of the grid, of the engine | called by `142a9a6f0` | `Space::around` | whole |
 | `142a9ad20` | `227dd08b4c64` | which sequences of a blend space count, of the engine | - | `Player::choose` | whole |
@@ -634,8 +637,8 @@ How the bones of a model get their places (C-111). Only the functions that the c
 | `14263fa90` | `1bb30b98f30b` | the same without a list of bones | called by `1426668f0`, calls `14263f400` | `limbs::bend` | whole |
 | `14263fb80` | `ce3e8ce92c3a` | the places of the bones of that | called by `14263f400` | `limbs::solve` | whole |
 | `142658690` | `1a4578cc6598` | the node that bends an arm, of the engine | calls `1426668f0`, `14267eb30` | `Reach::bend` | whole |
-| `1426668f0` | `70690054739a` | where the arm of that node goes, of the engine | calls `14263fa90` | `Reach::bend` | the turn of the hand and the limits for twists are not built |
-| `142645b10` | `a1c611679286` | a place that is seen from a bone, of the engine | called by `1426765c0` | `Reach::bend` | the way for sockets is missing |
+| `1426668f0` | `70690054739a` | where the arm of that node goes, of the engine | calls `14263fa90` | `Reach::bend` | whole for a run of a scenario. The turn of the hand and the limits for twists are not built |
+| `142645b10` | `a1c611679286` | a place that is seen from a bone, of the engine | called by `1426765c0` | `Reach::bend` | whole for a run of a scenario. The way for sockets is missing |
 | `14267eb30` | `13d85c196769` | mixes changed bones into a pose, of the engine | called by `142658690` | `Reach::bend` | whole |
 | `1426840b0` | `1f4965b74e64` | puts changed bones into a pose, of the engine | called by `14267eb30` | `Reach::bend` | whole |
 | `14154bf10` | `b9d491970888` | a place as it is seen from another one, of the engine | - | `poses::seen_from` | whole |
@@ -647,26 +650,26 @@ How the bones of a model get their places (C-111). Only the functions that the c
 | `141062590` | `3dbc9c41e318` | what the animation of a character needs in a frame (`AnimTick`) | writes +0x9ac and +0xc20 | `Being::notice`, `poses::turn_waist`, `poses::probe`, `poses::hanging` | whole; the timer that it starts only keeps the height (`HowHigh`) |
 | `141072110` | - | that timer: notes how high the character was, at +0xc24, which nothing reads | set by `141062590`, not in the decompiled folder | `Clock::Looks` | whole [disassembled] |
 | `142b399f0` | - | whether something falls (`IsFalling`), of the engine | movement table +0x560, not in the decompiled folder | `Figure::falls` | whole [disassembled] |
-| `14268da20` | `f9c95954b69d` | lets both poses of a pair go on, of the engine | table of `TwoWayBlend` at `1441a3630` +0x10 | `dancer::shares` | the shares by a switch or a curve are missing |
+| `14268da20` | `f9c95954b69d` | lets both poses of a pair go on, of the engine | table of `TwoWayBlend` at `1441a3630` +0x10 | `dancer::shares` | whole for the models of the game, whose files have no switch and no curve for that |
 | `14266c3f0` | `af374e1cb570` | the pose of such a pair, of the engine | the same table +0x18, calls `142a18850` | `dancer::join` | whole |
 | `142a18850` | `8ea78b939fc5` | two poses together, of the engine | called by `14266c3f0` | `mixing::mix` | whole |
-| `14268c720` | `0426b8a4e2db` | lets a pose and what is added to it go on, of the engine | table of `ApplyAdditive` at `14418db30` +0x10 | `Walker::turn`, `Hold::add` | the shares by a switch or a curve are missing |
+| `14268c720` | `0426b8a4e2db` | lets a pose and what is added to it go on, of the engine | table of `ApplyAdditive` at `14418db30` +0x10 | `Walker::turn`, `Hold::add` | whole for a run of a scenario. The shares by a switch or a curve are missing |
 | `142667590` | `062eb30de1b1` | the pose of that, of the engine | the same table +0x18 | `Hold::add` | whole |
-| `14265e710` | `3b2e6402d7b8` | the node that moves a bone, of the engine | table of `ModifyBone` at `144190080` +0xf8 | `poses::shift` | only what the files use: a new place and an additional turn, both seen from the model |
+| `14265e710` | `3b2e6402d7b8` | the node that moves a bone, of the engine | table of `ModifyBone` at `144190080` +0xf8 | `poses::shift` | whole for a run of a scenario, which needs: only what the files use: a new place and an additional turn, both seen from the model |
 | `14267c1d0` | `aa8f17a9dd16` | a list of poses begins anew, of the engine | table of `BlendListByEnum` at `144196430` | `Choice::restart` | whole |
 | `142a5a820` | `f8c6f13ce763` | the states begin anew, of the engine | table of `StateMachine` at `1444f2650` | `Machine::restart` | whole |
-| `142a644e0` | `6c5025235b22` | lets a sequence go on, of the engine | table of `SequencePlayer` at `1444f2410` +0xf0 | `dancer::go_on` | groups are missing |
-| `1426893b0` | `bb23622a246a` | shows one moment of a sequence, of the engine | table of `SequenceEvaluator` at `14418ea50` +0xf0 | `Part::float` | only the way that always takes the given moment |
+| `142a644e0` | `6c5025235b22` | lets a sequence go on, of the engine | table of `SequencePlayer` at `1444f2410` +0xf0 | `dancer::go_on` | whole for a run of a scenario. Groups are missing |
+| `1426893b0` | `bb23622a246a` | shows one moment of a sequence, of the engine | table of `SequenceEvaluator` at `14418ea50` +0xf0 | `Part::float` | whole for a run of a scenario, which needs: only the way that always takes the given moment |
 | `142b98e10` | `eb1d22c88026` | gives a mesh a class of animations, of the engine | writes +0x6a8, called by `SetAnimClass` | `Skin::dress`, `Skin::keeps_class` | whole. Nothing happens if it is the same class |
 | `142b9a920` | `3038cd522220` | gives a component another mesh with bones, of the engine | table of the mesh +0x8c8 | `Skin::dress` | what decides about the pose. Nothing happens if it is the same mesh |
 | `142b94170` | `d7c5caddc2e5` | whether that class is for the skeleton of the mesh, of the engine | called by `142b90eb0` | `Skin::dress` | whole |
 | `142b90af0` | `c602ccf97ff4` | the first pose of a mesh, of the engine | "InitAnim" | `Being::dress` | whole |
 | `14104bd70` | `8dbcf2f06f6c` | where a weapon is in the hands of a model | calls the event `GetWeaponModelOffset` (`1413b8930`) | `graph::armed`, `Skin::held` | whole. It looks for the model by its name |
-| `142bc6e80` | `1dd0fdbc3ce4` | a place as it is seen from a bone (`TransformToBoneSpace`), of the engine | called by `14322e2d0` | `Graph::grip` | only the place |
+| `142bc6e80` | `1dd0fdbc3ce4` | a place as it is seen from a bone (`TransformToBoneSpace`), of the engine | called by `14322e2d0` | `Graph::grip` | whole for a run of a scenario, which needs: only the place |
 | `142b17ae0` | `2fdc97d0c5a7` | the channel of a type of objects, of the engine | called by `142c51760` | `Walls::meets` | whole |
-| `142b201b0` | `048ec81b59d9` | reads the channels, of the engine | "TraceQuery" | `Walls::meets` | only the order of the types |
-| `141075e70` | `27c4efc87965` | gives a character a platform of its own | writes +0xa80 | - | nothing that a scenario names calls it |
-| `1417d7f80` | `3e90bc106d19` | makes room for a new object and fills it with zeros, of the engine | called by `1417d8790` | - | only that |
+| `142b201b0` | `048ec81b59d9` | reads the channels, of the engine | "TraceQuery" | `Walls::meets` | whole for a run of a scenario, which needs: only the order of the types |
+| `141075e70` | `27c4efc87965` | gives a character a platform of its own | writes +0xa80 | - | whole for a run of a scenario. Nothing that a scenario names calls it |
+| `1417d7f80` | `3e90bc106d19` | makes room for a new object and fills it with zeros, of the engine | called by `1417d8790` | - | whole for a run of a scenario, which needs: only that |
 | `14106dd50` | `4382c4156cec` | turns a character by the mouse | writes +0x9a4, called by `14113ab20` | `Arena::heed_mouse`, `Hands::follow` | whole |
 | `1410a75f0` | `e8a670f38b00` | whether the level is `KovaaKSandbox` | compares with "kovaaksandbox" | - | whole |
 | `141065900` | `8c75a001ea09` | the montage of the double jump | reads +0xde8 and "ow-throwingstars" | - | whole |
@@ -690,24 +693,24 @@ How the bones of a model get their places (C-111). Only the functions that the c
 | `142e95d70` | `b8b00065f511` | whether a shape counts for a query, of the engine | called by `142e973d0` | `Obstacles::stops_look`, `Solids::touched`, `touch` | whole. What each kind of shape answers is in the settings of the game |
 | `140a03030` | `687c0c42f126` | gives the engine the triangles of a mesh that a map brings along | only in a table of functions | `names` | whole |
 | `141116e50` | `be4b6e83440a` | reads the faces of a block of an old map | of the reader of old maps | `Brush::triangles`, `map/reflex.rs`, `Brush::read` | whole |
-| `142e92a90` | `70df55c0f039` | writes down how the triangles of a mesh are prepared, of the engine | called before `142ec7990` and `142ec7bc0` | `Shell` | what its bits say |
-| `142ec7990` | `8c85e518b4f6` | prepares the triangles, of the engine | of the engine | `Shell` | what it passes on |
-| `142ec7bc0` | `21d6f80eb420` | the same | of the engine | `Shell` | what it passes on |
-| `1429e7fd0` | `c07e41d8f0a9` | asks the library for that, without joining corners at the same place | of the engine | `Side::joined` | the settings |
-| `1429e8240` | `e3967fae5628` | the same | of the engine | `Side::joined` | the settings |
+| `142e92a90` | `70df55c0f039` | writes down how the triangles of a mesh are prepared, of the engine | called before `142ec7990` and `142ec7bc0` | `Shell` | whole for a run of a scenario, which needs: what its bits say |
+| `142ec7990` | `8c85e518b4f6` | prepares the triangles, of the engine | of the engine | `Shell` | whole for a run of a scenario, which needs: what it passes on |
+| `142ec7bc0` | `21d6f80eb420` | the same | of the engine | `Shell` | whole for a run of a scenario, which needs: what it passes on |
+| `1429e7fd0` | `c07e41d8f0a9` | asks the library for that, without joining corners at the same place | of the engine | `Shell::names`, `Body::shell` | whole for a run of a scenario, which needs: the settings |
+| `1429e8240` | `e3967fae5628` | the same | of the engine | `Shell::names`, `Body::shell` | whole for a run of a scenario, which needs: the settings |
 | `142e973d0` | `66a450103cff` | asks before a query looks at a shape whether that counts | only in a table of functions | `Obstacles::stops_look` | whole |
 | `142ae8e30` | `104427d32bf5` | settings of a query, of the engine | - | `Obstacles::line`, `Obstacles::stops_look` | whole |
 | `142ea2320` | `34cb23fa879e` | puts the simple shapes and the triangles of a mesh on its body, of the engine | called by `142e8ebe0` | `Obstacles::with_meshes`, `made_scale` | whole |
-| `142e9dfe0` | `c95746b28db3` | makes a shape for the library, of the engine | called by `142ea2320` | `Obstacles::with_meshes` | its marks |
+| `142e9dfe0` | `c95746b28db3` | makes a shape for the library, of the engine | called by `142ea2320` | `Obstacles::with_meshes` | whole for a run of a scenario, which needs: its marks |
 | `14231e580` | `49f3ae203285` | whether queries can meet a shape, of the engine | called by `142e9dfe0` | `Obstacles::with_meshes` | whole |
 | `142ebe120` | `ba23c01d021c` | opens the pack with the prepared bodies of a mesh | called by `142e90520` | `meshes::bodies` | whole |
 | `142e93180` | `e9e2540e6684` | stretches a box of a mesh | called by `142e9a1f0` | `Cuboid::body` | whole, for a mesh that nothing moves within its object |
 | `142e9a1f0` | `522e62bb2395` | gives the library a box | called by `142ea2320` | `Cuboid::body` | whole |
 | `142e9a410` | `b970c3a750e4` | gives it a convex body, or the mirrored one | called by `142ea2320` | `Placed::bodies` | whole |
 | `142e9a000` | `751136732883` | gives it triangles | called by `142ea2320` | `Net::body`, `made_scale` | whole |
-| `142e75c20` | `023f83176d05` | marks both kinds of shapes, of the engine | called by `142e776a0` | `Obstacles::stops_look` | the marks |
-| `142e8e1f0` | `c8d382a20edd` | new settings of a body, of the engine | - | `Obstacles::stops_look` | the sides of triangles |
-| `1409fee80` | `015084ae5ed1` | body of a mesh that a map brings along, of the engine | - | `map::json::filling` | the kind of its sides |
+| `142e75c20` | `023f83176d05` | marks both kinds of shapes, of the engine | called by `142e776a0` | `Obstacles::stops_look` | whole for a run of a scenario, which needs: the marks |
+| `142e8e1f0` | `c8d382a20edd` | new settings of a body, of the engine | - | `Obstacles::stops_look` | whole for a run of a scenario, which needs: the sides of triangles |
+| `1409fee80` | `015084ae5ed1` | body of a mesh that a map brings along, of the engine | - | `map::json::filling` | whole for a run of a scenario, which needs: the kind of its sides |
 
 #### Whom a bot looks at, and how it aims
 
@@ -721,8 +724,8 @@ How the bones of a model get their places (C-111). Only the functions that the c
 | `140d3fd20` | `60c53d4dd990` | switches the senses on | only in a table of functions | `Seeker::begin` | whole |
 | `1417d0450` | `a965588d3bcd` | puts an object into the list of its class, of the engine | - | - | the order after an earlier run |
 | `14109eea0` | `5cb3bb9e982f` | puts a character at the end of the list of the run | Blueprint `FPSCharacter`, when it begins to play | `Arena::all` | whole |
-| `1414ad820` | `3f10c7bf36cc` | a random number that is never 1, of the engine | called by `140d3fd20` | `targets.json`: `begin` | the arena draws one that can be 1, which changes nothing there |
-| `1433ca4f0` | `1dae608e1022` | looks at all characters, of the engine | only in a table of functions | `targets.json`: `notice` | hearing is left out, because these bots never hear. It goes through the list of `1417cc840` (`142ae7fa0`, `1407cc020`, `1417cec90`) |
+| `1414ad820` | `3f10c7bf36cc` | a random number that is never 1, of the engine | called by `140d3fd20` | `targets.json`: `begin` | whole for a run of a scenario. The arena draws one that can be 1, which changes nothing there |
+| `1433ca4f0` | `1dae608e1022` | looks at all characters, of the engine | only in a table of functions | `targets.json`: `notice` | whole for a run of a scenario. Hearing is left out, because these bots never hear. It goes through the list of `1417cc840` (`142ae7fa0`, `1407cc020`, `1417cec90`) |
 | `1433bda10` | `987c2028b1ad` | first values of the senses, of the engine | called by the first values of `KvKPawnSensingComponent` | `targets.json`: `notice` | whole. It only looks for players, which the Blueprint `FPSCharacter` switches off |
 | `1433bf5c0` | `b6cd22d40db4` | whether somebody is close enough to be seen, of the engine | only in a table of functions | `targets.json`: `notice` | whole |
 | `1433c1260` | `b9b0bda892f6` | whether the way to somebody is free, of the engine | only in a table of functions | `Walls::sees` | whole |
@@ -743,10 +746,10 @@ How the bones of a model get their places (C-111). Only the functions that the c
 | `141033fe0` | `ab1f6ef6bec2` | begins the time until a bot reacts to a new target | called by `14102ed00` | `aim.json`: `pause` | whole |
 | `1410376b0` | `93927a608285` | ends all moves | called by `14102b3b0`, `14102ed00` | `Aim::halt` | whole |
 | `14103a900` | `5f306524603a` | turns a bot | called by `141027450`, `141039f50` | `Aim::look` | whole |
-| `141038750` | `f14cdfa91f92` | lets the first action of a queue run (+0xd18) | called at the end of `141038ae0` | - | nothing to play: only `141030250`, `141038710` and `14103bb20` fill the queue, which the actions `TBBAction…` of another kind of bot and two functions for Blueprints call. The controller of the bots of scenarios (`KvKAIController`) names none of them |
-| `141038710` | `62f8ef5c041a` | puts an action into that queue | called by a function for Blueprints (`TestVectorEventDelegateCPP`) | - | see `141038750` |
-| `14103bb20` | `8961ea481b91` | the same with a text | called by a function for Blueprints (`WaypointEventDelegateCPP`) | - | see `141038750` |
-| `141030250` | `d4f6c65617b2` | the same | called by the actions `TBBAction…` | - | see `141038750` |
+| `141038750` | `f14cdfa91f92` | lets the first action of a queue run (+0xd18) | called at the end of `141038ae0` | - | whole for a run of a scenario. Nothing to play: only `141030250`, `141038710` and `14103bb20` fill the queue, which the actions `TBBAction…` of another kind of bot and two functions for Blueprints call. The controller of the bots of scenarios (`KvKAIController`) names none of them |
+| `141038710` | `62f8ef5c041a` | puts an action into that queue | called by a function for Blueprints (`TestVectorEventDelegateCPP`) | - | whole for a run of a scenario. See `141038750` |
+| `14103bb20` | `8961ea481b91` | the same with a text | called by a function for Blueprints (`WaypointEventDelegateCPP`) | - | whole for a run of a scenario. See `141038750` |
+| `141030250` | `d4f6c65617b2` | the same | called by the actions `TBBAction…` | - | whole for a run of a scenario. See `141038750` |
 | `14102d0a0` | `ab81a142b0c7` | empties the list of the bots of a rotation | called by `141032a70` | - | whole, only memory |
 | `141034910` | `b14302270671` | sorts a table with keys anew when it grows | called by `14102ce40`, `14102d220` | - | whole, only memory |
 | `1410260a0` | `556f0f0e8d74` | copies a list of profiles | called by `141035890` | - | whole, only memory |
@@ -767,7 +770,7 @@ How the bones of a model get their places (C-111). Only the functions that the c
 | `143051fe0` | `7a1332f1ebae` | frame of a timeline, of the engine | called by `141038ae0`, `141075300` | `Reel::step` | whole |
 | `14304f3a0` | `cf5dbb2d7a9f` | sets how fast a timeline goes, of the engine | called by `141028aa0`, `14103b270` | `Reel` | whole |
 | `1411672d0` | `9251e05fe060` | whether a bot aims in its simple way | - | `controller.rs`: `may_be_simple`, `Being::load_sights` | whole |
-| `141069740` | `4c6dee5e3fdf` | part of the body at which `Simple` looks | called by `141026d40` | `Arena`: `locks_head` | the place while the player has no weapon is not defined in the game |
+| `141069740` | `4c6dee5e3fdf` | part of the body at which `Simple` looks | called by `141026d40` | `Arena`: `locks_head` | whole for a run of a scenario. The place while the player has no weapon is not defined in the game |
 
 #### Reading a scenario
 
@@ -777,15 +780,15 @@ How the bones of a model get their places (C-111). Only the functions that the c
 | `14106d8b0` | `96a4cf705ed4` | gives the player his profile once more as the level tells its scenario | calls `141070480` and `14106f870` | `Being::new`, `Arena::open` | whole |
 | `14106f870` | `df7db1c7c937` | which character and which team the player has | called by `14106d8b0`, `14106f850` | `play/roles.rs`: `player` | whole |
 | `14106d980` | `5260137c251b` | what begins anew for the player with a run: his counters, his lives, his weapons and his weight | on an event of the start, signed up in `141063870` | `play/roles.rs`: `player` | whole. In the arena, all of it is new then anyway |
-| `14109fdf0` | `e7bad7a48086` | loads the map with its scale | called by `14109f560` | `play.rs` | the scale |
+| `14109fdf0` | `e7bad7a48086` | loads the map with its scale | called by `14109f560` | `play.rs` | whole for a run of a scenario, which needs: the scale |
 | `1409db4e0` | `de0d9fefa4c8` | reads an object of the map | called by `1409d8f60` | `map/objects.rs`: `settle_place` | whole |
 | `1409d8f60` | `bec9e2b87a30` | reads a cut block | only in a table of functions | `map/json.rs`: `mesh` | the corners |
-| `1409c0820` | `cb6f5db03818` | makes a brush | called by `1411145a0`, `141118900` | `add_brush` | when it does that, and that its scale comes after its body |
+| `1409c0820` | `cb6f5db03818` | makes a brush | called by `1411145a0`, `141118900` | `add_brush` | whole for a run of a scenario, which needs: when it does that, and that its scale comes after its body |
 | `14111e810` | `787f0ff2ae96` | a new object for water | only in a table of functions | `add_water` | whole |
-| `142ba2cc0` | `e26a630b5c4c` | usual settings of what shows a mesh, of the engine | called by `142cd4480` and others | `add_water` | what it stops |
-| `1409d1d60` | `7df622318907` | makes a part of the map, which the engine knows at once | called by `1409c0820`, `1409c11f0`, `1409c0b10` | - | when it does that |
+| `142ba2cc0` | `e26a630b5c4c` | usual settings of what shows a mesh, of the engine | called by `142cd4480` and others | `add_water` | whole for a run of a scenario, which needs: what it stops |
+| `1409d1d60` | `7df622318907` | makes a part of the map, which the engine knows at once | called by `1409c0820`, `1409c11f0`, `1409c0b10` | - | whole for a run of a scenario, which needs: when it does that |
 | `140a09e90` | `1c964ce92efa` | gives a mesh that a map brings along its body, at once unless +0x479 says otherwise, which nothing sets | called by `1409ffa60` | - | whole |
-| `142b0ac70` | `32fe42d40bb6` | asks whether a line meets anything, of the engine | called by `142b1ff40`, `142b20080`, `142b23af0` | `Obstacles::stops_look` | what it asks for |
+| `142b0ac70` | `32fe42d40bb6` | asks whether a line meets anything, of the engine | called by `142b1ff40`, `142b20080`, `142b23af0` | `Obstacles::stops_look` | whole for a run of a scenario, which needs: what it asks for |
 | `1409e0210` | `f640edc22705` | puts an object of a map somewhere, with a turn of its angles | place +0x28 of the tables of all map objects | `turns::turn` | whole |
 | `1415501f0` | `a99d08578be0` | a turn of a roll, a pitch and a yaw | called by `1409db4e0` | `turns::quaternion` | whole |
 | `141554360` | `5e9dd37a40f4` | the pitch, the yaw and the roll of a turn | called by `1409db4e0` | `turns::angles`, `turns::arc_sine` | whole |
@@ -794,7 +797,7 @@ How the bones of a model get their places (C-111). Only the functions that the c
 | `1414ad760` | `c9af29225ab9` | what is left of a number after whole parts of another one | called by `141554360` | `turns::wound` | whole |
 | `1409e2c90` | `114f0c1ad879` | reads three numbers and multiplies them with the scale | called by `1409db4e0`, `1409d8f60` | `map/read.rs`: `scaled` | whole |
 | `1409e2710` | `e7daecb4cc82` | splits a text at commas | called by `1409e2c90` | `file/json.rs`: `vector` | whole |
-| `14116a9b0` | `1dd29a122ced` | loads a scenario: a wrapped file, or a text with a `.bin` next to it | called by `1411ed880` | `lib.rs`: `play` | what keeps one from loading |
+| `14116a9b0` | `1dd29a122ced` | loads a scenario: a wrapped file, or a text with a `.bin` next to it | called by `1411ed880` | `lib.rs`: `play` | whole for a run of a scenario, which needs: what keeps one from loading |
 | `14149cbe0` | `c715436937db` | splits a text into lines | called by `141156650`, `141158220` | `file/format.rs`: `full_lines` | whole |
 | `141156550` | `6d7a5331386d` | whether a line begins a value of several lines | has the string "<JSON>" | `file/format.rs`: `setting` | whole |
 | `141156220` | `cbf51212bae1` | the lines of such a value | has the string "<JSON/>" | `file/format.rs`: `setting` | whole |
@@ -802,23 +805,23 @@ How the bones of a model get their places (C-111). Only the functions that the c
 | `141157790` | `e1fc473493d5` | reads a `.bin` | has the number 0x4eeefa5e | `file/recordings.rs`: `read` | whole |
 | `141156bf0` | `bda8761aa9dc` | reads a list of recordings by their names | called by `141156760`, `141157790` | `file/recordings.rs`: `named` | whole |
 | `140d09960` | `7534714fb529` | reads a recording | has the number 0x54bea945 | `file/recordings.rs`: `recording` | whole |
-| `1411de7c0` | `ea596d70aece` | makes a scenario that was chosen | called by `1411ed180` | - | that it starts in free play |
-| `1411f2e60` | `005693db9236` | starts a scenario in one of three ways, or remembers which one (+0x3a0) while its level still opens | called by `1411f27f0` | - | what the ways are, and that |
-| `1411defc0` | `820b8ec5e685` | switches a run on or off | called by `1411f2e60` | - | when the bots are made |
+| `1411de7c0` | `ea596d70aece` | makes a scenario that was chosen | called by `1411ed180` | - | whole for a run of a scenario, which needs: that it starts in free play |
+| `1411f2e60` | `005693db9236` | starts a scenario in one of three ways, or remembers which one (+0x3a0) while its level still opens | called by `1411f27f0` | - | whole for a run of a scenario, which needs: what the ways are, and that |
+| `1411defc0` | `820b8ec5e685` | switches a run on or off | called by `1411f2e60` | - | whole for a run of a scenario, which needs: when the bots are made |
 | `141113970` | `fc5e7660946f` | reads the text of a JSON map | only in a call of `141111fe0` | `read/map.rs`: `read_json` | whole |
 | `1411141c0` | `04c6628d1ebc` | checks the version of a JSON map | has the string "version" | `file/json.rs`: `is_loaded` | whole |
 | `1409b7d20` | `22e9f7087cc8` | reads a version | has the string "%hhu.%hhu.%hhu" | `file/json.rs`: `version` | whole |
 | `1411145a0` | `b38ff18bcd89` | reads the objects of a JSON map | has the string "gameObject" | `read/map.rs`: `read_objects`, `map/objects.rs`: `settle_names` | whole |
 | `1409dc090` | `daf889487d0e` | reads the properties of an object | has the string "properties" | `map/objects.rs`: `settle_properties` | whole |
-| `1409b6d60` | `92337c27a64f` | makes an object with the properties of its kind | called by `1409c0b10` | `map/objects.rs`: `settle_properties` | the properties |
-| `1409c11f0` | `03ba87ec0af0` | makes a prop | called by `1411145a0` | `map/objects.rs`: `settle_properties` | the properties |
+| `1409b6d60` | `92337c27a64f` | makes an object with the properties of its kind | called by `1409c0b10` | `map/objects.rs`: `settle_properties` | whole for a run of a scenario, which needs: the properties |
+| `1409c11f0` | `03ba87ec0af0` | makes a prop | called by `1411145a0` | `map/objects.rs`: `settle_properties` | whole for a run of a scenario, which needs: the properties |
 | `1409d2670` | `410ba920512c` | tells all objects of a map their properties again at the end | only in a table of functions | `common/waypoints.rs`: `target`, `map/objects.rs` | whole |
-| `1409ffa60` | `aa2e0d8b6a24` | makes a section of a mesh | called by `1409d8f60`, `141118900` | `map/json.rs`: `section_triangles` | the numbers of the corners |
+| `1409ffa60` | `aa2e0d8b6a24` | makes a section of a mesh | called by `1409d8f60`, `141118900` | `map/json.rs`: `section_triangles` | whole for a run of a scenario, which needs: the numbers of the corners |
 | `141115c10` | `ac65e8e0659b` | finds the target of a jump pad | only in a table of functions | `common/waypoints.rs`: `target`, `map/reflex.rs`: `effect` | whole |
 | `14111d550` | `e8790df33b37` | finds the target of a teleporter | only in a table of functions | the same | whole |
 | `141118160` | `4b97474a1e24` | reads a line of an old map | has the string "global" | `map/reflex.rs`: `blocks`, `Entity::read` | whole |
 | `1411187a0` | `7056cee524ce` | ends a block of an old map | called by `141118160` | `map/reflex.rs`: `read` | whole |
-| `141116c40` | `7eb26ed8f286` | goes through the lines of an old map | only in a table of functions | `map/reflex.rs`: `read` | the order |
+| `141116c40` | `7eb26ed8f286` | goes through the lines of an old map | only in a table of functions | `map/reflex.rs`: `read` | whole for a run of a scenario, which needs: the order |
 | `141118900` | `7d9c702bb42c` | builds a brush of an old map: its place, its size, its triangles and their directions | called by `1411187a0` | `map/reflex.rs`: `Brush::add_to`, `Brush::triangles`, `Brush::origin` | whole |
 | `1411161a0` | `7a9b75779c76` | whether such a brush is a box, and where that is | called by `141118900` | `map/reflex.rs`: `Brush::frame`, `Frame::least` | whole, but a mirrored box is turned as if it were not |
 | `1411166e0` | `13de52d91d32` | whether some edges are the same | called by `1411161a0` | `map/reflex.rs`: `Brush::frame`, `Frame::least` | whole. Edges without a length count as the same |
@@ -826,16 +829,16 @@ How the bones of a model get their places (C-111). Only the functions that the c
 | `141117790` | `b636f87895e0` | reads a setting of a spawn point of an old map | has the string "loopingPath" | `map/reflex.rs`: `Entity::read` | whole |
 | `141117e90` | `4dc35b183b5d` | reads a setting of a marker of an old map | has the string "position" | `map/reflex.rs`: `Entity::read` | whole |
 | `141119d10` | `ef7436337009` | reads the angles of an old map | has the string "Vector3" | `map/reflex.rs`: `Entity::read_axes` | whole |
-| `1410374f0` | `b7a4c08cf57a` | makes one bot | called by `1411df3c0` | `play/roles.rs`: `Crew`, `Arena::begin` | the wait for its profiles is missing |
+| `1410374f0` | `b7a4c08cf57a` | makes one bot | called by `1411df3c0` | `play/roles.rs`: `Crew`, `Arena::begin` | whole for a run of a scenario. The wait for its profiles is missing |
 | `141032360` | `4b317a7fa26a` | which files an entry of `AddedBots` names | - | `play/roles.rs`: `stem`, `cast` | whole |
 | `141032a70` | `1aa69c7bd77f` | next bot of a rotation | called by `141032360` | `Turns::next` | whole |
 | `1410326b0` | `fe6501c278fc` | loads the dodge profiles of a bot and their recordings | called by `141032c70` | `controller.rs`: `repertoire` | whole |
 | `141034ee0` | `d86233920a87` | removes a bot whose profiles are missing, or that has no life left. Without a character, it only ends the step of the controller | called by `141032360`, `141032a70` | `controller.rs`: `brain`, `Arena::take_away`, `Slot::has_file` | whole |
-| `140d08220` | `54fefcf41067` | what a bot begins with, such as the character `Default` | constructor of the settings of a bot | `constants/kovaaks/settings/bot.json` | the name of its character |
-| `141065830` | `fe893914efdd` | takes away what belongs to a character that is destroyed | calls `1429f2780` five times | `Recorders::leave` | which things, not what each one is |
+| `140d08220` | `54fefcf41067` | what a bot begins with, such as the character `Default` | constructor of the settings of a bot | `constants/kovaaks/settings/bot.json` | whole for a run of a scenario, which needs: the name of its character |
+| `141065830` | `fe893914efdd` | takes away what belongs to a character that is destroyed | calls `1429f2780` five times | `Recorders::leave` | whole for a run of a scenario. Which things, not what each one is |
 | `141053050` | `1eaca4ebf017` | destroys all abilities, before what holds them | calls `1429f2780` in a loop | `Recorders::leave` | whole |
 | `14107f120` | `2df08ea19c44` | destroys all weapons, before what holds them | calls `1429f2780` in a loop | `Recorders::leave` | whole |
-| `1433630c0` | `b633d61f1e57` | step of the part for actions, which ends itself if there are none | table of `PawnActionsComponent` | `Recorders::settle` | how it ends |
+| `1433630c0` | `b633d61f1e57` | step of the part for actions, which ends itself if there are none | table of `PawnActionsComponent` | `Recorders::settle` | whole for a run of a scenario, which needs: how it ends |
 | `14102e0d0` | `9def55da4f19` | destroys the controller of such a bot with the next timers | set as a timer by `141034ee0` | `Arena::take_away` | whole |
 | `14102cdd0` | `d9032f374582` | destroys its character with it | table of the controller at `143ddd1f0`, +0x538 | `Arena::take_away` | whole |
 | `1411af040` | `f9f33ce4d38b` | settings of a dodge profile | has the string "MaxTargetDistance" | `controller.rs`: `habit` | whole |
@@ -946,7 +949,7 @@ How the bones of a model get their places (C-111). Only the functions that the c
 | `14108eb30` | `fc2a8dc10a33` | spread of a weapon | called by `141097c80` | `arms.json`: `settle` | whole |
 | `141097340` | `debb8a0e88b8` | spread between standing and moving | called by `14108eb30` | `arms.json`: `settle` | whole |
 | `14108cb60` | `2d1ac40541b2` | direction within a round spread | called by `14108cee0`, `141093290` | `Arena::scatter` | whole |
-| `14108e280` | `6834c19b395d` | direction within the other spread | called by `14108cee0`, `141093290` | `Arena::scatter` | what is behind the end of the list of turns cannot be known |
+| `14108e280` | `6834c19b395d` | direction within the other spread | called by `14108cee0`, `141093290` | `Arena::scatter` | whole for a run of a scenario. What is behind the end of the list of turns cannot be known |
 | `14108e170` | `f18c4cebe95c` | view of the shooter for a shot | called by `14108cee0`, `14108d5a0` | `Arena::line` | whole |
 | `14108d5a0` | `bc548d7b89d5` | direction in which a projectile starts | called by `141093290` | `Arena::start` | whole |
 | `14108dc20` | `44b4aee1559a` | where a shot starts | called by `141093290`, `141095ad0` | `Arena::start`, `Arena::line` | whole |
@@ -968,7 +971,7 @@ How the bones of a model get their places (C-111). Only the functions that the c
 | `1410982d0` | `179884504de4` | the spread may shrink again | called by `141091260` | `arms.json`: `decay` | whole |
 | `141554090` | `cbc5c6f991ee` | turns a vector, of the engine | called by `14103e310`, `14108cee0` | `Rotation` | whole |
 | `142b28520` | `e441a0cd664b` | whether a bullet is a line or a ball, of the engine | called by `142d11f20`, `142d14380` | `Arena::send` | whole |
-| `142d35fd0` | `d44df6d26c8a` | who is in the ball of an explosion, of the engine | called by `14108aca0` | `Arena::blow_up` | not the order of whom it finds |
+| `142d35fd0` | `d44df6d26c8a` | who is in the ball of an explosion, of the engine | called by `14108aca0` | `Arena::blow_up` | in part: not the order of whom it finds, which comes from the library |
 | `14108aad0` | `20015e869057` | what that does to each weapon of the character | only in a table of functions | `Arms::stun` | whole |
 | `141451620` | `199993b603c7` | damage by a weapon | called by `14103cac0`, `14103e640` | `Arena::hurt` | whole |
 
@@ -1036,17 +1039,17 @@ How the bones of a model get their places (C-111). Only the functions that the c
 | `14107fef0` | `9e0f463e2b39` | puts them down before that | called by `141028600`, `14107f9b0` | `Arms::turn_into`, `arms.json`: `put_down` | whole |
 | `141090980` | `eca72dbcde1c` | gives a weapon another profile | called by `14107f9b0`, `14107fd30` | `Piece::turn_into`, `arms.json`: `renew` | whole |
 | `14108ab50` | `1f2a1a5683ba` | ends reloading then | only in a table of functions | `arms.json`: `put_down` | whole |
-| `14108cd40` | `e84405f521a2` | length of a frame for a weapon | called by `141097c80` | - | it only matters above 2,000 frames per second |
+| `14108cd40` | `e84405f521a2` | length of a frame for a weapon | called by `141097c80` | - | whole for a run of a scenario, which needs: it only matters above 2,000 frames per second |
 | `1410872b0` | `860f0fe8680f` | whether a weapon can be changed now | called by `141080570` | `Arms::change` | whole |
 | `141094140` | `48ffb25415c4` | looks through the sights, which are another profile | called by `141084660`, `14108be50` | `arms.json`: `aim`, `swap` | whole |
 | `1410944f0` | `ba6dec0adb80` | begins or ends a charge | called by `14107eb30`, `14107fef0`, `141080570` | `arms.json`: `hand_over`, `sights_turned` | whole |
 | `141094550` | `31688ecd4a16` | does not any more | called by `141089810`, `141090980` | `arms.json`: `aim_from_hip`, `swap` | whole |
-| `141094520` | `ddcff63e2c9e` | switches reloading on and off | called by `141084770`, `1410906d0` | - | only read |
+| `141094520` | `ddcff63e2c9e` | switches reloading on and off | called by `141084770`, `1410906d0` | - | whole for a run of a scenario, which needs: only read |
 | `141085f40` | `3f3d10e99120` | start of a weapon | only in a table of functions | `Piece::new` | whole |
-| `141081ba0` | `944bbcb61213` | numbers of a weapon without any settings. Its step is off until one is loaded | has the string "DefaultSceneRoot" | - | only read |
+| `141081ba0` | `944bbcb61213` | numbers of a weapon without any settings. Its step is off until one is loaded | has the string "DefaultSceneRoot" | - | whole for a run of a scenario, which needs: only read |
 | `141071f70` | `16ebf9fea519` | how much a charge slows the character down | called by `141087370` | `Arms::burden` | whole |
 | `141071020` | `77380b8cbb2e` | how much the sights slow it down | - | `Arms::burden` | whole |
-| `141073840` | `e28abfbb04f9` | another factor of its speed | - | - | only read |
+| `141073840` | `e28abfbb04f9` | another factor of its speed | - | - | whole for a run of a scenario, which needs: only read |
 | `14106e740` | `33762c8bd363` | whether something keeps it from moving, such as a stun, but not whether it is hidden or dead | Blueprint `FPSCharacter`, as a key is pressed | `Figure::press` | whole |
 
 #### Keys, view and camera of the player
@@ -1060,37 +1063,37 @@ How the bones of a model get their places (C-111). Only the functions that the c
 | `141092540` | `7a77e78986f6` | how far the player has turned up himself since a shot | called by `14106dbd0`, `141476980` | `Arms::turn` | whole |
 | `142e751f0` | `9eff75c1bdc3` | gives a turn to the side to the controller, of the engine | - | `Hands::follow` | whole |
 | `142e752b0` | `059a0314c0ef` | the same up and down, of the engine | - | `Hands::follow` | whole |
-| `142ec1960` | `2e41d73cbf1c` | adds up the turns to the side of a frame, of the engine | - | `Hands::follow` | without the factor of the user |
-| `142ec23c0` | `c95caeba7a27` | adds up those up and down, of the engine | - | `Hands::follow` | without the factor of the user |
-| `14309ead0` | `136deef3c832` | all input of a frame: keys, mouse, then the view, of the engine | - | `Arena::use_grips` | the order |
-| `14307bf50` | `6784abad19da` | keys and axes of a frame, of the engine | called by `14309ead0` | `Arena::use_grips` | the order |
+| `142ec1960` | `2e41d73cbf1c` | adds up the turns to the side of a frame, of the engine | - | `Hands::follow` | whole for a run of a scenario. Without the factor of the user |
+| `142ec23c0` | `c95caeba7a27` | adds up those up and down, of the engine | - | `Hands::follow` | whole for a run of a scenario. Without the factor of the user |
+| `14309ead0` | `136deef3c832` | all input of a frame: keys, mouse, then the view, of the engine | - | `Arena::use_grips` | whole for a run of a scenario, which needs: the order |
+| `14307bf50` | `6784abad19da` | sorts the key events of a frame by their number and then by the binding, of the engine | called by `14309ead0` | `Arena::use_grips` | whole for a run of a scenario, which needs: the order  |
 | `14113b9d0` | `d59c89120d9b` | turns the view after the input | - | `Hands::swing` | without `14113b4e0` |
 | `142edf750` | `51b234bccb0a` | turns the view by what was added up, of the engine | called by `14113b9d0` | `Hands::swing` | whole |
 | `142ed5750` | `39b086eaa1ef` | how the camera limits a turn, of the engine | - | `Hands::swing` | whole |
 | `142ed2660` | `a63b20b08e94` | limit up and down, of the engine | - | `Hands::swing` | whole |
 | `142ebd620` | `05e84cc2698a` | takes the limits of the view: 89.9° up and down, of the engine | called by `14112ee20`, `141410e20` | `ArenaHands`: `steepest` | whole |
 | `142af8400` | `0c7b49e5ec89` | the camera of a player takes its place and turn, of the engine | called by `1429f04e0`, +0x540 | `Hands::focus`, `Arena::focus` | the turn. The camera of the game stays as it is if no angle differs by more than 0.0001 degrees (`143babb50`), which is missing. The rest is for headsets and lenses |
-| `142edd080` | `611d7e717bf0` | frame of a controller, of the engine: first keys, mouse and view, then its own part, and then it forgets what would still turn the view | - | `Arena::lead`, `Hands::forget_jolts` | the order |
-| `142ed45c0` | `ca937c80c00d` | keys, mouse and view, of the engine | called through the table of the controller, +0xaa8 | `Arena::lead` | the order |
-| `142edeed0` | `c2137064e58e` | lets the camera look, of the engine | called through the table of the camera, +0x688, by `141139a20` and at the end of a frame by `142edf380` | `Hands::focus` | the order |
+| `142edd080` | `611d7e717bf0` | frame of a controller, of the engine: first keys, mouse and view, then its own part, and then it forgets what would still turn the view | - | `Arena::lead`, `Hands::forget_jolts` | whole for a run of a scenario, which needs: the order |
+| `142ed45c0` | `ca937c80c00d` | keys, mouse and view, of the engine | called through the table of the controller, +0xaa8 | `Arena::lead` | whole for a run of a scenario, which needs: the order |
+| `142edeed0` | `c2137064e58e` | lets the camera look, of the engine | called through the table of the camera, +0x688, by `141139a20` and at the end of a frame by `142edf380` | `Hands::focus` | whole for a run of a scenario, which needs: the order |
 | `142edf380` | - | lets the camera of a controller look, if it has one, of the engine | called by `142d51b00` at the end of a frame, not in the decompiled folder | `Arena::focus` | whole [disassembled] |
-| `142eca630` | `4837a2b2171f` | the same, without its first question | called by `142edeed0`, +0x720 | `Hands::focus` | the order |
-| `142edfb00` | `8b324e9a96dc` | the same for whom it looks at | called by `142eca630`, +0x750 | `Hands::focus` | the order |
+| `142eca630` | `4837a2b2171f` | the same, without its first question | called by `142edeed0`, +0x720 | `Hands::focus` | whole for a run of a scenario, which needs: the order |
+| `142edfb00` | `8b324e9a96dc` | the same for whom it looks at | called by `142eca630`, +0x750 | `Hands::focus` | whole for a run of a scenario, which needs: the order |
 | `142ee03c0` | `1e39ef173477` | asks the character for its camera, of the engine | called by `142edfb00`, +0x818 | `Hands::focus` | whole |
 | `1429f04e0` | `6ae1739fb252` | asks the first camera of a character that is in use, of the engine | called by `142ee03c0`, +0x5b8 | `Arena::choose_camera` | whole |
 | `142e79440` | `52c6259685b6` | turns the body like the view, of the engine | called by `142edf750`, +0x6f8 | `Hands::swing` | whole |
 | `142b9b950` | `764dcbdf6e68` | turns a part to a direction of the world, of the engine | called by `1407d1550`, `1409e3080` | `Rig::look` | whole |
 | `141028d70` | `9d2569c2466d` | turns a bot along its curve, with body and camera | called by `141038ae0`, `141455a10` | `Pilot::turns_to_point` | whole |
-| `1433648e0` | `65071de919f2` | a controller looks where its character does while nothing has its focus, of the engine | - | `Rig::follow` | without a focus, because nothing sets one |
+| `1433648e0` | `65071de919f2` | a controller looks where its character does while nothing has its focus, of the engine | - | `Rig::follow` | whole for a run of a scenario. Without a focus, because nothing sets one |
 | `143362a40` | `978eb5ba5782` | tick of such a controller, of the engine | called by `141038ae0` | `Rig::follow` | whole |
 | `141071380` | `b1871da45ad2` | chooses the camera in the eyes or the one behind the character | called by `1410717e0`, `1410880a0` | `Arena::choose_camera`, `Figure::level_sight` | whole |
 | `142c992d0` | `c5eb9c29e470` | moves the arm of a camera, of the engine | - | `Arena::place_camera`, `Arena::clear_way` | whole, without delays, which no profile has |
 | `142c984b0` | `4caa5d9915ae` | tick of the arm, of the engine | - | `Arena::place_camera` | whole |
-| `142c80ee0` | `65b7b8bf3668` | where the end of the arm is, of the engine | - | `Rig::place` | the place of the end |
-| `142c6f3f0` | `458ae5297ff4` | usual numbers of an arm, of the engine | - | `ArenaShots`: `camera` | the radius and the channel |
+| `142c80ee0` | `65b7b8bf3668` | where the end of the arm is, of the engine | - | `Rig::place` | whole for a run of a scenario, which needs: the place of the end |
+| `142c6f3f0` | `458ae5297ff4` | usual numbers of an arm, of the engine | - | `ArenaShots`: `camera` | whole for a run of a scenario, which needs: the radius and the channel |
 | `14103fb80` | `0b02588d7595` | brings a character back along its way: its place and its view | - | `Arena::go_back`, `Trail::view` | whole |
-| `14113ba30` | `0c04a68a5f8e` | shows hits, shots and damage of the weapon in the hand | called by `141080570` | `Arms::counted` | hits and shots |
-| `142b9b5b0` | `5397a55662e5` | puts a part somewhere and turns it as a whole, of the engine | called by `141064600`, `142b4a9e0` | `Figure::face`, `Lean::turned` | the turn |
+| `14113ba30` | `0c04a68a5f8e` | shows hits, shots and damage of the weapon in the hand | called by `141080570` | `Arms::counted` | whole for a run of a scenario, which needs: hits and shots |
+| `142b9b5b0` | `5397a55662e5` | puts a part somewhere and turns it as a whole, of the engine | called by `141064600`, `142b4a9e0` | `Figure::face`, `Lean::turned` | whole for a run of a scenario, which needs: the turn |
 | `142b9b8d0` | `9371a8596c3e` | keeps the turn of a part against that on which it hangs, of the engine | called by `142b4a120`, `142b9b950` | `Figure::face` | whole |
 | `142bf0fc0` | `74a57b33cf04` | tells a controller where its character is and looks, of the engine | called by `142ed8cf0` | `Figure::face` | whole |
 | `142ed8cf0` | `17c17635b55b` | the same for the player, of the engine | - | `Hands::appear` | whole |
@@ -1109,8 +1112,8 @@ How the bones of a model get their places (C-111). Only the functions that the c
 | `1410809a0` | `a53815a473f6` | wants the sights | called by `1414727d0` | `Arms::want_sights`, `arms.json`: `want_sights` | whole |
 | `141080a30` | `c3ea62b33f78` | does not want them any more | called by `1411387f0`, `141472860` | `Arms::want_sights`, `arms.json`: `leave_sights` | whole |
 | `141089810` | `2615e550ca6e` | lowers them | called by `141065350`, `14107e1c0` | `Arms::lower`, `arms.json`: `lower`, `lowered` | whole |
-| `141094650` | `ba2e2bad113b` | how large they show things, and how far the mouse turns | called by `141085f40`, `14108be50` | `Arms::zoom` | with the usual settings of the user |
-| `14113bf90` | `9ebe004eaf29` | how far the mouse turns with all factors | called by `141083fe0`, `141089810` | `Arena::shown` | the factor of the sights |
+| `141094650` | `ba2e2bad113b` | how large they show things, and how far the mouse turns | called by `141085f40`, `14108be50` | `Arms::zoom` | whole for a run of a scenario, which needs: with the usual settings of the user |
+| `14113bf90` | `9ebe004eaf29` | how far the mouse turns with all factors | called by `141083fe0`, `141089810` | `Arena::shown` | whole for a run of a scenario, which needs: the factor of the sights |
 | `141138c30` | `49174d31209b` | takes the factor of the sights for that | called by `141083fe0`, `141089810` | `Arena::shown` | whole |
 | `141097810` | `c68a14a479df` | draws the recoil of a shot | called by `141091260` | `arms.json`: `recoil` | whole |
 | `141098100` | `207a51dc4cf8` | step of that | called by `1414773a0` | `arms.json`: `recoil_on` | whole |
@@ -1124,7 +1127,7 @@ How the bones of a model get their places (C-111). Only the functions that the c
 | `141093e80` | `0bab4a4b8c8d` | factor for crouching and sights | called by `141084cc0`, `141091260` | `arms.json`: `kick` | whole |
 | `141084e20` | `8caa9aa26624` | recoil up, of which the view does a part | called by `141080aa0`, `141084510` | `arms.json`: `kick_up` | whole |
 | `141084ff0` | `b8ea86cbbe15` | the same to the side | called by `141080aa0`, `141084510` | `arms.json`: `kick_right` | whole |
-| `142bdb4d0` | `c3e3afbd75ef` | value between two points of a curve, of the engine | called by `142bdadc0`, `142beb1e0` | `curve` | for cubic curves |
+| `142bdb4d0` | `c3e3afbd75ef` | value between two points of a curve, of the engine | called by `142bdadc0`, `142beb1e0` | `curve` | whole for a run of a scenario, which needs: for cubic curves |
 | `141070350` | `e1e77ec6a4cc` | begins to turn the view after a hit | called by `141085500`, `141407160` | `Jolts::punch` | whole |
 | `14106b720` | `5a20b2542010` | step of that | called by `141405270` | `Jolts::flinch` | whole |
 | `14108c400` | `b4983283aec4` | how far shots go beside the view by that | called by `14108b880`, `14108cee0` | `Jolts::lean`, `Arena::scatter` | whole |
@@ -1138,7 +1141,7 @@ How the bones of a model get their places (C-111). Only the functions that the c
 | Address | Fingerprint | What it does | How to find it | In AimPort | Read |
 |---|---|---|---|---|---|
 | `141139a20` | `44ffa61ca7a8` | the controller's own part of a frame: the camera, the aim assist and the trigger bot | - | `Arena::lead`, `Arena::help`, `help.json`: `frame` | whole |
-| `1411dedc0` | `4468bf440ce5` | whether a challenge runs | called by `141012ff0`, `141015010` | `Arena::help` | always, in the arena |
+| `1411dedc0` | `4468bf440ce5` | whether a challenge runs | called by `141012ff0`, `141015010` | `Arena::help` | whole for a run of a scenario, which needs: always, in the arena |
 | `1411ded80` | `325a989228b6` | GetBotSpawnMode: 0 in free play, else 1 | only in a table of functions, for the Blueprint `FPSCharacter` | `Arena::die` | whole |
 | `141132d50` | `4c17a0e8583e` | looks for a target | called by `141139a20` | `Arena::seek` | whole |
 | `141064000` | `fb960bc87614` | lowers toggled sights when the player jumps | bound to the event `InputJumpPressed` of the Blueprint `FPSCharacter` | - | whole. It does nothing without `ToggleADS`, which is a setting of the player |
@@ -1150,7 +1153,7 @@ How the bones of a model get their places (C-111). Only the functions that the c
 | `141134de0` | `083e4243f2e8` | begins a break | - | `help.json`: `break_off` | whole |
 | `141135100` | `98ef814c0961` | end of the break | - | `help.json`: `go_on` | whole |
 | `14107f1a0` | `f9c118a8041c` | begins to help after `AABackOnTimer` | set as a timer of the character (+0x4d0) by `14107f440` | `Clock::Late` | whole |
-| `141138c40` | `4b4bbb9be7e7` | the key for the help, and the one that keeps shooting | - | `Arena::hear` | without the second one, which has no key |
+| `141138c40` | `4b4bbb9be7e7` | the key for the help, and the one that keeps shooting | - | `Arena::hear` | whole for a run of a scenario. Without the second one, which has no key |
 | `14113a720` | `b78f835396e2` | frame of the trigger bot | called by `141139a20` | `help.json`: `watch`, `take` | whole |
 | `141297d80` | `44ec10f5e943` | the score of a run | called by `141293e20`, `1412a10f0`, `14138a500` | `Arena::points` | whole |
 | `14106b300` | `381d1001efbc` | adds up shots, hits and damage of the weapons in the hands | called by `141293e20`, `141297d80` | `Arena::counts_weapon`, `count_bullet`, `count_mark` | whole |
@@ -1160,8 +1163,8 @@ How the bones of a model get their places (C-111). Only the functions that the c
 | `1411de770` | `fed043cc8f18` | points for the distance | called by `141297d80` | `Score::way` | whole |
 | `14136c260` | `ea09f9077aa7` | mean size of the bots | called by `14136b0b0`, `14136bd00` | `Adapted::worth` | the number |
 | `14136c330` | `54895a784c74` | mean speed of the time | called by `14136b0b0`, `14136bd00` | `Adapted::worth` | the number |
-| `141131fd0` | `f9aae09b6915` | makes the controller of a player: every how many seconds the distance is measured (+0x608) | - | `ArenaScore`: `every` | that |
-| `1411326c0` | `581deaa8a7dc` | begins to count at the start of a run | called by `141136ae0` | `Arena::begin_score` | the distance and the strafes |
+| `141131fd0` | `f9aae09b6915` | makes the controller of a player: every how many seconds the distance is measured (+0x608) | - | `ArenaScore`: `every` | whole for a run of a scenario, which needs: that |
+| `1411326c0` | `581deaa8a7dc` | begins to count at the start of a run | called by `141136ae0` | `Arena::begin_score` | whole for a run of a scenario, which needs: the distance and the strafes |
 | `141137770` | `3c9d0718bea0` | measures the distance, if the keys fit | set as a timer by `1411326c0` | `Arena::measure_way`, `Score::walk`, `Score::fits` | whole |
 | `1411376c0` | `7e7bc739309d` | the key of the target to a side, for this | called by `141137770` | `Score::heed` | whole |
 | `141139380` | `cad08a3dcc6c` | both keys of the target | called by `141137770` | `Score::heed` | whole |
@@ -1182,16 +1185,16 @@ How the bones of a model get their places (C-111). Only the functions that the c
 | `14107b100` | `f354b3f40249` | the key that counts for strafes | called by `14107bb80`, `14107c2c0` | `Arena::count_strafes` | whole |
 | `14107c270` | `72d0901af8ff` | ends the counting of strafes | called by `141136790` | - | whole. The strafe that still goes on gives nothing |
 | `14119dbb0` | `777b5584df03` | reads `DistanceScoreCondition` | called by `14117ba70` | `play/worth.rs`: `step` | whole |
-| `1413a15b0` | `67a67d9b6061` | frame of the game itself: reckons the score for the screen | - | `Arena::still` | that |
+| `1413a15b0` | `67a67d9b6061` | frame of the game itself: reckons the score for the screen | - | `Arena::still` | whole for a run of a scenario, which needs: that |
 | `1412a10f0` | `40c0d6a703fb` | writes the score down for the screen | called by `1413a15b0` | `Arena::points` | whole |
 | `140d363c0` | `2751552c07ce` | accuracy on the screen | called by `140d3ba90` | `core/tally.ts` of the page | whole |
 | `140d365b0` | `18f75195476e` | score in a minute | called by `140d3bb80` | `core/tally.ts` of the page | whole |
-| `140d41eb0` | `a31f44fb8866` | seconds of the run for the screen, in real time | called by `1413a15b0` | `core/tally.ts` of the page | that |
-| `1414219c0` | `e7352f13c866` | every how many seconds the screen takes new numbers | - | `core/tally.ts` of the page: `SAMPLE` | that |
+| `140d41eb0` | `a31f44fb8866` | seconds of the run for the screen, in real time | called by `1413a15b0` | `core/tally.ts` of the page | whole for a run of a scenario, which needs: that |
+| `1414219c0` | `e7352f13c866` | every how many seconds the screen takes new numbers | - | `core/tally.ts` of the page: `SAMPLE` | whole for a run of a scenario, which needs: that |
 | `14113a330` | `c1c9045674dd` | shoots for the player | called by `14113a720` | `help.json`: `shoot` | whole |
 | `1411372d0` | `9926451594a1` | whether nothing is between two, on the channel Visibility | called by `14113a720`, `141139bb0` | `Arena::look_along` | whole |
 | `141132b00` | `91fe316839dc` | what is straight ahead | called by `14113a720`, `141412b80` | `Arena::ahead` | whole |
-| `141075b90` | `87aae691de30` | where a projectile would meet somebody | - | `Arena::foresee` | without the picture of it |
+| `141075b90` | `87aae691de30` | where a projectile would meet somebody | - | `Arena::foresee` | whole for a run of a scenario. Without the picture of it |
 | `141069c50` | `1ae18f1b8f9b` | the same for a time | called by `141075b90`, `141404a90` | `Arena::meeting` | whole |
 | `141065a60` | `2ebba581b43f` | from where that is reckoned | called by `1410702e0`, `141075b90` | `Arena::meeting` | whole |
 | `1410803f0` | `3e6aba5f838c` | lets go of the trigger and ends the help | called by `141048c90`, `14106d980` | `Arms::let_go`, `help.json`: `release` | whole |
@@ -1209,9 +1212,9 @@ How the bones of a model get their places (C-111). Only the functions that the c
 | `14103ec20` | `3b766a778084` | begin of a dash that takes some time: view, keys, weight and weapon | only in a table of functions | `Figure::arm_dash`, `Figure::begin_dash` | whole |
 | `1410532b0` | `54576ec10849` | tells all abilities about a respawn, of which only those that lead back do something | listens to an event that `141064600` sends (`141053c10`) | `Trails::forget` | whole |
 | `141053ef0` | `5e4e7c057e9f` | keys of all abilities in a frame | only in a table of functions | `Arena::press_skills`, `Arena::each_skill`, `Figure::feel_keys`, `Figure::use_key` | whole |
-| `142bb4e90` | `5bc1b85ea7a4` | place on a curve through some points, of the engine | called by `141028860`, `141028aa0` | `recall.rs`: `along` | without constant speed, which the way back does not use |
-| `142ba7710` | `a2dc5b0dd913` | direction of such a curve at its points, of the engine | - | `recall.rs`: `slope` | for the kind of points that the way back has |
-| `140c32b30` | `0ab398db7dbe` | value of a curve between two points, of the engine | called by `142bb4e90` | `recall.rs`: `along` | for the kind of points that the way back has |
+| `142bb4e90` | `5bc1b85ea7a4` | place on a curve through some points, of the engine | called by `141028860`, `141028aa0` | `recall.rs`: `along` | whole for a run of a scenario. Without constant speed, which the way back does not use |
+| `142ba7710` | `a2dc5b0dd913` | direction of such a curve at its points, of the engine | - | `recall.rs`: `slope` | whole for a run of a scenario, which needs: for the kind of points that the way back has |
+| `140c32b30` | `0ab398db7dbe` | value of a curve between two points, of the engine | called by `142bb4e90` | `recall.rs`: `along` | whole for a run of a scenario, which needs: for the kind of points that the way back has |
 
 ### Read, not translated
 
@@ -1242,7 +1245,7 @@ Somebody has read these, and what they do is in `docs/porting-followup.md`, most
 | `1410700a0` | `94b2c5a0da64` | lets nothing hurt a character (`OverrideInvulnerable`), which only the Blueprint `FreeplayManager` names | called by `141406d70` |
 | `141054eb0` | `b786356a0c33` | fills the charges at the start | - |
 | `141071050` | `327506e9d771` | protection by an ability | called by `1410402a0` |
-| `1410640d0` | `3d49126e89f0` | ends that protection | - |
+| `1410640d0` | `3d49126e89f0` | lets a character fly or walk, for a script, which no code of the game calls | - |
 
 #### Others
 
@@ -1264,14 +1267,14 @@ Somebody has read these, and what they do is in `docs/porting-followup.md`, most
 | `14102d7b0` | `6e8ef9928ef7` | timer of the aim: passes its share of a move to `141027450`, 3 | only in a table of functions |
 | `1410a7320` | `40627ba07f00` | controller of the player | called by `14102a1f0` and many others |
 | `14109f9a0` | `bcf6971b707b` | takes a character out of the list of all, only when it is destroyed: no Blueprint calls it by its name `RemoveCharacter` (`14140c210`) | called by `141065830`, `14140c210` |
-| `14104c8a0` | `db824007c01e` | shape of a pillar | - |
-| `14104d0d0` | `99b0bb437a9b` | shape of a box | - |
-| `14104d4b0` | `ecce68b0c4d3` | shape of a ball | - |
+| `14104c8a0` | `db824007c01e` | shape of a pillar, for the preview of skins | - |
+| `14104d0d0` | `99b0bb437a9b` | shape of a box, for the preview of skins | - |
+| `14104d4b0` | `ecce68b0c4d3` | shape of a ball, for the preview of skins | - |
 | `1411116b0` | `6e7dd48aaaae` | finds the actors of a map | called by `1410367b0` |
 | `142d36520` | `ca7344784d55` | first thing that a ball meets for some kinds, of the engine | called by `141064600`, `14106e520` |
-| `142d40540` | `e1708c040c78` | how deep a body is in another one, of the engine | called by `142d431e0` |
+| `142d40540` | `e1708c040c78` | adds a second way out to a first one, of the engine | called by `142d431e0` |
 | `142a0c4e0` | `9c10d908b27d` | tick of an actor, of the engine | called by `141053ef0`, `1410550e0` |
-| `142a08970` | `91dfd3df06f0` | time that an actor has, of the engine | - |
+| `142a08970` | `91dfd3df06f0` | hides an actor or shows it, of the engine | - |
 | `142d49590` | `a51fbf0c1568` | runs the delays of Blueprints, of the engine | called by `142a0c4e0` |
 | `142d52a80` | `95a8bca935df` | runs one of them, of the engine | called by `142d49590` |
 | `14304e390` | `ae561e5a3b68` | runs a group of ticks, of the engine: `Arena::frame`, whole | only in a table of functions |
@@ -1343,6 +1346,302 @@ These have no address. They were unpacked from the game and read as text.
 | `DefaultEngine.ini` | which kinds of things stop each other |
 | `ProfileDefaults` | values of settings that a file leaves out |
 | Curve `StartAimAtTargetCurve`, meshes of the bodies | how a move of the aim begins, and that a cylinder has eight sides |
+
+### Functions of KovaaKs that those above call
+
+These were only found through their callers.
+
+| Address | Fingerprint | What it does | How to find it | In AimPort | Read |
+|---|---|---|---|---|---|
+| `1411b5550` | `a687e5c5702d` | reads a whole scenario: its values, sections and map | called by `14116a9b0` | `Document::loaded`, `play/plain.rs` | whole |
+| `1411b2bf0` | `e0d53209fd11` | reads a movement ability | called by `141169d50` | `play/abilities.rs` | whole |
+| `1411b77e0` | `e01a8d02093e` | the player's own settings of a weapon | called by `1411c3e70` | - | whole. Nothing of a scenario is in it |
+| `141185650` | `8e0b916d14b4` | reads a jetpack | called by `1411a9180` | `constants/kovaaks/settings/character.json` | whole |
+| `141182b10` | `ce51bd9e878e` | reads the size, the head and the hiding of a body | called by `1411a9180` | `play/roles.rs` | whole |
+| `1411a8ab0` | `be0bdb7f8899` | reads a rotation of bots | called by `1411680d0` | `play/roles.rs` (`cast`) | whole |
+| `14119de80` | `718ccbebce75` | reads how a field of view is measured | called by `141178720`, `141183980` | - | missing. It only changes the picture |
+| `14119ef80` | `96395e6b5a27` | reads the kind of a sensitivity | called by `141178720` | - | whole. Only the player's own settings have one |
+| `14119eb90` | `ce6d13f5b8e2` | reads the picture of the sights | called by `141178720`, `1411bb960` | - | whole. It only changes the picture |
+| `14119e720` | `1a7a27bb9dc8` | reads the look of a projectile | called by `1411bb960` | - | whole. It only changes the picture |
+| `14119ff30` | `573bb2c85e35` | reads the kind of a charge | called by `1411bb960` | - | whole. Nothing asks for it (C-107) |
+| `14119f880` | `c4a994bff2d8` | reads the kind of movement of the arms with a weapon | called by `1411bb960` | - | whole. It only changes the picture |
+| `14119d7c0` | `e0c652b70856` | reads the kind of aim of a bot | called by `1411a6180` | `play/controller.rs` (`sight`) | whole |
+| `14119f400` | `fded72835fd9` | reads the sound of a shot | called by `1411bb960` | - | whole. It is only heard |
+| `14119e570` | `86894e8d3309` | reads what a bot does when it sees the player | called by `1411af040` | `play/controller.rs` (`habit`) | in part: the choices were not compared line by line |
+| `141169690` | `473324213992` | finds a melee ability by its name | called by `141053330` | `play/plain.rs` (`find`) | whole, but not from files of others |
+| `14116bd80` | `8aa9925d58f4` | finds a weapon ability by its name | called by `141053330` | `play/plain.rs` (`find`) | whole, but not from files of others |
+| `14116b6f0` | `6c982f69b7d4` | finds a sprint by its name | called by `141053330` | `play/plain.rs` (`find`) | whole, but not from files of others |
+| `14116a340` | `3ccfb3efa1f1` | finds a way back by its name | called by `141053330` | `play/plain.rs` (`find`) | whole, but not from files of others |
+| `14116c900` | `de96023c5a33` | finds the player's own settings of a weapon | called by `14113bad0` | - | whole. Nothing of a scenario is in it |
+| `141119f90` | `a97edeb6c31d` | reads three numbers of an old map | called by `141116e50`, `141117790` | `map/reflex.rs` (`point`) | in part: with one axis that is no number, all three count as none |
+| `14111f760` | `a4a7cabf7224` | fills the list of the kinds of objects in old maps | called by `1411215b0` | `map/objects.rs` | in part: the table was not compared |
+| `14115e710` | `bfb62644ed75` | the values of an empty scenario | called by `141167c10`, `1411680d0` | `constants/kovaaks/settings/scenario.json` | whole |
+| `14104e180` | `076a500e1201` | chooses the parts of a body that are shown | called by `1410512e0` | - | whole. No shot asks for it |
+| `14104dd70` | `7aabfdd874bb` | chooses the parts of a body that shots can hit | called by `14104d970`, `1410512e0` | `Shells::limbs` | whole |
+| `141081110` | `baae6b5318a5` | sorts the targets of an explosion if there are many | called by `141081530` | `Arena::blow_up` | in part: only the owner comes first, the others keep their own order |
+| `14106b930` | `c0fe8023153f` | locks all characters for 3 s after a run | called by `141063870` | - | missing. Nothing plays after a run |
+| `1411f4b40` | `79e55bb71b98` | gives everybody a new life by a key | called by `1411f4a60` | - | missing. It does nothing during a run that counts |
+| `141136fa0` | `5a0dd63b947c` | asks Windows whether the key for shots is down | called by `141136eb0` | - | whole. It belongs to the computer |
+| `14113bfe0` | `dc6d802a7fdb` | the sensitivity of the player with a weapon | called by `141089810`, `14108a440` | - | whole. It belongs to the settings of the player |
+| `1410810a0` | `12f226d1d48a` | draws one of a list of sounds | called by `141085c50`, `141089aa0` | - | whole. It uses up a random number, but the chance of a run cannot be repeated anyway |
+| `14102ff10` | `f18aaccb5ef4` | tells others the name of a movement profile | called by `1410294b0`, `141031a00` | - | whole. Nothing that plays hears it |
+| `14102b720` | `e3fae2a577ab` | the time until the next movement profile | called by `141031a00`, `141035600` | `constants/kovaaks/pilot.json` | whole |
+| `14102e620` | `b682a0cf7ef0` | sets the chance of abilities | - | - | not sure: only a Blueprint can call it, and none was found |
+| `1410490c0` | `5152b1e0846f` | begins to record a movement | called by `141048830` | - | whole. Only the player's own recordings use it |
+| `141028440` | `5c0d494d582f` | gives a bot of the skills training a brain | called by `14125aef0` | - | whole. No scenario begins that training |
+| `14107e620` | `04f0c76050ff` | tells others that the weapon has changed | called by `14107f9b0`, `14107fd30` | - | in part: who hears it was not followed |
+| `141076cc0` | `ab5d173cff6d` | notes a hit of a projectile for the statistics | called by `141077e00` | - | in part: who reads the list was not followed |
+| `14136c640` | `e53746ab8dc2` | tells others how well the player does | called by `14136b0b0`, `14136bd00` | - | whole. `Arena::adapt` does what it changes |
+| `1411efd30` | `d0dc9aef5c29` | how many seconds are left | called by `1411e9170`, `1411ea850` | `Arena::run_out` | whole, but by the frames and not by the clock of the computer |
+| `141094060` | `4e16cba97451` | counts a hit of the player on another team | called by `1410786b0`, `141078a10` | `Arena::count_hit` | whole |
+| `14107b190` | `4f43f2e28f53` | rounds the key of a strafe | called by `14107bb80` | `Arena::begin_strafe` | whole |
+| `141062520` | `9c61333fbce9` | adds up damage for the statistics | called by `14103cac0`, `14103e640` | - | whole. Only `1410925e0` reads it |
+| `14102b1c0` | `1a691d986125` | after an answer to a wall: blocks the next one for 0.35 s | called by `141035ca0` | `swap`, `unblock` in `constants/kovaaks/pilot.json` | whole |
+| `141031180` | `4244c5f081d7` | sets the time until a bot answers a wall | called by `1410390f0` | `notice`, `answer_block` in `constants/kovaaks/pilot.json` | in part: K29 |
+| `141031de0` | `1ff999a08a86` | the time until a bot draws again whether it wants abilities | called by `14103a640` | `wish` in `constants/kovaaks/wishes.json` | whole |
+| `1410308a0` | `4930eb24176a` | the time until a bot answers a hit | called by `14102cc10` | `hit`, `answer_hit` in `constants/kovaaks/pilot.json` | whole |
+| `141031350` | `290ad52b25e2` | the pause after a bot has seen the player | called by `141038ae0` | `sight_cooled` in `constants/kovaaks/pilot.json` | whole |
+| `141030530` | `9e950c3c4045` | the time until a bot answers what it sees | called by `141038ae0` | `react_to_sight` in `constants/kovaaks/pilot.json` | whole |
+| `141030fc0` | `fad79fa87e27` | the time after which a bot dies because it sees the player | called by `141038ae0` | `die_by_sight` in `constants/kovaaks/pilot.json` | whole |
+| `1410306f0` | `db6e91b519da` | the time until the aim of a bot sees somebody | called by `14102aa00` | `look`, `see` in `constants/kovaaks/aim.json` | whole |
+| `141073f40` | `a2d8625e0cf6` | connects the time line of the crouch with its curve | called by `14105d270` | `zones/stance.rs` | whole |
+| `141037cf0` | `4b2d5e8a22af` | turns a bot ahead or back | called by `141027920` | `turn_ends` in `constants/kovaaks/pilot.json` | whole |
+| `1410363a0` | `495d98382d7a` | begins the times of both directions of a bot | called by `14102f7a0`, `141037730` | `start_clocks` in `constants/kovaaks/pilot.json` | whole |
+| `141078e90` | `63ec57b87692` | begins to show a projectile beside its way | called by `141079000` | - | missing. It only moves what is seen, not what hits |
+| `141048760` | `48b3e47e4128` | sets a recording back to its begin | called by `141048a40`, `141048b60` | `Deck::play`, `Deck::start` | whole |
+| `141032a00` | `878d7370bcb8` | gives the controllers their profiles again | called by `14109f8b0` | - | not sure: nothing was found that calls it |
+| `141033a80` | `8e42e6049aa3` | the answer of a bot to a collision | called by `1410333f0` | `answer_collision` in `constants/kovaaks/pilot.json` | whole |
+| `14102b160` | `92ec56c29053` | stops that answer | called by `141035ca0` | `swap` in `constants/kovaaks/pilot.json` | whole |
+| `141137f80` | `f1c992f89a96` | a key for flying up without a collision, which works in every frame | called by `141138c40` | - | missing |
+| `14102af00` | `dec0e37a21ec` | stops the time until the next profile | called by `141027920`, `141062060` | `leave_keys`, `after_first` in `constants/kovaaks/pilot.json` | whole |
+| `14102ebe0` | `3e988d88b211` | which way counts for a bot that follows the keys of the player | called by `141027920` | `follow_keys` in `constants/kovaaks/pilot.json` | whole |
+| `141048080` | `b1a2992eb528` | begins a recording by its name | called by `141048b60`, `141048bf0` | `Deck::play` | whole for a run: only the player begins one by its name |
+| `141048250` | `322b69bf8e79` | begins a recording that is there already | called by `141048a40` | `Deck::play`, `Pilot::change` | whole |
+| `14103fe60` | `932ff96f743a` | makes the time line of a way back | called by `14103f8b0` | `Arena::go_back`, `frame` in `constants/kovaaks/abilities.json` | whole |
+| `1410a1010` | `631577b82672` | adds the turn of the mouse to a view | called by `14113b4e0` | - | missing. Only the setting `SubtickMouseInput` needs it, which is off at first |
+| `141076e20` | `1f198d951baf` | notes whom a projectile has hit already | called by `1410786b0` | - | in part: what an old entry does was not followed |
+| `141095020` | `9d7096098369` | makes the time line of the sights | called by `141081ba0` | `sights_go_on` in `constants/kovaaks/arms.json`, `Arms::see` | whole |
+| `141094ac0` | `d3398c8cbbf7` | makes the time line of a reload of the whole magazine | called by `141081ba0` | `constants/kovaaks/arms.json` | whole |
+| `141094810` | `fcd30ad3a629` | makes the time line of the recoil | called by `141081ba0` | `kick_step` in `constants/kovaaks/arms.json` | whole |
+| `141094d70` | `3eadf4bcf188` | makes the time line of the factor after a limit: from 0.25 to 1 in 0.1 s | called by `141081ba0` | `constants/kovaaks/arms.json` | whole |
+| `1413ee8c0` | `b7269b62c0ec` | lets the Blueprint read an old map | called by `14109fc50` | `read/map.rs` | whole |
+| `1411199e0` | `d2e8b42725f6` | adds an object of an old map to the world | called by `141119b50`, `141119c60` | `map/reflex.rs`: `Entity::add_to` | whole |
+| `141036ea0` | `1a4c0761b6a3` | lets a bot hear of waypoints, jumps and crouches | called by `1410294b0` | - | in part: who tells it and what that does was not followed |
+| `140f29020` | `fe41c97cc633` | multiplies two turns, of the physics | - | `Rotation::after` | in part: 64 bits and another order of steps |
+| `140f3ad70` | `4bf0da0693f4` | adds an entry of 24 bytes to a list with free places | - | - | whole. Only a container; the last freed place is filled first |
+| `141023910` | `8813b3ead442` | signs up a function for an event of the controller of a bot | - | - | whole. Only fills a list; no sender of these events found in the controller |
+| `141029290` | `ed75f9724300` | lets go of jumping and crouching, then waits before the next of both | - | `pilot.json`: `pause_keys` | in part: the drawn time is not worked out in steps of 32 bits |
+| `14102f370` | `c4e48b5cd56e` | copies the names of the weapons of a character | - | `play/weapons.rs`: `names` | whole |
+| `141030a60` | `e98ec647068a` | forgets the damage after a time, or at once without one | - | `pilot.json`: `hit`, `forget_pain` | whole |
+| `141030c40` | `9ea328e6bc3b` | begins the pause after a reaction to damage | - | `pilot.json`: `hit`, `cool_down` | whole |
+| `141031c10` | `9c13e30f60a0` | begins the time until the next turn ahead or back | - | `pilot.json`: `turn_ends`, `start_clocks` | whole |
+| `1410331d0` | `615cefae24ad` | turns because of a wall, then takes no notice of walls for 0.35 s | - | `pilot.json`: `answer_block` | in part: ours begins the 0.35 s before the turn, not after it |
+| `1410359f0` | `2d26fae129c2` | draws the time until the next turn to the other side | - | `pilot.json`: `start_aside` | in part: the time is not worked out in steps of 32 bits |
+| `141035c40` | `d5de4dc69b8f` | lets a bot notice walls again and stops its answer to one | - | `pilot.json`: `unblock` | whole |
+| `1410393e0` | `ed3d4c8496ba` | presses keys toward a character to which a bot is tied | - | - | whole. Only a function for Blueprints sets that character, and our docs found no call of it |
+| `14103ab60` | `4db14dc8c302` | shows the laser of a bot | - | - | whole. It only gives places and colour to a particle effect |
+| `1410422c0` | `8c32b14619b4` | turns a speed along the slope of a floor | - | `ground.rs`: `flattened` | in part: 64 bits instead of 32 |
+| `14104a5e0` | `97a3227569fd` | finds a recording by its name, or loads it from its own file | - | - | whole. Only a command, a Blueprint function and widgets ask for it; scenarios bring their own recordings |
+| `14104e460` | `9536446ce77f` | head and body of the box that everything hits | - | `Shells::limbs` | whole |
+| `14104e5c0` | `779a468683de` | shapes that only projectiles hit, by type and head | - | `Shells::limbs` | whole |
+| `1410531d0` | `4e4fbe912e37` | copies the names of the abilities of a character | - | `play/abilities.rs`: `skills_of` | whole |
+| `141053eb0` | `54576ec10849` | tells all abilities of a character that its weapon begins to shoot | - | `Figure::pull_trigger` | whole |
+| `141073c70` | `12574ed4eefa` | puts the movement of a profile into a character again | - | - | whole. Both callers do nothing while a run is played (`1411f16d0`) |
+| `14107f820` | `50eb097251a2` | the controller of a character, if it is a player | - | `Holder::is_player` | whole |
+| `1410851c0` | `ee2877e57df9` | turns the view of a player up by a kick | - | `Arena::jolt`, `Hands::jolt` | in part: ours has no limit of 1e-8, and works with 64 bits without the scale |
+| `141085360` | `38f0e501d12b` | turns the view of a player to the right by a kick | - | `Arena::jolt`, `Hands::jolt` | in part: ours has no limit of 1e-8, and works with 64 bits without the scale |
+| `14108ecc0` | `8a86a494e69a` | plays the sound of a hit | - | - | whole. It only plays a sound and notes when; `BlockHitSounds` stops it |
+| `14109d300` | `dc495fd2e33b` | adds an object to the list of its class, in the last freed place first | - | - | whole |
+| `1410a01f0` | `133fd64e85de` | begins to count the time of a run for statistics | - | - | whole. It only counts, but its timer lies in the shared heap, which our docs name as a limit |
+| `1410a19d0` | `cfe01190b8eb` | finds the state of a key in the input of the player | - | - | whole. Only input devices; ours gets what the player does directly |
+| `1410dfd60` | `312371ecc8dd` | asks the server for the number of a leaderboard | - | - | whole. It only makes a request (`GetLeaderboardIdAsync`) |
+| `1411168a0` | `0c5a542a5a18` | reads the version of an old map before its second dot | - | `map/reflex.rs`: `release` | in part: 64 bits instead of 32, and no hexadecimal numbers |
+| `1411322d0` | `780a6b7998d4` | makes the usual entry for the sensitivity of another game | - | - | whole. Only names and formulas of the settings for the mouse |
+| `141162090` | `1828be1d7a86` | moves the settings of a scenario to another place in memory | - | - | whole. It changes no value |
+| `141162690` | `7f6a3349b949` | copies the settings of a scenario | - | - | whole. It changes no value |
+| `141168ef0` | `9c812c9cdb3c` | finds a dodge profile by name, or loads its file in the editor | - | `plain.rs`: `find` | whole for a run. The conversion prefers equal letters (`file/profiles.rs`), the game takes the first one |
+| `14116c430` | `a2d4a0c2b3bf` | finds a weapon by name, or loads its file in the editor | - | `plain.rs`: `section` | whole for a run. The conversion prefers equal letters (`file/profiles.rs`), the game takes the first one |
+| `1411769f0` | `043059ef49db` | moves the settings of a scenario into a new one | - | - | whole. It changes no value |
+| `141185150` | `7b9eaa7e6261` | takes a shot from the magazine of some weapons in old scenarios | - | `play/weapons.rs`: `magazine` | whole |
+| `14119d580` | `13b2be705395` | reads how a bot follows waypoints | - | `controller.rs`: `known` | whole for a run. The conversion follows for unknown words that begin with follow (`path/read.rs`) |
+| `14119da00` | `eff4ccfcec77` | reads the type of a shape | - | `play/roles.rs`: `shape_of` | whole for a run. The conversion minds capitals (`body/read.rs`, `common/rise.rs`) |
+| `14119f640` | `0fdc1322441a` | reads how a bot answers the strafes of its target | - | `controller.rs`: `known` | whole |
+| `14119faf0` | `6de190394aee` | reads how a weapon shoots, and what bursts of old files are | - | `play/weapons.rs`: `category` | whole for a run. The conversion does not take unknown words and bursts as automatic (`weapon/read.rs`, `weapon/hits.rs`) |
+| `1411a01a0` | `f148ac374594` | reads whether a weapon shoots rays, projectiles or nothing | - | `play/weapons.rs`: `kind` | whole |
+| `1411a0470` | `ed4122a8d822` | reads a number if the setting is there | - | `plain.rs`: `number`, `weapons.rs`: `number_of` | whole |
+| `1411a04f0` | `6a158a9605e1` | reads a list of numbers | - | `plain.rs`: `list`, `number` | whole |
+| `1411a0c60` | `814e8220f7a6` | reads the kick of each shot of a row | - | `play/weapons.rs`: `list` | in part: the usual list for a weapon without the first entry is not compared |
+| `1411a1180` | `6619bbae2829` | reads four numbers of a spread, or takes the usual ones | - | `plain.rs`: `spread` | whole |
+| `1411a1420` | `7361dcdea9a5` | splits a list of names and fills it up behind | - | `controller.rs`: `parts`, `weapons.rs`: `names` | whole |
+| `1411a15d0` | `c95d2c7fdfe1` | reads a vector | - | `plain.rs`: `vector` | whole |
+| `1411a51a0` | `2212eac57767` | reads when a bot uses an ability | - | `play/abilities.rs`: `settings` | whole |
+| `1411a7500` | `0be12688aad1` | reads a bot | - | `controller.rs`, `play/abilities.rs`: `tries`, `play/roles.rs` | whole |
+| `1411b1bd0` | `afd83e39c6d2` | reads a melee ability | - | `play/abilities.rs`: `strike`, `settings` | whole |
+| `1411b4010` | `c29221a1a1fb` | reads an ability that leads back | - | `play/abilities.rs`: `recall`, `settings` | whole |
+| `1411b4c40` | `4433377ae3ca` | reads the first lines of a scenario | - | `file/header.rs`, `Crew::read` | in part: the challenge settings that `141183980` reads for it are not compared here |
+| `1411b6170` | `6fba74b3c86b` | reads all profiles of a scenario by their kinds | - | `file/kinds.rs`, `Profiles` | in part: how the parser finds the kind of a section is not compared here |
+| `1411b9f00` | `a7ea78a11477` | reads a sprint | - | `play/abilities.rs`: `sprint`, `settings` | whole |
+| `1411bae50` | `4695e5cfa8aa` | reads an ability that shoots | - | `play/abilities.rs`: `shoot`, `settings` | whole |
+| `1411dc9a0` | `9f90b0252e42` | collects all parts of a thing in their order, of the engine | - | - | whole |
+| `1411dcbc0` | `9f1012078850` | collects all parts of a thing that are of one class | - | - | whole |
+| `1411eed50` | `baecdf05e1a6` | finds the profile of a character by its name in the scenario | - | `plain.rs`: `section` | in part: an empty name finds a profile without a name in the game, but nothing in ours |
+| `141301610` | `27f45eb5f450` | shows the mark for a hit | - | - | whole. It only starts a timeline of the widget; `BlockHitMarkers` stops it |
+| `141307110` | `de5e3ab39256` | whether somebody is signed up for an event, of the engine | - | - | whole. It only looks at an object and a name |
+| `14134ae60` | `f0f8972cbc1f` | works out the sensitivity of the mouse from a formula | - | - | whole. Only settings of the player for the mouse; ours gets angles |
+| `14134b3f0` | `c74e611dc374` | finds the formula for the sensitivity by the name of a game | - | - | whole. Only settings of the player for the mouse |
+| `14136ae40` | `09ad5cf50963` | sets size and speed of the bots in free play | - | - | whole. It does nothing while a challenge is there (`1411dedc0`) |
+| `1413ad710` | `d0d44d780c34` | the class of the part that thinks for bots | - | - | whole. It only returns a class |
+| `141401f20` | `adf875065b3d` | lets go of the key for jumping | - | `Figure::stun`, `pilot.json`: `jump_key` | whole |
+| `1414241d0` | `f2736515dc4d` | the class of what keeps the recordings | - | - | whole. It only returns a class |
+| `14148df50` | `887f37c1c608` | makes a mark for work on several threads, of the engine | - | - | whole. Only memory for threads |
+| `14148faf0` | `0aae25107422` | frees a mark for work on several threads, of the engine | - | - | whole. Only memory for threads |
+| `14149c9c0` | `5debfd26de6d` | splits a text at a separator, with or without empty parts | - | `Route::along`, `controller.rs`: `parts` | whole |
+| `14149e860` | `1226be27aab7` | whether a text begins with another one | - | - | whole. Only a tool for texts that changes nothing |
+| `1414afd90` | `1dcf6e5a0cb6` | writes a line for a debugger | - | - | whole. It only calls `OutputDebugString` |
+| `1414d3220` | `c3367b6dc945` | what belongs to a thread, made at its first use | - | - | whole. Only memory for threads |
+| `1414d7ee0` | `06682172d83b` | makes a list with entries of 48 bytes larger | - | - | whole. Only memory |
+| `1414d7f80` | `4e909cddcd65` | gives a list with entries of 48 bytes a size | - | - | whole. Only memory |
+| `1414e37f0` | `c374a272f1c1` | makes a list with entries of 40 bytes larger | - | - | whole. Only memory |
+| `141185450` | `65f0f895d549` | reads the four numbers of a spread, which are all 0 if there are fewer | - | `play/plain.rs`: `spread` | whole |
+| `141172a00` | `1f177f0a690b` | reads all bots of a scenario into a list | - | `Crew::read` | whole |
+| `141172bf0` | `8f8b4f1a2d40` | reads all weapons of a scenario into a list | - | `Crew::read` | whole |
+
+### Small steps of these functions
+
+They are a few lines long and belong to the function that calls them, whose line above says how much of both AimPort follows.
+
+| Address | Fingerprint | What it does | How to find it | Read |
+|---|---|---|---|---|
+| `140f0a7e0` | `a74d2971e436` | reads, sets or passes on something for that one | called by `14267c1d0` | as there |
+| `140f20be0` | `4a973c098a93` | reads, sets or passes on something for that one | called by `1417bc430` | as there |
+| `140f2e880` | `833e12f6e16f` | reads, sets or passes on something for that one | called by `142645b10` | as there |
+| `140f9f870` | `dd4263a9a718` | reads, sets or passes on something for that one | called by `14134ae60` | as there |
+| `140fa41a0` | `d93f8631c793` | reads, sets or passes on something for that one | called by `142e731e0` | as there |
+| `14102cbe0` | `051fb599faa8` | whether a recording is there to play | called by `14106d320` | as there |
+| `141035c30` | `503e53fd2d29` | reads, sets or passes on something for that one | called by `14106bbf0` | as there |
+| `141037720` | `44b4f984aa5f` | reads, sets or passes on something for that one | called by `14106d320` | as there |
+| `141045850` | `8cb197ca57c6` | reads, sets or passes on something for that one | called by `14106e900` | as there |
+| `141045bb0` | `09214446d266` | sets a lower and an upper end, whichever is larger | called by `1410717e0` | as there |
+| `141047530` | `a7f27abbabc9` | reads, sets or passes on something for that one | called by `141043100` | as there |
+| `1410475c0` | `ea4c0c1e4195` | reads, sets or passes on something for that one | called by `14102ff10` | as there |
+| `1410475f0` | `be1fb2f67cc0` | reads, sets or passes on something for that one | called by `14102ff10` | as there |
+| `141048050` | `28d75fad8be9` | reads, sets or passes on something for that one | called by `14106d320` | as there |
+| `141049900` | `d8e1e700a12e` | whether the step of a recording that plays has a mark | called by `14106df80` | as there |
+| `1410532a0` | `9e62ad72556d` | reads, sets or passes on something for that one | called by `141048c90` | as there |
+| `141054ad0` | `8541998ee840` | reads, sets or passes on something for that one | called by `141040b40` | as there |
+| `141054e80` | `8277637bddd1` | gives charges back, up to the most | called by `1410532f0` | as there |
+| `141055750` | `fd49729b8fc6` | reads, sets or passes on something for that one | called by `14106fa10` | as there |
+| `141066220` | `4c9f3d9b6f8a` | reads, sets or passes on something for that one | called by `14125aef0` | as there |
+| `141068030` | `a02cb1438d8b` | reads, sets or passes on something for that one | called by `14113bfe0` | as there |
+| `1410696f0` | `9cc1cb45853b` | the speed of the time, 1 if it is not above 0 | called by `141075b90` | as there |
+| `141069730` | `6b8bb038f84b` | reads, sets or passes on something for that one | called by `141134b70` | as there |
+| `141069960` | `a9c4a6eeeeee` | reads, sets or passes on something for that one | called by `141039790` | as there |
+| `141069c40` | `e44d3b628101` | reads, sets or passes on something for that one | called by `14106c810` | as there |
+| `14106e7c0` | `dd02bad7ccfb` | reads, sets or passes on something for that one | called by `141037730` | as there |
+| `141070fe0` | `d4d5f4a20328` | reads, sets or passes on something for that one | called by `1411f4b40` | as there |
+| `141071060` | `70da292ef9c2` | reads, sets or passes on something for that one | called by `1410402a0` | as there |
+| `141071070` | `c45265d0b09e` | reads, sets or passes on something for that one | called by `1410402a0` | as there |
+| `141071f60` | `1414e681d` | reads, sets or passes on something for that one | called by `14125aef0` | as there |
+| `141071f80` | `703679b592eb` | reads, sets or passes on something for that one | called by `141048c90` | as there |
+| `141071fa0` | `0d64c21ee977` | reads, sets or passes on something for that one | called by `141093290` | as there |
+| `141071fb0` | `449e25c9fce9` | reads, sets or passes on something for that one | called by `141093290` | as there |
+| `141071fc0` | `6048d6528135` | reads, sets or passes on something for that one | called by `1410910f0` | as there |
+| `141072120` | `f4cdc014621d` | reads, sets or passes on something for that one | called by `141048c90` | as there |
+| `141072140` | `f5f8e4e94f1a` | reads, sets or passes on something for that one | called by `1410803f0` | as there |
+| `141073c50` | `54761b9da6a3` | reads, sets or passes on something for that one | called by `141034450` | as there |
+| `141075f80` | `5e60fa8d8cf5` | reads, sets or passes on something for that one | called by `14105d270` | as there |
+| `14107f7c0` | `93f33cd98160` | reads, sets or passes on something for that one | called by `14113ba30` | as there |
+| `141088210` | `3211bc6c0ca8` | reads, sets or passes on something for that one | called by `14107fef0` | as there |
+| `141093a40` | `fef4e62924da` | reads, sets or passes on something for that one | called by `14107fef0` | as there |
+| `141094440` | `483b8b4d23f6` | reads, sets or passes on something for that one | called by `141040d20` | as there |
+| `141094450` | `51f351b86014` | reads, sets or passes on something for that one | called by `141087370` | as there |
+| `1410944e0` | `45ec6cb5808f` | reads, sets or passes on something for that one | called by `1410402a0` | as there |
+| `141094610` | `32eb86336fa5` | reads, sets or passes on something for that one | called by `141077e00` | as there |
+| `141098750` | `24a57cf828a5` | reads, sets or passes on something for that one | called by `141231b50` | as there |
+| `14109fef0` | `002b98ec1047` | reads, sets or passes on something for that one | called by `14109f560` | as there |
+| `1410a01e0` | `4a4404338871` | reads, sets or passes on something for that one | called by `141070480` | as there |
+| `1410a1070` | `7720c15b476e` | a delay as a part of a time | called by `14113b4e0` | as there |
+| `1410a2be0` | `6a91ffb6c153` | turns towards an angle by a step, the short way | called by `141028d70` | as there |
+| `1410a6380` | `f612c45ce405` | whether two characters are on the same side | called by `141077570` | as there |
+| `141135d10` | `5e87a0c18afe` | reads, sets or passes on something for that one | called by `141075b90` | as there |
+| `141137fe0` | `05a181d7417f` | reads, sets or passes on something for that one | called by `141138c40` | as there |
+| `141138210` | `6b193cffe30c` | reads, sets or passes on something for that one | called by `141136c70` | as there |
+| `141138690` | `aaaafaba4537` | reads, sets or passes on something for that one | called by `141080570` | as there |
+| `141138c00` | `f897baf464b5` | raises an event of a Blueprint | called by `141080570` | as there |
+| `14113e7b0` | `6572b58bfa66` | reads, sets or passes on something for that one | called by `1411f27f0` | as there |
+| `1411581f0` | `eb189c047b87` | reads, sets or passes on something for that one | called by `14116a9b0` | as there |
+| `141164f00` | `3f5a9936e8f6` | reads, sets or passes on something for that one | called by `1411f0d70` | as there |
+| `14116a990` | `1bb30b98f30b` | reads, sets or passes on something for that one | called by `1411f27f0` | as there |
+| `1411f1710` | `b066ede5d20a` | reads, sets or passes on something for that one | called by `1413a15b0` | as there |
+| `141232930` | `8b59cfd1a5b3` | reads, sets or passes on something for that one | called by `14125aef0` | as there |
+| `141232940` | `d4e4143cf731` | cuts a number to 0 to 1 | called by `14125aef0` | as there |
+| `1412455c0` | `14a04cba6` | reads, sets or passes on something for that one | called by `14125aef0` | as there |
+| `141245600` | `e319ab2e40c6` | reads, sets or passes on something for that one | called by `14125aef0` | as there |
+| `141252700` | `d553a3c4179d` | reads, sets or passes on something for that one | called by `14125aef0` | as there |
+| `1412a7590` | `d0e7a5eb4174` | reads, sets or passes on something for that one | called by `141131fd0` | as there |
+| `1413016a0` | `a6f26b309b8d` | reads, sets or passes on something for that one | called by `141048830` | as there |
+| `1413017b0` | `48c50a78a6db` | reads, sets or passes on something for that one | called by `141048830` | as there |
+| `1413017e0` | `7f01addf2767` | reads, sets or passes on something for that one | called by `141048830` | as there |
+| `141301810` | `c73988bedb95` | reads, sets or passes on something for that one | called by `141048830` | as there |
+| `1413696e0` | `dd98703cd796` | reads, sets or passes on something for that one | called by `142f8cf50` | as there |
+| `14136bcc0` | `7b4946e2cda1` | reads, sets or passes on something for that one | called by `1411ed180` | as there |
+| `141373c10` | `349acdfd9b3e` | reads, sets or passes on something for that one | called by `14125aef0` | as there |
+| `141383f20` | `44b4f984aa5f` | reads, sets or passes on something for that one | called by `1430453c0` | as there |
+| `14139da20` | `671ff4261cb0` | reads, sets or passes on something for that one | called by `141134d70` | as there |
+| `14139da60` | `742f7f8c261b` | reads, sets or passes on something for that one | called by `141137230` | as there |
+| `14139daa0` | `85b6e8b9b001` | reads, sets or passes on something for that one | called by `1411375f0` | as there |
+| `14139dac0` | `0a6701fd4888` | reads, sets or passes on something for that one | called by `141139150` | as there |
+| `14139db00` | `d5ce704cce71` | reads, sets or passes on something for that one | called by `14113ab20` | as there |
+| `14139ece0` | `5114e19ff384` | reads, sets or passes on something for that one | called by `14108aca0` | as there |
+| `14139ecf0` | `73c7bc7e88f0` | reads, sets or passes on something for that one | called by `141076cc0` | as there |
+| `14139ed00` | `349cc54b619e` | reads, sets or passes on something for that one | called by `141095ad0` | as there |
+| `1413a7580` | `dec930da4c69` | reads, sets or passes on something for that one | called by `141231b50` | as there |
+| `1413a8bd0` | `034cb2a365db` | raises an event of a Blueprint | called by `141053ff0` | as there |
+| `1413a8c50` | `399cf6d08fca` | raises an event of a Blueprint | called by `141053eb0` | as there |
+| `1413a8c90` | `d9da5612ce8c` | raises an event of a Blueprint | called by `1410532b0` | as there |
+| `1413a8d40` | `fb6bb3dbd380` | raises an event of a Blueprint | called by `1410547d0` | as there |
+| `1413adb40` | `f7f3ac1a72bb` | reads, sets or passes on something for that one | called by `1413ad710` | as there |
+| `1413b50d0` | `53c7021aad36` | raises an event of a Blueprint | called by `1411f4a60` | as there |
+| `141401cb0` | `cea0e9904018` | raises an event of a Blueprint | called by `141070a60` | as there |
+| `141401f60` | `6bf72754d6c9` | raises an event of a Blueprint | called by `141070a60` | as there |
+| `1414020b0` | `6ef9ce97de7a` | raises an event of a Blueprint | called by `1410717e0` | as there |
+| `141402140` | `85fa47cb463d` | raises an event of a Blueprint | called by `14106fd70` | as there |
+| `14140a340` | `74155432fb22` | raises an event of a Blueprint | called by `141136990` | as there |
+| `141412b00` | `cf10d6c452ac` | raises an event of a Blueprint | called by `141138c40` | as there |
+| `141412b40` | `702014413c33` | raises an event of a Blueprint | called by `141138c40` | as there |
+| `141420e70` | `14cce9778` | raises an event of a Blueprint | called by `1411f0d70` | as there |
+| `1414220c0` | `bf9a81959981` | raises an event of a Blueprint | called by `14107c7a0` | as there |
+| `14143cdd0` | `d50305c6d9dc` | reads, sets or passes on something for that one | called by `1411f2e60` | as there |
+| `141471940` | `0798fc4cb42d` | raises an event of a Blueprint | called by `1410809a0` | as there |
+| `141471980` | `eeff1a9c3798` | raises an event of a Blueprint | called by `141080a30` | as there |
+| `14148eac0` | `3af0d4abe885` | reads, sets or passes on something for that one | called by `143043ff0` | as there |
+| `14148eba0` | `63111c3c4ae1` | reads, sets or passes on something for that one | called by `1430453c0` | as there |
+| `141499ef0` | `6a5aeb606d00` | reads, sets or passes on something for that one | called by `14148f620` | as there |
+| `141499f00` | `f24729d5e7e2` | reads, sets or passes on something for that one | called by `14148e1a0` | as there |
+| `141499f10` | `be87d64e8fdb` | reads, sets or passes on something for that one | called by `14148e1a0` | as there |
+| `14149eb70` | `b31d7a9fd1d6` | reads, sets or passes on something for that one | called by `1411b77e0` | as there |
+| `14149f360` | `7084a916919b` | reads, sets or passes on something for that one | called by `1411f0d70` | as there |
+| `1414a0be0` | `f4ba3d8bfc10` | reads, sets or passes on something for that one | called by `142a09d50` | as there |
+| `1414b3850` | `39ec494054da` | reads, sets or passes on something for that one | called by `142c83b90` | as there |
+| `1414d3910` | `b54428352776` | reads, sets or passes on something for that one | called by `14148f970` | as there |
+| `1414d3a00` | `8b97bfb0cea3` | reads, sets or passes on something for that one | called by `142d51b00` | as there |
+| `1414d5660` | `dc4cae6505e9` | reads, sets or passes on something for that one | called by `1433ca4f0` | as there |
+| `1414d5b90` | `885b2a7fe073` | reads, sets or passes on something for that one | called by `1414e37f0` | as there |
+
+### Functions of KovaaKs that do not affect play
+
+Functions of the list above call these. Two readers have looked at each, at its texts, what it calls and what it sets, but not at every line.
+
+| Address | What they do | Why they do not matter |
+|---|---|---|
+| `141162dc0`, `141082830`, `14105f3f0`, `14115d850`, `1411618e0`, `141083970`, `14149adf0`, `14112f910`, `1411f1770`, `14115c630`, `141174e60`, `14135bb90`, `14115be70`, `141024d50`, `141176580`, `14107d8f0`, `141156f00`, `141308920`, `14149c6c0`, `141175270`, `141025140`, `141161340`, `141161610`, `1411572e0`, `14111af90`, `141023010`, `1410232c0`, `14103be30`, `14103d260`, `141080ca0`, `1410572e0`, `14149bc60`, `141025420`, `141026360`, `141177090`, `1410e92f0`, `14115e030`, `14115ccb0`, `14103a400`, `14115c3f0`, `14148ff90`, `14119c310`, `14115fcb0`, `14105a2b0`, `141022d70`, `141083770`, `141023570`, `141293870`, `141026170`, `14103c290`, `1410560e0`, `141050400`, `141163cd0`, `1411d0710`, `141160c00`, `141160670`, `141162bf0`, `1412336d0`, `141116a80`, `14108a280`, `141132510`, `14119e9e0`, `141160060`, `141249eb0`, `14107c400`, `1410a6550`, `1412936c0`, `141069420`, `140fb6840`, `14115fed0`, `1411d08f0`, `1411d0580`, `140fbadd0`, `141158060`, `1411a0ff0`, `14149cdb0`, `14115c270`, `14133b2a0`, `14115fa20`, `1411604f0`, `1411323a0`, `1411602e0`, `14124c290`, `141252830`, `14102e350`, `14109e690`, `1410a45a0`, `141025f40`, `141177320`, `141160970`, `14107dc70`, `141160ac0`, `1411ce920`, `14105b350`, `141238970`, `1411ce7f0`, `141222c50`, `141238e60`, `141160840`, `14111a350`, `141104610`, `140fbf580`, `1411872e0`, `141025d90`, `141222fc0`, `14111a240`, `141233ce0`, `14102b630`, `1413152c0`, `141046340`, `14102e4c0`, `14104c000`, `14104fe30`, `141172860`, `14111b440`, `14149bae0`, `1411a1210`, `141012a30`, `141060220`, `1410a7520`, `1411efac0`, `14109ecf0`, `141024af0`, `141024bc0`, `141172380`, `14108e680`, `141160210`, `1410600d0`, `14115f950`, `14104bbb0`, `1411cea60`, `14149b590`, `141222f00`, `1412a75d0`, `14123bd60`, `14105d1b0`, `1411e8450`, `141464880`, `141161fd0`, `14120a1b0`, `1413fdcf0`, `1413fc710`, `141454210`, `1413ee3f0`, `1414700f0`, `141408c90`, `1413b7590`, `1413b7420`, `1413bac70`, `1413b7120`, `1413be3b0`, `1413be0c0`, `1413b7060`, `1413a87f0`, `141451970`, `1413cfe70`, `141422300`, `14143c820`, `1413e04f0`, `141421220`, `141414510`, `141411a30`, `141421c50`, `141474220`, `141409db0`, `1413f3130`, `1414514f0`, `14140c4e0`, `141458e40`, `1413e4910`, `14140f6f0`, `1413fc170`, `1413fc9e0`, `14140fb70`, `141460ad0`, `141418d00`, `141409520`, `141409270`, `14145f5e0`, `14145ef40`, `141464680`, `141446720`, `14144ab10`, `141077b40`, `141014c00`, `14102e2a0`, `14108bd10`, `141131f20`, `14113ef90`, `141220980`, `1411e8510`, `141389950`, `141421ba0`, `141437510`, `1413ac940`, `141252d90`, `14109f460`, `1412395a0`, `141222e50`, `1411f6cb0`, `1410112b0`, `141172950`, `14142fbe0`, `1410a7130`, `141054dd0`, `14149b450`, `1410a7380`, `141136650`, `1412c2110`, `14136a9d0`, `14105b640`, `141157f20`, `1413bae60`, `14149b4f0`, `1411e1c80`, `1411e5e50`, `1410a6700`, `140f271a0`, `141116040`, `14140a2b0`, `14149e7d0`, `1410a8160`, `14111ae60`, `14149c460`, `1411eecc0`, `14107ce50`, `14113e5d0`, `1410a6a20`, `1411764f0`, `1410a7420`, `1412c5ac0`, `141401ff0`, `141349f40`, `141409f80`, `14115cf10`, `141464600`, `141047540`, `14134f540`, `14107cdd0`, `1413bad60`, `141157260`, `14104e9d0`, `1414b3240`, `1414b31c0`, `1410601a0`, `141114140`, `1411727f0`, `141172780`, `14111aef0`, `1410a71e0`, `1413baf70`, `1413baf00`, `1413bb780`, `1413bb710`, `1413bb6a0`, `14108d2c0`, `1413bb130`, `1413bb0c0`, `1413bb050`, `1413bafe0`, `1413bb390`, `1413bb320`, `1413bb630`, `1413bb5c0`, `1413bb550`, `1413bb4e0`, `1413bb470`, `1413bb400`, `1413bb1a0`, `1410a7740`, `1410a6c00`, `1413bb7f0`, `14112cb40`, `141369ff0`, `1410a7250`, `14109c640`, `1410a72c0`, `140fbab00`, `141252740`, `1413070b0`, `1413b8860`, `1413bedd0`, `141070050`, `14103bde0`, `141464a30`, `1414649e0`, `14134f4f0`, `14104fb90`, `14105d110`, `14105d160`, `14105d0c0`, `141401d40`, `1414020f0`, `141412900`, `141157740`, `141401fa0`, `14107f7d0`, `141401cf0`, `141401dd0`, `1411188b0`, `141069890`, `1411358a0`, `1410760a0`, `141065ff0`, `141076050`, `141060300`, `141401c00`, `141401d90`, `141401e20`, `141401ee0`, `141401e60`, `141401ea0`, `1414021b0`, `14140a3c0`, `14140a380`, `141412950`, `14145f140`, `141172450`, `140f3aeb0`, `140f3b3e0`, `141025800`, `141049f90`, `14104a220`, `141083330`, `141175810`, `141175aa0`, `1411762d0`, `1411763b0`, `141176960`, `141176d40`, `141176df0`, `141176ef0`, `1411c7900`, `141424290`, `1414b33c0`, `141175560`, `140fbb4c0`, `141055450`, `1413a8cd0`, `1413e48e0`, `1414128c0`, `14143e230`, `141499f20`, `14149a590`, `14149f060`, `14149f400`, `1414d5700` | helpers for lists, texts, memory, files, classes and events of Blueprints | they only do what their caller asks for |
+| `14117d2c0`, `14118a5b0`, `14119c540`, `141180dd0`, `1411c4cf0`, `1411dab80`, `1411c6c20`, `141186790`, `1411cef50`, `1410a50a0`, `1411c4760`, `1411cf890`, `14149e590`, `1411cf670` | write settings into a text | they turn numbers into text (`14149e590`, `14149b590`) and change nothing |
+| `14123ff60`, `141234b30`, `14124e420`, `141236550`, `14125a440`, `141259d20`, `14123faa0`, `141234720`, `14124d550`, `141239a40`, `141239650`, `1412529a0`, `141377bd0`, `141270410`, `14125ab20`, `14126f3a0`, `141270860`, `14125a200`, `141259ae0`, `141239170`, `14124a9d0`, `141254150`, `14123def0`, `1412393a0`, `14123c560`, `14123be30`, `14123e500`, `141233ae0`, `14123d490`, `14123d9b0`, `141259910`, `14124dd60`, `1412497e0`, `14124dc00`, `14125c4e0`, `141465180`, `14124df10`, `141270340`, `14125fe20`, `14139f2e0`, `141376fa0`, `1413a6fc0`, `1412543c0`, `14113e7e0`, `14113e560`, `141250190`, `141254360`, `141252cc0`, `141098a60`, `14124d500`, `141254100`, `1412399f0`, `141282260` | the sessions of the flick trainer and its exercises | only `141242f30` and `14123f4e0` begin these, which no scenario does |
+| `141046cd0`, `1410473c0`, `141048370` | the tool with which the user records movement | it does not work in a run |
+| `140f96980`, `140f96ad0`, `140f9f4f0`, `140fa0cc0`, `141349eb0` | work out the sensitivity of the mouse by the formula of some game | ours gets the angles of the view and not the way of the mouse |
+| `14109cb60` | end a duel after 240 s | no scenario begins a duel |
+| `1411ed470`, `1411ef020`, `1410a7ab0`, `141152e60`, `1411ee3b0`, `1410a7ff0`, `1411ed720`, `1411695a0`, `1411ec010`, `1411ec860` | load a scenario, and tell the menus about it | the run begins after that, with what they have read |
+| `14129b0b0`, `141177470`, `141058fa0`, `141181ce0`, `1410925e0`, `141079900`, `141096910`, `14108f9c0`, `141303870`, `1410864e0`, `1411f20e0`, `141086c30`, `141068180`, `141153000`, `141154a00`, `1411481d0`, `14127fd10`, `14105cb90`, `141112d30`, `141146980`, `1412294a0`, `14105c3b0`, `14101ea30`, `141300750`, `14105bed0`, `1410568e0`, `14129ae70`, `141301fe0`, `141094210`, `1411673f0`, `141014880`, `141298340`, `141300530`, `14105c1b0`, `1410793e0`, `141092170`, `14108c920`, `141077bf0`, `14104e010`, `14104e860`, `141301b70`, `141412990`, `1412140f0`, `1413bb930`, `1413a0f60`, `1411480b0`, `1411dcf20`, `141302340`, `141300030`, `1414ba8f0`, `141131d90`, `14105bb10`, `141013360`, `1411f64a0`, `141302220`, `14105ba30`, `14105b950`, `14105b870`, `141137ec0`, `141057050`, `14105ada0`, `141011180`, `14136c400`, `14136c4c0`, `1414d5ad0`, `14136c580`, `141029b00`, `14135ca20`, `14139ec30`, `1411f4fc0`, `14105b6e0`, `1411de8f0`, `14108d4b0`, `1411380f0`, `1410351d0`, `141035310`, `141035270`, `141093d50`, `141131b40`, `141129b00`, `141050f00`, `14107a400`, `141304460`, `141229ce0`, `14100fcf0`, `141084980`, `1413016d0`, `141350450`, `1414b2880`, `14105cb10`, `141013470`, `141035430`, `1411ce770`, `1410353b0`, `1411f3ad0`, `1410a0120`, `1410dec40`, `14115a100`, `14148ead0`, `1414bd490`, `1410630a0`, `141174cd0`, `1410558b0`, `1411ead10`, `1411ceb20`, `1414edd60`, `141055a10`, `141139520`, `1411ceb80`, `14108d270`, `1414d5d00`, `1410517f0`, `1410624c0`, `141177040`, `1411374f0`, `1410554c0`, `141055470`, `1411294e0`, `141352b80`, `141352b30`, `141070440`, `141134b30`, `1411294a0`, `1414d5a90` | pictures, sounds, menus and statistics | nothing that plays reads what they set |
 
 ## The library for physics (both games)
 
@@ -1477,10 +1776,10 @@ Both call it in the same way as far as it is read:
 | `18000df60` | `4551c205150c` | takes over the triangles of a mesh, and swaps two corners of each if it is told to | `names` | whole |
 | `18000dea0` | `53cad637e385` | how much larger the triangles of a mesh are for a line | `Body::shell` | whole |
 | `18000c3a0` | `9b84c60c69a7` | joins corners at the same place and drops triangles without an area, but not for meshes that a map brings along | - | when it runs |
-| `180004430` | `dbb75b715b96` | finds the edges of triangles by the numbers of their corners, with the three functions below | `Side::joined` | whole |
-| `180004570` | `b6dabfb3ba61` | makes a list of all edges | `Side::joined` | what it makes |
-| `180004a80` | `797985ab7d57` | counts the triangles at each edge | `Side::joined` | what it makes |
-| `180004cd0` | `91c4fdcb11cd` | whether an edge sticks out | `Side::joined`, `is_ridge` | whole |
+| `180004430` | `dbb75b715b96` | finds the edges of triangles by the numbers of their corners, with the three functions below | `Shell::names`, `Body::shell` | whole |
+| `180004570` | `b6dabfb3ba61` | makes a list of all edges | `Shell::names`, `Body::shell` | what it makes |
+| `180004a80` | `797985ab7d57` | counts the triangles at each edge | `Shell::names`, `Body::shell` | what it makes |
+| `180004cd0` | `91c4fdcb11cd` | whether an edge sticks out | `Shell::names`, `Body::shell`, `is_ridge` | whole |
 | `18001af30` | `29d3d5fa431d` | middle of the mass of a convex body | `centre` | whole |
 | `18001b360` | `d915689945c2` | how far the nearest side of the body is from that middle | `inner_box` | whole |
 | `18001b3e0` | `83f94375f35a` | the largest box around that middle that fits in, which begins with that distance and grows along the axes | `inner_box` | whole |
@@ -1797,3 +2096,178 @@ something, unless the row says more. The simulation moves the bots and the playe
 | `AB_C_Trainer` `Hit` 34222 to 36905 | damage, health, pushes, hits and kills, and what they bring back to the magazine | `Hands::strike`, `Hands::slay`, `Ground::hit` |
 | `AB_Projectile` 603 to 772 and 2479 to 7258 | what a projectile of the player touches, its end and its explosion | `hands/balls.rs`, `session/blast.rs` |
 | `AB_C_Trainer_Bot` `AdjustLeapAmount` 520 | the arms of the player after a leap | only shown |
+
+### Functions of the Blueprints that play a scenario
+
+Every function and event of the Blueprints that take part in a run. "only shown" changes nothing but looks and sounds, "in part" says what is missing.
+
+| Function | What it does | In AimPort | Read |
+|---|---|---|---|
+| `AB_M_BOT` `InitializeBot` | begins all timers of a life | `Actor::inside`, `Vitals::new` | in part: a profile that changes without `EnableBotMovement?` does not choose the place anew |
+| `AB_M_BOT` `Reset Initialize` | lets the next life begin them again | a new `Actor` | whole |
+| `AB_M_BOT` `ReceiveBeginPlay` | finds its controller and reads the looks of the user | - | only shown |
+| `AB_M_BOT` `ReloadConfig` | health bars, outlines, skins and sounds | - | only shown |
+| `AB_M_BOT` `StartLifetime` | ends a bot after its time | `stage/vitals.rs` | whole |
+| `AB_M_BOT` `Load Bot Config` | takes over the numbers of a bot file | `read/bots.rs`, `body/read.rs`, `play.rs`, `play/gaits.rs`, `play/legs.rs`, `play/customs.rs` | whole |
+| `AB_M_BOT` `Load Data From Profile` | takes over its movement profiles and its weapon | `file/files.rs`, `read/movement.rs` | whole for a scenario that the game starts, which has all its files |
+| `AB_M_BOT` `LoadMovementProfile` | takes over the numbers of a movement profile | `play/gaits.rs`, `play/legs.rs`, `jump/hops.rs`, `Actor::adapt` | whole |
+| `AB_M_BOT` `GetNextMovementProfile` | the next profile in turn | `Profiles::next` | whole |
+| `AB_M_BOT` `GetCurrentMovProfileName` | a name | - | only shown |
+| `AB_M_BOT` `Get Movement Profile Override Swap Times` | own times of a profile | `own_time`, `play/gaits.rs` | whole |
+| `AB_M_BOT` `SwapMovProfileATimer` | changes the profile after a time | `Actor::choose` | in part: a profile that changes without `EnableBotMovement?` does not choose the place anew |
+| `AB_M_BOT` `StartSwapMovProfileATimer` | begins that | `pattern_end`, `swap_again` | whole |
+| `AB_M_BOT` `Reset Bot Variables` | what a new life forgets | `Actor::inside`, `zones/carried.rs` | whole |
+| `AB_M_BOT` `Respawn Bot At Location & Initiate` | puts a bot into a new life | `Spawner::place`, `Actor::inside`, `carry_on` | whole |
+| `AB_M_BOT` `Disable Bot` | ends a life | `stage/chain.rs`, `Actor::end_all`, `depart` | whole |
+| `AB_M_BOT` `Disable Spawn` | closes spawn points near a dead bot | `stage/gates.rs` `shut`, `close`, `close_around` | in part: its branches are there, not compared step by step |
+| `AB_M_BOT` `Unbind All Events Bindings` | which events a dead bot still hears | `Heard` | whole |
+| `AB_M_BOT` `Reset Jump Timer` | begins the time to the next jump anew | `jump/hops.rs` `restarts` | whole |
+| `AB_M_BOT` `Reset Multi Jump`, `Reset Crouch`, `Reset Shooting`, `Reset Fly Initiate`, `Reset Fly V2`, `Reset Collision Filters` | what a new life opens again | `tries.json`, `zones/reels.rs`, `Rifle::appear`, `Wings::keep` | whole |
+| `AB_M_BOT` `ResetEnvironmentCheck`, `Reset Switch Directions` | opens the gates of turns | `reset` in `walk.json` | whole |
+| `AB_M_BOT` `Reset Leap`, `Cancel Blink` | ends a leap and a blink with the life | `Bursts::go_on_from` | whole |
+| `AB_M_BOT` `Clear Swap Pause Timers`, `Swap Pause LR Timer Finished`, `Swap Pause FB Timer Finished` | the pause between two directions | `steer_sides`, `*_pause_is_over` in `walk.json` | whole |
+| `AB_M_BOT` `UpdateNextMovementLR`, `UpdateNextMovementTimeLR` | chooses the next direction to a side and its time | `choose_sides` to `take_any_side`, `wait_for_sides` in `walk.json` | whole |
+| `AB_M_BOT` `UpdateNextMovementFB`, `UpdateNextMovementTimeFB` | the same ahead and back | `choose_ends` to `take_any_end` in `walk.json` | whole |
+| `AB_M_BOT` `UpdateNextMovementPosition` | where the bot walks to | `Goal`, `Actor::choose_goal` | whole |
+| `AB_M_BOT` `Check Next Movement Changed` | whether the direction is another one | `Goal::turned` | whole |
+| `AB_M_BOT` `Add Movement Dodge Cooldowns` | how one axis delays the others | `cool_*`, `delay_*` in `walk.json`, `actor/links.rs` | whole |
+| `AB_M_BOT` `Update Movement Speed` | the speed over the ground | `Actor::hurry`, `Run::limit`, `Wings::level` | whole |
+| `AB_M_BOT` `OverrideNextMovementLR`, `OverrideNextMovementFB` | sets a direction from outside | `steer_sides`, `steer_ends`, `go_to_*` in `walk.json` | whole |
+| `AB_M_BOT` `Switch Mov Direction (L / R)`, `Switch Mov Direction (F / B)` | turns around by an event | `switch_*` in `walk.json` | whole |
+| `AB_M_BOT` `IdleATimer`, `IdleTimerEvent` | stops now and then | `try_to_stop`, `move_again` in `tries.json` | whole |
+| `AB_M_BOT` `JumpATimer`, `JumpTimerEvent` | jumps now and then | `zones/hops.rs`, `Actor::hop` | in part: nothing ends a look after 100 m |
+| `AB_M_BOT` `CrouchATimer`, `CrouchTimerEvent` | crouches now and then | `try_to_crouch`, `stand_up` in `tries.json` | whole |
+| `AB_M_BOT` `CrouchTL` | how a crouch goes on over 0.05 s | `Actor::squat`, `zones/reels.rs` | whole |
+| `AB_M_BOT` `MultiJumpATimer`, `MultiJump`, `MultiJumpTimerEvent`, `Jump In Air` | several jumps in the air | `try_to_jump`, `jump`, `jumped` in `tries.json`, `Actor::answer_try` | whole |
+| `AB_M_BOT` `InitLMP` | begins to walk by a profile | `Actor::change_gait`, `change_legs`, `Legs::begin` | whole |
+| `AB_M_BOT` `OnLanded` | a landing | `strides.rs`, `Hopper::land` | whole |
+| `AB_M_BOT` `ReceiveTick` | the step of a bot in a frame | `Actor::act` | whole |
+| `AB_M_BOT` `Check & Limit Terminal Velocity` | brakes what falls too fast | `FallBrake::slow` | whole |
+| `AB_M_BOT` `Get Session Time Left Alpha` | which part of the time is left | `Clock::share`, `Actor::hurry_up` | whole for a run with a time limit |
+| `AB_M_BOT` `EnvironmentCheck`, `CheckWallDistance` | looks for walls and for the player | `look_*` in `walk.json`, `zones/legs.rs`, `zones/wings.rs`, `zones/perch.rs` | whole |
+| `AB_M_BOT` `Get Wall Detection Vectors New` | from where to where it looks | `Actor::marks`, `zones/marks.rs` | whole but for the type HUMAN |
+| `AB_M_BOT` `Get Wall Detection Vectors` | an older way for that | - | nothing calls it |
+| `AB_M_BOT` `Check Ceiling Clearance` | whether there is room above | `headroom`, `room_along` | in part: nothing ends a look after 100 m |
+| `AB_M_BOT` `Check Floor Clearance` | whether there is room below | `legroom` | in part: nothing ends a look after 100 m |
+| `AB_M_BOT` `Get Bot Center World Location` | the middle of the target | `Actor::middle` | whole but for the type HUMAN |
+| `AB_M_BOT` `GetPlayerActor` | who the player is | `stage/play.rs`, `zones/hero.rs` | whole |
+| `AB_M_BOT` `InitTDS`, `UpdateMovementTDS`, `AdjustMovementTDS` | a recording moves the bot | `zones/takes.rs`, `adjust` in `walk.json` | whole |
+| `AB_M_BOT` `IsBotInCover?` | whether it sees the player | `fire/rifle.rs` | whole but for the type HUMAN |
+| `AB_M_BOT` `FlyUp/Down`, `ForceNextFlyMovement`, `UnlockFlyChecking` | ways up and down by events (V1) | `zones/glide.rs`, `Wings::send` | whole |
+| `AB_M_BOT` `FlyUp/Down_TL` | the frame of a flight by times | `move`, `fly`, `find_drain` in `flight.json` | whole |
+| `AB_M_BOT` `UpdateNextMovementUD`, `UpdateNextMovementTimeUD`, `Update Next Fly Movement`, `Initiate Fly Up/Down`, `Force Next Fly Movement V2`, `InitFlySystem` | the next way up or down and its time (V2) | `choose` to `plan_up`, `take_next`, `begin` in `flight.json` | whole |
+| `AB_M_BOT` `Force Fly Up/Down V2` | an event sends a bot up or down | `send` in `flight.json`, `Done::Glide` | whole |
+| `AB_M_BOT` `Fly_TL_Linear`, `Fly_TL_Smooth_N` | how such a way goes on | `Glide::fly`, `Curve::part` | whole |
+| `AB_M_BOT` `Resolve Next Fly Location` | the height of the next frame | `fly`, `ceiling.limit`, `floor.limit` in `flight.json` | whole |
+| `AB_M_BOT` `Update Fly V2 Acceleration` | how a flight gets faster and slower | `change_speed`, `change_share` in `flight.json` | whole |
+| `AB_M_BOT` `Jetpack_Acceleration_TL`, `JetpackATimer`, `TryActivateJetpack`, `Jetpack Apply Force`, `TryStopJetpack`, `Force Activate Jetpack`, `Update Jetpack Air Control`, `Jetpack Braking` | the jetpack | `core/physics/src/jet.rs`, `Actor::blaze` | whole |
+| `AB_M_BOT` `InitEvents`, `Get Event Interval` | which events a bot hears, and after which time a timer comes | `common/events/read.rs`, `Due::new` | whole |
+| `AB_M_BOT` `EventNOnHit`, `EventNOnDestroyed`, `EventNOnJump`, `EventNOnLanded`, `EventNOnBlink`, `EventNOnLeap`, `EventNOnSpawn`, `EventNOnDespawn`, `EventNOnDirectionChangedLR`, `EventNOnDirectionChangedFB`, `EventNOnDirectionChangedUD`, `EventNTimer`, `EventNComponentHit` | the five events of a bot (N is 1 to 5, all alike) with all that they do | `zones/acts.rs`, `Actor::perform` | whole |
+| `AB_M_BOT` `Blink ATimer`, `Blink`, `Leap ATimer`, `Leap` | when it blinks and leaps | `bursts.json` | whole |
+| `AB_M_BOT` `Get Blink End Location`, `Blink Direction To Vector` | where a blink ends | `aim_blink`, `turn` in `bursts.json`, `zones/bursts.rs` | whole |
+| `AB_M_BOT` `LoadBotModel` | the body of a bot | `body/read.rs`, `Actor::dress`, `fit` | in part: an unknown `BotType` is a capsule. Else whole but for the model of the type HUMAN |
+| `AB_M_BOT` `Update Bot Size By Multiplier` | another size | `Actor::wear`, `put_on` | whole |
+| `AB_M_BOT` `InitSizeChange`, `Start_Size_TL`, `Mid_Size_TL`, `End_Size_TL` | sizes one after the other | `zones/growth.rs` | whole |
+| `AB_M_BOT` `Health_Based_Size_Shifting_TL`, `Session_Time_Size_Shifting_TL` | sizes by the health or the time | `Shrinking` | whole |
+| `AB_M_BOT` `Update Capsule Humanoid Skin Location`, `Update Capsule Humanoid Skin`, `Get Capsule Humanoid Skin Mesh Scale` | a model over a capsule, which nothing can hit | - | only shown |
+| `AB_M_BOT` `ShootingTimer` | when it shoots | `fire/rifle.rs` `pull`, `go_on` | whole |
+| `AB_M_BOT` `Accuracy Offset` | how far it misses | `Rifle::aside` | whole |
+| `AB_M_BOT` `Get Shooting Start Point` | from where it shoots | `body/read.rs` `muzzle` | in part: a bot of the type HUMAN never shoots |
+| `AB_M_BOT` `ApplyKnockback` | pushes the player | `Hero::shove` | whole |
+| `AB_M_BOT` `Apply Slow`, `SlowEnemy` | makes slower for a time | `Actor::slow`, `Hero::slow` | whole |
+| `AB_M_BOT` `ReceiveAnyDamage` | takes health away and ends a life | `Actor::hit`, `Stage::wound` | whole |
+| `AB_M_BOT` `HealthRegen` | brings health back | `Stage::heal`, `mend` | whole |
+| `AB_M_BOT` `Update Points` | points of an event | `Stage::asked` | whole |
+| `AB_M_BOT` `OnBotKilledPlayer` | what a bot gets for a death of the player | `Rifle::refill` | whole |
+| `AB_M_BOT` `BndEvt__CapsuleComponent_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature` | touches kill blocks, end blocks and containers | `stage/fields.rs`, `Stage::despawn` | whole but for containers |
+| `AB_M_BOT` `SpawnShootingEffects`, `RandomRotatorWithRange`, `PlayShootSound`, `Update Hit Color Alpha`, `Hit Head Color Anim`, `Hit Body Color Anim`, `Play Hit Head Color Anim`, `Play Hit Body Color Anim`, `DebugBot`, `Update Debug`, `Update Healthbar Position`, `Resolve Sound From Filename`, `Get Bot Horizontal & Vertical Velocity` | flashes, casings, sounds, colours and help for the makers | - | only shown |
+| `AB_C_Trainer` `InpActEvt_Jump`, `InpActEvt_Crouch`, `InpAxisEvt_MoveForward`, `InpAxisEvt_MoveRight`, `InpAxisEvt_MoveBackward`, `InpAxisEvt_MoveLeft` | the keys that move the player | `zones/hero.rs`, `zones/hops.rs` | whole for a crouch that is held. A crouch that switches is a setting of the player |
+| `AB_C_Trainer` `InpActEvt_Leap`, `InpActEvt_Blink`, `StartAbilityCooldown`, `AbilityCooldown`, `Reset Leap/Blink` | leaps and blinks of the player | `zones/hero/leaps.rs` | whole |
+| `AB_C_Trainer` `InpActEvt_MoveForward`, `InpActEvt_MoveBackward`, `InpActEvt_MoveRight`, `InpActEvt_MoveLeft`, `UpdateCurrentPlayerMovement`, `StartMovementTimeCount`, `ResetMovementTime`, `StopMovementTime`, `UpdateInfo`, `UpdatePlayerStats` | how long the player moves where, and what the score learns | `stage/strides.rs`, `Tally::tell` | in part: several keys of one frame lose their order; the bullets that are left are shown in another way |
+| `AB_C_Trainer` `CheckIfIdle`, `SmartMovementControl` | whether the player holds a key | `zones/takes.rs`, `zones/reins.rs` | whole |
+| `AB_C_Trainer` `InpAxisEvt_LookVertical`, `InpAxisEvt_LookHorizontal` | the sticks of a controller | - | not built, docs/app.md |
+| `AB_C_Trainer` `Crouch_TL`, `Reset Crouched` | the height of the camera | `Hero::nod` | whole |
+| `AB_C_Trainer` `ReceiveTick` | the step of the player in a frame | `zones/hero.rs`, `zones/reins.rs` | whole |
+| `AB_C_Trainer` `OnLanded`, `TL_Walk`, `TL_Breathing`, `Play Footsteps`, `Play Land Sound`, `UpdateLastMovementInputTime`, `UpdateWeaponSway` | sounds, the sway of the weapon and a text | - | only shown |
+| `AB_C_Trainer` `InitPossession`, `UpdateMovementTDS` | reads the recording that moves the player, and plays it | `read/player.rs`, `zones/takes.rs` | whole |
+| `AB_C_Trainer` `StartPossession`, `UpdateNextMovementPosition`, `AdjustMovementTDS`, `CheckWallDistance`, `EnvironmentCheck`, `IdleATimer`, `JumpATimer` | the recording moves the player | `zones/reins.rs` | whole |
+| `AB_C_Trainer` `StopPossession`, `ReceiveUnpossessed` | ends that | - | only between runs |
+| `AB_C_Trainer` `ReceiveAnyDamage` | damage to the player, and the next life | `Hero::suffer` | whole |
+| `AB_C_Trainer` `BndEvt__CapsuleComponent_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature` | touches kill blocks and end blocks | `stage/fields.rs`, `Hero` | whole but for containers |
+| `AB_C_Trainer` `TPMainSpawn` | the place at the begin of a run | `zones/hero.rs` | in part: the first view is always that of the first spawn point |
+| `AB_C_Trainer` `RespawnAtRandomSpawnPoint`, `LaunchpadFix` | a new life of the player | `zones/hero.rs`, `Step::Throw` | in part: a scene that is only watched keeps the first view |
+| `AB_C_Trainer` `Toggle Freeze Character` | holds the player still before a run | `Run::thaw` | whole for the begin of a run. The time before it is not played |
+| `AB_C_Trainer` `ResetStats` | what a new run forgets | a new state | whole |
+| `AB_C_Trainer` `UpdateCharacter` | the numbers of the player and the weapon | `body/read.rs`, `crouch/player.rs`, `read/player.rs`, `play/firearms.rs`, `play/customs.rs` | whole |
+| `AB_C_Trainer` `UpdateCharacterConfigOnly` | what the player has set | - | a setting of the player |
+| `AB_C_Trainer` `Fire`, `ForceFire`, `ForceStopFire`, `StopFiring`, `InpActEvt_Fire` | a click, the timer and letting go | `Hands::click`, `fire`, `let_go` | whole. Auto fire is a setting of the player |
+| `AB_C_Trainer` `AddRecoil`, `AddRecoil_TL`, `ResetRecoil`, `ResetRecoil_TL`, `ResetRecoilState`, `On Pitch Added`, `On Yaw Added` | the recoil | `hands/shake.rs` | whole |
+| `AB_C_Trainer` `GetRecoilYawAndPitchStrenght`, `UpdateMultishotRecoilOffset`, `GetShotLinetracePositions` | how far a shot turns the view, and where bullets fly | `Shake::leap`, `Hands::way`, `play/firearms.rs` | whole |
+| `AB_C_Trainer` `AddAimpunch`, `Aimpunch_TL` | a hit of a bot turns the view | `hands/flinch.rs` | whole |
+| `AB_C_Trainer` `Miss`, `Hit`, `CalculateHit`, `CalculateKill` | what a shot does | `Hands::miss`, `strike`, `slay`, `Ground::hit` | in part: another weapon by an event comes after the whole event |
+| `AB_C_Trainer` `ReloadWeapon`, `Reload_TL`, `ReloadOnHit`, `ReloadOnKill`, `ReloadAmmoAmount`, `ForceReloadWeapon`, `CancelReload`, `ApplyWeaponReloadPenalty` | the magazine | `session/hands.rs` | whole |
+| `AB_C_Trainer` `Override Weapon`, `Reset Weapon If Overwritten` | another weapon by an event | `Hands::switch` | in part: another weapon by an event comes after the whole event; it does not matter for the next run. Else whole within a run |
+| `AB_C_Trainer` `ADSin`, `InpActEvt_ADS`, `ForceStopADS`, `Force ADS`, `RefreshADS`, `RefreshWeaponADSCrosshair` | the sights | `Hands::hold` | whole for sights that are held. Their other settings are those of the player |
+| `AB_C_Trainer` `ApplyKnockback` | pushes a bot | `Stage::shove` | whole |
+| `AB_C_Trainer` `Update Auto Firing`, `UpdateAutoFireEnabledInConfig`, `ToggleAutoFire` | shooting without a click | - | a setting of the player, not built |
+| `AB_C_Trainer` `CalculateConsecutiveHits`, `CalculateTBK`, `CalculateKillTTK`, `SetKillTime` | numbers for the screen | - | only shown |
+| `AB_C_Trainer` `Fire_Anim`, `Play Fire Anim`, `PlayLocalShootingEffects`, `SpawnShootingEffects`, `SpawnImpactEffects`, `RandomRotatorWithRange`, `LoadWeapon`, `GetCurrentWeaponDefaults`, `Hitmarker`, `Resolve Sound From Filename`, `Get Bodyshot & Headshot Pitch Decreased Values`, `Change Bot Color On Hit`, `ShowHealthbarOnHover`, `DebugRecoilOrigin`, `SwitchCamera`, `UpdateTPCamera`, `Mentronome_TL`, `StartMetronome`, `StopMetronome`, `MetronomeSwitch`, `Load Config Presets With Hotkey`, `HideHUD`, `InspectWeapon`, `PlaySound` | looks, sounds, the metronome, menus | - | only shown |
+| `AI_Spawner_Manager` `Spawn AI`, `Start Spawning AI`, `Spawn Delay Ended`, `Close Cycle Bots Gate` | when the next bot comes, and which one | `stage/spawner.rs` | whole for the first run after a scenario was loaded |
+| `AI_Spawner_Manager` `GetNextSpawnPoint` | where it comes | `Stage::next_gate`, `Search` | whole |
+| `AI_Spawner_Manager` `Spawn Bot From Pool`, `Add Bots To Pool`, `OnBotDisabled`, `Reset Bots Pool`, `Update Bots Number` | the bots that wait and those that live | `stage/spawner.rs`, `stage/chain.rs` | whole for the first run after a scenario was loaded |
+| `AI_Spawner_Manager` `Initiate Spawner Manager`, `LoadScenarioVariables`, `Populate Spawners Arrays` | takes over the numbers of a scenario | `play/customs.rs`, `play/gates.rs`, `play/events.rs` | whole |
+| `AI_Spawner_Manager` `Init Events`, `Bind Scenario Events Dispatchers`, `Unbind Scenario Events Dispatchers`, `Event_Timer_N`, `Get Event Timer Duration`, `Clear Event Timers`, `Stop Events` | which events of a scenario wait for what (N is 1 to 10) | `Stage::begin`, `Stage::tick`, `Stage::pause` | whole |
+| `AI_Spawner_Manager` `On Kills Amount Changed_Event`, `On Miss Amount Changed_Event`, `On Scenarios Seconds Changed_Event`, `On Bots Count Changed_Event`, `Check Events Kills Changed`, `Check Events Miss Amount Changed`, `Check Events Session Time Changed`, `Check Events Bots Amount Changed` | when these events come | `Stage::notice`, `Cue::hears` | whole |
+| `AI_Spawner_Manager` `Execute Event` | what an event of a scenario does | `Stage::happen`, `act`, `destroy` | in part: another weapon by an event comes after the whole event |
+| `AI_Spawner_Manager` `Stop AI Spawner` | ends it with the run | `Spawner::stop` | whole |
+| `AI_Spawner_Manager` `Get Random Weight` | draws one by its weight | `core/physics/src/heights/lots.rs` | whole |
+| `AI_Spawner_Manager` `SortDisabledSpawnPoints`, `Disable Spawns Around Bots` | - | - | nothing calls them |
+| `AI_Spawner_Manager` `ReceiveBeginPlay`, `Check Game Focus`, `Get Config`, `Update Bot Scale Multiplier 1` | the pause menu, the settings of the player and routines | - | settings of the player, or only shown |
+| `AI_Spawn` `ReceiveBeginPlay`, `UpdateGroundPoint`, `Reset Spawn Protection`, `Enable AI Spawn`, `Init Spawn Protection Cooldown`, `DisableSpawn(Bot)`, `DisableSpawn`, `InitDisableSpawnBotLifetime`, `Get Spawns In Disable Range`, `IsAnyBotInRange?`, `Set Is Disabled`, `LoadSettings` | a spawn point: its ground, and how it closes and opens | `stage/gates.rs`, `play/gates.rs` | in part: sizes below 0 lose their sign |
+| `AI_Spawn` `UserConstructionScript`, `OnRep_isDebug?` | its ball in the editor | - | only shown |
+| `Container` `LoadContainerSettings`, `RefreshContainer`, `UpdateBlockCollisions` | the block of a container and what it stops | `play/containers.rs`, `map/read/containers.rs` | whole |
+| `Container` `InitiateContainer`, `PlayEvent`, `PlaySessionTimeEventIfAvailable`, `PlayKillCountEventIfAvailable`, `GetRandomWeight`, `ResetContainer`, `ResetDoOnes` | when it moves, hides or goes, and where to | `stage/containers.rs` | in part: the first and last 0.001 % of a way are not left out |
+| `Container` `CheckEndGame`, `CheckKill` | ends a run or takes a bot away | `stage/fields.rs` | whole |
+| `Container` `HideBlockIfInvisible`, `UserConstructionScript`, `ClearTransformsArrays`, `UpdateTransformsArrays` | its material, and lists for the editor | - | only shown |
+| `P_Spawn` `UserConstructionScript`, `UpdateArrowColor`, `UpdateArrowVisibility`, `RemoveSpawn`, `ReceiveBeginPlay` | a spawn point of the player in the editor | `AimPort` takes its place from the map | only shown |
+| `Main_GI` `LoadScenario` | builds the map of a scenario and hands its files on | `map/read.rs`, `spawn/read.rs`, `zone/read.rs`, `play/containers.rs`, `play.rs` | whole |
+| `Main_GI` `LoadRoutine`, `LoadRoutineScenario`, `Get Next Routine Scenario Index`, `Get Previous Routine Scenario Index`, `Filter Unavailable Scenario In Routine`, `UpdateRoutineWithProgress`, `ForceUpdateRoutineProgress` | routines: several scenarios with other limits, speeds and sizes | - | not built: routines are not played here |
+| `Main_GI` `LoadWorkshopScenario`, `OnItemInstalled`, `LoadCustomScenario`, `SwitchToPlayMode`, `SwitchChallenge`, `ChangeGM`, `UpdateGamestates` | which files and which mode | - | hands files on. A run here is always that of a challenge |
+| `Main_GI` `LoadMapEditor`, `ToggleDebugBots`, `Update Aiming Time`, `Start Scenario Time Tracking`, `UpdateGlobalMaterial`, `Update Bots Shading`, `Update Bots Shading Rotation`, `UpdateSkybox`, `UpdateTheme &Sky PreviewCapture`, `CreateGlobalDynM`, `Sync Player Auto Fire With Config`, `Resolve Play Launch Argument`, `ClearScenInfo` | the editor, looks, times for the statistics and settings of the player | - | does not affect play |
+| `AB_C_Trainer` `UpdateAccuracy`, `UpdatePlayerYawAndPitch`, `UpdateHUDStats` | the share of hits, a turn of the view, and what the score learns | `Tally::score`, `Hands::heed`, `Tally::tell` | whole |
+| `AB_C_Trainer` `InpAxisEvt_MouseHorizontal`, `InpAxisEvt_MouseVertical` | the mouse turns the view | `Hands::heed` | whole for a view of the strength 1 |
+| `AB_C_Trainer` `OffsetShotCSGO`, `RefreshHPBarHealth`, `Load Config Preset`, `InpActEvt_Alt_Eight`, `InpActEvt_AnyKey`, `InpActEvt_FastRestart`, `InpActEvt_HideHUD`, `InpActEvt_InspectWeapon`, `InpActEvt_MetronomeSwitch`, `InpActEvt_PauseBack`, `InpActEvt_StartGame`, `InpActEvt_SwitchFPSTPS`, `InpActEvt_ToggleAutoFire` | an empty function, the health bar, presets and the keys for menus and looks | - | does not affect play |
+| `AB_C_Trainer` `BndEvt` | touches of the capsule | `stage/fields.rs` | whole |
+| `AB_M_BOT` `BndEvt` | touches of the capsule | `stage/fields.rs` | whole |
+| `AB_M_BOT` `OnRep_ForcingFlying?`, `BotHitDN` | opens the gate of the walls after a flight, and a number that is shown | `is_locked` in `flight.json` | whole |
+| `AB_Projectile` `BndEvt`, `DestroyProjectile`, `UserConstructionScript`, `ReceiveBeginPlay`, `ApplyKnockback`, `Accuracy Offset`, `SpawnImpactEffects` | a ball of the player or of a bot | `hands/balls.rs`, `session/blast.rs`, `fire/balls.rs` | whole |
+| `Container` `StartTransformTransition`, `StopTransformTransition`, `TimerEvent`, `TransformTranslation_TL`, `ReceiveBeginPlay` | how a container moves | `stage/containers.rs` | in part: the first and last 0.001 % of a way are not left out |
+| `LaunchPad` `BndEvt`, `Force Check Overlap`, `LoadLaunchPadSettings`, `UpdateLaunchpad`, `UserConstructionScript` | who touches a launch pad, and its numbers | `zone/read.rs`, `zones/doors.rs` | whole |
+| `LaunchPad` `Blink_TL` | its colour | - | only shown |
+| `Teleporter` `BndEvt`, `BreakLoop`, `ClosePortal`, `OpenPortal`, `LoadTeleporterSettings`, `UpdateArrowVisibility`, `ReceiveBeginPlay` | who touches a teleporter, and its numbers | `zone/read.rs`, `zones/doors.rs` | whole |
+| `AB_Bot_Controller` `ReceivePossess`, `ReceiveTick` | remembers the bot, runs a tree without tasks and copies where it goes | - | nothing to follow |
+| `Aimbeast_Functions_Lib` `Load Scenario Data From Folder`, `Load Scenario Data From Custom` | reads all files of a scenario, and refuses it if one is missing | `file/files.rs`, `play/events.rs` | in part: ours plays such a scenario with plain values |
+| `T_HUD` `UpdateScoreBody`, `GetScore`, `GetAccuracy`, `GetKill`, `GetDamage`, `ResolveDistanceTraveled` | the points | `stage/tally.rs`, `stage/strides.rs` | whole |
+| `T_HUD` `ToggleContainerBlocks` | begins the containers with a run | `Containers::begin` | whole |
+| `Main_GI` `Arena Discord Log Player`, `Arena Discord Log Started`, `ArenaGamemodeSGO To Struct`, `Bind Nakama On Disconnect`, `Cache Workshop List`, `Check Launch Parameters`, `Check New Ranked Playlists`, `Check Recieved Message`, `Clear Active Advanced Combobox Dropdows`, `ClearExtraInfo`, `Convert IP to HEX`, `ConvertSensScale`, `CreateBotGlobalDynM`, `CreateHUDs`, `EndInitialLoading`, `Error`, `ExportScenarios`, `Find HUD Settings By Name`, `ForceRefreshScenarios`, `Get Blocks Material`, `Get Cached Workshop List`, `Get Ranked Scenario Range`, `Get Routine Loading Scenario Tab`, `Get Scenarios From Ranked Playlist Scenarios Object`, `Get Thumbnail URL`, `GetAuthTicketCompleted`, `GetAuthTicketPF`, `GetDiscordInPlayDetails`, `GetDiscordInitialized`, `GetIntArrayAverage`, `GetLevelFromExperience`, `GetOrCreateDiscordObject`, `GetSensitivityCM/360`, `GetSteamStatus`, `Get_Auth_Ticket_Timeout`, `Global Mat Struct To Textures`, `HandleNetworkError`, `HandleTravelError`, `InitPartySystem`, `InitializeDiscordCustom`, `InitiateRichPresence`, `InviteToParty`, `IsInLobby`, `JsonObjectArrayToRankedScenarios`, `KickPlayer`, `LeaveParty`, `Lerp 3 Colors`, `Load Arena Server Config`, `Load Player Statistics`, `Load Scenarios Nakama`, `LoadGameInfo`, `LoadNextPage`, `LoadScenarios`, `LoadScenariosInfo`, `LoadSteamUserInfo`, `LobbyChatUpdate_Event_N`, `LobbyDataUpdate_Event_N`, `LobbyGameCreated_Event_N`, `Login With Nakama`, `MakeSteamServerTags`, `MakeUpdateUserData`, `Nakama Retry Login`, `Nakama_Client_Disconnected`, `OnCallback`, `OnError`, `OnFailure`, `OnKicked`, `OnMenuLevelLoaded`, `OnPlayerJoined`, `OnPlayerLeft`, `OnPlayfabLoadScenarioFailed`, `OnSuccess`, `PartyInviteJoin`, `PartyInviteNotification`, `PartyJoined`, `Print Ranked Playlist`, `PrintChallenge`, `PrintCurrentRoutine`, `PrintRankedScenario`, `ReceiveInit`, `ReceiveShutdown`, `ReloadScenarios`, `Reset Load Scenarios`, `ResetCreateHUDs`, `ResetEndInitialLoading`, `ResetPage`, `Reset_ME_HUD_Creation`, `Routine Toggle Favourite`, `Scenario Toggle Favourite`, `Server Travel Party Members`, `Start Checking Launch Parameters`, `Stop Scenario Time Tracking`, `String Array To Upper`, `StringToLower`, `UnlockACH`, `Update Arena Statistics`, `Update Login Status`, `Update Nakama Player Data`, `Update Nakama Player Storages`, `Update Recently Played Scenarios`, `UpdateBotPreviewCapture`, `UpdateChallenges`, `UpdateDiscordRPC`, `UpdateLobby`, `UpdateRichPresence`, `UpdateWorkshopUpdate`, `Find HUD Settings By Name` | the server, Steam, Discord, parties, lists of scenarios, statistics and menus. `OnSuccess`, `OnError` and `OnCallback` are the answers to these, and the code of `LoadScenario` stands among them | - | sets nothing that a Blueprint reads which plays, and moves nothing |
+| `T_HUD` `Find HUD Settings By Name`, `Cancel Initial Countdown Timer`, `ClosePauseMenu`, `Construct`, `Convert Sens To CM/360`, `Find HUD Settings By Name`, `Get Current Routine Scenario Data`, `Get Default HUD Settings`, `Get Elapsed Seconds`, `Get Elements Map`, `Get Ranked Leaderboard Name`, `Get Real Time Elapsed Seconds`, `Get Sensitivity CM/360 And FOV`, `Get Smart Restart Delay Bar Progress`, `Get Smart Restart Delay Bar Visibility`, `GetAimingTime`, `GetCurrentAmmo`, `GetLastTBK`, `GetLastTTK`, `GetScenarioName`, `GetSystemTime`, `GetTimerTime`, `Get_Countdown_Text`, `Int Array Average`, `IsPauseMenuOpen?`, `OnPreviewKeyDown`, `OnPreviewMouseButtonDown`, `OpenPauseMenu`, `Pause / Unpause Countdown Timer`, `Pause / Unpause Real Time Seconds`, `PauseTimer`, `PreConstruct`, `Reset Best Highscore Bars`, `Reset Time Elapsed Variables`, `SavePresetStats`, `SaveRoutineScenarioStats`, `SaveScenarioStats`, `ScorePenaltyAnim`, `Show Auto Fire Popup`, `Smart Restart Load Override`, `Smart Restart Restart Session`, `Start Movement Penalty Timer`, `String To Int Array`, `Toggle Character Changed Animation`, `UnPauseTimer`, `Update Best Highscore Bars`, `Update Current Scenario Highscore Highscore Bar`, `Update Current Scenario Highscore Smart Restart`, `Update Current Session Scores`, `Update HUD From Settings`, `Update Move To Score Extra Points`, `Update Pause Menu Smart Restart`, `UpdatePauseMenu`, `UpdatePressToStart` | the screen, menus, the pause, settings and statistics | - | sets nothing that a Blueprint reads which plays, and moves nothing |
+| `Aimbeast_Functions_Lib` `Date Time To String`, `Decode JSON String`, `Find Ranked Playlist Difficulty Color From Routine Data`, `Float To Fixed`, `Get All Training Streaks`, `Get Config Training Data Settings`, `Get Current OS Date`, `Get Current Training Streak Amount`, `Get Nakama Client`, `Get Nakama Realtime Client`, `Get Nakama Session`, `Get Rank Data From Name`, `Get Rank From Index`, `Get Ranked Data From Routine`, `Get Ranked Has Only One Difficulty`, `Get Ranked Playlist Display Name`, `Get Steam Cache Folder`, `Get Week Training Data`, `Get Year Training Data`, `Is Steam Id Verified`, `Playing Offline?`, `Save Scenario To Training Streak`, `Seconds To Duration`, `Set FPS Limit`, `Timespan To Duration Text`, `Update Config Training Data Settings` | ranks, streaks, dates, texts and the server | - | sets nothing that a Blueprint reads which plays, and moves nothing |
+| `LaunchPad` 856 to 6867 | throws whoever begins to touch it, by one of two formulas after the version of the map (`Main_GI` 61210) | `zone/read.rs` `thrower`, `zones/doors.rs` `toss` | whole |
+| `LaunchPad` `Can Launch Trainer Player?` | not before the start of a run | docs/porting-followup.md 2797, `Run::thaw` | whole |
+| `LaunchPad` 15 to 855, 3654 to 5889, `Blink`, `UpdateArrowVisibility` | arrows and colours | - | only shown |
+| `Teleporter` 15 to 4947, `GetRandomPortalID`, `Refresh Teleporter` | closes and opens teleporters, draws the way out and takes characters there | `zone/read.rs` `ways_out`, `zones/doors.rs` | whole |
+| `AB_Bot_Controller` | remembers the bot and where it goes, and runs a tree without tasks (`AB_Bot_BT`) | - | whole: nothing to follow |
+| `AB_M_BOT` `Get Wall Detection Vectors` 7586 | places to look from | - | nothing calls it |
+| `AB_M_BOT` `GetDirectionFromMap` 6880, `CheckIfOnlyOneDirectionIs >0` 7169 | direction of a leap or a blink | `choose_way` in `bursts.json` | whole after A3 and A4 |
+| `Aimbeast_Functions_Lib` `Load Bots & Additional Weapons Data From Scenario` 860 | reads the bots of a scenario, and refuses the scenario if a file is missing | `play.rs`, `read/bots.rs` | in part: ours plays it with plain values instead |
+| `Aimbeast_Functions_Lib`, all but the three `Load ...` functions | ranks, streaks, dates, texts of times and the server | - | does not affect play |
+| `T_HUD` `ReloadScenario` 3826, `StartSession` 5652, `RestartSession` 7118, `StartSessionTimer` 10810, `UpdateTimer` 12231, `ResetTimer` 14212, `StopTimer` 14241, `TimeBonus` 26349, `TimePenalty` 27472 | the time of a run: when it begins, how it is read, what changes it and when it ends | `stage/clock.rs` | whole for a run of a scenario (`Is Challenge?`), without pauses and without a countdown |
+| `T_HUD` `EndSession` 8777 to 9195 | the end of a run. After that only shown, saved and sent | `Stage::end_session` | whole |
+| `T_HUD` `UpdateScoreBonus` 432, `UpdateScoreKill` 2202, `UpdateScoreHeadshot` 2778, `CalculateScore` 24298 | the points | `stage/tally.rs` | whole after S1 and S2 |
+| `T_HUD` `UpdateCurrentScoreFormulas` 17464, `UpdateEndTab` 23708, `KillPopupAnim`, `UpdateWeapon` 8483 | texts of the score and the weapon | - | only shown |
+| `T_HUD` `InitRandomizer` 656, `StopRandomizer` 2597, `UpdateRandomizer` 2935, `RandomizerGetNoiseValue` | changes the sensitivity of the mouse all the time | docs/app.md 1045 | a setting of the player, not of a scenario |
+| `T_HUD` `UpdateScorePenalty` 47388, `ApplyWeaponReloadPenalty` 48403 | takes points away, never below 0 | `Tally::heed` | whole |
+| `T_HUD` `Update Stats Over Time` 47541, `Clear Stats Over Time` 48210, `UpdateFPS`, `Update Pause Timespan Offset` 47240 | the curves of the end screen, frames per second, pauses | - | only shown, and runs have no pauses |
+| `T_HUD` `UpdateScoringSystemConfig` 39084, `MovementBasedLRScoringTimer` 40457, `StartScoringTimers` 41502, `StopScoringTimers` 42096, `ConditionalMovementScoringTimer` 42181, `MovementBasedFBScoringTimer` 42661, `CMCheckTimer` 43705, `MovementPenaltyScoringTimer` 48615, `MovementPenaltyTimer` 49998, `Start` and `Stop Movement Penalty Timer` | points for how the player moves | `stage/strides.rs` | whole |
+| `T_HUD` `UpdateScoringExtraUI`, `UpdateLRBar`, `UpdateFBBar`, `HideHUD`, `Damage Taken Anim`, `Refresh HUD`, `UpdateHUD`, `UpdateCrosshair`, `DefaultHUD`, `UpdateStats`, `Get ...`, `Update ... Highscore ...`, `Save ...`, menus and animations | what the screen shows and what the game saves | - | only shown |
+| `T_HUD` `Start Initial Countdown Timer`, `Countdown Timer Ended`, `Update Smart Restart`, `Smart Restart ...` | a countdown before a run and a restart by the score | - | settings of the player, off here |

@@ -13,6 +13,10 @@ name = "corpus"
 path = "corpus.rs"
 
 [[test]]
+name = "listed"
+path = "listed.rs"
+
+[[test]]
 name = "pairs"
 path = "pairs.rs"
 
