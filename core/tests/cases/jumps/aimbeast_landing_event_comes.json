@@ -1,0 +1,23 @@
+{
+  "tests": "ON LANDED comes when a bot reaches the floor, and takes it away here.",
+  "state": "unchecked",
+  "why": "Where the sides of the block are only comes from our own docs and constants, because its mesh is not in the decompiled files. All else is worked out: The pull of the world is `DefaultGravityZ` = -1350 in the `DefaultEngine.ini` of Aimbeast. A fall from 300 cm: after 0.479 s it has led 675 * 0.479² = 154.9 cm down. The floor is at 0 and the capsule has a radius of 25, so the bot lands after 0.638 s, at 0.66 s, and ON LANDED takes it away (AB_M_BOT 88961 and 25643). The next life begins within 3 frames at the same place, so at 0.75 s it is at most 0.09 s old and has fallen 4 to 6 cm.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true, "GravityScale": 1.0, "EnableEvents?": true, "EventsCount": 1.0, "EventTrigger_1": "ON LANDED", "EventTriggered_1": "DESTROY", "EventChance_1": 1.0}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 200]},
+    {"thing": "Bots", "at": [1000, 0, 300], "settings": {"Group": 1}},
+    {"thing": "SM_Cube_1x1", "at": [-3000, 3000, -100], "size": [60, 60, 1]}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "place": [1000, 0, 145.1], "at": 0.5, "within": 2.5},
+    {"bot": 0, "place": [1000, 0, 295], "at": 0.75, "within": 2}
+  ]
+}

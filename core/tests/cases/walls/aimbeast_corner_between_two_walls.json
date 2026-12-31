@@ -1,0 +1,24 @@
+{
+  "tests": "Wall detection on both sides of a narrow gap leaves a bot between them.",
+  "state": "unchecked",
+  "why": "How far the bot goes on after its look has found the wall depends on its next look for its way and on how it brakes in the air, which has not been worked out by hand.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true, "EnableBotMovement?": true, "MovementProfilesCount": 1.0, "MovementProfile01": "Go", "MovementProfileWeight01": 1.0, "MovementSpeed": 500.0, "MovementAcceleration": 8000.0, "GroundFriction": 8.0, "AirControl": 1.0, "ForceMaxAirAcceleration?": true, "DisableWallDetection?": false, "LockRotationOnSpawn?": true, "WallDetectionLeftRange": 200.0, "WallDetectionRightRange": 200.0, "WallDetectionForwardRange": 0.0, "WallDetectionBackRange": 0.0, "WallDetectionUpRange": 0.0, "WallDetectionDownRange": 0.0},
+    "Go.lmp": {"LeftWeight": 1.0, "RightWeight": 0.0, "ForcedLR?": true, "AvoidRepeatingDodgeDirections": true, "LeftMinTime": 9.0, "LeftMaxTime": 9.0, "RightMinTime": 9.0, "RightMaxTime": 9.0}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1000]},
+    {"thing": "Bots", "at": [1000, 0, 1000], "settings": {"Group": 1}},
+    {"thing": "SM_Cube_1x1", "at": [500, 250, 500], "size": [10, 1, 10]},
+    {"thing": "SM_Cube_1x1", "at": [500, -150, 500], "size": [10, 1, 10]}
+  ],
+  "seconds": 3,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "place": [1000, 0, 1000], "at": 2.9, "within": 160}
+  ]
+}

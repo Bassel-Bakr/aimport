@@ -1,0 +1,25 @@
+{
+  "tests": "Without IsChallenge, the player is the first of PlayerCharacters and not PlayerProfile.",
+  "state": "from the game",
+  "where": "0x14106f870: the player is the first of PlayerCharacters (+0x50), and only with IsChallenge (+0xd0) the one in PlayerProfile (+0xe0). `Tall` is 400 cm high, so his middle begins at 400 (0x141064600) and rests at 202.15. A player with 170 cm would only fall 82.85 cm.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": false, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "PlayerCharacters": "Tall;", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0},
+    "Character Profile: Tall": {"MaxHealth": 100, "MainBBHeight": 400, "MainBBRadius": 50, "Gravity": 1, "MainBBHasHead": false}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 300], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 1,
+  "seed": 1,
+  "expects": [
+    {"walks": [0, 0, -197.85], "from": 0, "to": 0.95, "within": 0.3}
+  ]
+}

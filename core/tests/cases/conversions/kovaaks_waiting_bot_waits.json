@@ -1,0 +1,25 @@
+{
+  "tests": "A bot with StandStillUntilHurt stays until the first hit in both games.",
+  "state": "from the game",
+  "where": "0x14102cc10 ends StandStillUntilHurt at the first hit. In Aimbeast the event ON SPAWN takes the speed away (`SPEED UP/DOWN` with a power of 0), and ON HIT gives it back (power 1), AB_M_BOT 27060 to 27150.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true, "StandStillUntilHurt": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": true, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0, "MinLRTimeChange": 9, "MaxLRTimeChange": 9, "InitialRightMovementState": "Left"},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "Acceleration": 100000, "Friction": 8, "AirControl": 1}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 0], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "way": [0, 0, null], "from": 0.1, "to": 1.9, "within": 0}
+  ],
+  "conversion": {"rules": ["C-016"], "apart": 2, "because": "Nobody hurts the bot.", "writes": {"bot": {"EnableEvents?": true, "EventTrigger_1": "ON SPAWN", "EventTriggered_1": "SPEED UP/DOWN", "EventPowerMin_1": 0, "EventChance_1": 1, "EventTrigger_2": "ON HIT", "EventTriggered_2": "SPEED UP/DOWN", "EventPowerMin_2": 1, "EventChance_2": 1}}}
+}

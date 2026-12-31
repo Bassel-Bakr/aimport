@@ -1,0 +1,22 @@
+{
+  "tests": "ScorePenaltyPerWeaponReload becomes ScoreLossPerReload.",
+  "state": "from the game",
+  "where": "T_HUD takes ScorePenaltyPerWeaponReload away as a reload begins, and 0x14106db10 does that with ScoreLossPerReload, called by 0x141085c50.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true, "ScorePerKill": 10.0, "ScorePenaltyPerWeaponReload": 3.0},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1000]},
+    {"thing": "Bots", "at": [1000, 0, 1000], "settings": {"Group": 1}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"there": 1, "at": 0.5}
+  ],
+  "conversion": {"rules": ["C-095"], "writes": {"scenario": {"ScoreLossPerReload": 3, "ScorePerKill": 10}}, "apart": 1, "because": "The bot does not move."}
+}

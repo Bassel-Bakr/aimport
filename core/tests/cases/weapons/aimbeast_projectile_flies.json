@@ -1,0 +1,25 @@
+{
+  "tests": "A projectile with 500 cm/s needs more than a second to a bot 1000 cm away.",
+  "state": "unchecked",
+  "why": "AB_Projectile 603 to 652 give the ball its 500 cm/s. Where it begins and how large it is have not been worked out, so it needs at most 1.85 s for the 925 cm to the bot.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true, "ScorePerBodyHit": 1.0},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {"WeaponType": "PROJECTILE", "WeaponCategory": "SEMI AUTO", "FireRate": 600.0, "BulletsPerShot": 1.0, "InfiniteAmmo?": true, "BodyDamage": 10.0, "HeadDamage": 10.0, "ProjectileVelocity": 500.0, "ProjectileGravityScale": 0.0, "ProjectileBulletRenderScale": 1.0},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 3.0, "SphereRadiusMax": 3.0, "Health": 1000.0, "SpawnInAir?": true}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1000]},
+    {"thing": "Bots", "at": [1000, 0, 1075], "settings": {"Group": 1}}
+  ],
+  "seconds": 3,
+  "seed": 1,
+  "player": [
+    {"at": 0.5, "until": 1.45, "fires": true}
+  ],
+  "expects": [
+    {"points": 0, "at": 2.0},
+    {"points": 1, "at": 2.45}
+  ]
+}

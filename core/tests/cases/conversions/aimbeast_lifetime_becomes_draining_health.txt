@@ -1,0 +1,61 @@
+picture 0: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 0: the points are 0
+picture 0: the bullets are None
+picture 1: the bullets are Some([0, 0])
+picture 2: bot 0 life 1 of kind 0 begins at 1000 0 1000, health 100, size 1 1
+picture 15: bot 0 at 1000 0 1000, health 100
+picture 15: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 30: bot 0 at 1000 0 1000, health 100
+picture 30: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 45: bot 0 at 1000 0 1000, health 100
+picture 45: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 60: bot 0 at 1000 0 1000, health 100
+picture 60: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 62: bot 0 life 2 of kind 0 begins at 1000 0 1000, health 100, size 1 1
+picture 75: bot 0 at 1000 0 1000, health 100
+picture 75: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 90: bot 0 at 1000 0 1000, health 100
+picture 90: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 105: bot 0 at 1000 0 1000, health 100
+picture 105: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 120: bot 0 at 1000 0 1000, health 100
+picture 120: the eyes of the player are at 0 0 1075, health 1, deaths 0
+
+converted, at most 0.000 cm apart in picture 119:
+picture 0: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 0: the points are 0
+picture 0: the bullets are None
+picture 2: bot 0 life 0 of kind 0 begins at 1000 0 1000, health 100, size 1 1
+picture 6: bot 0 at 1000 0 1000, health 90
+picture 12: bot 0 at 1000 0 1000, health 80
+picture 15: bot 0 at 1000 0 1000, health 80
+picture 15: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 18: bot 0 at 1000 0 1000, health 70
+picture 24: bot 0 at 1000 0 1000, health 60
+picture 30: bot 0 at 1000 0 1000, health 50
+picture 30: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 36: bot 0 at 1000 0 1000, health 40
+picture 42: bot 0 at 1000 0 1000, health 30
+picture 45: bot 0 at 1000 0 1000, health 30
+picture 45: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 48: bot 0 at 1000 0 1000, health 20
+picture 54: bot 0 at 1000 0 1000, health 10
+picture 60: bot 0 is gone
+picture 60: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 62: bot 0 life 1 of kind 0 begins at 1000 0 1000, health 100, size 1 1
+picture 66: bot 0 at 1000 0 1000, health 90
+picture 72: bot 0 at 1000 0 1000, health 80
+picture 75: bot 0 at 1000 0 1000, health 80
+picture 75: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 78: bot 0 at 1000 0 1000, health 70
+picture 84: bot 0 at 1000 0 1000, health 60
+picture 90: bot 0 at 1000 0 1000, health 50
+picture 90: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 96: bot 0 at 1000 0 1000, health 40
+picture 102: bot 0 at 1000 0 1000, health 30
+picture 105: bot 0 at 1000 0 1000, health 30
+picture 105: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 108: bot 0 at 1000 0 1000, health 20
+picture 114: bot 0 at 1000 0 1000, health 10
+picture 120: bot 0 is gone
+picture 120: the eyes of the player are at 0 0 1075, health 1, deaths 0

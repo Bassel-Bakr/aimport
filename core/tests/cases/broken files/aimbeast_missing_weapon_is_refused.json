@@ -1,0 +1,21 @@
+{
+  "tests": "The game does not start a scenario whose character has no weapon.",
+  "state": "from the game",
+  "where": "`Load Scenario Data From Custom` in `Aimbeast_Functions_Lib`: 2464 to 2734 and 4168: without the weapon of the character, there is an error (\"Invalid Character Weapon\"), and 848 to 896 say that the scenario cannot be loaded.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": ""},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1000]},
+    {"thing": "Bots", "at": [1000, 0, 1000], "settings": {"Group": 1}}
+  ],
+  "seconds": 1,
+  "seed": 1,
+  "expects": [
+    {"fails": true}
+  ]
+}

@@ -1,0 +1,67 @@
+picture 0: the eyes of the player are at 0 0 390, health 1, deaths 0
+picture 0: the points are 0
+picture 0: the bullets are None
+picture 2: bot 0 life 0 of kind 0 begins at 1500 0 360, health 100, size 1 1
+picture 13: 1 balls of the player fly
+picture 14: 2 balls of the player fly
+picture 15: bot 0 at 1500 0 360, health 100
+picture 15: the eyes of the player are at 0 0 365.9, health 1, deaths 0
+picture 15: 3 balls of the player fly
+picture 16: 4 balls of the player fly
+picture 17: 5 balls of the player fly
+picture 18: 6 balls of the player fly
+picture 20: 7 balls of the player fly
+picture 21: 8 balls of the player fly
+picture 22: 9 balls of the player fly
+picture 23: 10 balls of the player fly
+picture 24: 11 balls of the player fly
+picture 26: 12 balls of the player fly
+picture 27: 13 balls of the player fly
+picture 28: 14 balls of the player fly
+picture 29: 15 balls of the player fly
+picture 30: bot 0 at 1500 0 360, health 100
+picture 30: the eyes of the player are at 0 0 307.2, health 1, deaths 0
+picture 30: 16 balls of the player fly
+picture 32: 17 balls of the player fly
+picture 33: 18 balls of the player fly
+picture 34: 19 balls of the player fly
+picture 35: 20 balls of the player fly
+picture 36: 21 balls of the player fly
+picture 38: 22 balls of the player fly
+picture 39: 23 balls of the player fly
+picture 40: 24 balls of the player fly
+picture 41: 25 balls of the player fly
+picture 42: 26 balls of the player fly
+picture 44: 27 balls of the player fly
+picture 45: bot 0 at 1500 0 360, health 100
+picture 45: the eyes of the player are at 0 0 307.2, health 1, deaths 0
+picture 45: 28 balls of the player fly
+picture 46: 29 balls of the player fly
+picture 47: 30 balls of the player fly
+picture 48: 31 balls of the player fly
+picture 50: 32 balls of the player fly
+picture 51: 33 balls of the player fly
+picture 52: 34 balls of the player fly
+picture 53: 35 balls of the player fly
+picture 54: 36 balls of the player fly
+picture 56: 37 balls of the player fly
+picture 57: 38 balls of the player fly
+picture 58: 39 balls of the player fly
+picture 59: 40 balls of the player fly
+picture 60: bot 0 at 1500 0 360, health 100
+picture 60: the eyes of the player are at 0 0 307.2, health 1, deaths 0
+picture 60: 41 balls of the player fly
+picture 62: 42 balls of the player fly
+picture 63: 43 balls of the player fly
+picture 64: 44 balls of the player fly
+picture 65: 45 balls of the player fly
+picture 66: 46 balls of the player fly
+picture 68: 47 balls of the player fly
+picture 69: 48 balls of the player fly
+picture 70: 49 balls of the player fly
+picture 71: 50 balls of the player fly
+picture 72: 51 balls of the player fly
+picture 75: bot 0 at 1500 0 360, health 100
+picture 75: the eyes of the player are at 0 0 307.2, health 1, deaths 0
+picture 90: bot 0 at 1500 0 360, health 100
+picture 90: the eyes of the player are at 0 0 307.2, health 1, deaths 0

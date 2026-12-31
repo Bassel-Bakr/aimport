@@ -1,0 +1,25 @@
+{
+  "tests": "A bot that begins to its left and turns every 0.5 s gets these times and that first direction.",
+  "state": "from the game",
+  "where": "0x141035600 only sets the first direction with `EverySpawn`, and the time of a strafe is that of MinLRTimeChange. AB_M_BOT 70015 to 71118 (the same for the sides): with the forced and alternating directions the weights only choose the first one, so 1 and 0 make it the left one. The world of KovaaKs pulls with 800 cm/s² and that of Aimbeast with 1350 (`DefaultEngine.ini`), so a Gravity of 1 is a GravityScale of 800 / 1350. ",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true, "DodgeProfileMinChangeTime": 1000, "DodgeProfileMaxChangeTime": 1000},
+    "Dodge Profile: Go": {"ToggleLeftRight": true, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0, "InitialRightMovementState": "Left", "MinLRTimeChange": 0.5, "MaxLRTimeChange": 0.5, "InitialLeftRightStrafeResetBehavior": "EverySpawn"},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "Acceleration": 100000, "Friction": 8, "AirControl": 1}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 0], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "way": [0, -200, null], "from": 0.05, "to": 0.45, "within": 1}
+  ],
+  "conversion": {"rules": ["C-012", "C-040"], "writes": {"lmp": {"LeftMinTime": 0.5, "LeftMaxTime": 0.5, "RightMinTime": 0.5, "RightMaxTime": 0.5, "LeftWeight": 1, "RightWeight": 0, "ForcedLR?": true, "AvoidRepeatingDodgeDirections": true}, "bot": {"MovementSpeed": 500, "GravityScale": 0.5925925970077515, "ForceMaxAirAcceleration?": true}}, "apart": 100, "because": "A direction of Aimbeast only counts after a delay of 0.05 s, so the bot turns later. How far apart is only measured, not worked out."}
+}

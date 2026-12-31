@@ -1,0 +1,24 @@
+{
+  "tests": "Without MapScale the scale is 0, so everything is in the middle of the map, and a bot without collision appears there.",
+  "state": "unchecked",
+  "why": "The reader takes the MapScale of a default object (+0xae8) if the file has none (0x14118.c, line 5527), and that this is 0 only comes from our docs. Without MapScale the scale is 0 (0x140d214d0), so all spawn points are at 0, 0, 0. A bot without collision does not ask for room there (0x141064600, +0x841) and appears in the player.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "DisableCharacterCollision": true}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 300], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 1,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "place": [0, 0, null], "at": 0.5, "within": 0}
+  ]
+}

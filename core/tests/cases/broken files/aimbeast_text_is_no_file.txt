@@ -1,0 +1,1 @@
+it cannot be played: file offset 0x0: this is not a compressed Aimbeast save

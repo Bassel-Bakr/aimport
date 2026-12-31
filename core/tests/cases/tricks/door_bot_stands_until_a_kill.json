@@ -1,0 +1,29 @@
+{
+  "tests": "A bot that nobody can kill stands in the way of the player.",
+  "state": "from the game",
+  "where": "The door has a radius of 100 and a height of 300, and falls on the floor. Between 100 and 140 cm above it both bodies have straight sides, so the player gets no nearer than 130 cm to its middle at x = 500, and the engine stops a sweep up to 0.125 cm before a hit. He needs 0.74 s for that.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "Acceleration": 100000, "MainBBHasHead": false, "AirControl": 1},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 1, "MainBBType": "Cylindrical", "MainBBRadius": 100, "MainBBHeight": 300, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "InvincibleBots": true}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [500, 0, 0], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 3,
+  "seed": 1,
+  "player": [
+    {"at": 0.5, "until": 3, "keys": [1, 0]}
+  ],
+  "expects": [
+    {"walks": [370, 0, 0], "from": 0.5, "to": 1.4, "within": 0.3},
+    {"walks": [370, 0, 0], "from": 0.5, "to": 2.9, "within": 0.3}
+  ],
+  "conversion": {"rules": ["C-120"]}
+}

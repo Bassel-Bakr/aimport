@@ -1,0 +1,33 @@
+{
+  "tests": "HealthRegenDelay after a hit, the health of a bot begins to come back, so it needs the same number of hits again.",
+  "state": "from the game",
+  "where": "0x14106bbf0 begins a timer of HealthRegenDelay at each damage, and its end gives the first step at once (0x141070d60): a tenth of HealthRegenPerSec (0x1410703a0), here 10, up to the whole health of 2 (0x141072000). So the health is 1 for 0.3 s after each of the two hits, and 2 after that.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0},
+    "Character Profile: Foe": {"MaxHealth": 2, "MaxSpeed": 0, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "HealthRegenPerSec": 100, "HealthRegenDelay": 0.3}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 300], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "player": [
+    {"at": 0.5, "scratches": 0},
+    {"at": 1.2, "scratches": 0}
+  ],
+  "expects": [
+    {"bot": 0, "health": 1, "at": 0.5167},
+    {"bot": 0, "health": 1, "at": 0.7833},
+    {"bot": 0, "health": 2, "at": 0.8333},
+    {"bot": 0, "health": 1, "at": 1.2167},
+    {"bot": 0, "health": 1, "at": 1.4833},
+    {"bot": 0, "health": 2, "at": 1.5333}
+  ]
+}

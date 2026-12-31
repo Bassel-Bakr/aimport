@@ -1,0 +1,24 @@
+{
+  "tests": "KillLimit without KillLimit? ends nothing.",
+  "state": "from the game",
+  "where": "T_HUD 591 leaves without KillLimit?.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true, "KillLimit?": false, "KillLimit": 1.0},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1000]},
+    {"thing": "Bots", "at": [1000, 0, 1000], "settings": {"Group": 1}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "player": [
+    {"at": 0.5, "kills": 0}
+  ],
+  "expects": [
+    {"goes_on": true}
+  ]
+}

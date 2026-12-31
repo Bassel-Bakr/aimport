@@ -1,0 +1,27 @@
+{
+  "tests": "A pad in which the player appears throws him as the run begins, also in the conversion.",
+  "state": "unchecked",
+  "why": "What the pad of the new map should give is known: 726.6 cm/s up and 1101 to the side, with the pull of KovaaKs. A case can only name settings of the files, and the things of a map are none. The bot does not move, so its distance says nothing about the player.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 300], "settings": {"TeamMask": 2}},
+    {"thing": "JumpPad", "at": [-200, -200, -50], "size": [4, 4, 2], "settings": {"Target": "t"}},
+    {"thing": "Waypoint", "at": [0, 1000, 500], "settings": {"Name": "t"}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"walks": [0, 991, 330], "from": 0, "to": 0.9, "within": 12}
+  ],
+  "conversion": {"rules": ["C-041"], "apart": 1, "because": "The bot does not move."}
+}

@@ -1,0 +1,25 @@
+{
+  "tests": "With CanPogoJump, a bot that holds the key jumps at each landing.",
+  "state": "from the game",
+  "where": "The pull of the world is `DefaultGravityZ` = -800 in the `DefaultEngine.ini` of KovaaKs. 0x141030280 presses the key for jumping with the chance JumpFrequency, here always. Its middle is at 32.15 on the floor. When exactly it presses the key first is not worked out, so only the height counts and not the moment. 800 cm/s lead 400 cm up in 1 s, and down in another one. With CanPogoJump (+0x798), 0x14106c810 forgets the held key on the ground, so it jumps again at once. A first jump within the first 0.3 s leads to a second top between 3 and 3.35 s, so at 3.2 s it is no more than 16 cm below that.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 1, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0, "MinJumpTime": 0.5, "MaxJumpTime": 0.5},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 1, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "JumpVelocityMin": 800, "JumpVelocityMax": 800, "CanPogoJump": true}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 0], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 3.5,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "peak": 432.15, "within": 0.4},
+    {"bot": 0, "place": [1500, 0, 424], "at": 3.2, "within": 8.6}
+  ]
+}

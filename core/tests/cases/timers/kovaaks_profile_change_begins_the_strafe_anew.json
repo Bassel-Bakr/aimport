@@ -1,0 +1,24 @@
+{
+  "tests": "A dodge profile that ends after 0.4 s begins itself anew with a new time for its strafe of 0.5 s, so the bot never turns around.",
+  "state": "from the game",
+  "where": "0x141037730 begins the profile again at the end of its time of 0.4 s, also if it is the only one: 0x1410363a0 gives the strafe a new timer of 0.5 s, which replaces the old one (0x1430496d0). The direction stays, because 0x141035600 only sets it with `EverySpawn`. So no strafe ever ends. On the ground, a bot with 100,000 cm/s² has its whole speed after a frame. In 1.8 s the bot goes 900 cm.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true, "DodgeProfileMinChangeTime": 0.4, "DodgeProfileMaxChangeTime": 0.4},
+    "Dodge Profile: Go": {"ToggleLeftRight": true, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0, "InitialRightMovementState": "Left", "MinLRTimeChange": 0.5, "MaxLRTimeChange": 0.5},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "Acceleration": 100000, "Friction": 8, "AirControl": 1}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 0], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "way": [0, -900, 0], "from": 0.1, "to": 1.9, "within": 0.2}
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "tests": "An ability that throws a bot up from the ground becomes an event.",
+  "state": "from the game",
+  "where": "0x14103f120: an ability with an AbilityDuration of 0 is a single push up with UpVelocity. The bot tries it every AbilityUseTimer, 0.5 s here, and its charge is back by then. AB_M_BOT 88727: the event TIMER jumps with its power after each EventInterval. The world of KovaaKs pulls with 800 cm/s² and that of Aimbeast with 1350 (`DefaultEngine.ini`), so a Gravity of 1 is a GravityScale of 800 / 1350. ",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true, "AbilityUseTimer": 0.5},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 1, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "AbilityProfileNames": "Hop.abilmov;;;"},
+    "Movement Ability Profile: Hop": {"AbilityDuration": 0, "MainVelocity": 0, "UpVelocity": 800, "ChargeTimer": 0.1, "DelayAfterUse": 0, "AIReuseTimer": 0.1, "AIUseInAir": false, "AIUseOutOfCombat": true, "AIMaxTargFOV": 360, "AIMaxTargDist": 10000}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 0], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 3,
+  "seed": 1,
+  "expects": [
+    {"there": 1, "at": 2.9}
+  ],
+  "conversion": {"rules": ["C-034", "C-049"], "writes": {"bot": {"EnableEvents?": true, "EventTrigger_1": "TIMER", "EventTriggered_1": "JUMP", "EventPowerMin_1": 800, "EventPowerMax_1": 800, "EventInterval_1": 0.5, "EventChance_1": 1, "GravityScale": 0.5925925970077515}}, "apart": 700, "because": "The pushes come at other moments. How far apart is only measured, not worked out."}
+}

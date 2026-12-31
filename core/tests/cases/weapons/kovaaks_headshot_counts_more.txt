@@ -1,0 +1,23 @@
+picture 0: the eyes of the player are at 0 0 255, health 1, deaths 0
+picture 0: the points are 0
+picture 0: the bullets are None
+picture 2: bot 0 life 0 of kind 0 begins at 1500 0 42.2, health 1000, size 1 1
+picture 15: bot 0 at 1500 0 42.2, health 1000
+picture 15: the eyes of the player are at 0 0 230.9, health 1, deaths 0
+picture 30: bot 0 at 1500 0 42.2, health 1000
+picture 30: the eyes of the player are at 0 0 172.2, health 1, deaths 0
+picture 31: bot 0 at 1505.3 0 42.2, health 980
+picture 31: the points are 20
+picture 31: the player shoots 1 times
+picture 45: bot 0 at 1580 0 42.9, health 980
+picture 45: the eyes of the player are at 0 0 172.2, health 1, deaths 0
+picture 60: bot 0 at 1660 0 43.7, health 980
+picture 60: the eyes of the player are at 0 0 172.2, health 1, deaths 0
+picture 75: bot 0 at 1740 0 44.5, health 980
+picture 75: the eyes of the player are at 0 0 172.2, health 1, deaths 0
+picture 90: bot 0 at 1820 0 45.3, health 980
+picture 90: the eyes of the player are at 0 0 172.2, health 1, deaths 0
+picture 105: bot 0 at 1900 0 46.1, health 980
+picture 105: the eyes of the player are at 0 0 172.2, health 1, deaths 0
+picture 120: bot 0 at 1980 0 46.9, health 980
+picture 120: the eyes of the player are at 0 0 172.2, health 1, deaths 0

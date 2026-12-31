@@ -1,0 +1,5 @@
+picture 0: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 0: the points are 0
+picture 0: the bullets are None
+picture 0: the run is over
+the last moment is 0

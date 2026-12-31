@@ -1,0 +1,27 @@
+{
+  "tests": "A bot that walks into a teleporter is at its target at once, and walks on from there.",
+  "state": "from the game",
+  "where": "`SpawnableTeleporter` 10 to 371 and 0x141074f00: whoever begins to touch the box comes to the height of its body above the target, without its speed (0x1410752b0). The box of a zone goes from its place 100 cm times its scale along each axis (`Box` in the Blueprint: extent 50, at 50, 50, 50). The bot has a radius of 30, so it touches the side at y = -400 with its middle at -370, and goes on from y = 1500. That is 1870 cm more than it walks: 0.95 s * 500 = 475. It stands on the floor again in the end.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": true, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0, "MinLRTimeChange": 9, "MaxLRTimeChange": 9, "InitialRightMovementState": "Left"},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "Acceleration": 100000, "Friction": 8, "AirControl": 1}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 0], "settings": {"TeamMask": 2}},
+    {"thing": "Teleporter", "at": [1300, -600, -50], "size": [4, 2, 4], "settings": {"Target": "t"}},
+    {"thing": "Waypoint", "at": [1500, 1500, 100], "settings": {"Name": "t"}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "way": [0, 1395, null], "from": 0.05, "to": 1, "within": 6},
+    {"bot": 0, "way": [0, null, 0], "from": 0.5, "to": 1.9, "within": 0.3}
+  ]
+}

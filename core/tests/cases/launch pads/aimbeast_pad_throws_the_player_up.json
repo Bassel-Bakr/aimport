@@ -1,0 +1,24 @@
+{
+  "tests": "A launch pad throws the player up who falls on it.",
+  "state": "unchecked",
+  "why": "`LaunchPad` 1079 to 2248: a pad gives a random speed up between MinHeight and MaxHeight, in cm/s, and it replaces the old one. The pull of the world is `DefaultGravityZ` = -1350 in the `DefaultEngine.ini` of Aimbeast. 1000 cm/s lead 1000² / 2700 = 370.4 cm up. When he touches it depends on the `Trigger Box`, for which the Blueprint names no size.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 1.0, "Weapon": "gun", "MovSpeed": 500.0},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 300]},
+    {"thing": "Bots", "at": [1000, 0, 1000], "settings": {"Group": 1}},
+    {"thing": "SM_Cube_1x1", "at": [-3000, 3000, -100], "size": [60, 60, 1]},
+    {"thing": "LaunchPad", "at": [0, 0, 0], "size": [4, 4, 1], "settings": {"MinHeight": 1000.0, "MaxHeight": 1000.0}}
+  ],
+  "seconds": 3,
+  "seed": 1,
+  "expects": [
+    {"walks": [0, 0, 300], "from": 0.1, "to": 1.2, "within": 250},
+    {"goes_on": true}
+  ]
+}

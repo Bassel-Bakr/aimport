@@ -1,0 +1,60 @@
+picture 0: the eyes of the player are at 0 0 1670, health 1, deaths 0
+picture 0: the points are 0
+picture 0: the bullets are None
+picture 2: bot 0 life 0 of kind 0 begins at 500 0 32.2, health 1, size 1 1
+picture 15: bot 0 at 500 0 32.2, health 1
+picture 15: the eyes of the player are at 0 0 1645.9, health 1, deaths 0
+picture 30: bot 0 at 500 0 32.2, health 1
+picture 30: the eyes of the player are at 0 0 1587.2, health 1, deaths 0
+picture 31: the player shoots 1 times
+picture 34: the player shoots 1 times
+picture 36: the player shoots 1 times
+picture 39: the player shoots 1 times
+picture 42: the player shoots 1 times
+picture 45: bot 0 at 500 0 32.2, health 1
+picture 45: the eyes of the player are at 121.7 0 1587.2, health 1, deaths 0
+picture 45: the player shoots 1 times
+picture 48: the player shoots 1 times
+picture 51: the player shoots 1 times
+picture 54: the player shoots 1 times
+picture 57: the player shoots 1 times
+picture 60: bot 0 at 500 0 32.2, health 1
+picture 60: the eyes of the player are at 246.7 0 1587.2, health 1, deaths 0
+picture 60: the player shoots 1 times
+picture 63: the player shoots 1 times
+picture 66: the player shoots 1 times
+picture 69: the player shoots 1 times
+picture 72: the player shoots 1 times
+picture 75: bot 0 at 500 0 32.2, health 1
+picture 75: the eyes of the player are at 371.7 0 1587.2, health 1, deaths 0
+picture 75: the player shoots 1 times
+picture 78: the player shoots 1 times
+picture 81: the player shoots 1 times
+picture 84: bot 0 is gone
+picture 84: the points are 1
+picture 84: the player shoots 1 times
+picture 87: the player shoots 1 times
+picture 90: the eyes of the player are at 496.7 0 1587.2, health 1, deaths 0
+picture 90: the player shoots 1 times
+picture 93: the player shoots 1 times
+picture 96: the player shoots 1 times
+picture 99: the player shoots 1 times
+picture 102: the player shoots 1 times
+picture 105: the eyes of the player are at 621.7 0 1587.2, health 1, deaths 0
+picture 105: the player shoots 1 times
+picture 108: the player shoots 1 times
+picture 111: the player shoots 1 times
+picture 114: the player shoots 1 times
+picture 117: the player shoots 1 times
+picture 120: the eyes of the player are at 746.7 0 1587.2, health 1, deaths 0
+picture 120: the player shoots 1 times
+picture 123: the player shoots 1 times
+picture 126: the player shoots 1 times
+picture 129: the player shoots 1 times
+picture 132: the player shoots 1 times
+picture 135: the eyes of the player are at 871.7 0 1587.2, health 1, deaths 0
+picture 135: the player shoots 1 times
+picture 138: the player shoots 1 times
+picture 141: the player shoots 1 times
+picture 144: the player shoots 1 times
+picture 150: the eyes of the player are at 973.5 0 1587.2, health 1, deaths 0

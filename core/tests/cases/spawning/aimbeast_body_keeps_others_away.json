@@ -1,0 +1,23 @@
+{
+  "tests": "No bot appears at a point at which another one is.",
+  "state": "from the game",
+  "where": "The point opens again after 0.05 s, but `IsAnyBotInRange?` looks for capsules within 10 cm of it (`AI_Spawn`), and 4245 to 4319 of AI_Spawner_Manager leave the try if there is one. The first bot stays there, so the second one never comes.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 2, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": false, "SpawnOverlapProtectionDurationType": "TIME", "SpawnOverlapProtectionTime": 0.05, "SpawnOverlapProtectionRadius": 50.0},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1000]},
+    {"thing": "Bots", "at": [1000, 0, 1000], "settings": {"Group": 1}}
+  ],
+  "seconds": 1,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "lives": [2]},
+    {"there": 1, "at": 0.2},
+    {"there": 1, "at": 0.9}
+  ]
+}

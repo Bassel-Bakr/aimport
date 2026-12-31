@@ -1,0 +1,27 @@
+{
+  "tests": "A pad throws a bot in both games.",
+  "state": "unchecked",
+  "why": "What the pad of the new map should give is known: 865.2 cm/s up and 1045 to the side, with the pull of KovaaKs. A case can only name settings of the files, and the things of a map are none.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": true, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0, "MinLRTimeChange": 9, "MaxLRTimeChange": 9, "InitialRightMovementState": "Left"},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "Acceleration": 100000, "Friction": 8, "AirControl": 1}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 0], "settings": {"TeamMask": 2}},
+    {"thing": "JumpPad", "at": [1300, -600, -50], "size": [4, 2, 2], "settings": {"Target": "t"}},
+    {"thing": "Waypoint", "at": [1500, -1500, 500], "settings": {"Name": "t"}}
+  ],
+  "seconds": 3,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "place": [1500, -1500, 500], "at": 1.84, "within": 20}
+  ],
+  "conversion": {"rules": ["C-041", "C-052"], "apart": 1500, "because": "The throws begin at different moments."}
+}

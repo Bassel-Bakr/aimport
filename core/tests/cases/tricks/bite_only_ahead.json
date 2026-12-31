@@ -1,0 +1,25 @@
+{
+  "tests": "A bite with AIMaxTargFOV of 10 does not reach a player behind the bot.",
+  "state": "from the game",
+  "where": "0x14103a640: with a UseAbilityFrequency of 2 the bot always wants to use its ability, from 0.1 s after it has appeared at the latest. 0x141039790 tries it after each AbilityUseTimer, here 0.05 s, and a BlockAbilityOnStartDuration of 0 blocks nothing (+0x8c0). It asks 0x140d0ddb0 whether the target is within AIMaxTargFOV of the view. The bot looks along the x axis like its point, and the player is behind it, so it never bites.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true, "AbilityUseTimer": 0.05, "UseAbilityFrequency": 2, "UseAbilityFreqMinTime": 0.1, "UseAbilityFreqMaxTime": 0.1},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "AbilityProfileNames": "Mouth.abilmelee;;;", "BlockAbilityOnStartDuration": 0},
+    "Melee Ability Profile: Mouth": {"HurtboxRadius": 100, "HurtboxDamage": 800, "AbilityDuration": 0.01, "ChargeTimer": 0.01, "DelayAfterUse": 0, "AIReuseTimer": 0.05, "AIUseOutOfCombat": true, "AIMaxTargDist": 80000, "AIMaxTargFOV": 10, "FlatKnockbackHorizontal": 0, "FlatKnockbackVertical": 0}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [100, 0, 0], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"deaths": 0, "at": 1.9}
+  ]
+}

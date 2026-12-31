@@ -1,0 +1,26 @@
+{
+  "tests": "A SpawnOverlapProtectionTime of 0 never opens a point again.",
+  "state": "from the game",
+  "where": "A bot closes its point as it appears (AI_Spawner_Manager 4082), and as it dies (`Disable Spawn` 1416). `Init Spawn Protection Cooldown` gives the 0 s to a timer (`AI_Spawn` 1009), and the engine begins none with 0 (0x143071620). So nothing opens the point again.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": false, "SpawnOverlapProtectionDurationType": "TIME", "SpawnOverlapProtectionTime": 0.0, "SpawnOverlapProtectionRadius": 50.0},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1000]},
+    {"thing": "Bots", "at": [1000, 0, 1000], "settings": {"Group": 1}}
+  ],
+  "seconds": 3,
+  "seed": 1,
+  "player": [
+    {"at": 1, "kills": 0}
+  ],
+  "expects": [
+    {"bot": 0, "lives": [2]},
+    {"there": 0, "at": 1.0167},
+    {"there": 0, "at": 2.9}
+  ]
+}

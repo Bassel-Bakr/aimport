@@ -1,0 +1,31 @@
+{
+  "tests": "With AIDamageReaction, a bite comes after somebody has hurt the bot.",
+  "state": "from the game",
+  "where": "0x141054270: hits add up to AIDamageReactionThreshold, here 1, and then the bot bites after AIDamageReactionMinDelay, 0.05 s. Its own first try would come after 9 s. 0x14103c790: a bite is a ball around the bot with HurtboxRadius and the radius of the bot, 130 cm, and the player is 100 cm away. ",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false, "MinRespawnDelay": 9, "MaxRespawnDelay": 9},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": false, "AbilityUseTimer": 9},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "AbilityProfileNames": "Mouth.abilmelee;;;"},
+    "Melee Ability Profile: Mouth": {"HurtboxRadius": 100, "HurtboxDamage": 800, "AbilityDuration": 0.01, "ChargeTimer": 0.01, "DelayAfterUse": 0, "AIReuseTimer": 0.05, "AIUseOutOfCombat": false, "AIMaxTargDist": 80000, "AIMaxTargFOV": 360, "FlatKnockbackHorizontal": 0, "FlatKnockbackVertical": 0, "AIDamageReaction": true, "AIDamageReactionMinDelay": 0.05, "AIDamageReactionMaxDelay": 0.05, "AIDamageReactionThreshold": 1, "AIDamageReactionIgnoreChance": 0}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [100, 0, 0], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 1.6,
+  "seed": 1,
+  "player": [
+    {"at": 1, "scratches": 0}
+  ],
+  "expects": [
+    {"deaths": 0, "at": 0.95},
+    {"deaths": 0, "at": 1.03},
+    {"deaths": 1, "at": 1.15},
+    {"deaths": 1, "at": 1.5}
+  ]
+}

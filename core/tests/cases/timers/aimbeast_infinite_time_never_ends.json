@@ -1,0 +1,21 @@
+{
+  "tests": "With InfiniteTime?, no TimeLimit ends the run.",
+  "state": "from the game",
+  "where": "T_HUD 6721 to 6735: with InfiniteTime?, `StartSession` leaves before `UpdateTimer` (6822), so nothing looks at the clock.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 1.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true, "InfiniteTime?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1000]},
+    {"thing": "Bots", "at": [1000, 0, 1000], "settings": {"Group": 1}}
+  ],
+  "seconds": 3,
+  "seed": 1,
+  "expects": [
+    {"goes_on": true}
+  ]
+}

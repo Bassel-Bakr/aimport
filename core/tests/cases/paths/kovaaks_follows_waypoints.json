@@ -1,0 +1,28 @@
+{
+  "tests": "A bot flies to the first waypoint of its path and then to the next one.",
+  "state": "from the game",
+  "where": "0x14102a330 looks every 0.1 s (0x14102f7a0) whether the feet of the bot are within 2 times its radius (+0xd48), so 60 cm, of the waypoint, and then goes to the next one. At 500 cm/s the bot turns 10 to 60 cm before the waypoint. So the bot turns around at y = 440 to 490 after 0.88 to 1 s and is never farther. Between 1.2 and 1.7 s it goes 250 cm back.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": false},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 1, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0, "WaypointLogic": "FollowAimAtWaypoint", "WaypointTurnRate": 100000, "InitialForwardMovementState": "Forward"},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "IsFlyer": true, "FlightObeysPitch": true, "Acceleration": 100000, "Friction": 100000, "AirControl": 1}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 600], "settings": {"TeamMask": 2, "Path": "a,b", "LoopingPath": true}},
+    {"thing": "Waypoint", "at": [1500, 500, 600], "settings": {"Name": "a"}},
+    {"thing": "Waypoint", "at": [1500, -500, 600], "settings": {"Name": "b"}}
+  ],
+  "seconds": 3,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "way": [null, 250, null], "from": 0.2, "to": 0.7, "within": 3},
+    {"bot": 0, "way": [null, -250, null], "from": 1.2, "to": 1.7, "within": 3},
+    {"bot": 0, "way": [null, 0, null], "from": 0.5, "to": 1.43, "within": 52}
+  ]
+}

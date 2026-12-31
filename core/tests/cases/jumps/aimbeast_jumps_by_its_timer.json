@@ -1,0 +1,24 @@
+{
+  "tests": "A bot with CanJump? jumps after JumpTimer and comes down again.",
+  "state": "from the game",
+  "where": "The pull of the world is `DefaultGravityZ` = -1350 in the `DefaultEngine.ini` of Aimbeast. AB_M_BOT 24814 to 25084 begin a timer of JumpTimer (a file from before version 2.1 has no longest one, `LoadMovementProfile` 5765), and 85732 to 85930 jump at its end if the bot stands. 0.5 s after frame 5 the bot leaves the ground in frame 126 with 500 cm/s. It is 500² / 2700 = 92.6 cm higher after 0.370 s, at 0.895 s, and down again after 0.741 s, at 1.266 s. The try in the air at 1.02 s is lost, because JumpMaxCount is 1 (86018).",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": false, "EnableBotMovement?": true, "MovementProfilesCount": 1.0, "MovementProfile01": "Go", "MovementProfileWeight01": 1.0, "MovementSpeed": 0.0, "MovementAcceleration": 8000.0, "GroundFriction": 8.0, "AirControl": 1.0, "ForceMaxAirAcceleration?": true, "DisableWallDetection?": true, "LockRotationOnSpawn?": true, "GravityScale": 1.0, "JumpVelocity": 500.0},
+    "Go.lmp": {"CanJump?": true, "JumpTimer": 0.5, "JumpChance": 1.0}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 200]},
+    {"thing": "Bots", "at": [1000, 0, 0], "settings": {"Group": 1}},
+    {"thing": "SM_Cube_1x1", "at": [-3000, 3000, -100], "size": [60, 60, 1]}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "way": [0, 0, 92.6], "from": 0.4, "to": 0.9, "within": 0.6},
+    {"bot": 0, "way": [0, 0, 0], "from": 0.4, "to": 1.35, "within": 0.26}
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "tests": "A dead bot is away for MinRespawnDelay and comes back right after that.",
+  "state": "from the game",
+  "where": "In a death, the character counts it (0x141065350), and `MinRespawnDelay` begins a timer (0x141073330) unless `UseMinimumRespawnTime` is off. At its end the character has its new place (0x141070a60, 0x141064600), but is hidden for 0.01 s and then for RespawnAnimationDuration, at least 0.001 s (`FPSCharacter` 4781, 1902 to 1972 and 26). 0.5 s are 120 frames, and both delays 3 or 4 more, so the bot that dies in frame 240 or 241 is back in one of the frames 363 to 365. A hit between two frames can count for the one before or after it, so one picture stays open.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.5, "MaxRespawnDelay": 3, "RespawnAnimationDuration": 0}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 300], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "player": [
+    {"at": 1, "kills": 0}
+  ],
+  "expects": [
+    {"there": 0, "at": 1.0167},
+    {"there": 0, "at": 1.5},
+    {"there": 1, "at": 1.5333}
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "tests": "A pad in which the player appears throws him at once.",
+  "state": "from the game",
+  "where": "`SpawnableJumpPad` 15 to 1457: the speed up is sqrt(-2 * gravity * height), and the one to the side leads the middle of the body to the target within the time of the way up. The pull of the world is `DefaultGravityZ` = -800 in the `DefaultEngine.ini` of KovaaKs. The box of a zone goes from its place 100 cm times its scale along each axis (`Box` in the Blueprint: extent 50, at 50, 50, 50). The middle of the player begins his height above the point, at 170 (0x141064600), so he is in the box from the first frame on. 330 cm need sqrt(1600 * 330) / 800 = 0.908 s, so he is at his target then.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 300], "settings": {"TeamMask": 2}},
+    {"thing": "JumpPad", "at": [-200, -200, -50], "size": [4, 4, 2], "settings": {"Target": "t"}},
+    {"thing": "Waypoint", "at": [0, 1000, 500], "settings": {"Name": "t"}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"walks": [0, 991, 330], "from": 0, "to": 0.9, "within": 12}
+  ]
+}

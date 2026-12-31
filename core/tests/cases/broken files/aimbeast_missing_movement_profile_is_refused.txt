@@ -1,0 +1,1 @@
+it cannot be played: Files of this scenario are missing or damaged: Go.lmp (for Foe.bot). Aimbeast does not start it without them either.

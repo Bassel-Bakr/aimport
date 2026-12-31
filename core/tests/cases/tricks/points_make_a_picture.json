@@ -1,0 +1,42 @@
+{
+  "tests": "Many small flyers at many points draw a picture, and whoever dies comes back at another free point at once.",
+  "state": "from the game",
+  "where": "0x141068ac0 and 0x14111a7a0: each bot takes a point that is free, so farther than BlockedSpawnRadius and 1.5 times its radius from everybody, and there are more points than bots. One that dies comes back after its MinRespawnDelay of 0.001 s, some frames later.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot;Foe.bot;Foe.bot;Foe.bot;Foe.bot;Foe.bot", "BotTeams": "2;2;2;2;2;2", "BotMaxLives": "0;0;0;0;0;0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0},
+    "Character Profile: Foe": {"MaxHealth": 1, "MaxSpeed": 0, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.001, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "Acceleration": 100000, "Friction": 8, "AirControl": 1, "IsFlyer": true, "BlockedSpawnRadius": 50}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, -300, 200], "settings": {"TeamMask": 2}},
+    {"thing": "SpawnPoint", "at": [1500, -150, 200], "settings": {"TeamMask": 2}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 200], "settings": {"TeamMask": 2}},
+    {"thing": "SpawnPoint", "at": [1500, 150, 200], "settings": {"TeamMask": 2}},
+    {"thing": "SpawnPoint", "at": [1500, 300, 200], "settings": {"TeamMask": 2}},
+    {"thing": "SpawnPoint", "at": [1500, -300, 350], "settings": {"TeamMask": 2}},
+    {"thing": "SpawnPoint", "at": [1500, -150, 350], "settings": {"TeamMask": 2}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 350], "settings": {"TeamMask": 2}},
+    {"thing": "SpawnPoint", "at": [1500, 150, 350], "settings": {"TeamMask": 2}},
+    {"thing": "SpawnPoint", "at": [1500, 300, 350], "settings": {"TeamMask": 2}},
+    {"thing": "SpawnPoint", "at": [1500, -300, 500], "settings": {"TeamMask": 2}},
+    {"thing": "SpawnPoint", "at": [1500, -150, 500], "settings": {"TeamMask": 2}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 500], "settings": {"TeamMask": 2}},
+    {"thing": "SpawnPoint", "at": [1500, 150, 500], "settings": {"TeamMask": 2}},
+    {"thing": "SpawnPoint", "at": [1500, 300, 500], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "player": [
+    {"at": 1, "kills": 0}
+  ],
+  "expects": [
+    {"there": 6, "at": 0.5},
+    {"there": 6, "at": 1.5}
+  ]
+}

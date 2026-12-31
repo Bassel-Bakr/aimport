@@ -52,6 +52,7 @@ Start with `docs/known-gaps.md` for what is missing, `docs/porting-followup.md` 
   the game has nothing, stop and ask before you build it. `core/tests/constants.rs` checks this.
 - **No new decisions of bots in the code.** They are rules in `constants/` too, and older ones move there when they are changed (docs/logic.md).
 - **Tests are in `tests.rs` beside their module.** Those that cross features or crates are in `core/tests`.
+- **Each rule of a conversion has a scenario of its own** in `core/tests/cases`, and each mistake gets one before its fix (docs/tests.md).
 - **Doc comments** on every module, type, function, field and variant, tests included. Inside of functions, only
   `// SAFETY:` and short reasons for the maths. For anything else, split the function instead.
 - **Comments never excuse a workaround.** Fix the cause, then delete the comment. If the cause is upstream, keep one line

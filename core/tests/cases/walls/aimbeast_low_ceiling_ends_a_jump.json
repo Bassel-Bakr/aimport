@@ -1,0 +1,23 @@
+{
+  "tests": "A ceiling above a bot sends it down early.",
+  "state": "unchecked",
+  "why": "The time of the way up and down with a hit on the way has not been worked out. It needs the gravity of the world too.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": false, "GravityScale": 1.0, "EnableEvents?": true, "EventsCount": 1.0, "EventTrigger_1": "TIMER", "EventTriggered_1": "JUMP", "EventChance_1": 1.0, "EventInterval_1": 0.5, "EventPowerMin_1": 600.0}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 200]},
+    {"thing": "Bots", "at": [1000, 0, 0], "settings": {"Group": 1}},
+    {"thing": "SM_Cube_1x1", "at": [-3000, 3000, -100], "size": [60, 60, 1]},
+    {"thing": "SM_Cube_1x1", "at": [500, 500, 150], "size": [10, 10, 1]}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"there": 1, "at": 1.9}
+  ]
+}

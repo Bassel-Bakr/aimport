@@ -1,0 +1,22 @@
+{
+  "tests": "With FlyNormalizeMovementSpeed, a flight up takes its part of the speed to the side, so the way to the side is shorter than without it.",
+  "state": "from the game",
+  "where": "`Update Movement Speed` 27 to 1418: with `Fly System` = `V2 (LMP)` and FlyNormalizeMovementSpeed, the highest speed to the side is sqrt(500² - 300²) = 400 cm/s while the bot flies with 300 cm/s.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true, "EnableBotMovement?": true, "MovementProfilesCount": 1.0, "MovementProfile01": "Go", "MovementProfileWeight01": 1.0, "MovementSpeed": 500.0, "MovementAcceleration": 8000.0, "GroundFriction": 8.0, "AirControl": 1.0, "ForceMaxAirAcceleration?": true, "DisableWallDetection?": true, "LockRotationOnSpawn?": true, "Fly System": "V2 (LMP)", "FlyUpSpeed": 300.0, "FlyUpMaxSpeed": 300.0, "FlyDownSpeed": 300.0, "FlyDownMaxSpeed": 300.0, "FlyUpMinTime": 9.0, "FlyUpMaxTime": 9.0, "FlyDownMinTime": 0.5, "FlyDownMaxTime": 0.5, "FlyPauseTimeMin": 0.0, "FlyPauseTimeMax": 0.0, "FlyUpWeight": 1.0, "FlyDownWeight": 0.0, "FlyIgnoreWallDetection": true, "FlyAvoidRepeatingDodgeDirections": true, "FlyNormalizeMovementSpeed": true},
+    "Go.lmp": {"LeftWeight": 1.0, "RightWeight": 0.0, "ForcedLR?": true, "AvoidRepeatingDodgeDirections": true, "LeftMinTime": 9.0, "LeftMaxTime": 9.0, "RightMinTime": 9.0, "RightMaxTime": 9.0}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1000]},
+    {"thing": "Bots", "at": [1000, 0, 1000], "settings": {"Group": 1}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "way": [0, -400, 300], "from": 0.7, "to": 1.7, "within": 0.2}
+  ]
+}

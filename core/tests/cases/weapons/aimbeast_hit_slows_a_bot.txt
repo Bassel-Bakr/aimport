@@ -1,0 +1,40 @@
+picture 0: the eyes of the player are at 0 0 75, health 1, deaths 0
+picture 0: the points are 0
+picture 0: the bullets are None
+picture 2: bot 0 life 1 of kind 0 begins at 1499.6 0 77.2, health 1000, size 1 1
+picture 15: bot 0 at 1480.6 0 77.2, health 1000
+picture 15: the eyes of the player are at 0 0 75, health 1, deaths 0
+picture 30: bot 0 at 1355.6 0 77.2, health 1000
+picture 30: the eyes of the player are at 0 0 75, health 1, deaths 0
+picture 31: bot 0 at 1350.9 0 77.2, health 999
+picture 31: the player shoots 1 times
+picture 37: bot 0 at 1325.9 0 77.2, health 998
+picture 37: the player shoots 1 times
+picture 43: bot 0 at 1300.9 0 77.2, health 997
+picture 43: the player shoots 1 times
+picture 45: bot 0 at 1292.6 0 77.2, health 997
+picture 45: the eyes of the player are at 0 0 75, health 1, deaths 0
+picture 49: bot 0 at 1275.9 0 77.2, health 996
+picture 49: the player shoots 1 times
+picture 55: bot 0 at 1250.9 0 77.2, health 995
+picture 55: the player shoots 1 times
+picture 60: bot 0 at 1230.1 0 77.2, health 995
+picture 60: the eyes of the player are at 0 0 75, health 1, deaths 0
+picture 61: bot 0 at 1225.9 0 77.2, health 994
+picture 61: the player shoots 1 times
+picture 67: bot 0 at 1200.9 0 77.2, health 993
+picture 67: the player shoots 1 times
+picture 73: bot 0 at 1175.9 0 77.2, health 992
+picture 73: the player shoots 1 times
+picture 75: bot 0 at 1167.6 0 77.2, health 992
+picture 75: the eyes of the player are at 0 0 75, health 1, deaths 0
+picture 79: bot 0 at 1150.9 0 77.2, health 991
+picture 79: the player shoots 1 times
+picture 85: bot 0 at 1125.9 0 77.2, health 990
+picture 85: the player shoots 1 times
+picture 90: bot 0 at 1105.1 0 77.2, health 990
+picture 90: the eyes of the player are at 0 0 75, health 1, deaths 0
+picture 105: bot 0 at 1042.6 0 77.2, health 990
+picture 105: the eyes of the player are at 0 0 75, health 1, deaths 0
+picture 120: bot 0 at 980.1 0 77.2, health 990
+picture 120: the eyes of the player are at 0 0 75, health 1, deaths 0

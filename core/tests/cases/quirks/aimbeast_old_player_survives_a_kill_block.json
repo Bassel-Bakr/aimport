@@ -1,0 +1,23 @@
+{
+  "tests": "A Kill_Block does nothing to a player whose file has no GameVersion, because it asks for a new one.",
+  "state": "from the game",
+  "where": "AB_C_Trainer 6640 to 6715: the capsule only answers to things of the kind Destructible if the character is from version 1.9 on, and a Kill_Block is one (`Kill_Block.defaults`). This one has no version. The pull of the world is `DefaultGravityZ` = -1350 in the `DefaultEngine.ini` of Aimbeast. He falls through it: 675 * (1² - 0.1²) = 668 cm from 0.1 to 1 s.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 1.0, "Weapon": "gun", "MovSpeed": 500.0},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 500]},
+    {"thing": "Bots", "at": [1000, 900, 1000], "settings": {"Group": 1}},
+    {"thing": "Kill_Block", "at": [-500, 500, 0], "size": [10, 10, 1]}
+  ],
+  "seconds": 1.5,
+  "seed": 1,
+  "expects": [
+    {"deaths": 0, "at": 1.4},
+    {"walks": [0, 0, -668.3], "from": 0.1, "to": 1, "within": 6}
+  ]
+}

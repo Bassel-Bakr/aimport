@@ -1,0 +1,27 @@
+{
+  "tests": "PrimaryScoreMultiplier ACCURACY multiplies the points by the root of the share of hits.",
+  "state": "from the game",
+  "where": "T_HUD 24344 to 25500: the sum is squared, multiplied with the share of hits for ACCURACY (AB_C_Trainer 48617 to 48825), and its root is taken. One shot kills for 10 points and one goes beside: sqrt(10² * 1/2) in 32 bits.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true, "ScorePerKill": 10.0, "PrimaryScoreMultiplier": "ACCURACY"},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {"WeaponType": "HITSCAN", "WeaponCategory": "SEMI AUTO", "FireRate": 60.0, "BulletsPerShot": 1.0, "InfiniteAmmo?": true, "BodyDamage": 1000.0, "HeadDamage": 1000.0},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 3.0, "SphereRadiusMax": 3.0, "Health": 100.0, "SpawnInAir?": true}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1000]},
+    {"thing": "Bots", "at": [1000, 0, 1075], "settings": {"Group": 1}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "player": [
+    {"at": 0.5, "fires": true},
+    {"at": 1.0, "until": 1.9, "looks": [90, 0]},
+    {"at": 1.6, "fires": true}
+  ],
+  "expects": [
+    {"points": 10, "at": 1.4},
+    {"points": 7.0710678118654755, "at": 1.9, "within": 1e-06}
+  ]
+}

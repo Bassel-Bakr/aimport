@@ -1,0 +1,29 @@
+{
+  "tests": "SpawnInOrderBots? brings the bots of the list one after the other.",
+  "state": "from the game",
+  "where": "AI_Spawner_Manager 6608: `Spawn AI` comes by a looping timer of 0.02 s, which ends in the first frame whose clock is past it (0x143079108): in the frames 5, 10, 15, 20, 24 and so on, at 240 a second. SpawnInOrderBots? takes the bots in the order of the list (1634 to 1852 and 3156), each with its own group (3296). The one after the first death is there in the frame of the hit (10413, 7823).",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe", "Big"], "BotsGroups": [1, 2], "BotsWeight": [1.0, 1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true, "SpawnInOrderBots?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true},
+    "Big.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 2.0, "SphereRadiusMax": 2.0, "Health": 100.0, "SpawnInAir?": true}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1000]},
+    {"thing": "Bots", "at": [1000, 0, 1000], "settings": {"Group": 1}},
+    {"thing": "Bots", "at": [1000, 500, 1000], "settings": {"Group": 2}}
+  ],
+  "seconds": 1.4,
+  "seed": 1,
+  "player": [
+    {"at": 0.5, "kills": 0}
+  ],
+  "expects": [
+    {"bot": 0, "lives": [2, 31]},
+    {"bot": 0, "kinds": [0, 1]},
+    {"bot": 0, "place": [1000, 0, 1000], "at": 0.3, "within": 0},
+    {"bot": 0, "place": [1000, 500, 1000], "at": 0.8, "within": 0}
+  ]
+}

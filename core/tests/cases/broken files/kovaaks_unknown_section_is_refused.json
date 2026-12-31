@@ -1,0 +1,18 @@
+{
+  "tests": "A line that begins with a bracket and is no known section keeps the scenario from loading.",
+  "state": "from the game",
+  "where": "0x1411cc4d0: a line that begins with [ is looked up in the eleven kinds of sections (0x1450984f0). If it is none of them, the function returns 0, and the scenario is not loaded.",
+  "game": "KovaaKs",
+  "files": {
+
+  },
+  "map": [
+
+  ],
+  "text": "GameVersion=3.9.16\nIsChallenge=true\nTimelimit=60\nPlayerProfile=Me\nPlayerTeam=1\nAddedBots=Foe.bot\nBotTeams=2\nBotMaxLives=0\n[Character Profile]\nName=Me\nMaxHealth=100\n[Bot Profile]\nName=Foe\nCharacterProfile=Foe\n[Character Profile]\nName=Foe\nMaxHealth=100\n[Nonsense]\nA=1\n",
+  "seconds": 1,
+  "seed": 1,
+  "expects": [
+    {"fails": true}
+  ]
+}

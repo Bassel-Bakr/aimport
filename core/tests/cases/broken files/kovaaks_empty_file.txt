@@ -1,0 +1,7 @@
+picture 0: the eyes of the player are at 326.2 3.6 10064.2, health 1, deaths 0
+picture 0: the points are 0
+picture 0: the bullets are None
+picture 15: the eyes of the player are at 326.2 3.6 10064.2, health 1, deaths 0
+picture 30: the eyes of the player are at 326.2 3.6 10064.2, health 1, deaths 0
+picture 45: the eyes of the player are at 326.2 3.6 10064.2, health 1, deaths 0
+picture 60: the eyes of the player are at 326.2 3.6 10064.2, health 1, deaths 0

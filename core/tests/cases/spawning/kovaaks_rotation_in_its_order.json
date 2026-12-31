@@ -1,0 +1,32 @@
+{
+  "tests": "A rotation without Randomized brings its bots one after the other.",
+  "state": "from the game",
+  "where": "0x14102ad60: without Randomized (+0x4b8), the next bot is the one after the last in the list, and the first one again at its end. 0x14102a1f0 chooses it at the death.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Turns.rot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0},
+    "Bot Rotation Profile: Turns": {"ProfileNames": "Foe;Other", "ProfileWeights": "1;1", "Randomized": false},
+    "Bot Profile: Other": {"CharacterProfile": "Other"},
+    "Character Profile: Other": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 0, "MainBBRadius": 50, "MainBBHeight": 100, "MainBBType": "Spheroid", "MinRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "MainBBHasHead": false}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 300], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "player": [
+    {"at": 0.5, "kills": 0},
+    {"at": 1, "kills": 0}
+  ],
+  "expects": [
+    {"bot": 0, "kinds": [0, 1, 0]},
+    {"there": 1, "at": 1.4}
+  ]
+}

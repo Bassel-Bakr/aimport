@@ -1,0 +1,23 @@
+{
+  "tests": "A bot whose point is inside of a block is there in both games or in none.",
+  "state": "suspicious",
+  "why": "A mistake of ours. The block is hollow in Aimbeast, so the bot appears at its point (`AI_Spawn` 777 to 805). In KovaaKs, it is solid and pushes the bot out, and the report says nothing about that.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": false}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1000]},
+    {"thing": "Bots", "at": [1000, 0, 1000], "settings": {"Group": 1}},
+    {"thing": "SM_Cube_1x1", "at": [800, 200, 900], "size": [4, 4, 4]}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"goes_on": true}
+  ],
+  "conversion": {"rules": ["C-063"], "apart": 1, "because": "The heights have 32 bits."}
+}

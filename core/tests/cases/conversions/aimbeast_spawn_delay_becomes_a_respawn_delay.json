@@ -1,0 +1,22 @@
+{
+  "tests": "CustomSpawnDelay becomes MinRespawnDelay.",
+  "state": "from the game",
+  "where": "0x141065350 waits for MinRespawnDelay.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true, "CustomSpawnDelay?": true, "CustomSpawnDelay": 0.4, "CustomSpawnDelayMax": 0.4},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1000]},
+    {"thing": "Bots", "at": [1000, 0, 1000], "settings": {"Group": 1}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"there": 1, "at": 0.6}
+  ],
+  "conversion": {"rules": ["C-102"], "writes": {"Character Profile: Foe": {"MinRespawnDelay": 0.4, "MaxRespawnDelay": 0.4}}, "apart": 1, "because": "The bot does not move."}
+}

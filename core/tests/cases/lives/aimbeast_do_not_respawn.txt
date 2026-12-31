@@ -1,0 +1,13 @@
+picture 0: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 0: the points are 0
+picture 0: the bullets are None
+picture 1: the bullets are Some([0, 0])
+picture 2: bot 0 life 1 of kind 0 begins at 1000 0 1000, health 100, size 1 1
+picture 14: a bot shoots 1 times
+picture 15: bot 0 at 1000 0 1000, health 100
+picture 15: the eyes of the player are at 0 0 1075, health 0.5, deaths 0
+picture 26: bot 0 is gone
+picture 26: the eyes of the player are at 0 0 1075, health 1, deaths 1
+picture 26: a bot shoots 1 times
+picture 26: the run is over
+the last moment is 0.42083333333333334

@@ -1,0 +1,24 @@
+{
+  "tests": "A flight that turns before a ceiling stays below it in KovaaKs.",
+  "state": "from the game",
+  "where": "AB_M_BOT 101253 to 101401 and 0x141029060 as in aimbeast_flight_becomes_keys_up_and_down. Nothing in KovaaKs looks for a ceiling, so the time of 9 s stays as it is.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true, "EnableBotMovement?": true, "MovementProfilesCount": 1.0, "MovementProfile01": "Go", "MovementProfileWeight01": 1.0, "MovementSpeed": 0.0, "MovementAcceleration": 8000.0, "GroundFriction": 8.0, "AirControl": 1.0, "ForceMaxAirAcceleration?": true, "DisableWallDetection?": false, "LockRotationOnSpawn?": true, "Fly System": "V2 (LMP)", "FlyUpSpeed": 300.0, "FlyUpMaxSpeed": 300.0, "FlyDownSpeed": 300.0, "FlyDownMaxSpeed": 300.0, "FlyUpMinTime": 9.0, "FlyUpMaxTime": 9.0, "FlyDownMinTime": 9.0, "FlyDownMaxTime": 9.0, "FlyPauseTimeMin": 0.0, "FlyPauseTimeMax": 0.0, "FlyUpWeight": 1.0, "FlyDownWeight": 0.0, "FlyIgnoreWallDetection": false, "FlyAvoidRepeatingDodgeDirections": true, "WallDetectionUpRange": 50.0},
+    "Go.lmp": {}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1000]},
+    {"thing": "Bots", "at": [1000, 0, 1000], "settings": {"Group": 1}},
+    {"thing": "SM_Cube_1x1", "at": [500, 500, 1300], "size": [10, 10, 1]}
+  ],
+  "seconds": 3,
+  "seed": 1,
+  "expects": [
+    {"there": 1, "at": 2.9}
+  ],
+  "conversion": {"rules": ["C-076"], "apart": 600, "because": "KovaaKs has no look for ceilings. How far apart is only measured, not worked out.", "writes": {"Dodge Profile": {"AlterateJumpCrouchInput": "true", "ToggleUpDownMinTime": 9, "ToggleUpDownMaxTime": 9}, "Character Profile: Foe": {"IsFlyer": "true", "CanCrouch": "true", "FlightVelocityUp": 300}}}
+}

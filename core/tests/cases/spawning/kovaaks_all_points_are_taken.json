@@ -1,0 +1,26 @@
+{
+  "tests": "Two bots without collision share the only point if none is free.",
+  "state": "from the game",
+  "where": "0x141068ac0 puts the points into three classes and takes one of the best that is not empty: those that are free and out of the view of the player, those that are free, and all. The only point is in the last class for the second bot. With DisableCharacterCollision (+0x841), 0x141064600 does not look whether there is room, so both are at the same place. The middle is the height of the body above the point (+0x6f4).",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot;Foe.bot", "BotTeams": "2;2", "BotMaxLives": "0;0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "DisableCharacterCollision": true, "BlockedSpawnRadius": 100}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 300], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 1,
+  "seed": 1,
+  "expects": [
+    {"spots": [[1500, 0], [1500, 0]], "at": 0.5},
+    {"bot": 0, "place": [1500, 0, 360], "at": 0.9, "within": 0},
+    {"bot": 1, "place": [1500, 0, 360], "at": 0.9, "within": 0}
+  ]
+}

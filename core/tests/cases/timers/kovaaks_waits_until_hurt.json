@@ -1,0 +1,28 @@
+{
+  "tests": "A bot with StandStillUntilHurt only moves once something has hurt it.",
+  "state": "from the game",
+  "where": "With StandStillUntilHurt (+0x42a), the bot presses nothing as long as +0x541 is 0. Each life sets that to 0 (0x14102f7a0), and the first damage to 1 (0x14102cc10). On the ground, a bot with 100,000 cm/s² has its whole speed after a frame. So it stands until 1 s, and goes 350 cm in the 0.7 s from 1.2 s on.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true, "StandStillUntilHurt": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": true, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0, "InitialRightMovementState": "Left", "MinLRTimeChange": 9, "MaxLRTimeChange": 9, "DamageReactionChangesDirection": false},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "Acceleration": 100000, "Friction": 8, "AirControl": 1}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 0], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "player": [
+    {"at": 1, "scratches": 0}
+  ],
+  "expects": [
+    {"bot": 0, "way": [0, 0, 0], "from": 0.1, "to": 1.0, "within": 0},
+    {"bot": 0, "way": [0, -350, 0], "from": 1.2, "to": 1.9, "within": 0.2}
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "tests": "EndGameOnMiss? ends the run at the first miss.",
+  "state": "from the game",
+  "where": "AB_C_Trainer 33928 to 34057: `Miss` ends the run once the misses are at least EndGameOnMissCount, with EndGameOnMiss?. The only shot comes in frame 121, and the bot is far beside.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true, "EndGameOnMiss?": true, "EndGameOnMissCount": 1.0},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {"WeaponType": "HITSCAN", "WeaponCategory": "SEMI AUTO", "FireRate": 60.0, "BulletsPerShot": 1.0, "InfiniteAmmo?": true},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1000]},
+    {"thing": "Bots", "at": [1000, 900, 1000], "settings": {"Group": 1}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "player": [
+    {"at": 0.5, "until": 1.45, "fires": true}
+  ],
+  "expects": [
+    {"ends": 31}
+  ]
+}

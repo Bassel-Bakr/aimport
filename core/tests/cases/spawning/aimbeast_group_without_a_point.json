@@ -1,0 +1,22 @@
+{
+  "tests": "A bot whose group has no point does not appear at first.",
+  "state": "from the game",
+  "where": "AI_Spawner_Manager 3355 to 3416: `GetNextSpawnPoint` finds no point for the group 7 and has none from before (222), so each try fails.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [7], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1000]},
+    {"thing": "Bots", "at": [1000, 0, 1000], "settings": {"Group": 1}}
+  ],
+  "seconds": 1,
+  "seed": 1,
+  "expects": [
+    {"there": 0, "at": 0.1},
+    {"there": 0, "at": 0.9}
+  ]
+}

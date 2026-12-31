@@ -1,0 +1,30 @@
+{
+  "tests": "An invisible bot that nobody can kill pushes a target that cannot move by itself.",
+  "state": "unchecked",
+  "why": "0x141063300 pushes the target away with 300 cm/s at each hit. How its friction slows it down between two of them has not been worked out.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot;Helper.bot", "BotTeams": "2;2", "BotMaxLives": "0;0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "DamageKnockbackFactor": 4, "DisableCharacterCollision": true},
+    "Bot Profile: Helper": {"CharacterProfile": "Helper", "AbilityUseTimer": 0.1, "DisableScoring": true},
+    "Character Profile: Helper": {"InvincibleBots": true, "MaxHealth": 1000, "MaxSpeed": 0, "Gravity": 0, "MainBBHide": true, "MainBBRadius": 1, "MainBBHeight": 2, "MainBBType": "Spheroid", "DisableCharacterCollision": true, "AbilityProfileNames": "Blow.abilmelee;;;", "MainBBHasHead": false},
+    "Melee Ability Profile: Blow": {"HurtboxRadius": 300, "HurtboxDamage": 0, "AbilityDuration": 0.01, "ChargeTimer": 0.01, "DelayAfterUse": 0, "AIReuseTimer": 0.05, "AIUseOutOfCombat": true, "AIMaxTargDist": 80000, "AIMaxTargFOV": 360, "FlatKnockbackHorizontal": 300, "FlatKnockbackVertical": 0, "FlatKnockbackHorizontalMin": 300}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 300], "settings": {"TeamMask": 2, "PermittedCharacterProfiles": "Foe"}},
+    {"thing": "SpawnPoint", "at": [1400, 0, 300], "settings": {"TeamMask": 2, "PermittedCharacterProfiles": "Helper"}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"there": 2, "at": 0.5},
+    {"goes_on": true}
+  ],
+  "conversion": {"rules": ["C-010", "C-020"]}
+}

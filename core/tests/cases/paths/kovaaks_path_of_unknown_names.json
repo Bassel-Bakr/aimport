@@ -1,0 +1,25 @@
+{
+  "tests": "A path whose waypoints do not exist leads nowhere, and the bot is there.",
+  "state": "from the game",
+  "where": "0x1410367b0 only takes the waypoints whose names are in the path, here none. With an empty path 0x14102f7a0 begins no timer (+0xd68), so nothing leads the bot, and no other key is on in its movement profile.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": false},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 1, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0, "WaypointLogic": "FollowAimAtWaypoint", "WaypointTurnRate": 100000, "InitialForwardMovementState": "Forward"},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "IsFlyer": true, "FlightObeysPitch": true, "Acceleration": 100000, "Friction": 100000, "AirControl": 1}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 600], "settings": {"TeamMask": 2, "Path": "x,y", "LoopingPath": true}}
+  ],
+  "seconds": 1,
+  "seed": 1,
+  "expects": [
+    {"there": 1, "at": 0.9},
+    {"bot": 0, "way": [0, 0, 0], "from": 0.1, "to": 0.9, "within": 0}
+  ]
+}

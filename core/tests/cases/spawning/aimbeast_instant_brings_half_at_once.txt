@@ -1,0 +1,58 @@
+picture 0: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 0: the points are 0
+picture 0: the bullets are None
+picture 1: the bullets are Some([0, 0])
+picture 2: bot 1 life 1 of kind 0 begins at 1000 900 1000, health 100, size 1 1
+picture 2: bot 2 life 4 of kind 0 begins at 1000 0 1000, health 100, size 1 1
+picture 2: bot 4 life 2 of kind 0 begins at 1000 600 1000, health 100, size 1 1
+picture 2: bot 7 life 3 of kind 0 begins at 1000 1500 1000, health 100, size 1 1
+picture 2: bot 9 life 5 of kind 0 begins at 1000 0 1000, health 100, size 1 1
+picture 3: bot 0 life 8 of kind 0 begins at 1000 0 1000, health 100, size 1 1
+picture 3: bot 3 life 6 of kind 0 begins at 1000 2700 1000, health 100, size 1 1
+picture 3: bot 5 life 7 of kind 0 begins at 1000 0 1000, health 100, size 1 1
+picture 4: bot 8 life 9 of kind 0 begins at 1000 2700 1000, health 100, size 1 1
+picture 5: bot 6 life 10 of kind 0 begins at 1000 300 1000, health 100, size 1 1
+picture 15: bot 0 at 1000 0 1000, health 100
+picture 15: bot 1 at 1000 900 1000, health 100
+picture 15: bot 2 at 1000 0 1000, health 100
+picture 15: bot 3 at 1000 2700 1000, health 100
+picture 15: bot 4 at 1000 600 1000, health 100
+picture 15: bot 5 at 1000 0 1000, health 100
+picture 15: bot 6 at 1000 300 1000, health 100
+picture 15: bot 7 at 1000 1500 1000, health 100
+picture 15: bot 8 at 1000 2700 1000, health 100
+picture 15: bot 9 at 1000 0 1000, health 100
+picture 15: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 30: bot 0 at 1000 0 1000, health 100
+picture 30: bot 1 at 1000 900 1000, health 100
+picture 30: bot 2 at 1000 0 1000, health 100
+picture 30: bot 3 at 1000 2700 1000, health 100
+picture 30: bot 4 at 1000 600 1000, health 100
+picture 30: bot 5 at 1000 0 1000, health 100
+picture 30: bot 6 at 1000 300 1000, health 100
+picture 30: bot 7 at 1000 1500 1000, health 100
+picture 30: bot 8 at 1000 2700 1000, health 100
+picture 30: bot 9 at 1000 0 1000, health 100
+picture 30: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 45: bot 0 at 1000 0 1000, health 100
+picture 45: bot 1 at 1000 900 1000, health 100
+picture 45: bot 2 at 1000 0 1000, health 100
+picture 45: bot 3 at 1000 2700 1000, health 100
+picture 45: bot 4 at 1000 600 1000, health 100
+picture 45: bot 5 at 1000 0 1000, health 100
+picture 45: bot 6 at 1000 300 1000, health 100
+picture 45: bot 7 at 1000 1500 1000, health 100
+picture 45: bot 8 at 1000 2700 1000, health 100
+picture 45: bot 9 at 1000 0 1000, health 100
+picture 45: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 60: bot 0 at 1000 0 1000, health 100
+picture 60: bot 1 at 1000 900 1000, health 100
+picture 60: bot 2 at 1000 0 1000, health 100
+picture 60: bot 3 at 1000 2700 1000, health 100
+picture 60: bot 4 at 1000 600 1000, health 100
+picture 60: bot 5 at 1000 0 1000, health 100
+picture 60: bot 6 at 1000 300 1000, health 100
+picture 60: bot 7 at 1000 1500 1000, health 100
+picture 60: bot 8 at 1000 2700 1000, health 100
+picture 60: bot 9 at 1000 0 1000, health 100
+picture 60: the eyes of the player are at 0 0 1075, health 1, deaths 0

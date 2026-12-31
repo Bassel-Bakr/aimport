@@ -1,0 +1,41 @@
+picture 0: the eyes of the player are at 0 0 170, health 1, deaths 0
+picture 0: the points are 10
+picture 0: the bullets are Some([30, 30])
+picture 1: the points are 9.983333332464099
+picture 2: bot 0 life 0 of kind 0 begins at 1500 0 360, health 100, size 1 1
+picture 2: the points are 9.966666664928198
+picture 3: the points are 9.949999997392297
+picture 4: the points are 9.933333329856396
+picture 5: the points are 9.916666662320495
+picture 6: the points are 9.899999994784594
+picture 7: the points are 9.88333332707407
+picture 8: the points are 9.866666659538168
+picture 9: the points are 9.849999992235098
+picture 10: the points are 9.833333324699197
+picture 11: the points are 9.816666657163296
+picture 12: the points are 9.799999989394564
+picture 13: the points are 9.783333322091494
+picture 14: the points are 9.766666654555593
+picture 15: bot 0 at 1500 0 360, health 100
+picture 15: the eyes of the player are at 0 0 145.9, health 1, deaths 0
+picture 15: the points are 9.749999987019692
+picture 16: the points are 9.73333331948379
+picture 17: the points are 9.71666665194789
+picture 18: the points are 9.699999984411988
+picture 19: the points are 9.683333316876087
+picture 20: the points are 9.666666649340186
+picture 21: the points are 9.649999981804285
+picture 22: the points are 9.633333314035553
+picture 23: the points are 9.616666646732483
+picture 24: the points are 9.599999979196582
+picture 25: the points are 9.583333311660681
+picture 26: the points are 9.56666664412478
+picture 27: the points are 9.549999976472463
+picture 28: the points are 9.533333308936562
+picture 29: the points are 9.516666641400661
+picture 30: bot 0 at 1500 0 360, health 100
+picture 30: the eyes of the player are at 0 0 87.2, health 1, deaths 0
+picture 30: the points are 9.49999997386476
+picture 31: bot 0 is gone
+picture 31: the run is over
+the last moment is 0.5166666666666666

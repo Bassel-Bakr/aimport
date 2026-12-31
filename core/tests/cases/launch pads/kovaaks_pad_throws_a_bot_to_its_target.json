@@ -1,0 +1,27 @@
+{
+  "tests": "A JumpPad throws a bot that walks into it to the waypoint in Target.",
+  "state": "from the game",
+  "where": "`SpawnableJumpPad` 15 to 1457: the speed up is sqrt(-2 * gravity * height), and the one to the side leads the middle of the body to the target within the time of the way up. The pull of the world is `DefaultGravityZ` = -800 in the `DefaultEngine.ini` of KovaaKs. The box of a zone goes from its place 100 cm times its scale along each axis (`Box` in the Blueprint: extent 50, at 50, 50, 50). The bot touches the side at y = -400 with its middle at y = -370 after 0.74 to 0.77 s, 467.85 cm below its target. So it needs sqrt(1600 * 467.85) / 800 = 1.0815 s and is highest there at 1.83 to 1.85 s, with 1130 / 1.0815 = 1045 cm/s to the side.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": true, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0, "MinLRTimeChange": 9, "MaxLRTimeChange": 9, "InitialRightMovementState": "Left"},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "Acceleration": 100000, "Friction": 8, "AirControl": 1}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 0], "settings": {"TeamMask": 2}},
+    {"thing": "JumpPad", "at": [1300, -600, -50], "size": [4, 2, 2], "settings": {"Target": "t"}},
+    {"thing": "Waypoint", "at": [1500, -1500, 500], "settings": {"Name": "t"}}
+  ],
+  "seconds": 3,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "place": [1500, -1500, 500], "at": 1.84, "within": 20},
+    {"bot": 0, "peak": 500, "within": 0.5}
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "tests": "AmmoReloadedOnKill puts the bullet back that has killed, so a magazine of 1 lets a second shot out.",
+  "state": "from the game",
+  "where": "0x141090ec0 and 0x1410937a0: a kill puts AmmoReloadedOnKill bullets (+0xc34) back, at most until the magazine is full. The first shot kills, and the second one finds nobody, because the next life begins after 5 s. Then the magazine is empty for the 9 s of reloading.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "ScorePerKill": 1, "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10, "Type": "Hitscan", "TimeBetweenShots": 0.1, "MagazineMax": 1, "ReloadTimeFromEmpty": 9, "AmmoReloadedOnKill": 1, "SpreadSSA": "0,0,0,0", "SpreadSSH": "0,0,0,0", "SpreadSCA": "0,0,0,0", "SpreadSCH": "0,0,0,0", "SpreadMSA": "0,0,0,0", "SpreadMSH": "0,0,0,0", "SpreadMCA": "0,0,0,0", "SpreadMCH": "0,0,0,0"},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0},
+    "Character Profile: Foe": {"MaxHealth": 5, "MaxSpeed": 0, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 100, "MainBBHeight": 200, "MainBBHasHead": false, "MinRespawnDelay": 5, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, -30], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "player": [
+    {"at": 0.5, "until": 1.45, "fires": true}
+  ],
+  "expects": [
+    {"fired": 2}
+  ]
+}

@@ -1,0 +1,17 @@
+picture 0: the eyes of the player are at 0 2000 1075, health 1, deaths 0
+picture 0: the points are 0
+picture 0: the bullets are None
+picture 1: the bullets are Some([0, 0])
+picture 2: bot 0 life 1 of kind 0 begins at 0 0 499.9, health 100, size 1 1
+picture 15: bot 0 at 0 0 464.6, health 100
+picture 15: the eyes of the player are at 0 2000 1075, health 1, deaths 0
+picture 30: bot 0 at 0 0 345, health 100
+picture 30: the eyes of the player are at 0 2000 1075, health 1, deaths 0
+picture 45: bot 0 at 0 0 141.1, health 100
+picture 45: the eyes of the player are at 0 2000 1075, health 1, deaths 0
+picture 46: bot 0 is gone
+picture 60: the eyes of the player are at 0 2000 1075, health 1, deaths 0
+picture 75: the eyes of the player are at 0 2000 1075, health 1, deaths 0
+picture 90: the eyes of the player are at 0 2000 1075, health 1, deaths 0
+picture 105: the eyes of the player are at 0 2000 1075, health 1, deaths 0
+picture 120: the eyes of the player are at 0 2000 1075, health 1, deaths 0

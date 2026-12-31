@@ -1,0 +1,24 @@
+{
+  "tests": "BulletsPerShot sends several bullets at once.",
+  "state": "from the game",
+  "where": "AB_C_Trainer 21940 and 21771 to 21935: SEMI AUTO goes through a loop from 1 to BulletsPerShot at each shot.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true, "ScorePerBodyHit": 1.0},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {"WeaponType": "HITSCAN", "WeaponCategory": "SEMI AUTO", "FireRate": 600.0, "BulletsPerShot": 5.0, "InfiniteAmmo?": true, "BodyDamage": 10.0, "HeadDamage": 10.0},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 3.0, "SphereRadiusMax": 3.0, "Health": 1000.0, "SpawnInAir?": true}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1000]},
+    {"thing": "Bots", "at": [1000, 0, 1075], "settings": {"Group": 1}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "player": [
+    {"at": 0.5, "until": 1.45, "fires": true}
+  ],
+  "expects": [
+    {"fired": 5}
+  ]
+}

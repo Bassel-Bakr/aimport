@@ -1,0 +1,24 @@
+{
+  "tests": "A Kill_Block kills a player who falls into it, and he begins at a spawn point again.",
+  "state": "unchecked",
+  "why": "AB_C_Trainer 65270 to 65459: a Kill_Block takes the player to a spawn point and counts a death. The moment of the touch needs the box of the block, which has not been looked up.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 1.0, "Weapon": "gun", "MovSpeed": 500.0, "GameVersion": 9.0},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 500]},
+    {"thing": "Bots", "at": [1000, 900, 1000], "settings": {"Group": 1}},
+    {"thing": "Kill_Block", "at": [-500, 500, 0], "size": [10, 10, 1]}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"deaths": 0, "at": 0.2},
+    {"deaths": 1, "at": 1.0},
+    {"goes_on": true}
+  ]
+}

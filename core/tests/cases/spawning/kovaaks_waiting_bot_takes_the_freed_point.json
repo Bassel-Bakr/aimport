@@ -1,0 +1,31 @@
+{
+  "tests": "The bot that waits for room appears as soon as the other one has died.",
+  "state": "from the game",
+  "where": "A bot without room tries again in each frame (0x141064600, 0x143049b40). A dead body has no collision any more (`FPSCharacter` 5104), so the other bot is there in the frame of the death or the next one. The first one comes back after 0.5 s (0x141073330), finds the same place taken, and waits in its turn.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot;Foe.bot", "BotTeams": "2;2", "BotMaxLives": "0;0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.5, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "BlockedSpawnRadius": 100}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 300], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "player": [
+    {"at": 0.5, "kills": 0}
+  ],
+  "expects": [
+    {"there": 1, "at": 0.5},
+    {"there": 1, "at": 0.5333},
+    {"there": 1, "at": 0.9},
+    {"there": 1, "at": 1.9},
+    {"bot": 0, "lives": [2]}
+  ]
+}

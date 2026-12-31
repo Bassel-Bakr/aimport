@@ -1,0 +1,25 @@
+{
+  "tests": "A teleporter moves the player in both games.",
+  "state": "unchecked",
+  "why": "A case can only name settings of the files, and the things of a map are none. The bot does not move, so its distance says nothing about the player.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 1.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, -500, 700]},
+    {"thing": "Bots", "at": [1000, 0, 1000], "settings": {"Group": 1}},
+    {"thing": "SM_Cube_1x1", "at": [-3000, 3000, -100], "size": [60, 60, 1]},
+    {"thing": "Teleporter", "at": [0, -500, 0], "size": [2, 2, 2], "settings": {"ID": 1, "OutIDs": [2], "OutWeights": [1.0], "ResetVelocity": true}},
+    {"thing": "Teleporter", "at": [0, 1500, 0], "size": [2, 2, 2], "settings": {"ID": 2, "OutIDs": [9], "OutWeights": [1.0]}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"there": 1, "at": 0.5}
+  ],
+  "conversion": {"rules": ["C-041"], "apart": 5, "because": "The bot does not move."}
+}

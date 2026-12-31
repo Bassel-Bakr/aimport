@@ -1,0 +1,23 @@
+{
+  "tests": "With FlyPauseSwap, FlyPauseTimeMin lets a bot rest between up and down.",
+  "state": "from the game",
+  "where": "AB_M_BOT 101739: a flight begins after a Delay of 3 * `Delta`, which is 0.05 s in a new bot (`AB_M_BOT.defaults`), so 0.15 s after the bot has appeared, in frame 40 or 41. 50629 to 50863: with FlyPauseSwap, the direction becomes `None` before a new one, and that comes after a Delay of FlyPauseTimeMin. The way up ends in frame 162 at the latest, and the pause of 1 s in frame 401 at the earliest. `Update Fly V2 Acceleration` 1953 to 2241 brings the share of its speed from 0 to 1 by 2 * FlyUpAcceleration / 1000 a second, 8.2 with the 4096 of the class (`Bot.defaults`), which takes 0.12 s, and back to 0 by 2 * FlyUpDeceleration / 1000, 200 with 100,000, so it stands after two frames.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true, "EnableBotMovement?": true, "MovementProfilesCount": 1.0, "MovementProfile01": "Go", "MovementProfileWeight01": 1.0, "MovementSpeed": 0.0, "MovementAcceleration": 8000.0, "GroundFriction": 8.0, "AirControl": 1.0, "ForceMaxAirAcceleration?": true, "DisableWallDetection?": true, "LockRotationOnSpawn?": true, "Fly System": "V2 (LMP)", "FlyUpSpeed": 300.0, "FlyUpMaxSpeed": 300.0, "FlyDownSpeed": 300.0, "FlyDownMaxSpeed": 300.0, "FlyUpMinTime": 0.5, "FlyUpMaxTime": 0.5, "FlyDownMinTime": 0.5, "FlyDownMaxTime": 0.5, "FlyPauseTimeMin": 1.0, "FlyPauseTimeMax": 1.0, "FlyUpWeight": 1.0, "FlyDownWeight": 0.0, "FlyIgnoreWallDetection": true, "FlyAvoidRepeatingDodgeDirections": true, "FlyPauseSwap": true, "FlyUpDeceleration": 100000.0},
+    "Go.lmp": {}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1000]},
+    {"thing": "Bots", "at": [1000, 0, 1000], "settings": {"Group": 1}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "way": [0, 0, 105], "from": 0.3, "to": 0.65, "within": 0.01},
+    {"bot": 0, "way": [0, 0, 0], "from": 0.75, "to": 1.65, "within": 0}
+  ]
+}

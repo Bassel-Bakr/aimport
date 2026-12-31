@@ -1,0 +1,29 @@
+{
+  "tests": "The player is led to the target too.",
+  "state": "from the game",
+  "where": "`SpawnableTeleporter` 10 to 371 and 0x141074f00: whoever begins to touch the box comes to the height of its body above the target, without its speed (0x1410752b0). The box of a zone goes from its place 100 cm times its scale along each axis (`Box` in the Blueprint: extent 50, at 50, 50, 50). The player has a radius of 30, so he touches the side at y = 300 with his middle at 270, and goes on from y = -1500. That is 1770 cm back from the 1.2 s * 500 that he walks.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false, "Acceleration": 100000, "AirControl": 1},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 300], "settings": {"TeamMask": 2}},
+    {"thing": "Teleporter", "at": [-200, 300, -50], "size": [4, 2, 4], "settings": {"Target": "t"}},
+    {"thing": "Waypoint", "at": [0, -1500, 100], "settings": {"Name": "t"}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "player": [
+    {"at": 0.6, "until": 2, "keys": [0, 1]}
+  ],
+  "expects": [
+    {"walks": [0, -1170, null], "from": 0.7, "to": 1.9, "within": 8}
+  ]
+}

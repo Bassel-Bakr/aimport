@@ -1,0 +1,26 @@
+{
+  "tests": "A dash of a bot moves its conversion too.",
+  "state": "from the game",
+  "where": "0x14103e890 gives the bot MainVelocity along its view for AbilityDuration, 3000 * 0.1 = 300 cm. AB_M_BOT 84466 to 84646 end a blink 2 cm before its way is over, so that has to be 302. The charge is back 1 s after a use, which is just too late for the try at that moment, so the next one comes after 1.1 s.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": false, "AbilityUseTimer": 0.1},
+    "Dodge Profile: Go": {"ToggleLeftRight": true, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0, "MinLRTimeChange": 9, "MaxLRTimeChange": 9, "InitialRightMovementState": "Left"},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 300, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "Acceleration": 100000, "Friction": 8, "AirControl": 1, "AbilityProfileNames": "Rush.abilmov;;;"},
+    "Movement Ability Profile: Rush": {"AbilityDuration": 0.1, "MainVelocity": 3000, "ChargeTimer": 1, "AIReuseTimer": 1, "AIUseOutOfCombat": true, "AIMaxTargFOV": 360, "AIMaxTargDist": 10000}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 300], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 3,
+  "seed": 1,
+  "expects": [
+    {"there": 1, "at": 2.9}
+  ],
+  "conversion": {"rules": ["C-031"], "apart": 3000, "because": "The dashes come at other moments. How far apart is only measured, not worked out.", "writes": {"bot": {"EnableBlink?": true, "BlinkDistanceMin": 302, "BlinkDistanceMax": 302, "BlinkDuration": 0.1, "BlinkForwardWeight": 1, "BlinkLeftWeight": 0, "BlinkRightWeight": 0, "BlinkBackWeight": 0, "BlinkChance": 1, "BlinkInterval": 1.1}}}
+}

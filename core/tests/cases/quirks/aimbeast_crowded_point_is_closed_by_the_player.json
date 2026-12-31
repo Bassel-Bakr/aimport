@@ -1,0 +1,21 @@
+{
+  "tests": "A bot does not appear at a point at which the player is.",
+  "state": "from the game",
+  "where": "`AI_Spawn` 11 to 134: `IsAnyBotInRange?` asks for the capsules of the kind Pawn within 10 cm of the point, and that of the player is one too. AI_Spawner_Manager 4245 to 4319 leave each try because of that.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": false, "SpawnOverlapProtectionTime": 0.1, "SpawnOverlapProtectionDurationType": "TIME"},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true}
+  },
+  "map": [
+    {"thing": "Player", "at": [1000, 0, 1000]},
+    {"thing": "Bots", "at": [1000, 0, 1000], "settings": {"Group": 1}}
+  ],
+  "seconds": 1,
+  "seed": 1,
+  "expects": [
+    {"there": 0, "at": 0.9}
+  ]
+}

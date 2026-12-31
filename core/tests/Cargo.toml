@@ -52,6 +52,10 @@ path = "movement.rs"
 name = "conversions"
 path = "conversions/main.rs"
 
+[[test]]
+name = "cases"
+path = "cases/main.rs"
+
 [dev-dependencies]
 aimport-aimbeast.workspace = true
 aimport-constants.workspace = true
@@ -62,4 +66,5 @@ aimport-kovaaks.workspace = true
 aimport-physics = { workspace = true, features = ["samples"] }
 aimport-simulation = { workspace = true, features = ["samples"] }
 aimport-support = { workspace = true, features = ["recorded"] }
+serde.workspace = true
 serde_json.workspace = true

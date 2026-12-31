@@ -1,0 +1,1 @@
+it cannot be played: Files of this scenario are missing or damaged: a .weap file without a name (for Me.char). Aimbeast does not start it without them either.

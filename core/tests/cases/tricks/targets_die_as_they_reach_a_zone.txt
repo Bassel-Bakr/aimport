@@ -1,0 +1,34 @@
+picture 0: the eyes of the player are at 0 0 170, health 1, deaths 0
+picture 0: the points are 0
+picture 0: the bullets are Some([30, 30])
+picture 2: bot 0 life 0 of kind 0 begins at 1494.2 499.2 659.9, health 0.00001, size 1 1
+picture 15: bot 0 at 1493.5 391.7 650.3, health 0.00001
+picture 15: the eyes of the player are at 0 0 145.9, health 1, deaths 0
+picture 30: bot 0 at 1495.5 267.2 639.1, health 0.00001
+picture 30: the eyes of the player are at 0 0 87.2, health 1, deaths 0
+picture 45: bot 0 at 1497.6 142.7 627.8, health 0.00001
+picture 45: the eyes of the player are at 0 0 87.2, health 1, deaths 0
+picture 47: bot 0 is gone
+picture 48: bot 0 life 1 of kind 0 begins at 1500 500 660, health 0.00001, size 1 1
+picture 60: bot 0 at 1494.1 404.9 651.4, health 0.00001
+picture 60: the eyes of the player are at 0 0 87.2, health 1, deaths 0
+picture 75: bot 0 at 1495.9 280.4 640.2, health 0.00001
+picture 75: the eyes of the player are at 0 0 87.2, health 1, deaths 0
+picture 90: bot 0 at 1497.7 155.9 629, health 0.00001
+picture 90: the eyes of the player are at 0 0 87.2, health 1, deaths 0
+picture 94: bot 0 is gone
+picture 95: bot 0 life 2 of kind 0 begins at 1494.9 500 660, health 0.00001, size 1 1
+picture 105: bot 0 at 1492.6 418.1 652.6, health 0.00001
+picture 105: the eyes of the player are at 0 0 87.2, health 1, deaths 0
+picture 120: bot 0 at 1494.8 293.6 641.4, health 0.00001
+picture 120: the eyes of the player are at 0 0 87.2, health 1, deaths 0
+picture 135: bot 0 at 1497 169.1 630.2, health 0.00001
+picture 135: the eyes of the player are at 0 0 87.2, health 1, deaths 0
+picture 140: bot 0 is gone
+picture 142: bot 0 life 3 of kind 0 begins at 1494.1 498.8 659.9, health 0.00001, size 1 1
+picture 150: bot 0 at 1492.9 432.7 653.9, health 0.00001
+picture 150: the eyes of the player are at 0 0 87.2, health 1, deaths 0
+picture 165: bot 0 at 1494.9 308.3 642.7, health 0.00001
+picture 165: the eyes of the player are at 0 0 87.2, health 1, deaths 0
+picture 180: bot 0 at 1497 183.8 631.5, health 0.00001
+picture 180: the eyes of the player are at 0 0 87.2, health 1, deaths 0

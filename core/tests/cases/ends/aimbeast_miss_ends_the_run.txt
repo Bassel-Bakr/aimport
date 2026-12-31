@@ -1,0 +1,12 @@
+picture 0: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 0: the points are 0
+picture 0: the bullets are None
+picture 2: bot 0 life 1 of kind 0 begins at 1000 900 1000, health 100, size 1 1
+picture 15: bot 0 at 1000 900 1000, health 100
+picture 15: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 30: bot 0 at 1000 900 1000, health 100
+picture 30: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 31: bot 0 is gone
+picture 31: the player shoots 1 times
+picture 31: the run is over
+the last moment is 0.5041666666666667

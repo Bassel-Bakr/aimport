@@ -1,0 +1,22 @@
+{
+  "tests": "A BotNumber below 0 brings nobody, and the run goes on.",
+  "state": "from the game",
+  "where": "AI_Spawner_Manager 4828 to 4967: a bot only comes if the last index of the list of bots, -1, is less than the BotNumber - 1, which is -4.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": -3, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1000]},
+    {"thing": "Bots", "at": [1000, 0, 1000], "settings": {"Group": 1}}
+  ],
+  "seconds": 1,
+  "seed": 1,
+  "expects": [
+    {"there": 0, "at": 0.9},
+    {"goes_on": true}
+  ]
+}

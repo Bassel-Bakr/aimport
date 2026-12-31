@@ -1,0 +1,25 @@
+{
+  "tests": "Weight takes 0.0, but not 0 without a fraction, so such a point is drawn like any other.",
+  "state": "unchecked",
+  "why": "0x14111ab30 copies the number into the point (+0x2c), whose weight is 1 before that (0x14111a660). That a 0 without a fraction never gets there only comes from our docs. If it did, both weights were 0 and the first point would be taken.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "BlockedSpawnRadius": 100}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, -600, 300], "settings": {"TeamMask": 2, "Weight": 0.0}},
+    {"thing": "SpawnPoint", "at": [1500, 600, 300], "settings": {"TeamMask": 2, "Weight": 0}}
+  ],
+  "seconds": 1,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "place": [1500, 600, null], "at": 0.5, "within": 1}
+  ]
+}

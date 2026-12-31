@@ -1,0 +1,22 @@
+{
+  "tests": "A player with a MovSpeed of 0 cannot walk, but still falls by the gravity.",
+  "state": "from the game",
+  "where": "The pull of the world is `DefaultGravityZ` = -1350 in the `DefaultEngine.ini` of Aimbeast. AB_C_Trainer 10532 multiplies it with GravityScale and GravityMultiplier, both 1, and asks for no speed. A fall goes on by the mean of the old and the new speed, so it leads 675 * (0.6² - 0.1²) = 236.3 cm down from 0.1 to 0.6 s, or up to 3 cm more or less for the frame in which it begins.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 1.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 500]},
+    {"thing": "Bots", "at": [1000, 0, 1000], "settings": {"Group": 1}},
+    {"thing": "SM_Cube_1x1", "at": [-3000, 3000, -100], "size": [60, 60, 1]}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"walks": [0, 0, -236.3], "from": 0.1, "to": 0.6, "within": 3.5}
+  ]
+}

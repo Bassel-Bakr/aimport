@@ -1,0 +1,22 @@
+{
+  "tests": "A TimeLimit of 1 s ends the run after 1 s and before 1.2 s.",
+  "state": "from the game",
+  "where": "T_HUD 12231 to 13681: `UpdateTimer` comes every 0.05 s and ends the run once no millisecond is left until `TimerEndTime`, by the clock of the computer (`UtcNow`). Its looks are in the frames 240 and 252 around the end of 1 s, and the clock decides which of them counts. These are the pictures 60 and 63.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 1.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1000]},
+    {"thing": "Bots", "at": [1000, 0, 1000], "settings": {"Group": 1}}
+  ],
+  "seconds": 3,
+  "seed": 1,
+  "expects": [
+    {"there": 1, "at": 0.9},
+    {"over": [60, 63]}
+  ]
+}

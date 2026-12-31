@@ -1,6 +1,7 @@
 //! Checks that work for every two games.
 
 mod controls;
+mod lift;
 
 use std::collections::BTreeSet;
 
@@ -10,13 +11,11 @@ use contracts::scenario::{Scenario, Sourced};
 use contracts::trainer::{FileName, FindFile, Trainer};
 use contracts::{Effort, NewScenario};
 use convert::convert;
+pub use lift::lift;
 
 /// Largest difference of two numbers that mean the same, compared to the
 /// larger one. The games store numbers with at least six digits.
 const PRECISION: f64 = 1e-5;
-
-/// Text in a report before the distance by which a whole map was lifted.
-const LIFTED: &str = ", lifted by ";
 
 /// Start of the reason for a player whose lives limit the misses.
 const MORTAL: &str = "the run now ends when the player has no life left";
@@ -183,14 +182,6 @@ fn is_point_of_a_touch(report: &Report, name: &str) -> bool {
 /// Returns the factor that a report says all points were multiplied by, which its text only shows rounded.
 fn factor(report: &Report) -> f64 {
     report.factor.unwrap_or(1.0)
-}
-
-/// Returns how many centimetres a report says the whole map was lifted.
-pub fn lift(report: &Report) -> f64 {
-    let entries = report.entries.iter();
-    let mut targets = entries.filter_map(|entry| entry.target.as_ref());
-    let lift = targets.find_map(|target| target.split_once(LIFTED)?.1.split(' ').next());
-    lift.map_or(0.0, |lift| lift.parse().expect("the lift is a number"))
 }
 
 /// Moves everything in the map of a scenario down by a distance.

@@ -1,0 +1,23 @@
+{
+  "tests": "A bot with ForcedFB? and AvoidRepeatingDodgeDirections goes to the player for 0.5 s and back for 0.5 s.",
+  "state": "from the game",
+  "where": "AB_M_BOT 70015 to 71118: with AvoidRepeatingDodgeDirections and ForcedFB?, each choice takes the other direction, and 72460 to 72540 begin the timer of the next one, 0.5 s here. So the bot is where it was a second ago, but for the two frames that the timers may take longer, at 500 cm/s. When the first choice comes has not been worked out.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true, "EnableBotMovement?": true, "MovementProfilesCount": 1.0, "MovementProfile01": "Go", "MovementProfileWeight01": 1.0, "MovementSpeed": 500.0, "MovementAcceleration": 8000.0, "GroundFriction": 8.0, "AirControl": 1.0, "ForceMaxAirAcceleration?": true, "DisableWallDetection?": true, "LockRotationOnSpawn?": false},
+    "Go.lmp": {"AvoidRepeatingDodgeDirections": true, "ForwardWeight": 1.0, "BackWeight": 0.0, "LeftWeight": 0.0, "RightWeight": 0.0, "ForcedFB?": true, "ForwardMinTime": 0.5, "ForwardMaxTime": 0.5, "BackMinTime": 0.5, "BackMaxTime": 0.5}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1000]},
+    {"thing": "Bots", "at": [1000, 0, 1000], "settings": {"Group": 1}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "way": [0, 0, 0], "from": 0.5, "to": 1.5, "within": 5},
+    {"bot": 0, "way": [0, 0, 0], "from": 0.75, "to": 1.75, "within": 5}
+  ]
+}

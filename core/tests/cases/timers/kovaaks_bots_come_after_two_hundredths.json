@@ -1,0 +1,27 @@
+{
+  "tests": "All bots appear once 0.02 s have passed since the begin of the run.",
+  "state": "from the game",
+  "where": "`FPSCharacter` 1422 (`ReceiveBeginPlay` of each character): `_Respawn` comes after a timer of 0.02 s, which ends in frame 5 of 240 a second (0x143051140: once the clock is past it). In the first life, +0x554 is still 1 (0x14105.c, line 9954), so 0x141064600 shows the character at once. Frame 5 is in picture 2.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot;Foe.bot", "BotTeams": "2;2", "BotMaxLives": "0;0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, -300, 300], "settings": {"TeamMask": 2}},
+    {"thing": "SpawnPoint", "at": [1500, 300, 300], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 1,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "lives": [2]},
+    {"bot": 1, "lives": [2]},
+    {"there": 2, "at": 1}
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "tests": "CrouchMovSpeed counts while the player crouches.",
+  "state": "from the game",
+  "where": "AB_C_Trainer 52533 to 52888: while he crouches, his highest speed is CrouchMovSpeed. 62700 to 62806 bring the arm of his camera from 75 cm to 45 cm above his middle (`CrouchedCameraHeight`), within 0.08 s (`Crouch_TL`).",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 1.0, "Weapon": "gun", "MovSpeed": 500.0, "MovAcceleration": 8000.0, "GroundFriction": 8.0, "AirControl": 1.0, "BrakingDeceleration": 2000.0, "CrouchMovSpeed": 200.0},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 100]},
+    {"thing": "Bots", "at": [1000, 900, 1000], "settings": {"Group": 1}},
+    {"thing": "SM_Cube_1x1", "at": [-3000, 3000, -100], "size": [60, 60, 1]}
+  ],
+  "seconds": 2.5,
+  "seed": 1,
+  "player": [
+    {"at": 0.5, "until": 2.5, "keys": [1, 0], "crouches": true}
+  ],
+  "expects": [
+    {"walks": [200, 0, 0], "from": 1, "to": 2, "within": 0.5},
+    {"walks": [null, 0, -30], "from": 0.45, "to": 2, "within": 0.3}
+  ]
+}

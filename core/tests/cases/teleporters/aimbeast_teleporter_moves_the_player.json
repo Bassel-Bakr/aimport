@@ -1,0 +1,25 @@
+{
+  "tests": "A teleporter leads the player to the one in OutIDs.",
+  "state": "from the game",
+  "where": "`Teleporter` 1078 to 1150 bring the player to the `Exit` of the teleporter with the ID in OutIDs, which hangs on that one. 1000 to 1714: with ResetVelocity he leaves with 25 cm/s along its arrow, here the x axis. His file has neither friction nor braking, so he keeps that. The way out hangs on a socket of the mesh that is not in the decompiled files, so his place there only counts to 100 cm.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 1.0, "Weapon": "gun", "MovSpeed": 500.0, "GameVersion": 9.0},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, -500, 700]},
+    {"thing": "Bots", "at": [1000, 0, 1000], "settings": {"Group": 1}},
+    {"thing": "SM_Cube_1x1", "at": [-3000, 3000, -100], "size": [60, 60, 1]},
+    {"thing": "Teleporter", "at": [0, -500, 0], "size": [2, 2, 2], "settings": {"ID": 1, "OutIDs": [2], "OutWeights": [1.0], "ResetVelocity": true}},
+    {"thing": "Teleporter", "at": [0, 1500, 0], "size": [2, 2, 2], "settings": {"ID": 2, "OutIDs": [9], "OutWeights": [1.0]}}
+  ],
+  "seconds": 3,
+  "seed": 1,
+  "expects": [
+    {"walks": [null, 2000, null], "from": 0, "to": 2.9, "within": 100},
+    {"walks": [25, 0, null], "from": 1.5, "to": 2.5, "within": 0.2}
+  ]
+}

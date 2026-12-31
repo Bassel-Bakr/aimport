@@ -1,0 +1,26 @@
+{
+  "tests": "Unseen launch pads below a player with little gravity keep him in the air.",
+  "state": "from the game",
+  "where": "`SpawnableJumpPad` 15 to 1457: the speed up is sqrt(-2 * gravity * height), and the one to the side leads the middle of the body to the target within the time of the way up. The pull of the world is `DefaultGravityZ` = -800 in the `DefaultEngine.ini` of KovaaKs. The box of a zone goes from its place 100 cm times its scale along each axis (`Box` in the Blueprint: extent 50, at 50, 50, 50). With a Gravity of 0.025 these are 20 cm/s². The player begins at 770 and falls 85 cm in 2.92 s, until his feet touch the pad at 600. It throws him 115 cm up to 800 within 3.39 s, so he is there at 6.3 s.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 0.025, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0}
+  },
+  "map": [
+    {"thing": "SpawnPoint", "at": [0, 0, 600], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 300], "settings": {"TeamMask": 2}},
+    {"thing": "JumpPad", "at": [-200, -200, 400], "size": [4, 4, 2], "settings": {"Target": "t"}},
+    {"thing": "Waypoint", "at": [0, 0, 800], "settings": {"Name": "t"}}
+  ],
+  "seconds": 7,
+  "seed": 1,
+  "expects": [
+    {"walks": [0, 0, -84.1], "from": 0, "to": 2.9, "within": 0.7},
+    {"walks": [0, 0, 30], "from": 0, "to": 6.3, "within": 1}
+  ]
+}

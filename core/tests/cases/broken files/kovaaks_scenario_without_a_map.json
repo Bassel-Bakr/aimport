@@ -1,0 +1,18 @@
+{
+  "tests": "Without [Map Data], the map is empty and nobody has a point.",
+  "state": "from the game",
+  "where": "There is no [Map Data], so there are no objects. Without a spawn point 0x141064600 finds no place for a bot and goes on trying.",
+  "game": "KovaaKs",
+  "files": {
+
+  },
+  "map": [
+
+  ],
+  "text": "GameVersion=3.9.16\nIsChallenge=true\nTimelimit=60\nPlayerProfile=Me\nPlayerTeam=1\nAddedBots=Foe.bot\nBotTeams=2\nBotMaxLives=0\n[Character Profile]\nName=Me\nMaxHealth=100\n[Bot Profile]\nName=Foe\nCharacterProfile=Foe\n[Character Profile]\nName=Foe\nMaxHealth=100\n",
+  "seconds": 1,
+  "seed": 1,
+  "expects": [
+    {"there": 0, "at": 0.9}
+  ]
+}

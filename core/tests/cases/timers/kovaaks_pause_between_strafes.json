@@ -1,0 +1,26 @@
+{
+  "tests": "With StrafeSwapMinPause, a bot stands still between two strafes.",
+  "state": "from the game",
+  "where": "0x141037de0: at the end of a strafe the bot waits for a time between StrafeSwapMinPause and StrafeSwapMaxPause (+0x5fc and +0x600), and only 0x141035ca0 gives it the other key. The first strafe begins within the first 6 frames and ends after 0.5 s, so the bot stands from 0.53 to 0.9 s and goes to its right from 0.94 s on. With a Friction of 100,000 it stops at once.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": true, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0, "InitialRightMovementState": "Left", "MinLRTimeChange": 0.5, "MaxLRTimeChange": 0.5, "StrafeSwapMinPause": 0.4, "StrafeSwapMaxPause": 0.4},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "Acceleration": 100000, "Friction": 100000, "AirControl": 1}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 0], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "way": [0, -175, 0], "from": 0.1, "to": 0.45, "within": 1},
+    {"bot": 0, "way": [0, 0, 0], "from": 0.6, "to": 0.85, "within": 0.1},
+    {"bot": 0, "way": [0, 175, 0], "from": 1.0, "to": 1.35, "within": 1}
+  ]
+}

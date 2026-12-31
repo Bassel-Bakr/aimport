@@ -1,0 +1,26 @@
+{
+  "tests": "A ceiling stops a flyer that holds its key for up.",
+  "state": "from the game",
+  "where": "A `Cube` goes from its place 100 cm times its scale along each axis (its corners are 0 and 1, `kovaaks-files/brushes.txt`). The lower side of the block is at 800, and the ball has a radius of 30, so its middle gets no higher than 770. The engine stops a sweep up to 0.125 cm before a hit. The key stays down for 9 s.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 1, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0, "MinJumpTime": 9, "MaxJumpTime": 9},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "Acceleration": 100000, "Friction": 8, "AirControl": 1, "IsFlyer": true, "FlightVelocityUp": 300, "FlightVelocityDown": 300, "FlightAccelUp": 100000, "FlightAccelDown": 100000, "UseAerialVerticalFriction": true, "AerialVerticalBreakingFriction": 100000}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 600], "settings": {"TeamMask": 2}},
+    {"thing": "Default Cube", "at": [1000, -500, 800], "size": [10, 10, 1]}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "place": [1500, 0, 770], "at": 1.5, "within": 0.3},
+    {"bot": 0, "place": [1500, 0, 770], "at": 1.9, "within": 0.3}
+  ]
+}

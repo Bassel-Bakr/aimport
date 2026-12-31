@@ -1,0 +1,23 @@
+{
+  "tests": "A bot that begins to its left and turns every 0.5 s has these strafes in KovaaKs.",
+  "state": "suspicious",
+  "why": "A mistake of ours. A record that a file lacks has the value of its class, so the weights for ahead and back are 0 (`LMP.defaults`). The converter takes those of a new file, 1, and the bot goes to the player.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true, "EnableBotMovement?": true, "MovementProfilesCount": 1.0, "MovementProfile01": "Go", "MovementProfileWeight01": 1.0, "MovementSpeed": 500.0, "MovementAcceleration": 8000.0, "GroundFriction": 8.0, "AirControl": 1.0, "ForceMaxAirAcceleration?": true, "DisableWallDetection?": true, "LockRotationOnSpawn?": false},
+    "Go.lmp": {"LeftWeight": 1.0, "RightWeight": 0.0, "ForcedLR?": true, "AvoidRepeatingDodgeDirections": true, "LeftMinTime": 0.5, "LeftMaxTime": 0.5, "RightMinTime": 0.5, "RightMaxTime": 0.5}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1000]},
+    {"thing": "Bots", "at": [1000, 0, 1000], "settings": {"Group": 1}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "way": [null, null, 0], "from": 0.1, "to": 1.9, "within": 1}
+  ],
+  "conversion": {"rules": ["C-040"], "writes": {"Dodge Profile": {"MinLRTimeChange": 0.5, "MaxLRTimeChange": 0.5}}, "apart": 250, "because": "Aimbeast waits 0.05 s before each new direction."}
+}

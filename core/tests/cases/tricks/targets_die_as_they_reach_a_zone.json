@@ -1,0 +1,28 @@
+{
+  "tests": "Targets that fly to a waypoint die in a Hurt zone around it and begin again: an explosion that runs backwards.",
+  "state": "from the game",
+  "where": "`SpawnableHurtKillVolume` 1845 to 1911 and 1467: a zone with Kill kills whoever begins to touch it. The side of the zone is at y = 100, so the bot touches it with its middle at 130, after 0.74 s. With a MinRespawnDelay of 0.00001 s it comes back within 4 or 5 frames (0x141073330), at y = 500, and flies on at once. 0x14102a330 looks every 0.1 s (0x14102f7a0) whether the feet of the bot are within 2 times its radius (+0xd48), so 60 cm, of the waypoint, and then goes to the next one. At 500 cm/s the bot turns 10 to 60 cm before the waypoint. ",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": false},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 1, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0, "WaypointLogic": "FollowAimAtWaypoint", "WaypointTurnRate": 100000},
+    "Character Profile: Foe": {"MaxHealth": 1e-05, "MaxSpeed": 500, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 1e-05, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "Acceleration": 100000, "Friction": 100000, "AirControl": 1, "IsFlyer": true, "FlightObeysPitch": true}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 500, 600], "settings": {"TeamMask": 2, "Path": "m", "LoopingPath": true}},
+    {"thing": "Waypoint", "at": [1500, 0, 600], "settings": {"Name": "m"}},
+    {"thing": "Hurt", "at": [1400, -100, 500], "size": [2, 2, 2], "settings": {"Kill": true}}
+  ],
+  "seconds": 3,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "way": [null, -250, null], "from": 0.1, "to": 0.6, "within": 3},
+    {"bot": 0, "way": [null, -267, null], "from": 0.1, "to": 1.4, "within": 12},
+    {"there": 1, "at": 2.9}
+  ]
+}

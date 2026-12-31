@@ -1,0 +1,34 @@
+{
+  "tests": "Bots of one SpawnGroup only come back once all of them are dead.",
+  "state": "from the game",
+  "where": "0x141065350 goes to 0x141064120 for a bot with a SpawnGroup. That returns as long as any other character of the group has health, and else begins the timers of all of them (0x141073330). So both come back 0.1 s after the second death at 1.5 s, plus 3 or 4 frames in which they are hidden.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot;Foe.bot", "BotTeams": "2;2", "BotMaxLives": "0;0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true, "SpawnGroup": 1},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, -600, 300], "settings": {"TeamMask": 2}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 300], "settings": {"TeamMask": 2}},
+    {"thing": "SpawnPoint", "at": [1500, 600, 300], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "player": [
+    {"at": 0.5, "kills": 0},
+    {"at": 1.5, "kills": 1}
+  ],
+  "expects": [
+    {"there": 1, "at": 0.5167},
+    {"there": 1, "at": 1.4},
+    {"there": 0, "at": 1.5167},
+    {"there": 0, "at": 1.6},
+    {"there": 2, "at": 1.65}
+  ]
+}

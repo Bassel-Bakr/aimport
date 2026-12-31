@@ -1,0 +1,27 @@
+{
+  "tests": "A SemiAuto weapon shoots once for each press.",
+  "state": "from the game",
+  "where": "0x141085900: a SemiAuto weapon (+0x120d = 1) forgets the trigger (+0x380) with each shot, so the held key shoots once.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "ScorePerHit": 1, "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10, "Type": "Hitscan", "TimeBetweenShots": 0.1, "MagazineMax": 0, "Category": "SemiAuto", "SpreadSSA": "0,0,0,0", "SpreadSSH": "0,0,0,0", "SpreadSCA": "0,0,0,0", "SpreadSCH": "0,0,0,0", "SpreadMSA": "0,0,0,0", "SpreadMSH": "0,0,0,0", "SpreadMCA": "0,0,0,0", "SpreadMCH": "0,0,0,0"},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 100, "MainBBHeight": 200, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, -30], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "player": [
+    {"at": 0.5, "until": 1.45, "fires": true}
+  ],
+  "expects": [
+    {"fired": 1}
+  ]
+}

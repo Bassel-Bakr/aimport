@@ -1,0 +1,30 @@
+{
+  "tests": "Four bots, each with its own group and point, come one after the other, so the target jumps between four columns.",
+  "state": "from the game",
+  "where": "AI_Spawner_Manager 1634 to 1852 and 3156: SpawnInOrderBots? takes the bots in the order of the list, each with its own group (3296), and the group of each has one point. The next one comes within 0.02 s (6608) after a kill.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe", "Foe", "Foe", "Foe"], "BotsGroups": [1, 2, 3, 4], "BotsWeight": [1.0, 1.0, 1.0, 1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true, "SpawnInOrderBots?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1000]},
+    {"thing": "Bots", "at": [1000, -300, 1000], "settings": {"Group": 1}},
+    {"thing": "Bots", "at": [1000, -100, 1000], "settings": {"Group": 2}},
+    {"thing": "Bots", "at": [1000, 100, 1000], "settings": {"Group": 3}},
+    {"thing": "Bots", "at": [1000, 300, 1000], "settings": {"Group": 4}}
+  ],
+  "seconds": 1.5,
+  "seed": 1,
+  "player": [
+    {"at": 0.5, "kills": 0},
+    {"at": 1, "kills": 0}
+  ],
+  "expects": [
+    {"bot": 0, "place": [1000, -300, 1000], "at": 0.3, "within": 1},
+    {"bot": 0, "place": [1000, -100, 1000], "at": 0.7, "within": 1},
+    {"bot": 0, "place": [1000, 100, 1000], "at": 1.2, "within": 1}
+  ]
+}

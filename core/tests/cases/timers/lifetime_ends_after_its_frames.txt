@@ -1,0 +1,34 @@
+picture 0: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 0: the points are 0
+picture 0: the bullets are None
+picture 1: the bullets are Some([0, 0])
+picture 2: bot 0 life 1 of kind 0 begins at 1000 0 1000, health 100, size 1 1
+picture 15: bot 0 at 1000 0 1000, health 100
+picture 15: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 30: bot 0 at 1000 0 1000, health 100
+picture 30: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 32: bot 0 life 2 of kind 0 begins at 1000 0 1000, health 100, size 1 1
+picture 45: bot 0 at 1000 0 1000, health 100
+picture 45: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 60: bot 0 at 1000 0 1000, health 100
+picture 60: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 63: bot 0 life 3 of kind 0 begins at 1000 0 1000, health 100, size 1 1
+picture 75: bot 0 at 1000 0 1000, health 100
+picture 75: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 90: bot 0 at 1000 0 1000, health 100
+picture 90: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 94: bot 0 life 4 of kind 0 begins at 1000 0 1000, health 100, size 1 1
+picture 105: bot 0 at 1000 0 1000, health 100
+picture 105: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 120: bot 0 at 1000 0 1000, health 100
+picture 120: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 124: bot 0 life 5 of kind 0 begins at 1000 0 1000, health 100, size 1 1
+picture 135: bot 0 at 1000 0 1000, health 100
+picture 135: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 150: bot 0 at 1000 0 1000, health 100
+picture 150: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 155: bot 0 life 6 of kind 0 begins at 1000 0 1000, health 100, size 1 1
+picture 165: bot 0 at 1000 0 1000, health 100
+picture 165: the eyes of the player are at 0 0 1075, health 1, deaths 0
+picture 180: bot 0 at 1000 0 1000, health 100
+picture 180: the eyes of the player are at 0 0 1075, health 1, deaths 0

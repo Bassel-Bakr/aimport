@@ -1,0 +1,23 @@
+{
+  "tests": "A threshold of 0 becomes a SpawnGroup for all.",
+  "state": "from the game",
+  "where": "AI_Spawner_Manager 4981 to 5139: with a threshold of 0 bots only come once none is there. 0x141064120 waits in the same way until nobody of the SpawnGroup has health. Two at a time need two places in the list.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 2, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true, "Enable Spawn Bots Threshold?": true, "Spawn Bots Threshold": 0.0},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1000]},
+    {"thing": "Bots", "at": [1000, 0, 1000], "settings": {"Group": 1}},
+    {"thing": "Bots", "at": [1000, 300, 1000], "settings": {"Group": 1}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"there": 2, "at": 0.5}
+  ],
+  "conversion": {"rules": ["C-062"], "writes": {"Bot Profile": {"SpawnGroup": 1}, "scenario": {"AddedBots": "Foe.bot;Foe.bot", "BotTeams": "2;2"}}, "apart": 2000, "because": "Each bot can take either point. How far apart is only measured, not worked out."}
+}

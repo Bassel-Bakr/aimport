@@ -1,0 +1,18 @@
+{
+  "tests": "A file without anything has no player and no bot, and still loads.",
+  "state": "unchecked",
+  "why": "That nothing of it stops the game has not been worked out: many functions read the settings that are missing.",
+  "game": "KovaaKs",
+  "files": {
+
+  },
+  "map": [
+
+  ],
+  "text": "",
+  "seconds": 1,
+  "seed": 1,
+  "expects": [
+    {"there": 0, "at": 0.5}
+  ]
+}

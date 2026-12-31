@@ -1,0 +1,20 @@
+{
+  "tests": "A bot with a LifeTime of 0.51 s goes away in the first frame in which nothing is left of that delay, and its next life begins in the same frame. Six lives in a row let a single wrong frame add up.",
+  "state": "from the game",
+  "where": "AI_Spawner_Manager 326 and 1415: `Spawn AI` runs every 0.02 s, so the first bot comes in frame 5 of 240 a second. AB_M_BOT 62689 to 62699: `LifeTime` is a `Delay`, which loses the length of each frame (0x1408416d0) and is over after 0.51 * 240 = 122.4, so 123 of them. A bot that is made in a frame already loses that one, but one that had a delay in the frame in which it appears again does not (the world ends all delays at 0x142d604c9, then the timers at 0x142d60503, and only then lets what is new take its steps at 0x142d60604 and 0x142d60635; 0x142d57795 leaves out a list of delays that has had its turn in this frame). The spawner tries again in the frame of the death (10413). So the lives begin in the frames 5, 5 + 122, and then each 123 later: 127, 250, 373, 496 and 619. A picture has 4 frames.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true, "LifeTime?": true, "LifeTime": 0.51}
+  },
+  "map": [
+    {"thing": "Bots", "at": [1000, 0, 1000]},
+    {"thing": "Player", "at": [0, 0, 1000]}
+  ],
+  "seconds": 3,
+  "expects": [
+    {"bot": 0, "lives": [2, 32, 63, 94, 124, 155]}
+  ]
+}

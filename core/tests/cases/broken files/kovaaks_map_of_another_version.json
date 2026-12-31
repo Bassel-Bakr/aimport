@@ -1,0 +1,18 @@
+{
+  "tests": "A map without a version has nothing in it.",
+  "state": "from the game",
+  "where": "0x1411141c0 returns 0 for a map without \"version\", and then nothing of it is made, also not its spawn point. Without a spawn point 0x141064600 finds no place for a bot and goes on trying.",
+  "game": "KovaaKs",
+  "files": {
+
+  },
+  "map": [
+
+  ],
+  "text": "GameVersion=3.9.16\nIsChallenge=true\nTimelimit=60\nPlayerProfile=Me\nPlayerTeam=1\nAddedBots=Foe.bot\nBotTeams=2\nBotMaxLives=0\n[Character Profile]\nName=Me\nMaxHealth=100\n[Bot Profile]\nName=Foe\nCharacterProfile=Foe\n[Character Profile]\nName=Foe\nMaxHealth=100\n[Map Data]\n{\"materialSets\":[],\"objects\":[{\"location\":\"1500.0, 0.0, 300.0\",\"rotation\":\"0.0, 0.0, 0.0\",\"scale\":\"1.0, 1.0, 1.0\",\"name\":\"SpawnPoint\",\"properties\":[{\"name\":\"TeamMask\",\"value\":2}],\"type\":\"gameObject\"}]}",
+  "seconds": 1,
+  "seed": 1,
+  "expects": [
+    {"there": 0, "at": 0.9}
+  ]
+}

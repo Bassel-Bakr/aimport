@@ -1,0 +1,21 @@
+{
+  "tests": "An event with the trigger TIMER comes after each EventInterval.",
+  "state": "from the game",
+  "where": "AB_M_BOT 88667 to 88727: the timer begins with the life, in frame 5, and its 0.5 s are 120 frames, so DESTROY (25643) comes in frame 125. The spawner is asked again by a Delay of 0 (7823), which only passes in the next frame because the timers come after all delays. So the next life begins in frame 126, and its timer, which begins before those of that frame, counts from its end. Each life is 121 frames after the last one: 5, 126, 247 and 368.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true, "EnableEvents?": true, "EventsCount": 1.0, "EventTrigger_1": "TIMER", "EventTriggered_1": "DESTROY", "EventChance_1": 1.0, "EventInterval_1": 0.5}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1000]},
+    {"thing": "Bots", "at": [1000, 0, 1000], "settings": {"Group": 1}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "lives": [2, 32, 62, 92]}
+  ]
+}

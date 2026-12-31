@@ -1,0 +1,18 @@
+{
+  "tests": "A line without = has no effect.",
+  "state": "from the game",
+  "where": "0x1411872e0: a line is split at its first =. Without one, nothing is stored and the reader goes on.",
+  "game": "KovaaKs",
+  "files": {
+
+  },
+  "map": [
+
+  ],
+  "text": "GameVersion=3.9.16\nIsChallenge=true\nTimelimit=60\nPlayerProfile=Me\nPlayerTeam=1\nAddedBots=Foe.bot\nBotTeams=2\nBotMaxLives=0\n[Character Profile]\nName=Me\nMaxHealth=100\nnonsense\n[Bot Profile]\nName=Foe\nCharacterProfile=Foe\n[Character Profile]\nName=Foe\nMaxHealth=100\nnonsense\n",
+  "seconds": 1,
+  "seed": 1,
+  "expects": [
+    {"fails": false}
+  ]
+}

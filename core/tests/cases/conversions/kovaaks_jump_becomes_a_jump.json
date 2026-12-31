@@ -1,0 +1,25 @@
+{
+  "tests": "A bot that jumps every second jumps as high in Aimbeast.",
+  "state": "from the game",
+  "where": "0x141030280 presses the key for jumping with the chance JumpFrequency, here always, and AB_M_BOT 85732 to 85930 jump with JumpChance. The world of KovaaKs pulls with 800 cm/s² and that of Aimbeast with 1350 (`DefaultEngine.ini`), so a Gravity of 1 is a GravityScale of 800 / 1350. Then the same speed leads as high and as long.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 1, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0, "MinJumpTime": 1, "MaxJumpTime": 1},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 1, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "JumpVelocityMin": 800, "JumpVelocityMax": 800, "CanPogoJump": true}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 0], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 3,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "peak": 432.15, "within": 0.4}
+  ],
+  "conversion": {"rules": ["C-023", "C-096"], "writes": {"lmp": {"CanJump?": true, "JumpChance": 1}, "bot": {"JumpVelocity": 800, "GravityScale": 0.5925925970077515}}, "apart": 700, "because": "The jumps come at other times. How far apart is only measured, not worked out."}
+}

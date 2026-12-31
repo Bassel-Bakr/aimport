@@ -1,0 +1,26 @@
+{
+  "tests": "Without RepeatDodgeProfileEntries, two profiles come by turns, one that walks and one that stands.",
+  "state": "from the game",
+  "where": "0x141037730: without RandomizeDodgeProfiles (+0x454), the next profile is the one after the last one in the list. The first one lasts 0.5 s (0x14102b720). The second one has no ToggleLeftRight, so it presses no key to the side. The body then stops with a friction of 8 * 2 and 2048 cm/s², which takes ln(1 + 16 * 500 / 2048) / 16 = 0.1 s.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go;Other", "DodgeProfileWeights": "1;1", "NoAiming": true, "DodgeProfileMinChangeTime": 0.5, "DodgeProfileMaxChangeTime": 0.5, "RandomizeDodgeProfiles": false},
+    "Dodge Profile: Go": {"ToggleLeftRight": true, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0, "MinLRTimeChange": 9, "MaxLRTimeChange": 9, "InitialRightMovementState": "Left"},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "Acceleration": 100000, "Friction": 8, "AirControl": 1},
+    "Dodge Profile: Other": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0, "InitialRightMovementState": "None"}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 0], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "way": [0, -175, 0], "from": 0.1, "to": 0.45, "within": 0.2},
+    {"bot": 0, "way": [0, 0, 0], "from": 0.7, "to": 0.95, "within": 0.1}
+  ]
+}

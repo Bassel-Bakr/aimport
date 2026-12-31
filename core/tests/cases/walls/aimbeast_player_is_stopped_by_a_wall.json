@@ -1,0 +1,26 @@
+{
+  "tests": "A wall ahead stops the player.",
+  "state": "unchecked",
+  "why": "Where the sides of the block are only comes from our own constants (constants/aimbeast/blocks.json), and nobody has compared them with its mesh for this case. All else is from the code. `SM_Cube_1x1` goes from its place 100 cm to +x, to -y and up (constants/aimbeast/blocks.json, from the mesh of the game). So the wall begins at x = 300, and the capsule of the player has a radius of 26 (`AB_C_Trainer.defaults`). He gets no nearer than x = 274.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun", "MovSpeed": 500.0, "MovAcceleration": 8000.0, "GroundFriction": 8.0, "AirControl": 1.0},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1000]},
+    {"thing": "Bots", "at": [1000, 900, 1000], "settings": {"Group": 1}},
+    {"thing": "SM_Cube_1x1", "at": [300, 500, 500], "size": [1, 10, 10]}
+  ],
+  "seconds": 3,
+  "seed": 1,
+  "player": [
+    {"at": 0.2, "until": 3, "keys": [1, 0]}
+  ],
+  "expects": [
+    {"walks": [274, 0, 0], "from": 0, "to": 1.5, "within": 0.3},
+    {"walks": [274, 0, 0], "from": 0, "to": 2.9, "within": 0.3}
+  ]
+}

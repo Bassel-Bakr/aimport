@@ -1,0 +1,32 @@
+{
+  "tests": "Two bots with one life each and one that never dies: nobody comes back in Aimbeast because the threshold is never reached.",
+  "state": "from the game",
+  "where": "0x141065350 takes one of the lives of the character away (+0x550) at each death, and at 0 nothing brings it back. AI_Spawner_Manager 4981 to 5139: bots only come while no more than the threshold are there. `Rock` never dies, so there is always one, and nobody comes with a threshold of 0. SpawnInOrderBots? gives each of the three its own entry and group (1634 to 1852, 3296).",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot;Foe.bot;Rock.bot", "BotTeams": "2;2;2", "BotMaxLives": "1;1;0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "DisableCharacterCollision": true},
+    "Bot Profile: Rock": {"CharacterProfile": "Rock", "NoAiming": true},
+    "Character Profile: Rock": {"InvincibleBots": true, "MaxHealth": 100, "MaxSpeed": 0, "Gravity": 0, "MainBBRadius": 30, "MainBBHeight": 60, "MainBBType": "Spheroid", "MainBBHasHead": false}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, -600, 300], "settings": {"TeamMask": 2}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 300], "settings": {"TeamMask": 2}},
+    {"thing": "SpawnPoint", "at": [1500, 600, 300], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "player": [
+    {"at": 0.5, "kills": 0}
+  ],
+  "expects": [
+    {"there": 2, "at": 1.9}
+  ],
+  "conversion": {"rules": ["C-125"], "writes": {"scen": {"Enable Spawn Bots Threshold?": true, "SpawnInOrderBots?": true, "Spawn Bots Threshold": 0, "BotNumber": 3, "BotsGroups": [1, 2, 3]}}}
+}

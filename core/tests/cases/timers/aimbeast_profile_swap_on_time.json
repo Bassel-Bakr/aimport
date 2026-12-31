@@ -1,0 +1,25 @@
+{
+  "tests": "A bot with two movement profiles changes to the other one after SwapProfileTimeMin.",
+  "state": "unchecked",
+  "why": "The moment of the change is known (AB_M_BOT 97116: 1 s after the life begins, in frame 245), but not how fast the bot stops on the ground by BrakingFriction and BrakingDeceleration.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true, "EnableBotMovement?": true, "MovementProfilesCount": 2.0, "MovementProfile01": "Go", "MovementProfileWeight01": 1.0, "MovementSpeed": 500.0, "MovementAcceleration": 8000.0, "GroundFriction": 8.0, "AirControl": 1.0, "ForceMaxAirAcceleration?": true, "DisableWallDetection?": true, "LockRotationOnSpawn?": true, "MovementProfile02": "Stay", "MovementProfileWeight02": 1.0, "SwapMovementProfiles?": true, "CycleMovementProfiles?": true, "SwapProfileTimeMin": 1.0, "SwapProfileTimeMax": 1.0, "BrakingDeceleration": 5000.0, "BrakingFriction": 8.0, "GravityScale": 1.0},
+    "Go.lmp": {"LeftWeight": 1.0, "RightWeight": 0.0, "ForcedLR?": true, "AvoidRepeatingDodgeDirections": true, "LeftMinTime": 9.0, "LeftMaxTime": 9.0, "RightMinTime": 9.0, "RightMaxTime": 9.0},
+    "Stay.lmp": {}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 200]},
+    {"thing": "Bots", "at": [1000, 0, 0], "settings": {"Group": 1}},
+    {"thing": "SM_Cube_1x1", "at": [-3000, 3000, -100], "size": [60, 60, 1]}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "way": [null, -250, 0], "from": 0.4, "to": 0.9, "within": 60},
+    {"bot": 0, "way": [null, 0, 0], "from": 1.7, "to": 1.95, "within": 1}
+  ]
+}

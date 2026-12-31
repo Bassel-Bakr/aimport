@@ -1,0 +1,22 @@
+{
+  "tests": "A jetpack lifts a bot no faster than JetpackMaxSpeed.",
+  "state": "from the game",
+  "where": "The pull of the world is `DefaultGravityZ` = -1350 in the `DefaultEngine.ini` of Aimbeast. `Jetpack Apply Force` 105118 to 105303 brings the speed up to at most 300 in each frame, and the next one takes 1350 / 240 = 5.6 away. So the mean is 297.19 cm/s.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true, "EnableBotMovement?": true, "MovementProfilesCount": 1.0, "MovementProfile01": "Go", "MovementProfileWeight01": 1.0, "MovementSpeed": 0.0, "MovementAcceleration": 8000.0, "GroundFriction": 8.0, "AirControl": 1.0, "ForceMaxAirAcceleration?": true, "DisableWallDetection?": true, "LockRotationOnSpawn?": true, "Fly System": "JETPACK", "GravityScale": 1.0, "JetpackForceMin": 5000.0, "JetpackForceMax": 5000.0, "JetpackTimeToFullForce": 0.0, "JetpackMaxSpeed": 300.0, "JetpackActivationIntervalMin": 0.1, "JetpackActivationIntervalMax": 0.1, "JetpackForceDurationMin": 1.0, "JetpackForceDurationMax": 1.0, "JetpackDeactivationChance": 0.0, "JetpackForceActivateWhenGrounded": true},
+    "Go.lmp": {}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1000]},
+    {"thing": "Bots", "at": [1000, 0, 1000], "settings": {"Group": 1}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "way": [0, 0, 297.19], "from": 0.8, "to": 1.8, "within": 0.1}
+  ]
+}

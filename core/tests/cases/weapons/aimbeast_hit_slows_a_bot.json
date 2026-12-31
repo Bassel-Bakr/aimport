@@ -1,0 +1,26 @@
+{
+  "tests": "SlowEnemyOnHit? slows a bot on the ground after a hit.",
+  "state": "from the game",
+  "where": "AB_C_Trainer 36525 to 36539 slow a bot with each hit: `Apply Slow` sets its highest speed to 500 * 0.5 (AB_M_BOT 96809 to 96855) for 1 s from the last hit on. On the ground, friction and braking bring a body that is too fast down to its highest speed within 0.1 s. So it goes 125 cm in half a second.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {"WeaponType": "HITSCAN", "WeaponCategory": "FULL AUTO", "FireRate": 600.0, "BulletsPerShot": 1.0, "InfiniteAmmo?": true, "BodyDamage": 1.0, "SlowEnemyOnHit?": true, "SlowEnemyOnHitAmount": 0.5, "SlowEnemyOnHitDuration": 1.0},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 3.0, "SphereRadiusMax": 3.0, "Health": 1000.0, "SpawnInAir?": false, "EnableBotMovement?": true, "MovementProfilesCount": 1.0, "MovementProfile01": "Go", "MovementProfileWeight01": 1.0, "MovementSpeed": 500.0, "MovementAcceleration": 8000.0, "GroundFriction": 8.0, "AirControl": 1.0, "ForceMaxAirAcceleration?": true, "DisableWallDetection?": true, "LockRotationOnSpawn?": true, "GravityScale": 1.0, "BrakingFriction": 8.0, "BrakingDeceleration": 2000.0},
+    "Go.lmp": {"ForwardWeight": 0.0, "BackWeight": 1.0, "LeftWeight": 0.0, "RightWeight": 0.0, "BackMinTime": 9.0, "BackMaxTime": 9.0}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 0]},
+    {"thing": "Bots", "at": [1500, 0, 0], "settings": {"Group": 1}},
+    {"thing": "SM_Cube_1x1", "at": [-3000, 3000, -100], "size": [60, 60, 1]}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "player": [
+    {"at": 0.5, "until": 1.45, "fires": true}
+  ],
+  "expects": [
+    {"bot": 0, "way": [-125, 0, 0], "from": 0.8, "to": 1.3, "within": 1}
+  ]
+}

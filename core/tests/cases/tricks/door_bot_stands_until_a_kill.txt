@@ -1,0 +1,59 @@
+picture 0: the eyes of the player are at 0 0 170, health 1, deaths 0
+picture 0: the points are 0
+picture 0: the bullets are Some([30, 30])
+picture 2: bot 0 life 0 of kind 0 begins at 500 0 300, health 100, size 1 1
+picture 15: bot 0 at 500 0 279.7, health 100
+picture 15: the eyes of the player are at 0 0 145.9, health 1, deaths 0
+picture 30: bot 0 at 500 0 209.7, health 100
+picture 30: the eyes of the player are at 0 0 87.2, health 1, deaths 0
+picture 45: bot 0 at 500 0 152.2, health 100
+picture 45: the eyes of the player are at 121.7 0 87.2, health 1, deaths 0
+picture 60: bot 0 at 500 0 152.2, health 100
+picture 60: the eyes of the player are at 246.7 0 87.2, health 1, deaths 0
+picture 75: bot 0 at 500 0 152.2, health 100
+picture 75: the eyes of the player are at 369.7 0 87.2, health 1, deaths 0
+picture 90: bot 0 at 500 0 152.2, health 100
+picture 90: the eyes of the player are at 369.7 0 87.2, health 1, deaths 0
+picture 105: bot 0 at 500 0 152.2, health 100
+picture 105: the eyes of the player are at 369.7 0 87.2, health 1, deaths 0
+picture 120: bot 0 at 500 0 152.2, health 100
+picture 120: the eyes of the player are at 369.8 0 87.2, health 1, deaths 0
+picture 135: bot 0 at 500 0 152.2, health 100
+picture 135: the eyes of the player are at 369.8 0 87.2, health 1, deaths 0
+picture 150: bot 0 at 500 0 152.2, health 100
+picture 150: the eyes of the player are at 369.8 0 87.2, health 1, deaths 0
+picture 165: bot 0 at 500 0 152.2, health 100
+picture 165: the eyes of the player are at 369.8 0 87.2, health 1, deaths 0
+picture 180: bot 0 at 500 0 152.2, health 100
+picture 180: the eyes of the player are at 369.8 0 87.2, health 1, deaths 0
+
+converted, at most 1.900 cm apart in picture 37:
+picture 0: the eyes of the player are at 0 0 345, health 1, deaths 0
+picture 0: the points are 0
+picture 0: the bullets are None
+picture 1: the bullets are Some([30, 30])
+picture 2: bot 0 life 1 of kind 0 begins at 500 0 399.9, health 100, size 1 1
+picture 15: bot 0 at 500 0 379, health 100
+picture 15: the eyes of the player are at 0 0 319.2, health 1, deaths 0
+picture 30: bot 0 at 500 0 308.2, health 100
+picture 30: the eyes of the player are at 0 0 262.2, health 1, deaths 0
+picture 45: bot 0 at 500 0 252.2, health 100
+picture 45: the eyes of the player are at 124.7 0 262.2, health 1, deaths 0
+picture 60: bot 0 at 500 0 252.2, health 100
+picture 60: the eyes of the player are at 249.7 0 262.2, health 1, deaths 0
+picture 75: bot 0 at 500 0 252.2, health 100
+picture 75: the eyes of the player are at 374.7 0 262.2, health 1, deaths 0
+picture 90: bot 0 at 500 0 252.2, health 100
+picture 90: the eyes of the player are at 499.7 0 262.2, health 1, deaths 0
+picture 105: bot 0 at 500 0 252.2, health 100
+picture 105: the eyes of the player are at 624.7 0 262.2, health 1, deaths 0
+picture 120: bot 0 at 500 0 252.2, health 100
+picture 120: the eyes of the player are at 749.7 0 262.2, health 1, deaths 0
+picture 135: bot 0 at 500 0 252.2, health 100
+picture 135: the eyes of the player are at 874.7 0 262.2, health 1, deaths 0
+picture 150: bot 0 at 500 0 252.2, health 100
+picture 150: the eyes of the player are at 999.7 0 262.2, health 1, deaths 0
+picture 165: bot 0 at 500 0 252.2, health 100
+picture 165: the eyes of the player are at 1124.7 0 262.2, health 1, deaths 0
+picture 180: bot 0 at 500 0 252.2, health 100
+picture 180: the eyes of the player are at 1249.7 0 262.2, health 1, deaths 0

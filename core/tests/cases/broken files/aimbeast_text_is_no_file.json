@@ -1,0 +1,18 @@
+{
+  "tests": "A file that is no save file of the game is refused.",
+  "state": "from the game",
+  "where": "`Load Scenario Data From Custom` in `Aimbeast_Functions_Lib`: 275 to 378 load the file as an object of the class Scenario, and leave if that is none.",
+  "game": "Aimbeast",
+  "files": {
+
+  },
+  "map": [
+
+  ],
+  "text": "this is no file",
+  "seconds": 1,
+  "seed": 1,
+  "expects": [
+    {"fails": true}
+  ]
+}

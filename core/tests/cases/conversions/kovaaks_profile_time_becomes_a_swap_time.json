@@ -1,0 +1,26 @@
+{
+  "tests": "Two dodge profiles that last 1 s each become two movement profiles with a swap time of 1 s.",
+  "state": "from the game",
+  "where": "0x14102b720: a profile lasts DodgeProfileMinChangeTime to DodgeProfileMaxChangeTime of the bot. Aimbeast has the same as SwapProfileTimeMin and SwapProfileTimeMax (`Get Movement Profile Override Swap Times`).",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go;Other", "DodgeProfileWeights": "1;1", "NoAiming": true, "DodgeProfileMinChangeTime": 1, "DodgeProfileMaxChangeTime": 1, "RandomizeDodgeProfiles": false},
+    "Dodge Profile: Go": {"ToggleLeftRight": true, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0, "InitialRightMovementState": "Left", "MinLRTimeChange": 0.5, "MaxLRTimeChange": 0.5},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "Acceleration": 100000, "Friction": 8, "AirControl": 1},
+    "Dodge Profile: Other": {"ToggleLeftRight": true, "InitialRightMovementState": "Left", "MinLRTimeChange": 0.2, "MaxLRTimeChange": 0.2, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "ToggleForwardBack": false}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 0], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"there": 1, "at": 1.9}
+  ],
+  "conversion": {"rules": ["C-013"], "writes": {"bot": {"SwapMovementProfiles?": true, "SwapProfileTimeMin": 1, "SwapProfileTimeMax": 1, "MovementProfilesCount": 2, "MovementProfileWeight01": 1, "MovementProfileWeight02": 1}}}
+}

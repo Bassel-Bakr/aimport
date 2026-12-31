@@ -1,0 +1,21 @@
+{
+  "tests": "Without MovementProfilesType, the game reads only the body of a bot, so its LifeTime does not count and any hit kills it.",
+  "state": "from the game",
+  "where": "AB_M_BOT `Load Bot Config` 48 to 191: with any other MovementProfilesType than `TDS` and `LEGACY`, also none, it leaves before it reads anything. So LifeTime? stays off.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true, "LifeTime?": true, "LifeTime": 0.5}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1000]},
+    {"thing": "Bots", "at": [1000, 0, 1000], "settings": {"Group": 1}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "lives": [2]}
+  ]
+}

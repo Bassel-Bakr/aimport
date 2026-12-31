@@ -1,0 +1,11 @@
+picture 0: the eyes of the player are at 0 0 170, health 1, deaths 0
+picture 0: the points are 0
+picture 0: the bullets are Some([30, 30])
+picture 15: the eyes of the player are at 0 0 145.9, health 1, deaths 0
+picture 30: the eyes of the player are at 0 0 87.2, health 1, deaths 0
+picture 45: the eyes of the player are at 0 0 87.2, health 1, deaths 0
+picture 60: the eyes of the player are at 0 0 87.2, health 1, deaths 0
+picture 75: the eyes of the player are at 0 0 87.2, health 1, deaths 0
+picture 90: the eyes of the player are at 0 0 87.2, health 1, deaths 0
+picture 105: the eyes of the player are at 0 0 87.2, health 1, deaths 0
+picture 120: the eyes of the player are at 0 0 87.2, health 1, deaths 0
