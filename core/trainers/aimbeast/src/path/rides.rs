@@ -118,6 +118,7 @@ fn carried(wanted: Vec<Point>, bot: &Bot, walls: &Obstacles) -> Option<Vec<Point
     *start = *start + walls.free_step(&body(*start, bot), (&[], &[]), false)?;
     let old = places.clone();
     clear(&mut places, bot, walls);
+    part(&mut places, bot, walls);
     let mut moved = old.iter().zip(&places).map(|(old, new)| *new - *old);
     let is_near = moved.all(|way| way.length() < bot.character.hitbox.radius);
     (is_near && is_carried(&places, bot, walls)).then_some(places)
@@ -158,6 +159,20 @@ fn clear(places: &mut [Point], bot: &Bot, walls: &Obstacles) {
                 places[index] = to + step;
             }
         }
+    }
+}
+
+/// Moves places that are closer beside something than the engine keeps from everything out of that distance. Rounding would decide there in which frame a bot touches it, and each touch leaves it up to 1 cm behind its block for good.
+fn part(places: &mut [Point], bot: &Bot, walls: &Obstacles) {
+    let [apart, _] = PHYSICS.ground.back;
+    for place in places {
+        let own = body(*place, bot);
+        let wider = Capsule {
+            radius: own.radius + apart,
+            ..own
+        };
+        let ways = walls.exits(wider);
+        *place = ways.fold(*place, |place, way| place + way);
     }
 }
 

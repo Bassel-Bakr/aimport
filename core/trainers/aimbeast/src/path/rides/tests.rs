@@ -84,6 +84,26 @@ fn ways_lead_around_edges() {
     assert!((-radius..-3.0).contains(&least), "{least}");
 }
 
+/// A bot that slides along a wall is so close to it that rounding decides whether it touches it. On its block, it keeps the distance that the engine keeps from everything, so that nothing takes a part of its way.
+#[test]
+fn ways_keep_away_from_walls() {
+    let bot = kind("Bot", 0.0).profile.expect("it has one").value;
+    let radius = bot.character.hitbox.radius;
+    let side = wall(
+        Point::new(100.0, 50.0 + radius + 0.001, 500.0),
+        Point::new(1000.0, 100.0, 1000.0),
+    );
+    let ride = along(&trip(0.0), &bot, &Obstacles::new([&side]), 1.0);
+    let ride = ride.expect("nothing is in the way");
+    let [apart, _] = PHYSICS.ground.back;
+    let start = ride.first.position.y - ride.start.y;
+    let blocks = std::iter::once(&ride.first).chain(&ride.places);
+    for block in blocks {
+        let middle = block.position.y - start;
+        assert!((-0.15..=0.002 - apart).contains(&middle), "{middle}");
+    }
+}
+
 /// Nothing carries a bot through a wall.
 #[test]
 fn walls_end_rides() {
