@@ -6,6 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::growth::Growth;
+use super::pads::Pads;
 use super::portals::Portals;
 use super::shapes::block;
 use super::space::{Turn, Vector};
@@ -48,6 +49,9 @@ const LONGEST_HOP: f64 = 0.1;
 
 /// What is not known about a map with teleporters.
 const TELEPORTERS: &str = "Teleporters in the map";
+
+/// What is not known about a map with launch pads.
+const PADS: &str = "JumpPads in the map";
 
 /// Where something is, how it is turned, and its scale.
 pub(super) struct Transform {
@@ -395,6 +399,7 @@ fn target(
         dashes: blink(bot).into_iter().collect(),
         contact: 0.0,
         growth: Growth::read(bot),
+        thrown: None,
         climber: None,
         half: 0.0,
         led: None,
@@ -421,6 +426,8 @@ fn add_targets(
     let factor = scenario.number("GravityMultiplier", 1.0);
     let portals = Portals::read(map);
     let mut used = BTreeSet::new();
+    let pads = Pads::read(map);
+    let mut thrown_by = BTreeSet::new();
     let keeps = keeps_places(
         scenario,
         world.starts.first().is_some_and(|start| !start.moves),
@@ -454,6 +461,16 @@ fn add_targets(
         target.climber = tries::read(&bot, factor, find);
         let radius = BALL * bot.number("SphereRadiusMin", 1.0);
         let is_ball = bot.text("BotType") == "SPHERE";
+        let life = bot
+            .flag("LifeTime?")
+            .then_some(bot.number("LifeTime", f64::INFINITY));
+        let life = life.filter(|_| target.hovers).zip(player);
+        let thrown =
+            life.and_then(|(life, player)| pads.throw(&target.places, mover(&bot), player, life));
+        if let Some((thrown, passed)) = thrown {
+            thrown_by.extend(passed);
+            target.thrown = Some(thrown);
+        }
         let ends = (is_ball || keeps).then(|| portals.follow(&target.places, radius));
         if let Some((places, passed)) = ends.flatten() {
             used.extend(passed);
@@ -467,6 +484,9 @@ fn add_targets(
     }
     if !used.is_empty() && used.len() == portals.count() {
         world.unknown.remove(TELEPORTERS);
+    }
+    if !thrown_by.is_empty() && thrown_by.len() == pads.count() {
+        world.unknown.remove(PADS);
     }
 }
 

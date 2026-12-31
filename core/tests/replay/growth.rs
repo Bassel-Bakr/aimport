@@ -13,6 +13,12 @@ const SAME_TIME: f64 = 0.1;
 /// Number of moments that are compared.
 const MOMENTS: i32 = 1000;
 
+/// Tells whether a bot lives as long as a flight with a speed takes from the first of two distances to the second one.
+pub(super) fn is_in_time(life: f64, speed: f64, [distance, contact]: [f64; 2]) -> bool {
+    let flight = (distance - contact) / speed;
+    (life - flight).abs() <= SAME_TIME * flight
+}
+
 /// The size of a bot over its life (`AB_M_BOT`): it changes evenly from the first size to the second,
 /// then to the third, and back to the first one.
 #[derive(Debug, Clone, Copy)]
@@ -66,8 +72,7 @@ impl Growth {
     /// than the life.
     pub fn looks_like(&self, dash: &Dash, [distance, contact]: [f64; 2]) -> bool {
         let speed = dash.way / dash.time;
-        let flight = (distance - contact) / speed;
-        if (self.life - flight).abs() > SAME_TIME * flight {
+        if !is_in_time(self.life, speed, [distance, contact]) {
             return false;
         }
         let gap = |moment: i32| {

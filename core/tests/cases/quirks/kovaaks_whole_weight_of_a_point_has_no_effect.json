@@ -1,7 +1,7 @@
 {
   "tests": "Weight takes 0.0, but not 0 without a fraction, so such a point is drawn like any other.",
-  "state": "unchecked",
-  "why": "0x14111ab30 copies the number into the point (+0x2c), whose weight is 1 before that (0x14111a660). That a 0 without a fraction never gets there only comes from our docs. If it did, both weights were 0 and the first point would be taken.",
+  "state": "from the game",
+  "where": "0x1409dc090: a setting of a thing that is a decimal number (its kind 3) is only taken from a JSON number with a fraction, the kind 7 of the reader. So 0.0 becomes the weight and 0 does not, and that point keeps its 1 (0x14111a660). 0x141068ac0 then takes the point with the weight. If 0 counted too, both weights were 0 and the first point would be taken.",
   "game": "KovaaKs",
   "files": {
     "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},

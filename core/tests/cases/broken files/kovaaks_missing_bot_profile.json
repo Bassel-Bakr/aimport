@@ -1,7 +1,7 @@
 {
   "tests": "An entry in AddedBots that has no profile.",
   "state": "unchecked",
-  "why": "What the game takes for a bot whose profile does not exist (0x141186140) has not been worked out.",
+  "why": "0x141032360 finds neither a bot nor a rotation with that name and goes to 0x141034ee0, which takes the bot away, but does nothing if its controller has no character yet. Which of both comes first has not been worked out.",
   "game": "KovaaKs",
   "files": {
     "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Nobody.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},

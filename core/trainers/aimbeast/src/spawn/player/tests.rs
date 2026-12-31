@@ -303,6 +303,41 @@ fn short_players_stand_in_pits() {
     assert!(reasons.iter().any(|it| it.contains("higher or lower")));
 }
 
+/// Returns whether a player with a height of 100 cm and a head of 80 cm on top of that stands in a pit below a ceiling that is this high above the floor.
+fn digs_below(ceiling: f64) -> bool {
+    let map = map(ceiling, &[0.0]);
+    let mut character = character(100.0, 1.0);
+    character.hitbox.head = Some(Head {
+        radius: 40.0,
+        offset: 40.0,
+    });
+    let player = Player {
+        character,
+        weapons: Vec::new(),
+        clear_view: None,
+        possession: None,
+        above: None,
+        rocket: None,
+        bite: 0.0,
+    };
+    let mut reasons = Vec::new();
+    let start = place_player(
+        Some(&player),
+        &map,
+        &Obstacles::of(&map),
+        true,
+        &mut reasons,
+    );
+    start.pit.is_some()
+}
+
+/// The body of the source needs room for its head too (docs/porting-followup.md, C-107), so a player whose head has no room appears elsewhere there, and nobody knows how deep a pit has to be.
+#[test]
+fn heads_need_room_for_a_pit() {
+    assert!(digs_below(900.0));
+    assert!(!digs_below(170.0));
+}
+
 /// Nobody who can walk gets a pit, because they could not leave it. Only boxes get one, and none of them where a zone would notice the player.
 #[test]
 fn some_floors_stay_closed() {

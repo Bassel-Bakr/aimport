@@ -1,7 +1,7 @@
 {
   "tests": "With UseMinimumRespawnTime, MinRespawnDelay counts also if MaxRespawnDelay is shorter.",
-  "state": "suspicious",
-  "why": "A mistake of ours. 0x141065350 waits MinRespawnDelay with UseMinimumRespawnTime, so 0.3 s. The converter sorts both times first and writes 0.1 s.",
+  "state": "from the game",
+  "where": "0x1410655e1 to 0x141065633: with UseMinimumRespawnTime, a bot waits MinRespawnDelay and never looks at the longest one, so 0.3 s.",
   "game": "KovaaKs",
   "files": {
     "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},

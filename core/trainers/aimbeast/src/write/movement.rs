@@ -92,6 +92,8 @@ pub(crate) struct Influences {
     pub rebound: Option<Rebound>,
     /// Whether a hit on it ends the run.
     pub ends: bool,
+    /// Whether launch pads send it at the player, so that it does not grow in its place.
+    pub is_thrown: bool,
 }
 
 /// Takes the acceleration away from the records of a bot that never moves by itself. The game would use it to walk back to where the bot just was,
@@ -123,6 +125,7 @@ pub(crate) fn write(
         lead,
         rebound,
         ends,
+        ..
     }: Influences,
     body: &mut [NamedValue],
     parts: &mut Parts,

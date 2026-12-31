@@ -1,7 +1,7 @@
 {
   "tests": "Without MapScale the scale is 0, so everything is in the middle of the map, and a bot without collision appears there.",
-  "state": "unchecked",
-  "why": "The reader takes the MapScale of a default object (+0xae8) if the file has none (0x14118.c, line 5527), and that this is 0 only comes from our docs. Without MapScale the scale is 0 (0x140d214d0), so all spawn points are at 0, 0, 0. A bot without collision does not ask for room there (0x141064600, +0x841) and appears in the player.",
+  "state": "from the game",
+  "where": "0x141186140 takes the MapScale of the first values if the file has none (0x14118.c, line 5518). 0x140d214d0 makes that 0 (its float 0x36), and `ProfileDefaults` only has other values for characters and weapons. So all spawn points are at 0, 0, 0. A bot without collision does not ask for room there (0x141064600, +0x841) and appears in the player.",
   "game": "KovaaKs",
   "files": {
     "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},

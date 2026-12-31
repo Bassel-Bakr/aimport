@@ -11,7 +11,7 @@ Each file is one case, played alone with its own map and seed. The folder is its
 **Adding a case** needs no Rust. The result is worked out before it is played, never read off a run:
 
 1. Read in the code of the game what has to happen, and write the file with that in `expects` and the place in `where`. If that is not possible, the case is `unchecked`, and `why` says what is missing. Our own docs only help to find the place.
-2. Write down each setting that the result depends on. One that a file leaves out has the first value of the game, such as a spread of the shots.
+2. Write down each setting that the result depends on. One that a file leaves out has the first value of the game, such as a spread of the shots. A name that the game does not read changes nothing, such as `WallDetectionLeftRange` beside `Left Wall Detection Range`.
 3. Play it once with `AIMPORT_RECORD=1`, which writes the file `.txt` beside it. If something else comes out, work it out again. If that stands, the case is `suspicious`, and neither the claim nor the simulation changes on the side.
 4. Everything in it is ours: no map, name or text of somebody else's scenario.
 
@@ -21,7 +21,7 @@ Each file is one case, played alone with its own map and seed. The folder is its
 | `state` | how sure the result is, see below |
 | `game` | `KovaaKs` or `Aimbeast` |
 | `files` | the settings of each file or section, and only those that the case needs. `1.0` is a decimal number of Aimbeast, `1` a whole one |
-| `map` | the things in the map: what each is, where (`at`), how large (`size`), how it is turned (`turn`, in degrees) and its settings |
+| `map` | the things in the map: what each is, where (`at`), how large (`size`), how it is turned (`turn`, in degrees: roll, pitch and yaw in KovaaKs, and pitch, yaw and roll in Aimbeast) and its settings |
 | `seconds`, `seed` | how long it is played, and the number from which chance comes |
 | `player` | what the player does, each from `at` to `until` in seconds |
 | `expects` | what has to come out, see below |

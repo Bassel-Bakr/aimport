@@ -1,7 +1,7 @@
 {
   "tests": "A bot that begins to its left and turns every 0.5 s has these strafes in KovaaKs.",
   "state": "suspicious",
-  "why": "A mistake of ours. A record that a file lacks has the value of its class, so the weights for ahead and back are 0 (`LMP.defaults`). The converter takes those of a new file, 1, and the bot goes to the player.",
+  "why": "A mistake of ours that is still open. The bot of Aimbeast looks at the player from its first frame on, and that of KovaaKs first along its spawn point, so it begins to the other side. With a spawn point that looks at the player, both are at most 89 cm apart.",
   "game": "Aimbeast",
   "files": {
     "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},

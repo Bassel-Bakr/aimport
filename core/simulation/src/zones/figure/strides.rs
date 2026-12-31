@@ -158,13 +158,11 @@ impl Figure<'_> {
         std::array::from_fn(|axis| part(self.grown[axis], self.scale[axis]))
     }
 
-    /// Has its feet where they were before it became another bot, whose middle and half of whose height are given. The game does not count here
+    /// Has its middle where that leaves its feet as it becomes another bot. The game does not count here
     /// that it has another size. If it does not fly along its view, it walks from then on, also in the air: It loses its speed up or down there
     /// unless it keeps that as it lands (0x1410717e0, 0x141073510 and 0x141043d50).
-    pub(super) fn stand_anew(&mut self, middle: Point, before: f64) {
-        let [_, half] = self.strides.size;
-        let up = Point::new(0.0, 0.0, half - before);
-        self.run.put(middle + up);
+    pub(super) fn stand_anew(&mut self, middle: Point) {
+        self.run.put(middle);
         let soars = self.soars();
         let climb = &mut self.run.climb;
         if soars || climb.stands {

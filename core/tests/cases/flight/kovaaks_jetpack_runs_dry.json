@@ -1,7 +1,7 @@
 {
   "tests": "Once JetpackFullFuelTime is over, a jetpack lets its bot fall.",
-  "state": "unchecked",
-  "why": "The fuel of a jetpack has not been read for this case.",
+  "state": "from the game",
+  "where": "0x14106c440: in each frame with the key down, the thrust gives the bot 4000 / 240 = 16.67 cm/s if it rises with no more than JetpackMaxZVelocity, 400 here. The pull of the world is `DefaultGravityZ` = -800 in the `DefaultEngine.ini` of KovaaKs. So it loses 3.33 in each frame, and once it has 400 it gets one push in five frames, which is 405 to 408 cm/s on average. 0x141030280 holds the key from the begin on. Each frame takes its length from the fuel, so after 0.5 s nothing pushes any more. The bot begins at 660. It has 400 cm/s after 30 frames and 26 cm, rises 153 cm more until the fuel is gone, and then 100 to 107 cm by its speed. From there it falls to the floor within 1.51 s, at 2.53 s. It still holds the key, and only on the ground that is a jump (0x14106c810), here with the 800 cm/s of a file that says nothing. So it is 400 cm high 1 s later and stands from 4.55 s on, because the fuel never comes back.",
   "game": "KovaaKs",
   "files": {
     "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
@@ -19,6 +19,9 @@
   "seconds": 6,
   "seed": 1,
   "expects": [
-    {"bot": 0, "way": [0, 0, 0], "from": 5.7, "to": 5.9, "within": 1}
+    {"bot": 0, "peak": 941, "within": 6},
+    {"bot": 0, "place": [1500, 0, 432.15], "at": 3.55, "within": 2},
+    {"bot": 0, "place": [1500, 0, 32.15], "at": 4.7, "within": 0.3},
+    {"bot": 0, "place": [1500, 0, 32.15], "at": 5.8, "within": 0.3}
   ]
 }

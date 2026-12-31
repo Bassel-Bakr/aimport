@@ -1,7 +1,7 @@
 {
   "tests": "A launch pad throws the player up who falls on it.",
-  "state": "unchecked",
-  "why": "`LaunchPad` 1079 to 2248: a pad gives a random speed up between MinHeight and MaxHeight, in cm/s, and it replaces the old one. The pull of the world is `DefaultGravityZ` = -1350 in the `DefaultEngine.ini` of Aimbeast. 1000 cm/s lead 1000² / 2700 = 370.4 cm up. When he touches it depends on the `Trigger Box`, for which the Blueprint names no size.",
+  "state": "from the game",
+  "where": "`LaunchPad` 1079 to 2248: a pad gives a random speed up between MinHeight and MaxHeight, in cm/s, and it replaces the old one. The `Trigger Box` has an extent of 32 (the engine, 0x142b52364), times 0.20625 up, and its middle is 10 cm above the pad, so its top is at 16.6. The pull of the world is `DefaultGravityZ` = -1350 in the `DefaultEngine.ini` of Aimbeast. 1000 cm/s lead 1000² / 2700 = 370.4 cm up. The player begins at 300 and touches it with his middle at 101.6. The first frame after that has him at 98.9, after 131 frames. 0.741 s later he is 370.4 cm higher, so 169.3 cm above his begin at 1.29 s.",
   "game": "Aimbeast",
   "files": {
     "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
@@ -18,7 +18,8 @@
   "seconds": 3,
   "seed": 1,
   "expects": [
-    {"walks": [0, 0, 300], "from": 0.1, "to": 1.2, "within": 250},
+    {"walks": [0, 0, -168.8], "from": 0, "to": 0.5, "within": 3},
+    {"walks": [0, 0, 169.3], "from": 0, "to": 1.29, "within": 0.5},
     {"goes_on": true}
   ]
 }

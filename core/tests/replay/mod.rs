@@ -21,6 +21,7 @@ mod keys;
 pub mod known;
 mod kovaaks;
 mod leaps;
+mod pads;
 mod portals;
 pub mod rules;
 mod shapes;

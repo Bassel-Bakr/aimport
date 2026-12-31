@@ -461,25 +461,68 @@ fn only_one_dash_is_right() {
     assert_mistakes(&compare("sce", [&unused, &new]), &[rules::DASH; 2]);
 }
 
-/// A bot that flies at the player and dies there must look like that. Every mistake in how it grows and
-/// when it dies is noticed.
-#[test]
-fn other_flights_are_noticed() {
+/// Returns a scenario with a bot that flies at the player and dies there. After each second, it keeps this part of its speed.
+fn flight(rest: &str) -> String {
     let bot = "CharacterProfile=Body\nAbilityUseTimer=0.01\nUseAbilityFrequency=1\nUseWeapons=true";
     let body =
         "Name=Body\nAerialFriction=0\nAbilityProfileNames=Go.abilmov\nWeaponProfileNames=Touch\n";
     let sections = "[Movement Ability Profile]\nName=Go\nMainVelocity=400\nAbilityDuration=1\n\
                     MainVelocityCanGoVertical=true\nMainVelocitySetToMovementKeys=false\n\
-                    EndVelocityFactor=1\nMaxCharges=1\nChargeTimer=60\nDelayAfterUse=0\n\
+                    EndVelocityFactor=REST\nMaxCharges=1\nChargeTimer=60\nDelayAfterUse=0\n\
                     AIReuseTimer=0.01\nAIMinTargDist=0\nAIMaxTargDist=100000\nAIUseInCombat=true\n\
                     AIUseOnGround=true\nAIUseInAir=true\n\
                     [Weapon Profile]\nName=Touch\nType=Projectile\nExplosive=true\nRadius=25\n\
                     ExplodesOnContactWithEnemy=true\nDamageAtCenter=100\nDamageAtEdge=100\n\
                     SelfDamageMultiplier=10\n[Map Data]";
     let text = scenario().replace("CharacterProfile=Body", bot);
-    let text = text
-        .replace("Name=Body\n", body)
-        .replace("[Map Data]", sections);
+    text.replace("Name=Body\n", body)
+        .replace("[Map Data]", sections)
+        .replace("REST", rest)
+}
+
+/// A change of a record in the files of a class.
+type Change<'a> = (&'a Class, &'a str, &'a dyn Fn(&mut Value));
+
+/// A bot that flies straight at the player and dies there does so from launch pads. Every mistake in these and in when it dies is noticed.
+#[test]
+fn other_flights_are_noticed() {
+    let [source, new] = with_conversion(&flight("1"));
+    let outcome = compare("sce", [&source, &new]);
+    assert_mistakes(&outcome, &[]);
+    assert_eq!(outcome.findings.len(), 0, "{:?}", outcome.findings);
+    let empty = |value: &mut Value| {
+        if let Value::Structs(pads) = value {
+            pads.elements.clear();
+        }
+    };
+    let changes: [Change; 4] = [
+        (&MAP, "JumpPads", &empty),
+        (&BOT, "GravityScale", &|value| *value = Value::Float(1.0)),
+        (&BOT, "LifeTime?", &|value| *value = Value::Bool(false)),
+        (&BOT, "LifeTime", &|value| *value = Value::Float(1.5)),
+    ];
+    for (class, name, change) in changes {
+        let mut wrong = new.clone();
+        let parts = wrong.parts.iter_mut();
+        for part in parts.filter(|part| part.extension == class.extension) {
+            edit(&mut part.content, class, |record| {
+                if record.name.to_string() == name {
+                    change(&mut record.value);
+                }
+            });
+        }
+        let outcome = compare("sce", [&source, &wrong]);
+        let mistakes = outcome.findings.iter().filter(|it| it.reason.is_none());
+        let dashes = mistakes.filter(|it| it.name == rules::DASH).count();
+        assert_eq!(dashes, 2, "{name}: {:?}", outcome.findings);
+    }
+}
+
+/// A bot that gets slower on its way to the player and dies there must look like that. Every mistake in how it grows and
+/// when it dies is noticed.
+#[test]
+fn other_growths_are_noticed() {
+    let text = flight("0.99");
     let [source, new] = with_conversion(&text);
     let outcome = compare("sce", [&source, &new]);
     assert_mistakes(&outcome, &[]);

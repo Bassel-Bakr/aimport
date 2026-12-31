@@ -1,7 +1,7 @@
 {
   "tests": "A burst weapon shoots BurstShotCount times for one press.",
-  "state": "unchecked",
-  "why": "Which kind a SemiAuto weapon with IsBurstWeapon becomes (0x14119faf0) and what shoots the rest of a burst have not been read.",
+  "state": "from the game",
+  "where": "0x141085900: one press of a weapon of the kind SemiAuto shoots and sets the number of shots to BurstShotCount (+0x304). With IsBurstWeapon (0x1411a1d40), 0x141091260 begins a timer of TimeBetweenBursts for the next shot as long as one is left. So the three shots come 0, 0.05 and 0.1 s after the press.",
   "game": "KovaaKs",
   "files": {
     "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "ScorePerHit": 1, "GameVersion": "3.9.16"},
@@ -22,6 +22,9 @@
     {"at": 0.5, "until": 1.45, "fires": true}
   ],
   "expects": [
-    {"fired": 3}
+    {"fired": 3},
+    {"points": 1, "at": 0.53},
+    {"points": 3, "at": 0.65},
+    {"points": 3, "at": 1.9}
   ]
 }

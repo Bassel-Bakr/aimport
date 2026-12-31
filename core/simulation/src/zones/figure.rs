@@ -56,6 +56,8 @@ pub const NUMBERS: usize = 43;
 pub struct Sizes {
     /// The height of its body without its head, which is what gets lower while it crouches.
     pub trunk: f64,
+    /// Its radius as it is written, also if that is below 0.
+    pub radius: f64,
     /// Which part of that height it would have at the end of its way down.
     pub low: f64,
     /// How far its feet are below its middle for its controller.
@@ -96,7 +98,7 @@ pub struct Kind<'a> {
 }
 
 impl<'a> Kind<'a> {
-    /// Returns a character on a map. The height of its hitbox is that of its capsule.
+    /// Returns a character on a map. The height of its hitbox is that of its capsule, which holds its head too.
     pub fn new(
         character: &'a Character,
         sizes: Sizes,
@@ -459,10 +461,10 @@ impl<'a> Figure<'a> {
         }
     }
 
-    /// Tells whether it is not too low for its width. The game compares numbers of 32 bits for that (0x141073510).
+    /// Tells whether its body without its head is not too low for its width. The game multiplies and compares numbers of 32 bits for that (0x141073510).
     fn is_high(&self) -> bool {
-        (self.kind.sizes.trunk * self.share) as f32
-            >= (self.kind.character().hitbox.radius * 2.0) as f32
+        let Sizes { trunk, radius, .. } = self.kind.sizes;
+        trunk as f32 * self.share as f32 >= radius as f32 * 2.0
     }
 
     /// Returns a place on it that is this far from its middle at its written size while it stands upright.
@@ -876,7 +878,12 @@ impl<'a> Figure<'a> {
         self.shrink();
         self.grow();
         if self.movement.rules.sweeps {
-            self.stand_anew(middle, half);
+            let up = if self.is_high() {
+                self.run.half() - half
+            } else {
+                0.0
+            };
+            self.stand_anew(middle + Point::new(0.0, 0.0, up));
         }
         self.bar(self.is_barred);
         let soars = self.soars();
@@ -1449,33 +1456,34 @@ impl<'a> Figure<'a> {
         }
         let depth = self.stance.lowered();
         if depth != before {
-            self.share = 1.0 + (self.kind.sizes.low - 1.0) * depth;
-        }
-        if depth != before {
-            self.take_first_size();
-            self.grow();
+            self.share = share(self.kind.sizes.low, depth);
+            self.take_height();
         }
         let [speed, acceleration] = self.burden;
         self.movement.speed = (own.speed * self.stance.speed() + self.stance.own_speed()) * speed;
         let usual = own.acceleration * self.stance.acceleration() + self.stance.own_acceleration();
         self.movement.acceleration = usual * acceleration;
-        self.shrink();
     }
 
-    /// Gets the size of its profile if it never got one. Its feet stay where they are (0x141073510).
-    fn take_first_size(&mut self) {
-        if !self.is_raw {
+    /// Gets the height that it has now on its way down or up, or its first size. Its middle moves by as much as half of its height differs from half of that
+    /// of its capsule. So its feet stay where they are, unless its capsule could not be as low as its height (0x141073510).
+    fn take_height(&mut self) {
+        self.is_raw = false;
+        if !self.is_high() {
             return;
         }
-        let (middle, [_, before]) = (self.middle(), self.strides.size);
-        self.is_raw = false;
-        self.shrink();
         let [_, half] = self.strides.size;
-        self.run.put(middle + Point::new(0.0, 0.0, half - before));
+        let sunk = self.run.half() - half;
+        self.shrink();
+        if sunk != 0.0 {
+            self.run.put(self.middle() + Point::new(0.0, 0.0, sunk));
+        }
+        self.grow();
     }
 
-    /// Gets as low as it is on its way down or up. It keeps its height instead of getting lower than it is wide. Its capsule keeps the size that
-    /// it had before then too, which is a tiny one if it was always too low (0x141073510 and the Blueprint `FPSCharacter`).
+    /// Gets as low as it is on its way down or up, which its head does not. It keeps its height instead of getting lower than it is wide. Its capsule keeps the
+    /// size that it had before then too, which is a tiny one if it was always too low. It is never lower than wide, even if its head is far inside of it
+    /// (0x141073510, 0x142b26770 and the Blueprint `FPSCharacter`).
     fn shrink(&mut self) {
         let trunk = self.kind.sizes.trunk;
         if self.is_high() && !self.is_raw {
@@ -1632,6 +1640,12 @@ impl<'a> Figure<'a> {
     pub fn beats(&self) -> usize {
         (PHYSICS.clock.frame / self.run.beat).round() as usize
     }
+}
+
+/// Returns which part of its height a character has at a part of its way down, from the one that it has at the end of that. The game calculates it in
+/// numbers of 32 bits (0x141065d70 and 0x141065ef0).
+fn share(low: f64, depth: f64) -> f64 {
+    f64::from((low as f32 - 1.0) * depth as f32 + 1.0)
 }
 
 /// Returns the directions ahead, to the right and up of a view.

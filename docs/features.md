@@ -82,7 +82,7 @@ row in their report. It does not say how much of the difference you will notice.
 | `MaxHealth`, `InvincibleBots`, negative `HealthRegenPerSec` | `Health`, `Invincible?`, `LifeTime` | Same | Same | Creators use health that runs out as a timer, so it becomes a life time. |
 | Positive `HealthRegenPerSec` | `EnableHealthRegen?` | Close | Close | In Aimbeast, each hit stops it for 0.25 seconds. |
 | Bots that kill themselves with an ability, `LOSReactKillBot` | – | Close | – | They get a life time from when they appear (2 with abilities that only take health, 2 with bots that die after they see the player). |
-| Targets that fly at the player | `EnableSizeShifting?` | Searched | Left out | The target grows in its place. The search looks for sizes and times that look about as large at each moment. The way back is not built. (28) |
+| Targets that fly at the player | `EnableSizeShifting?` | Searched | Left out | An invisible launch pad throws the target at the player if all targets fly straight and alike. Otherwise, the target grows in its place. The search looks for sizes and times that look about as large at each moment. The way back is not built. (28) |
 | `DisableScoring` | Score multipliers of a bot, all 0 | Same | Same | Other factors for single bots are left out: not built. |
 
 ## Bots: movement

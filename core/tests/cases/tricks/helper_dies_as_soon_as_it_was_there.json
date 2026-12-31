@@ -1,7 +1,7 @@
 {
   "tests": "A bot with HealthRegenPerSec -999 is gone after about 0.1 s of 100 health and comes back again and again.",
   "state": "unchecked",
-  "why": "A bot with 100 health that loses 999 in a second has none after 0.1001 s. Which function takes HealthRegenPerSec away, and how often, has not been found.",
+  "why": "0x141070d60 begins a timer of 0.1 s, and each step gives or takes a tenth of HealthRegenPerSec (0x1410703a0). So 100 health are gone with the second step. 0x141070d60 also takes a step at its begin, and whether the new bot already has its health then has not been read.",
   "game": "KovaaKs",
   "files": {
     "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},

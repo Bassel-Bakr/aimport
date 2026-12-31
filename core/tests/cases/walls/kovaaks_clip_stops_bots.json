@@ -1,7 +1,7 @@
 {
   "tests": "A Clip stops bots although nobody sees it.",
-  "state": "unchecked",
-  "why": "The profiles are in the `DefaultEngine.ini` of KovaaKs (`[/Script/Engine.CollisionProfile]`). `Clip` only ignores Visibility, Camera, Projectile and ProjHitBox. That a brush called Clip has this profile has not been found in the code.",
+  "state": "from the game",
+  "where": "The table `KovaakMapCreatorBrushTable` of the game gives the brush Clip the profile `Clip`, and the `DefaultEngine.ini` of KovaaKs says that it only ignores Visibility, Camera, Projectile and ProjHitBox. So it stops the capsule of a bot like a wall. Its side is at y = -200, because a `Cube` goes from its place 100 cm times its scale along each axis (`kovaaks-files/brushes.txt`), and the body has a radius of 30.",
   "game": "KovaaKs",
   "files": {
     "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},

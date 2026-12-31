@@ -1,7 +1,7 @@
 {
   "tests": "A bot with DisableScoring gives no points.",
-  "state": "unchecked",
-  "why": "`FPSCharacter` `GotKillCredit` 400 to 495 asks for DisableScoring, but where the kill then counts or not (+0x9c8) has not been read.",
+  "state": "from the game",
+  "where": "`FPSCharacter` `GotKillCredit` 472 and 1605: a kill only counts in `KillCount` if the bot has no DisableScoring. 0x141297d80 multiplies ScorePerKill with that number (+0x9c8).",
   "game": "KovaaKs",
   "files": {
     "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "ScorePerKill": 10, "GameVersion": "3.9.16"},

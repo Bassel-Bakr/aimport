@@ -1,7 +1,7 @@
 {
   "tests": "A projectile with 500 cm/s needs more than a second to a bot 1000 cm away.",
-  "state": "unchecked",
-  "why": "AB_Projectile 603 to 652 give the ball its 500 cm/s. Where it begins and how large it is have not been worked out, so it needs at most 1.85 s for the 925 cm to the bot.",
+  "state": "from the game",
+  "where": "AB_C_Trainer 9762 to 10317: the ball begins at `ProjectileSpawnPoint`, 11 cm ahead, 22 to the right and 23 below the camera, and flies to the place that the line from the camera meets. That is the front of the bot, whose radius is 75 cm, at x = 925. `AB_Projectile` 417 to 459: its hit box has a radius of 50 cm times ProjectileBulletRenderScale, which is 1 here. So it touches the bot 125 cm before its middle, after 865 cm, which take 1.73 s with 500 cm/s from 0.504 s on.",
   "game": "Aimbeast",
   "files": {
     "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true, "ScorePerBodyHit": 1.0},
@@ -19,7 +19,7 @@
     {"at": 0.5, "until": 1.45, "fires": true}
   ],
   "expects": [
-    {"points": 0, "at": 2.0},
-    {"points": 1, "at": 2.45}
+    {"points": 0, "at": 2.2},
+    {"points": 1, "at": 2.26}
   ]
 }

@@ -888,6 +888,7 @@ impl Judge<'_> {
             dashes: dashes::read(self.source, bot, character),
             contact: radius(Some(character)) + radius(self.player()),
             growth: None,
+            thrown: None,
             climber: keys::read(self.source, bot, character),
             half: build.half,
             led: None,

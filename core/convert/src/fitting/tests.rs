@@ -71,6 +71,16 @@ fn low_rooms_grow() {
     );
 }
 
+/// The capsule of the source holds the head too (0x141073510 of KovaaKs), so a head makes a player higher and the factor smaller. That of the eyes decides then:
+/// 160 cm for the new player, and 45 cm for one of 30 cm with the middle of a head 15 cm above that.
+#[test]
+fn heads_count_for_the_height() {
+    let head = "MainBBHasHead=true\nMainBBHeadRadius=15.0";
+    let text = room(100.0, 30.0).replace("MainBBHasHead=false", head);
+    let (height, ..) = player(&read_for(&text));
+    assert!((height / 30.0 - 160.0 / 45.0).abs() < 1e-3, "{height}");
+}
+
 /// A room that is high enough stays, and so does one whose player would have to become more than twelve times as large.
 #[test]
 fn other_rooms_stay() {

@@ -48,8 +48,8 @@ pub(crate) enum Purpose {
     Conversion,
     /// A run on which a conversion depends. It has the events of a run, but the files are read like for the conversion itself, so that both speak of the same bots.
     Trial,
-    /// A run of it, in which events come like in the game. So the bots are without them. All files are read exactly like in the game: what one lacks has the first value of its class, and
-    /// all numbers stay as they are (docs/app.md, "What a file says for a run"). Without a file that the game needs, there is no run.
+    /// A run of it, in which events come like in the game. So the bots are without them. All numbers of the files stay as they are, like in the game
+    /// (docs/app.md, "What a file says for a run"). Without a file that the game needs, there is no run.
     Play,
 }
 
@@ -76,11 +76,11 @@ impl<'a> Files<'a> {
     }
 
     /// Reads a file of a class by its name without the extension. The records that
-    /// it lacks have the values of a new file, but in a run those of its class. A file that is not there is a new one in both.
+    /// it lacks have the first values of its class, like in the game. A file that is not there is a new one.
     pub fn load(
         &mut self,
         class: &'static Class,
-        presets: &'static [(&'static str, Preset)],
+        plain: &'static [(&'static str, Preset)],
         name: &str,
     ) -> Profile {
         let source = format!("{}.{}", shorten(name), class.extension);
@@ -89,10 +89,7 @@ impl<'a> Files<'a> {
             Ok(object) => (object.records, None),
             Err(problem) => (Vec::new(), Some(problem)),
         };
-        let mut presets = match (self.purpose, problem) {
-            (Purpose::Play, None) => firsts(class),
-            _ => presets,
-        };
+        let mut presets = problem.map_or_else(|| firsts(class), |_| plain);
         if self.purpose == Purpose::Play && problem.is_none() && is_unread(class, &records) {
             records.retain(|record| MODEL.iter().any(|key| record.name.is(key)));
             presets = &UNREAD;
@@ -102,6 +99,7 @@ impl<'a> Files<'a> {
             records,
             problem,
             presets,
+            plain,
             is_exact: self.purpose == Purpose::Play,
         }
     }
@@ -122,6 +120,7 @@ impl<'a> Files<'a> {
             records: object.records,
             problem: None,
             presets: firsts(class),
+            plain: firsts(class),
             is_exact: true,
         })
     }
@@ -169,6 +168,8 @@ pub(crate) struct Profile {
     problem: Option<&'static str>,
     /// What records have that the file lacks.
     presets: &'static [(&'static str, Preset)],
+    /// What they have in a new file.
+    plain: &'static [(&'static str, Preset)],
     /// Whether everything counts exactly as in the game.
     is_exact: bool,
 }
@@ -203,9 +204,7 @@ impl Profile {
 
     /// Returns what a record has that the file lacks.
     fn preset(&self, key: &str) -> Option<Preset> {
-        let mut presets = self.presets.iter();
-        let preset = presets.find(|(name, _)| name.eq_ignore_ascii_case(key));
-        preset.map(|(_, preset)| *preset)
+        find(self.presets, key)
     }
 
     /// Returns a true or false value.
@@ -276,7 +275,7 @@ impl Profile {
 
     /// Tells whether a record differs from a new file.
     pub fn is_changed(&self, key: &str) -> bool {
-        match self.preset(key) {
+        match find(self.plain, key) {
             Some(Preset::Number(number)) => self.signed(key) != f64::from(number),
             Some(Preset::Whole(number)) => self.signed(key) != f64::from(number),
             Some(Preset::Text(text)) => self.text(key) != text,
@@ -305,6 +304,13 @@ impl Profile {
             caveats,
         }
     }
+}
+
+/// Returns the first value of a record in a list, if it is in there.
+fn find(all: &[(&str, Preset)], key: &str) -> Option<Preset> {
+    let mut all = all.iter();
+    let preset = all.find(|(name, _)| name.eq_ignore_ascii_case(key));
+    preset.map(|(_, preset)| *preset)
 }
 
 /// Reads the bytes of a file, which must be of the given class.

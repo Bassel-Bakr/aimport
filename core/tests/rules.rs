@@ -27,19 +27,19 @@ const GUESSES: [&str; 3] = ["chosen", "decided", "inferred"];
 const GUESSED: usize = 38;
 
 /// Rules from before 2026-12-30 that no test names. This list only gets shorter.
-const UNTESTED: [u32; 21] = [
-    1, 4, 6, 15, 17, 24, 25, 26, 30, 32, 33, 35, 36, 43, 44, 59, 72, 86, 88, 92, 95,
+const UNTESTED: [u32; 20] = [
+    1, 4, 6, 15, 17, 24, 25, 26, 30, 32, 33, 35, 36, 43, 59, 72, 86, 88, 92, 95,
 ];
 
 /// The last rule from before 2026-12-31. A later one always needs a case of its own.
 const LAST_WITHOUT_CASE: u32 = 125;
 
 /// Rules from before 2026-12-31 that no case in `core/tests/cases` names, and how many these are. This list only gets shorter.
-const WITHOUT_CASE: [u32; 89] = [
+const WITHOUT_CASE: [u32; 88] = [
     1, 2, 3, 4, 5, 6, 8, 9, 11, 14, 15, 17, 19, 21, 22, 25, 26, 27, 28, 29, 32, 33, 35, 36, 37, 38,
-    44, 45, 46, 47, 48, 50, 53, 54, 55, 56, 57, 58, 59, 60, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74,
-    77, 78, 79, 80, 81, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 97, 98, 99, 100, 101, 103,
-    104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 117, 119, 122, 123, 124,
+    45, 46, 47, 48, 50, 53, 54, 55, 56, 57, 58, 59, 60, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 77,
+    78, 79, 80, 81, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 97, 98, 99, 100, 101, 103, 104,
+    105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 117, 119, 122, 123, 124,
 ];
 
 /// A rule of the docs.

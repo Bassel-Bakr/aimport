@@ -202,6 +202,25 @@ impl Points {
         is_enough
     }
 
+    /// Leaves out points that are closer than a distance to an earlier one of the same number, and tells whether there were any. The first point of each number always stays.
+    pub fn part(&mut self, apart: f64) -> bool {
+        let mut kept: Vec<usize> = Vec::new();
+        for (index, point) in self.all.iter().enumerate() {
+            let is_far = |other: &usize| {
+                let away = (self.all[*other].position - point.position).length();
+                self.groups[*other] != self.groups[index] || away >= apart
+            };
+            if kept.iter().all(is_far) {
+                kept.push(index);
+            }
+        }
+        let is_less = kept.len() < self.all.len();
+        if is_less {
+            *self = self.only(|index| kept.binary_search(&index).is_ok());
+        }
+        is_less
+    }
+
     /// Returns some of the points.
     fn only(&self, is_kept: impl Fn(usize) -> bool) -> Self {
         let kept: Vec<_> = (0..self.all.len())

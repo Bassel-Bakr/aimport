@@ -1,7 +1,7 @@
 {
   "tests": "A bot that walks over the edge of its floor falls.",
-  "state": "unchecked",
-  "why": "When a capsule leaves an edge has not been worked out by hand.",
+  "state": "from the game",
+  "where": "The mesh `SM_Cube_1x1` goes from its place 100 cm to +x, to -y and up (its ExtendedBounds: 50, -50, 50 with an extent of 50), and `DefaultShapeComplexity` = CTF_UseComplexAsSimple makes its sides the collision. The pull of the world is `DefaultGravityZ` = -1350 in the `DefaultEngine.ini` of Aimbeast. AB_M_BOT 65533 to 65598: a new bot takes its first direction 3 * `Delta` after its begin, 0.15 s (`AB_M_BOT.defaults`), in frame 41 or 42. With 8000 cm/s² it is 15.6 cm behind one that has its 500 cm/s at once. The floor ends at y = -300, and a capsule with a radius of 25 cannot rest on an edge beyond y = -325. So the bot leaves it between 0.80 and 0.86 s and falls 675 * t² until 1.9 s, which is between 730 and 817 cm, and up to 25 cm more that it sinks at the edge.",
   "game": "Aimbeast",
   "files": {
     "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
@@ -18,7 +18,7 @@
   "seconds": 2,
   "seed": 1,
   "expects": [
-    {"bot": 0, "way": [null, null, -300], "from": 0.5, "to": 1.4, "within": 900},
-    {"goes_on": true}
+    {"bot": 0, "way": [null, -225, 0], "from": 0.3, "to": 0.75, "within": 2},
+    {"bot": 0, "way": [null, null, -786], "from": 0.1, "to": 1.9, "within": 57}
   ]
 }

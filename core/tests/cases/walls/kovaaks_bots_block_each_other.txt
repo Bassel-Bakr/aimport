@@ -5,25 +5,25 @@ picture 2: bot 0 life 0 of kind 0 begins at 1500 293.8 199.9, health 100, size 1
 picture 2: bot 1 life 0 of kind 1 begins at 1500 -293.8 154.9, health 100, size 1 1
 picture 15: bot 0 at 1500 185.5 179, health 100
 picture 15: bot 1 at 1500 -185.5 134, health 100
-picture 15: the eyes of the player are at 0 0 230.9, health 1, deaths 0
+picture 15: the eyes of the player are at 0 0 217.2, health 1, deaths 0
 picture 30: bot 0 at 1500 60.5 108.1, health 100
-picture 30: bot 1 at 1500 -60.5 63.1, health 100
-picture 30: the eyes of the player are at 0 0 172.2, health 1, deaths 0
-picture 45: bot 0 at 1500 128.2 99.3, health 100
-picture 45: bot 1 at 1500 64.5 57.2, health 100
-picture 45: the eyes of the player are at 0 0 172.2, health 1, deaths 0
-picture 60: bot 0 at 1500 249.1 99.9, health 100
-picture 60: bot 1 at 1500 184.4 57.2, health 100
-picture 60: the eyes of the player are at 0 0 172.2, health 1, deaths 0
-picture 75: bot 0 at 1500 351.8 102.2, health 100
-picture 75: bot 1 at 1500 291.6 57.2, health 100
-picture 75: the eyes of the player are at 0 0 172.2, health 1, deaths 0
-picture 90: bot 0 at 1500 439 99.4, health 100
-picture 90: bot 1 at 1500 375.1 57.2, health 100
-picture 90: the eyes of the player are at 0 0 172.2, health 1, deaths 0
-picture 105: bot 0 at 1500 564.6 100.6, health 100
-picture 105: bot 1 at 1500 499.6 57.2, health 100
-picture 105: the eyes of the player are at 0 0 172.2, health 1, deaths 0
-picture 120: bot 0 at 1500 674.4 99.7, health 100
-picture 120: bot 1 at 1500 610.3 57.2, health 100
-picture 120: the eyes of the player are at 0 0 172.2, health 1, deaths 0
+picture 30: bot 1 at 1500 -60.5 102.2, health 100
+picture 30: the eyes of the player are at 0 0 217.2, health 1, deaths 0
+picture 45: bot 0 at 1500 29.4 102.2, health 100
+picture 45: bot 1 at 1500 -30.8 102.2, health 100
+picture 45: the eyes of the player are at 0 0 217.2, health 1, deaths 0
+picture 60: bot 0 at 1500 29.4 102.2, health 100
+picture 60: bot 1 at 1500 -30.8 102.2, health 100
+picture 60: the eyes of the player are at 0 0 217.2, health 1, deaths 0
+picture 75: bot 0 at 1500 29.3 102.2, health 100
+picture 75: bot 1 at 1500 -30.8 102.2, health 100
+picture 75: the eyes of the player are at 0 0 217.2, health 1, deaths 0
+picture 90: bot 0 at 1500 29.3 102.2, health 100
+picture 90: bot 1 at 1500 -30.8 102.2, health 100
+picture 90: the eyes of the player are at 0 0 217.2, health 1, deaths 0
+picture 105: bot 0 at 1500 29.3 102.2, health 100
+picture 105: bot 1 at 1500 -30.8 102.2, health 100
+picture 105: the eyes of the player are at 0 0 217.2, health 1, deaths 0
+picture 120: bot 0 at 1500 29.3 102.2, health 100
+picture 120: bot 1 at 1500 -30.8 102.2, health 100
+picture 120: the eyes of the player are at 0 0 217.2, health 1, deaths 0

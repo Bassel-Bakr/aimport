@@ -1,7 +1,7 @@
 {
   "tests": "The run ends once no bot has a life left.",
-  "state": "unchecked",
-  "why": "0x1411f1e60 ends the run once every bot has +0x528 set, but nobody has found yet where a bot without lives gets that, nor what the Blueprint answers to 0x141401fa0.",
+  "state": "from the game",
+  "where": "0x141065350 takes a life away (+0x550), and at 0 it asks `RanOutOfLives` (0x141401fa0). In a run (0x1411ded80 = 1) this takes the controller of a bot away (`FPSCharacter` 443, 0x141034ee0 sets +0x528) and tells the death. 0x1411f1e60 then ends the run, because no controller of a bot is left without that mark.",
   "game": "KovaaKs",
   "files": {
     "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "1", "GameVersion": "3.9.16"},

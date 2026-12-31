@@ -7,8 +7,10 @@
 
 use crate::file::files::{Files, Profile, Purpose};
 use crate::file::format::Value;
-use crate::file::parts::{NamedValue, encode, number, scenario_text, text};
-use crate::file::presets::Preset;
+use crate::file::parts::{NamedValue, encode, fill, number, scenario_text, text};
+use crate::file::presets::{
+    BOT_RECORDS, CHARACTER_RECORDS, MOVEMENT_RECORDS, Preset, WEAPON_RECORDS,
+};
 use crate::file::schema::{BOT, CHARACTER, Class, Kind, MOVEMENT, WEAPON};
 use crate::read::bots::{Entry, ReadBots, Rules, read_all};
 use crate::read::player;
@@ -59,8 +61,21 @@ pub(crate) fn both([min, max]: [&'static str; 2], value: f64) -> [NamedValue; 2]
     [(min, number(value)), (max, number(value))]
 }
 
-/// Builds a file with some records.
+/// Builds a new file with some records changed. The tables were recorded with a value for every setting, so a file that lacks one would be another one than theirs.
 pub(crate) fn file(class: &Class, records: Vec<NamedValue>) -> Part {
+    let presets: [(&Class, Presets); 4] = [
+        (&BOT, &BOT_RECORDS),
+        (&CHARACTER, &CHARACTER_RECORDS),
+        (&MOVEMENT, &MOVEMENT_RECORDS),
+        (&WEAPON, &WEAPON_RECORDS),
+    ];
+    let own = presets
+        .into_iter()
+        .find(|(known, _)| known.path == class.path);
+    let records = match own {
+        Some((_, presets)) => fill(presets, records),
+        None => records,
+    };
     Part {
         name: NAME.to_owned(),
         extension: class.extension,

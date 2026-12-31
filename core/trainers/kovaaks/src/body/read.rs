@@ -1,7 +1,7 @@
 //! Reads the body of a character: its size, its eyes and its health.
 
 use crate::KOVAAKS;
-use crate::common::rise::Rise;
+use crate::common::rise::{Rise, shape_of};
 use crate::file::text::parse_vector;
 use contracts::scenario::profiles::{Character, Head, Hitbox, Movement, Shape};
 use support::settings::Settings;
@@ -51,11 +51,7 @@ fn hit_pause(profile: &Settings) -> f64 {
 pub(crate) fn hitbox(profile: &Settings) -> Hitbox {
     let number = |key| profile.number(key).unwrap_or_default();
     let radius = number("MainBBRadius").max(0.0);
-    let shape = match profile.text("MainBBType") {
-        "Spheroid" => Shape::Sphere,
-        "Cuboid" => Shape::Box,
-        _ => Shape::Cylinder,
-    };
+    let shape = shape_of(profile.text("MainBBType"));
     let given_height = number("MainBBHeight").max(0.0);
     let height = if shape == Shape::Sphere {
         radius * 2.0
@@ -75,3 +71,6 @@ pub(crate) fn hitbox(profile: &Settings) -> Hitbox {
         only_headshots: profile.flag("HeadshotOnly"),
     }
 }
+
+#[cfg(test)]
+mod tests;

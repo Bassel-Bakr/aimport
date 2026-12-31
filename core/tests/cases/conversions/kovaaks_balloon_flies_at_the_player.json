@@ -1,0 +1,25 @@
+{
+  "tests": "A bot without a speed of its own that one ability sends at the player flies there in Aimbeast too. A launch pad gives a body any speed, and nothing slows one down that has no gravity (LaunchPad 2110 to 2248).",
+  "state": "unchecked",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "InvinciblePlayer": true},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 0, "MainBBType": "Cylindrical", "MainBBRadius": 50, "MainBBHeight": 200, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Weapon Profile: Burst": {"Type": "Projectile", "Explosive": true, "ExplodesOnContactWithEnemy": true, "Radius": 25, "DamageAtCenter": 100, "DamageAtEdge": 100, "SelfDamageMultiplier": 10, "MaxHitscanRange": 500, "TimeBetweenShots": 0.05, "MagazineMax": 0},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "UseWeapons": true, "SeeThroughWalls": true, "AbilityUseTimer": 0.1, "UseAbilityFrequency": 1},
+    "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0},
+    "Movement Ability Profile: Fly": {"MaxCharges": 1, "ChargesOnSpawn": 1, "ChargeTimer": 60, "DelayAfterUse": 0.01, "AIUseInCombat": true, "AIUseOnGround": true, "AIUseInAir": true, "AIReuseTimer": 1, "AIMinSelfHealth": 0, "AIMaxSelfHealth": 100, "AIMinTargHealth": 0, "AIMaxTargHealth": 100, "AIMinTargDist": 0, "AIMaxTargDist": 1000000, "AIMaxTargFOV": 360, "AbilityDuration": 1, "NegateGravityForDuration": true, "MainVelocity": 2000, "MainVelocityCanGoVertical": true, "EndVelocityFactor": 1},
+    "Character Profile: Foe": {"MaxHealth": 1, "MaxSpeed": 0, "Acceleration": 0, "Friction": 0, "AerialFriction": 0, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 50, "MainBBHeight": 100, "MainBBHasHead": false, "WeaponProfileNames": "Burst;;", "AbilityProfileNames": "Fly.abilmov;;;", "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0}
+  },
+  "map": [
+    {"thing": "SpawnPoint", "at": [0, 0, 500], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [6000, 0, 500], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"there": 1, "at": 0.5}
+  ],
+  "conversion": {"rules": ["C-044"], "writes": {"bot": {"EnableSizeShifting?": false, "GravityScale": 0.0, "MovementAcceleration": 0.0}}}
+}

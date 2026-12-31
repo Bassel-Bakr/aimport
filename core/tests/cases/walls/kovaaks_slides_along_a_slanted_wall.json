@@ -1,7 +1,7 @@
 {
   "tests": "A bot slides along a wall that is turned by 45 degrees, so it also gets ahead or back.",
-  "state": "unchecked",
-  "why": "How a block is turned about its corner and how the engine slides along its side has not been worked out by hand.",
+  "state": "from the game",
+  "where": "A `Cube` goes from its place 100 cm times its scale along each axis (`kovaaks-files/brushes.txt`), here turned by 45° about that corner. So its side lies on y = x - 1658.6, and the bot with its radius of 30 meets it at y = -116 after 0.24 s. The engine leaves only the part of a way that leads along a side. The key gives 417 cm/s more straight ahead in each frame, up to 500 in all, so what is left along the side is even at 463 cm/s: 327.5 to -x and to -y in a second.",
   "game": "KovaaKs",
   "files": {
     "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
@@ -15,12 +15,11 @@
     {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
     {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
     {"thing": "SpawnPoint", "at": [1500, 0, 0], "settings": {"TeamMask": 2}},
-    {"thing": "Default Cube", "at": [1200, -600, 0], "size": [10, 1, 10], "turn": [0, 45, 0]}
+    {"thing": "Default Cube", "at": [1200, -600, 0], "size": [10, 1, 10], "turn": [0, 0, 45]}
   ],
   "seconds": 2,
   "seed": 1,
   "expects": [
-    {"bot": 0, "way": [null, null, 0], "from": 0.1, "to": 1.5, "within": 2},
-    {"goes_on": true}
+    {"bot": 0, "way": [-229, -229, 0], "from": 0.5, "to": 1.2, "within": 8}
   ]
 }

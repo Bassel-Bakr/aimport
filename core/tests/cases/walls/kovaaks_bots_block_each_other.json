@@ -1,7 +1,7 @@
 {
   "tests": "Two bots that walk at each other stop where their bodies touch.",
-  "state": "suspicious",
-  "why": "The two bots do not stop at each other. One climbs onto the other although StepUpHeight is 0, and both go on to the same side.",
+  "state": "from the game",
+  "where": "0x141073510: half of a capsule is (MainBBHeight + MainBBHeadOffset + 2 * MainBBHeadRadius) / 2 if the character has a head, so the head belongs to it. Both capsules have a radius of 30 cm, so they touch 60 cm apart.",
   "game": "KovaaKs",
   "files": {
     "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot;Other.bot", "BotTeams": "2;2", "BotMaxLives": "0;0", "GameVersion": "3.9.16"},

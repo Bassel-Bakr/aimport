@@ -1,7 +1,7 @@
 {
   "tests": "DefaultNoCollision is only for the eyes.",
-  "state": "unchecked",
-  "why": "The profiles are in the `DefaultEngine.ini` of KovaaKs (`[/Script/Engine.CollisionProfile]`). `NoCollision` stops nothing. That a brush called DefaultNoCollision has this profile has not been found in the code.",
+  "state": "from the game",
+  "where": "The table `KovaakMapCreatorBrushTable` of the game gives the brush DefaultNoCollision the profile `NoCollision`, and the `DefaultEngine.ini` of KovaaKs says that it stops nothing. So the bot goes on with its 500 cm/s, 700 cm in 1.4 s.",
   "game": "KovaaKs",
   "files": {
     "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},

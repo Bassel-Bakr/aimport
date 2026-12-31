@@ -170,6 +170,8 @@ pub struct Settings<'a> {
     groups: &'static [Group],
     /// What settings have that are missing, if that is not their default.
     firsts: Option<&'static [(&'static str, &'static str)]>,
+    /// Whether everything counts exactly as in the game.
+    is_exact: bool,
 }
 
 impl<'a> Settings<'a> {
@@ -184,6 +186,7 @@ impl<'a> Settings<'a> {
             unusable,
             groups,
             firsts: None,
+            is_exact: false,
         }
     }
 
@@ -191,6 +194,14 @@ impl<'a> Settings<'a> {
     pub fn with_firsts(self, firsts: &'static [(&'static str, &'static str)]) -> Self {
         Self {
             firsts: Some(firsts),
+            ..self
+        }
+    }
+
+    /// Lets everything count exactly as in the game.
+    pub fn exactly(self) -> Self {
+        Self {
+            is_exact: true,
             ..self
         }
     }
@@ -211,9 +222,9 @@ impl<'a> Settings<'a> {
             .map(|(_, default)| *default)
     }
 
-    /// Tells whether missing settings have such first values, because everything counts exactly as in the game.
+    /// Tells whether everything counts exactly as in the game.
     pub fn is_exact(&self) -> bool {
-        self.firsts.is_some()
+        self.is_exact
     }
 
     /// Returns what a setting has that is missing.

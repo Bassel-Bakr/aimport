@@ -1,7 +1,7 @@
 {
   "tests": "The first damage that the player takes ends the run, with one life and one health.",
-  "state": "unchecked",
-  "why": "0x14103a640: with a UseAbilityFrequency of 2 the bot always wants to use its ability, from 0.1 s after it has appeared at the latest. 0x141039790 tries it after each AbilityUseTimer, here 0.05 s, and a BlockAbilityOnStartDuration of 0 blocks nothing (+0x8c0). 0x14103c790: a bite is a ball around the bot with HurtboxRadius and the radius of the bot, 130 cm, and the player is 100 cm away. 0x14103cac0 takes 1 from the only health that he has. What ends the run after the last life of the player (0x141401fa0, +0x528) has not been read to the end.",
+  "state": "from the game",
+  "where": "0x14103a640: with a UseAbilityFrequency of 2 the bot always wants to use its ability, from 0.1 s after it has appeared at the latest. 0x141039790 tries it after each AbilityUseTimer, here 0.05 s, and a BlockAbilityOnStartDuration of 0 blocks nothing (+0x8c0). 0x14103c790: a bite is a ball around the bot with HurtboxRadius and the radius of the bot, 130 cm, and the player is 100 cm away. 0x14103cac0 takes 1 from the only health that he has. 0x141065350 takes a life away (+0x550), and at 0 it asks `RanOutOfLives` (0x141401fa0). For the player that says yes (`FPSCharacter` 65 to 194), and 0x1411f1e60 ends the run at once if the controller is that of the player (`MetaPlayerController`) and no life is left.",
   "game": "KovaaKs",
   "files": {
     "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "PlayerMaxLives": 1, "GameVersion": "3.9.16"},
@@ -20,7 +20,8 @@
   "seconds": 1.5,
   "seed": 1,
   "expects": [
-    {"deaths": 1, "at": 0.6}
+    {"deaths": 1, "at": 0.6},
+    {"goes_on": false}
   ],
   "conversion": {"rules": ["C-118"]}
 }

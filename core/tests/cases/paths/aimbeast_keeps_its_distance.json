@@ -1,13 +1,13 @@
 {
   "tests": "KeepDistanceFromPlayer? leads a bot back that is too near.",
-  "state": "unchecked",
-  "why": "AB_M_BOT 67652 to 68098 and 68158 to 68231: nearer than DistanceFromPlayerMin, BackActionMultiplier is 1000 and ForwardActionMultiplier 0, so the bot goes back with its 500 cm/s until it is 1500 cm away. How soon after its begin the bot looks for the first time has not been worked out.",
+  "state": "from the game",
+  "where": "AB_M_BOT 65533 to 65598: a new bot takes its first direction 3 * `Delta` after its begin, 0.15 s (`AB_M_BOT.defaults`), in frame 41 or 42. With 8000 cm/s² it is 15.6 cm behind one that has its 500 cm/s at once. 67652 to 68098: nearer than DistanceFromPlayerMin, BackActionMultiplier is 1000 and ForwardActionMultiplier 0, and the bot chooses anew, at the latest 0.05 s after its begin. Both ways through 71558 to 72100 then lead to `Back`. So it goes back with its 500 cm/s until it is 1500 cm away.",
   "game": "Aimbeast",
   "files": {
     "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
     "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
     "gun.weap": {},
-    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true, "EnableBotMovement?": true, "MovementProfilesCount": 1.0, "MovementProfile01": "Go", "MovementProfileWeight01": 1.0, "MovementSpeed": 500.0, "MovementAcceleration": 8000.0, "GroundFriction": 8.0, "AirControl": 1.0, "ForceMaxAirAcceleration?": true, "DisableWallDetection?": false, "LockRotationOnSpawn?": false, "KeepDistanceFromPlayer?": true, "DistanceFromPlayerMin": 1500.0, "DistanceFromPlayerMax": 2000.0, "WallDetectionForwardRange": 0.0, "WallDetectionBackRange": 0.0, "WallDetectionLeftRange": 0.0, "WallDetectionRightRange": 0.0},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true, "EnableBotMovement?": true, "MovementProfilesCount": 1.0, "MovementProfile01": "Go", "MovementProfileWeight01": 1.0, "MovementSpeed": 500.0, "MovementAcceleration": 8000.0, "GroundFriction": 8.0, "AirControl": 1.0, "ForceMaxAirAcceleration?": true, "DisableWallDetection?": false, "LockRotationOnSpawn?": false, "KeepDistanceFromPlayer?": true, "DistanceFromPlayerMin": 1500.0, "DistanceFromPlayerMax": 2000.0, "Forward Wall Detection Range": 0.0, "Back Wall Detection Range": 0.0, "Left Wall Detection Range": 0.0, "Right Wall Detection Range": 0.0},
     "Go.lmp": {"ForwardWeight": 1.0, "BackWeight": 1.0, "ForwardMinTime": 9.0, "ForwardMaxTime": 9.0, "BackMinTime": 9.0, "BackMaxTime": 9.0}
   },
   "map": [
@@ -17,6 +17,6 @@
   "seconds": 2,
   "seed": 1,
   "expects": [
-    {"bot": 0, "way": [300, 0, 0], "from": 0.3, "to": 0.9, "within": 2}
+    {"bot": 0, "way": [300, 0, 0], "from": 0.3, "to": 0.9, "within": 1}
   ]
 }

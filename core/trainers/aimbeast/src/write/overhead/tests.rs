@@ -8,6 +8,7 @@ use contracts::Effort;
 use contracts::run::{Later, Moment, Turn};
 use contracts::scenario::Sourced;
 use contracts::scenario::map::Spawn;
+use contracts::scenario::profiles::Head;
 use contracts::scene::{Show, Wish};
 use contracts::trainer::{FileName, Trainer};
 use geometry::space::Rotation;
@@ -82,6 +83,31 @@ fn players_stand_where_the_camera_was() {
             .all(|it| it.value.projectile.is_none())
     );
     assert!(lift(&new, &mut report).is_none());
+}
+
+/// The head of the player counts for what is in the way of the body, because what moves in the source holds it too (docs/porting-followup.md, C-107).
+#[test]
+fn heads_touch_what_is_above_the_body() {
+    let copies = |head: Option<Head>| {
+        let mut scenario = seen_from_above();
+        let player = &mut scenario.player.as_mut().expect("there is one").value;
+        player.character.hitbox.head = head;
+        let map = &mut scenario.geometry.as_mut().expect("it has a map").value;
+        let size = Point::new(2000.0, 2000.0, 20.0);
+        map.solids.push(solid(
+            Point::new(0.0, 0.0, 130.0),
+            size,
+            Surface::CharacterClip,
+        ));
+        let count = map.solids.len();
+        let new = lift(&scenario, &mut Report::default()).expect("it is above");
+        new.geometry.expect("it has a map").value.solids.len() - count
+    };
+    let head = Head {
+        radius: 20.0,
+        offset: 20.0,
+    };
+    assert_eq!([None, Some(head)].map(copies), [2, 3]);
 }
 
 /// A visible wall that stops nothing and an invisible one at the same place are one wall. Another visible one, and another invisible one, stay as they are.

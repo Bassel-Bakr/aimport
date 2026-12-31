@@ -5,7 +5,7 @@
 //! wide. The body and its head fill that capsule together, so a head makes the
 //! body lower. The camera is in the middle of the capsule, or of the head if there is one.
 
-use contracts::scenario::profiles::Hitbox;
+use contracts::scenario::profiles::{Hitbox, Shape};
 use support::settings::Settings;
 
 /// The sizes that decide it.
@@ -26,13 +26,22 @@ struct Head {
     gap: f64,
 }
 
+/// Returns the shape that a scenario names, in any case (0x14119da00). Anything else is a cylinder.
+pub(crate) fn shape_of(text: &str) -> Shape {
+    match text {
+        text if text.eq_ignore_ascii_case("Spheroid") => Shape::Sphere,
+        text if text.eq_ignore_ascii_case("Cuboid") => Shape::Box,
+        _ => Shape::Cylinder,
+    }
+}
+
 impl Rise {
     /// Reads the sizes from a character profile.
     pub(crate) fn read(profile: &Settings) -> Self {
         let number = |key| profile.number(key).unwrap_or_default();
         let height = number("MainBBHeight");
         let radius = number("MainBBRadius");
-        let (height, top) = if profile.text("MainBBType") == "Spheroid" {
+        let (height, top) = if shape_of(profile.text("MainBBType")) == Shape::Sphere {
             (height.max(2.0 * radius), radius)
         } else {
             (height, height / 2.0)

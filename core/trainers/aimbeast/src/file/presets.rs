@@ -3,7 +3,7 @@
 //! 8). The values turn every feature off or are what most files have, so a writer
 //! only sets what it knows.
 //!
-//! The game itself takes something else for a record that a file lacks: the first value of the class of the file. That is only for playing a file (docs/app.md, "What a file says for a run").
+//! The game itself takes something else for a record that a file lacks: the first value of the class of the file (docs/app.md, "What a file says for a run").
 
 #[cfg(test)]
 mod tests;

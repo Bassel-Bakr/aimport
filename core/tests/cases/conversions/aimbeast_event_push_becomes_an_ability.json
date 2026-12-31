@@ -1,7 +1,7 @@
 {
   "tests": "An event JUMP by a timer becomes an ability that pushes up.",
-  "state": "suspicious",
-  "why": "A mistake of ours. EventIsRandomized_1? and EventPowerMax_1 are off and 0 in the class (`Bot.defaults`). The converter takes on and 2 from its new files, so the power becomes random and the push jumps of other heights.",
+  "state": "from the game",
+  "where": "`Bot.defaults`: EventIsRandomized_1? is off and EventPowerMax_1 is 0 without a record, so the power is always 500. KovaaKs 0x14103f120: without AbilityDuration, UpVelocity is a single push of that speed.",
   "game": "Aimbeast",
   "files": {
     "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},

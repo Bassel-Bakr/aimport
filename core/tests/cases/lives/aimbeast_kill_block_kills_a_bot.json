@@ -1,7 +1,7 @@
 {
   "tests": "A Kill_Block takes a bot away that falls into it.",
-  "state": "unchecked",
-  "why": "AB_M_BOT 51143 to 51241: a Kill_Block takes away whoever touches it. The moment of the touch needs the box of the block, which has not been looked up.",
+  "state": "from the game",
+  "where": "The mesh `SM_Cube_1x1` goes from its place 100 cm to +x, to -y and up (its ExtendedBounds: 50, -50, 50 with an extent of 50), and `DefaultShapeComplexity` = CTF_UseComplexAsSimple makes its sides the collision. A `Kill_Block` has that mesh too (`Kill_Block.defaults`), so its top is at 100. AB_M_BOT 51143 to 51241 take whoever begins to touch it away. The pull of the world is `DefaultGravityZ` = -1350 in the `DefaultEngine.ini` of Aimbeast. The bot falls 375 cm in 0.745 s from frame 5 on, so it is gone after 0.77 s. The next one waits for 9 s.",
   "game": "Aimbeast",
   "files": {
     "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true, "CustomSpawnDelay?": true, "CustomSpawnDelay": 9.0, "SkipFirstSpawnDelay?": true},
@@ -18,7 +18,8 @@
   "seed": 1,
   "expects": [
     {"there": 1, "at": 0.5},
-    {"there": 0, "at": 1.0},
+    {"there": 1, "at": 0.75},
+    {"there": 0, "at": 0.79},
     {"there": 0, "at": 1.9}
   ]
 }

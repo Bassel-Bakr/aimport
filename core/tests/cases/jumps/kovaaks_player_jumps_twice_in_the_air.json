@@ -1,7 +1,7 @@
 {
   "tests": "AirJumpCount lets the player jump again in the air.",
-  "state": "unchecked",
-  "why": "What a jump in the air makes of the speed that the body has (0x14106e900, 0x141042b60) has not been read to the end.",
+  "state": "from the game",
+  "where": "0x14106c810 lets him jump in the air as long as he has a jump left (+0xdb8), once the key was up again. 0x14106e900 gives him AirJumpVelocity in place of his speed up (0x14106ebb9 to 0x14106ec11: both switches of `LaunchCharacter` are on). The pull of the world is `DefaultGravityZ` = -800 in the `DefaultEngine.ini` of KovaaKs. 0.3 s after the first jump he is 84 cm high, and 400 cm/s lead 100 cm higher in 0.5 s.",
   "game": "KovaaKs",
   "files": {
     "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
@@ -23,6 +23,7 @@
     {"at": 1.3, "until": 1.4, "jumps": true}
   ],
   "expects": [
-    {"walks": [0, 0, 140], "from": 0.95, "to": 1.5, "within": 60}
+    {"walks": [0, 0, 84], "from": 0.95, "to": 1.3, "within": 2},
+    {"walks": [0, 0, 184], "from": 0.95, "to": 1.8, "within": 0.6}
   ]
 }

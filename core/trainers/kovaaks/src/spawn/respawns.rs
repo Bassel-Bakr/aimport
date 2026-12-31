@@ -11,14 +11,14 @@ use support::settings::Settings;
 /// Setting of a bot for whether it always comes back after the shortest time.
 const SHORTEST: &str = "UseMinimumRespawnTime";
 
-/// Reads how long a bot with this character stays away.
+/// Reads how long a bot with this character stays away. With the switch, that is the shortest time itself, also if the longest one is shorter (0x1410655e1 to 0x141065633).
 pub(crate) fn read(bot: &Settings, body: &Settings) -> Range {
-    let delay = times(body, "MinRespawnDelay", "MaxRespawnDelay");
-    if bot.flag(SHORTEST) {
-        Range::new(delay.min, delay.min)
+    let longest = if bot.flag(SHORTEST) {
+        "MinRespawnDelay"
     } else {
-        delay
-    }
+        "MaxRespawnDelay"
+    };
+    times(body, "MinRespawnDelay", longest)
 }
 
 /// Returns the setting of a bot that stays away for this long.

@@ -1,7 +1,7 @@
 {
   "tests": "A Kill_Block kills a player who falls into it, and he begins at a spawn point again.",
-  "state": "unchecked",
-  "why": "AB_C_Trainer 65270 to 65459: a Kill_Block takes the player to a spawn point and counts a death. The moment of the touch needs the box of the block, which has not been looked up.",
+  "state": "from the game",
+  "where": "The mesh `SM_Cube_1x1` goes from its place 100 cm to +x, to -y and up (its ExtendedBounds: 50, -50, 50 with an extent of 50), and `DefaultShapeComplexity` = CTF_UseComplexAsSimple makes its sides the collision. A `Kill_Block` has that mesh too (`Kill_Block.defaults`), so its top is at 100. AB_C_Trainer 65270 to 65459: whoever begins to touch it goes to a spawn point, and that counts as a death. The pull of the world is `DefaultGravityZ` = -1350 in the `DefaultEngine.ini` of Aimbeast. His capsule reaches 85 cm below his middle, so he falls 315 cm in 0.683 s.",
   "game": "Aimbeast",
   "files": {
     "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
@@ -18,7 +18,8 @@
   "seed": 1,
   "expects": [
     {"deaths": 0, "at": 0.2},
-    {"deaths": 1, "at": 1.0},
+    {"deaths": 0, "at": 0.66},
+    {"deaths": 1, "at": 0.71},
     {"goes_on": true}
   ]
 }

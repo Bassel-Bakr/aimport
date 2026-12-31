@@ -298,7 +298,8 @@ Bots can change their size, and hits count for the size that you see:
 - **Some numbers are cut here because the game or its engine cuts them**: the frictions and the braking (0x1429f2e6f, 0x1429f22a3 to 0x1429f22bb), the steepest slope (0x142a0a530), the size of the body that moves (0x142b6a0f0) and the brake of a jetpack, which only
   works above 0 (`Jetpack Braking` 0). A multiple of a size below 0 mirrors the shape, which is as large as with the same one above 0.
 
-**A conversion reads the files as before**, with the values of a new file for what is missing, no numbers below 0 and a small margin for versions. So do the runs on which a conversion depends (`Purpose::Trial`). So a conversion of a file that lacks something can speak of another bot than a run of it.
+**A conversion** takes the same first values for what an existing file lacks, but no numbers below 0, and a small margin for versions. So do the runs on which a conversion depends (`Purpose::Trial`). Until 31 December 2026, it took the values of a new file instead (`constants/aimbeast/presets/`). So a bot without `ForwardWeight` and `BackWeight`
+walked to the player in KovaaKs, and an event without `EventIsRandomized_1?` got random numbers. A new file only stands for one that is missing or damaged.
 
 **Files that are missing (Aimbeast) [read].** The game reads all files of a scenario before it starts it (`Load Scenario Data From Custom` and `Load Scenario Data From Folder` in `Aimbeast_Functions_Lib`). If it gets nothing from one that it needs, it says "Invalid scenario files!" and nothing starts (`Main_GI` 87062, 90378 and 91869).
 None of these is only a warning. So nobody can play such a scenario here either (`core/trainers/aimbeast/src/play/needs.rs`), and the page says which files they are. Watching it is no game, so its pictures still show it with new files.

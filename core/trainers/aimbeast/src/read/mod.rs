@@ -69,10 +69,10 @@ pub(crate) fn load() {
     FIRSTS.load();
 }
 
-/// Returns the settings of a scenario from its records as text, for some purpose. In a run, a record that is missing has the first value of its class, and all numbers stay as they are.
+/// Returns the settings of a scenario from its records as text, for some purpose. A record that is missing has the first value of its class. In a run, all numbers stay as they are.
 fn settings<'a>(pairs: Vec<(&'a str, &'a str)>, purpose: Purpose) -> Settings<'a> {
     if purpose != Purpose::Play {
-        return Settings::new(pairs, &GROUPS, &Numbers::new(NUMBERS));
+        return Settings::new(pairs, &GROUPS, &Numbers::new(NUMBERS)).with_firsts(&FIRSTS);
     }
     let numbers = NUMBERS.map(|(key, lowest)| {
         let is_limited = RUN_NUMBERS.contains(&key);
@@ -85,7 +85,8 @@ fn settings<'a>(pairs: Vec<(&'a str, &'a str)>, purpose: Purpose) -> Settings<'a
             },
         )
     });
-    Settings::new(pairs, &GROUPS, &Numbers::new(numbers)).with_firsts(&FIRSTS)
+    let settings = Settings::new(pairs, &GROUPS, &Numbers::new(numbers));
+    settings.with_firsts(&FIRSTS).exactly()
 }
 
 /// Joins the items of a list like a report shows them.

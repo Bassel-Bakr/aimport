@@ -100,6 +100,11 @@ impl Hitbox {
         self.head
             .map_or(0.0, |head| (head.offset + head.radius) / 2.0)
     }
+
+    /// Returns the height of the body together with its head, which is how much room it needs.
+    pub fn whole(&self) -> f64 {
+        self.height + 2.0 * self.lift()
+    }
 }
 
 /// Shape of a body.

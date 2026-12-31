@@ -1,0 +1,29 @@
+{
+  "tests": "Two bots that walk at each other stop where their bodies touch, also if only one of them has a head.",
+  "state": "from the game",
+  "where": "Half of the capsule is (MainBBHeight + MainBBHeadOffset + 2 * MainBBHeadRadius) / 2 (0x141073510), and the picture has the middle of the body without its head, which is MainBBHeadRadius + MainBBHeadOffset / 2 below that of the capsule. So both bodies stand with their feet on the floor, 100 cm above it in the middle and 1.9 to 2.4 cm more (0x142b36920), and the head is above the other body. Two capsules with a radius of 30 cm touch at a distance of 60 cm.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "BotMaxLives": "0;0", "GameVersion": "3.9.16", "AddedBots": "Foe.bot;Other.bot", "BotTeams": "2;2"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "MainBBHasHead": false, "WeaponProfileNames": "Gun;;"},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Go": {"ToggleLeftRight": true, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0, "MinLRTimeChange": 9, "MaxLRTimeChange": 9, "InitialRightMovementState": "Left"},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBType": "Cylindrical", "MainBBRadius": 30, "MainBBHeight": 200, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "Acceleration": 100000, "Friction": 8, "AirControl": 1, "StepUpHeight": 0, "MainBBHasHead": false},
+    "Bot Profile: Other": {"CharacterProfile": "Other", "DodgeProfileNames": "Come", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Come": {"ToggleLeftRight": true, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0, "MinLRTimeChange": 9, "MaxLRTimeChange": 9, "InitialRightMovementState": "Right"},
+    "Character Profile: Other": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBType": "Cylindrical", "MainBBRadius": 30, "MainBBHeight": 200, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "Acceleration": 100000, "Friction": 8, "AirControl": 1, "StepUpHeight": 0, "MainBBHasHead": true, "MainBBHeadRadius": 45, "MainBBHeadOffset": 0}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 300, 0], "settings": {"TeamMask": 2, "PermittedCharacterProfiles": "Foe"}},
+    {"thing": "SpawnPoint", "at": [1500, -300, 0], "settings": {"TeamMask": 2, "PermittedCharacterProfiles": "Other"}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "place": [1500, 30, 102.15], "at": 1.5, "within": 1.0},
+    {"bot": 1, "place": [1500, -30, 102.15], "at": 1.5, "within": 1.0}
+  ]
+}

@@ -1,7 +1,7 @@
 {
   "tests": "MaxHitscanRange shorter than the distance lets every shot miss.",
-  "state": "unchecked",
-  "why": "Where a ray ends has not been read in the code.",
+  "state": "from the game",
+  "where": "0x14108cee0: the line of a shot ends MaxHitscanRange (+0x16b4) ahead of the camera, here at 1000 cm. The bot begins at 1400 cm.",
   "game": "KovaaKs",
   "files": {
     "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "ScorePerHit": 1, "GameVersion": "3.9.16"},

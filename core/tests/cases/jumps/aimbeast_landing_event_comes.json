@@ -1,7 +1,7 @@
 {
   "tests": "ON LANDED comes when a bot reaches the floor, and takes it away here.",
-  "state": "unchecked",
-  "why": "Where the sides of the block are only comes from our own docs and constants, because its mesh is not in the decompiled files. All else is worked out: The pull of the world is `DefaultGravityZ` = -1350 in the `DefaultEngine.ini` of Aimbeast. A fall from 300 cm: after 0.479 s it has led 675 * 0.479² = 154.9 cm down. The floor is at 0 and the capsule has a radius of 25, so the bot lands after 0.638 s, at 0.66 s, and ON LANDED takes it away (AB_M_BOT 88961 and 25643). The next life begins within 3 frames at the same place, so at 0.75 s it is at most 0.09 s old and has fallen 4 to 6 cm.",
+  "state": "from the game",
+  "where": "The mesh `SM_Cube_1x1` goes from its place 100 cm to +x, to -y and up (its ExtendedBounds: 50, -50, 50 with an extent of 50), and `DefaultShapeComplexity` = CTF_UseComplexAsSimple makes its sides the collision. The pull of the world is `DefaultGravityZ` = -1350 in the `DefaultEngine.ini` of Aimbeast. A fall from 300 cm: after 0.479 s it has led 675 * 0.479² = 154.9 cm down. The floor is at 0 and the capsule has a radius of 25, so the bot lands after 0.638 s, at 0.66 s, and ON LANDED takes it away (AB_M_BOT 88961 and 25643). The next life begins within 3 frames at the same place, so at 0.75 s it is at most 0.09 s old and has fallen 4 to 6 cm.",
   "game": "Aimbeast",
   "files": {
     "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},

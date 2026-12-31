@@ -1,12 +1,12 @@
 {
   "tests": "A shot with KnockbackFactor pushes a floating bot away.",
-  "state": "unchecked",
-  "why": "The push of a hit (0x141063480) has not been read to the end.",
+  "state": "from the game",
+  "where": "0x141063480 pushes the bot away from the middle of the shooter (0x141088ad0 gives the place of his capsule) with damage * KnockbackFactor * DamageKnockbackFactor, 10 * 20 * 4 = 800 cm/s (times 100, the mass of a body). The bot is 1500 cm ahead and 15 cm higher than the player, so 8 cm/s of that lead up, and it leaves the floor. Without gravity nothing in the air slows it down.",
   "game": "KovaaKs",
   "files": {
     "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "ScorePerHit": 1, "GameVersion": "3.9.16"},
     "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
-    "Weapon Profile: Gun": {"DamagePerShot": 10, "Type": "Hitscan", "TimeBetweenShots": 0.1, "MagazineMax": 0, "Category": "SemiAuto", "KnockbackFactor": 20, "KnockbackFactorAir": 20, "SpreadSSA": "0,0,0,0", "SpreadSSH": "0,0,0,0", "SpreadSCA": "0,0,0,0", "SpreadSCH": "0,0,0,0", "SpreadMSA": "0,0,0,0", "SpreadMSH": "0,0,0,0", "SpreadMCA": "0,0,0,0", "SpreadMCH": "0,0,0,0"},
+    "Weapon Profile: Gun": {"DamagePerShot": 10, "Type": "Hitscan", "TimeBetweenShots": 0.1, "MagazineMax": 0, "Category": "SemiAuto", "KnockbackFactor": 20, "KnockbackFactorAir": 20, "SpreadSSA": "0,0,0,0", "SpreadSSH": "0,0,0,0", "SpreadSCA": "0,0,0,0", "SpreadSCH": "0,0,0,0", "SpreadMSA": "0,0,0,0", "SpreadMSH": "0,0,0,0", "SpreadMCA": "0,0,0,0", "SpreadMCH": "0,0,0,0", "FlatKnockbackHorizontal": 0, "FlatKnockbackVertical": 0, "FlatKnockbackHorizontalMin": 0, "FlatKnockbackVerticalMin": 0},
     "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
     "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0},
     "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 100, "MainBBHeight": 200, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "DamageKnockbackFactor": 4}
@@ -22,6 +22,7 @@
     {"at": 0.5, "until": 1.45, "fires": true}
   ],
   "expects": [
-    {"bot": 0, "way": [null, 0, null], "from": 0.1, "to": 1.0, "within": 1}
+    {"bot": 0, "way": [0, 0, 0], "from": 0.1, "to": 0.45, "within": 0},
+    {"bot": 0, "way": [680, 0, 6.8], "from": 0.55, "to": 1.4, "within": 0.5}
   ]
 }

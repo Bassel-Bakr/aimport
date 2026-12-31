@@ -7,6 +7,7 @@
 
 mod beats;
 mod clicks;
+mod heads;
 
 use super::*;
 use crate::Kovaaks;

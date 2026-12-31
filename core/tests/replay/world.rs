@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 use super::flights::Climber;
 use super::growth::Growth;
 use super::habits::Stage;
+use super::pads::Thrown;
 use super::space::{Body, Turn, Vector, add, length, sub, times};
 
 /// A scenario as one of the games plays it.
@@ -109,6 +110,8 @@ pub struct Target {
     pub contact: f64,
     /// How it changes its size, if it does.
     pub growth: Option<Growth>,
+    /// How launch pads send it at the player, if they do.
+    pub thrown: Option<Thrown>,
     /// What moves it up and down, if something pulls it down.
     pub climber: Option<Climber>,
     /// Half of its height.

@@ -477,7 +477,7 @@ fn judge_target(target: &Target, other: &Target) -> Vec<Finding> {
 /// Compares the dashes of a bot. Those of KovaaKs can have several, and the fastest one over time
 /// counts. If some lead ahead and others back, the distance to the player decides between them, so
 /// none counts. One that Aimbeast draws a direction for leads along the movement. One that leads to the
-/// player until the bot dies there may become a growth instead.
+/// player until the bot dies there may come from launch pads, or become a growth instead.
 fn judge_dashes(target: &Target, other: &Target, before: &World) -> Option<Finding> {
     let leads = |heading| target.dashes.iter().any(|it| it.heading == heading);
     let is_both = leads(Heading::Ahead) && leads(Heading::Back);
@@ -489,7 +489,12 @@ fn judge_dashes(target: &Target, other: &Target, before: &World) -> Option<Findi
         (None, None) => return None,
         (Some(_), None) if is_both => Some("an Aimbeast bot cannot choose by the distance"),
         (Some(old), None) if old.heading == Heading::Ahead => {
-            let growth = other.growth.zip(mean_distance(target, before));
+            let distance = mean_distance(target, before);
+            let thrown = other.thrown.zip(distance);
+            if thrown.is_some_and(|(it, distance)| it.is_like(old, [distance, target.contact])) {
+                return None;
+            }
+            let growth = other.growth.zip(distance);
             let is_same = growth.is_some_and(|(growth, distance)| {
                 growth.looks_like(old, [distance, target.contact])
             });

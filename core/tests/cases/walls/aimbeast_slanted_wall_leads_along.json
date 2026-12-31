@@ -1,7 +1,7 @@
 {
   "tests": "A bot slides along a wall that is turned by 45 degrees.",
-  "state": "unchecked",
-  "why": "How the engine slides along a turned side has not been worked out by hand.",
+  "state": "from the game",
+  "where": "The mesh `SM_Cube_1x1` goes from its place 100 cm to +x, to -y and up (its ExtendedBounds: 50, -50, 50 with an extent of 50), and `DefaultShapeComplexity` = CTF_UseComplexAsSimple makes its sides the collision. AB_M_BOT 65533 to 65598: a new bot takes its first direction 3 * `Delta` after its begin, 0.15 s (`AB_M_BOT.defaults`), in frame 41 or 42. With 8000 cm/s² it is 15.6 cm behind one that has its 500 cm/s at once. The side of the second block that faces the bot lies on y = x - 1800, because it is turned by 45° about its corner at 900, -900. The bot with its radius of 25 meets it near y = -765 after 1.73 s. The engine leaves only the part of a way that leads along a side (`SlideAlongSurface`), and the key presses on, so the bot goes along it with nearly its 500 cm/s: 353 to -x and 353 to -y in a second.",
   "game": "Aimbeast",
   "files": {
     "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
@@ -19,7 +19,7 @@
   "seconds": 3,
   "seed": 1,
   "expects": [
-    {"goes_on": true},
-    {"bot": 0, "way": [null, null, 0], "from": 0.1, "to": 2.9, "within": 2}
+    {"bot": 0, "way": [null, null, 0], "from": 0.1, "to": 2.9, "within": 2},
+    {"bot": 0, "way": [-70.6, -70.6, 0], "from": 1.8, "to": 2.0, "within": 3}
   ]
 }

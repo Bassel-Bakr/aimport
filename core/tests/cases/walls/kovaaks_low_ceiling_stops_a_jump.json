@@ -1,7 +1,7 @@
 {
   "tests": "A ceiling right above a bot lets it come down early.",
-  "state": "unchecked",
-  "why": "When the bot presses its key for the first time has not been read, so only its rest on the floor is known.",
+  "state": "from the game",
+  "where": "The pull of the world is `DefaultGravityZ` = -800 in the `DefaultEngine.ini` of KovaaKs. A `Cube` goes from its place 100 cm times its scale along each axis (`kovaaks-files/brushes.txt`), so the ceiling is at 150 and the middle of the bot gets no higher than 120. 0x141030280 holds the key for jumping from the begin on. The bot meets the ceiling with 706 cm/s and falls the 87.9 cm in 0.47 s. The engine ends its last step, of 2.9 cm, less than 1 cm before the ceiling. 0x14106c810 does not let it jump again as long as the key stays down (+0xd9c).",
   "game": "KovaaKs",
   "files": {
     "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
@@ -20,6 +20,8 @@
   "seconds": 2,
   "seed": 1,
   "expects": [
+    {"bot": 0, "peak": 119.5, "within": 0.5},
+    {"bot": 0, "place": [1500, 0, 32.15], "at": 1.2, "within": 0.3},
     {"bot": 0, "place": [1500, 0, 32.15], "at": 1.9, "within": 0.3}
   ]
 }

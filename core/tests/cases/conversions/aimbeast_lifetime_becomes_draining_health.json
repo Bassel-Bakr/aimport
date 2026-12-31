@@ -1,7 +1,7 @@
 {
   "tests": "LifeTime becomes health that drains by itself.",
-  "state": "unchecked",
-  "why": "100 health that lose 100 in a second last as long as the LifeTime of 1 s, but which function of KovaaKs takes HealthRegenPerSec away has not been found.",
+  "state": "from the game",
+  "where": "0x141070d60 begins a timer of 0.1 s, and each step gives or takes a tenth of HealthRegenPerSec (0x1410703a0). So 100 health that lose 10 in each step are gone after the 1 s of LifeTime (AB_M_BOT 62699).",
   "game": "Aimbeast",
   "files": {
     "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
@@ -18,5 +18,5 @@
   "expects": [
     {"there": 1, "at": 0.5}
   ],
-  "conversion": {"rules": ["C-043"], "writes": {"Character Profile: Foe": {"HealthRegenPerSec": -100}}, "apart": 1, "because": "The bot does not move."}
+  "conversion": {"rules": ["C-043"], "writes": {"Character Profile: Foe": {"MaxHealth": 100, "HealthRegenPerSec": -100}}, "apart": 1, "because": "The bot does not move."}
 }

@@ -68,7 +68,7 @@ The table of the movement component is at `143de0ff8`. "Movement table +0x740" m
 | `1410421c0` | `3f2398702c5e` | tells whether a character that holds its crouch key crouches: not as a ball (kind 2 at the table +0x4c0), and in the air only with `CanCrouchInAir`. Its exception for recordings never counts, because nobody asks then (`141045bf0`) | called by `14106bb80` | `Climb::bow` | whole |
 | `14106bb80` | `7b910288f85c` | HandleCrouch | Blueprint `FPSCharacter`, event tick | `Climb::bow` | whole |
 | `1410747b0` | `d0e6fef4f7d5` | stands up, if there is room | called by HandleCrouch | `Figure::stand_up` | whole |
-| `141065d70` | `7dca482ed600` | height and speed while crouching | timeline at +0xc40 of the character | `Stance` of the simulation | whole |
+| `141065d70` | `7dca482ed600` | which part of its height a character has while crouching | timeline at +0xc40 of the character | `Stance` of the simulation, `share` in `zones/figure.rs` | whole |
 | `14106c810` | `8886f846ebd6` | HandleJump | Blueprint `FPSCharacter`, event tick and jump key | `Used`, `Climb::jump` | whole |
 | `14106e900` | `7f314e19b48a` | makes the jump | called by HandleJump | `Climb::jump`, `Body::redirect` | whole |
 | `14106c440` | `6630a9d68472` | HandleJetpack | has the string "Jetpack" | `Climb::jet`, `Tank` | whole |
@@ -78,7 +78,8 @@ The table of the movement component is at `143de0ff8`. "Movement table +0x740" m
 | `141045c30` | `d476e8ee4ed3` | lets gravity rest in the next part of a fall | writes 1 to +0xba4 | `Figure::use_wings` | whole |
 | `141072160` | `e782648665c0` | SetMoveSpeed | timer of 0.02 s of the Blueprint `FPSCharacter` | `Body::choose`, `Body::is_dragged`, `lead`, `Sprint::factor` | whole, but its factors have 32 bits. Whether the friction of the air always counts is up to the gravity and the flight of the profile |
 | `14106fd70` | `7b9e136f0f92` | OnComponentHitCapsuleComponent | bound to the hit event of the capsule | `Figure::arrive` | whole, with `LastVelocity` of the Blueprint |
-| `141073510` | `020fae4ecf95` | speed and size at the start of crouching | called by HandleCrouch | `Stance` of the simulation | whole |
+| `141073510` | `020fae4ecf95` | height of the capsule with the head, and the sizes of the shapes, as a character gets its profile and at each step of crouching | called by `141065d70`, `141065ef0`, `1410717e0` | `Frame::whole`, `Figure::take_height`, `Figure::shrink`, `Figure::is_high` | whole |
+| `1414034a0` | - | `GetBoundingBodyHeight`, the height of the body without its head | called by the Blueprint of teleporters [disassembled] | `Arena::teleport` | whole |
 | `141069620` | `baa5d47557db` | height of the body with its head while crouching | called by `14103a900` | `Being::heights` | whole |
 | `14106e520` | `ac0175978da5` | whether a character has room at a place, without the body or the model of another one | calls `142d36520` with 1.5 times the radius at +0x6f8 | `Arena::is_clear` | whole |
 | `141042480` | `1aa3196b408f` | own frames of a character, also of a dead one | called by `141045dc0`, the tick of the movement | `Tick`, `Figure::go`, `Figure::rest` | whole |

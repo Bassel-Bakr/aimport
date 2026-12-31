@@ -1,7 +1,7 @@
 {
   "tests": "A bot whose character profile does not exist keeps the body with which the game makes it.",
-  "state": "unchecked",
-  "why": "0x1411eed50 finds no profile. What the body of such a bot is only comes from the first values of the game, which nobody has read for this case.",
+  "state": "from the game",
+  "where": "0x1411eed50 finds no profile. Without a profile 0x14106f7a0 gives the character none, so it keeps the settings with which 0x140d08460 makes it: 300 health and a Gravity of 3. The pull of the world is `DefaultGravityZ` = -800 in the `DefaultEngine.ini` of KovaaKs. So the bot falls 1200 * (0.477² - 0.127²) = 254 cm from 0.15 to 0.5 s, if it begins after 5 or 6 frames.",
   "game": "KovaaKs",
   "files": {
     "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
@@ -19,6 +19,8 @@
   "seconds": 1,
   "seed": 1,
   "expects": [
-    {"there": 1, "at": 0.5}
+    {"there": 1, "at": 0.5},
+    {"bot": 0, "health": 300, "at": 0.5},
+    {"bot": 0, "way": [0, 0, -254], "from": 0.15, "to": 0.5, "within": 5}
   ]
 }

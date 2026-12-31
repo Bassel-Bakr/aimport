@@ -540,7 +540,7 @@ fn records_without_equivalent_are_reported() {
 }
 
 /// Both games limit the same horizontal angle, so it is copied. Without the
-/// switch it has no effect.
+/// switch it has no effect. A limit that the file lacks is 0 (`AB_C_Trainer` 1538).
 #[test]
 fn field_of_view_is_copied() {
     let keys = ["LockFOVRange", "LockedFOVMin", "LockedFOVMax"];
@@ -556,7 +556,7 @@ fn field_of_view_is_copied() {
     assert_entry(&report, "HFOVRangeMin=98", Outcome::Converted, "");
     let (document, _) = convert(&[("FixedHFOVRange?", Value::Bool(true))]);
     let found = keys.map(|key| value(&document, key));
-    assert_eq!(found, ["true", "90.0", "120.0"]);
+    assert_eq!(found, ["true", "0.0", "0.0"]);
 }
 
 /// Defaults are counted, in both spellings of a record.
@@ -601,6 +601,7 @@ fn names_are_copied() {
         ("Bots", Value::Strs(bots.to_vec())),
         ("BotsWeight", Value::Floats(vec![1.0, 1.0, 2.0])),
         ("BotNumber", Value::Int(4)),
+        ("SpawnOverlapProtectionTime", Value::Float(1.0)),
     ]);
     for (key, expected) in [
         ("PlayerCharacters", "V1.5"),

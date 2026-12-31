@@ -1,7 +1,7 @@
 {
   "tests": "With ForcedLR? and AvoidRepeatingDodgeDirections, a bot goes to its left for 0.5 s and then as far to its right.",
-  "state": "unchecked",
-  "why": "The moments of the turns are known (AB_M_BOT 62758 to 65505: the frames 125, 245 and 365). But the controller turns the bot to the player while LockRotationOnSpawn? turns it back in each frame (59674), and which of both counts for its next place has not been worked out.",
+  "state": "from the game",
+  "where": "AB_M_BOT 65533 to 65598: a new bot takes its first direction 3 * `Delta` after its begin, 0.15 s (`AB_M_BOT.defaults`), in frame 41 or 42. With 8000 cm/s² it is 15.6 cm behind one that has its 500 cm/s at once. 62758 to 65505: the next direction comes 0.5 s after the last choice, in the frames 125, 245 and 365, and with both switches it is the other one. The bot takes that up within 3 frames and has its whole speed the other way 0.125 s later, because nothing but its 8000 cm/s² turns it in the air. `LockRotationOnSpawn?` turns the bot back like its point in each frame (59674 to 59720), so its left is -y. The controller turns it to the player for the rest of a frame, by a few degrees, which takes less than 1 cm from 100. ",
   "game": "Aimbeast",
   "files": {
     "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
@@ -17,8 +17,8 @@
   "seconds": 2,
   "seed": 1,
   "expects": [
-    {"bot": 0, "way": [null, -100, 0], "from": 0.25, "to": 0.45, "within": 1},
-    {"bot": 0, "way": [null, 100, 0], "from": 0.75, "to": 0.95, "within": 1},
-    {"bot": 0, "way": [null, -100, 0], "from": 1.25, "to": 1.45, "within": 1}
+    {"bot": 0, "way": [null, -100, 0], "from": 0.25, "to": 0.45, "within": 1.5},
+    {"bot": 0, "way": [null, 100, 0], "from": 0.75, "to": 0.95, "within": 1.5},
+    {"bot": 0, "way": [null, -100, 0], "from": 1.25, "to": 1.45, "within": 1.5}
   ]
 }

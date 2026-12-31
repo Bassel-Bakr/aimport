@@ -1,7 +1,7 @@
 {
   "tests": "A teleporter leads the player to the one in OutIDs.",
   "state": "from the game",
-  "where": "`Teleporter` 1078 to 1150 bring the player to the `Exit` of the teleporter with the ID in OutIDs, which hangs on that one. 1000 to 1714: with ResetVelocity he leaves with 25 cm/s along its arrow, here the x axis. His file has neither friction nor braking, so he keeps that. The way out hangs on a socket of the mesh that is not in the decompiled files, so his place there only counts to 100 cm.",
+  "where": "`Teleporter` 1078 to 1150 bring the player to the `Exit` of the teleporter with the ID in OutIDs: 40 cm ahead of its arrow and 30 below it. The arrow hangs on the `ForwardSocket` of the mesh, at 10, 0, 100, and only that is scaled with the 2 of the teleporter (`bAbsoluteScale` of the arrow). So he comes to x = 60 and z = 170 beside y = 1500. The mesh is 15 x 100 x 200 cm times 2, so he touches its top at 400 after 215 cm, at 0.57 s. 1000 to 1714: with ResetVelocity he leaves with 25 cm/s along the arrow, and nothing brakes him, because his file has neither friction nor braking. The pull of the world is `DefaultGravityZ` = -1350 in the `DefaultEngine.ini` of Aimbeast. He falls the 82.85 cm to the floor in 0.35 s.",
   "game": "Aimbeast",
   "files": {
     "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
@@ -19,7 +19,8 @@
   "seconds": 3,
   "seed": 1,
   "expects": [
-    {"walks": [null, 2000, null], "from": 0, "to": 2.9, "within": 100},
-    {"walks": [25, 0, null], "from": 1.5, "to": 2.5, "within": 0.2}
+    {"walks": [0, 0, null], "from": 0, "to": 0.55, "within": 0},
+    {"walks": [93.3, 2000, -612.85], "from": 0, "to": 1.9, "within": 0.4},
+    {"walks": [25, 0, 0], "from": 1.5, "to": 2.5, "within": 0.2}
   ]
 }

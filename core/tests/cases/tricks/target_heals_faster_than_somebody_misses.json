@@ -1,7 +1,7 @@
 {
   "tests": "A target with 50 health that gets 55 back in a second needs a steady aim: hits with a pause of a second between them never kill it.",
-  "state": "unchecked",
-  "why": "40 of 50 health are gone with each hit, and 55 come back in the second until the next one. Which function gives HealthRegenPerSec back, and how often, has not been found.",
+  "state": "from the game",
+  "where": "0x141070d60 begins a timer of 0.1 s, and each step gives or takes a tenth of HealthRegenPerSec (0x1410703a0). 0x141072000 never lets the health get above MaxHealth. A hit takes 40 of the 50, and eight steps of 5.5 give them back, so the bot has its 50 again before the next one.",
   "game": "KovaaKs",
   "files": {
     "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
@@ -9,7 +9,7 @@
     "Weapon Profile: Gun": {"DamagePerShot": 40, "Type": "Hitscan", "TimeBetweenShots": 0.1, "MagazineMax": 0, "Category": "SemiAuto", "SpreadSSA": "0,0,0,0", "SpreadSSH": "0,0,0,0", "SpreadSCA": "0,0,0,0", "SpreadSCH": "0,0,0,0", "SpreadMSA": "0,0,0,0", "SpreadMSH": "0,0,0,0", "SpreadMCA": "0,0,0,0", "SpreadMCH": "0,0,0,0"},
     "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
     "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0},
-    "Character Profile: Foe": {"MaxHealth": 50, "MaxSpeed": 0, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 100, "MainBBHeight": 200, "MainBBHasHead": false, "MinRespawnDelay": 0.001, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "HealthRegenPerSec": 55}
+    "Character Profile: Foe": {"MaxHealth": 50, "MaxSpeed": 0, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 100, "MainBBHeight": 200, "MainBBHasHead": false, "MinRespawnDelay": 0.001, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "HealthRegenPerSec": 55, "HealthRegenDelay": 0}
   },
   "map": [
     {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},

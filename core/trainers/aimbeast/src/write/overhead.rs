@@ -84,7 +84,7 @@ impl Body {
         let feet = floor.unwrap_or(start.z - half);
         Self {
             feet,
-            head: feet + 2.0 * half,
+            head: feet + character.hitbox.whole(),
             eyes: feet + half + character.eye_height,
             radius: character.hitbox.radius,
             step: character.movement.step_height,

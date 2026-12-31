@@ -17,6 +17,7 @@ use crate::map::build::build;
 use crate::map::domes::{Domes, round};
 use crate::map::scenery::{Changes, Starts, settle};
 use crate::map::write::{obstacles, report_surfaces, with_ground, with_tips};
+use crate::path::flights;
 use crate::spawn::crowds::{place_bots, places};
 use crate::spawn::heights::ground;
 use crate::spawn::notes;
@@ -56,6 +57,9 @@ pub(crate) struct NewMap {
     /// Whether something in it ends the run.
     pub ends: bool,
 }
+
+/// Reason for places that are left out because bots would touch the launch pads of each other there.
+const FEWER: &str = "bots fly at the player from launch pads, so they appear at fewer places that are not too close together";
 
 /// Reason for a player who bounces off walls between zones, each time elsewhere.
 const SLOWED: &str =
@@ -220,6 +224,9 @@ pub(crate) fn write(
     let mut player = start.spawn;
     let maps = [&map, &geometry.value];
     let (mut points, mut groups) = place_bots(maps, &bots.kinds, &obstacles, player, &mut reasons);
+    let flight = flights::common(&bots.kinds);
+    let is_less = flight.is_some_and(|(_, body)| points.part(flights::apart(body)));
+    reasons.extend(is_less.then_some(FEWER));
     if let Some(tie) = tie {
         let (rooms, starts) = tie.hide(&mut points, &mut groups, (&map, player));
         things.add_rooms(&rooms);
@@ -267,6 +274,15 @@ pub(crate) fn write(
             .map(|corner| corner.z)
             .fold(player.position.z, f64::max);
         player = things.look_down(player, top, up);
+    }
+    let goal = scenario.player.as_ref().map(|player| {
+        let above = player.value.character.eye_height;
+        eyes - Point::new(0.0, 0.0, above)
+    });
+    if let Some((goal, flight)) = goal.zip(flight) {
+        let points = points.all.iter_mut();
+        let pads = points.map(|point| flights::launch(point, goal, flight, &obstacles));
+        things.add_tracks(&pads.collect::<Vec<_>>());
     }
     let counts = [walls.len(), invisible.len(), points.all.len()];
     let lift = lift(&mut walls, &mut invisible, &mut points, &mut player);

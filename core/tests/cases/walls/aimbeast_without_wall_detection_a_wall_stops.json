@@ -1,7 +1,7 @@
 {
   "tests": "With DisableWallDetection?, a bot flies against the wall and stays there.",
-  "state": "unchecked",
-  "why": "Where the sides of the block are only comes from our own constants (constants/aimbeast/blocks.json), and nobody has compared them with its mesh for this case. All else is from the code. `SM_Cube_1x1` goes from its place 100 cm to +x, to -y and up (constants/aimbeast/blocks.json, from the mesh of the game). So the wall on the left goes from y = -600 to -500. `LoadBotModel` 7578 gives a sphere half of SphereRadiusMin as its scale, and 5268 to 5310 its capsule 50 cm times that, so 25 cm. It gets no nearer than y = -475. AB_M_BOT 76250 leaves the look for walls with DisableWallDetection?. The direction lasts 9 s.",
+  "state": "from the game",
+  "where": "The mesh `SM_Cube_1x1` goes from its place 100 cm to +x, to -y and up (its ExtendedBounds: 50, -50, 50 with an extent of 50), and `DefaultShapeComplexity` = CTF_UseComplexAsSimple makes its sides the collision. So the wall on the left goes from y = -600 to -500. `LoadBotModel` 7578 gives a sphere half of SphereRadiusMin as its scale, and 5268 to 5310 its capsule 50 cm times that, so 25 cm. It gets no nearer than y = -475. AB_M_BOT 76250 leaves the look for walls with DisableWallDetection?. The direction lasts 9 s.",
   "game": "Aimbeast",
   "files": {
     "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},

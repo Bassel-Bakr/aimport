@@ -167,12 +167,13 @@ pub(crate) fn block_caveats(settings: &Settings, moves: bool, meet: bool) -> Vec
     reasons
 }
 
-/// Reads the time before each spawn.
+/// Reads the time before each spawn. A longest one below the shortest one counts as that (`AI_Spawner_Manager` 4469 to 4515).
 pub(crate) fn spawn_delay(settings: &Settings) -> Range {
     if !settings.flag("CustomSpawnDelay?") || spawns_at_once(settings) {
         return Range::default();
     }
-    settings.range("CustomSpawnDelay", "CustomSpawnDelayMax")
+    let [least, most] = ["CustomSpawnDelay", "CustomSpawnDelayMax"].map(|key| settings.signed(key));
+    Range::new(least, least.max(most))
 }
 
 /// Tells whether bots appear without any delay.

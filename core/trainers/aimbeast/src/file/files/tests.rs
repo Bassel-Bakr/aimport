@@ -24,20 +24,21 @@ fn load(name: &str) -> Profile {
     Files::new(&find_file, &mut report).load(&WEAPON, &WEAPON_RECORDS, name)
 }
 
-/// Records come from the file, or else from a new one.
+/// Records come from the file, or else from its class, in which a weapon has neither a time to reload nor a kind of trigger. What differs from a new file is a loss, also if it is missing.
 #[test]
-fn records_fall_back_to_new_files() {
+fn records_fall_back_to_their_class() {
     let found = load("GOOD");
     assert!(!found.is_plain());
     assert_eq!(found.source, "GOOD.weap");
     assert_eq!(found.number("FireRate"), 120.0);
-    assert_eq!(found.number("ReloadTime"), 2.0);
+    assert_eq!(found.number("ReloadTime"), 0.0);
+    assert_eq!(found.number("RecoilResetDelay"), f64::from(0.1_f32));
     assert_eq!(found.number("Spread"), 0.0);
     assert_eq!(found.number("SpreadADS"), 0.0);
     assert_eq!(found.text("WeaponType"), "PROJECTILE");
-    assert_eq!(found.text("WeaponCategory"), "SEMI AUTO");
+    assert_eq!(found.text("WeaponCategory"), "");
     let losses = found.losses(&[("a", &["ReloadTime"]), ("b", &["AmmoCount", "FireRate"])]);
-    assert_eq!(losses, ["b"]);
+    assert_eq!(losses, ["a", "b"]);
     assert_eq!(found.sourced((), vec!["c"]).caveats, ["c"]);
 }
 
@@ -62,8 +63,8 @@ fn bot(purpose: Purpose, records: &[(&'static str, Value)]) -> Profile {
     files.load(&BOT, &BOT_RECORDS, "Bot")
 }
 
-/// Only a run takes the first values of the class for records that a file lacks, and numbers below 0. A conversion, and all runs on which one depends, take those of a new file and cut the numbers, so that no
-/// conversion changes. A file that is not there is a new one for all of them.
+/// Records that a file lacks have the first values of its class (`Bot.defaults.txt`). Only a run takes numbers below 0. A conversion, and all runs on which one depends, cut them. A file that is not there is a new one for all of
+/// them.
 #[test]
 fn only_runs_are_exact() {
     let records = [
@@ -82,7 +83,7 @@ fn only_runs_are_exact() {
             [force.min, force.max],
         )
     };
-    let plain = ("DISABLED".to_owned(), 15.0, 0.0, [0.0, 2000.0]);
+    let plain = ("V1".to_owned(), 0.0, 0.0, [0.0, 2000.0]);
     assert_eq!(read(Purpose::Conversion), plain);
     assert_eq!(read(Purpose::Trial), plain);
     let exact = ("V1".to_owned(), 0.0, -300.0, [2000.0, -1000.0]);

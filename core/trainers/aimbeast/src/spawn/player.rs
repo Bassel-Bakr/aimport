@@ -175,8 +175,8 @@ impl Place {
         let hitbox = &player.character.hitbox;
         let [_, floats, _] = PHYSICS.ground.heights;
         let own = AIMBEAST.common_bodies.eye_height - player.character.eye_height + floats;
-        let middle = self.spawn.position - down + Point::new(0.0, 0.0, own);
-        let old = Capsule::upright(middle, [hitbox.radius, hitbox.height / 2.0]);
+        let middle = self.spawn.position - down + Point::new(0.0, 0.0, own + hitbox.lift());
+        let old = Capsule::upright(middle, [hitbox.radius, hitbox.whole() / 2.0]);
         if obstacles.free_step(&old, (&[], &[]), true) != Some(Point::default()) {
             return None;
         }

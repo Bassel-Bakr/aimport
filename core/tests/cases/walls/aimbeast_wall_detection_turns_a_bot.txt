@@ -11,27 +11,27 @@ picture 45: bot 0 at 1022.3 -267.2 1000, health 100
 picture 45: the eyes of the player are at 0 0 1075, health 1, deaths 0
 picture 60: bot 0 at 1022.3 -392.2 1000, health 100
 picture 60: the eyes of the player are at 0 0 1075, health 1, deaths 0
-picture 75: bot 0 at 1022.3 -446.4 1000, health 100
+picture 75: bot 0 at 1022.3 -413.1 1000, health 100
 picture 75: the eyes of the player are at 0 0 1075, health 1, deaths 0
-picture 90: bot 0 at 1022.3 -321.4 1000, health 100
+picture 90: bot 0 at 1022.3 -288.1 1000, health 100
 picture 90: the eyes of the player are at 0 0 1075, health 1, deaths 0
-picture 105: bot 0 at 1022.3 -196.4 1000, health 100
+picture 105: bot 0 at 1022.3 -163.1 1000, health 100
 picture 105: the eyes of the player are at 0 0 1075, health 1, deaths 0
-picture 120: bot 0 at 1022.3 -71.4 1000, health 100
+picture 120: bot 0 at 1022.3 -38.1 1000, health 100
 picture 120: the eyes of the player are at 0 0 1075, health 1, deaths 0
-picture 135: bot 0 at 1022.3 53.6 1000, health 100
+picture 135: bot 0 at 1022.3 86.9 1000, health 100
 picture 135: the eyes of the player are at 0 0 1075, health 1, deaths 0
-picture 150: bot 0 at 1022.3 178.6 1000, health 100
+picture 150: bot 0 at 1022.3 211.9 1000, health 100
 picture 150: the eyes of the player are at 0 0 1075, health 1, deaths 0
-picture 165: bot 0 at 1022.3 303.6 1000, health 100
+picture 165: bot 0 at 1022.3 336.9 1000, health 100
 picture 165: the eyes of the player are at 0 0 1075, health 1, deaths 0
-picture 180: bot 0 at 1022.3 428.6 1000, health 100
+picture 180: bot 0 at 1022.3 444.1 1000, health 100
 picture 180: the eyes of the player are at 0 0 1075, health 1, deaths 0
-picture 195: bot 0 at 1022.3 416.1 1000, health 100
+picture 195: bot 0 at 1022.3 332.8 1000, health 100
 picture 195: the eyes of the player are at 0 0 1075, health 1, deaths 0
-picture 210: bot 0 at 1022.3 291.1 1000, health 100
+picture 210: bot 0 at 1022.3 207.8 1000, health 100
 picture 210: the eyes of the player are at 0 0 1075, health 1, deaths 0
-picture 225: bot 0 at 1022.3 166.1 1000, health 100
+picture 225: bot 0 at 1022.3 82.8 1000, health 100
 picture 225: the eyes of the player are at 0 0 1075, health 1, deaths 0
-picture 240: bot 0 at 1022.3 41.1 1000, health 100
+picture 240: bot 0 at 1022.3 -42.2 1000, health 100
 picture 240: the eyes of the player are at 0 0 1075, health 1, deaths 0

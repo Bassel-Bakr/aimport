@@ -1,0 +1,24 @@
+{
+  "tests": "A bot with a head stands on the floor with the lower end of its body, and not in it.",
+  "state": "from the game",
+  "where": "Half of the capsule is (MainBBHeight + MainBBHeadOffset + 2 * MainBBHeadRadius) / 2 (0x141073510), and the picture has the middle of the body without its head, which is MainBBHeadRadius + MainBBHeadOffset / 2 below that of the capsule. With 100, 20 and 0 cm, that is a capsule of 140 cm, whose middle is 70 cm above the floor and that of the body 50 cm. The movement of the engine keeps the capsule 1.9 to 2.4 cm above the floor (0x142b36920).",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "BotMaxLives": "0", "GameVersion": "3.9.16", "AddedBots": "Foe.bot", "BotTeams": "2"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "MainBBHasHead": false, "WeaponProfileNames": "Gun;;"},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Stay", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Stay": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0, "MinLRTimeChange": 9, "MaxLRTimeChange": 9, "InitialRightMovementState": "Left"},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 1, "MainBBType": "Cylindrical", "MainBBRadius": 50, "MainBBHeight": 100, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "Acceleration": 100000, "Friction": 8, "AirControl": 1, "StepUpHeight": 0, "MainBBHasHead": true, "MainBBHeadRadius": 20, "MainBBHeadOffset": 0}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [1500, 0, 0], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 2,
+  "seed": 1,
+  "expects": [
+    {"bot": 0, "place": [1500, 0, 52.15], "at": 1.5, "within": 0.26}
+  ]
+}

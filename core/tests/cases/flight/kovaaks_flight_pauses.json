@@ -1,7 +1,7 @@
 {
   "tests": "UpDownSwapPauseMinTime lets a flyer rest between up and down.",
-  "state": "unchecked",
-  "why": "0x141029060 presses the key for up and the one for down by turns, up first (+0x7d8 is 0 in a new controller), each for a time between ToggleUpDownMinTime and ToggleUpDownMaxTime. What UpDownSwapPauseMinTime does at the end of a way (0x141029290) is read, but not when a flyer without a key really stands.",
+  "state": "from the game",
+  "where": "0x141029060 presses the key for up and the one for down by turns, up first (+0x7d8 is 0 in a new controller), each for a time between ToggleUpDownMinTime and ToggleUpDownMaxTime. At the end of a way, 0x141029290 lets go of both keys, and with a pause above 0 (UpDownSwapPauseMinTime, 0x140d0cfa0) a timer of that time comes before the next one. So the first way ends 0.5 s after the first 6 frames at the latest, the bot rests for 0.4 s, and goes down from 0.95 s on. AerialVerticalBreakingFriction stops it at once.",
   "game": "KovaaKs",
   "files": {
     "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},

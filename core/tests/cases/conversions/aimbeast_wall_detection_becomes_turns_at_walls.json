@@ -1,13 +1,13 @@
 {
   "tests": "A bot that looks for walls stays between them in KovaaKs too.",
-  "state": "suspicious",
-  "why": "A mistake of ours, the same as in aimbeast_directions_become_strafes: the missing weights for ahead and back are 0 in the game (`LMP.defaults`) and 1 in the conversion.",
+  "state": "unchecked",
+  "why": "KovaaKs turns at the wall and Aimbeast before it, so how far apart both may be is only measured.",
   "game": "Aimbeast",
   "files": {
     "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
     "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
     "gun.weap": {},
-    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true, "EnableBotMovement?": true, "MovementProfilesCount": 1.0, "MovementProfile01": "Go", "MovementProfileWeight01": 1.0, "MovementSpeed": 500.0, "MovementAcceleration": 8000.0, "GroundFriction": 8.0, "AirControl": 1.0, "ForceMaxAirAcceleration?": true, "DisableWallDetection?": false, "LockRotationOnSpawn?": false, "WallDetectionLeftRange": 200.0, "WallDetectionRightRange": 200.0, "WallDetectionForwardRange": 0.0, "WallDetectionBackRange": 0.0, "WallDetectionUpRange": 0.0, "WallDetectionDownRange": 0.0},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true, "EnableBotMovement?": true, "MovementProfilesCount": 1.0, "MovementProfile01": "Go", "MovementProfileWeight01": 1.0, "MovementSpeed": 500.0, "MovementAcceleration": 8000.0, "GroundFriction": 8.0, "AirControl": 1.0, "ForceMaxAirAcceleration?": true, "DisableWallDetection?": false, "LockRotationOnSpawn?": false, "Left Wall Detection Range": 200.0, "Right Wall Detection Range": 200.0, "Forward Wall Detection Range": 0.0, "Back Wall Detection Range": 0.0, "Up Wall Detection Range": 0.0, "Down Wall Detection Range": 0.0},
     "Go.lmp": {"LeftWeight": 1.0, "RightWeight": 0.0, "ForcedLR?": true, "AvoidRepeatingDodgeDirections": true, "LeftMinTime": 9.0, "LeftMaxTime": 9.0, "RightMinTime": 9.0, "RightMaxTime": 9.0}
   },
   "map": [

@@ -2389,7 +2389,7 @@ keep all of it. They do not sweep. Aimbeast only does that by chance [run in the
 and rests by turns, 0.05 s each. If it rests in the moment in which it comes back, it then goes ahead for good, up to the player. In
 the game's own code, 6 of 9 such bots did that, and 33 of 60 in ours. So a conversion gives them a time of 0.05 s ahead and none back. After it, the bot rests,
 half of the time for good, and else it goes on for another 0.05 s. All 9 and all 60 stopped then. How far inside of their distance that was, and when they came
-there:
+there, measured before 31 December 2026 with timers that ended a frame late:
 
 | Time ahead | Go on to the player | Come back after | Stop inside by (middle, most) |
 |---|---|---|---|
@@ -2402,6 +2402,25 @@ there:
 Bots in the air never stop, so for them it counts how often they push ahead. That is why 0.05 s is better than 0.03 s over all: the 364 installed
 scenarios with such bots and enough friction have a mean of 90.8% without a time, 94.1% with 0.03 s, 94.2% with 0.05 s, 94.0% with 0.08 s and 93.8%
 with 0.15 s, and the 18 of VT Air among them 85.3%, 88.3%, 91.4%, 91.1% and 91.0%.
+
+**What KovaaKs does in each frame [read in the machine code of 3.9.16, 2026-12-31].** The controller of a bot asks for the distance between the middles of both bodies (0x1429fa730) in each frame (0x1410391e0). Farther away than `MaxTargetDistance`, the key ahead is 1 (0x141039240 to 0x141039249), and nearer than `MinTargetDistance`,
+it is -1 (0x141039256 to 0x14103925f). In between, only a bot with `ToggleForwardBack` gets a key. As soon as the key has gone to the body, it is 0 again (0x1410392f0, 0x1410393ce). So the bot holds it in every frame outside, and in none from the frame on in which it is back. Then the engine brakes it like anybody without a key (0x141041340).
+
+**Nothing in Aimbeast does the same [read, all branches of `UpdateNextMovementFB`, `EnvironmentCheck` and what calls them, 2026-12-31].** Such a bot would have to take ahead at each choice outside, and to rest at the first choice inside.
+
+- **Who chooses.** The end of the own time (72460), the looks at both ends (6851 and 6943), the moment in which the bot is back (67811), an event with `SWITCH DIRECTION (F/B)` (47479 and 48175), a choice to the sides with a cooldown (`Add Movement Dodge Cooldowns` 508) and a new movement profile (73586). An event does nothing for a bot that rests (100494 to 100543),
+  a cooldown only counts while a way to the side is about to end, and a profile comes by its own time. So nothing can choose a second time in the frame of a look, and nothing can keep the look away: outside, it comes 0.05 s after the last one (6865 and 6957).
+- **With `AvoidRepeatingDodgeDirections` and without `ForcedFB?`,** a bot that goes ahead takes the other direction with a chance of 0 there (68256, 71261), so it rests (71309). Each look outside ends a way like that. This is what a conversion has.
+- **With both,** it never rests. Outside, it always goes ahead (70774). But `TooCloseToBack?` stays on once the bot is back, because only a distance below the shortest one or a look at walls ends that (67870 is not reached in range, 68481). So it goes on through its whole distance.
+- **Without `AvoidRepeatingDodgeDirections`,** it goes ahead at each look outside (71944), and the sides do not take turns any more, because both share that switch (62911). Inside, the factor for ahead is still 1,000 (68279), so three of four choices lead ahead again (70649), and without weights all of them do (71992).
+- **A shortest distance above the longest one** turns both flags on, and asks for two choices in one frame. Then the bot is never in range, and nearer than the longest distance it goes back at each look (72011, 70793).
+- **Recorded movement** (`AdjustMovementTDS`) goes ahead in each frame while `TooCloseToBack?` is on (79522), so it does not stop either.
+
+All 280 combinations of the two switches, the version of the file and the weights were gone through with these rules: 210 push without a break outside, and none of these surely stops at the choice as the bot is back. A distance that is no number at all would keep the flags right (0x142d3d1a0), but no setting of the game can have that.
+
+**So the time stays 0.05 s, and it depends on the frame rate how much a bot pushes [read in the machine code].** If its time is over before the game looks again, it rests only for a moment. If the look comes first, that is the rest, and it pushes half of the time. Both last 0.05 s, so rounding decides: a delay takes each frame off what is left in 32 bits (0x1408416dc), and a
+timer compares its end with a clock of 64 bits (0x143078f58). At 60, 144 and 480 frames per second the look comes first, and at 120, 240 and 360 the time. The new bot of "Close Auto Balanced Strafes Bot 5" goes ahead and back with 58 cm/s at 60 frames per second and with 147 at 240, and the old one with 82. A time drawn between 0.025 and 0.05 s would be a bit closer on
+average (87.2% instead of 86.5% in 424 scenarios), but it is in neither game, so the user has decided against it.
 
 A bot that starts too close gets that time for its way back instead. One with a friction below 1 gets none, because it slides on
 whatever its keys are: in the 122 installed scenarios with such bots, the time made 8 worse and 4 better, and VT Snake Track Entry S5 fell from
@@ -3116,6 +3135,11 @@ of the places where the bot appears. That gives the parts of the flight, the lif
 The bot then stays in its place and grows (`aimbeast/src/body/growth.rs`): a ball that is so many times nearer looks so many
 times larger. A short search chooses the sizes and times that come closest. It dies and takes points away like in C-043.
 
+**A flight straight at the player is one again [read in the code, 2026-12-31]** (`core/trainers/aimbeast/src/path/flights.rs`). A launch pad gives a body that begins to touch it a whole new speed in any direction (`LaunchPad` 2110 to 2248), also one that has just appeared in it (C-052). Nothing slows a bot down that has neither gravity nor `MovementAcceleration`
+(C-037), and `Limit Terminal Velocity?` is off. So there is an invisible pad at each spawn point of such a bot, as wide as half of its body, that sends it to where the middle of the player is in the source. Places at which a bot would touch the pad of another one are left out, because the last pad that it touches counts, and the report says so. A pad throws everybody, so they are only there if all bots of the scenario have the same flight, and neither gravity nor friction in the air. In KovaaKs, the bot first waits for its try, so the new one appears farther away by as much as it flies in that time. If something is in the way there, it takes that time for its way too, and is a bit slower.
+All other flights, such as those that turn back or end at the player for good, still are a bot that grows.
+In 13 installed scenarios, such as "fuglaapressure 2ts evoR" and the "shimPressure" ones, the distance of the balloons varies as in the source now (off by 0.02 of its mean instead of 0.53), and their size is off by 22% on average instead of 30% [played 4 times, with 60 and with 240 frames per second]. In "shimPressure EASY" and "shimPressure HARD", the size is a bit farther off than before.
+
 It only does so if the player cannot move, nothing else moves the bot, and it dies within 60 s. Bots that never
 shoot have no note about that any more. The note about health that goes down in steps is gone where every weapon of
 the player kills with one hit.
@@ -3138,7 +3162,7 @@ converted file changed.
 
 - A target close to the side of another may overlap it while it grows. In KovaaKs, both fly on their own lines.
 - The time that a bot needs to turn to the player before its first use is not known, so the flight starts one try
-  after the spawn.
+  after the spawn. In the arena, that is 0.3 to 1 s later [played, 2026-12-31]: the balloon of the case `kovaaks_balloon_flies_at_the_player` sets off after 1 s. Its way and its speed are the same then.
 - Aimbeast never lets the score fall below 0.
 
 Nothing of it was tried in the game.
@@ -6309,7 +6333,7 @@ left out all with the weight 0, so some bots stood still. 18 installed conversio
 ## C-102: How long a bot stays away, and the settings that it leaves out
 
 **KovaaKs [confirmed in the machine code of 3.9.10 and 3.9.16]** (`FUN_141205860`, `FUN_141204630` and `FUN_141214b90` of 3.9.10). A dead bot comes back after
-`MinRespawnDelay` of its character. Only if its bot profile has `UseMinimumRespawnTime=false`, the game draws a time between `MinRespawnDelay` and
+`MinRespawnDelay` of its character, also if `MaxRespawnDelay` is shorter (0x1410655e1 to 0x141065633). Only if its bot profile has `UseMinimumRespawnTime=false`, the game draws a time between `MinRespawnDelay` and
 `MaxRespawnDelay`. The setting is on in 3,127 of 3,238 installed bot profiles that have it, and also for those without it.
 
 **The player [read in 3.9.16].** He comes back by himself after `MaxRespawnDelay` (0x141065350). From `MinRespawnDelay` on, the keys for shooting and for jumping bring him back at once (0x141139150, 0x141137230). The timer for that
@@ -7082,7 +7106,17 @@ new things at one place was not read, so the arena takes them as they are in the
 **Limit.** The second, narrower look for a floor is left out in the game if the narrower body has a radius of at most 0.0001 (0x142b3415e to 0x142b34198), so for a capsule with a radius of up to about 0.15 cm. The arena still does it then.
 
 **Bodies [read in the code and the meshes].** The game moves a capsule with the radius `MainBBRadius`, which holds the head too. Shots hit other shapes: a box, a ball, or for a cylinder a pillar with eight flat sides and a ball at each end. The head is a ball, or on a box a box with three equal sides (C-114).
-If `MainBBHeight` is less than twice `MainBBRadius` while crouching, the shapes keep the last size that fits. The camera sits in the middle of the head, or of a body without one, and up by `CameraOffset`. It comes down with the body while that crouches.
+
+**The height of the capsule [read]** (0x141073510, 0x141065d70, 0x142b26770). While a character stands, half of the capsule is `(MainBBHeight + MainBBHeadOffset + 2 * MainBBHeadRadius) / 2`, or `MainBBHeight / 2` with `MainBBHasHead=false`. A profile without `MainBBHasHead` has a head. Crouching only makes `MainBBHeight` lower and not the head.
+
+- The place of a character is the middle of the capsule. The middle of the body without its head is `MainBBHeadRadius + MainBBHeadOffset / 2` below that, so its lower end is that of the capsule.
+- If `MainBBHeight`, as low as it is now, is less than twice `MainBBRadius`, nothing gets a size. The head does not count for that, and both sides are numbers of 32 bits: 150 cm times 0.4 is lower than 60 cm. The capsule then keeps the last size that did fit. If none ever did, it keeps the one of a new character, which is 1 cm in radius and in half of its height.
+- After that, the engine makes no size lower than 0 and the capsule not lower than wide. A head far inside of the body (`MainBBHeadOffset` below 0) can lead to that. The game does not notice it and moves the character by the difference to the height that it wanted, so its feet do not stay where they are then, at each step of crouching.
+- A character appears with its middle as far above the place as `MainBBHeight`, without the head (0x141064600), and teleporters do the same (`GetBoundingBodyHeight`, 0x1414034a0).
+
+Until 31 December 2026, the arena left the head out of the capsule. So the body of everybody with a head stood in the floor by half of the height of that head, and the eyes, the shots and the touches were that much too low. The neutral scenario of the conversion never had this mistake: its places are those of the body without its head, whose feet are the same.
+
+If `MainBBHeight` is less than twice `MainBBRadius` while crouching, the shapes keep the last size that fits, as the capsule does. The camera sits in the middle of the head, or of a body without one, and up by `CameraOffset`. It comes down with the body while that crouches.
 
 **Hearing.** Bots of KovaaKs never hear anything with their senses.
 
@@ -8031,7 +8065,7 @@ Until 2026-12-29, the factor was always 10, 100 or 1,000, so the highest score o
 **Conversion [chosen, since 2026-12-29]** (`core/convert/src/fitting.rs`). If the player can walk and the new body has no room between the floor and the ceiling where a run begins, everything in the source grows by the same factor before it is converted: `MapScale`, and each setting whose unit has centimetres (`constants/kovaaks/lengths.json`), such as sizes, distances, speeds,
 accelerations and pushes, as well as the factors `Gravity`, `GravityScale` and `KnockbackFactor`. All angles and times stay. So targets look as large, move as fast on the screen and need the same time for each way, and a jump gets past the same things.
 
-- The factor is the one with which the player is as high as the new one, or with which the eyes are as high, whichever is larger. In Doom, that is 5.7.
+- The factor is the one with which the player is as high as the new one, together with the head because the capsule holds that too (C-107), or with which the eyes are as high, whichever is larger. In Doom, that is 4.8, from the eyes at 160 instead of 33 cm. It was 5.7 until 31 December 2026, when the head did not count yet.
 - A test compares the table with the units in the props, so that no new setting is forgotten.
 - A scenario stays as it is if the factor would be above 12, if it gives points for distances (`ScorePerDistance`), or if a character plays a recording of places (`PlaybackOnSpawn` with `AbsolutePosition`), because these would not grow.
 - A setting that is not in the file keeps the default of the game, which does not grow. Files that the game has saved have all of them.

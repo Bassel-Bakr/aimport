@@ -74,7 +74,7 @@ fn factor(scenario: &Scenario, body: Figure) -> Option<f64> {
         .filter(|low| *low > start.z)
         .fold(f64::INFINITY, f64::min);
     let eyes = body.eyes / (half + character.eye_height);
-    let factor = eyes.max(body.height / character.hitbox.height);
+    let factor = eyes.max(body.height / character.hitbox.whole());
     let fits = factor > 1.0 && factor <= CONVERT.fitting.most;
     (ceiling - floor < body.height && fits).then_some(factor)
 }

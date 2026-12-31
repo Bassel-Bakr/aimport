@@ -8,7 +8,7 @@ use super::aimbeast_to_kovaaks::{Named, convert_by, convert_with, encode, needed
 use super::*;
 use aimbeast::Aimbeast;
 use aimbeast::file::format::{Container, FString, SaveObject, StructArray, Tag, TagValue, Value};
-use aimbeast::file::schema::{BOT, CLASSES, Class, SCENARIO, WEAPON};
+use aimbeast::file::schema::{BOT, CHARACTER, CLASSES, Class, MOVEMENT, SCENARIO, WEAPON};
 use contracts::choices::{Choice, Choices};
 use contracts::trainer::FileName;
 use contracts::{Effort, Options};
@@ -88,18 +88,62 @@ impl New {
     }
 }
 
+/// Stands for a record that a file lacks.
+const LACKING: Value = Value::Raw(Vec::new());
+
+/// Returns the records of a new file of a class with some of them changed. A file that lacks one would have the first value of its class there, which is another bot. So only what is [`LACKING`] is left out.
+fn filled(class: &Class, changes: &[Named]) -> Vec<Named> {
+    let name = [
+        (&BOT, "bot"),
+        (&CHARACTER, "character"),
+        (&MOVEMENT, "movement"),
+        (&WEAPON, "weapon"),
+    ];
+    let own = name.iter().find(|(known, _)| known.path == class.path);
+    let presets: Vec<(&'static str, serde_json::Value)> = own.map_or_else(Vec::new, |(_, name)| {
+        constants::read(&format!("aimbeast/presets/{name}"))
+    });
+    let is_changed = |name: &str| changes.iter().any(|(key, _)| *key == name);
+    let left = presets.into_iter().filter(|(name, _)| !is_changed(name));
+    let left = left.filter_map(|(name, preset)| Some((name, preset_value(&preset)?)));
+    let mut all: Vec<_> = left.collect();
+    let there = changes.iter().filter(|(_, value)| *value != LACKING);
+    all.extend(there.cloned());
+    all
+}
+
+/// Returns the first value of a record in a new file, unless it is an empty list.
+fn preset_value(preset: &serde_json::Value) -> Option<Value> {
+    match preset {
+        serde_json::Value::Bool(flag) => Some(Value::Bool(*flag)),
+        serde_json::Value::String(known) => Some(text(known.clone().leak())),
+        serde_json::Value::Number(number) => Some(match number.as_i64() {
+            Some(whole) => Value::Int(whole as i32),
+            None => Value::Float(number.as_f64()? as f32),
+        }),
+        _ => None,
+    }
+}
+
 /// Writes the file with a name, if it is one of these.
 fn find_file(files: &[File], name: &FileName) -> Option<Vec<u8>> {
     let name = name.to_string();
     let (_, records) = files.iter().find(|(file, _)| *file == name)?;
     let mut classes = CLASSES.iter();
     let class = classes.find(|class| name.ends_with(&format!(".{}", class.extension)))?;
-    Some(encode(class, records.clone()))
+    Some(encode(class, filled(class, records)))
 }
 
-/// Converts a scenario with some changed records and some files.
+/// Converts a scenario with some changed records and some files. It has the usual gravity and protection of spawn points, which are 0 in one that lacks them.
 fn convert(changes: &[Named], files: &[File]) -> New {
-    let (document, report) = convert_with(changes, &|name: &FileName| find_file(files, name));
+    let usual = [
+        ("GravityMultiplier", number(1.0)),
+        ("SpawnOverlapProtectionTime", number(1.0)),
+    ];
+    let is_changed = |name: &str| changes.iter().any(|(key, _)| *key == name);
+    let usual = usual.into_iter().filter(|(name, _)| !is_changed(name));
+    let records: Vec<_> = usual.chain(changes.iter().cloned()).collect();
+    let (document, report) = convert_with(&records, &|name: &FileName| find_file(files, name));
     New { document, report }
 }
 
@@ -1168,7 +1212,10 @@ fn random_directions_are_reported() {
             &[("ForcedLR?", flag(forced))],
         );
         pattern.retain(|(name, _)| *name != "AvoidRepeatingDodgeDirections");
-        pattern.extend(avoids.map(|avoids| ("AvoidRepeatingDodgeDirections", flag(avoids))));
+        pattern.push((
+            "AvoidRepeatingDodgeDirections",
+            avoids.map_or(LACKING, flag),
+        ));
         let files = [("A.bot", moving(&["Slow"])), ("Slow.lmp", pattern)];
         let new = convert(&[], &files);
         if is_sure {
@@ -2880,6 +2927,23 @@ fn spawn_delay_is_the_bots_own() {
     };
     assert_eq!(delay("NORMAL"), ["0.5", "0.75", "false"]);
     assert_eq!(delay("INSTANT"), ["0.001", "0.001", "true"]);
+}
+
+/// The longest delay is never below the shortest one, also if the file has a smaller one or none (`AI_Spawner_Manager` 4469).
+#[test]
+fn the_longest_spawn_delay_is_at_least_the_shortest() {
+    let delay = |most: Option<f32>| {
+        let mut rules = vec![
+            ("CustomSpawnDelay?", flag(true)),
+            ("CustomSpawnDelay", number(2.0)),
+        ];
+        rules.extend(most.map(|most| ("CustomSpawnDelayMax", number(most))));
+        let new = convert(&rules, &[("A.bot", Vec::new())]);
+        ["MinRespawnDelay", "MaxRespawnDelay"].map(|key| new.get("Character", "A", key).to_owned())
+    };
+    for most in [None, Some(0.01)] {
+        assert_eq!(delay(most), ["2.0", "2.0"], "{most:?}");
+    }
 }
 
 /// A bot does not appear within the blocked area around another one, which

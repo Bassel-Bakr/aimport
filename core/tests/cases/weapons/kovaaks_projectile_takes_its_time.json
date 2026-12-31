@@ -1,12 +1,12 @@
 {
   "tests": "A projectile with 1000 cm/s needs more than a second to a bot 1500 cm away.",
-  "state": "unchecked",
-  "why": "The place where a ball begins and its radius have not been read. From the eyes, it needs 1.44 s for the 1442 cm to the side of the bot.",
+  "state": "from the game",
+  "where": "0x14108dc20: the ball begins at the camera, if the file moves it nowhere else. The bot is a ball with a radius of 100, its middle 1500 cm ahead and 15 cm above the camera. So the ball with its radius of 1 meets it after 1398 cm, which take 1.4 s with 1000 cm/s from 0.504 s on.",
   "game": "KovaaKs",
   "files": {
     "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "ScorePerHit": 1, "GameVersion": "3.9.16"},
     "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 1, "MainBBRadius": 30, "MainBBHeight": 170, "WeaponProfileNames": "Gun;;", "MainBBHasHead": false},
-    "Weapon Profile: Gun": {"DamagePerShot": 10, "Type": "Projectile", "TimeBetweenShots": 0.1, "MagazineMax": 0, "Category": "SemiAuto", "MuzzleVelocityMin": "X=1000.000 Y=0.000 Z=0.000", "MuzzleVelocityMax": "X=1000.000 Y=0.000 Z=0.000", "GravityScale": 0, "SpreadSSA": "0,0,0,0", "SpreadSSH": "0,0,0,0", "SpreadSCA": "0,0,0,0", "SpreadSCH": "0,0,0,0", "SpreadMSA": "0,0,0,0", "SpreadMSH": "0,0,0,0", "SpreadMCA": "0,0,0,0", "SpreadMCH": "0,0,0,0"},
+    "Weapon Profile: Gun": {"DamagePerShot": 10, "Type": "Projectile", "TimeBetweenShots": 0.1, "MagazineMax": 0, "Category": "SemiAuto", "MuzzleVelocityMin": "X=1000.000 Y=0.000 Z=0.000", "MuzzleVelocityMax": "X=1000.000 Y=0.000 Z=0.000", "GravityScale": 0, "SpreadSSA": "0,0,0,0", "SpreadSSH": "0,0,0,0", "SpreadSCA": "0,0,0,0", "SpreadSCH": "0,0,0,0", "SpreadMSA": "0,0,0,0", "SpreadMSH": "0,0,0,0", "SpreadMCA": "0,0,0,0", "SpreadMCH": "0,0,0,0", "ProjectileEnemyHitRadius": 1},
     "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
     "Dodge Profile: Go": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0},
     "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 100, "MainBBHeight": 200, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0}
@@ -22,7 +22,7 @@
     {"at": 0.5, "until": 1.45, "fires": true}
   ],
   "expects": [
-    {"points": 0, "at": 1.85},
-    {"points": 1, "at": 2.05}
+    {"points": 0, "at": 1.87},
+    {"points": 1, "at": 1.94}
   ]
 }

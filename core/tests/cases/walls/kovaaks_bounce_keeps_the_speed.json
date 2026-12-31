@@ -1,7 +1,7 @@
 {
   "tests": "A flying bot with BounceOffWalls goes back from a wall with its whole speed.",
-  "state": "unchecked",
-  "why": "The key leads the bot back to the wall while the bounce leads it away, and how both work together in the air has not been worked out.",
+  "state": "from the game",
+  "where": "0x14106fd70: with BounceOffWalls (+0x799), a character that hits something in the air gets the speed that it had before, mirrored at the side. The key leads the bot to its left with 700 cm/s² all the time. It is at the wall after 170 cm and 0.697 s with 488 cm/s, leaves it as fast, and is back where it began after as much time, just as it stands still. Without the bounce it would stay at the wall.",
   "game": "KovaaKs",
   "files": {
     "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
@@ -9,7 +9,7 @@
     "Weapon Profile: Gun": {"DamagePerShot": 10},
     "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Go", "DodgeProfileWeights": "1", "NoAiming": true},
     "Dodge Profile: Go": {"ToggleLeftRight": true, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0, "MinLRTimeChange": 9, "MaxLRTimeChange": 9, "InitialRightMovementState": "Left"},
-    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "Acceleration": 100000, "Friction": 0, "AirControl": 1, "BounceOffWalls": true}
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 500, "Gravity": 0, "MainBBType": "Spheroid", "MainBBRadius": 30, "MainBBHeight": 60, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0, "Acceleration": 700, "Friction": 0, "AirControl": 1, "BounceOffWalls": true, "AirAcceleration": 700}
   },
   "map": [
     {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
@@ -20,6 +20,7 @@
   "seconds": 2,
   "seed": 1,
   "expects": [
-    {"bot": 0, "way": [0, null, 0], "from": 0.05, "to": 1.5, "within": 5}
+    {"bot": 0, "way": [0, -168, 0], "from": 0.05, "to": 0.71, "within": 14},
+    {"bot": 0, "way": [0, 0, 0], "from": 0.05, "to": 1.41, "within": 4}
   ]
 }

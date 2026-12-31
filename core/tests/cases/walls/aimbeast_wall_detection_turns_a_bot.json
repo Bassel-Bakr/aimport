@@ -1,13 +1,13 @@
 {
   "tests": "A bot turns around before a wall within its range and flies between two walls.",
-  "state": "unchecked",
-  "why": "How far the bot goes on after its look has found the wall depends on its next look for its way and on how it brakes in the air, which has not been worked out by hand.",
+  "state": "from the game",
+  "where": "The mesh `SM_Cube_1x1` goes from its place 100 cm to +x, to -y and up (its ExtendedBounds: 50, -50, 50 with an extent of 50), and `DefaultShapeComplexity` = CTF_UseComplexAsSimple makes its sides the collision. AB_M_BOT 65533 to 65598: a new bot takes its first direction 3 * `Delta` after its begin, 0.15 s (`AB_M_BOT.defaults`), in frame 41 or 42. With 8000 cm/s² it is 15.6 cm behind one that has its 500 cm/s at once. 69481 to 69936 look in each frame how far the wall is from the `Left` socket of the ball, which is at its side (`sphere_c`). At less than the share `Wall Detection Horizontal Force Swap Threshold` of its range, here 0.2 of 400 cm, it chooses the other side after a Delay of 0.05 s (69881, 6667), and takes that up within 3 frames. In the air nothing but its 8000 cm/s² stops it, which takes 0.063 s and 15.6 cm. The wall on its left is at y = -500, so it looks at it from -395 on, at 0.99 s, and stands still at 1.12 s and y = -441. Then it goes 836 cm to the same place at the other wall, and stands still 1.8 to 1.86 s later. The frames of the look, the delay and the take-up leave 13 cm open there.",
   "game": "Aimbeast",
   "files": {
     "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
     "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun"},
     "gun.weap": {},
-    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true, "EnableBotMovement?": true, "MovementProfilesCount": 1.0, "MovementProfile01": "Go", "MovementProfileWeight01": 1.0, "MovementSpeed": 500.0, "MovementAcceleration": 8000.0, "GroundFriction": 8.0, "AirControl": 1.0, "ForceMaxAirAcceleration?": true, "DisableWallDetection?": false, "LockRotationOnSpawn?": true, "WallDetectionLeftRange": 200.0, "WallDetectionRightRange": 200.0, "WallDetectionForwardRange": 0.0, "WallDetectionBackRange": 0.0, "WallDetectionUpRange": 0.0, "WallDetectionDownRange": 0.0},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true, "EnableBotMovement?": true, "MovementProfilesCount": 1.0, "MovementProfile01": "Go", "MovementProfileWeight01": 1.0, "MovementSpeed": 500.0, "MovementAcceleration": 8000.0, "GroundFriction": 8.0, "AirControl": 1.0, "ForceMaxAirAcceleration?": true, "DisableWallDetection?": false, "LockRotationOnSpawn?": true, "Left Wall Detection Range": 400.0, "Right Wall Detection Range": 400.0, "Forward Wall Detection Range": 0.0, "Back Wall Detection Range": 0.0, "Up Wall Detection Range": 0.0, "Down Wall Detection Range": 0.0, "Wall Detection Horizontal Force Swap Threshold": 0.2},
     "Go.lmp": {"LeftWeight": 1.0, "RightWeight": 0.0, "ForcedLR?": true, "AvoidRepeatingDodgeDirections": true, "LeftMinTime": 9.0, "LeftMaxTime": 9.0, "RightMinTime": 9.0, "RightMaxTime": 9.0}
   },
   "map": [
@@ -19,7 +19,7 @@
   "seconds": 4,
   "seed": 1,
   "expects": [
-    {"bot": 0, "way": [null, null, 0], "from": 0.1, "to": 3.9, "within": 1},
-    {"goes_on": true}
+    {"bot": 0, "place": [null, -441, null], "at": 1.12, "within": 7},
+    {"bot": 0, "place": [null, 436.5, null], "at": 2.94, "within": 12.5}
   ]
 }

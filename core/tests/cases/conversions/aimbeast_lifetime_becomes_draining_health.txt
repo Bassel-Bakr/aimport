@@ -24,7 +24,7 @@ picture 120: the eyes of the player are at 0 0 1075, health 1, deaths 0
 converted, at most 0.000 cm apart in picture 119:
 picture 0: the eyes of the player are at 0 0 1075, health 1, deaths 0
 picture 0: the points are 0
-picture 0: the bullets are None
+picture 0: the bullets are Some([1, 1])
 picture 2: bot 0 life 0 of kind 0 begins at 1000 0 1000, health 100, size 1 1
 picture 6: bot 0 at 1000 0 1000, health 90
 picture 12: bot 0 at 1000 0 1000, health 80

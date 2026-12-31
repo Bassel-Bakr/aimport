@@ -45,11 +45,9 @@ picture 45: the eyes of the player are at 0 0 262.2, health 1, deaths 0
 picture 60: bot 0 at 1500 0 460, health 100
 picture 60: the eyes of the player are at 0 0 262.2, health 1, deaths 0
 picture 62: bot 0 is gone
-picture 68: bot 0 life 2 of kind 0 begins at 1500 0 460, health 100, size 1 1
-picture 75: bot 0 at 1500 0 460, health 100
 picture 75: the eyes of the player are at 0 0 262.2, health 1, deaths 0
-picture 90: bot 0 at 1500 0 460, health 100
 picture 90: the eyes of the player are at 0 0 262.2, health 1, deaths 0
+picture 92: bot 0 life 2 of kind 0 begins at 1500 0 460, health 100, size 1 1
 picture 105: bot 0 at 1500 0 460, health 100
 picture 105: the eyes of the player are at 0 0 262.2, health 1, deaths 0
 picture 120: bot 0 at 1500 0 460, health 100

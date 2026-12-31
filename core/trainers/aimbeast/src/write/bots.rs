@@ -29,6 +29,7 @@ use crate::jump::air::time_in_air;
 use crate::jump::{boosts, leaps};
 use crate::movement::freezes;
 use crate::movement::write::Life;
+use crate::path::flights;
 use crate::reaction::hits::{Hits, Shots};
 use crate::reaction::knockback::bot_records;
 use crate::reaction::pushes::Pushes;
@@ -147,6 +148,8 @@ pub(crate) struct Fixtures {
     rebound: Option<Rebound>,
     /// Whether a hit on it ends the run.
     ends: bool,
+    /// Whether launch pads send it at the player, so that it does not grow in its place.
+    is_thrown: bool,
     /// Records for what others do to it, and what is lost of that.
     effect: Effect,
 }
@@ -173,6 +176,7 @@ impl Fixtures {
             lead: self.lead,
             rebound: self.rebound,
             ends: self.ends,
+            is_thrown: self.is_thrown,
         };
         write_bot(
             name,
@@ -251,6 +255,7 @@ impl Cast<'_> {
                 .and_then(|(map, obstacles)| Lead::of(bot, map.areas(&kind.name), obstacles)),
             rebound: self.rebounds.get(&kind.name).copied(),
             ends: overhead::ends_run(self.source, bot),
+            is_thrown: flights::common(kinds).is_some(),
             effect,
         }
     }
@@ -613,6 +618,7 @@ fn write_bot(
     records.push(("LockRotationOnSpawn?", Value::Bool(bot.value.keeps_view)));
     reasons.extend(gain_loss(character, influences.can_hurt));
     let rebound = influences.rebound;
+    let is_thrown = influences.is_thrown;
     records.extend(physics_records(
         &character.movement,
         Steering::of_bot(&bot.value, influences.turns.strength()),
@@ -635,7 +641,8 @@ fn write_bot(
     records.extend(leap.map_or(Vec::new(), |(boost, along)| {
         leaps::records(boost, along, character)
     }));
-    if let Some(approach) = &bot.value.approach {
+    let approach = bot.value.approach.as_ref();
+    if let Some(approach) = approach.filter(|_| !is_thrown) {
         records.extend(growth::records(approach));
         reasons.push(IN_PLACE);
     }

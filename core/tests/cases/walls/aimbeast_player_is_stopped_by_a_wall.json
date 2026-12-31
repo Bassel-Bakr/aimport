@@ -1,7 +1,7 @@
 {
   "tests": "A wall ahead stops the player.",
-  "state": "unchecked",
-  "why": "Where the sides of the block are only comes from our own constants (constants/aimbeast/blocks.json), and nobody has compared them with its mesh for this case. All else is from the code. `SM_Cube_1x1` goes from its place 100 cm to +x, to -y and up (constants/aimbeast/blocks.json, from the mesh of the game). So the wall begins at x = 300, and the capsule of the player has a radius of 26 (`AB_C_Trainer.defaults`). He gets no nearer than x = 274.",
+  "state": "from the game",
+  "where": "The mesh `SM_Cube_1x1` goes from its place 100 cm to +x, to -y and up (its ExtendedBounds: 50, -50, 50 with an extent of 50), and `DefaultShapeComplexity` = CTF_UseComplexAsSimple makes its sides the collision. So the wall begins at x = 300, and the capsule of the player has a radius of 26 (`AB_C_Trainer.defaults`). He gets no nearer than x = 274, and the engine stops a sweep up to 0.125 cm before a hit.",
   "game": "Aimbeast",
   "files": {
     "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},

@@ -1,7 +1,7 @@
 {
   "tests": "A bot with a jetpack rises while it holds its jump key.",
-  "state": "unchecked",
-  "why": "The thrust and the highest speed of a jetpack have not been read for this case.",
+  "state": "from the game",
+  "where": "0x14106c440: in each frame with the key down, the thrust gives the bot 4000 / 240 = 16.67 cm/s if it rises with no more than JetpackMaxZVelocity, 400 here. The pull of the world is `DefaultGravityZ` = -800 in the `DefaultEngine.ini` of KovaaKs. So it loses 3.33 in each frame, and once it has 400 it gets one push in five frames, which is 405 to 408 cm/s on average. 0x141030280 holds the key from the begin on. A tank that the file leaves out is enough for 5 s (`ProfileDefaults`).",
   "game": "KovaaKs",
   "files": {
     "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
@@ -19,6 +19,6 @@
   "seconds": 2,
   "seed": 1,
   "expects": [
-    {"bot": 0, "way": [0, 0, 400], "from": 1.0, "to": 1.9, "within": 200}
+    {"bot": 0, "way": [0, 0, 366], "from": 1.0, "to": 1.9, "within": 2}
   ]
 }

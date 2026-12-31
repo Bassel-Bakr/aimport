@@ -7070,31 +7070,40 @@ fn convert_flight(distance: f64, [top, player, bot, body]: [&str; 4], others: &s
     ))
 }
 
-/// Asserts that a bot grows until it dies, and that nothing of its abilities is lost.
+/// Asserts that a bot flies straight at the player until it dies, or grows instead, and that nothing of its abilities is lost.
 #[track_caller]
-fn assert_flight(files: &Files, life: f32) {
+fn assert_flight(files: &Files, life: f32, grows: bool) {
     files.assert_records(
         "Box - A.bot",
         &[
             ("LifeTime?", flag(true)),
             ("LifeTime", float(life)),
-            ("EnableSizeShifting?", flag(true)),
-            ("SizeShiftEndTrigger", text("NONE")),
+            ("EnableSizeShifting?", flag(grows)),
         ],
     );
+    if grows {
+        files.assert_records("Box - A.bot", &[("SizeShiftEndTrigger", text("NONE"))]);
+    }
+    let map = files.parts.iter().find(|(name, _)| name.ends_with(".map"));
+    let mut records = map.expect("there is a map").1.records.iter();
+    let has_pads = records.any(|record| {
+        let is_full = matches!(&record.value, Value::Structs(pads) if !pads.elements.is_empty());
+        record.name.to_string() == "JumpPads" && is_full
+    });
+    assert_eq!(has_pads, !grows);
     assert!(!loses_abilities(files), "{}", files.report);
 }
 
-/// A bot that flies at the player and explodes there grows in its place until then. It takes points
+/// A bot that flies at the player and explodes there does that from a launch pad. It takes points
 /// away at the end.
 #[test]
-fn bots_that_fly_at_the_player_grow() {
+fn bots_fly_at_the_player() {
     let top = "ScorePerKill=1\nScoreLossPerDamageTaken=0.5";
     let bot = "UseWeapons=true";
     let body = "AbilityProfileNames=Go.abilmov;;\nWeaponProfileNames=Touch;;";
     let others = format!("{APPROACH}{CONTACT}");
     let files = convert_flight(10_000.0, [top, "", bot, body], &others);
-    assert_flight(&files, 2.078);
+    assert_flight(&files, 2.078, false);
     files.assert_records(
         "Box - A.bot",
         &[
@@ -7106,7 +7115,7 @@ fn bots_that_fly_at_the_player_grow() {
     assert!(!reasons(&files, "[Bot Profile] A").contains("do not shoot"));
     let regains = format!("{body}\nHealthRegenPerSec=-100");
     let files = convert_flight(10_000.0, [top, "", bot, &regains], &others);
-    assert_flight(&files, 1.0);
+    assert_flight(&files, 1.0, false);
 }
 
 /// A bot that flies at the player and has nothing that kills it grows and then keeps its size. Its melee
@@ -7169,7 +7178,7 @@ fn bots_that_fly_into_a_deadly_zone_die_there() {
              AIMaxTargDist={farthest}\n"
         );
         let files = convert_text(&place_text(&sections, &objects.join(",")));
-        assert_flight(&files, 1.1);
+        assert_flight(&files, 1.1, false);
         files.assert_records("Box - A.bot", &[events]);
     }
 }
@@ -7216,7 +7225,7 @@ fn bots_that_fly_back_grow_and_shrink() {
     ] {
         let others = format!("{others}[Weapon Profile]\nName=Strong\nDamagePerShot=100\n");
         let files = convert_flight(10_100.0, [top, player, "", body], &others);
-        assert_flight(&files, 2.91);
+        assert_flight(&files, 2.91, true);
         let found = reasons(&files, "[Bot Profile] A").contains("in steps");
         assert_eq!(found, has_steps, "{}", files.report);
     }

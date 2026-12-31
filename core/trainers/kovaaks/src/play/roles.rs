@@ -6,6 +6,7 @@ use super::{abilities, adapting, controller, dresses, plain, skins};
 use crate::KOVAAKS;
 use crate::common::engine::pull;
 use crate::common::kinds::own_name;
+use crate::common::rise::shape_of;
 use crate::common::waypoints::Route;
 use crate::file::kinds::{BOT, CHARACTER, ROTATION};
 use crate::file::profiles::Profiles;
@@ -57,15 +58,6 @@ struct Frame {
     offset: [Point; 2],
 }
 
-/// Returns the shape that a scenario names.
-fn shape_of(text: &str) -> Shape {
-    match text {
-        text if text.eq_ignore_ascii_case("Spheroid") => Shape::Sphere,
-        text if text.eq_ignore_ascii_case("Cuboid") => Shape::Box,
-        _ => Shape::Cylinder,
-    }
-}
-
 impl Frame {
     /// Reads the body of a character from a scenario, which is so old that its offsets are turned or not. A ball is as high as it is wide,
     /// and one that is written higher appears higher (0x141186140).
@@ -98,6 +90,12 @@ impl Frame {
             head,
             offset,
         }
+    }
+
+    /// Returns the height of its capsule while it stands upright, which holds its head too (0x141073510).
+    fn whole(&self) -> f64 {
+        let head = self.head.map_or(0.0, |head| 2.0 * head.radius + head.gap);
+        self.height + head
     }
 
     /// Returns how far the middle of its body without its head is below its middle.
@@ -169,6 +167,7 @@ impl Frame {
             .map_or(0.0, |head| (2.0 * head.radius + head.gap).max(0.0));
         Sizes {
             trunk: self.height,
+            radius: self.radius,
             low: body.signed("CrouchHeightModifier"),
             feet: trunk / 2.0 + crown,
             eyes: parse_vector(body.text("CameraOffset")),
@@ -335,11 +334,13 @@ fn heirs<'a>(
     heirs.collect()
 }
 
-/// Reads how a character moves. The arena hides it while it appears, so its jump key does not wait for that as well. Only one without a
+/// Reads how a character moves. Its hitbox is only its capsule here, which has no other head. The arena hides it while it appears, so its jump key does not wait for that as well. Only one without a
 /// profile brakes with a friction of its own (bit 0 at +0x1f0, which 0x1410717e0 clears). Its profile decides whether the friction of the air always counts, whatever
 /// a dash or its death does to its gravity (+0x680 and +0x82d in 0x141072160).
 fn character(name: &str, body: &Settings, gift: Gift) -> Character {
     let mut character = characters::read(name, body, false);
+    character.hitbox.height = Frame::read(body, false).whole();
+    character.hitbox.head = None;
     let drags = body.flag("IsFlyer") || body.signed("Gravity") <= 0.0;
     character.movement.rules.drags = Some(drags);
     if gift != Gift::All {

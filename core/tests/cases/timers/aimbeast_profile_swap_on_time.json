@@ -1,7 +1,7 @@
 {
   "tests": "A bot with two movement profiles changes to the other one after SwapProfileTimeMin.",
-  "state": "unchecked",
-  "why": "The moment of the change is known (AB_M_BOT 97116: 1 s after the life begins, in frame 245), but not how fast the bot stops on the ground by BrakingFriction and BrakingDeceleration.",
+  "state": "from the game",
+  "where": "AB_M_BOT 97116: the movement profile changes 1 s after the life begins, in frame 245. `Stay` has no weight at all, so no chance is above 0 (64113 to 65135), and without a forced side that is `None` (63676). Without a direction, a BrakingDeceleration of 5000 stops the 500 cm/s within 0.1 s on the ground. `LockRotationOnSpawn?` turns the bot back like its point in each frame (59674 to 59720), so its left is -y. The controller turns it to the player for the rest of a frame, by a few degrees, which takes less than 1 cm from 100. ",
   "game": "Aimbeast",
   "files": {
     "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
@@ -19,7 +19,7 @@
   "seconds": 2,
   "seed": 1,
   "expects": [
-    {"bot": 0, "way": [null, -250, 0], "from": 0.4, "to": 0.9, "within": 60},
-    {"bot": 0, "way": [null, 0, 0], "from": 1.7, "to": 1.95, "within": 1}
+    {"bot": 0, "way": [null, -250, 0], "from": 0.4, "to": 0.9, "within": 2.5},
+    {"bot": 0, "way": [0, 0, 0], "from": 1.7, "to": 1.95, "within": 0}
   ]
 }
