@@ -6,6 +6,7 @@
 mod moments;
 
 use crate::SIMULATION;
+use crate::rooms::Rooms;
 use crate::score::score;
 use crate::session::{self, Fire, Guard};
 use crate::stage::alarms::Crew;
@@ -69,20 +70,26 @@ pub async fn perform<R: Rule>(
             all
         }
     };
-    let obstacles = build(
-        Obstacles::of(map),
-        Surface::stops_characters,
-        Surface::stops_characters,
-    );
+    let is_still = customs.is_hollow && changing.is_empty() && customs.contained.is_empty();
+    let kept = is_still.then(|| Rooms::of(map, &customs.meshes));
+    let own = kept.is_none().then(|| {
+        build(
+            Obstacles::of(map),
+            Surface::stops_characters,
+            Surface::stops_characters,
+        )
+    });
+    let obstacles = kept.as_deref().map(Rooms::solid).or(own.as_ref());
+    let obstacles = obstacles.expect("they are kept or built");
     let bots = &without_healing(&scenario.bots.value);
     let player = scenario.player.as_ref().map(|player| &player.value);
     let speed = scenario.time_scale.value.max(SIMULATION.scene.slowest);
     let roles = bots.kinds.iter();
     let eyes = player.map_or(0.0, |player| player.character.eye_height);
-    let roles = roles.map(|kind| Role::new(kind, &bots.kinds, map, &obstacles));
+    let roles = roles.map(|kind| Role::new(kind, &bots.kinds, map, obstacles));
     let roles = roles.map(|role| role.map(|role| role.facing(eyes)));
     let roles: Vec<_> = roles.collect();
-    let spawn = first_spawn(scenario, map, &obstacles);
+    let spawn = first_spawn(scenario, map, obstacles);
     let stand = player.zip(spawn.as_ref());
     let seed = match &show {
         Show::Watch(wish) => wish.seed,
@@ -91,7 +98,7 @@ pub async fn perform<R: Rule>(
     let stand = stand.map(|(player, spawn)| {
         let possession = player.possession.as_ref().map(|it| &it.value);
         let stand =
-            Stand::new(&player.character, spawn, (map, &obstacles), beat).led_by(possession, seed);
+            Stand::new(&player.character, spawn, (map, obstacles), beat).led_by(possession, seed);
         let places = map.player_spawns.iter();
         let places = places.map(|spawn| (spawn.position, spawn.rotation));
         let views = map.player_spawns.iter().map(|spawn| spawn.rotation);
@@ -105,11 +112,18 @@ pub async fn perform<R: Rule>(
     let screens = |contained: fn(Surface) -> bool| {
         build(Obstacles::screens(map), Surface::stops_shots, contained)
     };
-    let walls = &[
-        screens(Surface::stops_shots),
-        screens(ends_balls).with_zones(map),
-    ];
-    let rooms = [&obstacles, &walls[0], &walls[1]];
+    let own = kept.is_none().then(|| {
+        [
+            screens(Surface::stops_shots),
+            screens(ends_balls).with_zones(map),
+        ]
+    });
+    let walls = kept
+        .as_ref()
+        .map(|rooms| [rooms.screens(), rooms.shields()]);
+    let walls = walls.or(own.as_ref().map(<[_; 2]>::each_ref));
+    let walls = walls.expect("they are kept or built");
+    let rooms = [obstacles, walls[0], walls[1]];
     let (film, changes) = match show {
         Show::Watch(wish) => {
             let stage = Stage::new(
@@ -121,12 +135,12 @@ pub async fn perform<R: Rule>(
             );
             let stage = stage.ruled_by(customs).within(rooms);
             let guest = stand.as_ref().map(|stand| Guest::new(stand, spawn));
-            watch(stage, guest, walls.each_ref(), &wish, speed)
+            watch(stage, guest, walls, &wish, speed)
         }
         Show::Play { seed, talk } => {
             let stage = Stage::new(bots, &roles, &manner, (seed, beat), true);
             let stage = stage.ruled_by(customs).within(rooms);
-            session::host(stage, stand.as_ref(), walls.each_ref(), speed, talk).await;
+            session::host(stage, stand.as_ref(), walls, speed, talk).await;
             Default::default()
         }
     };

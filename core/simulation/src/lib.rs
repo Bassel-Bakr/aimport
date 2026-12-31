@@ -8,6 +8,7 @@ pub mod judge;
 pub mod numbers;
 pub mod poses;
 pub mod renewals;
+pub mod rooms;
 #[cfg(any(test, feature = "samples"))]
 pub mod samples;
 pub mod scene;

@@ -108,8 +108,14 @@ Each step gave the same fingerprint for 1,200 runs of 400 scenarios and the same
 | Step | Playing Aimbeast | Converting 8 scenarios |
 |---|---|---|
 | Lists of timers are only told if something in them has changed, a remembered box without walls, no list of 512 places that is made empty for each movement | -27% | -17% |
+| Runs with the same map one after the other share its walls (`core/simulation/src/rooms.rs`), if no block of it moves | -10% more | -6% more |
 
-What did not help: ending a look for walls where the sight of the bot ends. It is still there, because the remembered box needs it.
+What did not help:
+
+- **Ending a look for walls where the sight of the bot ends.** It is still there, because the remembered box needs it.
+- **A tree with four parts for each branch (BVH4)**, whose boxes were tested together. Its results were the same, and in two races it took between 0.1% and 2.9% less time for playing Aimbeast, which is as much as chance makes. The remembered box already avoids most of these tests, and large walls overlap, so a line gets into most boxes anyway.
+
+**Memory [measured].** 4% of the time for converting goes into reserving and freeing memory, and 98% of that is outside of the loop over the frames, where each run is prepared.
 
 ## Ideas, in the order in which they should be tried
 
@@ -119,10 +125,12 @@ Nothing here is built. Each one needs a count or a measurement first, and has to
 2. **Do not ask timers that cannot have changed**, instead of comparing them.
 3. **Smaller columns for Aimbeast**, or the height as a third part of the grid, so that blocks far above or below do not come up.
 4. **Exact distances for several blocks at once** with SIMD, or a direct formula for an upright capsule and a straight box, if that gives the same digits.
-5. **A tree with four parts for each branch** (BVH4), whose boxes are tested together with SIMD. It needs numbers of 32 bits that are rounded outwards, so that no block gets lost. The browser has SIMD for four of them, too.
+5. **Share the walls of maps with moving blocks, too:** the still ones never change, so only the moving ones have to be made anew for each run.
 6. **A structure for zones**, like that for blocks, in maps with many of them. A zone on the way has to be found with the same time and in the same order.
 7. **Hot and cold data apart:** the box, the sides and the kind of a block in one small value, the rest elsewhere.
-8. **Fewer runs in a conversion:** stop a candidate as soon as it is clearly worse than the best one.
+8. **Snapshots of a run:** the whole state every few seconds, so that somebody can go back to a moment and play on from there, also with another setting. The same state with the same random numbers always goes on in the same way. That is for the app and for finding
+   mistakes. Candidates of a conversion differ from the first second on, so it saves little there.
+9. **Fewer runs in a conversion:** stop a candidate as soon as it is clearly worse than the best one.
 
 Not planned:
 

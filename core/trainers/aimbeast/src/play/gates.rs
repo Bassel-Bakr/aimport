@@ -19,9 +19,9 @@ use crate::spawn::write::mark;
 use contracts::scenario::Scenario;
 use contracts::scenario::map::Area;
 use contracts::scenario::profiles::Hitbox;
-use geometry::solid::Surface;
 use geometry::space::Point;
 use physics::obstacles::Obstacles;
+use simulation::rooms::Rooms;
 use simulation::stage::gates::{Closing, Fitting, Gate, Gates, Reach};
 use simulation::zones::gait::Build;
 use support::settings::Settings;
@@ -180,21 +180,21 @@ pub(crate) fn place(
     let Some(map) = map else {
         return;
     };
-    let obstacles = Obstacles::of(map);
+    let meshes = meshes(&profile);
+    let rooms = Rooms::of(map, &meshes);
+    let (obstacles, hollow) = (rooms.filled(), rooms.solid());
     let spawns = points.iter().map(|(spawn, _)| spawn);
     let areas = |kind: &Option<Entering>| -> Vec<Area> {
         let height = kind.iter().map(|kind| kind.height);
         let areas = height.flat_map(|height| spawns.clone().map(move |spawn| (spawn, height)));
         areas
-            .map(|(spawn, height)| area(spawn, height, &obstacles))
+            .map(|(spawn, height)| area(spawn, height, obstacles))
             .collect()
     };
     gates.areas = kinds.iter().map(areas).collect();
     let places = spawns.clone().map(|spawn| spawn.position);
-    let meshes = meshes(&files.load(&MAP, &[], &scenario.map.value));
-    let hollow = Obstacles::of(map).emptied(map, Surface::stops_characters, [&meshes, &[]]);
     let fittings = kinds.iter().map(|kind| match kind {
-        Some(kind) => kind.fitting(places.clone(), &hollow),
+        Some(kind) => kind.fitting(places.clone(), hollow),
         None => Fitting::default(),
     });
     gates.fittings = fittings.collect();
