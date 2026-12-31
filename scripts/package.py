@@ -12,6 +12,8 @@ import sys
 import tomllib
 from pathlib import Path
 
+import release_check
+
 ROOT = Path(__file__).resolve().parent.parent
 """The folder of the repository."""
 
@@ -157,6 +159,7 @@ def version():
 
 def main():
     """Builds, checks and writes the program."""
+    release_check.require()
     texts = TARGET / "LICENSES.txt"
     texts.parent.mkdir(parents=True, exist_ok=True)
     texts.write_bytes(licenses(build_page(TARGET / "page"), "aimport-desktop").encode())

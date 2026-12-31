@@ -1408,6 +1408,14 @@ fills the screen and gets its old size back, and refuses other addresses. Not ch
 one in `Cargo.toml`, which follows [Semantic Versioning](https://semver.org), and the tag is the same with a `v` before it. The rest of the docs says `AimPort.exe` for it.
 The settings do not depend on the name, so a new version finds those of the one before.
 
+**The check before it.** `python scripts/release_check.py` converts every installed scenario to the other game and back (`corpora_convert` in `core/tests/corpus.rs`), which takes about half an hour, and writes down what it has found and in which code: a fingerprint of everything that a conversion depends on. `package.py` builds nothing if
+
+- that check has not run, or anything of this code has changed since then, also what is not committed yet,
+- or it has found a difference that is not in `scripts/known_differences.tsv`, or one in there is right now.
+
+The list has the scenarios whose reports lack a difference, with the kind of it, from before this rule. It only gets shorter. A changed version number, the docs, the page and the tests do not count as other code. There is no way around it in the script, because 0.2.0-beta.3 came out before this check had seen its last two fixes. Limit: GitHub builds the page
+for the browser from the same code, but without this check, because it has no games. So the program comes first.
+
 - The program needs no other files, not even the runtime of Visual C++ that many computers lack.
 - It is built with the profile `desktop` of `Cargo.toml`, which has the settings of the browser version: the compiler sees all crates as one (`lto`), which takes longer. The rules of the simulation are
   compiled too (docs/logic.md, "Compiled rules"). `cargo build --release` has neither.
