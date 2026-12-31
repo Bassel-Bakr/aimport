@@ -541,3 +541,25 @@ fn invisible_blocks_take_bots_away() {
     assert!(dies(Some(["Objects", "ObjectsTransform"])));
     assert!(dies(Some(["InvisibleWalls", "InvisibleWallsTransform"])));
 }
+
+/// A block in the list of the walls that nobody sees is hidden, whatever its kind is (`Main_GI` 59088), and still stops the shots of a bot. One in the other list is a plain wall.
+#[test]
+fn blocks_among_the_invisible_walls_are_unseen() {
+    let play = |[names, places]: [&'static str; 2]| {
+        let block = "/Game/Aimbeast/Editor/Blocks/SM_Cube_1x1.SM_Cube_1x1_C";
+        let duel = Duel {
+            map: vec![
+                (names, Value::Strs(vec![block.into()])),
+                things(places, &[([500.0, 500.0, 500.0], [0.5, 10.0, 10.0])]),
+            ],
+            ..Duel::default()
+        };
+        let (moments, scene) = duel.play(2 * RATE);
+        let is_hurt = moments.iter().any(|moment| moment.health < 1.0);
+        let kinds: Vec<_> = scene.solids.iter().map(|thing| thing.kind).collect();
+        (kinds, is_hurt)
+    };
+    assert_eq!(play(["Objects", "ObjectsTransform"]), (vec!["wall"], false));
+    let hidden = play(["InvisibleWalls", "InvisibleWallsTransform"]);
+    assert_eq!(hidden, (vec!["unseen"], false));
+}

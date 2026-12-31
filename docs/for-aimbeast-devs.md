@@ -79,7 +79,7 @@ has `KillLimit` for that.
 **13. Flight and distance for each movement profile (130).** All movement profiles of an Aimbeast bot share these settings.
 *Proposal:* let a profile override them, as it can override its swap time.
 
-**14. Range of weapons (123).** KovaaKs weapons can have a longest range, do less damage far away and shoot through bots.
+**14. Range of weapons (123).** KovaaKs weapons can have a longest range, do less damage far away and shoot through bots. Bots need a range for their weapons too: with one, an enemy could hurt whoever comes close, as with the bites of KovaaKs (13 scenarios).
 *Proposal:* a range, a distance where the damage starts to fall, the damage at the end, and a switch to pierce bots.
 
 **15. Bouncing off walls (122).** With `BounceOffWalls`, a KovaaKs bot in the air keeps its whole speed at a wall and goes back like a

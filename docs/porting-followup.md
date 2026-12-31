@@ -3337,6 +3337,14 @@ scenarios. Nothing of it was tried in the game.
 1,100 cm/s², and its speed up stays below about 1,400 cm/s **[played in the simulation]**. So the bot goes up and down through 30 m, and in Aimbeast it stays on the ground: these scenarios are 58 to 64% like the original. `Boost` in the neutral scenario gives a bot a speed up instead of adding one, so this needs a push that adds to the
 speed that the bot has. Whether an event or the jetpack of Aimbeast can do the same is not looked at yet.
 
+**A weapon with a short range for bites [measured in the simulation, not built].** The way is in C-118: a ball that falls so strongly that it only reaches so far. What a bite needs besides was looked at on 2026-12-31:
+
+- *How far it reaches does not follow from its sizes.* A bot only tries a bite within `AIMaxTargDist` and while the player is within `AIMaxTargFOV` of its view (0x141039790). In "Survive!", the ball reaches 1,000 cm and the limit is 500 cm, but the bite kills a player who stands still only at 79 cm. With an angle of 360 instead of 15 degrees, it does at 483 and 491 cm.
+- *A bot that only bites after a hit* (`AIDamageReaction`), as in "Infernal Maze", has no time between two bites: the ball then stays for the 100 s of `AbilityDuration`.
+- *A ball takes time.* If it flies as long as the pause between two bites, which is 1.1 s in "Survive!", it hits a player who stands still at 30 to 1,000 frames per second. At 60 frames per second it hits one who walks at 250 cm/s with 2 to 4 of 18 shots, and at 600 cm/s with 1 at most. The bite of KovaaKs hits at once.
+
+Of the 10 installed scenarios whose bots have a bite with damage, 5 have a player whom nothing hurts, one ("Doom") has bites that need 600 s of charge, one is seen from above ("Infernal Maze"), and in one ("Geometry Dash Lvl 1") the bot bites only ahead. That leaves "Survive!" and "PulseShot Valorant Adapt", and in both, the player cannot walk.
+
 ## C-049: Pushes up and stops by a timer, and several abilities
 
 **Aimbeast [confirmed]** (`AB_M_BOT.txt` L1153-1160, L721, L7856-7861, and docs/aimbeast-decompiled-gaps.md, section 4).
@@ -8036,6 +8044,12 @@ the trigger. The shots go straight down from the eyes, so they hit whoever is wh
 **Aimbeast [read]** (`AB_C_Trainer`, 1161 to 1190 and 3659 to 3664). The camera behind the player is a setting of the person who plays (`DefaultCameraMode`, `TPCameraOffsetX`, `Y` and `Z` in `Config.cfg`), and a key. A scenario can only forbid it (`DisableThirdPerson?`). The mouse always turns the view, by at most 89.9° down (0x142ee9159). A start that looks down leans the whole body, so that it can hardly walk (0x1429f7220).
 
 **Touching instead of shooting [open].** The player of these scenarios walks into bots instead of shooting at them. Until 30 December 2026 there was a workaround, but its sizes, distances and tolerances were made up, so it is gone (docs/constants.md, "Where a number comes from"). So the player is always where the camera was, as below, and shoots down.
+
+**A bot with a short range [read, measured in the simulation, not built].** If no way leads a ball of a bot to the player with its speed, the game takes it away at once (`AB_Projectile` 8101 to 8413). So a ball that falls strongly has a range along the ground: `R = speed² / (1350 * ProjectileGravityScale)`, or `sqrt(R² - 2 * R * h)` if it aims `h` higher than it starts. It also hits a player who stands still, and never through a wall.
+The weapon needs `GameVersion` 1.9 (180 to 272). A twin of each enemy at the height of the player could have it. Two things were wrong with the plan for that, so it is not built:
+
+- *The pause between two shots cannot be the time of the flight.* It is 0.01 s in "Infernal Maze" and "The World's Hardest Scenario" (`TimeBetweenShots`). A ball that flies for 0.01 s at most falls through the floor within one frame of a slow computer. For a range of 232 cm, it hit up to 241 cm at 90 to 1,000 frames per second, but only up to 102 cm at 60 and up to 56 cm at 30.
+- *The player of the source does not die where both bodies touch.* In "Infernal Maze" that would be 300 cm, but in 28 played runs the enemy was 185 to 238 cm away, because the explosion of the shot has to hurt it first, and then it bites. In "The World's Hardest Scenario" it would be 55 cm, and in 30 runs it was 38 to 52 cm.
 
 **Bots that can die and move faster** [chosen] (`core/trainers/aimbeast/src/write/overhead.rs`). A touch would also take them away at a wall. So the player is where the camera was:
 

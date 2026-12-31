@@ -130,6 +130,7 @@ pub(crate) async fn play(
     scene.time_limit = customs.end.limit;
     scene.camera = customs.camera;
     hide_pads(&mut scene, &map);
+    hide_blocks(&mut scene);
     let casts = scene.bots.iter_mut().zip(&scenario.bots.value.kinds);
     for (cast, kind) in casts {
         let own = name(kind).and_then(|name| owns.get(name));
@@ -161,6 +162,16 @@ fn hide_pads(scene: &mut Scene, map: &Profile) {
     }
     for thing in scene.zones.iter_mut().filter(|thing| thing.kind == "throw") {
         thing.kind = "pad";
+    }
+}
+
+/// Says of the blocks of a scene that stop shots without being shown that nobody sees them (`Main_GI` 59088, `Container` 2303).
+fn hide_blocks(scene: &mut Scene) {
+    let changing = scene.blocks.iter_mut().flat_map(|block| &mut block.things);
+    for thing in scene.solids.iter_mut().chain(changing) {
+        if thing.kind == "glass" {
+            thing.kind = "unseen";
+        }
     }
 }
 

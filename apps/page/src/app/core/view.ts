@@ -67,6 +67,7 @@ const COLOURS: Record<ThingKind, Colour> = {
   wall: [0.56, 0.61, 0.66, 1],
   scenery: [0.56, 0.61, 0.66, 1],
   glass: [0.6, 0.8, 0.95, 0.25],
+  unseen: [0.6, 0.8, 0.95, 0.25],
   clip: [0.7, 0.5, 0.95, 0.18],
   shots: [0.95, 0.85, 0.4, 0.18],
   hurt: [0.95, 0.3, 0.25, 0.5],
@@ -361,7 +362,7 @@ function link(gl: WebGL2RenderingContext): WebGLProgram {
 
 /** Tells whether something is only in the picture with "Invisible walls", such as what ends the run (docs/app.md). */
 export const isHidden = ({ kind }: Pick<Thing, 'kind'>): boolean =>
-  ['clip', 'shots', 'pad', 'hurt'].includes(kind);
+  ['unseen', 'clip', 'shots', 'pad', 'hurt'].includes(kind);
 
 /** Returns the numbers of the meshes of some things with their colours. */
 function listsOf(things: Thing[], colours = things.map(colourOf)): Record<Layer, number[]> {

@@ -187,7 +187,7 @@ pub struct Press {
 /// Something in the map.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Thing {
-    /// What it does: `wall`, `glass`, `clip`, `shots`, `scenery`, `hurt`, `move`, `throw`, or `pad` for something that throws and that nobody sees.
+    /// What it does: `wall`, `glass`, `clip`, `shots`, `scenery`, `hurt`, `move`, `throw`, `pad` for something that throws and that nobody sees, or `unseen` for something that stops everything and that nobody sees.
     pub kind: &'static str,
     /// Its flat sides, each with its corners in their order.
     pub sides: Vec<Vec<[f32; 3]>>,

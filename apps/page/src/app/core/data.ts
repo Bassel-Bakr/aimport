@@ -17,7 +17,7 @@ export interface Line {
 
 /** What a wall, a piece of scenery or a zone is. */
 export type ThingKind =
-  'wall' | 'scenery' | 'glass' | 'clip' | 'shots' | 'hurt' | 'move' | 'throw' | 'pad';
+  'wall' | 'scenery' | 'glass' | 'unseen' | 'clip' | 'shots' | 'hurt' | 'move' | 'throw' | 'pad';
 
 /** Something in the map. */
 export interface Thing {

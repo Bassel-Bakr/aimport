@@ -92,7 +92,7 @@ A second weapon to choose comes last of all.
 | Lives, and some ways to end a run | 177 |
 | Range of bullets, less damage far away, parts of bullets | 123 |
 | Bots that push other bots | 123 |
-| Melee hits of bots on the player or on other bots (C-048) | 13 |
+| Melee hits of bots on the player or on other bots (C-048 says why the weapon of a bot does not stand in for them yet) | 13 |
 | Shots of abilities of bots, unless a bot only kills itself with them (C-048) | 10 |
 | A second dash of a bot, because a bot blinks in only one way (C-046) | 5 |
 | Conditions for the points for distance, and points for strafes besides those for distance (C-050) | 12 |
@@ -275,7 +275,7 @@ These places play simplified bots in all conversions, in the order in which they
   before version 1.9, they also decide how far it looks.
 - **Room of more than 10,000 cm.** The line with which the game looks for room above and below a bot is 10,000 cm long, and nothing on it counts as enough room (`Check Ceiling Clearance` 378 and 774, `Check Floor Clearance` 315 and 711). Here, the line has no end. So with a jump or a jetpack that wants
   more room than that, a wall that is farther away than 10,000 cm but closer than what the bot wants stops it only here. The check of numbers cannot look up this length.
-- **Bots of the kind HUMAN do not shoot**, and balls of bots aim at the middle of the player and not at a bone of the back (`AB_Projectile` 7599 to 7717). Both places are only in the models.
+- **Bots of the kind HUMAN do not shoot**, and balls of bots aim at the middle of the player and not at a bone of the back (`AB_Projectile` 7599 to 7717). In first person, that bone (`spine_03`) stays 44.05 cm above the middle: 129.05 cm in the first frame of `Rifle_Idle`, and the mesh is 85 cm below the middle (`AB_C_Trainer.defaults.txt` 219). In third person it is 42.10 to 45.63 cm. The number is in no text of the folder `decompiled`, so the check of numbers cannot look it up (docs/constants.md), and the simulation still aims at the middle. A ball that falls so strongly that it only reaches `R` along the ground really gets `sqrt(R² - 2 * R * 44.05)` far, such as 252 cm instead of 300.
 - **`SWITCH WEAPON` in the middle of an event.** The game gives the player the other weapon at once, and one that holds the trigger can shoot before the rest of the event happens (`Execute Event` 1643 in `AI_Spawner_Manager`, `Override Weapon` 4329 in `AB_C_Trainer`). Here, all of the event still happens first if it comes from a bot
   that goes away while all move, while it grows or because the player dies, or from the begin of a run. The same goes once a shot brings the `SWITCH WEAPON` again that it comes from ("Another weapon in the middle of an event" in docs/app.md).
 - **Keys that are pressed and let go between two frames.** The score of the game counts each press of a key to move in its order (`AB_C_Trainer` 1423 to 1470 and 2849 to 2888). The simulation only knows which keys are held at the
