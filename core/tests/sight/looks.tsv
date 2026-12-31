@@ -11,27 +11,21 @@ Geometry Dash Lvl 1 - @wa11p1per	count,height,sides,size	not looked at yet
 Inclined Static Tracking	height,sides	not looked at yet
 Infernal Maze - @wa11p1per	sides	its bots are blocks of the map here, because a touch of them ends the run (C-118)
 Juno 1v1 OW	height	only some of its patterns climb, and one flight counts for all of them in Aimbeast (C-100)
-Midair Mix	height	the player can walk, and the eyes of everyone who walks are equally high in Aimbeast
 ModelTest	height,sides	not looked at yet
 Narrow Strafe Test	height,sides	its second bot appears lower than in the source, in a block, and is stuck there
-PlazaStrafes	height	its patterns keep different distances, and one counts for all of them in Aimbeast (C-038)
 REVENGE - 2Click Pressure	height	not looked at yet
 REVENGE - 2Click Pressure Main	height	not looked at yet
 REVENGE - 2Click Pressure copy with bg	height	not looked at yet
 Revolving Tracking 180 Super Easy	size	not looked at yet
 SHIM shimPressure Level 2	height,sides	its targets fly at the player, and here they grow in their places (C-044)
 Smooth ReactSphere Easy	height	not looked at yet
-Snake Track Phase 1 Step 3	height	not looked at yet
 The World's Hardest Scenario	count,sides,size	its bots are blocks of the map here, because a touch of them ends the run (C-118)
 TrackStop Easy	sides	not looked at yet
 VT 1w3ts Intermediate S5 Pressure	sides	not looked at yet
 VT Raw Control Entry S5 Precision Focus+	height	not looked at yet
-VT Snake Track Entry S5	height	not looked at yet
 Valorant Microadjustment (Renon)	sides	only some of its patterns climb, and one flight counts for all of them in Aimbeast (C-100)
 Worm The Eater - @wa11p1per	sides	its bots stand still, because a wall would take them away like a touch of the player does
 cA micropressure	height	its targets fly at the player, and here they grow in their places (C-044)
-darkPressure	sides	its targets fly at the player, and here they grow in their places (C-044)
-e1se Reflex Smoothness	height	the player can walk, and the eyes of everyone who walks are equally high in Aimbeast
 fuglaapressure 2ts evoR	sides	its targets fly at the player, and here they grow in their places (C-044)
 iiTzTimmy - Amphi LG 1v1 Easy	height,sides	the player can walk, and the eyes of everyone who walks are equally high in Aimbeast
 shimPressure HARD	sides	its targets fly at the player, and here they grow in their places (C-044)

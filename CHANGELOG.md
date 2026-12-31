@@ -2,6 +2,44 @@
 
 What changed for players and scenario creators in each version of AimPort. The page shows this text under "What's new".
 
+## 0.2.0-beta.3 – 2026-12-31
+
+### How close
+
+- KovaaKs to Aimbeast: 90%, tested with 1,806 scenarios. 59% of the scenarios are at least 90% like the original. Beta 2 gets the same in this test, because only 407 of these conversions change.
+- Aimbeast to KovaaKs: 82%, tested with 387 scenarios, as in beta 2.
+- These percentages do not know how high the targets are in your view, which is what this version is about. In 194 scenarios with corrected eyes, that was off by 1.3 degrees in beta 2 and is off by 0.6 now, in the middle of all. In 48 of them, the targets are more than a degree closer to the right height, and in 6 they are farther off. They do not know either how close a target comes to you at its nearest. That is measured on its own now.
+- 100% is out of reach, because bots move at random. The same original played twice gets 98% for KovaaKs and 97% for Aimbeast.
+- These numbers come from a simulation. Hardly any of the new conversions were played in the games so far, so please tell us when one feels wrong.
+
+### Better
+
+- **Your eyes are at the right height** in many scenarios in which you cannot fall. KovaaKs puts such a player down onto a floor that is up to 77 cm below the feet as soon as the run begins, and AimPort did not know that. The eyes were up to 98 cm too high in the Plaza scenarios of Voltaic, 68 cm too high in B180 Voltaic, and
+  2.5 m too low in Aimerz+ VGS Easy S1.
+- **Bots that keep their distance no longer rush at you.** That was so for bots without friction, such as all of VT Aether: they drifted too far away and then slid several metres too close. The bot of VT Aether Novice S5 Bot 2 came as close as 15.6 m in beta 2 and 18.5 m now, and in KovaaKs it is 17.6 m. Of 127 scenarios
+  with such bots, 38 are clearly closer to the original now and 3 farther off.
+- **Balloons that fly at you,** as in cA micropressure, PulseShot and shimPressure: an invisible launch pad at each spawn point throws them at you now, and they no longer only grow in their place. They set off a moment too early, because a pad throws at once. In 6 scenarios, some spawn points are left out where the pads would overlap.
+- **Converting takes about 17% less computing time,** and playing here is faster too, above all in scenarios of Aimbeast with many spawn points. Of 2,486 conversions, about 2,000 are exactly the same as with beta 2.
+- **Better tests:** 299 small scenarios of our own each check one behaviour of the games. For most of them, the right result was worked out from the code of the games.
+
+### Fixed
+
+- **Characters of KovaaKs with a head** stood in the floor in our simulation. The game counts the head as a part of the body, so now the eyes of such players, and bots that stop at each other, are right in the pictures.
+- **Grids from Aimbeast,** as GRIDSHOT and TILE FRENZY: the targets drifted a bit in KovaaKs, and now they stand still. Settings that a file of Aimbeast leaves out have the value of the game now, and not that of a new file.
+- **Bots that fly up and down** always began upwards in Aimbeast, so they were mostly above you. In KovaaKs, only the first life begins that way. The others go up or down now.
+- A bot of KovaaKs whose shortest time until it comes back is above its longest one waits the shortest one, as in the game.
+
+### Convert again
+
+- **Everything in which you cannot move and the targets seemed too high or too low.** The largest corrections are in 1w2ts reload, Aimerz+ VGS Easy S1 and Med S1, Ground Plaza Voltaic with all its versions, Air Voltaic Invincible 4, VT Plaza Novice, Intermediate and Advanced, Plaza Pure Perfected Easy, B180TI Voltaic Iron and
+  cAt sausageTrack Normal.
+- **Bots that came too close:** all scenarios of VT Aether, psalmTS Voltaic, THX Extra Controlsphere Meditation, WALLHACK - VertTrack and REVENGE - BirdClick Main.
+- **Balloons:** cA micropressure (87% like the original instead of 73%), PulseShot Valorant Adapt (85% instead of 68%), VT PulseShot Valorant, 1w2ts PulseShot, shimPressure 5s, EASY, Micro, Micro Novice and Micro 5s.
+- From Aimbeast: GOOBS GRIDSHOT, GRIDSHOT 3X3, TILE FRENZY and SPHERE FRENZY with their versions, XY JUMPS.
+- Keep your old conversion of these: fuglaapressure 2ts evoR (62% instead of 74%), shimPressure (82% instead of 87%), and VT Air Intermediate Bot 1 and VT Air Advanced Bot 1, whose targets are too high or too low by 5 to 7 degrees now. In these two, your eyes are right, but the bots are not yet.
+- Known to look different from their original still: Survive!, Close Auto Balanced Strafes Bot 5, VT Snake Track Advanced S5 Short Vert Strafes, HELL TRACK 180, lgc3 Reborn, fuglaapressure 2ts evoR, Close Fast Strafes Easy Invincible - Thin, TRACKING RITE OF AIMER, Close Auto Balanced Strafes, TrackStop Easy, The World's Hardest Scenario, and Doom, Infernal Maze and Worm The Eater by @wa11p1per.
+- Not right yet: bots without friction that only move to the sides can still slide too close, and those with several strafe patterns fly up and down with the times of only one of them.
+
 ## 0.2.0-beta.2 – 2026-12-31
 
 ### How close
