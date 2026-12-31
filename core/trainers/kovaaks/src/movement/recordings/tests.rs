@@ -336,8 +336,11 @@ fn cameras_hang_above_the_player() {
         possessed(&more, &looking(up)).0.value.above
     };
     let turns = "PlaybackOptions.OverrideRotation=true";
-    assert_eq!(above(turns, -89.9), Some(1250.0));
-    assert_eq!(above(turns, 270.1), Some(1250.0));
+    for up in [-89.9, 270.1] {
+        let [height, view] = above(turns, up).expect("it hangs above the player");
+        assert_eq!(height, 1250.0);
+        assert!((view + 89.9).abs() < 1e-4, "{view}");
+    }
     assert_eq!(above(turns, -30.0), None);
     assert_eq!(above("", -89.9), None);
 }

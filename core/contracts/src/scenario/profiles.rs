@@ -582,8 +582,8 @@ pub struct Player {
     pub clear_view: Option<ClearView>,
     /// The recording that moves the player instead of its own keys, if one does.
     pub possession: Option<Sourced<Possession>>,
-    /// How far above the eyes the camera is, if it always looks straight down on the player from there.
-    pub above: Option<f64>,
+    /// How far above the eyes the camera is, and how far up it looks in degrees, if it always looks straight down on the player from there, or nearly so.
+    pub above: Option<[f64; 2]>,
     /// How the player's own shots push them, if they do.
     pub rocket: Option<Rocket>,
     /// The damage that the player does to whom they touch, if an ability does that.

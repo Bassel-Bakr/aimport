@@ -1,11 +1,18 @@
 //! Tests for players who float above the map (docs/porting-followup.md, C-118).
 
 use super::*;
+use crate::Aimbeast;
 use crate::recorded::{read_weapon, scenario as sample};
 use crate::spawn::samples::kind;
+use contracts::Effort;
+use contracts::run::{Later, Moment, Turn};
 use contracts::scenario::Sourced;
 use contracts::scenario::map::Spawn;
+use contracts::scene::{Show, Wish};
+use contracts::trainer::{FileName, Trainer};
 use geometry::space::Rotation;
+use simulation::session::finish;
+use std::future::ready;
 
 /// Builds a box with a surface.
 fn solid(position: Point, size: Point, surface: Surface) -> Solid {
@@ -23,7 +30,7 @@ fn seen_from_above() -> Scenario {
     let bot = kind("Enemy", 0.0).profile.expect("it has one").value;
     let mut scenario = sample(bot, read_weapon(Vec::new()).value);
     let player = &mut scenario.player.as_mut().expect("there is one").value;
-    player.above = Some(1000.0);
+    player.above = Some([1000.0, -89.9]);
     let character = &mut player.character;
     (character.hitbox.height, character.hitbox.radius) = (100.0, 46.0);
     (character.eye_height, character.movement.gravity) = (0.0, 800.0);
@@ -142,4 +149,67 @@ fn deadly_touches_end_the_run() {
         let player = &mut it.player.as_mut().expect("there is one").value;
         (player.character.health, player.above) = (100.0, None);
     }));
+}
+
+/// The player begins at the place where the camera was and looks down by exactly the angle of the source, turned like its start, although only a teleporter can do that. After that, the body is upright and walks.
+#[test]
+fn players_look_down_from_the_start() {
+    let mut scenario = seen_from_above();
+    let map = &mut scenario.geometry.as_mut().expect("it has a map").value;
+    map.player_spawns[0].rotation = Rotation::from_degrees(0.0, 0.0, 90.0);
+    let player = &mut scenario.player.as_mut().expect("there is one").value;
+    let movement = &mut player.character.movement;
+    (movement.speed, movement.acceleration) = (500.0, 4000.0);
+    scenario.infinite_time.value = true;
+    let new = Aimbeast.write(&scenario, Effort::Quick.into(), &mut Report::default());
+    let new = new.expect("it can be written");
+    let find = |name: &FileName| {
+        let mut parts = new.parts.iter();
+        let part = parts.find(|part| part.file_name() == name.to_string());
+        part.map(|part| part.content.clone())
+    };
+    let wish = Wish {
+        time: 0.5,
+        life: None,
+        seed: 1,
+        frames: None,
+        is_plain: false,
+        is_uneven: false,
+    };
+    let scene = finish(Aimbeast.play(&new.content, "New", &find, Show::Watch(wish)));
+    let scene = scene.expect("nobody plays").expect("it is valid");
+    let corners = scene
+        .solids
+        .iter()
+        .flat_map(|solid| solid.sides.iter().flatten());
+    let low = corners.fold(f32::INFINITY, |low, corner| low.min(corner[2]));
+    let height = scene.eyes[2] - low;
+    assert!((height - 1070.0).abs() < 5.0, "{height}");
+    assert!(scene.eyes[0].abs() < 1.0 && scene.eyes[1].abs() < 1.0);
+    let [x, y, z] = scene.ahead.map(f64::from);
+    assert!((z.asin().to_degrees() + 89.9).abs() < 0.01, "{z}");
+    assert!((y.atan2(x).to_degrees() - 90.0).abs() < 0.1, "{x} {y}");
+    let mut turns = [0.2, 1.2].map(|until| Turn {
+        until,
+        yaw: 90.0_f64.to_radians(),
+        pitch: -89.9_f64.to_radians(),
+        keys: [f64::from(until > 1.0), 0.0],
+        ..Turn::default()
+    });
+    let mut turns = turns.iter_mut();
+    let mut eyes = Vec::new();
+    let mut talk = |moments: Vec<Moment>| {
+        eyes.extend(moments.iter().filter_map(|moment| moment.eyes));
+        let next: Later<_> = Box::pin(ready(turns.next().map(std::mem::take)));
+        next
+    };
+    let show = Show::Play {
+        seed: 1,
+        talk: &mut talk,
+    };
+    let run = finish(Aimbeast.play(&new.content, "New", &find, show));
+    run.expect("no turn has to wait").expect("it is valid");
+    let [first, last] = [eyes[0], eyes[eyes.len() - 1]];
+    assert!(first[0].abs() < 1.0 && first[1].abs() < 1.0, "{first:?}");
+    assert!(last[1] - first[1] > 100.0, "{first:?} {last:?}");
 }

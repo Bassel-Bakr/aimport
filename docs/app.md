@@ -131,6 +131,7 @@ The report is written for players. What a setting is called in the files comes l
   | `wall-pushes` | Walls that lean throw a bot up or down. In Aimbeast, it turns around when it touches them and jumps stronger (C-042). | `wall/rebounds.rs` |
   | `view-at-start` | Bots only appear where the player looks, and the new map only has the points for that (C-027). | `spawn/notes.rs` |
   | `whole-points` | All points have another factor, because Aimbeast rounds them or has a fixed rate for the distance. | `score/notes.rs` |
+  | `bots-once` | Each bot appears once, and nobody comes back (C-125). | `spawn/seats.rs` |
   | `one-list` | Several places have a list of bots each, which are one list in Aimbeast (C-080). | `spawn/notes.rs` |
 - Everything else is in one of four groups, with their counts on top. A click on a count shows or hides its group. "Left out"
   and "Close" are shown at first.

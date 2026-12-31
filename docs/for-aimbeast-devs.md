@@ -97,6 +97,12 @@ every 0.2 seconds).
 *Proposal:* jumping and crouching in the recording, and a switch to play it from its start and in order.
 *Example:* Bouncy Castle [EASY], where the recorded player jumps all the time.
 
+**18. View, camera and trigger of the player at the start (3 scenarios seen from above).** In KovaaKs, the camera can hang above the player and look straight down, and a recording holds the trigger, so the player only walks. In Aimbeast, a spawn point that looks down also tilts the body,
+which then hardly walks, so AimPort leads the player through a hidden teleporter that turns only the body upright. The camera behind the player and `Auto Fire Enabled?` are settings of the person who plays, so no scenario can ask for them.
+**That makes these scenarios easy to cheat:** the shots stand for touching. In KovaaKs the recording shoots all the time, so whoever crosses a bad bot has lost. In Aimbeast, each shot needs a held button or "Auto Fire" (`AB_C_Trainer` 32582, 68500 and 79046, `Override Weapon` 4261), so the player can just stop shooting while crossing one.
+*Proposal:* a pitch for the spawn point of the player that turns only the view, optional settings of a scenario for the camera (distance, height and angle), and one that makes the weapon shoot all the time, which the player cannot turn off. Best of all would be an event for a bot that touches the player, wherever the camera is.
+*Examples:* Infernal Maze, Worm The Eater, The World's Hardest Scenario.
+
 Cylinders with flat sides (568), crouching (489) and jumps (111) have many notes too, but Aimbeast has something close for them.
 
 ## What AimPort does instead
@@ -106,12 +112,13 @@ These workarounds are in the converted files. Somebody who opens one in the edit
 | KovaaKs scenarios | What the converted file has | What still differs |
 |---|---|---|
 | Each place has a bot of its own | A hidden teleporter for each place, high above the map. `SpawnOverlapProtectionDurationType` is `BOT LIFETIME`, so the spawn point in it is closed as long as its bot lives. An event goes on through the list every 0.025 seconds (`CYCLE BOTS`), and `UPDATE BOT AMOUNT` asks for one bot more than there are | Bots come back about 0.09 seconds later. All share one delay. At 60 frames per second, a bot that runs at the player starts 0.15 seconds late |
+| Each bot has one life or never dies | One entry of `Bots` and one group with its own spawn point for each bot, `SpawnInOrderBots?`, and a `Spawn Bots Threshold` of one less than the bots that never die, so that nobody comes back | The bots appear within 0.12 seconds instead of at once. A real number of lives for each bot would also work for bots that die twice |
 | Each place has a list of targets in order | Hidden teleporters whose exits come in order | A restart goes on where the last run ended |
 | A bot throws the player into a teleporter after a boss | An invisible container below the player that is gone at a number of kills (`KILL COUNT`, `DESTROY`), above a teleporter | The player falls at once instead of after 0.1 to 0.3 seconds. Each container only counts one number of kills |
 | A recorded player jumps | `JumpChance` from how long the player stands before each jump, and the mean height of all jumps. A player who only jumps in place gets a launch pad below the feet with a random speed instead | The jumps come at other moments and are all equally high, but for those in place |
 | Walls throw a recorded player back (`BounceOffWalls`) | Invisible launch pads before each wall, one every 180 cm, with random angles | The direction after a wall is by chance, and the pads throw bots too |
 | Bots push the player around | Launch pads at the walls of the room, with random parts of their speed, or random angles for a jump pad | The player goes along other ways than in KovaaKs |
-| The camera hangs above the player, who hits moving bots ("Worm The Eater") | The player floats up there between invisible copies of the walls, and has to look down | Nobody has to look down or to shoot. A setting for the camera in the scenario would solve this |
+| The camera hangs above the player, who hits moving bots ("Worm The Eater") | The player floats up there between invisible copies of the walls. The spawn point is in a teleporter above the map and leads straight down, which tilts the view and the body. The teleporter leads to the real start at once and turns only the body upright again (`Teleporter` 1150 to 1309), so the player begins with the view down | Nobody has to keep looking down or to shoot. The wish about the start of the player would solve this |
 | The player gets around by the push of their own explosions | A leap backwards (`EnableLeap?` with a negative `LeapDistanceMin`) and a jump | The leap is always as strong and as steep, and comes from the jump key. Explosions that also push the player would solve this |
 | Doors open after a button, after two guards and after a boss ("Doom") | Nothing any more. The workaround needed sizes and distances that no game has | Not converted |
 | The player dives through a cave: they fly where they look, and only move the mouse ("Cave Diving") | Nothing any more. The workaround needed sizes and distances that no game has | Not converted |

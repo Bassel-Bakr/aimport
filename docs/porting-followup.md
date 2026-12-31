@@ -1247,11 +1247,14 @@ does not count either (`FUN_14120c3a0`, L43056). Only `BlockTeamDamage` blocks d
 
 **Conversion.** Aimbeast picks a bot by chance for every spawn, so a helper that is kept takes the place of a
 target. A bot is a helper if it is in the player's team in all its slots, or if it gives no points and is
-invincible. Helpers are left out, and their pushes are converted as before. If a scenario has no other bots,
+invincible, unless its bite ends the run. Helpers are left out, and their pushes are converted as before. If a scenario has no other bots,
 all of them stay. Bots without points that can be killed also stay, because some have to be shot in turn (VT
 PeekShot Valorant). Before, marked targets were left out in GliderTrack, Plaza Pure Revosect Int and others,
 and launchers without a mark were kept in about 23 scenarios. `Untargetable` is not written to KovaaKs.
 Whether the timers and buffers of a few scenarios should be left out too is open **[unresolved]**.
+
+**Bots that bite [read, since 2026-12-31]** (0x14103cac0). A melee ability hurts whoever is not in the team of its bot, no matter whether that bot can be hurt or gives points. If the bite of a bot takes the only life of the player (`PlayerMaxLives` of 1, and `HurtboxDamage` of all its abilities together at least `MaxHealth`), the player has to
+keep away from it, so it is no helper. Until then, the 6 "enemy slower" of "Infernal Maze" were missing, which are invincible and bite like the 14 others. No other installed scenario changes. A bite that only costs health or points still makes no target.
 
 **What is lost without them.** 119 scenarios leave out helpers (counted on 2026-12-22), but this note alone does not
 mean that they play differently. In 110 of them the helpers only push, which C-010 and C-045 replace where the pushes
@@ -8038,11 +8041,13 @@ the trigger. The shots go straight down from the eyes, so they hit whoever is wh
 
 - The start, the zones, and invisible copies of all walls and floors that the player can touch are as much higher as the arm is long, minus what the eyes of both bodies differ. The copies are as much wider to each side as the old body was wider than the new one.
 - What everybody sees and nothing stops at stays visible, as for a player who touches: twins become one wall, and flat things that the player walks through lie on the floor. Shots go straight down here, so neither is in their way. Until 2026-12-30, C-024 left them out, so "The World's Hardest Scenario" had no floor to see.
+- **The player looks down from the first frame on, by exactly the angle that the recording of the source has** [read, played], which is 89.9° or 89.89° in the three scenarios, and is turned like its start. The spawn point of the player is in a teleporter above the map and leads down. The game takes the view from it (`SetControlRotation`, `AB_C_Trainer` 66679 and 67914) and leans the body too. The teleporter leads to the real start at once and turns the body upright (`Teleporter` 1150),
+  but leaves the view of the player as it is (1242 to 1309, only a character of the class `AB_B_T_C` gets another one). The way out keeps the speed of the player, which is 0. Until 31 December 2026, the player had to move the mouse all the way down first. **Not tried in the game.**
 - The weapon is `FULL AUTO` with endless bullets, so "Auto Fire" of Aimbeast works with it and stands for the recording that holds the trigger. That is a setting of the person who plays (`Auto Fire Enabled?`), and no scenario can turn it on (`AB_C_Trainer` 64187 and 79046). The report says so.
-- The weapon hits at once. With the mouse all the way down, it hits what is right below, which is where the player was.
+- The weapon hits at once. It hits what is right below, which is where the player was.
 - A bot ends the run at the first hit (`ON HIT`, `END MATCH`) if a single hit does as much damage as `EndChallengeAfterDamage` allows, or if its bite kills a player who has only one life. The first of these holds for all scenarios, also without such a camera.
 
-**Limits.** Nobody has to look down or to shoot, and there is no body to see. An enemy that bites reaches farther in KovaaKs than its body. A player with a camera behind them who can turn the view, as in "DotTS Auto", looks through their eyes in Aimbeast.
+**Limits.** Nobody has to look down, and there is no body to see. **Nobody has to shoot either, so the player can cheat** by letting go of the button while crossing an enemy [read]: each shot of the player begins with a held button (32582, 68500, `Override Weapon` 4261) or with "Auto Fire" (79046), and no scenario can bring either about. The report says so, and docs/for-aimbeast-devs.md asks for it. An enemy that bites reaches farther in KovaaKs than its body. A player with a camera behind them who can turn the view, as in "DotTS Auto", looks through their eyes in Aimbeast.
 
 ## C-119: Players whom their own shots push
 
@@ -8124,3 +8129,47 @@ about it. Until then, both settings were lost, and the report said that they had
 
 **Limits.** A section that the player uses too stays as it is: a weapon in 3 scenarios. If the player is a character of a bot, as in "inovaTrack", nothing changes, and the report says so. The same is true for `WorldDilation`, which no installed scenario has, and for a size or speed that changes during the run (C-086).
 Times that are fixed in the game stay, such as the 0.1 s between two looks at a waypoint.
+
+## C-125: Bots that nobody brings back
+
+**KovaaKs [read, played].** Each slot keeps its bot. Its lives (`BotMaxLives`) go down by one with each death, and at 0 nothing brings it back (0x141065350, 0x1411f1e60). At the start, the slots choose their points one after the other, each one that is still free, and any point only once none is free (0x141068ac0).
+
+**Aimbeast [read, played]** (`AI_Spawner_Manager`). One list for all, and no lives. But two things together do the same:
+
+- *The list.* `SpawnInOrderBots?` begins with the first entry and goes on by one for each bot that has appeared (1634 to 1852, 3156, and 6485 at the begin of a run). The number of an entry is also that of its group (`BotsGroups`, 3296), and a point is only drawn among those of the group (`GetNextSpawnPoint` 164). So with an entry and a group for each slot, each bot gets its own point. A try that brings nobody
+  keeps the entry (4188), so nothing gets out of step after a restart, when some tries fail (`Reset Bots Pool`). With `SpawnInOrderID?`, each such try would also use up a point (1010 to 1106), so that is not used.
+- *The threshold.* With `Enable Spawn Bots Threshold?`, bots only appear once at most `Spawn Bots Threshold` of them are there (4981 to 5139: `there <= threshold`), and then until all are there (5949). At the begin of a run, nobody is there, so they appear. After that, those that never die always stay. With one less than these as the threshold, nobody comes back.
+
+**What went wrong.** In "Infernal Maze", chance chose a bot and a point for each of 29 bots. So several enemies were at one point, and each dead target came back as any bot, often as an enemy at a point near the player.
+
+**Conversion [played, 2026-12-31]** (`core/trainers/aimbeast/src/spawn/seats.rs`). It applies if all of this is true:
+
+- There are at least two slots, each always has the same bot, none is only for helpers (C-020), and they do not wait for each other (`SpawnGroup`).
+- Some slots have one life. In all others, the bot never dies: it is invincible and loses no health by itself, or it survives a hit and the first hit ends the run (C-118) and no zone hurts anybody.
+- No bot follows a path, and nothing depends on the view of the player.
+
+Then the list has an entry with its own group for each slot that is left, in the order of the source, and the threshold is one less than the bots that never die, or 0 if all have one life. In that case, the last kill ends the run in both games.
+
+*All at once.* `SpawningSystem` is `INSTANT`: at each step of 0.02 s, about half of the missing bots appear (1244 to 1963). Each of them goes through the same choice of the next entry and of its point as with `NORMAL` (1467 to 3268), so the order stays. 34 bots are there after 6 steps (17, 9, 4, 2, 1 and 1), in 0.12 s, and not after 0.68 s. KovaaKs has all of them after about 0.02 s.
+
+*Points.* No two slots have a point in common, and neither do two kinds of bots, as long as there are enough points (`spawn/shares.rs`). Each slot in turn takes the first point of its bot that is as far from those of the others as the free radius says, or else as far as the bodies are wide. If that leaves somebody without one, as many slots as possible get a point of their own at any distance.
+The points that are left are dealt out too, so chance still chooses among them, and the report says that a slot only has a part of them.
+
+*A bot without a point of its own [read, played, 2026-12-31]* (`spawn/twins.rs`). The user wants no two enemies at one point, and agreed to this mark. Two of the conditions below come from no game and only make the rule more careful: that the bot gives no points, and that the map has no zones. In KovaaKs, it appears at a point that is taken. With `DisableCharacterCollision` (+0x841), the game does not ask for room (0x141064600), so it is inside another bot. If both always do the same then, nobody can see or feel one of them, and it is left out. The report says so. That is the case if all of this is true:
+
+- It never dies, gives no points, and another bot of its kind has the point. All points of the kind are single places, and the map has no zones.
+- Nothing about its movement is left to chance: it has at most one movement profile. All times of that have the same shortest and longest value: each way, the pauses, the change of the profile and the delay at walls. Each first direction is fixed. It draws no directions, and does not jump, crouch, take a detour or repeat a recording.
+- Nothing happens to one of them alone: hits do not push it (`DamageKnockbackFactor` of 0) or make it react, it does not wait for a hit, and it keeps no distance.
+- It uses no dash, boost, weapon or push, and AimPort has read all of it but its bite.
+
+In all other cases, the bot stays, with all points of its kind that no other kind has, and the report says that two share one. In "Infernal Maze", 14 fast enemies have 13 points. In 12 runs of 31 s of the original, both that shared a point were 0 cm apart all the time.
+
+**Counts.** 3 of 2,069 installed files, played by the rules of both games, with 6 kills:
+
+| Scenario | Original | Conversion before | Conversion now |
+|---|---|---|---|
+| Infernal Maze | 14 fast enemies, 6 slow ones, 15 targets, then 9 | 29 bots: 10 to 19 fast enemies and 10 to 19 targets, no slow ones, at 16 to 19 points, and 6 new ones after the kills | 13, 6 and 15, each at a point of its own, then 9 targets |
+| Cave Diving | 17, then 11 | 17, then 17 | 17, then 11 |
+| Cockroach Simulator | 15, then 9 | 15, then 15 | 15, then 9 |
+
+**Limits.** If there are more points than slots, a slot only draws from its share, not from all points that are free. If somebody dies before all are there, the list begins again and one more bot appears. After a restart, some bots of the last run stay where they are until they get a new place, for 0.4 s at most in 36 restarts, because `Reset Bots Pool` leaves every other one alive. In 35 of 60 runs of the original of "Infernal Maze", two slow enemies share a point as well, because another bot is too close to one that is left. The conversion always has them apart. Slots with more than one life, lists of bots, and bots without a limit that somebody can kill stay as they were.

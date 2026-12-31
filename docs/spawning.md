@@ -114,6 +114,7 @@ All of this is `AI_Spawner_Manager` unless something else is named. The numbers 
 | Bots that never die | 7 with several | since 2026-12-28 the order of the slots, without a wait (C-115) | nothing | – | – |
 | Lives that end, one bot | 100 | a limit of kills, `aimbeast/src/session/write.rs:36` | nothing | yes | – |
 | Lives that end in some slots | 25 | lost, `aimbeast/src/session/write.rs:113` | there are too many targets | yes | events that count kills |
+| One life in some or all slots, and bots that never die in the others | 3 | since 2026-12-31 a threshold that is never reached, and a point for each slot (C-125) | which of several free points a slot chooses | yes | – |
 | Spawn groups | 3 for all bots, 3 for some | a threshold of 0, or lost, `kovaaks/src/spawn/groups.rs:40` | some groups | yes | not known for some of the bots |
 
 **Where it comes.**
@@ -210,6 +211,7 @@ From the simplest way to the one that needs most. All of them were built by hand
 | The slots need | Way | Scenarios | What it does to the wait |
 |---|---|---|---|
 | nothing: bots never die | the order of the slots | 7 | there is none |
+| nothing: each bot either never dies or has one life | the order of the slots and a threshold, built since 2026-12-31 (C-125) | 3 | there is none |
 | a side for each bot, all bots alike | close each side for a life | 4 | each side waits by itself, one fixed time |
 | fewer bots after some kills | events that count kills | 25 | as before |
 | one kind of bot for each slot | tie each bot to its points, built since 2026-12-29 | 20 | each slot waits by itself, plus up to one round of the event |
@@ -219,6 +221,12 @@ From the simplest way to the one that needs most. All of them were built by hand
 ### Bots that never die: the order of the slots
 
 Each bot only appears once. So the list has one entry for each slot, in turn, and no wait. **[played]**: in all 5 scenarios of this kind with different bots, all bots of the original were there in each of 8 runs, after 0.05 to 1.9 s instead of never or after more than 20 s. The other 2 have equal bots and only lose the wait at the start.
+
+### Bots that never die or have one life: a threshold that is never reached
+
+As above, the list has one entry for each slot, in turn. Each also has a group of points of its own. Bots only appear once at most `Spawn Bots Threshold` are left, and that is one less than those that never die. So all come at the start and after a restart, and nobody comes back. No teleporter and no event is needed. C-125 says when it applies.
+
+- **[played]** with all 3 scenarios, 4 seeds and 3 restarts each: every bot was at its own spot of the original, and nobody came back.
 
 ### Equal bots, each on its side: close each side for a life
 

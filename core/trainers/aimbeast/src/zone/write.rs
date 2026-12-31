@@ -10,9 +10,9 @@ use crate::file::parts::NamedValue;
 use crate::zone::things::{Leading, PAD, PAD_SIZE, PADS, PORTALS, Pad, portal};
 use crate::zone::trapdoors::{CONTAINERS, Shaft, moving, plain, vanishing};
 use crate::zone::users::{Users, Visitor};
-use contracts::scenario::map::{Effect, Harm, Map, Zone};
+use contracts::scenario::map::{Effect, Harm, Map, Spawn, Zone};
 use contracts::scenario::profiles::Character;
-use geometry::space::Point;
+use geometry::space::{Point, Rotation};
 use simulation::zones::{Fate, Thrown};
 
 /// A box that kills the player.
@@ -242,6 +242,32 @@ impl Things {
             outs: room.outs.iter().map(|out| before + out).collect(),
             ..room.clone()
         }));
+    }
+
+    /// Lets the player look so many degrees up from the first frame on, which leads down below 0, and returns where the spawn point is for that: in a teleporter above everything, which leads to the real start at once. The spawn point turns the view and leans the body, and the teleporter turns only the body
+    /// upright again (`Teleporter` 1150 to 1309, docs/porting-followup.md, C-118).
+    pub fn look_down(&mut self, start: Spawn, top: f64, up: f64) -> Spawn {
+        let [low, high] = PORTAL.ends();
+        let size = high - low;
+        let turn = start.rotation.upright();
+        let position = Point::new(start.position.x, start.position.y, top + size.z);
+        self.add_rooms(&[
+            Portal {
+                block: PORTAL.fill(position, turn, size),
+                outs: vec![1],
+                is_random: false,
+            },
+            Portal {
+                block: way_out(start.position, turn),
+                outs: Vec::new(),
+                is_random: false,
+            },
+        ]);
+        let [.., yaw] = turn.degrees();
+        Spawn {
+            position,
+            rotation: Rotation::from_degrees(0.0, up, yaw),
+        }
     }
 
     /// Adds a trapdoor and the teleporter below it, which leads the player to where another zone of the map does.

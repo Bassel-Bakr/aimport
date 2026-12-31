@@ -24,6 +24,7 @@ use crate::spawn::once::appear_once;
 use crate::spawn::player::{is_free, place_player};
 use crate::spawn::points;
 use crate::spawn::points::{Blocked, Points};
+use crate::spawn::seats::Seats;
 use crate::spawn::sides::Sides;
 use crate::spawn::slots::Tie;
 use crate::spawn::write::point_records;
@@ -77,12 +78,16 @@ pub(crate) struct Helpers<'a> {
     pub sides: Option<&'a Sides>,
     /// The places of bots that always come back to their own one.
     pub tie: Option<&'a Tie>,
+    /// The places of bots that never come back.
+    pub seats: Option<&'a Seats>,
     /// Trapdoors above teleporters.
     pub trapdoors: &'a [Trapdoor],
     /// Launch pads that move the player.
     pub shoves: Option<&'a Shoves>,
     /// The launch pad that throws the player up.
     pub spring: Option<&'a Spring>,
+    /// How far up the player looks at the start in degrees, if they float above the map and look down.
+    pub view: Option<f64>,
     /// Whether the player may stand in a pit. The plain floor of a map without anything solid never gets one.
     pub digs: bool,
 }
@@ -100,9 +105,11 @@ pub(crate) fn write(
         rides,
         sides,
         tie,
+        seats,
         trapdoors,
         shoves,
         spring,
+        view: down,
         digs,
     } = helpers;
     let name = &scenario.map.value;
@@ -218,6 +225,9 @@ pub(crate) fn write(
         things.add_rooms(&rooms);
         things.add_tracks(&starts);
     }
+    if let Some(seats) = seats {
+        seats.give(&mut points, &mut groups, &mut reasons);
+    }
     let eyes = player.position + Point::new(0.0, 0.0, AIMBEAST.common_bodies.eye_height);
     let hidden = view.filter(|view| !view.is_inverted);
     let seen = hidden.map_or(0.0, |view| points.seen_radius(view, eyes));
@@ -242,7 +252,22 @@ pub(crate) fn write(
         reasons.extend((!is_shown).then_some(ANYWHERE));
         is_shown
     });
-    let blocked = points::blocked(&points, count, delay, room, seen, &mut reasons);
+    let blocked = if seats.is_some() {
+        Blocked {
+            radius: None,
+            outlasts: false,
+            nothing: true,
+        }
+    } else {
+        points::blocked(&points, count, delay, room, seen, &mut reasons)
+    };
+    if let Some(up) = down {
+        let tops = map.solids.iter().flat_map(|solid| solid.bodies()).flatten();
+        let top = tops
+            .map(|corner| corner.z)
+            .fold(player.position.z, f64::max);
+        player = things.look_down(player, top, up);
+    }
     let counts = [walls.len(), invisible.len(), points.all.len()];
     let lift = lift(&mut walls, &mut invisible, &mut points, &mut player);
     things.raise(lift);

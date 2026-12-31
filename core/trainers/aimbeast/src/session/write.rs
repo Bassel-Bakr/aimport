@@ -22,6 +22,9 @@ pub(crate) const NO_HOURS: &str =
 const BOT_LIVES: &str = "each kill takes one of the bots' lives, so this many kills end a run, but \
                          in Aimbeast all bots come back until then";
 
+/// Reason for such a limit if nobody comes back.
+const ALL_DEAD: &str = "Aimbeast does not count the lives of the bots, so as many kills as there are lives end the run";
+
 /// Returns the time limit. One that is nearly whole becomes whole, because the
 /// game cuts off the fraction.
 fn time_limit(scenario: &Scenario) -> f32 {
@@ -38,7 +41,7 @@ fn kill_limit(scenario: &Scenario) -> Sourced<Option<f64>> {
     if let Some(lives) = scenario.total_bot_lives() {
         let kills = limit.value.map_or(lives, |kills| kills.min(lives));
         limit.value = Some(kills);
-        limit = limit.with(&scenario.bot_lives).caveat(BOT_LIVES);
+        limit = limit.with(&scenario.bot_lives);
     }
     limit
 }
@@ -49,12 +52,12 @@ pub(crate) fn ends_by_kills(scenario: &Scenario) -> bool {
 }
 
 /// Builds the records about the session, the character and the map. Hits on the body do nothing if the
-/// scenario or all bots say so.
+/// scenario or all bots say so. Something else may keep bots without lives from coming back, which the report says.
 pub(crate) fn records(
     scenario: &Scenario,
-    character: &str,
+    (character, map): (&str, &str),
     only_heads: bool,
-    map: &str,
+    stays_away: Option<String>,
     report: &mut Report,
 ) -> Vec<NamedValue> {
     let time_limit = time_limit(scenario);
@@ -62,7 +65,7 @@ pub(crate) fn records(
     report_time_limit(scenario, time_limit, report);
     let target = format!("TimeScale = {time_scale}");
     report.add_value(&scenario.time_scale, Some(target), &[]);
-    let kill_limit = report_kill_limit(scenario, report);
+    let kill_limit = report_kill_limit(scenario, stays_away, report);
     let headshots = &scenario.points.only_headshots;
     let only_headshots = headshots.value || only_heads;
     let target = format!("OnlyHeadshot? = {only_headshots}");
@@ -104,15 +107,26 @@ fn report_time_limit(scenario: &Scenario, limit: f32, report: &mut Report) {
 }
 
 /// Reports what a limit of the kills or of the bots' lives became, and returns
-/// the number of kills that is written.
-fn report_kill_limit(scenario: &Scenario, report: &mut Report) -> Option<f32> {
+/// the number of kills that is written. Something may keep bots without lives from coming back.
+fn report_kill_limit(
+    scenario: &Scenario,
+    stays_away: Option<String>,
+    report: &mut Report,
+) -> Option<f32> {
     let limit = kill_limit(scenario);
     let kills = limit.value.map(|kills| kills.ceil() as f32);
     let target = kills.map(|kills| format!("KillLimit = {kills}"));
-    report.add_value(&limit, target, &[]);
-    if scenario.total_bot_lives().is_none() {
+    let is_total = scenario.total_bot_lives().is_some();
+    let reason = if stays_away.is_some() {
+        ALL_DEAD
+    } else {
+        BOT_LIVES
+    };
+    report.add_value(&limit, target, is_total.then_some(reason).as_slice());
+    if !is_total {
         let reason = "Aimbeast cannot limit the lives of bots";
-        report.add_value(&scenario.bot_lives, None, &[reason]);
+        let lost = stays_away.is_none().then_some(reason);
+        report.add_value(&scenario.bot_lives, stays_away, lost.as_slice());
     }
     kills
 }

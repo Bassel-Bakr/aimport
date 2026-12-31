@@ -11,6 +11,7 @@ mod kovaaks_to_aimbeast;
 #[path = "../lines/mod.rs"]
 mod lines;
 mod rides;
+mod seats;
 mod ties;
 
 /// Returns the entries that have a source with this text, as outcome and

@@ -130,11 +130,13 @@ pub async fn perform<R: Rule>(
             Default::default()
         }
     };
+    let arrival = film.arrival;
     let mut scene = describe(scenario, film);
     scene.looks_back = true;
     if let Some((_, spawn)) = player.zip(spawn.as_ref()) {
         let low = Point::from(scene.eyes.map(f64::from)) - Point::new(0.0, 0.0, eyes);
-        scene.eyes = numbers(low + spawn.rotation.axes()[2] * eyes);
+        let own = low + spawn.rotation.axes()[2] * eyes;
+        scene.eyes = arrival.unwrap_or_else(|| numbers(own));
     }
     let fields = customs.fields.iter().map(|field| field.trigger);
     let fields = fields.map(|it| boxed("hurt", (it.middle, it.turn), Point::from(it.sides) * 2.0));
@@ -194,6 +196,7 @@ pub(crate) fn describe(scenario: &Scenario, film: Film) -> Scene {
         player: player_track,
         keys,
         seat,
+        ..
     } = film;
     let empty = Map::default();
     let map = scenario.geometry.as_ref().map_or(&empty, |map| &map.value);
@@ -506,6 +509,8 @@ pub(crate) struct Film {
     pub(crate) keys: Vec<Vec<Option<Press>>>,
     /// Where the camera of the player is after the first frame, measured from the eyes, and how it is turned, if the game was asked.
     pub(crate) seat: Option<[[f32; 3]; 2]>,
+    /// Where the eyes of the player are first, if a teleporter takes them away from the spawn point at once.
+    pub(crate) arrival: Option<[f32; 3]>,
 }
 
 impl Film {
@@ -517,6 +522,7 @@ impl Film {
             player: Vec::new(),
             keys: (0..bots).map(|_| Vec::with_capacity(frames)).collect(),
             seat: None,
+            arrival: None,
         }
     }
 }
@@ -548,11 +554,16 @@ fn watch<R: Rule>(
     let mut changes: Vec<Vec<BlockChange>> = Vec::new();
     let mut fire = Fire::new(walls, stage.slots.len(), beat);
     let life = wish.life.map(|life| life * speed);
+    let start = guest.as_ref().map(|guest| guest.hero.middle());
     if let Some(guest) = &mut guest {
         stage.meet(&mut guest.hero, Came::Appears, 0.0);
         stage.face(&guest.hero);
         stage.admit(&guest.hero);
     }
+    let arrival = guest
+        .as_ref()
+        .filter(|guest| Some(guest.hero.middle()) != start)
+        .map(|guest| numbers(guest.hero.eyes()));
     for frame in 0..pictures * apart {
         let now = frame as f64 * beat;
         stage.fill(
@@ -624,6 +635,7 @@ fn watch<R: Rule>(
         player: guest.map(Guest::finish).unwrap_or_default(),
         keys,
         seat: None,
+        arrival,
     };
     (film, changes)
 }

@@ -12,7 +12,10 @@ pub(crate) mod points;
 pub(crate) mod read;
 #[cfg(test)]
 pub(crate) mod samples;
+pub(crate) mod seats;
+pub(crate) mod shares;
 pub(crate) mod sides;
 pub(crate) mod slots;
+pub(crate) mod twins;
 pub(crate) mod waves;
 pub(crate) mod write;

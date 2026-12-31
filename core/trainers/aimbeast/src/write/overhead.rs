@@ -1,6 +1,6 @@
 //! Lets a player float above the map who sees themselves from there in the source (docs/porting-followup.md, C-118).
 //!
-//! Where the camera is, is a setting of the person who plays in Aimbeast, and no scenario can change it. So the player is where the camera was, between copies of the walls that nobody sees. A start that looks down would lean the whole body (0x1429f7220), so the person who plays has to look straight down. The weapon hits what is right below, which is where the player was.
+//! Where the camera is, is a setting of the person who plays in Aimbeast, and no scenario can change it. So the player is where the camera was, between copies of the walls that nobody sees. A start that looks down leans the whole body (0x1429f7220), so a teleporter turns it upright again (`Things::look_down`). The weapon hits what is right below, which is where the player was.
 
 #[cfg(test)]
 mod tests;
@@ -17,7 +17,7 @@ use physics::obstacles::Obstacles;
 /// Returns the scenario with the player above the map, if the camera of the source is there.
 pub(crate) fn lift(scenario: &Scenario, report: &mut Report) -> Option<Scenario> {
     let player = &scenario.player.as_ref()?.value;
-    let above = player.above?;
+    let [above, _] = player.above?;
     let map = &scenario.geometry.as_ref()?.value;
     let start = map.player_spawns.first()?.position;
     let body = Body::new(&player.character, start, map);
@@ -160,19 +160,19 @@ fn note(above: f64) -> Note {
         key: "from-above",
         chapter: Chapter::Player,
         title: "The player floats above the map and looks down".to_owned(),
-        summary: "Move the mouse all the way down, and turn on \"Auto Fire\" in Aimbeast, or hold the button for shooting all the time.".to_owned(),
+        summary: "Turn on \"Auto Fire\" in Aimbeast, or hold the button for shooting all the time. Do not move the mouse.".to_owned(),
         before: vec![format!(
             "The camera is {above:.0} cm above the player and always looks straight down. The weapon always shoots by itself, down on the player, so it hits whoever touches them."
         )],
         after: vec![
             "Only the person who plays can choose the camera in Aimbeast. So the player is where the camera was, and invisible copies of the floor and the walls are up there.".to_owned(),
-            "The view cannot go lower than straight down. So with the mouse all the way down, the crosshair is where the player was in the original. What it is on is touched.".to_owned(),
+            "You look straight down from the start, because a hidden teleporter turns you like that. So the crosshair is where the player was in the original. What it is on is touched. If you have moved the mouse, pull it all the way down again: the view cannot go lower than that.".to_owned(),
         ],
         differences: vec![
             "\"Auto Fire\" is a setting of Aimbeast for the person who plays, with a key of its own. A scenario cannot turn it on. If you play here, it is a switch under \"Playing\".".to_owned(),
-            "Nothing stops you from looking elsewhere or from not shooting.".to_owned(),
+            "Letting go of the button while you cross an enemy saves you here, and so does looking elsewhere. In the original, the scenario shoots for you, so every touch counts. No scenario of Aimbeast can do that. For a fair score, keep shooting.".to_owned(),
             "You do not see a body where you are, only the crosshair.".to_owned(),
         ],
-        changes: vec!["If you move a wall, move its invisible copy as well.".to_owned()],
+        changes: vec!["If you move a wall, move its invisible copy as well. If you move the start, move the way out of the teleporter above the map, and leave the spawn point in there.".to_owned()],
     }
 }

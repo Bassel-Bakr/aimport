@@ -17,6 +17,7 @@ pub(crate) mod trials;
 use std::error::Error;
 
 use crate::AIMBEAST;
+use crate::common::weapons::first_weapon;
 use crate::distance::{mates, tight};
 use crate::file::format::{FString, Value};
 use crate::file::parts::{NamedValue, Parts, encode};
@@ -24,11 +25,13 @@ use crate::file::schema::SCENARIO;
 use crate::jump::air::time_in_air;
 use crate::movement::{drifts, renewals};
 use crate::path::{rides, shuttles, write as tracks};
+use crate::reaction::hits::Hits;
 use crate::reaction::knockback::is_moved;
 use crate::score::events::{going_on, letting_in};
 use crate::score::write::Score;
 use crate::session::write::{end_records, ends_by_kills, player_records};
-use crate::spawn::{level, once, sides, slots};
+use crate::spawn::seats::Seats;
+use crate::spawn::{level, once, seats, sides, slots};
 use crate::wall::rebounds;
 use crate::wall::slopes;
 use crate::write::bots::{Choosing, NewBots, life};
@@ -87,7 +90,10 @@ pub(crate) fn files(
     let scenario = begun.as_ref().unwrap_or(scenario);
     let loose = drifts::settle(scenario);
     let scenario = loose.as_ref().unwrap_or(scenario);
+    let player = scenario.player.as_ref();
+    let down = player.and_then(|player| player.value.above);
     let lifted = overhead::lift(scenario, report);
+    let down = down.filter(|_| lifted.is_some()).map(|[_, up]| up);
     let scenario = lifted.as_ref().unwrap_or(scenario);
     let spring = springs::lay(scenario, report);
     let scenario = spring.as_ref().map_or(scenario, |it| &it.scenario);
@@ -125,9 +131,21 @@ pub(crate) fn files(
         .then(|| sides::part(scenario, |bot| is_moved(bot, scenario, time_in_air), report))
         .flatten();
     let scenario = sides.as_ref().map_or(scenario, |sides| &sides.scenario);
-    let lined = sides.is_none().then(|| once::line_up(scenario)).flatten();
+    let hits = first_weapon(scenario).map(|weapon| Hits::new(weapon, scenario));
+    let survives = |bot: &Bot| {
+        let is_survivor = hits.as_ref().is_some_and(|hits| hits.is_survivor(bot));
+        is_survivor && overhead::ends_run(source, bot)
+    };
+    let seats = (is_plain && sides.is_none())
+        .then(|| seats::seat([scenario, source], survives))
+        .flatten();
+    let seated = seats.as_ref().map(|seats| seats.free(scenario));
+    let scenario = seated.as_ref().unwrap_or(scenario);
+    let lined = (sides.is_none() && seats.is_none())
+        .then(|| once::line_up(scenario))
+        .flatten();
     let scenario = lined.as_ref().unwrap_or(scenario);
-    let tie = (is_plain && sides.is_none() && lined.is_none())
+    let tie = (is_plain && sides.is_none() && seats.is_none() && lined.is_none())
         .then(|| slots::tie(scenario))
         .flatten();
     let tied = tie.as_ref().map(|tie| tie.free(scenario));
@@ -140,7 +158,7 @@ pub(crate) fn files(
         movement,
         rebounds: &rebounds,
         trials: trials.as_ref(),
-        is_tied: tie.is_some(),
+        is_tied: tie.is_some() || seats.is_some(),
     };
     let bots = bots::write([scenario, source], choosing, &mut parts, report)?;
     let map = map::write(
@@ -151,16 +169,24 @@ pub(crate) fn files(
             rides: &rides,
             sides: sides.as_ref(),
             tie: tie.as_ref(),
+            seats: seats.as_ref(),
             trapdoors: trapped.as_ref().map_or(&[], |it| it.all.as_slice()),
             shoves: shoved.as_ref(),
             spring: spring.as_ref(),
+            view: down,
             digs: choices.has(Choice::Pit),
         },
         &mut parts,
         report,
     )?;
     let records = [
-        session::write::records(scenario, &character, bots.only_headshots, &map.name, report),
+        session::write::records(
+            scenario,
+            (&character, &map.name),
+            bots.only_headshots,
+            seats.as_ref().map(Seats::target),
+            report,
+        ),
         bot_records(&bots),
         spawn::write::records(bots.delay, bots.together, bots.order, &map.blocked),
         score.records(scenario),
@@ -182,6 +208,10 @@ pub(crate) fn files(
     let mut records = records.concat();
     if let Some(sides) = &sides {
         replace(&mut records, sides::records(sides));
+    }
+    if let Some(seats) = &seats {
+        replace(&mut records, seats.records(&bots.names));
+        report.note(seats.note());
     }
     if let Some(tie) = &tie {
         replace(&mut records, tie.records(&bots.names));

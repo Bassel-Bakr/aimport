@@ -19,7 +19,7 @@ row in their report. It does not say how much of the difference you will notice.
 | `EndChallengeAfterKills` | `KillLimit` | Same | Same | |
 | `EndChallengeAfterDamage`, `TimeRefilledByKill`, `ScoreLossPerDamageTaken`, `ScoreLossPerDeath` | – | Left out | – | No setting. One case is kept: a target that nobody shoots in time and that hurts the player with its death or just before costs points. (347, with other rules for the score) |
 | `PlayerMaxLives` of 1 | `OnPlayerDeath` ends the session | Same | Same | More than one life is left out, because there is no setting. |
-| `BotMaxLives` | – | Close | – | If all lives together are limited, they become a kill limit. Otherwise the limit is left out. (177, with other ways to end a run) |
+| `BotMaxLives` | – | Close | – | If each slot has one bot that either has a single life or never dies, nobody comes back, as in the original (3). Otherwise, all lives together become a kill limit if all are limited, and the limit is left out if not. (177, with other ways to end a run) |
 | Shots that explode at a wall and end the run | `EndGameOnMiss?` | Close | Close | In Aimbeast, every miss counts, wherever it goes. In KovaaKs, the weapon shoots very fast projectiles, and a miss kills the player. (11) |
 | `LockFOVRange` | `FixedHFOVRange?` | Same | Same | A range that is not given as a horizontal angle still counts as one. |
 | `ScorePerKill`, `ScorePerHit`, `ScorePerDamage` | `ScorePerKill`, `ScorePerBodyHit`, `ScorePerHeadshot` | Close | Close | Points for damage become points for each hit, and points that are not whole are all multiplied by one number. From Aimbeast, headshots keep their own points if these fit the damage; otherwise they count as body hits (C-090). |

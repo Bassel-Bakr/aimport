@@ -9,6 +9,7 @@ use crate::common::teams::Roster;
 use crate::common::times::{STOPS, hidden, times};
 use crate::crouch::read as crouching;
 use crate::dash::{drifts, read as dashes, sprints};
+use crate::file::header::limit;
 use crate::file::kinds::{ABILITIES, BOT, DASH, DODGE, SPRINT};
 use crate::file::names::weighted;
 use crate::file::profiles::Profiles;
@@ -57,6 +58,7 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Result<Sourced<Bots>,
             let profile = BOT.read(profile);
             bot.value.shove = pushes::shove(profiles, &profile, &body);
             [bot.value.bite, bot.value.jaw] = pushes::bite(profiles, &profile, &body);
+            bot.value.is_helper &= !bites_to_death(profiles, top, &kind.name);
         }
         if !foes.bots {
             bot.value.pushes.clear();
@@ -69,11 +71,27 @@ pub(crate) fn read(profiles: &Profiles, top: &Settings) -> Result<Sourced<Bots>,
     Ok(bots)
 }
 
-/// Tells whether nobody can hurt a bot and its hits give no points.
+/// Tells whether nobody can hurt a bot, its hits give no points, and it does not end the run with a bite.
 fn gives_nothing(profiles: &Profiles, top: &Settings, name: &str) -> bool {
     let profile = BOT.read(profiles.section(&BOT, name));
     let body = profiles.character(profile.text("CharacterProfile"));
-    profile.flag("DisableScoring") && sessions::invincible(top, &body, "InvincibleBots").value
+    profile.flag("DisableScoring")
+        && sessions::invincible(top, &body, "InvincibleBots").value
+        && !bites_to_death(profiles, top, name)
+}
+
+/// Tells whether the bite of a bot takes the only life of the player (docs/porting-followup.md, C-020).
+fn bites_to_death(profiles: &Profiles, top: &Settings, name: &str) -> bool {
+    let profile = BOT.read(profiles.section(&BOT, name));
+    let body = profiles.character(profile.text("CharacterProfile"));
+    let player = profiles.character(top.text("PlayerProfile"));
+    let [bite, _] = pushes::bite(profiles, &profile, &body);
+    let health = player.number("MaxHealth").unwrap_or_default();
+    limit(top, "PlayerMaxLives")
+        .value
+        .is_some_and(|lives| lives <= 1.0)
+        && !sessions::invincible(top, &player, "InvinciblePlayer").value
+        && bite >= health.max(f64::MIN_POSITIVE)
 }
 
 /// Reads a bot, which may be in the player's team. Hits on one that is do not count. It may also have the same team as others.
