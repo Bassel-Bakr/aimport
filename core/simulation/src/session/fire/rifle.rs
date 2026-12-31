@@ -4,7 +4,7 @@
 
 use super::Fire;
 use crate::SIMULATION;
-use crate::session::shapes::{Form, entry, faces};
+use crate::session::shapes::{Form, faces};
 use crate::stage::customs::{Pull, Rifle};
 use crate::stage::{Stage, numbers};
 use crate::zones::agenda::{ARMED, Other};
@@ -177,7 +177,7 @@ impl Fire<'_> {
     /// L163, AB_M_BOT 96613 and L790). A dead bot does not shoot, but its burst goes on (326 to 341).
     pub(crate) fn go_on_after<R: Rule>(
         &mut self,
-        stage: &Stage<R>,
+        stage: &mut Stage<R>,
         (index, delay): (usize, usize),
         hero: &mut Hero,
     ) {
@@ -206,9 +206,9 @@ impl Fire<'_> {
 
     /// Lets the new balls of the bots fly after everybody has moved, and all of them notice the player if something has moved the player into one since then. All of
     /// that comes before the timers of the frame.
-    pub fn pass(&mut self, hero: &mut Hero) {
-        self.fly(self.flown, hero);
-        self.collide(hero);
+    pub fn pass<R: Rule>(&mut self, stage: &mut Stage<R>, hero: &mut Hero) {
+        self.fly(self.flown, stage, hero);
+        self.collide(stage, hero);
         self.flown = self.balls.len();
     }
 
@@ -218,7 +218,8 @@ impl Fire<'_> {
         own.map_or(f64::INFINITY, |_| self.triggers[index].next)
     }
 
-    /// Lets the bots pull their triggers that have just appeared, which they do at once (`InitializeBot` 72750).
+    /// Lets the bots pull their triggers that have just appeared, which they do at once (`InitializeBot` 72750). No shot comes from that and none is used up, because a bot only
+    /// counts as alive after it (326, and `Respawn Bot At Location & Initiate` 1114, 1415, 2701 and 2736). The first shot of a burst counts among those of it, though (80).
     pub(crate) fn meet_new<R: Rule>(&mut self, stage: &Stage<R>, hero: &mut Hero, now: f64) {
         self.mourn(stage);
         for index in 0..stage.slots.len() {
@@ -233,15 +234,15 @@ impl Fire<'_> {
             trigger.appear(bot.number);
             if let Some((_, rifle, _)) = rifle(stage, index) {
                 trigger.take(bot.kind, rifle);
-                self.pull(stage, index, hero, now);
+                self.squeeze(stage, index, hero, now);
             }
         }
     }
 
-    /// Lets a bot with a rifle pull its trigger.
+    /// Lets a bot with a rifle pull its trigger, and shoot by that.
     pub(crate) fn pull<R: Rule>(
         &mut self,
-        stage: &Stage<R>,
+        stage: &mut Stage<R>,
         index: usize,
         hero: &mut Hero,
         now: f64,
@@ -249,22 +250,27 @@ impl Fire<'_> {
         let Some((_, rifle, from)) = rifle(stage, index) else {
             return;
         };
-        let mut trigger = self.triggers[index];
-        let way = hero.place() - from;
-        let is_open = || {
-            let wall = self.stop(stage, index, from, way.unit());
-            wall.is_none_or(|wall| wall >= way.length())
-        };
-        let count = trigger.pull(rifle, (now, self.beat), is_open);
-        self.triggers[index] = trigger;
-        for _ in 0..count {
+        for _ in 0..self.squeeze(stage, index, hero, now) {
             self.fire(rifle, (stage, index, from), hero);
         }
     }
 
+    /// Lets a bot with a rifle pull its trigger, and returns how many shots come from that.
+    fn squeeze<R: Rule>(&mut self, stage: &Stage<R>, index: usize, hero: &Hero, now: f64) -> u32 {
+        let Some((_, rifle, from)) = rifle(stage, index) else {
+            return 0;
+        };
+        let mut trigger = self.triggers[index];
+        let way = (hero.place() - from).unit();
+        let is_open = || self.look(stage, index, (from, way), hero).0.is_some();
+        let count = trigger.pull(rifle, (now, self.beat), is_open);
+        self.triggers[index] = trigger;
+        count
+    }
+
     /// Lets the balls of the timers of a frame fly, and returns the shots of the whole frame, also those of the balls.
-    pub fn shots(&mut self, hero: &mut Hero) -> &mut Vec<Shot> {
-        self.fly(self.flown, hero);
+    pub fn shots<R: Rule>(&mut self, stage: &mut Stage<R>, hero: &mut Hero) -> &mut Vec<Shot> {
+        self.fly(self.flown, stage, hero);
         &mut self.shots
     }
 
@@ -293,11 +299,28 @@ impl Fire<'_> {
         bodies.chain(self.screens.way(from, way)).reduce(f64::min)
     }
 
-    /// Shoots once, or begins to fill the rifle if it is empty.
+    /// Returns how far a line of a bot leads from a place in a direction until it meets the player, if nothing else is before that, and until it meets something else. A body that the game has destroyed
+    /// or that has left the world is never there. A line that begins in the body of the player meets it at once, unlike one that begins in a block or in another bot (`IsBotInCover?` 106 to 539,
+    /// 0x18002f150 of `PhysX3Common_x64.dll`).
+    fn look<R: Rule>(
+        &self,
+        stage: &Stage<R>,
+        index: usize,
+        (from, way): (Point, Point),
+        hero: &Hero,
+    ) -> (Option<f64>, Option<f64>) {
+        let wall = self.stop(stage, index, from, way);
+        let body = hero.capsule().way(from, way);
+        let is_first = |body: &f64| !hero.is_lost() && wall.is_none_or(|wall| *body < wall);
+        (body.filter(is_first), wall)
+    }
+
+    /// Shoots once, or begins to fill the rifle if it is empty. The push of a shot leads from where it began to the place that it hits, so there is none if these are the same
+    /// (`ApplyKnockback` 174 to 363).
     fn fire<R: Rule>(
         &mut self,
         rifle: &Rifle,
-        (stage, index, from): (&Stage<R>, usize, Point),
+        (stage, index, from): (&mut Stage<R>, usize, Point),
         hero: &mut Hero,
     ) {
         let trigger = &mut self.triggers[index];
@@ -311,7 +334,7 @@ impl Fire<'_> {
         }
         trigger.ammo -= 1.0;
         if let Some(toss) = rifle.toss {
-            self.toss(rifle, toss, (index, from), hero);
+            self.toss(rifle, toss, (stage, index, from), hero);
             return;
         }
         let near = SIMULATION.session_fire.near;
@@ -319,17 +342,12 @@ impl Fire<'_> {
         let aim = (hero.place() + aside - from).unit();
         let end = aim * SIMULATION.session_fire.far;
         let way = (end - from).unit();
-        let wall = self.stop(stage, index, from, way);
-        let body = entry(
-            hero.seen(from - hero.middle()),
-            hero.seen(way),
-            &hero.body(),
-        );
-        let hit = body.filter(|body| !hero.is_lost() && wall.is_none_or(|wall| *body < wall));
-        if hit.is_some() {
+        let (hit, wall) = self.look(stage, index, (from, way), hero);
+        if let Some(far) = hit {
             let part = usize::from(self.dice.chance(rifle.crit));
             self.punch = Some([rifle.punch[part], rifle.shakes]);
-            self.hurt(rifle, index, rifle.damage[part], way, hero);
+            let push = if far > 0.0 { way } else { Point::default() };
+            self.hurt((rifle, rifle.damage[part]), (stage, index), push, hero);
             if let Some([factor, time]) = rifle.slowdown {
                 hero.slow(Some(factor));
                 self.slows[index].begin_anew(time);
@@ -361,17 +379,16 @@ impl Fire<'_> {
     }
 
     /// Hurts and pushes the player. A kill may give shots back (AB_M_BOT `OnBotKilledPlayer` 96328).
-    pub(super) fn hurt(
+    pub(super) fn hurt<R: Rule>(
         &mut self,
-        rifle: &Rifle,
-        slot: usize,
-        damage: f64,
+        (rifle, damage): (&Rifle, f64),
+        (stage, slot): (&mut Stage<R>, usize),
         way: Point,
         hero: &mut Hero,
     ) {
         let [ground, air] = rifle.knockback;
         let speed = if hero.stands() { ground } else { air };
-        let is_dead = hero.suffer(damage, Point::default());
+        let is_dead = stage.hurt(hero, damage);
         hero.shove(way * speed);
         if is_dead {
             self.triggers[slot].refill(rifle);

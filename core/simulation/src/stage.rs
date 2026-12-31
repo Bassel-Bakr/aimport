@@ -190,6 +190,31 @@ pub(crate) struct Shell {
     pub guise: Option<usize>,
 }
 
+/// Whether others cannot move through a bot. The game asks the switch of the last file before it reads the next one, so it counts one file late (AB_M_BOT
+/// `LoadBotModel` 10292 to 12322, `Load Bot Config` 997 and `Respawn Bot At Location & Initiate` 661 to 1114).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Bulk {
+    /// Whether they cannot.
+    pub is_solid: bool,
+    /// What the file says that it has read last (`EnableBotCollisions?`).
+    switch: bool,
+    /// The number of the kind whose file it has, unless the last try to let it appear has failed or found none (`Bot_SGO`).
+    file: Option<usize>,
+}
+
+impl Bulk {
+    /// Tries to let the bot appear as a kind, or without a file, and tells whether it reads another file for that. Without one, nothing about it changes
+    /// (`LoadBotModel` 950 to 1239).
+    fn begin(&mut self, kind: Option<usize>) -> bool {
+        let is_new = kind.is_some() && self.file != kind;
+        self.file = kind;
+        if is_new {
+            self.is_solid = self.switch;
+        }
+        is_new
+    }
+}
+
 /// How something of the player came to the place of a bot that it hit.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Blow {
@@ -239,6 +264,8 @@ pub struct Slot<'a, R> {
     is_out: bool,
     /// What the game has read of files for its bot.
     shell: Shell,
+    /// Whether others cannot move through its bot.
+    bulk: Bulk,
     /// Whether the engine has already counted the delays of its dead bot in this frame.
     has_passed: bool,
     /// Whether the game goes through what its bot has asked for.
@@ -373,6 +400,7 @@ impl<R> Default for Slot<'_, R> {
             was_low: true,
             is_out: false,
             shell: Shell::default(),
+            bulk: Bulk::default(),
             has_passed: false,
             is_granting: false,
             has_fallen: false,
@@ -406,7 +434,7 @@ impl<R> Slot<'_, R> {
         (self.bot, self.past, self.carried, self.grave) = (None, None, None, None);
         (self.ghost, self.husk, self.lying) = (None, None, Point::default());
         (self.was_used, self.is_out, self.is_lost) = (false, true, false);
-        self.shell = Shell::default();
+        (self.shell, self.bulk) = (Shell::default(), Bulk::default());
         self.made += 1;
         self.held.clear();
     }
@@ -415,6 +443,7 @@ impl<R> Slot<'_, R> {
     /// the next time that somebody asks it to, it closes that point (AB_M_BOT 5538, 7748 and 7772). It has read the body of that file, though (5477).
     fn fail(&mut self, gate: usize, kind: Option<usize>) {
         self.forget_kind();
+        self.bulk.file = None;
         self.shell = Shell {
             is_blank: true,
             is_hidden: kind.is_none(),

@@ -276,8 +276,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         while let Some(number) = self.next_touch_of(hero, &mut round, (size, axis)) {
             if ends_run(self.customs, number) {
                 self.end_run();
-            } else {
-                hero.fall(now);
+            } else if hero.fall(now) {
                 round.look_and_throw();
             }
         }
@@ -289,6 +288,18 @@ impl<'a, R: Rule> Stage<'a, R> {
                 .for_each(|number| living.actor.throw_again(*number))
         });
         self.round = round;
+    }
+
+    /// Hurts the player, and tells whether they die of it. The things of the map do at the place of the next life what they do there before anything else happens, so a throw of a launch pad is the
+    /// last push until then, and the push of the hit itself comes after it (AB_C_Trainer 64898, 66240 and 66788, AB_M_BOT 1799 and 2065).
+    pub(crate) fn hurt(&mut self, hero: &mut Hero, damage: f64) -> bool {
+        let is_dead = hero.suffer(damage, Point::default());
+        if is_dead && hero.comes_back() {
+            let old = hero.drop_pushes();
+            self.meet(hero, Came::Appears, hero.next());
+            hero.keep_pushes(old);
+        }
+        is_dead
     }
 
     /// Lets the player go on with a round, and returns the number of the next box that they hear about.
@@ -331,3 +342,6 @@ fn ends_run(customs: Option<&Customs>, number: usize) -> bool {
         }
     })
 }
+
+#[cfg(test)]
+mod tests;

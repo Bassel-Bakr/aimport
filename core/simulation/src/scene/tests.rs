@@ -220,16 +220,26 @@ fn slow_games_look_slow() {
     assert_eq!(slow.tracks, normal.tracks);
 }
 
-/// Bots that run to the same place push each other aside there if they block each other, and else meet in it.
+/// Bots that run to the same place push each other aside there if they block each other, and else meet in it. They only do so from the second file on that the same bot
+/// reads, because the game asks the switch before it reads it (`LoadBotModel` 10292 and `Load Bot Config` 997 in `AB_M_BOT`).
 #[test]
-fn bots_block_each_other() {
-    for blocks in [true, false] {
-        let mut scenario = scenario(3, &["Bot"], Order::Fixed);
-        let bot = scenario.bots.value.kinds[0].profile.as_mut();
-        bot.expect("the bot is known").value.blocks = blocks;
-        let scene = watch(&scenario, 6.0, None);
+fn bots_block_each_other_from_the_second_file_on() {
+    let many = ["A", "B", "C", "D", "E", "F"];
+    for (names, blocks, time, expected) in [
+        (&many[..], true, 5.0, false),
+        (&many[..], true, 10.0, true),
+        (&many[..], false, 10.0, false),
+        (&many[..1], true, 10.0, false),
+    ] {
+        let mut scenario = scenario(3, names, Order::InTurn);
+        for kind in &mut scenario.bots.value.kinds {
+            let bot = kind.profile.as_mut();
+            bot.expect("the bot is known").value.blocks = blocks;
+        }
+        let scene = watch(&scenario, time, Some(5.0));
         let places = scene.tracks.iter().map(|track| {
             let last = &track[track.len() - NUMBERS..];
+            assert!(last[0] >= 0.0, "all of them are there");
             [f64::from(last[1]), f64::from(last[2])]
         });
         let places: Vec<_> = places.collect();
@@ -238,7 +248,7 @@ fn bots_block_each_other() {
             way[0].hypotenuse(way[1])
         };
         let least = far(0, 1).min(far(0, 2)).min(far(1, 2));
-        assert_eq!(least > 98.0, blocks, "{places:?}");
+        assert_eq!(least > 98.0, expected, "{names:?}, {time}: {places:?}");
     }
 }
 

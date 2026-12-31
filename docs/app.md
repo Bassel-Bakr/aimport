@@ -458,6 +458,7 @@ direction in all, and a test compares them. In short:
   level axis and then for up and down, and each direction that comes earlier by it does the same again (`Add Movement Dodge Cooldowns` 7959). Such a chain ends **[read]** (340 to 508
   and 930 to 1098) once more is left of the time on the other level axis than the delay that is drawn, once nothing runs there, as with a time of 0, and at a pause between two directions. Without `EnableJoinDirectionsBelowCooldown`, a new direction only makes the time of the others longer, so there is no chain. A bot
   without a movement of its own never sets a new time (65415, 72568), so there it matters what is left of the old one. If none of that can happen any more on both level axes, the chain never ends, and the game closes with a full stack **[inferred]**.
+  - A direction up or down that an event gives the flight (`FLY UP/DOWN` with `V2 (LMP)`) does this last, too: first all events answer to it with all that comes of them, and only then does it delay the level axes **[read]** (`Force Fly Up/Down V2` 102834, 24214 and 24190).
   - **Only ours.** The chain goes on as in the game, however long it is. At its 2nd, 4th, 8th direction and so on, `Legs::can_end` (`core/simulation/src/zones/legs.rs`) looks whether it can still end: it plays the rules of the game (`cool_sides`, `cool_ends`) on a copy of each level axis with the shortest delay, and with the lowest and the highest number for
     each draw. If neither axis can end the chain, no direction of that moment leads to another one any more. In the game, such a run would be over.
 - After a blink with `OverrideMovementDirToBlinkDir?`, a bot goes on in the direction of the blink at once, also with a recorded movement, and nothing is left of a pause between two
@@ -475,15 +476,17 @@ direction in all, and a test compares them. In short:
 - With `SizeShiftingType` = `Health Based`, the size follows the health, and a bot without any has the smallest size. With `Session Time`, it follows the share of the
   time limit that is left, which is all of it without a limit, and more than that after enough `TIME BONUS`. Every type with another name is a sequence. A change
   that takes 0 s never ends, so the size stays what it is at its start (`Divide_FloatFloat` of the game returns 0 there).
-- Bodies with random sizes get them anew in each life, and balls, boxes and people also whenever their size changes. The body that moves gets the height
+- Bodies with random sizes get them anew in each life, and balls, boxes and people also whenever their size changes. The head of a capsule gets one size as a life begins, and another one with the first change of its size, which then stays
+  **[read]** (`LoadBotModel` 293, 2488 and 6957, `Update Bot Size By Multiplier` 1152). Shots and looks go by that. The pictures of the app show the mean one. The body that moves gets the height
   and the width of what the player sees at each of these changes, around its middle **[read]** (`Update Bot Size By Multiplier` 1999, 3372, 3580 and 3788). It is never lower than it
   is wide. Nothing moves it at that moment, also if it is in a wall or a floor then. Its next movement gets it out, like everybody who begins one in something **[read]**
   (`SetCapsuleSize` 0x142b6a0e0, 0x142a05dd0, 0x142b944e0).
-- Its sizes, the way down to a crouch, a flight of `V1` and the force of a jetpack are time lines (`core/simulation/src/zones/reels.rs`). A time line ends in the
+- Its sizes, the way down to a crouch, a flight of `V1` or `V2 (LMP)` and the force of a jetpack are time lines (`core/simulation/src/zones/reels.rs`). A time line ends in the
   first frame that is beyond its end, and the rest of that frame is lost, so a sequence of sizes takes longer than the sum of its times. One that is
   switched on in a frame already runs for that whole frame, unless it has run in it before **[read]** (0x143079cb0, 0x143073010, 0x142d5faf0, 0x143073d30). The timers of a frame come after both
   **[read]** (0x143078ec0 at 0x142d60503, and 0x143067f67 and 0x142b7539d for their groups). The time lines that already run come before the movement of the
-  same frame **[read]**: the movement waits for the controller (0x142bf2720), and what waits comes after all else of its group (0x143073d30, 0x14306bca0, 0x1411e1ac0).
+  same frame **[read]**: the movement waits for the controller (0x142bf2720), and what waits comes after all else of its group (0x143073d30, 0x14306bca0, 0x1411e1ac0). So with `FlyNormalizeMovementSpeed`, what a flight takes of the
+  speed counts in the movement of the same frame (78569), and what `ON DIRECTION CHANGED (U/D)` does at the end of a way of the target does too.
 - The first step of a size that follows the health takes 0.05 s for the frame (`Reset Bot Variables` 5800), but only if the bot has read its settings anew: else its own step in the frame of its spawn comes first (5509 before 5553) and tells the
   real length. All time lines of a size take their first step in that frame. A bot that comes back has the size that it died with until its
   sizes change it.
@@ -496,6 +499,9 @@ direction in all, and a test compares them. In short:
   (`Event1ComponentHit` 98702). The same event only answers to a touch again after a delay of 0.2 s, which is 49 frames at 240 per second and 13 at 60 (28830).
 - Bots with `EnableBotCollisions?` stop each other and the player, and the player stops them **[read]**. The others move through everybody (`LoadBotModel` 10292 to 10346, and the template of
   the capsule in `AB_C_Trainer`, which blocks all that it does not name).
+  The switch counts one file late **[read]**: `LoadBotModel` asks it before `Load Bot Config` reads it from the new file (`Respawn Bot At Location & Initiate` 850 and 1114, `Load Bot Config` 997), and a life with the same file reads
+  neither (1442). A bot begins with the switch off. So the first file of a bot never counts, and with a single kind of bot, nobody ever stops anybody, unless a try to let a bot appear fails after its first life: the next one reads the same file again (2669). With several kinds, the switch of the file
+  that the same bot had before counts. What happens in a second run of the same session is not followed.
   The engine tells both about each touch, and turns the side round for the one that did not move (0x142b7f570, 0x142a349b0). So a bot also answers with `ON COLLISION` when
   another bot or the player runs into it, at that moment.
 - Nobody stands on another one **[read]** (0x142b47870, 0x142b31c80, 0x142e90c30). Who lands on somebody jumps off at once. It gets 0.85 of its highest speed in a random direction
@@ -512,7 +518,7 @@ direction in all, and a test compares them. In short:
   once. A bot that comes back into the body with which it walked when it died goes on walking also without a floor (`RefreshCharacterMovementComponent` 1640 in `AB_M_BOT`
   `Respawn Bot At Location & Initiate`, 0x140b719c0). It loses that in its first frame, before it falls for the rest of it. That is also so in the first life of a bot if a floor carried the body that the
   game has made for it at 0, 0, 0, with a radius of 40 cm and a height of 180 cm (`Add Bots To Pool`, `PlacedInWorldOrSpawned` in `AB_M_BOT`). A bot appears exactly at its place, also if that is partly in something (0x140b71040, 0x142a497a0), and its first movement gets it out.
-- In a map without a spawn point for the player, they start 100 cm above its middle and look along the x axis, and the bots play as always **[read]** (`Main_GI` 66161 to 66677).
+- In a map without a spawn point for the player, they start 100 cm above its middle and look along the x axis, and the bots play as always **[read]** (`Main_GI` 66161 to 66677). No death brings them back there (see "Deaths of the player by a hit").
 - The player appears exactly at a spawn point too. At the begin of a run, they fall from rest, unless a line down from their middle meets something within half of their height and 24 cm more
   **[read]** (`AB_C_Trainer` `ReloadConfig` 145, `Toggle Freeze Character` 217 to 572). After a death, they go on as before: Who fell goes on falling, and can only jump again after a landing. Who walked goes on walking, but has no floor yet, so the first movement leads nowhere before it finds one
   (65973 to 66724, 0x140b71080, 0x1429fdce1). That line only looks for the type `WorldDynamic`, which all blocks have (`BlockAllDynamic` from 0x142bc35dd, `Container` 767). A `Kill_Block` or an `End_Game_Block` is a `Destructible` and does not count for it.
@@ -956,8 +962,12 @@ conversions.
     is shorter by the same part (18416), and so is a blink ahead or back (26106 to 26409). A spawn point can also turn the player to a side, unlike a bot (66194 to 66240). The view then is turned to that
     side too, by the spawn point that decides where the player looks (66679), at most by 89.9° (0x142ee8fa4 and 0x142ee9159, with the limits from 0x142ed1a95). The mouse does not change
     that. The middle of the view stays, but projectiles begin beside another place, and the points of `PREDICTIVE (Multishot)` turn with it.
-- **Weapons of bots.** Other bots stop their shots like walls do, each with the shape that it shows, turned as it is (`AB_M_BOT` 9259).
-  The game does not aim while one is in between. The shots of a capsule begin at the lowest point of its head, even if nobody sees that,
+- **Weapons of bots.** A bot pulls its trigger for the first time as it appears, but no shot comes from that and none is used up, in its first life too **[read]**: the spawner turns each new bot off
+  (`AI_Spawner_Manager` 489), and `Is Disabled?` only ends after `Load Bot Config` or `LoadMovementProfile`, in which `InitializeBot` runs `ShootingTimer` (`AB_M_BOT` 326, 1114, 1415, 2701, 2736 and 72750). So the first shot
+  comes an interval later. With `BURST`, that first shot counts among those of the burst (80 to 122), so one is missing. Other bots stop their shots like walls do, each with the shape that it shows, turned as it is (`AB_M_BOT` 9259).
+  A bot is in cover unless the first thing on a line from there to the middle of the player is the player **[read]** (`IsBotInCover?` 106 to 539). So something behind the near side of the player's body does not matter, also if it reaches into that
+  body, and a bot whose shots begin in the player shoots, and hits without a push (0x18002f150 of `PhysX3Common_x64.dll`, `ApplyKnockback` 174). A player whose body is gone counts as cover. A line that begins in a block or in another bot leaves that freely, because of these the
+  game takes only the triangles. The shots of a capsule begin at the lowest point of its head, even if nobody sees that,
   and those of a ball or box in its middle (`Get Shooting Start Point`). A hit can make the player slower for a time, which begins anew with each hit of the same bot, and without a time ends in the next frame. The end of the time of any bot makes the player
   as fast as before, even if another one hit later **[read]** (`AB_M_BOT` 96613 and 19069). If the bot dies before that, the player
   stays slow, also in the next life. That time, the one to reload and the pause of a burst are delays of the bot (L64, L160, L3994), so they end right after the bot itself has moved (0x142a4d170), and the later shots of a burst come then: the bots before it in
@@ -968,7 +978,10 @@ conversions.
   0x1429ffac8). After a hit that kills, the new life begins with the push alone. A throw by a launch pad in the frame of a death is not lost either: it waits in the movement component, which the new life keeps, and nothing in
   `RespawnAtRandomSpawnPoint` (65973 to 66802) takes it away **[read]**.
 - **Deaths of the player by a hit [read]** (`AB_C_Trainer` 64427 to 65064). The next life begins within the hit that kills, at its new place and with all health. So another hit in the
-  same frame hurts the new life already, and the player moves on in the next frame.
+  same frame hurts the new life already, and the player moves on in the next frame. The things of the map at the new place act within the hit as well: what the player touches there comes as they are put there (66240), and
+  then each launch pad there throws them, also one that they touched already (`LaunchpadFix` 66788). The push of the hit comes after that and takes the place of the throw, also if it is 0 (`AB_M_BOT` 1799, 2065 and
+  `ApplyKnockback` 363). Damage by the end of a size pushes nobody, so there the throw stays. In a map without a spawn point, a death leads nowhere **[read]** (65734 to 65963): it counts, and one by a hit gives all health back (64912),
+  but one in a `Kill_Block` does not even do that (65349), and the player just goes on.
 - **Shaken views [read]** (`AB_C_Trainer` 28690, `Aimpunch_TL`). A shot that hits turns the view of the player up for 0.1 s: in each frame by
   `AimPunchBody` or `AimPunchHead` times 0.025°, times the part of this time that is over. So a computer with more frames turns it further, as in the game. A
   later hit begins this anew. Balls never do it. The server turns the view, so such a turn does not count as a move of the mouse, which would take some of the

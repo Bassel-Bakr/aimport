@@ -84,7 +84,7 @@ impl<'a, R: Rule> Crew<'a, R> for Guard<'_, '_, '_> {
     fn act(&mut self, stage: &mut Stage<'a, R>, now: f64) {
         if let Some(hero) = &mut self.hero {
             if hero.act() {
-                self.fire.meet(hero);
+                self.fire.meet(stage, hero);
                 stage.meet(hero, Came::Moved, now + stage.beat);
             }
             stage.face(hero);

@@ -8,13 +8,14 @@ use crate::SIMULATION;
 use crate::session::blast::Blast;
 use crate::session::shapes::entry;
 use crate::stage::customs::{Rifle, Toss};
-use crate::stage::numbers;
+use crate::stage::{Stage, numbers};
 use crate::zones::hero::Hero;
 use contracts::run::Shot;
 use contracts::scenario::profiles::Hitbox;
 use geometry::space::Point;
 use physics::ground::Way;
 use physics::obstacles::Capsule;
+use physics::walls::Rule;
 
 /// A ball in the air.
 #[derive(Debug, Clone, Copy)]
@@ -63,11 +64,11 @@ impl Fire<'_> {
     /// Shoots a ball at the player. If no way leads there with its speed, there is none (`AB_Projectile` 7310 to 8413). One that begins in a
     /// wall is gone at once, and one that begins in the player hurts without a push, because the game knows no place of that hit
     /// (0x142a34810, 0x142b9fc20).
-    pub(super) fn toss(
+    pub(super) fn toss<R: Rule>(
         &mut self,
         rifle: &Rifle,
         toss: Toss,
-        (slot, from): (usize, Point),
+        (stage, slot, from): (&mut Stage<R>, usize, Point),
         hero: &mut Hero,
     ) {
         let far = (hero.place() - from).length();
@@ -98,7 +99,7 @@ impl Fire<'_> {
             return;
         }
         if ball.touches(hero) {
-            self.strike(&ball, Point::default(), hero);
+            self.strike(&ball, Point::default(), stage, hero);
             return;
         }
         self.balls.extend([ball]);
@@ -106,23 +107,23 @@ impl Fire<'_> {
 
     /// Begins a frame. The balls that already fly come before all characters: their movement is in the same group as those of characters
     /// (0x142b75360), but waits for nothing, while a character waits for its controller (0x142bf2720).
-    pub fn go_on(&mut self, hero: &mut Hero) {
+    pub fn go_on<R: Rule>(&mut self, stage: &mut Stage<R>, hero: &mut Hero) {
         self.shots.clear();
-        self.fly(0, hero);
+        self.fly(0, stage, hero);
     }
 
     /// Notices that the player has moved, before any bot does, and maybe into balls.
-    pub fn meet(&mut self, hero: &mut Hero) {
-        self.collide(hero);
+    pub fn meet<R: Rule>(&mut self, stage: &mut Stage<R>, hero: &mut Hero) {
+        self.collide(stage, hero);
         self.flown = self.balls.len();
     }
 
     /// Ends the balls into which the player has moved since they flew.
-    pub(super) fn collide(&mut self, hero: &mut Hero) {
+    pub(super) fn collide<R: Rule>(&mut self, stage: &mut Stage<R>, hero: &mut Hero) {
         for index in (0..self.balls.len()).rev() {
             let ball = self.balls[index];
             if !hero.is_lost() && ball.touches(hero) {
-                self.burst(&ball, hero);
+                self.burst(&ball, stage, hero);
                 self.balls.swap_remove(index);
             }
         }
@@ -130,12 +131,12 @@ impl Fire<'_> {
 
     /// Lets the balls from a place of the list on fly for a frame. One that meets the player hurts them, and one that meets a wall is gone
     /// (`AB_Projectile` 5928). It flies through bots. A new one flies in the frame of its shot already (0x142d5faf0, 0x143076260).
-    pub(super) fn fly(&mut self, first: usize, hero: &mut Hero) {
+    pub(super) fn fly<R: Rule>(&mut self, first: usize, stage: &mut Stage<R>, hero: &mut Hero) {
         let frame = self.beat;
         for index in (first..self.balls.len()).rev() {
             let ball = self.balls[index];
             if !hero.is_lost() && ball.touches(hero) {
-                self.burst(&ball, hero);
+                self.burst(&ball, stage, hero);
                 self.balls.swap_remove(index);
                 continue;
             }
@@ -160,7 +161,8 @@ impl Fire<'_> {
             };
             if let Some(landing) = &landing {
                 let way = landing.place - ball.place;
-                self.strike(&ball, away(way) * ball.toss.fade(ball.toss.radius), hero);
+                let push = away(way) * ball.toss.fade(ball.toss.radius);
+                self.strike(&ball, push, stage, hero);
             }
             if end.is_some() && landing.is_none() {
                 self.ends.extend([Way {
@@ -176,7 +178,7 @@ impl Fire<'_> {
 
     /// Ends a ball that the player moves into. The game then takes the ball itself for what was hit, which hurts nobody, and
     /// lets it go off in the middle of the map (`AB_Projectile` 6671 to 6736 and 347 to 2464, 0x142b78d4f).
-    fn burst(&mut self, ball: &Ball, hero: &mut Hero) {
+    fn burst<R: Rule>(&mut self, ball: &Ball, stage: &mut Stage<R>, hero: &mut Hero) {
         let blast = Blast {
             middle: Point::default(),
             radius: ball.toss.splash,
@@ -188,14 +190,16 @@ impl Fire<'_> {
             self.strike(
                 ball,
                 away(found.place) * ball.toss.fade(found.place.length()),
+                stage,
                 hero,
             );
         }
     }
 
     /// Hurts the player with a ball, slows them down and pushes them (`AB_Projectile` 6750 to 7065).
-    fn strike(&mut self, ball: &Ball, push: Point, hero: &mut Hero) {
-        self.hurt(&ball.rifle, ball.slot, ball.rifle.damage[0], push, hero);
+    fn strike<R: Rule>(&mut self, ball: &Ball, push: Point, stage: &mut Stage<R>, hero: &mut Hero) {
+        let blow = (&ball.rifle, ball.rifle.damage[0]);
+        self.hurt(blow, (stage, ball.slot), push, hero);
         if let Some([factor, time]) = ball.rifle.slowdown {
             hero.slow(Some(factor));
             self.slows[ball.slot].begin_anew(time);

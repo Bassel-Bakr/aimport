@@ -18,8 +18,10 @@ pub(super) enum Link {
     Legs(Axis, f64),
     /// Does the same with the next one up or down.
     Wings(f64),
-    /// Lets the events answer to a new direction up or down.
+    /// Lets the events answer to a new direction up or down, if there is one.
     Turn,
+    /// Lets the events answer to one that an event has just given the bot.
+    Sent,
     /// Lets the next event come, while the bot stands or not.
     Act(bool),
     /// Notices that the bot lands again.
@@ -33,7 +35,7 @@ pub(super) enum Link {
 }
 
 /// How many kinds of these there are.
-const LINKS: usize = 9;
+const LINKS: usize = 10;
 
 /// The new directions of one moment.
 #[derive(Debug, Default)]
@@ -67,6 +69,22 @@ impl<R: Rule> Actor<'_, R> {
     /// Notices that its flight has another direction, and what that leads to.
     pub(super) fn turn_upright(&mut self, now: f64) {
         self.link(Link::Turn, now);
+    }
+
+    /// Notices that an event has given its flight another direction. The events answer to that first, and only then does it delay the others (24214 and 24190 in `AB_M_BOT`).
+    pub(super) fn turn_by_act(&mut self, now: f64) {
+        self.link(Link::Sent, now);
+    }
+
+    /// Lets the events answer to a new direction up or down, and then does what is left of that.
+    fn answer_upright(&mut self, now: f64) {
+        if let Some(wings) = &mut self.wings {
+            let rest = wings.hold();
+            self.acts.hear(Cue::Upright, now);
+            self.plan(Link::Answer(rest), now);
+            self.plan(Link::Land, now);
+            self.plan(Link::Act(self.stood), now);
+        }
     }
 
     /// Lets what leads to other directions be followed by its walk.
@@ -116,13 +134,13 @@ impl<R: Rule> Actor<'_, R> {
             }
             Link::Turn => {
                 self.plan(Link::Take, now);
-                if let Some(wings) = self.wings.as_mut().filter(|wings| wings.has_turned()) {
-                    let rest = wings.hold();
-                    self.acts.hear(Cue::Upright, now);
-                    self.plan(Link::Answer(rest), now);
-                    self.plan(Link::Land, now);
-                    self.plan(Link::Act(self.stood), now);
+                if self.wings.as_mut().is_some_and(|wings| wings.has_turned()) {
+                    self.answer_upright(now);
                 }
+            }
+            Link::Sent => {
+                self.plan(Link::Take, now);
+                self.answer_upright(now);
             }
             Link::Act(stands) => {
                 if let Some(done) = self.acts.next(now, stands, self.headroom()) {

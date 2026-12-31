@@ -15,7 +15,7 @@ use constants::Numbers;
 use contracts::scenario::Sourced;
 use contracts::scenario::map::Map;
 use contracts::scenario::profiles::{
-    Boost, Crouching, Dash, Draws, Flight, Freeze, Half, Held, Jumps, Leg, Lowering, Renewal,
+    Boost, Crouching, Dash, Draws, Flight, Freeze, Half, Head, Held, Jumps, Leg, Lowering, Renewal,
     Start, Swing, WallTurn,
 };
 use contracts::scenario::{BotKind, Bots};
@@ -546,6 +546,40 @@ fn crouching_bots_change_their_acceleration() {
     };
     let share = way(4.0) / way(1.0);
     assert!((share - 4.0).abs() < 0.05, "{share}");
+}
+
+/// The head of a capsule with random sizes has one size from the begin of a life on, and another one from the first change of its size on, also if that leaves the size as it is
+/// (`LoadBotModel` 2488 and 6957 and `Update Bot Size By Multiplier` 1152 in `AB_M_BOT`). Shots and looks go by it.
+#[test]
+fn heads_get_another_size_with_the_first_change() {
+    let mut bot = resting();
+    let radius = 20.0;
+    bot.character.hitbox.head = Some(Head {
+        radius,
+        offset: 5.0 + radius,
+    });
+    let still = Growth {
+        sizes: [1.0; 3],
+        times: [100.0; 3],
+        end: End::Stays,
+    };
+    let [first, next] = [None, Some(still)].map(|growth| {
+        let change = |manner: &mut Manner<Turning>| {
+            let mut gait = gait();
+            gait.build.head = Some(Range::new(0.5, 1.5));
+            (manner.gait, manner.growth) = (Some(Arc::new(gait)), growth);
+        };
+        let heads = beast(bot.clone(), &map(&[]), change, 0.5, |actor| {
+            let head = actor.target().1.head.expect("it has one");
+            assert!((head.offset - head.radius - 5.0).abs() < 1e-9, "{head:?}");
+            assert!((actor.marks().sizes[1] - 2.0 * head.radius).abs() < 1e-9);
+            head.radius / radius
+        });
+        assert!(heads.iter().all(|head| *head == heads[0]), "{heads:?}");
+        assert!((0.5..=1.5).contains(&heads[0]) && heads[0] != 1.0);
+        heads[0]
+    });
+    assert_ne!(first, next);
 }
 
 /// A bot that crouches on the ground gets lower with its feet in place. One that grows does so around its middle, but its body gets out of the floor each time that it moves.
@@ -1304,6 +1338,86 @@ fn flights_slow_the_way_on_the_level() {
     assert!((speed - 400.0).abs() < 1.0, "{speed}");
 }
 
+/// A flight comes before the movement of the same frame, so what it takes of the whole speed is already missing in that (`FlyUp/Down_TL__UpdateFunc` 78569 in `AB_M_BOT`, 0x142bf2720).
+#[test]
+fn flights_come_before_the_movement() {
+    let mut bot = strafer();
+    bot.character.movement.speed = 500.0;
+    let change = |manner: &mut Manner<Turning>| {
+        let settings = [
+            ("up.weight", 1.0),
+            ("up.time.min", 100.0),
+            ("up.time.max", 100.0),
+            ("up.speed.min", 300.0),
+            ("up.acceleration", 500.0),
+            ("is_scaled", 1.0),
+            ("is_blind", 1.0),
+            ("normalizes", 1.0),
+        ];
+        manner.wings = Some(Arc::new(FLIGHT.wings(&settings)));
+        manner.legs = walk(&AHEAD);
+    };
+    let rate = 240.0;
+    let frames = staged((bot, &map(&[])), rate, change, |stage, begin| {
+        let frames = (0..120).map(|frame| {
+            let now = begin + f64::from(frame) / rate;
+            stage.open(now + 1.0 / rate);
+            let place = |stage: &Stage<Turning>| {
+                let actor = &stage.slots[0].bot.as_ref().expect("it lives").actor;
+                (actor.run.middle(), actor.movement.speed)
+            };
+            let (from, _) = place(stage);
+            stage.grow(now);
+            stage.step(now, None, &mut ());
+            stage.fill(now + 1.0 / rate, &mut ());
+            let (to, whole) = place(stage);
+            ((to - from).length() * rate, whole)
+        });
+        frames.collect::<Vec<_>>()
+    });
+    for (frame, (speed, whole)) in frames.iter().enumerate().skip(110) {
+        assert!(*whole < 480.0, "{frame}: {whole}");
+        assert!((speed - whole).abs() < 0.1, "{frame}: {speed} {whole}");
+    }
+}
+
+/// An event that sends a flight another way lets the others answer to that before it delays the axes of the walk (`Force Fly Up/Down V2` 24214 and 24190 in `AB_M_BOT`). So a new direction to the side
+/// that comes of it already has its own time of 0.3 s then, and gets the delay of 0.5 s on top. No event hears of the first direction of a flight (24165).
+#[test]
+fn sent_flights_delay_the_others_after_the_events() {
+    let cools = [("cools", 1.0), ("cooldown.min", 0.5), ("cooldown.max", 0.5)];
+    let change = |manner: &mut Manner<Turning>| {
+        let flight = [("is_blind", 1.0)].into_iter().chain(cools);
+        manner.wings = Some(Arc::new(FLIGHT.wings(&flight.collect::<Vec<_>>())));
+        let mut sides = striding(0.3, 100.0);
+        sides.push(("cools", 0.0));
+        manner.legs = walk(&sides);
+        let glide = act(Cue::Hit, Deed::Glide(always(100.0)))[0];
+        let turn = act(Cue::Upright, Deed::Turn(Axis::Aside))[0];
+        manner.acts = Arc::new([glide, turn]);
+    };
+    staged((strafer(), &map(&[])), 240.0, change, |stage, now| {
+        let actor = &mut stage.slots[0].bot.as_mut().expect("it lives").actor;
+        let side = |actor: &Actor<Turning>| {
+            actor
+                .legs
+                .as_ref()
+                .map(|legs| (legs.halves()[0], legs.ends()[0]))
+        };
+        let hit = |actor: &mut Actor<Turning>| {
+            actor.acts.hear(Cue::Hit, now);
+            actor.finish_acts(now, true);
+        };
+        hit(actor);
+        let (before, _) = side(actor).expect("it walks");
+        hit(actor);
+        let (after, end) = side(actor).expect("it walks");
+        assert_ne!(before, after);
+        let left = end - now;
+        assert!((0.79..0.82).contains(&left), "{left}");
+    });
+}
+
 /// Only the target flies by rules. The body goes on below it by its own gravity (`AB_M_BOT` 15639 to 16080), and the target keeps its way from that. So not even the floor stops a
 /// target that does not look for it. It begins to fly in frame 36, so it has flown for 421 of 456 frames, each of which rounds its height to 32 bits.
 #[test]
@@ -1679,6 +1793,7 @@ fn renewals(
         if let Some(number) = hits {
             stage.hit(0, number, 0.0, now);
         }
+        stage.grow(now);
         stage.step(now, None, &mut ());
         stage.fill(until, &mut ());
         look(stage)
@@ -2115,6 +2230,7 @@ fn staged<T>(
     while stage.slots[0].bot.is_none() {
         let [now, until] = frames.next().expect("there is always one more");
         stage.open(until);
+        stage.grow(now);
         stage.step(now, None, &mut ());
         stage.fill(until, &mut ());
     }
@@ -2276,6 +2392,7 @@ fn locked_after_death(pause: usize) -> Option<[usize; 2]> {
             death = Some((frame, number, from));
             stage.hit(0, number, 1000.0, now);
         }
+        stage.grow(now);
         stage.step(now, None, &mut ());
         stage.fill(until, &mut ());
         let Some((died, number, from)) = death else {

@@ -95,7 +95,12 @@ pub async fn perform<R: Rule>(
         let places = map.player_spawns.iter();
         let places = places.map(|spawn| (spawn.position, spawn.rotation));
         let views = map.player_spawns.iter().map(|spawn| spawn.rotation);
-        stand.among(places, customs.is_first_drawn).seeing(views)
+        let stand = stand.among(places, customs.is_first_drawn).seeing(views);
+        if customs.has_no_spawn {
+            stand.staying()
+        } else {
+            stand
+        }
     });
     let screens = |contained: fn(Surface) -> bool| {
         build(Obstacles::screens(map), Surface::stops_shots, contained)
@@ -433,11 +438,11 @@ impl<'a> Guest<'a> {
         };
         self.hero.hold();
         session::suffer(stage, fire, &mut self.hero);
-        fire.go_on(&mut self.hero);
+        fire.go_on(stage, &mut self.hero);
         stage.warn(&mut self.hero);
         let known = self.hero.known();
         self.hero.step(keys, now);
-        fire.meet(&mut self.hero);
+        fire.meet(stage, &mut self.hero);
         stage.meet(&mut self.hero, Came::Moved, now + stage.beat);
         stage.nudge(&self.hero, now);
         let place = self.hero.middle();
@@ -452,13 +457,13 @@ impl<'a> Guest<'a> {
     /// Ends the delays of the bots that shoot, after everybody has moved.
     fn end_moves<R: Rule>(&mut self, stage: &mut Stage<R>, fire: &mut Fire) {
         session::suffer(stage, fire, &mut self.hero);
-        fire.pass(&mut self.hero);
+        fire.pass(stage, &mut self.hero);
         fire.ends().for_each(|way| stage.end_ball(&way));
     }
 
     /// Lets the bots shoot at the end of a frame.
     fn end_frame<R: Rule>(&mut self, stage: &mut Stage<R>, fire: &mut Fire) {
-        fire.shots(&mut self.hero);
+        fire.shots(stage, &mut self.hero);
         fire.ends().for_each(|way| stage.end_ball(&way));
     }
 

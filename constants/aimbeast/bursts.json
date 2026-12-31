@@ -1,6 +1,7 @@
 {
   "early": 1e-6,
   "is_single": true,
+  "is_scaled": true,
   "inputs": [
     "frame", "sides", "ends", "left.is_close", "right.is_close", "ahead.is_close", "back.is_close", "keeps_own_way",
     "leap.is_on", "leap.is_by_hit", "leap.chance", "leap.pause.min", "leap.pause.max", "leap.follows", "leap.avoids_walls",

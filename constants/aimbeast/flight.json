@@ -1,6 +1,7 @@
 {
   "early": 1e-6,
   "is_single": true,
+  "is_scaled": true,
   "inputs": [
     "cools", "cooldown.min", "cooldown.max", "joins", "cooldown.asked",
     "step", "height", "floor.height", "ceiling.height", "lift", "asked",

@@ -311,30 +311,39 @@ fn rules_can_count_like_a_game() {
     }
 }
 
-/// Random numbers of rules with 32 bits are rounded after each step, like in the game (0x1410359f0 in KovaaKs).
+/// Random numbers of rules with 32 bits are rounded after each step, in the order of the game: that of 0x1410359f0 in KovaaKs, or that of `RandomFloatInRange` (0x1431a8faa) in Aimbeast.
 #[test]
 fn random_numbers_have_32_bits_on_the_way() {
-    let script = json!({
-        "is_single": true,
-        "inputs": ["low", "high"],
-        "values": {},
-        "state": { "out": 0.0 },
-        "tells": [],
-        "rules": { "draw": ["out = random(low, high)"] },
+    let orders: [fn(f32) -> f32; 2] = [
+        |drawn| (0.5 - 0.2) * (drawn / 32_767.0) + 0.2,
+        |drawn| drawn * (0.5 - 0.2) * (1.0 / 32_767.0) + 0.2,
+    ];
+    let mut found = [false, true].map(|is_scaled| {
+        let script = json!({
+            "is_single": true,
+            "is_scaled": is_scaled,
+            "inputs": ["low", "high"],
+            "values": {},
+            "state": { "out": 0.0 },
+            "tells": [],
+            "rules": { "draw": ["out = random(low, high)"] },
+        });
+        let program = from_value::<Program>(script).expect("it is right");
+        let mut memory = program.memory();
+        for (name, value) in [("low", 0.2), ("high", 0.5)] {
+            memory.set(program.place(name).expect("it is there"), value);
+        }
+        let out = program.place("out").expect("it is there");
+        let drawn = (0..=32_767_u16).map(|number| {
+            let roll = f64::from(number) / 32_767.0;
+            run(&program, "draw", &mut memory, 0.0, &mut vec![roll]);
+            let found = memory.get(out);
+            let expected = orders[usize::from(is_scaled)](f32::from(number));
+            assert_eq!(found, f64::from(expected), "{number}");
+            found
+        });
+        drawn.collect::<Vec<_>>().into_iter()
     });
-    let program = from_value::<Program>(script).expect("it is right");
-    let mut memory = program.memory();
-    for (name, value) in [("low", 0.2), ("high", 0.5)] {
-        memory.set(program.place(name).expect("it is there"), value);
-    }
-    let others = (0..=32_767_u32).filter(|number| {
-        let roll = f64::from(*number) / 32_767.0;
-        run(&program, "draw", &mut memory, 0.0, &mut vec![roll]);
-        let found = memory.get(program.place("out").expect("it is there"));
-        let expected = (0.5_f32 - 0.2_f32) * roll as f32 + 0.2_f32;
-        assert_eq!(found, f64::from(expected), "{number}");
-        let late = f64::from(0.2_f32) + (f64::from(0.5_f32) - f64::from(0.2_f32)) * roll;
-        found != f64::from(late as f32)
-    });
-    assert!(others.count() > 1000);
+    let [one, other] = &mut found;
+    assert!(one.zip(other).filter(|(one, other)| one != other).count() > 1000);
 }

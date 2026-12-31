@@ -102,3 +102,18 @@ fn places_follow_the_weights() {
     let others = others.count();
     assert!((7_300..7_700).contains(&others), "{others}");
 }
+
+/// A bot reads the same file again after a try to let it appear has failed, and then the switch counts that this file set the first time (`Respawn Bot At Location & Initiate`
+/// 661 and 2669 in AB_M_BOT). Without a file, nothing about it changes.
+#[test]
+fn failed_tries_let_the_same_file_count() {
+    let mut slot = Slot::<physics::walls::Turning>::default();
+    assert!(slot.bulk.begin(Some(0)));
+    slot.bulk.switch = true;
+    assert!(!slot.bulk.begin(Some(0)) && !slot.bulk.is_solid);
+    slot.fail(0, Some(0));
+    assert!(slot.bulk.begin(Some(0)) && slot.bulk.is_solid);
+    slot.bulk.switch = false;
+    assert!(!slot.bulk.begin(None) && slot.bulk.is_solid);
+    assert!(slot.bulk.begin(Some(0)) && !slot.bulk.is_solid);
+}

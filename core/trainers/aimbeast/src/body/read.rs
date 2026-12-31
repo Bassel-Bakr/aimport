@@ -192,6 +192,11 @@ pub(crate) fn build(profile: &Profile, hitbox: &Hitbox) -> Build {
         0.0
     };
     let is_random = profile.flag(switch) && has_size;
+    let head = hitbox
+        .head
+        .as_ref()
+        .filter(|_| is_random && kind != "HUMAN");
+    let head = head.filter(|head| head.radius > 0.0);
     let is_box = kind == "BOX" && has_size;
     let [wide, long] = if is_random || is_box {
         [part(wide, hitbox.radius), part(long, hitbox.height)]
@@ -203,6 +208,7 @@ pub(crate) fn build(profile: &Profile, hitbox: &Hitbox) -> Build {
         across: is_box.then(|| part(read("BoxLength", numbers.body_radius), hitbox.radius)),
         long,
         round,
+        head: head.map(|head| part(read("CapsuleHeadRadius", numbers.head_radius), head.radius)),
         is_random,
         is_restless,
         bends: !is_restless && round < 1.0,

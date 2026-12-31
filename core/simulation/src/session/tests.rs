@@ -13,6 +13,7 @@ use contracts::scenario::profiles::Player;
 use contracts::scenario::{BotKind, Bots, Scenario, Sourced};
 use contracts::scene::Show;
 use geometry::maths::Maths;
+use geometry::solid::Surface;
 use geometry::space::Point;
 use physics::walls::Turning;
 use std::future::ready;
@@ -85,24 +86,40 @@ fn duel() -> (Scenario, Customs) {
     (scenario, rules)
 }
 
-/// Bots shoot as soon as they appear and then at each interval, and whom they hit loses health, is pushed away from them and dies (`Reset Shooting` 103926 in
-/// `AB_M_BOT`).
+/// Bots shoot at each interval since they appear but not at that moment, and whom they hit loses health, is pushed away from them and dies (`Reset Shooting` 103926,
+/// 326 and 1415 in `AB_M_BOT`).
 #[test]
 fn bots_shoot_at_the_player() {
     let (scenario, rules) = duel();
-    let turns = [0.1, 0.3, 0.5, 0.7].map(|until| turn(until, None));
+    let turns = [0.1, 0.3, 0.5, 0.7, 0.9].map(|until| turn(until, None));
     let moments = play_by(&rules, &scenario, &turns);
     let health = moments.iter().map(|moment| (moment.health * 10.0).round());
-    assert_eq!(health.collect::<Vec<_>>(), [10.0, 7.0, 4.0, 1.0, 10.0]);
+    assert_eq!(
+        health.collect::<Vec<_>>(),
+        [10.0, 10.0, 7.0, 4.0, 1.0, 10.0]
+    );
     assert_eq!(
         moments
             .iter()
             .map(|moment| moment.deaths)
             .collect::<Vec<_>>(),
-        [0, 0, 0, 0, 1]
+        [0, 0, 0, 0, 0, 1]
     );
     let along = |index: usize| moments[index].eyes.expect("there is a player")[0];
-    assert!(along(1) > along(0), "{} {}", along(0), along(1));
+    assert!(along(2) > along(1), "{} {}", along(1), along(2));
+}
+
+/// The first shot of a burst that begins with the life of a bot counts, but does not come (80 to 340 in `AB_M_BOT`).
+#[test]
+fn bursts_lose_their_first_shot_in_the_moment_of_a_spawn() {
+    let (scenario, mut rules) = duel();
+    let rifle = rules.bots[0].rifle.as_mut().expect("it has one");
+    (rifle.interval, rifle.pull) = (0.5, Pull::Burst);
+    (rifle.burst, rifle.damage) = ((3, 0.02), [10.0; 2]);
+    let turns = [0.4, 0.9].map(|until| turn(until, None));
+    let moments = play_by(&rules, &scenario, &turns);
+    let health = moments.iter().map(|moment| (moment.health * 10.0).round());
+    assert_eq!(health.collect::<Vec<_>>(), [10.0, 8.0, 5.0]);
 }
 
 /// A wall between both stops all shots.
@@ -116,6 +133,34 @@ fn walls_protect_the_player() {
     map.solids.push(wall);
     let moments = play_by(&rules, &scenario, &[turn(1.0, None), turn(2.0, None)]);
     assert_eq!((moments[2].health, moments[2].deaths), (1.0, 0));
+}
+
+/// Returns the part of the health that the player has after 0.4 s, in which a bot at a place pulls its trigger twice, as high as the middle of the player, with a wall before the player that
+/// only stops shots and has its near side so far from their middle.
+fn left_behind(wall: f64, bot: f64) -> f32 {
+    let (mut scenario, rules) = duel();
+    let map = &mut scenario.geometry.as_mut().expect("there is one").value;
+    let mut screen = map.solids[0].clone();
+    screen.position = Point::new(3000.0 - wall + 0.5, 0.0, 0.0);
+    screen.size = Point::new(1.0, 2000.0, 2000.0);
+    screen.surface = Surface::ShotClip;
+    map.solids.push(screen);
+    map.spawn_groups[0].areas[0].position.x = bot;
+    let mut rules = rules;
+    rules.gates = customs(map, 1, 0.5).gates;
+    let rifle = rules.bots[0].rifle.as_mut().expect("it has one");
+    rifle.muzzle = [0.0, 50.0];
+    let moments = play_by(&rules, &scenario, &[turn(0.4, None)]);
+    moments[1].health
+}
+
+/// A bot shoots if a line to the middle of the player meets the player first, wherever something is behind that place, or if it begins in the player (`IsBotInCover?` in
+/// `AB_M_BOT`).
+#[test]
+fn only_what_is_before_the_player_is_cover() {
+    assert_eq!(left_behind(60.0, 0.0), 1.0);
+    assert!(left_behind(40.0, 0.0) < 1.0);
+    assert!(left_behind(1000.0, 2980.0) < 1.0);
 }
 
 /// Returns the rules of a game whose next bot appears half a second after one has died.

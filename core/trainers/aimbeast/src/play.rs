@@ -19,6 +19,7 @@ use crate::common::events::acts::{self, has_times, only_turns};
 use crate::common::lifts::Rhythm;
 use crate::common::listed::Thing;
 use crate::common::looks::HEIGHTS;
+use crate::common::places::blocks;
 use crate::file::files::{Files, Profile, Purpose};
 use crate::file::presets::{BOT_RECORDS, CHARACTER_RECORDS, MOVEMENT_RECORDS};
 use crate::file::schema::{BOT, CHARACTER, MAP, MOVEMENT, RECORDING};
@@ -110,6 +111,7 @@ pub(crate) async fn play(
     let player = files.load(&CHARACTER, &CHARACTER_RECORDS, &scenario.character.value);
     let version = player.number("GameVersion") as f32;
     let spares_player = version < AIMBEAST.play.blocks_reach as f32;
+    customs.has_no_spawn = blocks(&map, "PSpawnPoints").next().is_none();
     customs.fields = fields::fields(&map, spares_player);
     customs.containers = containers::containers(&map, spares_player);
     customs.contained = containers::meshes(&map);

@@ -338,7 +338,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         let [radius, half] = fitting.body(build, scale);
         let middle = *gates.fittings.get(other)?.places.get(point)?;
         let own = *fitting.places.get(point)?;
-        self.gather_bodies(Some(index), role.bot.blocks);
+        self.gather_bodies(Some(index), self.slots[index].bulk.is_solid);
         let axis = area.rotation.axes()[2];
         let [roll, pitch, yaw] = area.rotation.degrees();
         let turn = Some(exact(quaternion(

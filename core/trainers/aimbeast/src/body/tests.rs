@@ -1,11 +1,12 @@
 //! Compares the bodies of bots, their health and their falls with recordings of the game.
 
+use crate::body::read::{build, hitbox};
 use crate::common::bodies::mover;
 use crate::file::format::Value;
-use crate::file::parts::{NamedValue, number};
+use crate::file::parts::{NamedValue, number, text};
 use crate::file::presets::BOT_RECORDS;
 use crate::file::schema::BOT;
-use crate::recorded::{Records, check_report, read_bot, read_bots, record};
+use crate::recorded::{NAME, Records, check_report, file, read_bot, read_bots, record, with_files};
 use contracts::scenario::profiles::Shape;
 use support::recorded::{Finding, Table, compare, compare_equal, compare_within, drawn, shown};
 
@@ -30,6 +31,28 @@ fn listed(cell: &str) -> Vec<NamedValue> {
         record(&BOT, name.expect("the setting is known"), value)
     });
     records.collect()
+}
+
+/// Chance decides how large the head of a capsule is between its own two ends, if the switch for that is on and somebody sees the head (`LoadBotModel` 2488 and 8884 in `AB_M_BOT`).
+#[test]
+fn random_capsules_have_random_heads() {
+    let heads = |is_random: bool, is_hidden: bool| {
+        let records = vec![
+            ("BotType", text("CAPSULE")),
+            ("CapsuleRandomDimensions?", Value::Bool(is_random)),
+            ("CapsuleHideHead?", Value::Bool(is_hidden)),
+            ("CapsuleHeadRadiusMin", number(0.5)),
+            ("CapsuleHeadRadiusMax", number(1.5)),
+        ];
+        with_files(&[file(&BOT, records)], |files| {
+            let bot = files.load(&BOT, &BOT_RECORDS, NAME);
+            let hitbox = hitbox(&bot, &mut Vec::new());
+            build(&bot, &hitbox).head
+        })
+    };
+    let head = heads(true, false).expect("it is random");
+    assert!((head.min - 0.5).abs() < 1e-9 && (head.max - 1.5).abs() < 1e-9);
+    assert_eq!([heads(false, false), heads(true, true)], [None; 2]);
 }
 
 /// A body has the same size, and so does its head. Its target is as high above the point where it

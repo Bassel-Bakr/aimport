@@ -4693,7 +4693,8 @@ A sight has no body in the level. The arena plays that: round parts as capsules 
 - Standing up asks with a line for the channel `Visibility` (0x1410747b0), which all parts of characters ignore. So only the map counts.
 
 **Aimbeast [confirmed]** (`AB_M_BOT.txt` L6757). With `EnableBotCollisions?`, the capsule of a bot blocks others of the kind
-"Pawn". 1 of 78 installed bots has it.
+"Pawn". 1 of 78 installed bots has it. **[read]** The game asks the switch before it reads it from a new file (L5477, L5485, L5852), so it only counts
+once the same bot comes back with another file, and never with a single kind of bot (docs/app.md).
 
 **Conversion.** It is on if several bots are there at once, one of them moves, and this one blocks others in KovaaKs. Back to
 KovaaKs, `DisableCharacterCollision` is on for every bot without `EnableBotCollisions?`. The app plays such collisions
@@ -6509,7 +6510,7 @@ A switch of the character decides whether it leaves one (+0xbc0, `Set_AllowGibbi
 
 A character that never got a model leaves the body of its first mesh (`S_Endo`), which has a physics asset. The setting `HideGibs` of the player takes the body away, and is on at first (`DefaultUserSettings.json`, which the game loads if the player has no settings yet, 0x1413674a0). So nobody leaves a body in the arena, which knows all of this, though (`Being::corpse`, `Arena::leave_corpse`, `Recorders::fall`).
 
-**What takes no place [read]** (0x142e016c0, 0x144da6160, 0x142de66f0). One manager steps all effects of particles. So trails, flashes at the muzzle, impacts, explosions, beams, the lasers of bots and the flames of a projectile have no place of their own. Neither have sounds, the camera after a death and the mark on a target. The counter of strafes takes one as the run begins (0x14107bd70), but by then the bots have taken all free ones, so it stands at the end and stays there. Floating numbers have places too, but the setting for them is off at first. Marks of hits on walls have one each for 6 s, which is missing (docs/known-gaps.md), because `DecalTime` is 5 at first and not off as in the code alone (`FloatingCombatText` and `DecalTime`, 0x1410745b0, 0x141088900, 0x14135a5f0, 0x14135a9c0).
+**What takes no place [read]** (0x142e016c0, 0x144da6160, 0x142de66f0). One manager steps all effects of particles. So trails, flashes at the muzzle, impacts, explosions, beams, the lasers of bots and the flames of a projectile have no place of their own. Neither have sounds, the camera after a death and the mark on a target. The counter of strafes takes one as the run begins (0x14107bd70), but by then the bots have taken all free ones, so it stands at the end and stays there. Floating numbers have places too, but the setting for them is off at first. Marks of hits on walls have one each for 6 s, because `DecalTime` is 5 at first and not off as in the code alone. They are left out on purpose, as every player can change that (docs/known-gaps.md) (`FloatingCombatText` and `DecalTime`, 0x1410745b0, 0x141088900, 0x14135a5f0, 0x14135a9c0).
 
 **The order in a frame [read in 3.9.16, in the code of the engine and of the game].** The engine puts the steps of a frame into a queue, in the order in which they were registered, and works through them from the front
 (0x14304bf40, 0x14148f970, 0x14148f620). A step that waits for another one goes to the end of the queue when that one is done (0x143043ff0, 0x14148e1a0). The movement of a character waits for its controller (0x142bd2a20), and the own

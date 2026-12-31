@@ -314,6 +314,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         if let Some(carried) = self.slots[index].carried.as_mut().filter(|_| is_empty) {
             carried.kind = kind;
         }
+        let is_new = self.slots[index].bulk.begin((!is_empty).then_some(kind));
         let Some(entrance) = self.entrance(index, kind, is_empty) else {
             self.slots[index].fail(gate, (!is_empty).then_some(kind));
             return;
@@ -324,6 +325,13 @@ impl<'a, R: Rule> Stage<'a, R> {
         };
         if is_empty {
             self.empty(index, &mut living);
+        }
+        living.actor.is_solid = self.slots[index].bulk.is_solid;
+        if is_new {
+            self.slots[index].bulk.switch = self.bots.kinds[kind]
+                .profile
+                .as_ref()
+                .is_some_and(|bot| bot.value.blocks);
         }
         let height = living.actor.middle().z - area.position.z - step.z;
         living.vitals.is_low = self.begins_low(kind, height);

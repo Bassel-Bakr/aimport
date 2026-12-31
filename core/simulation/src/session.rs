@@ -24,7 +24,6 @@ use crate::stage::{Stage, numbers};
 use crate::zones::acts::Ask;
 use crate::zones::hero::{Hero, Keys, Stand};
 use contracts::run::Shot;
-use geometry::space::Point;
 
 use crew::Band;
 pub(crate) use crew::Guard;
@@ -77,7 +76,9 @@ pub async fn host<R: Rule>(
         .zip(hero.as_ref())
         .map(|(gun, hero)| Hands::new(gun, stage.arm, hero));
     let mut past = Past::new(&stage, hero.as_ref());
-    let shots = hero.as_mut().map(|hero| std::mem::take(fire.shots(hero)));
+    let shots = hero
+        .as_mut()
+        .map(|hero| std::mem::take(fire.shots(&mut stage, hero)));
     let mut moments = vec![moment(
         &stage,
         hero.as_ref(),
@@ -163,7 +164,7 @@ pub async fn host<R: Rule>(
                 if let Some(hero) = &mut hero {
                     hero.hold();
                     suffer(&mut stage, &mut fire, hero);
-                    fire.go_on(hero);
+                    fire.go_on(&mut stage, hero);
                     stage.look_at_deaths(hero.deaths - hero.falls);
                     move_hero(&mut stage, &mut fire, hero, (keys, held), now);
                 }
@@ -186,7 +187,7 @@ pub async fn host<R: Rule>(
                 stage.end_moves(hero.as_mut(), now);
                 if let Some(hero) = &mut hero {
                     suffer(&mut stage, &mut fire, hero);
-                    fire.pass(hero);
+                    fire.pass(&mut stage, hero);
                     fire.ends().for_each(|way| stage.end_ball(&way));
                     stage.look_at_deaths(hero.deaths - hero.falls);
                 }
@@ -223,7 +224,7 @@ pub async fn host<R: Rule>(
                     },
                 );
                 if let Some(hero) = &mut hero {
-                    shots.append(fire.shots(hero));
+                    shots.append(fire.shots(&mut stage, hero));
                     fire.ends().for_each(|way| stage.end_ball(&way));
                     stage.look_at_deaths(hero.deaths - hero.falls);
                 }
@@ -337,7 +338,7 @@ fn move_hero<'a, R: Rule>(
     let known = hero.known();
     hero.step(keys, now);
     stage.tally.heed((Ask::Points, hero.earn()));
-    fire.meet(hero);
+    fire.meet(stage, hero);
     stage.meet(hero, Came::Moved, now + stage.beat);
     stage.nudge(hero, now);
     stage.face(hero);
@@ -352,7 +353,7 @@ pub(crate) fn suffer<R: Rule>(stage: &mut Stage<'_, R>, fire: &mut Fire<'_>, her
     fire.mourn(stage);
     for place in 0..stage.blows.len() {
         let (index, damage) = stage.blows[place];
-        if hero.suffer(damage, Point::default()) {
+        if stage.hurt(hero, damage) {
             fire.reward(stage, index);
         }
     }

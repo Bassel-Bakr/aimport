@@ -68,6 +68,8 @@ pub struct Stand<'a> {
     draws: Option<bool>,
     /// How the player can look after a death, if chance decides that.
     views: Vec<Rotation>,
+    /// Whether the map has no spawn point, so that a death takes the player nowhere.
+    stays: bool,
 }
 
 impl<'a> Stand<'a> {
@@ -85,6 +87,15 @@ impl<'a> Stand<'a> {
             seed: 0,
             draws: None,
             views: Vec::new(),
+            stays: false,
+        }
+    }
+
+    /// Lets the player stay where they are after each death, because the map has no spawn point (AB_C_Trainer 65734 to 65963).
+    pub fn staying(self) -> Self {
+        Self {
+            stays: true,
+            ..self
         }
     }
 
@@ -405,8 +416,31 @@ impl<'a> Hero<'a> {
         }
         if is_dead {
             self.renew(self.next);
+            self.run.health = self.stand.traveler.character.health;
         }
         is_dead
+    }
+
+    /// Tells whether a death takes the player to a spawn point.
+    pub(crate) fn comes_back(&self) -> bool {
+        !self.stand.stays
+    }
+
+    /// Returns when the next frame begins.
+    pub(crate) fn next(&self) -> f64 {
+        self.next
+    }
+
+    /// Takes the pushes away that wait for the next movement, those that came after the keys first.
+    pub(crate) fn drop_pushes(&mut self) -> [Option<Point>; 2] {
+        [self.shoved.take(), self.waits.take()]
+    }
+
+    /// Gives these pushes back, unless a thing of the map has thrown the player since then. Only the last one counts (0x1429fd730).
+    pub(crate) fn keep_pushes(&mut self, [shoved, waits]: [Option<Point>; 2]) {
+        if self.run.pending.is_none() {
+            (self.shoved, self.waits) = (shoved, waits);
+        }
     }
 
     /// Tells the player about the targets of all bots.
@@ -452,10 +486,12 @@ impl<'a> Hero<'a> {
         self.slowdown = slowdown;
     }
 
-    /// Dies in a box of the map (AB_C_Trainer 65349).
-    pub fn fall(&mut self, now: f64) {
+    /// Dies in a box of the map (AB_C_Trainer 65349), and tells whether that takes the player to a spawn point. Without one, nothing but the count changes, and nobody gives
+    /// health back.
+    pub fn fall(&mut self, now: f64) -> bool {
         self.falls += 1;
         self.renew(now);
+        self.comes_back()
     }
 
     /// Begins a round for all that the body came to in its last movement.
@@ -476,9 +512,12 @@ impl<'a> Hero<'a> {
     /// Begins the next life at a moment. The same body goes on walking or falling as it did, but it stands on nothing yet (`RespawnAtRandomSpawnPoint` 65973
     /// to 66724, 0x140b71080). So who fell goes on falling, and who walked has no way to go before the floor there is found. The last throw of a launch pad waits in the
     /// movement component, which the new life keeps, so it still comes. The keys accelerate nobody any more until the next movement (`StopMovementImmediately` at 66724, 0x1411494c0
-    /// and 0x142a0eef0), so a leap before that only leads up.
+    /// and 0x142a0eef0), so a leap before that only leads up. In a map without a spawn point, the player just goes on (65963).
     fn renew(&mut self, now: f64) {
         self.deaths += 1;
+        if self.stand.stays {
+            return;
+        }
         self.born = now;
         let mut last = std::mem::replace(&mut self.run, self.stand.life(self.deaths));
         self.run.inherit(&last);

@@ -1,6 +1,7 @@
 {
   "early": 1e-6,
   "is_single": true,
+  "is_scaled": true,
   "inputs": [
     "stops", "stop.timer", "stop.chance", "stop.time.min", "stop.time.max",
     "crouches", "crouch.timer", "crouch.chance", "crouch.time.min", "crouch.time.max",

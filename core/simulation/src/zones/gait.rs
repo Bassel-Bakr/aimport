@@ -16,6 +16,7 @@ use physics::easing::Following;
 use physics::heights::dice::Dice;
 use physics::walking::moved;
 use serde::Deserialize;
+use std::array::from_fn;
 use std::mem;
 
 /// How a bot moves with one of its patterns in a game that lets it walk to places.
@@ -135,6 +136,8 @@ pub struct Build {
     pub long: Range,
     /// The part of its height that grows with its width, which is that of its ends.
     pub round: f64,
+    /// How large its head is, as a part of its usual size, if chance decides that.
+    pub head: Option<Range>,
     /// Whether chance decides how large it is.
     pub is_random: bool,
     /// Whether it is drawn anew with each change of its size, and not only in each life.
@@ -151,6 +154,13 @@ impl Build {
         } else {
             [self.wide.min, self.long.min]
         }
+    }
+
+    /// Returns how large its head is as a life begins, and from the first change of its size on. The game draws both on their own (`LoadBotModel` 293, 2488 and 6957 and `Update Bot Size By
+    /// Multiplier` 1152 in `AB_M_BOT`).
+    pub fn heads(&self, dice: &mut Dice) -> [f64; 2] {
+        self.head
+            .map_or([1.0; 2], |range| from_fn(|_| dice.within(range)))
     }
 
     /// Returns how wide a body with this width is from its left to its right side, as a multiple of that.

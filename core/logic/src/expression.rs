@@ -77,6 +77,8 @@ pub(crate) enum Function {
     Random,
     /// The same with 32 bits after each step, which no file names.
     RandomSingle,
+    /// The same in the order of the engine, which no file names either.
+    RandomScaled,
     /// Whether something with a chance happens.
     Chance,
     /// Whether something with a chance happens, also if the random number is the chance itself.
@@ -179,6 +181,7 @@ impl Function {
             Self::Toward => maths::toward(first, second, third),
             Self::Random => maths::random(first, second, roll),
             Self::RandomSingle => maths::random_single(first, second, roll),
+            Self::RandomScaled => maths::random_scaled(first, second, roll),
             Self::Weighted => f64::from(maths::weighted(first, roll)),
             Self::Chance => f64::from(maths::chance(first, roll)),
             Self::Either => first,

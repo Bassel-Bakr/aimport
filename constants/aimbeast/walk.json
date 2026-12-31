@@ -1,6 +1,7 @@
 {
   "early": 1e-6,
   "is_single": true,
+  "is_scaled": true,
   "inputs": [
     "steer.sides", "steer.ends", "cools", "cooldown.min", "cooldown.max", "joins", "cooldown.asked",
     "sides.mark", "ends.mark", "sight.share", "player.way", "left.way", "right.way", "ahead.way", "back.way",

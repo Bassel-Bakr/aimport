@@ -33,14 +33,14 @@ impl<R: Rule> Actor<'_, R> {
     /// Tells it about the others that it cannot move through, which are bots with collisions, and the player if it has them itself. All of
     /// them are on the channel `Pawn`, which only bots without collisions ignore (`LoadBotModel` in `AB_M_BOT` 10292 to 10346).
     pub(super) fn meet_all(&mut self, others: impl Iterator<Item = Blocker>) {
-        let blocks = self.role.bot.blocks;
         let guest = self.guest().map(|body| {
             Blocker::from(body)
                 .moving(self.pace)
                 .drifting(self.drift)
                 .turning(Point::new(0.0, 0.0, self.spin))
         });
-        let all = others.chain(guest).filter(|_| blocks);
+        let is_solid = self.is_solid;
+        let all = others.chain(guest).filter(|_| is_solid);
         if let Some(feet) = &mut self.run.feet {
             feet.meet(all);
         }
@@ -140,11 +140,16 @@ impl<R: Rule> Actor<'_, R> {
         }
     }
 
-    /// Lets the time lines of its size and its crouch run for a frame of its body, before anybody moves. In the game, the movement waits for the
-    /// controller, while nothing holds up the time lines of the same group (0x142bf2720, 0x143073d30, 0x14306bca0 and 0x1411e1ac0). Only a body that moves as a
-    /// capsule does that by itself.
+    /// Tells whether its time lines run before anybody moves, which is so for a body that moves as a capsule by itself.
+    pub(super) fn is_ahead(&self) -> bool {
+        self.run.feet.is_some() && self.role.path.is_none() && self.role.bot.approach.is_none()
+    }
+
+    /// Lets the time lines of its size, its crouch and its flight run for a frame of its body, before anybody moves. In the game, the movement waits for the
+    /// controller, while nothing holds up the time lines of the same group (0x142bf2720, 0x143073d30, 0x14306bca0 and 0x1411e1ac0). So a flight that takes a part of
+    /// the speed of the bot already does so in the movement of the same frame (`FlyUp/Down_TL__UpdateFunc` 78569 in `AB_M_BOT`).
     pub(crate) fn change_ahead(&mut self, now: f64) {
-        if self.run.feet.is_none() || self.role.path.is_some() || self.role.bot.approach.is_some() {
+        if !self.is_ahead() {
             return;
         }
         let frame = self.run.beat * self.haste();
@@ -161,6 +166,9 @@ impl<R: Rule> Actor<'_, R> {
             squat.lead(goes);
         }
         self.fit(now + self.run.beat);
+        if self.decides() {
+            self.flap_anew(now + self.run.beat);
+        }
     }
 
     /// Begins the time until its jetpack starts, if it has one that has not done so yet (`InitFlySystem` 4278 in `AB_M_BOT`).

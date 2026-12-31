@@ -62,6 +62,7 @@ pub(crate) fn customs(scenario: &SaveObject, settings: &Settings) -> Customs {
         meshes: Vec::new(),
         contained: Vec::new(),
         is_hollow: true,
+        has_no_spawn: false,
         is_first_drawn: settings.flag("RandomizeInitialPlayerSpawnPoint"),
         points: Some(points(settings)),
     }

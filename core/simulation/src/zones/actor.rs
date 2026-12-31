@@ -230,6 +230,8 @@ pub struct Actor<'a, R> {
     role: &'a Role<'a>,
     /// The kind whose body it has, if that is another one.
     guise: Option<&'a Role<'a>>,
+    /// Whether others cannot move through it, which its spawner decides.
+    pub is_solid: bool,
     /// Its run.
     run: Run<'a>,
     /// Gives it the manner of its game for a pattern.
@@ -339,6 +341,8 @@ pub struct Actor<'a, R> {
     left: f64,
     /// How wide its body is and how long the middle part of it is without any change of its size, as parts of its usual size.
     build: [f64; 2],
+    /// How large its head is now and from the next change of its size on, as parts of its usual size and without any change.
+    heads: [f64; 2],
     /// The same as the last change of its size or its way down to a crouch has left it.
     trunk: [f64; 2],
     /// How wide the round ends of its body are after the last change of its size.
@@ -482,6 +486,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         let mut actor = Self {
             role,
             guise: None,
+            is_solid: false,
             manner,
             movement: Movement {
                 speed: bot.character.movement.speed.max(0.0),
@@ -553,6 +558,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             scale: 1.0,
             left: 1.0,
             build: [1.0; 2],
+            heads: [1.0; 2],
             trunk: [1.0; 2],
             ends: 1.0,
             aside: 1.0,
@@ -908,7 +914,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         let (drift, turn) = feet.map_or_else(Default::default, |feet| {
             (feet.drift(middle, self.run.beat), feet.turn())
         });
-        bot.blocks.then(|| {
+        self.is_solid.then(|| {
             body()
                 .moving(self.run.speed())
                 .drifting(drift)
@@ -1404,8 +1410,17 @@ impl<'a, R: Rule> Actor<'a, R> {
         }
     }
 
+    /// Flies for the first time in a frame that ends at a moment, if it already does so.
+    fn flap_anew(&mut self, now: f64) {
+        self.glide.begin_frame();
+        if let Some(wings) = &mut self.wings {
+            wings.begin_frame();
+        }
+        self.flap(now);
+    }
+
     /// Flies for a frame that ends at a moment, if it does so and has not done it in this frame yet (`FlyUp/Down_TL`, 77967, and the time lines of `V1` in
-    /// `AB_M_BOT`). It does so before it looks around, or at the end of the frame in which it begins. Nothing solid holds its target back.
+    /// `AB_M_BOT`). It does so before anybody moves, or at the end of the frame in which it begins. Nothing solid holds its target back.
     fn flap(&mut self, now: f64) {
         let (frame, axes) = (self.run.beat * self.haste(), self.axes());
         let Some(perch) = &mut self.perch else { return };
@@ -1899,6 +1914,7 @@ impl<'a, R: Rule> Actor<'a, R> {
     fn build(&mut self) {
         if let Some(gait) = &self.manner.gait {
             self.build = gait.build.draw(&mut self.chances.build);
+            self.heads = gait.build.heads(&mut self.chances.build);
         }
         self.square();
     }
@@ -1932,7 +1948,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             low
         };
         let (top, highest) = hitbox.head.map_or((low, size), |head| {
-            let size = 2.0 * head.radius * self.scale;
+            let size = 2.0 * head.radius * self.heads[0] * self.scale;
             (
                 low + (head.offset - head.radius) * self.raised() + size,
                 size,
@@ -1955,6 +1971,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         {
             self.build();
         }
+        self.heads[0] = self.heads[1];
         self.put_on(scale);
     }
 
@@ -2288,7 +2305,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.run.end_ticks();
     }
 
-    /// Does what it does in its own step of a frame, after its movement: its target flies, it looks around, and its delays end. The game moves the body before that,
+    /// Does what it does in its own step of a frame, after its movement: it looks around, and its delays end. The game moves the body before that,
     /// so all this only changes how the body moves in the next frame. Others tell which of their delays wait and are over.
     fn act(&mut self, now: f64, others: [[bool; OTHERS]; 2]) {
         let end = now + self.run.beat;
@@ -2304,11 +2321,9 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.goal.begin_frame(self.run.beat);
         self.squat(frame);
         let front = self.front();
-        self.glide.begin_frame();
-        if let Some(wings) = &mut self.wings {
-            wings.begin_frame();
+        if !self.is_ahead() {
+            self.flap_anew(end);
         }
-        self.flap(end);
         self.look_upright(end);
         self.walk(self.middle(), end);
         self.tick(now);
@@ -2608,11 +2623,10 @@ impl<'a, R: Rule> Actor<'a, R> {
             Done::Glide(way) => {
                 if let Some(wings) = &mut self.wings {
                     if wings.send(way, now, &mut self.chances.flight) {
-                        self.acts.hear(Cue::Upright, now);
-                        let rest = wings.hold();
-                        wings.answer(rest, now, &mut self.chances.flight);
+                        self.turn_by_act(now);
+                    } else {
+                        self.cool(now);
                     }
-                    self.cool(now);
                 } else if let Some(glider) = &self.manner.glider {
                     let speed = self.movement.speed;
                     self.glide.begin(glider, way, speed);

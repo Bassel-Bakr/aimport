@@ -32,6 +32,7 @@ New logic starts there. Logic that is still in the code moves there when it is c
 | `early` | how many seconds before its time a rule may run, so that rounding never delays it by a frame. It can be missing |
 | `is_late` | whether a rule only runs once its time has passed, and not yet at that moment. The timers of both games are like that. The files of KovaaKs have it (0x143051140). It can be missing |
 | `is_single` | whether each number and each result on the way to a value is rounded to 32 bits, as in a game that only has such numbers. The order of the steps is that in which they are written. Only the times of timers have 64 bits, which count from the end of a frame with a time of 32 bits (0x1430496d0). The files of Aimbeast have it, and those of KovaaKs whose rules reckon. It can be missing |
+| `is_scaled` | whether a random number between two others is rounded in the order of `RandomFloatInRange` (0x1431a8faa), as in the files of Aimbeast. Without it, the order is that of KovaaKs (0x1410359f0). It only matters with `is_single`, and can be missing |
 | `rules` | lists of steps with names. The program runs some of them, such as `frame`, and the others are run by steps |
 
 `now` is the time in seconds, and always there.

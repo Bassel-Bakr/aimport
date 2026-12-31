@@ -1,7 +1,7 @@
 //! What a file with rules looks like, before its words are looked up.
 
 use crate::check::has_circle;
-use crate::expression::Expression;
+use crate::expression::{Expression, Function};
 use crate::maths::single;
 use crate::parse::{expression, is_letter};
 use crate::program::{Program, Rule, Step};
@@ -24,6 +24,10 @@ pub(crate) struct Script {
     /// Whether everything is worked out with numbers of 32 bits, step by step. Only times that rules wait for have 64.
     #[serde(default)]
     is_single: bool,
+    /// Whether a random number between two others is rounded in the order of the engine (`RandomFloatInRange`, 0x1431a8faa in Aimbeast), and not in that of 0x1410359f0 in KovaaKs. That only
+    /// matters with 32 bits.
+    #[serde(default)]
+    is_scaled: bool,
     /// The names of what the program sets.
     inputs: Vec<String>,
     /// The numbers with names.
@@ -148,6 +152,8 @@ struct Names<'a> {
     tells: &'a [String],
     /// Whether everything is worked out with numbers of 32 bits.
     is_single: bool,
+    /// Whether random numbers are rounded in the order of the engine.
+    is_scaled: bool,
 }
 
 /// Returns where a name is in a list.
@@ -163,6 +169,7 @@ impl TryFrom<Script> for Program {
             early,
             is_late,
             is_single,
+            is_scaled,
             inputs,
             values,
             state,
@@ -193,6 +200,7 @@ impl TryFrom<Script> for Program {
             rules: &names,
             tells: &tells,
             is_single,
+            is_scaled,
         };
         let steps = names.iter().zip(&lines).map(|(name, lines)| {
             let steps = known.steps(lines);
@@ -282,8 +290,13 @@ impl Names<'_> {
     /// Reads a value.
     fn value(&self, text: &str) -> Result<Expression, String> {
         let value = expression(text.trim(), &|name| find(self.places, name))?;
+        let random = if self.is_scaled {
+            Function::RandomScaled
+        } else {
+            Function::RandomSingle
+        };
         Ok(if self.is_single {
-            value.rounded()
+            value.rounded(random)
         } else {
             value
         })

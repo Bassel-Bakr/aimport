@@ -47,7 +47,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             radius: hitbox.radius * wide,
             height: hitbox.height * tall,
             head: hitbox.head.map(|head| {
-                let radius = head.radius * wide / self.build[0];
+                let radius = head.radius * self.heads[0] * wide / self.build[0];
                 let gap = (head.offset - head.radius) * self.raised();
                 Head {
                     radius,
@@ -142,7 +142,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.manner.growth = None;
         self.hurry();
         (self.scale, self.build, self.trunk) = (last.scale, last.build, last.trunk);
-        (self.ends, self.aside) = (last.ends, last.aside);
+        (self.ends, self.aside, self.heads) = (last.ends, last.aside, last.heads);
         self.fit(0.0);
     }
 

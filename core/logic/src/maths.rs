@@ -77,6 +77,18 @@ pub(crate) fn random_single(low: f64, high: f64, roll: &mut (impl FnMut() -> f64
     }
 }
 
+/// Returns the same in the order of the engine: the drawn whole number times the distance, then the share of each of these numbers, then the lower end (`RandomFloatInRange`,
+/// 0x1431a8faa to 0x1431a8fcb in Aimbeast).
+#[inline(always)]
+pub(crate) fn random_scaled(low: f64, high: f64, roll: &mut (impl FnMut() -> f64 + ?Sized)) -> f64 {
+    if low == high {
+        return low;
+    }
+    let most = f32::from(i16::MAX);
+    let drawn = (roll() as f32 * most).round();
+    f64::from(drawn * (high as f32 - low as f32) * (1.0 / most) + low as f32)
+}
+
 /// Tells whether something with a chance happens.
 #[inline(always)]
 pub(crate) fn chance(chance: f64, roll: &mut (impl FnMut() -> f64 + ?Sized)) -> bool {

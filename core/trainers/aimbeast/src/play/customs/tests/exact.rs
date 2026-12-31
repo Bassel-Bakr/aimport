@@ -391,7 +391,7 @@ fn players_with_less_than_no_health_die_of_each_hit() {
             player: vec![("Health", number(health))],
             ..Duel::default()
         };
-        let (moments, _) = duel.play(RATE);
+        let (moments, _) = duel.play(2 * RATE);
         let deaths = moments.last().map_or(0, |it| it.deaths as usize);
         [deaths, shots(&moments).len()]
     };

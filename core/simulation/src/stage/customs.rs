@@ -39,6 +39,8 @@ pub struct Customs {
     pub contained: Vec<Option<Mesh>>,
     /// Whether the blocks of the map only consist of their sides, so that these stop nothing that comes from inside.
     pub is_hollow: bool,
+    /// Whether the map has no spawn point for the player, so a death takes the player nowhere (`AB_C_Trainer` 65734 to 65963).
+    pub has_no_spawn: bool,
     /// Whether chance decides where the player is at first. It always does after a death.
     pub is_first_drawn: bool,
     /// The weapon of the player, and then those that events give the player instead.

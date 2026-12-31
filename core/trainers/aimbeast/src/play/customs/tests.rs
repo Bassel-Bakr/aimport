@@ -236,8 +236,8 @@ fn shots(moments: &[Moment]) -> Vec<(usize, Shot)> {
         .collect()
 }
 
-/// A bot shoots in the frame in which it appears (`InitializeBot` 72750 in `AB_M_BOT`), which it does as the timer of the spawner has run once. After that, each pull
-/// sets its timer anew (95932), so 60 / 70 s become 206 frames. `SEMI AUTO` shoots `BulletsPerShot` times at each pull (35894).
+/// A bot pulls its trigger in the frame in which it appears (`InitializeBot` 72750 in `AB_M_BOT`), which it does as the timer of the spawner has run once, but no shot comes from that
+/// (326 and 1415). Each pull sets its timer anew (95932), so 60 / 70 s become 206 frames. `SEMI AUTO` shoots `BulletsPerShot` times at each pull (35894).
 #[test]
 fn bots_shoot_at_the_times_of_the_game() {
     let (moments, _) = Duel::default().play(200);
@@ -245,7 +245,7 @@ fn bots_shoot_at_the_times_of_the_game() {
     let after = |time: f64| (time / beat).floor() as usize + 1;
     let [first, apart] = [after(SIMULATION.stage.timer), after(60.0 / 70.0)];
     assert_eq!(apart, 206);
-    let pulls = (0..4).map(|pull| (first + pull * apart).div_ceil(SIMULATION.play.frames()));
+    let pulls = (1..4).map(|pull| (first + pull * apart).div_ceil(SIMULATION.play.frames()));
     let expected: Vec<_> = pulls.flat_map(|picture| [picture; 2]).collect();
     let pictures: Vec<_> = shots(&moments)
         .iter()
@@ -253,7 +253,7 @@ fn bots_shoot_at_the_times_of_the_game() {
         .collect();
     assert_eq!(pictures, expected);
     let health = moments.last().map(|moment| moment.health);
-    assert_eq!(health, Some(0.6));
+    assert_eq!(health, Some(0.7));
 }
 
 /// A hit counts as one of the head by chance, wherever it is (1365 to 1799 in `AB_M_BOT`).
@@ -263,7 +263,7 @@ fn hits_of_the_head_are_chance() {
         bot: vec![("AverageCritRate", number(100.0))],
         ..Duel::default()
     };
-    let (moments, _) = duel.play(10);
+    let (moments, _) = duel.play(60);
     assert_eq!(moments.last().map(|moment| moment.health), Some(0.8));
 }
 
@@ -359,13 +359,14 @@ fn projectiles_fly_to_the_player() {
         ],
         ..Duel::default()
     };
-    let (moments, _) = duel.play(40);
+    let (moments, _) = duel.play(120);
     let hit = moments.iter().position(|moment| moment.health < 1.0);
     let time = hit
         .map(|picture| moments[picture].time)
         .expect("it arrives");
+    let time = time - 60.0 / 70.0;
     assert!((0.45..0.55).contains(&time), "{time}");
-    assert_eq!(moments[40].health, 0.95);
+    assert_eq!(moments[120].health, 0.95);
 }
 
 /// Where a container is that is a wall between both, and its size.
@@ -410,7 +411,7 @@ fn unseen_containers_stop_only_balls() {
             map: vec![contained(block, BETWEEN)],
             ..Duel::default()
         };
-        let (moments, _) = duel.play(40);
+        let (moments, _) = duel.play(100);
         assert!(!shots(&moments).is_empty(), "{block} {kind}");
         moments.last().is_some_and(|moment| moment.health < 1.0)
     };
@@ -497,7 +498,7 @@ fn players_start_without_a_spawn_point() {
             lacks,
             ..Duel::default()
         };
-        let (moments, _) = duel.play(40);
+        let (moments, _) = duel.play(60);
         assert!(!shots(&moments).is_empty());
         let eyes = moments.first().and_then(|moment| moment.eyes);
         eyes.expect("the player is there")
@@ -505,6 +506,26 @@ fn players_start_without_a_spawn_point() {
     let [x, y, z] = PLAYER;
     let [aside, along, above] = without;
     assert_eq!([aside + x, along + y, above + z - 100.0], with);
+}
+
+/// A death takes the player to a spawn point, and without one the player goes on falling where they are (`AB_C_Trainer` 65734 to 65963).
+#[test]
+fn deaths_only_lead_to_spawn_points() {
+    let [with, without] = [vec![], vec!["PSpawnPoints", "PSpawnPointsTransform"]].map(|lacks| {
+        let duel = Duel {
+            weapon: vec![("BodyDamage", number(1000.0))],
+            player: vec![("GravityScale", number(1.0))],
+            scenario: vec![("GravityMultiplier", number(1.0))],
+            lacks,
+            ..Duel::default()
+        };
+        let (moments, _) = duel.play(60);
+        let first = moments.iter().position(|moment| moment.deaths > 0);
+        let first = first.expect("the player dies");
+        let height = |moment: &Moment| moment.eyes.expect("the player is there")[2];
+        height(&moments[first]) - height(&moments[first - 1])
+    });
+    assert!(with > 0.0 && without < 0.0, "{with} {without}");
 }
 
 /// Nobody knows where the shots of a human begin, so it does not shoot, and the scene says that.
