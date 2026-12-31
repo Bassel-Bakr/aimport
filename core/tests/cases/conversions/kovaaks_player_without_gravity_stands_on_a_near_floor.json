@@ -1,0 +1,25 @@
+{
+  "tests": "A player without gravity rests on a floor that is in reach of a step, and the eyes of the conversion are as high.",
+  "state": "from the game",
+  "where": "Half of the capsule is (230 + 2 * 45) / 2 = 160 cm (0x141073510), and its middle appears 230 cm above the floor (0x141064600). So the feet are 70 cm above it. The first step of a life walks (0x1410458c0) and looks StepUpHeight + 2.4 cm down (0x142b36920), so it puts the body 2.15 cm above the floor (0x142b2d710). The eyes are in the middle of the head, 115 cm above that of the capsule: 2.15 + 160 + 115 = 277.15 cm.",
+  "game": "KovaaKs",
+  "files": {
+    "scenario": {"IsChallenge": true, "Timelimit": 60, "PlayerProfile": "Me", "PlayerTeam": 1, "MapName": "Room.json", "MapScale": 1.0, "AddedBots": "Foe.bot", "BotTeams": "2", "BotMaxLives": "0", "GameVersion": "3.9.16"},
+    "Character Profile: Me": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 0, "StepUpHeight": 75, "MainBBType": "Cylindrical", "MainBBRadius": 50, "MainBBHeight": 230, "MainBBHasHead": true, "MainBBHeadRadius": 45, "MainBBHeadOffset": 0, "WeaponProfileNames": "Gun;;"},
+    "Weapon Profile: Gun": {"DamagePerShot": 10},
+    "Bot Profile: Foe": {"CharacterProfile": "Foe", "DodgeProfileNames": "Stay", "DodgeProfileWeights": "1", "NoAiming": true},
+    "Dodge Profile: Stay": {"ToggleLeftRight": false, "ToggleForwardBack": false, "JumpFrequency": 0, "MinTargetDistance": 0, "MaxTargetDistance": 100000, "BlockedMovementPercent": 0},
+    "Character Profile: Foe": {"MaxHealth": 100, "MaxSpeed": 0, "Gravity": 0, "StepUpHeight": 0, "MainBBType": "Spheroid", "MainBBRadius": 50, "MainBBHeight": 100, "MainBBHasHead": false, "MinRespawnDelay": 0.1, "MaxRespawnDelay": 0.1, "RespawnAnimationDuration": 0}
+  },
+  "map": [
+    {"thing": "Default Cube", "at": [-3000, -3000, -100], "size": [60, 60, 1]},
+    {"thing": "SpawnPoint", "at": [0, 0, 0], "settings": {"TeamMask": 1}},
+    {"thing": "SpawnPoint", "at": [2000, 0, 300], "settings": {"TeamMask": 2}}
+  ],
+  "seconds": 1,
+  "seed": 1,
+  "expects": [
+    {"there": 1, "at": 0.5}
+  ],
+  "conversion": {"rules": ["C-021"], "eyes": 0.11}
+}

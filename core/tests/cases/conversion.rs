@@ -28,6 +28,9 @@ pub struct Conversion {
     /// Why they are apart at all.
     #[serde(default)]
     pub because: String,
+    /// How far the eyes of the player may be from those of the source at the end, in centimetres.
+    #[serde(default)]
+    pub eyes: Option<f64>,
     /// Why there is no way into the other game yet.
     #[serde(default)]
     pub open: String,
@@ -142,11 +145,22 @@ fn gap(old: &Run, new: &Run, lift: f64) -> Option<(f64, usize)> {
         let bots = old.bots.iter().zip(&new.bots);
         bots.filter_map(move |(old, new)| {
             let [old, new] = [old.as_ref()?.place, new.as_ref()?.place];
-            let [x, y, z] = [0, 1, 2].map(|axis| f64::from(new[axis] - old[axis]));
-            Some(((x * x + y * y + (z - lift) * (z - lift)).sqrt(), picture))
+            Some((distance(old, new, lift), picture))
         })
     });
     gaps.max_by(|one, other| one.0.total_cmp(&other.0))
+}
+
+/// Returns the distance between two places, of which the second one may be higher by so much because the whole map is.
+fn distance(old: [f32; 3], new: [f32; 3], lift: f64) -> f64 {
+    let [x, y, z] = [0, 1, 2].map(|axis| f64::from(new[axis] - old[axis]));
+    (x * x + y * y + (z - lift) * (z - lift)).sqrt()
+}
+
+/// Returns how far the eyes of the player are from those of the source at the end of both runs, if the whole map may be higher by so much.
+fn eyes_apart(old: &Run, new: &Run, lift: f64) -> Option<f64> {
+    let [old, new] = [old, new].map(|run| run.as_ref().ok()?.last()?.eyes);
+    Some(distance(old?, new?, lift))
 }
 
 /// Converts a case. Returns what is written down about that, and what does not come out as it should.
@@ -198,6 +212,15 @@ pub fn check(
     {
         wrong.push(format!(
             "a bot is {far} cm from that of the source in picture {picture}"
+        ));
+    }
+    let eyes = eyes_apart(old, &run, lift(&report));
+    if conversion
+        .eyes
+        .is_some_and(|most| eyes.is_none_or(|eyes| eyes > most))
+    {
+        wrong.push(format!(
+            "the eyes are {eyes:?} cm from those of the source at the end"
         ));
     }
     if !conversion.open.is_empty() {

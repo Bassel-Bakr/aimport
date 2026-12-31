@@ -1,0 +1,23 @@
+{
+  "tests": "A player without gravity who begins a bit above a floor stays in the air, and in the conversion too.",
+  "state": "from the game",
+  "where": "The body is 170 cm high, so its feet are 30 cm above the block. The begin of a run only lets it stand if something is right below it (`Toggle Freeze Character` 217 to 572 in `AB_C_Trainer`). In KovaaKs, the first step of a life looks max(2.4, StepUpHeight + 2.4) cm down (0x142b36920), so the new player must not have a StepUpHeight that reaches the floor.",
+  "game": "Aimbeast",
+  "files": {
+    "scenario": {"CharacterProfile": "Me", "Map": "Room", "Bots": ["Foe"], "BotsGroups": [1], "BotsWeight": [1.0], "BotNumber": 1, "SpawningSystem": "NORMAL", "TimeLimit": 60.0, "TimeScale": 1.0, "GravityMultiplier": 1.0, "DisableSpawnOverlapProtection?": true},
+    "Me.char": {"Health": 100.0, "GravityScale": 0.0, "Weapon": "gun", "MaxStepHeight": 45.0},
+    "gun.weap": {},
+    "Foe.bot": {"BotType": "SPHERE", "MovementProfilesType": "LEGACY", "SphereRadiusMin": 1.0, "SphereRadiusMax": 1.0, "Health": 100.0, "SpawnInAir?": true}
+  },
+  "map": [
+    {"thing": "Player", "at": [0, 0, 1115]},
+    {"thing": "Bots", "at": [2000, 0, 1300], "settings": {"Group": 1}},
+    {"thing": "SM_Cube_1x1", "at": [0, 0, 600], "size": [4, 4, 4]}
+  ],
+  "seconds": 1,
+  "seed": 1,
+  "expects": [
+    {"there": 1, "at": 0.5}
+  ],
+  "conversion": {"rules": ["C-021"], "eyes": 0.11, "writes": {"Character Profile: Me": {"StepUpHeight": 0}}}
+}

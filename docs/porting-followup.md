@@ -1272,6 +1272,14 @@ also moves the camera (0x141060dd0, 0x141061940 and 0x141060350): to the middle 
 `CameraOffset` **[read in the code]**. Of the 1887 scenarios compared, 1644 have a player who cannot walk, and 219 of these fall.
 Their bodies are up to 600 cm high, and their eyes up to 665 cm above the middle.
 
+**Without gravity, a player of KovaaKs does not simply hang where he appears [read, played in the simulation]** (0x1410458c0, 0x142b3f7f0, 0x142b36920, 0x142b2d710). Each life begins by walking, whatever the gravity is, unless the player flies along his view (`IsFlyer` with `FlightObeysPitch`). So the first step decides:
+
+- A floor up to the larger one of 2.4 cm and `StepUpHeight` + 2.4001 cm below his feet carries him. The body is 2.15 cm above it then. Neither `Gravity` nor `MaxSpeed` counts for that. In B180 Voltaic, the feet appear 70 cm above the floor, and the eyes rest 68 cm lower than they begin.
+- Without such a floor, he falls without weight, so he stays there.
+- A body in a floor gets out of it, and is 2.15 cm above it after two steps. The first one leads up to 2.275 cm and the depth, of which at most the radius counts. If `StepUpHeight` does not reach the floor from there, he hangs that high for good.
+- Blocks whose sides are triangles are hollow. So a tiny body wholly inside of one stays there, as in VT DriftTS Novice S5 Tracking.
+- A jump pad or a teleporter at the place where he appears comes before the first step.
+
 **Aimbeast.** Every player is 170 cm high, with the eyes 75 cm above the middle. The game multiplies
 `GravityScale` of the character with `GravityMultiplier` of the scenario, so a player without gravity
 floats **[confirmed in the bytecode]**. It puts the player at the spawn point, loads the settings and
@@ -1279,6 +1287,10 @@ freezes the player without a wait between these (`Main_GI.txt` L1887-1946). Each
 first and the last again, sets the speed to 0, and ends with the own gravity of the player (`T_HUD.txt`
 L580-594, L209; `AB_C_Trainer.txt` L2405-2410, L4084-4104). Nine of Aimbeast's own scenarios need this:
 the player is more than 1 m above the next block, and in AIR ANGELIC and INSTA CLICK V2 there is none.
+
+**Where the feet of such a player rest [since 2026-12-31]** (`rest` in `core/simulation/src/zones/rest.rs`, `core/trainers/kovaaks/src/spawn/rests.rs`). The reader of KovaaKs lets a body without keys do these steps with the physics of the simulation, among what stops characters in the arena, and gives the spawn point of the neutral scenario the place where it rests. So the writer, the pits, the still
+picture and the comparison of both runs all get the same place, and none of them has to know the rule. A player with gravity keeps the place where the fall begins.
+To KovaaKs, a player without gravity who hangs near a floor gets a `StepUpHeight` of 0, because the first step would put him onto it otherwise. The report says that if the player can walk.
 
 **Conversion.** For a player who cannot walk, only the view matters, so the eyes are put where they come
 to rest in KovaaKs. If that is higher than a body on the ground has them, a player who falls stands on an
@@ -1305,7 +1317,7 @@ C-123): somebody who looks straight down sees the pit.
 **Counts [simulated].** 71 of 1,867 installed scenarios have a player who cannot walk with eyes at another height. 45 of them get a pit, among them PGTI Voltaic, BounceSphere and VT PreciseOrb, and their eyes are at most 8 cm beside those of the source after 5 s.
 
 **Limits.** Only a player who cannot walk gets one, because another one could not leave it. The plain floor that a map without anything solid gets has none either. Only boxes get holes, also those of old maps, which only have corners there (`Solid::as_box`): with a round or slanted floor in the way, the eyes stay too high, and the report says so. The same is true if a zone of the map is where the body would be, or if the player of the
-source has no room at the start: in "Aimerz+ VGS Easy S1", KovaaKs lifts the player by 2.4 m out of the floor, which AimPort does not know yet, so the eyes are too low there [open]. A bot that walks over the pit meets the body of the player there, and
+source has no room at the start. A bot that walks over the pit meets the body of the player there, and
 nobody has tried yet how that looks in the game.
 
 A player whom zones throw about gets a hole along the whole way instead (C-041).
@@ -6832,7 +6844,7 @@ may jump. A bot that comes back without any delay loses its way of moving to its
 whatever it did before, so one that falls by then, such as after a teleporter, loses its speed down and looks for a floor.
 The recording that comes with appearing begins in the frame after that, because the game first asks in the next frame whether the run has started (0x1411f7620, 0x1411f7590).
 
-**Walking without a floor [read]** (0x1410458c0, 0x141070d10, 0x142b46160, 0x142b3f7f0, 0x142b4b030). A new life begins by walking, also in the air. The game looks for a floor right then, but finds none because nothing can touch the body yet. So a character that comes back stays in its place until
+**Walking without a floor [read]** (0x1410458c0, 0x141070d10, 0x142b46160, 0x142b3f7f0, 0x142b4b030). A new life begins by walking, also in the air. After a death, the game looks for a floor right then, but finds none because nothing can touch the body yet. Who lives and walks as a new try begins is not even looked at (0x142b46160 and 0x142b46a60 do nothing for who walks already). So a character that comes back stays in its place until
 it is there. It has no weight in that time: the renewal gives it its gravity back (0x141070d10) and takes it away again a few lines later (0x141070a60), and only the place where it appears brings it back (0x141064600). The Blueprint `FPSCharacter` only sets it to 0 once, as the character is made (offset 1288). Its first step then looks as far down as it can step, and puts it on what it finds. Without a floor there, it begins to fall, and has no time left for that in this frame. If something puts it somewhere else before that step, it falls at once (0x142b3be40).
 
 **Keys of a hidden bot [read]** (0x141030280, 0x14106de40, 0x14106c810, 0x14106e740, and offsets 6161 to 6207 of the Blueprint). The timers for its jump key go on while a bot is dead and until it is there again, and nothing asks then whether somebody can see

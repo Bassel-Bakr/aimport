@@ -1060,6 +1060,11 @@ impl Ground {
         &self.troubles
     }
 
+    /// Returns what stops characters.
+    pub(crate) fn into_bodies(self) -> Obstacles {
+        self.bodies
+    }
+
     /// Puts everybody on it.
     pub(crate) fn slots<'a>(&'a self, crew: &'a Crew<'a>, profiles: &Profiles) -> Vec<Slot<'a>> {
         crew.slots(profiles, &self.map, &self.bodies)

@@ -11,6 +11,7 @@ use crate::movement::directions::{both_parts, forward_part, part_reason};
 use crate::movement::rules::stop_reason;
 use crate::movement::write as movements;
 use crate::session::misses::HURT;
+use crate::spawn::rests;
 use crate::weapon::write as weapons;
 use crate::write::bots::ignores_body_hits;
 use crate::write::plain::{NAME_ONLY, bot};
@@ -63,7 +64,12 @@ pub(crate) fn character(
         invincible: character.invincible && !ends_at_miss,
     };
     let mut reasons = Vec::from_iter(part_reason(&parts));
-    let mut movement = movements::character(&character.movement, forward_part(&parts));
+    let mut own = character.movement.clone();
+    if rests::hangs(scenario, character) {
+        own.step_height = 0.0;
+        reasons.extend((own.speed > 0.0).then_some(rests::HANGS));
+    }
+    let mut movement = movements::character(&own, forward_part(&parts));
     if role.can_crouch {
         movement.extend(crouching::player(&character.movement.crouch, &mut reasons));
     }

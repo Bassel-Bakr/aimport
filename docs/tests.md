@@ -48,7 +48,7 @@ it changes, the test names the case, the first moment that differs, and both lin
 | `points`, `deaths`, `fired`, `shots` | the points and deaths of the player at a moment, and all bullets of the player and of the bots |
 | `ends`, `over`, `goes_on`, `fails` | the picture in which the run is over, the first and the last one in which it can be if the game asks another clock, whether it lasts until the last picture, and whether the game refuses the file |
 
-**Conversions.** `rules` has the numbers of the rules in [porting-followup.md](porting-followup.md) that the case tests, `writes` the settings that the new files must have, and `apart` how far the bots of both runs may be from each other in centimetres, with `because` as the reason. With `open`, there is no way into the other game yet. The
+**Conversions.** `rules` has the numbers of the rules in [porting-followup.md](porting-followup.md) that the case tests, `writes` the settings that the new files must have, and `apart` how far the bots of both runs may be from each other in centimetres, with `because` as the reason. `eyes` is how far the eyes of the player may be from those of the source at the end. Pictures have tenths of a centimetre, so 0.11 is as good as the same place. With `open`, there is no way into the other game yet. The
 test then fails once the rest comes true. The state of such a case is about `expects` and `writes`. `because` says so if `apart` was only measured.
 
 - Each rule of a conversion has a case. Those from before that have none are in `WITHOUT_CASE` in `core/tests/rules.rs`, which only gets shorter and takes no new rule.
@@ -62,7 +62,7 @@ test then fails once the rest comes true. The state of such a case is about `exp
 - a run that begins again
 - a ball that finds no way to its target
 - the places of balls in flight
-- the pads, teleporters and blocks in the map of a conversion, and how far apart the players of both runs are
+- the pads, teleporters and blocks in the map of a conversion
 
 # All installed scenarios
 

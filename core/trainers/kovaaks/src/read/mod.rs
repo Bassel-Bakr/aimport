@@ -20,10 +20,12 @@ use crate::file::profiles::Profiles;
 use crate::flight::glides;
 use crate::movement::tilts;
 use crate::path::{read as paths, several};
+use crate::play;
 use crate::reaction::read as reactions;
 use crate::read::bots::forget_steps;
 use crate::score::read as scores;
 use crate::session::read as sessions;
+use crate::spawn::rests;
 use crate::weapon::{backfire, hits};
 use contracts::report::Report;
 use contracts::scenario::{Scenario, Sourced};
@@ -41,9 +43,10 @@ pub(crate) fn read(document: &Document, file_name: &str) -> Result<(Scenario, Re
 pub(crate) fn look(document: &Document, file_name: &str) -> (Scenario, Report, Option<MissingKey>) {
     let top = header::read(document);
     let version = top.text("GameVersion");
-    let layout = match top.number("MapScale").unwrap_or(1.0) {
-        0.0 => map::read_collapsed(&document.map, version),
-        scale => map::read(&document.map, scale, version),
+    let scale = top.number("MapScale").unwrap_or(1.0);
+    let (layout, scale) = match scale {
+        0.0 => (map::read_collapsed(&document.map, version), 1.0),
+        scale => (map::read(&document.map, scale, version), scale),
     };
     let others = absent::leave_out(document, &layout);
     let document = others.as_ref().unwrap_or(document);
@@ -56,6 +59,7 @@ pub(crate) fn look(document: &Document, file_name: &str) -> (Scenario, Report, O
     let map = layout.convert(&top, &profiles, &scenario.bots.value);
     let mut paths = layout.paths(&top, &profiles, &scenario.bots.value);
     scenario.geometry = Some(map);
+    rests::settle(&mut scenario, || play::bodies(&layout, scale));
     several::divide(&profiles, &mut paths, &mut scenario);
     let lost = paths::lost(&profiles, &paths, &scenario);
     paths::follow(&profiles, &paths, &mut scenario);

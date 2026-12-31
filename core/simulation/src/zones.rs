@@ -34,6 +34,7 @@ pub mod pilot;
 pub mod rebounds;
 pub mod reels;
 mod reins;
+pub mod rest;
 mod rides;
 pub mod role;
 mod run;

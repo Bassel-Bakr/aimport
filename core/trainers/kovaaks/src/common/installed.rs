@@ -15,6 +15,14 @@ pub(crate) fn is_closed() -> bool {
     IS_CLOSED.get()
 }
 
+/// Does something at once that may not use any of that.
+pub(crate) fn without<T>(run: impl FnOnce() -> T) -> T {
+    let before = IS_CLOSED.replace(true);
+    let found = run();
+    IS_CLOSED.set(before);
+    found
+}
+
 /// Lets a run go on that may not use any of that if it is a plain one. Other runs can go on in between, so this holds for each piece of it alone.
 pub(crate) async fn within<T>(is_plain: bool, run: impl Future<Output = T>) -> T {
     let mut run = pin!(run);
