@@ -4,6 +4,7 @@
 
 use super::Actor;
 use crate::zones::doors::Doors;
+use crate::zones::feet::Feet;
 use crate::zones::gait::Markers;
 use crate::zones::gaze::{Focus, Gaze};
 use crate::zones::passing::{Round, Things};
@@ -150,6 +151,19 @@ impl<R: Rule> Actor<'_, R> {
     /// Leaves all launch pads and teleporters, because nothing touches its body any more (0x142a494b0, 0x142b7a2c0).
     pub(crate) fn leave_all(&mut self, doors: &mut Doors) {
         self.run.leave_all(doors);
+    }
+
+    /// Goes on with its life although nothing touches it any more and nothing stops it, because its game has switched off its collision (AB_M_BOT `Respawn Bot At
+    /// Location & Initiate` 2658).
+    pub(crate) fn come_loose(&mut self, doors: &mut Doors) {
+        self.leave_all(doors);
+        self.is_solid = false;
+        self.run.feet.iter_mut().for_each(Feet::loosen);
+    }
+
+    /// Tells whether nothing touches it.
+    pub(crate) fn is_loose(&self) -> bool {
+        self.run.feet.as_ref().is_some_and(Feet::is_loose)
     }
 
     /// Lets the launch pad with a number throw it again, if its body touches that.

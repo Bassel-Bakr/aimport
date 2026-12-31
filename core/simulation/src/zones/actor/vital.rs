@@ -150,8 +150,9 @@ impl<'a, R: Rule> Actor<'a, R> {
         self.fit(0.0);
     }
 
-    /// Gets the body of another kind, because its game has only read that before a try to let it appear has failed (`LoadBotModel` 5477 and 1442 in `AB_M_BOT`).
-    pub fn dress_as(&mut self, guise: &'a Role<'a>) {
+    /// Gets the body of another kind at an age, because its game has only read that before a try to let it appear has failed (`LoadBotModel` 5477 and 1442 in `AB_M_BOT`). It can
+    /// already be decided how wide that is and how long its middle part.
+    pub fn dress_as(&mut self, guise: &'a Role<'a>, build: Option<[f64; 2]>, now: f64) {
         let own = (self.manners)(guise.bot, None);
         if let (Some(gait), Some(other)) = (&self.manner.gait, own.gait) {
             let gait = Gait {
@@ -161,9 +162,13 @@ impl<'a, R: Rule> Actor<'a, R> {
             self.manner.gait = Some(Arc::new(gait));
         }
         self.guise = Some(guise);
-        self.build();
-        self.put_on(self.scale);
-        self.fit(0.0);
+        self.dress(build, self.scale);
+        self.fit(now);
+    }
+
+    /// Returns the size that its changes have given it, as a multiple of its own one.
+    pub(crate) fn scale(&self) -> f64 {
+        self.scale
     }
 
     /// Tells whether it lives without a file.

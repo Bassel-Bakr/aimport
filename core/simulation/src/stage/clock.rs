@@ -116,9 +116,8 @@ impl Clock {
         }
     }
 
-    /// Counts a miss of the player, and ends the run if that is enough (AB_C_Trainer 33554 to 34185).
-    fn miss(&mut self, now: f64) {
-        self.misses += 1;
+    /// Ends the run if the player has missed often enough (AB_C_Trainer 33928 to 34185).
+    fn look_at_misses(&mut self, now: f64) {
         let most = self.rules.misses;
         if most.is_some_and(|most| f64::from(self.misses) >= most) {
             self.stop(now);
@@ -263,11 +262,16 @@ impl<R: Rule> Stage<'_, R> {
         }
     }
 
-    /// Counts a miss of the player. The events come before the run can end by that (`Miss` 33554).
+    /// Counts a miss of the player, and tells the events of it (`Miss` 33554).
     pub(crate) fn miss(&mut self, now: f64) {
         self.tally.miss();
+        self.clock.iter_mut().for_each(|clock| clock.misses += 1);
         self.notice(News::Miss, now);
-        self.wind(Clock::miss);
+    }
+
+    /// Ends the run if there have been enough misses, after these events (`Miss` 33928).
+    pub(crate) fn look_at_misses(&mut self) {
+        self.wind(Clock::look_at_misses);
     }
 
     /// Notes that the run ends if there are exactly enough kills now (`UpdateScoreKill` 2592).
@@ -305,6 +309,12 @@ impl<R: Rule> Stage<'_, R> {
 
     /// Looks at the clock. The events for the seconds that are left come before the time can be over, and can still change that (12231 to 13695).
     pub(crate) fn look_at_clock(&mut self) {
+        self.tell_clock();
+        self.look_at_end();
+    }
+
+    /// Tells the events how many seconds are left, if that has changed.
+    pub(super) fn tell_clock(&mut self) {
         let now = self.until;
         let left = self
             .clock
@@ -313,6 +323,10 @@ impl<R: Rule> Stage<'_, R> {
         if let Some(left) = left {
             self.notice(News::Left(left), now);
         }
+    }
+
+    /// Ends the run if its time is over.
+    pub(super) fn look_at_end(&mut self) {
         self.wind(Clock::expire);
     }
 }

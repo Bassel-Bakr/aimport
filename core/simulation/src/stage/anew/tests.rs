@@ -6,11 +6,13 @@ use crate::samples::{customs, map, runner};
 use crate::stage::customs::Customs;
 use crate::stage::events::Feat;
 use crate::stage::gates::Closing;
-use crate::zones::actor::{Height, Manner};
+use crate::zones::actor::tests::gait;
+use crate::zones::actor::{Height, Manner, Manners};
 use crate::zones::role::Role;
 use contracts::scenario::profiles::{Bot, Pattern};
 use contracts::scenario::{BotKind, Bots, Order, Sourced};
-use physics::obstacles::Obstacles;
+use geometry::space::Point;
+use physics::obstacles::{Capsule, Obstacles};
 use physics::walls::Turning;
 use std::sync::Arc;
 
@@ -33,8 +35,26 @@ fn still(bot: &Bot, _: Option<&Pattern>) -> Manner<Turning> {
     }
 }
 
+/// Returns how one moves by the rules of Aimbeast that does nothing by itself.
+fn walking(bot: &Bot, pattern: Option<&Pattern>) -> Manner<Turning> {
+    Manner {
+        gait: Some(Arc::new(gait())),
+        ..still(bot, pattern)
+    }
+}
+
 /// Lets something happen in a run in which so many bots of a single kind have appeared, after a change of its rules.
 fn within(
+    count: i32,
+    change: impl FnOnce(&mut Customs),
+    check: impl FnOnce(&mut Stage<'_, Turning>),
+) {
+    within_by(&still, count, change, check);
+}
+
+/// Does the same with bots that move in some way.
+fn within_by(
+    manners: Manners<'_, Turning>,
     count: i32,
     change: impl FnOnce(&mut Customs),
     check: impl FnOnce(&mut Stage<'_, Turning>),
@@ -58,7 +78,7 @@ fn within(
     let obstacles = Obstacles::of(&map);
     let roles = [Role::new(&bots.kinds[0], &bots.kinds, &map, &obstacles)];
     let start = (1, SIMULATION.play.beat);
-    let mut stage = Stage::new(&bots, &roles, &still, start, false).ruled_by(&rules);
+    let mut stage = Stage::new(&bots, &roles, manners, start, false).ruled_by(&rules);
     stage.begin_clock(1.0);
     while stage.spawned.len() < count as usize {
         stage.choose(0);
@@ -249,6 +269,71 @@ fn chance_keeps_its_last_answers() {
             assert!(spawner.next > 1.0 && spawner.next < f64::INFINITY);
             stage.spawn(1.0);
             assert_eq!(stage.spawner.as_ref().map(|it| it.current), Some(0));
+        },
+    );
+}
+
+/// Begins the next run after the end of the last one at a moment, and returns the place of the bot that lives on.
+fn begin_next(stage: &mut Stage<Turning>, now: f64) -> usize {
+    stage.run(Task::End, now);
+    stage.forget(now);
+    stage.begin_clock(1.0);
+    stage.restart(now);
+    alive(stage)[0]
+}
+
+/// A bot that lives on and finds no room for a new life goes on where it is. Nothing touches it any more, it has no file, and it still waits for another life, which a later try can give it (AB_M_BOT `Respawn Bot At Location &
+/// Initiate` 1034 to 2691).
+#[test]
+fn those_without_room_go_on_with_their_life() {
+    let rules = |rules: &mut Customs| {
+        let fitting = &mut rules.gates.fittings[0];
+        (fitting.asks, fitting.stays) = (true, false);
+        fitting.places[0].z += 100.0;
+    };
+    within_by(&walking, 2, rules, |stage| {
+        let left = begin_next(stage, 1.0);
+        let last = stage.slots[left].last;
+        stage
+            .slots
+            .iter_mut()
+            .for_each(|slot| slot.bulk.is_solid = true);
+        let place = stage.customs.expect("it has rules").gates.fittings[0].places[0];
+        stage.guest = Some(Capsule::upright(place, [50.0; 2]));
+        while stage.slots[left].felt().is_some() {
+            stage.choose(0);
+            stage.place(2.0);
+        }
+        assert_eq!((alive(stage), stage.slots[left].last), (vec![left], last));
+        assert!(stage.slots[left].shell.is_blank && !stage.slots[left].shell.is_hidden);
+        assert!(stage.pool.contains(&Some(left)) && stage.spawned.is_empty());
+        stage.guest = None;
+        while stage.spawned.len() < 2 {
+            stage.choose(0);
+            stage.place(3.0);
+        }
+        assert!(stage.slots[left].felt().is_some() && stage.slots[left].last > last);
+        assert!(!stage.slots[left].shell.is_blank);
+    });
+}
+
+/// The game destroys a bot that lives on and leaves the world, but it stays in the list of those that wait. So a try that takes it brings nobody (`Spawn AI` 3516, 0x14151f13d).
+#[test]
+fn lost_bots_of_the_last_run_waste_tries() {
+    within(
+        2,
+        |_| {},
+        |stage| {
+            let left = begin_next(stage, 1.0);
+            let count = stage.pool.len();
+            let place = stage.pool.iter().position(|it| *it == Some(left));
+            let living = stage.slots[left].bot.as_mut().expect("it lives on");
+            living.actor.set_down(Point::new(0.0, 0.0, -1e9));
+            stage.lose(left);
+            assert!(alive(stage).is_empty());
+            assert_eq!(stage.pool.len(), count);
+            assert_eq!(stage.pool[place.expect("it waits")], None);
+            assert!(!stage.pool.contains(&Some(left)));
         },
     );
 }

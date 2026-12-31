@@ -186,6 +186,9 @@ pub(crate) trait Crew<'a, R: Rule> {
     /// Does what one of these timers does at its end, and tells whether it goes on by itself.
     fn ring(&mut self, stage: &mut Stage<'a, R>, alarm: Alarm, now: f64) -> bool;
 
+    /// Gives the player the weapon at once that an event has chosen.
+    fn arm(&mut self, stage: &mut Stage<'a, R>, now: f64);
+
     /// Hears what any timer has changed.
     fn follow(&mut self, stage: &mut Stage<'a, R>, now: f64);
 
@@ -216,6 +219,8 @@ impl<'a, R: Rule> Crew<'a, R> for () {
     fn ring(&mut self, _: &mut Stage<'a, R>, _: Alarm, _: f64) -> bool {
         false
     }
+
+    fn arm(&mut self, _: &mut Stage<'a, R>, _: f64) {}
 
     fn follow(&mut self, _: &mut Stage<'a, R>, _: f64) {}
 
@@ -374,7 +379,7 @@ impl<'a, R: Rule> Stage<'a, R> {
     fn come(&mut self, crew: &mut impl Crew<'a, R>, alarm: Alarm, now: f64) {
         let goes_on = match alarm {
             Alarm::Reins(_) | Alarm::Shot(_) | Alarm::Weapon => crew.ring(self, alarm, now),
-            _ => self.ring(alarm, now),
+            _ => self.ring(crew, alarm, now),
         };
         crew.follow(self, now);
         let end = self.end_of(crew, alarm);
@@ -383,7 +388,7 @@ impl<'a, R: Rule> Stage<'a, R> {
     }
 
     /// Does what a timer of its own does at its end, and tells whether that goes on by itself.
-    fn ring(&mut self, alarm: Alarm, now: f64) -> bool {
+    fn ring(&mut self, crew: &mut impl Crew<'a, R>, alarm: Alarm, now: f64) -> bool {
         match alarm {
             Alarm::Stride(number) => return self.ring_stride(number),
             Alarm::Container(number) => {
@@ -406,19 +411,25 @@ impl<'a, R: Rule> Stage<'a, R> {
                 }
                 self.place(now);
             }
-            Alarm::Event(number) => self.tick(number, now),
-            Alarm::Look => self.look_at_clock(),
+            Alarm::Event(number) => self.attend(crew, now, |stage| stage.tick(number, now)),
+            Alarm::Look => {
+                self.attend(crew, now, Self::tell_clock);
+                self.look_at_end();
+            }
             Alarm::Gate(number) => self.locks[number].open(),
-            Alarm::Own(slot, number) => return self.ring_own(slot, number, now),
+            Alarm::Own(slot, number) => return self.ring_own(crew, [slot, number], now),
             Alarm::Reins(_) | Alarm::Shot(_) | Alarm::Weapon => {}
         }
         false
     }
-}
 
-impl<R: Rule> Stage<'_, R> {
     /// Lets a timer of the bot in a slot come, or of the dead one there, and tells whether that goes on by itself.
-    fn ring_own(&mut self, index: usize, number: usize, now: f64) -> bool {
+    fn ring_own(
+        &mut self,
+        crew: &mut impl Crew<'a, R>,
+        [index, number]: [usize; 2],
+        now: f64,
+    ) -> bool {
         if matches!(TIMED[number], Own::Burst(_)) {
             self.renew_targets(index);
         }
@@ -436,12 +447,12 @@ impl<R: Rule> Stage<'_, R> {
             (None, None) => false,
         };
         if let Own::Act(number) = TIMED[number] {
-            self.serve(index, number, now);
+            self.attend(crew, now, |stage| stage.serve(index, number, now));
         }
         if is_dead {
-            self.settle_dead(index, now);
+            self.attend(crew, now, |stage| stage.settle_dead(index, now));
         } else if self.slots[index].bot.is_some() {
-            self.settle(index, now);
+            self.attend(crew, now, |stage| stage.settle(index, now));
         }
         goes_on
     }

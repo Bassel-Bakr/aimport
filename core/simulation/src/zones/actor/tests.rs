@@ -6,6 +6,7 @@ use crate::stage::customs::Customs;
 use crate::stage::{Living, Stage};
 use crate::zones::acts::{Axis, Deed};
 use crate::zones::bursts::Bursting;
+use crate::zones::doors::Doors;
 use crate::zones::gait::{Build, Gait, Leftover, Low, Markers, Profiles};
 use crate::zones::glide::Curve;
 use crate::zones::growth::End;
@@ -137,7 +138,7 @@ static BEAST: LazyLock<Value> = LazyLock::new(|| constants::read("aimbeast"));
 static TRIES: Numbers<Trying> = Numbers::new("aimbeast/tries");
 
 /// Returns how a ball of Aimbeast moves that does nothing by itself, with a usual size.
-fn gait() -> Gait {
+pub(crate) fn gait() -> Gait {
     let [gaits, bodies] = ["play_gaits", "common_bodies"].map(|name| &BEAST[name]);
     let of = |part: &Value, name: &str| part[name].as_f64().expect("it is a number");
     let number = |name| of(gaits, name);
@@ -2755,4 +2756,43 @@ fn ways_lead_the_feet_of_models() {
     }
     let stays = grown(true, falling(Some(Curve::Unknown)));
     assert!(stays.iter().all(|[way, _]| *way == 0.0));
+}
+
+/// Nothing touches or stops a bot whose game has switched off its collision. One that walks stands still from then on, and one that falls falls through the floor (0x142a02c78 to 0x142a02c9e, AB_M_BOT `Respawn Bot At
+/// Location & Initiate` 2658).
+#[test]
+fn loose_bots_stand_still_or_fall_through_everything() {
+    let mut bot = resting();
+    (bot.character.movement.speed, bot.character.movement.gravity) = (300.0, 980.0);
+    let change = |manner: &mut Manner<Turning>| manner.legs = walk(&AHEAD);
+    for is_loose in [false, true] {
+        staged((bot.clone(), &map(&[])), 240.0, change, |stage, now| {
+            let beat = stage.beat;
+            let mut now = now;
+            let mut live = |stage: &mut Stage<Turning>, frames: u32| {
+                for _ in 0..frames {
+                    stage.open(now + beat);
+                    stage.step(now, None, &mut ());
+                    stage.fill(now + beat, &mut ());
+                    now += beat;
+                }
+                let living = stage.slots[0].bot.as_ref();
+                living.expect("it lives").actor.middle()
+            };
+            live(stage, 240);
+            let actor = &mut stage.slots[0].bot.as_mut().expect("it lives").actor;
+            assert!(actor.stands());
+            if is_loose {
+                actor.come_loose(&mut Doors::default());
+            }
+            assert_eq!(stage.slots[0].felt().is_none(), is_loose);
+            let [from, to] = [0, 120].map(|frames| live(stage, frames));
+            assert_eq!(from == to, is_loose, "{from:?} to {to:?}");
+            let actor = &mut stage.slots[0].bot.as_mut().expect("it lives").actor;
+            assert!(actor.barrier().is_none() == is_loose);
+            actor.run.send(Point::new(0.0, 0.0, 100.0));
+            let end = live(stage, 240);
+            assert_eq!(end.z < -100.0, is_loose, "{end:?}");
+        });
+    }
 }

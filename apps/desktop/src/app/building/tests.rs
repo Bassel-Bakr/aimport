@@ -5,7 +5,7 @@ use crate::app::Line;
 use crate::app::likes::Likes;
 use crate::app::runs::Runs;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 
 /// A scenario with a bot that slowly walks from side to side in front of the player. It has a team, a number of lives and the scale of its map, because KovaaKs makes no bot without the
@@ -32,12 +32,16 @@ fn folder(name: &str) -> PathBuf {
 
 /// Builds an app with a folder that has one scenario.
 fn app(name: &str) -> App {
-    let folder = folder(name);
+    app_in(&folder(name))
+}
+
+/// Builds an app with such a folder at a place.
+fn app_in(folder: &Path) -> App {
     for game in convert::TRAINERS {
         let scenarios = folder.join(game.scenario_folders()[0]);
         fs::create_dir_all(scenarios).expect("it is new");
     }
-    let steam = Steam::at(&folder);
+    let steam = Steam::at(folder);
     let game = convert::find("sce").expect("the game is known");
     let path = install::scenario_folder(&steam, game).join("Old.sce");
     fs::write(path, TEXT).expect("the folder is there");
@@ -148,4 +152,45 @@ fn folders_are_read_again() {
     fs::write(&old.path, TEXT).expect("the folder is there");
     assert_eq!(names(app.reread()), [named(1, "New"), named(0, "Old")]);
     fs::remove_dir_all(folder("reread")).expect("only this test uses the folder");
+}
+
+/// A scenario of the workshop only gets files from its own folder if somebody plays it, but a copy of it gets them from the folders of the game, and so do its pictures (docs/app.md, "Files that are
+/// missing").
+#[test]
+fn shared_scenarios_are_played_with_their_own_files() {
+    let steam = folder("shared").join("steamapps");
+    let app = Arc::new(app_in(&steam));
+    let outcome = app.install(&request("", "")).expect("it is converted");
+    assert!(outcome.is_done());
+    let game = convert::find("scen").expect("the game is known");
+    let [own, shared] = [0, 1].map(|index| steam.join(game.scenario_folders()[index]));
+    let item = shared.join("7");
+    fs::create_dir_all(&item).expect("it is new");
+    let name = "Kov2Beast Old.scen";
+    fs::rename(own.join(name), item.join(name)).expect("the conversion is there");
+    let lines = app.reread().into_iter();
+    let id = lines.filter(|line| line.is_shared).map(|line| line.id);
+    let [id] = id.collect::<Vec<_>>()[..] else {
+        panic!("one is from the workshop")
+    };
+    let ask = |plan: &str| Request::for_page(&format!("/api/start?id={id}"), plan.as_bytes());
+    let start = |plan: &str| app.start(&ask(plan)).map(|start| start.moments.len());
+    let problem = start("").expect_err("its files are elsewhere");
+    assert!(problem.contains("missing"), "{problem}");
+    assert_eq!(start(r#"{"name":"New","changes":[]}"#), Ok(1));
+    assert!(app.play(&ask("")).is_ok());
+    let root = own.parent().expect("it is in the folder of the game");
+    for part in game.part_folders() {
+        for file in fs::read_dir(root.join(part))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            if file.path().is_file() {
+                fs::copy(file.path(), item.join(file.file_name())).expect("the folder is there");
+            }
+        }
+    }
+    assert_eq!(start(""), Ok(1));
+    fs::remove_dir_all(folder("shared")).expect("only this test uses the folder");
 }

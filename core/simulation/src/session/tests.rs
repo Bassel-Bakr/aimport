@@ -1,15 +1,16 @@
 //! Tests for runs.
 
 use super::*;
-use crate::samples::{customs, map, runner};
+use crate::samples::{customs, map, runner, weapon};
 use crate::scene::perform;
 use crate::stage::containers::Ease;
 use crate::stage::customs::{Armed, Customs, Pull, Rifle, Toss};
+use crate::stage::events::{Cue, Event, Feat};
 use crate::stage::firearms::{Firearm, Kick, Mode, Recoil, Refill};
 use crate::zones::actor::{Height, Manner};
 use contracts::run::{Glance, Hit, Key, Later, Moment, Seen, Stroke, Turn};
 use contracts::scenario::map::{Effect, Exit, Gate, Map};
-use contracts::scenario::profiles::{Player, Range, Swing};
+use contracts::scenario::profiles::{Player, Range, Swing, Weapon};
 use contracts::scenario::{BotKind, Bots, Scenario, Sourced};
 use contracts::scene::Show;
 use geometry::maths::Maths;
@@ -560,6 +561,101 @@ fn held_weapons_go_on_in_the_next_run() {
         assert_eq!((counts[0] > 2, counts[1] > 0), (true, false), "{counts:?}");
         assert_eq!(counts[2] > 0, expected, "{counts:?}");
     }
+}
+
+/// Plays 0.9 s in which the player looks at the place of the bots and presses the key of a weapon after 0.5 s, which gets other automatic weapons by an event. Each of them kills with one hit.
+/// Returns how many bullets the game has counted, how many of them as hits, and the number of the last weapon.
+fn swapped(first: Armed, cue: Cue, feats: Vec<Feat>) -> ([u32; 2], usize) {
+    let mut scenario = scenario();
+    scenario.bots.value.count = 2;
+    let mut rules = rules(&scenario);
+    rules.bots[0].life = matches!(cue, Cue::Bots(_)).then_some(0.6);
+    (rules.end.limit, rules.end.whole) = (Some(2.7), 2.7);
+    rules.end.length = 2.7;
+    let mut second = pistol();
+    let gun = second.firearm.as_mut().expect("it shoots");
+    (gun.mode, gun.pulls) = (Some(Mode::Auto), Some(Mode::Auto));
+    gun.interval = 10.0;
+    second.weapon = Some(deadly());
+    rules.arms = vec![first, second.clone(), second];
+    rules.events.all = vec![Event {
+        cue,
+        chance: 1.0,
+        feats,
+    }];
+    let view = Turn {
+        yaw: std::f64::consts::PI,
+        ..Turn::default()
+    };
+    let turns = [
+        Turn {
+            until: 0.5,
+            ..view.clone()
+        },
+        Turn {
+            until: 0.9,
+            strokes: vec![stroke(Key::Fire, true, [0.5, view.yaw])],
+            fires: true,
+            ..view
+        },
+    ];
+    let moments = play_by(&rules, &scenario, &turns);
+    (moments[2].counted, moments[2].arm)
+}
+
+/// Returns a weapon that kills with one hit.
+fn deadly() -> Weapon {
+    let mut weapon = weapon();
+    weapon.damage.body = 100.0;
+    weapon.damage.head = 100.0;
+    weapon
+}
+
+/// Returns a weapon whose clicks do nothing.
+fn blank() -> Armed {
+    let mut arm = pistol();
+    arm.firearm.as_mut().expect("it is one").shoots = false;
+    arm
+}
+
+/// Returns a weapon whose bullets fly far off.
+fn wild() -> Armed {
+    let mut arm = pistol();
+    arm.firearm.as_mut().expect("it shoots").spread = [80.0; 2];
+    arm
+}
+
+/// The other weapon shoots before the event that gives it to the player goes on, so it still hits a bot that the event takes away after that (`Execute Event` 1643 to 2891 in
+/// `AI_Spawner_Manager`, `Override Weapon` 4329 in `AB_C_Trainer`). After a kill, that is the bot that has just died.
+#[test]
+fn weapons_of_events_shoot_before_the_event_goes_on() {
+    let time = Range::new(0.7, 0.7);
+    let killer = Armed {
+        weapon: Some(deadly()),
+        ..pistol()
+    };
+    let cases = [
+        (blank(), Cue::Timer(time), [1, 1]),
+        (blank(), Cue::Left(1.0), [1, 1]),
+        (blank(), Cue::Bots(1.0), [1, 1]),
+        (wild(), Cue::Miss, [2, 1]),
+        (killer, Cue::Kills(1.0), [2, 2]),
+    ];
+    for (first, cue, expected) in cases {
+        let feats = vec![Feat::Arm(1), Feat::Destroy(Vec::new())];
+        let found = swapped(first, cue, feats);
+        assert_eq!(found, (expected, 1), "{cue:?}");
+    }
+}
+
+/// A shot whose miss always brings the weapons again that it comes from never ends in the game. Here it does, with the last one (docs/app.md).
+#[test]
+fn weapons_that_bring_each_other_come_to_an_end() {
+    let feats = [1, 2, 1, 2, 1, 2, 1, 2, 1, 2].map(Feat::Arm);
+    let feats = [vec![Feat::Destroy(Vec::new())], feats.to_vec()].concat();
+    let ([shots, hits], arm) = swapped(wild(), Cue::Miss, feats);
+    assert!(shots > 2, "{shots}");
+    assert_eq!((hits, arm), (0, 2));
 }
 
 /// The game has nobody to begin with once the player has left the world, so the run is over and the next one is a first one (`RestartSession` 7328 to 7393 in `T_HUD`).

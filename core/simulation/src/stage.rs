@@ -26,7 +26,7 @@ use crate::zones::crowd::Blocker;
 use crate::zones::doors::Doors;
 use crate::zones::passing::{Round, Snare};
 use crate::zones::role::Role;
-use chain::{TASKS, Task};
+use chain::{Halt, TASKS, Task};
 use contracts::scenario::{Bots, Order};
 use geometry::space::{Point, Rotation};
 use physics::PHYSICS;
@@ -360,6 +360,8 @@ pub struct Stage<'a, R> {
     todo: Vec<(Task, f64)>,
     /// The number of the weapon that the player had as the end of the run stopped it, until the weapon knows that.
     pub(crate) halted: Option<usize>,
+    /// How the rest of an event waits for the other weapon of the player.
+    halt: Halt,
     /// How each spawn point is, if the game closes them.
     locks: Vec<Lock>,
     /// What the last tries to find a spawn point have left.
@@ -414,6 +416,13 @@ impl<R> Default for Slot<'_, R> {
     }
 }
 
+impl<'a, R: Rule> Slot<'a, R> {
+    /// Returns its bot, if shots and others can touch that.
+    pub(crate) fn felt(&self) -> Option<&Living<'a, R>> {
+        self.bot.as_ref().filter(|living| !living.actor.is_loose())
+    }
+}
+
 impl<'a, R> Slot<'a, R> {
     /// Returns its bot, or the dead one, or both.
     fn all(&mut self) -> impl Iterator<Item = &mut Living<'a, R>> {
@@ -425,6 +434,11 @@ impl<R> Slot<'_, R> {
     /// Tells whether a timer of this frame has ended the life of its last bot, so that the delays of that are still in their list.
     pub(crate) fn is_stuck(&self) -> bool {
         self.stuck.is_some()
+    }
+
+    /// Tells whether the game has destroyed its last bot in the middle of something, so that nothing is left of it.
+    fn is_empty(&self) -> bool {
+        self.bot.is_none() && self.ghost.is_none() && self.husk.is_none() && !self.is_lost
     }
 
     /// Returns how many bots the game has made for this place.
@@ -533,6 +547,7 @@ impl<'a, R: Rule> Stage<'a, R> {
             leaving: Vec::with_capacity(count as usize),
             todo: Vec::with_capacity(count as usize * TASKS),
             halted: None,
+            halt: Halt::default(),
             locks: Vec::new(),
             search: Search::default(),
             guest: None,

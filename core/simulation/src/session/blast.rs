@@ -5,7 +5,7 @@
 
 use super::shapes::Form;
 use crate::SIMULATION;
-use crate::stage::Stage;
+use crate::stage::{Slot, Stage};
 use crate::zones::actor::Actor;
 use contracts::scenario::profiles::Shape;
 use geometry::maths::Maths;
@@ -198,7 +198,7 @@ impl Blast {
 
     /// Tells whether it reaches anything that stops shots: a wall or a bot. Without that, it hurts nobody (`AB_Projectile` 4280).
     pub fn goes_off<R: Rule>(&self, stage: &Stage<R>, screens: &Obstacles) -> bool {
-        let mut bots = stage.slots.iter().filter_map(|slot| slot.bot.as_ref());
+        let mut bots = stage.slots.iter().filter_map(Slot::felt);
         let is_model = |kind| stage.custom(kind).is_some_and(|custom| custom.is_model);
         screens.faces_back(self.middle, self.radius, Self::direction())
             || bots.any(|bot| {
@@ -210,7 +210,7 @@ impl Blast {
     /// Returns what something round of its size touches of the bot at a place of the list as its way in a direction begins there. The game asks the same of a ball that flies as of an
     /// explosion (0x142b4efed and 0x142b4f4d1).
     pub fn meets<R: Rule>(&self, stage: &Stage<R>, slot: usize, way: Point) -> Option<Found> {
-        let bot = stage.slots.get(slot)?.bot.as_ref()?;
+        let bot = stage.slots.get(slot)?.felt()?;
         let custom = stage.custom(bot.kind);
         self.seen(
             &bot.actor,
@@ -222,7 +222,7 @@ impl Blast {
     /// Returns what it finds of the bot at a place of the list. What is seen of a bot comes before the body with which it moves
     /// (0x142b2b390), and only the first find of a bot counts.
     pub fn finds<R: Rule>(&self, stage: &Stage<R>, slot: usize) -> Option<Found> {
-        let bot = stage.slots.get(slot)?.bot.as_ref()?;
+        let bot = stage.slots.get(slot)?.felt()?;
         let custom = stage.custom(bot.kind)?;
         self.seen(&bot.actor, custom.is_model, Self::direction())
             .or_else(|| self.body(&bot.actor.trunk(custom.body)))

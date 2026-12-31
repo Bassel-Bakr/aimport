@@ -97,8 +97,8 @@ async fn play(
             turn.map_or(Poll::Pending, |turn| Poll::Ready(Some(turn)))
         }))
     };
-    let find = |wanted: &_| shelf.find(wanted);
-    let installed = |_, wanted: &_| shelf.find(wanted);
+    let find = |wanted: &_| shelf.find_for_run(wanted);
+    let installed = |_, wanted: &_| shelf.find_for_run(wanted);
     let old = shelf.old(id, choices, &find, &installed)?;
     old.play(choice, &mut talk).await
 }

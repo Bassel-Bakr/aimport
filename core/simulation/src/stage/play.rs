@@ -31,7 +31,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         self.doors.pass(self.beat);
         self.spawn(now);
         self.run_timers(crew, now);
-        self.end_frame(now);
+        self.end_frame(now, crew);
         self.arise(now, crew);
     }
 
@@ -212,11 +212,11 @@ impl<'a, R: Rule> Stage<'a, R> {
     }
 
     /// Lets all bots do what they still do in a frame after all timers.
-    fn end_frame(&mut self, now: f64) {
+    fn end_frame(&mut self, now: f64, crew: &mut impl Crew<'a, R>) {
         for index in 0..self.slots.len() {
             if let Some(living) = &mut self.slots[index].bot {
                 living.actor.end_frame(now - living.born);
-                self.settle(index, now);
+                self.attend(crew, now, |stage| stage.settle(index, now));
             }
         }
     }
@@ -290,12 +290,12 @@ impl<'a, R: Rule> Stage<'a, R> {
             let is_over = life.is_some_and(|life| now - living.born >= life);
             self.live_on(index, now, crew);
             if self.slots[index].bot.is_some() && (self.slots[index].has_fallen || is_over) {
-                self.remove(index, now);
+                self.attend(crew, end, |stage| stage.remove(index, now));
             }
         } else {
             self.wait_dead(index, crew);
         }
-        self.go_on(index, end);
+        self.attend(crew, end, |stage| stage.go_on(index, end));
         self.note_place(index);
     }
 
@@ -347,7 +347,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         if let Some(living) = &mut self.slots[index].bot {
             living.actor.live_on(now - living.born, delays);
         }
-        self.settle(index, end);
+        self.attend(crew, end, |stage| stage.settle(index, end));
         self.end_delays(index, end, crew);
     }
 
@@ -372,10 +372,12 @@ impl<'a, R: Rule> Stage<'a, R> {
             };
             match delay {
                 Delay::Other(number) if number < ARMED => crew.go_on(self, index, number),
-                Delay::Other(number) if number == Other::Life as usize => self.despawn(index, end),
+                Delay::Other(number) if number == Other::Life as usize => {
+                    self.attend(crew, end, |stage| stage.despawn(index, end));
+                }
                 _ => living.actor.go_on_after(delay, end - living.born),
             }
-            self.settle(index, end);
+            self.attend(crew, end, |stage| stage.settle(index, end));
         }
     }
 
@@ -393,15 +395,15 @@ impl<'a, R: Rule> Stage<'a, R> {
             match delay {
                 Delay::Other(number) if number < ARMED => crew.go_on(self, index, number),
                 Delay::Other(number) if number == Other::Life as usize => {
-                    self.die_again(index, end)
+                    self.attend(crew, end, |stage| stage.die_again(index, end));
                 }
                 Delay::Spawn(number) => {
                     ghost.actor.spawn_dead(number, age);
-                    self.settle_dead(index, end);
+                    self.attend(crew, end, |stage| stage.settle_dead(index, end));
                 }
                 _ => {
                     ghost.actor.go_on_after(delay, age);
-                    self.settle_dead(index, end);
+                    self.attend(crew, end, |stage| stage.settle_dead(index, end));
                 }
             }
         }
@@ -415,7 +417,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         if let Some(ghost) = &mut self.slots[index].ghost {
             ghost.actor.pass_dead(delays);
         }
-        self.settle_dead(index, end);
+        self.attend(crew, end, |stage| stage.settle_dead(index, end));
         self.go_on_dead(index, end, crew);
         let waits = self.slots[index]
             .ghost
@@ -522,13 +524,8 @@ impl<'a, R: Rule> Stage<'a, R> {
     }
 
     /// Takes a bot away that the player has killed, after the events for that (AB_M_BOT 47860 to 47941). If a shot that came out of these events has already
-    /// done so, it goes away once more. If one of these events has destroyed it, the game still tells the others that it has gone (`OnBotDisabled` 10413 to 7800 in `AI_Spawner_Manager`).
+    /// done so, it goes away once more.
     pub(crate) fn finish(&mut self, index: usize, now: f64) {
-        let is_destroyed = self.slots.get(index).is_some_and(|slot| slot.is_out);
-        if is_destroyed && self.spawner.is_some() {
-            let left = Task::Tell(News::Bots(self.there()));
-            return self.run_both([Task::Miss, left], now);
-        }
         self.run(Task::Die(index), now);
     }
 

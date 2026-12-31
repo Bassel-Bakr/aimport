@@ -5,7 +5,7 @@ mod tests;
 
 use super::chain::Task;
 use super::gates::Lock;
-use super::{Choice, Stage};
+use super::{Choice, Shell, Stage};
 use physics::walls::Rule;
 
 impl<R: Rule> Stage<'_, R> {
@@ -46,7 +46,6 @@ impl<R: Rule> Stage<'_, R> {
     pub(super) fn leave_life(&mut self, index: usize, now: f64) {
         let (grave, turn) = (self.grave(index), self.turn);
         let slot = &mut self.slots[index];
-        slot.husk = None;
         let Some(mut living) = slot.bot.take() else {
             return;
         };
@@ -65,6 +64,35 @@ impl<R: Rule> Stage<'_, R> {
         (slot.grave, slot.lying) = (grave, living.actor.standing());
         (slot.ways, slot.was_used) = (living.actor.ways(), true);
         slot.ghost = Some(living);
+        self.vanish(index);
+    }
+
+    /// Notes that a bot has found no room at a spawn point for a new life as a kind, or without a file, and how large it was drawn for that. A dead one stays dead. One that still lives goes on where it is, with the
+    /// body that it has just read and without a file, and from then on nothing touches or stops it (AB_M_BOT `Respawn Bot At Location & Initiate` 1034 and 1626 to 2691).
+    pub(super) fn strand(
+        &mut self,
+        index: usize,
+        gate: usize,
+        (kind, build): (Option<usize>, Option<[f64; 2]>),
+        now: f64,
+    ) {
+        let slot = &mut self.slots[index];
+        let Some(living) = &mut slot.bot else {
+            return slot.fail(gate, kind);
+        };
+        let last = living.shell;
+        let guise = kind.or(last.is_blank.then(|| living.dress()));
+        let build = build.filter(|_| kind.is_some() || guise == Some(living.kind));
+        if let Some(role) = guise.and_then(|kind| self.roles[kind].as_ref()) {
+            living.actor.dress_as(role, build, now - living.born);
+        }
+        living.shell = Shell {
+            is_blank: true,
+            is_hidden: kind.is_none() && (last.is_hidden || !last.is_blank),
+            guise: guise.or(last.guise),
+        };
+        living.actor.come_loose(&mut self.doors);
+        (slot.gate, slot.shell, slot.bulk.file) = (Some(gate), living.shell, None);
         self.vanish(index);
     }
 }

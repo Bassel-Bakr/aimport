@@ -12,7 +12,7 @@ use contracts::problem::Problem;
 use contracts::report::Report;
 use contracts::scenario::Sourced;
 use contracts::scenario::profiles::Range;
-use contracts::trainer::{FileName, FindFile};
+use contracts::trainer::{FileName, FindFile, leads_out};
 use support::settings::shorten;
 
 /// Reason for a name that no file can have.
@@ -106,10 +106,10 @@ impl<'a> Files<'a> {
         }
     }
 
-    /// Tells whether the game gets something from a file that it needs (docs/app.md, "Files that are missing"). Nobody looks for a name with a folder in it, so that counts as there.
+    /// Tells whether the game gets something from a file that it needs (docs/app.md, "Files that are missing"). Nobody looks for a name that leads out of the folder of its kind, so that counts as there.
     pub fn has(&self, class: &'static Class, name: &str) -> bool {
-        let Some(file) = FileName::new(name, class.extension) else {
-            return name.contains(['/', '\\']);
+        let Some(file) = self.name(class, name) else {
+            return leads_out(name);
         };
         (self.find_file)(&file).is_some_and(|file| opens(&file, class))
     }
@@ -126,9 +126,19 @@ impl<'a> Files<'a> {
         })
     }
 
+    /// Returns the name of a file of a class. In a run, it can have folders before it, because the game writes the name into the path as it is (`Load Scenario Data From Custom` 8724 in
+    /// `Aimbeast_Functions_Lib`).
+    fn name(&self, class: &'static Class, name: &str) -> Option<FileName> {
+        if self.purpose == Purpose::Play {
+            FileName::inside(name, class.extension)
+        } else {
+            FileName::new(name, class.extension)
+        }
+    }
+
     /// Finds and decodes a file, or says why that does not work.
     fn find(&self, class: &'static Class, name: &str) -> Result<SaveObject, &'static str> {
-        let name = FileName::new(name, class.extension).ok_or(NO_NAME)?;
+        let name = self.name(class, name).ok_or(NO_NAME)?;
         let file = (self.find_file)(&name).ok_or(NOT_FOUND)?;
         parse(&file, class).map_err(|_| DAMAGED)
     }

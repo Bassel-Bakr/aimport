@@ -316,18 +316,25 @@ fn players_need_their_recording() {
     assert_eq!(set.lacks(), None);
 }
 
-/// A name that is empty has no file, and nobody looks for one with a folder in it.
+/// A name that is empty has no file. The game writes a name into the path as it is, so it can have a folder in it (`Load Scenario Data From Custom` 1132 to 1295 in `Aimbeast_Functions_Lib`), but nobody
+/// looks for one that leads out of the folder of its kind.
 #[test]
 fn names_can_lead_nowhere() {
     let lacks = |map: &'static str| {
         let records = scenario(vec![("Map", text(map))]);
         Set::new()
-            .with(vec![("Duel.scen", file(&SCENARIO, records))])
+            .with(vec![
+                ("Duel.scen", file(&SCENARIO, records)),
+                ("more/Hall.map", file(&MAP, vec![])),
+            ])
             .lacks()
     };
     assert_eq!(lacks("").as_deref(), Some("a .map file without a name"));
     assert_eq!(lacks("Ro?m").as_deref(), Some("Ro?m.map"));
-    assert_eq!(lacks("more/Room"), None);
+    assert_eq!(lacks("more/Hall"), None);
+    assert_eq!(lacks("more\\Hall"), None);
+    assert_eq!(lacks("more/Room").as_deref(), Some("more/Room.map"));
+    assert_eq!(lacks("../Room"), None);
 }
 
 /// The game takes a file as long as it can read the class of it (0x1408787c0): not one of another class or without anything after the versions, but one that breaks off later or that is not

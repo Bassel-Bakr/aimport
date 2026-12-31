@@ -196,7 +196,7 @@ impl App {
     fn likes(&self) -> Vec<Like> {
         let scenarios = self.scenarios.read();
         let scenarios = scenarios.unwrap_or_else(PoisonError::into_inner).clone();
-        let look = |found: &Found| self.open(found, Choices::default(), look).ok()?;
+        let look = |found: &Found| self.open(found, Choices::default(), None, look).ok()?;
         let looks = self.likes.of(&scenarios, look).into_iter().enumerate();
         let looks = looks.filter_map(|(id, look)| Some(Like { id, look: look? }));
         looks.collect()
@@ -231,24 +231,33 @@ impl App {
         work: impl FnOnce(&Old) -> Result<T, String>,
     ) -> Result<T, String> {
         let choices = Choices::read(|name| request.number(name));
-        self.open(&*self.found(request)?, choices, work)
+        self.open(&*self.found(request)?, choices, None, work)
     }
 
-    /// Does something with a scenario.
+    /// Does something with a scenario. If somebody plays a version of it, that gets its files like in the game, and `run` tells whether it is the scenario as it is.
     fn open<T>(
         &self,
         found: &Found,
         choices: Choices,
+        run: Option<bool>,
         work: impl FnOnce(&Old) -> Result<T, String>,
     ) -> Result<T, String> {
         let file = GameFile::load(&found.path)?;
         let library = Library::new(found.game, &found.path, None);
+        let library = match run {
+            Some(is_original) => library.for_run(found.game, found.is_shared && is_original),
+            None => library,
+        };
+        let installed = |game| match run {
+            Some(_) => self.library(game).for_run(game, false),
+            None => self.library(game),
+        };
         work(&Old {
             game: found.game,
             name: &found.name,
             content: &file.content,
             find: &|wanted| library.find(wanted),
-            installed: &|game, wanted| self.library(game).find(wanted),
+            installed: &|game, wanted| installed(game).find(wanted),
             choices,
         })
     }
@@ -267,7 +276,7 @@ impl App {
             return Ok(());
         };
         let found = self.at(Some(id))?;
-        let other = self.open(&found, Choices::default(), |old| {
+        let other = self.open(&found, Choices::default(), None, |old| {
             old.pair(wish(request), false)
         })?;
         pair.names.extend(other.names);
@@ -292,7 +301,9 @@ impl App {
         let choice = Choice::read(|name| request.number(name), &request.content)?;
         let (app, wish) = (Arc::clone(self), request.clone());
         self.runs.start(request, move |talk| {
-            app.with(&wish, |old| {
+            let choices = Choices::read(|name| wish.number(name));
+            let found = app.found(&wish)?;
+            app.open(&found, choices, Some(choice.is_original()), |old| {
                 let run = finish(old.play(choice, talk));
                 run.ok_or("the run waits for nobody")?
             })

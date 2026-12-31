@@ -152,6 +152,11 @@ impl Choice {
             seed: seed(&number),
         })
     }
+
+    /// Tells whether it is the scenario as it is.
+    pub fn is_original(&self) -> bool {
+        self.plan.is_none() && !self.is_new
+    }
 }
 
 impl Old<'_> {

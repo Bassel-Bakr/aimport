@@ -66,13 +66,27 @@ pub enum Cue {
     Never,
 }
 
-/// What the events of a bot go on answering to after its game has taken other events for it (AB_M_BOT `Unbind All Events Bindings`
-/// 7827, which leaves these out).
+/// What the game binds the events of a bot to. A new life without a death takes none of that away (AB_M_BOT 88404 to 95679).
+const BOUND: [Cue; 11] = [
+    Cue::Hit,
+    Cue::Along,
+    Cue::Upright,
+    Cue::Death,
+    Cue::Jump,
+    Cue::Land,
+    Cue::Dash,
+    Cue::Leap,
+    Cue::Touch,
+    Cue::Aside,
+    Cue::Despawn,
+];
+
+/// What the events of a bot go on answering to after a death (AB_M_BOT `Unbind All Events Bindings` 7827, which leaves these out).
 const KEPT: [Cue; 4] = [Cue::Hit, Cue::Along, Cue::Upright, Cue::Death];
 
-/// For each event of a bot, since which of its lives it answers to each of [`KEPT`], or 0 if it never does. The game tells those first that it has bound
+/// For each event of a bot, since which of its lives it answers to each of [`BOUND`], or 0 if it never does. The game tells those first that it has bound
 /// first, and binds nothing twice (0x1414e1270, 0x140873730).
-pub type Heard = [[u32; KEPT.len()]; MOST];
+pub type Heard = [[u32; BOUND.len()]; MOST];
 
 /// What a bot does, with the strengths between which chance decides.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -172,11 +186,13 @@ struct Due {
     /// The delay until then.
     rest: Delay,
     /// To what it answers since earlier lives, and since which ones.
-    heard: [u32; KEPT.len()],
+    heard: [u32; BOUND.len()],
     /// Since which life it answers to what has led to it now.
     turn: u32,
     /// When something of that lets it act.
     again: f64,
+    /// Whether that is a touch, after which it does not come again for a time.
+    is_touched: bool,
     /// When the timer ends that an earlier life has left to it.
     tick: f64,
     /// Its chance.
@@ -204,9 +220,10 @@ impl Due {
             late: Delay::default(),
             resumes: f64::INFINITY,
             rest: Delay::default(),
-            heard: [0; KEPT.len()],
+            heard: [0; BOUND.len()],
             turn: 0,
             again: f64::INFINITY,
+            is_touched: false,
             tick: f64::INFINITY,
             dice,
             beat,
@@ -215,7 +232,7 @@ impl Due {
 
     /// Tells whether it answers to something only since an earlier life. The same answer twice is only one.
     fn recalls(&self, cue: Cue) -> bool {
-        let heard = KEPT.iter().zip(self.heard);
+        let heard = BOUND.iter().zip(self.heard);
         self.act.cue != cue
             && heard
                 .into_iter()
@@ -238,10 +255,15 @@ impl Due {
 
     /// Hears that something has happened. It answers to that since a life, if it does so at all.
     fn hear(&mut self, cue: Cue, now: f64, since: u32) {
-        if self.act.cue == cue && !self.touch.waits() {
+        let is_touch = cue == Cue::Touch;
+        if is_touch && self.touch.waits() {
+            return;
+        }
+        if self.act.cue == cue {
             (self.next, self.turn) = (self.next.min(now), since);
         } else if self.recalls(cue) {
             (self.again, self.turn) = (self.again.min(now), since);
+            self.is_touched |= is_touch;
         }
     }
 
@@ -249,13 +271,13 @@ impl Due {
     fn is_silent(&self) -> bool {
         self.act.deed == Deed::Nothing
             || self.act.cue == Cue::Never
-                && self.heard == [0; KEPT.len()]
+                && self.heard == [0; BOUND.len()]
                 && self.tick == f64::INFINITY
     }
 
     /// Returns since which life it answers to something, in one of the lives of a bot.
     fn since(&self, cue: Cue, life: u32) -> u32 {
-        let place = KEPT.iter().position(|kept| *kept == cue);
+        let place = BOUND.iter().position(|bound| *bound == cue);
         let since = place.map_or(0, |place| self.heard[place]);
         if since > 0 { since } else { life }
     }
@@ -281,9 +303,18 @@ impl Due {
     fn go_on(&mut self, now: f64) {
         if self.again <= now {
             self.again = f64::INFINITY;
+            if std::mem::take(&mut self.is_touched) {
+                self.hold_back();
+            }
         } else {
             self.renew(now);
         }
+    }
+
+    /// Does not answer to a touch again for a time.
+    fn hold_back(&mut self) {
+        self.touch = std::mem::take(&mut self.late);
+        self.touch.begin(SIMULATION.zones_acts.touch_pause);
     }
 
     /// Begins its timer anew, which has just ended. That also only counts after its time (0x143079108).
@@ -303,8 +334,7 @@ impl Due {
     /// Decides when it comes again. Its timer begins anew at the moment that notices its end.
     fn renew(&mut self, now: f64) {
         if self.act.cue == Cue::Touch {
-            self.touch = std::mem::take(&mut self.late);
-            self.touch.begin(SIMULATION.zones_acts.touch_pause);
+            self.hold_back();
         }
         self.next = match self.act.cue {
             Cue::Timer(pause) => now + ending(self.dice.within(pause), self.beat),
@@ -429,13 +459,10 @@ impl Acts {
         }
     }
 
-    /// Returns when the timers end that run on after its death.
+    /// Returns when the timers end that run on after its death, or all of them if it still lives.
     pub fn ticks(&self) -> [f64; MOST] {
-        from_fn(|number| {
-            self.all[number]
-                .as_ref()
-                .map_or(f64::INFINITY, |due| due.tick)
-        })
+        let ends = |due: &Due| if self.is_dead { due.tick } else { due.end() };
+        from_fn(|number| self.all[number].as_ref().map_or(f64::INFINITY, ends))
     }
 
     /// Lets the timer of one of its acts go on after that has ended the life. The game sets it only after all that the act does, so also after the
@@ -534,12 +561,13 @@ impl Acts {
         self.asks.retain(|wish| wish.timer.is_none());
     }
 
-    /// Returns what its events have answered to until now.
+    /// Returns what its events have answered to until now and go on answering to in its next life. A death takes away some of that.
     pub fn heard(&self) -> Heard {
         from_fn(|number| {
             let due = self.all[number].as_ref();
             from_fn(|place| {
-                let cue = KEPT[place];
+                let cue = BOUND[place];
+                let due = due.filter(|_| !self.is_dead || KEPT.contains(&cue));
                 let due = due.filter(|due| due.heard[place] > 0 || due.act.cue == cue);
                 due.map_or(0, |due| due.since(cue, self.life))
             })

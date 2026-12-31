@@ -320,23 +320,27 @@ impl<'a, R: Rule> Stage<'a, R> {
         let Some(index) = self.pool.get(number).copied().flatten() else {
             return;
         };
-        self.leave_life(index, now);
+        let slot = &mut self.slots[index];
+        slot.husk = None;
+        let last = slot.bot.as_ref().or(slot.ghost.as_ref());
         let is_empty = kind.is_none();
-        let Some(kind) = kind.or(self.slots[index].ghost.as_ref().map(|ghost| ghost.kind)) else {
+        let Some(kind) = kind.or(last.map(|last| last.kind)) else {
             if self.come_empty(index, gate, now) {
                 self.end_try();
             }
             return;
         };
         self.hand_over(index, now);
+        let file = (!is_empty).then_some(kind);
+        let is_new = self.slots[index].bulk.begin(file);
+        let entrance = match self.entrance(index, kind, is_empty) {
+            Ok(entrance) => entrance,
+            Err(build) => return self.strand(index, gate, (file, build), now),
+        };
+        self.leave_life(index, now);
         if let Some(carried) = self.slots[index].carried.as_mut().filter(|_| is_empty) {
             carried.kind = kind;
         }
-        let is_new = self.slots[index].bulk.begin((!is_empty).then_some(kind));
-        let Some(entrance) = self.entrance(index, kind, is_empty) else {
-            self.slots[index].fail(gate, (!is_empty).then_some(kind));
-            return;
-        };
         let Entrance { area, step, .. } = entrance;
         let Some(mut living) = self.arrive(index, kind, entrance, now) else {
             return;
@@ -383,7 +387,7 @@ impl<'a, R: Rule> Stage<'a, R> {
             ..slot.shell
         };
         if let Some(guise) = slot.shell.guise.and_then(|kind| self.roles[kind].as_ref()) {
-            living.actor.dress_as(guise);
+            living.actor.dress_as(guise, None, 0.0);
         }
         let last = slot.ghost.as_ref().filter(|_| !slot.shell.is_blank);
         if let Some((last, carried)) = last.zip(slot.carried.as_ref()) {

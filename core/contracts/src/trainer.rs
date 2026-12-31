@@ -13,7 +13,7 @@ use crate::take::{Saved, Take};
 
 mod file_name;
 
-pub use file_name::{FileName, is_allowed, is_device};
+pub use file_name::{FileName, is_allowed, is_device, leads_out};
 
 /// Finds the content of a file that a scenario needs, if it is there.
 pub type FindFile<'a> = &'a dyn Fn(&FileName) -> Option<Vec<u8>>;
@@ -80,6 +80,11 @@ pub trait Trainer: Sync {
     /// files, seen from the `steamapps` folder of a Steam library.
     fn installed_folder(&self) -> Option<&'static str> {
         None
+    }
+
+    /// Tells whether the game only gives a scenario of the workshop files that are right beside it.
+    fn keeps_shared_apart(&self) -> bool {
+        false
     }
 
     /// Returns the body that every player of the game has, if it has only one.

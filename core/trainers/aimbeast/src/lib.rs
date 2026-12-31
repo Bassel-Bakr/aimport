@@ -169,6 +169,11 @@ impl Trainer for Aimbeast {
         Some("common/Aimbeast/Aimbeast/Trainer")
     }
 
+    /// Only takes files from the folder of such a scenario (`Load Scenario Data From Folder` in `Aimbeast_Functions_Lib`).
+    fn keeps_shared_apart(&self) -> bool {
+        true
+    }
+
     /// Reads the settings, and the files of the bots, the player, the weapon and
     /// the map. The file name is the scenario's name.
     fn read(

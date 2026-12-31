@@ -6,6 +6,7 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use super::Stage;
+use super::alarms::Crew;
 use super::events::{Feat, News};
 use super::vitals::asked;
 use crate::zones::acts::{Ask, Wish};
@@ -28,8 +29,8 @@ pub(super) enum Task {
     Bury(usize),
     /// Lets the events of a dead bot come after the last one, which the game has bound before the spawner or after it.
     Mourn(usize, (u32, usize), bool),
-    /// Puts a dead bot into the pool.
-    Pool(usize),
+    /// Puts a dead bot into the pool, if it is still the one that the game had made as so many for its slot. Of one that is destroyed, only an empty place gets there.
+    Pool(Option<(usize, u32)>),
     /// Lets the spawner try once more.
     Miss,
     /// Forgets a dead bot if nothing brings it back.
@@ -60,6 +61,19 @@ pub(super) enum Task {
 /// that die again and again need more.
 pub(super) const TASKS: usize = 19;
 
+/// How an event waits while the player gets another weapon, which can shoot before the rest of the event happens (`Execute Event` 1643).
+#[derive(Debug, Default)]
+pub(super) struct Halt {
+    /// Whether somebody is there now who gives the player the weapon at once.
+    is_heeded: bool,
+    /// Whether the event that happens now has just changed the weapon.
+    is_due: bool,
+    /// From which place of the list on the rest still waits.
+    first: Option<usize>,
+    /// Whether a shot has brought the change of the weapon again that it comes from. The game would come to no end then, so nothing waits any more until all is done.
+    is_endless: bool,
+}
+
 impl<'a, R: Rule> Stage<'a, R> {
     /// Does something at a moment, with all that comes of it.
     pub(super) fn run(&mut self, task: Task, now: f64) {
@@ -70,11 +84,61 @@ impl<'a, R: Rule> Stage<'a, R> {
     pub(super) fn run_both<const COUNT: usize>(&mut self, tasks: [Task; COUNT], now: f64) {
         let first = self.todo.len();
         self.todo.extend(tasks.map(|task| (task, now)));
+        self.work_off(first);
+    }
+
+    /// Does all that is noted from a place of the list on, or stops as soon as an event has to wait for the weapon of the player.
+    fn work_off(&mut self, first: usize) {
         while self.todo.len() > first {
             if let Some((task, now)) = self.todo.pop() {
                 self.go_through(task, now);
             }
+            if std::mem::take(&mut self.halt.is_due) {
+                self.halt.first = Some(first);
+                return;
+            }
         }
+        self.halt.is_endless &= !self.todo.is_empty();
+    }
+
+    /// Does something whose events wait as soon as one of them gives the player another weapon. Whoever asks for that has to go on with the rest then, once the player has it.
+    pub(crate) fn halting<T>(&mut self, act: impl FnOnce(&mut Self) -> T) -> T {
+        self.halt.is_heeded = true;
+        let result = act(self);
+        self.halt.is_heeded = false;
+        result
+    }
+
+    /// Returns from which place of the list on the rest of an event waits, if one does, and forgets that.
+    pub(crate) fn rest(&mut self) -> Option<usize> {
+        self.halt.first.take()
+    }
+
+    /// Goes on with the rest of an event from a place of the list on, until it has to wait once more.
+    pub(crate) fn go_on_from(&mut self, first: usize) {
+        self.halting(|stage| stage.work_off(first));
+    }
+
+    /// Does something at a moment, and gives the player each weapon that comes from its events before the rest of these happens.
+    pub(super) fn attend<T>(
+        &mut self,
+        crew: &mut impl Crew<'a, R>,
+        now: f64,
+        act: impl FnOnce(&mut Self) -> T,
+    ) {
+        self.halting(act);
+        while let Some(first) = self.rest() {
+            crew.arm(self, now);
+            self.go_on_from(first);
+        }
+    }
+
+    /// Tells whether the event with a number waits already for the shot of the weapon that it gives the player at a place of its list, before a place of the list of what is to be done.
+    fn is_waiting(&self, [number, place]: [usize; 2], until: usize) -> bool {
+        let mut before = self.todo[..until].iter();
+        before.any(|(task, _)| {
+            matches!(task, Task::Happen(other, next, _) if [*other, *next] == [number, place + 1])
+        })
     }
 
     /// Notes something that comes next. What is noted last is done first.
@@ -99,7 +163,7 @@ impl<'a, R: Rule> Stage<'a, R> {
             Task::Disable(index) => self.disable(index, now),
             Task::Bury(index) => self.bury(index, now),
             Task::Mourn(index, last, is_early) => self.mourn(index, last, is_early, now),
-            Task::Pool(index) => self.pool_again(index, now),
+            Task::Pool(dead) => self.pool_again(dead, now),
             Task::Miss => self.spawner.iter_mut().for_each(|spawner| spawner.miss()),
             Task::Clear(index) => self.clear(index, now),
             Task::Tell(news) => self.tell_all(news, now),
@@ -167,10 +231,13 @@ impl<'a, R: Rule> Stage<'a, R> {
     }
 
     /// Ends the life of a bot, or once more that of a dead one. One that has never had a file has nothing that could end, but the spawner hears of it too (`Spawn AI` 3724 in
-    /// `AI_Spawner_Manager`, `Disable Bot` 1510 in `AB_M_BOT`).
+    /// `AI_Spawner_Manager`, `Disable Bot` 1510 in `AB_M_BOT`). So does one that an event has destroyed in the middle of its end, although nothing is left of it.
     fn disable(&mut self, index: usize, now: f64) {
+        if self.slots[index].is_empty() {
+            return self.plan(Task::Pool(None), now);
+        }
         if self.slots[index].husk.take().is_some() {
-            return self.plan(Task::Pool(index), now);
+            return self.plan(Task::Pool(self.same(index)), now);
         }
         self.take_away(index, now);
         self.plan(Task::Clear(index), now);
@@ -192,7 +259,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         }
         self.depart(index, now);
         self.plan(Task::Mourn(index, (0, 0), false), now);
-        self.plan(Task::Pool(index), now);
+        self.plan(Task::Pool(self.same(index)), now);
         self.plan(Task::Mourn(index, (0, 0), true), now);
     }
 
@@ -214,14 +281,21 @@ impl<'a, R: Rule> Stage<'a, R> {
         }
     }
 
+    /// Returns the number of a slot and how many bots the game has made for it, which tells the bot there from a later one.
+    fn same(&self, index: usize) -> Option<(usize, u32)> {
+        Some((index, self.slots[index].made()))
+    }
+
     /// Puts a bot that has gone away into the pool, tells the events how many are left, and lets the spawner try once more. A bot that has been there
-    /// already is there several times then (`OnBotDisabled` 10413).
-    fn pool_again(&mut self, index: usize, now: f64) {
+    /// already is there several times then. One that an event has destroyed meanwhile is there too, but chance finds nobody in its place (`OnBotDisabled` 10413, 0x14151f13d).
+    fn pool_again(&mut self, dead: Option<(usize, u32)>, now: f64) {
         if self.spawner.is_none() {
             return;
         }
-        self.pool.extend([Some(index)]);
-        self.spawned.retain(|other| *other != index);
+        let dead = dead.filter(|(index, made)| self.slots[*index].made() == *made);
+        let dead = dead.map(|(index, _)| index);
+        self.pool.extend([dead]);
+        self.spawned.retain(|other| Some(*other) != dead);
         self.plan(Task::Miss, now);
         self.plan(Task::Tell(News::Bots(self.there())), now);
     }
@@ -261,8 +335,13 @@ impl<'a, R: Rule> Stage<'a, R> {
                 now,
             );
         } else {
+            let arm = self.arm;
             self.act(feat, &mut drawn, now);
             self.todo[next].0 = Task::Happen(number, place + 1, drawn);
+            if self.halt.is_heeded && self.arm != arm {
+                self.halt.is_endless |= self.is_waiting([number, place], next);
+                self.halt.is_due = !self.halt.is_endless;
+            }
         }
     }
 

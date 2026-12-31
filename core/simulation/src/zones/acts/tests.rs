@@ -163,3 +163,64 @@ fn stops_end_with_the_own_speed() {
     });
     assert_eq!([paces[0], paces[119], paces[120]], [0.0, 0.0, 1.0]);
 }
+
+/// A death unbinds most events of a bot, but a new life without one unbinds none, and those of the new file come on top. Nothing is bound twice, so each comes once (AB_M_BOT `Disable Bot` 622, `Load Bot Config`, 0x14152bf10,
+/// 0x1414e1270).
+#[test]
+fn only_deaths_unbind_events() {
+    let deed = Deed::Turn(Axis::Along);
+    for (cue, dies) in BOUND
+        .into_iter()
+        .flat_map(|cue| [(cue, false), (cue, true)])
+    {
+        let mut last = acts(cue, deed);
+        if dies {
+            last.fall(None, 1.0);
+            last.die();
+        }
+        let answers = |new: Cue| {
+            let mut next = acts(new, deed);
+            next.keep(last.heard(), last.lives());
+            next.hear(cue, 1.0);
+            next.hear(cue, 1.0);
+            pass(&mut next, 1.0).len()
+        };
+        let is_kept = !dies || KEPT.contains(&cue);
+        assert_eq!(answers(Cue::Never), usize::from(is_kept), "{cue:?} {dies}");
+        assert_eq!(answers(cue), 1, "{cue:?} {dies}");
+    }
+}
+
+/// A wall only counts again after a pause for an event that answers to it since an earlier life, too (AB_M_BOT 28830).
+#[test]
+fn walls_wait_for_events_of_earlier_lives() {
+    let deed = Deed::Turn(Axis::Along);
+    let mut bot = acts(Cue::Never, deed);
+    bot.keep(acts(Cue::Touch, deed).heard(), 1);
+    let mut count = || {
+        bot.hear(Cue::Touch, 1.0);
+        pass(&mut bot, 1.0).len()
+    };
+    assert_eq!([count(), count()], [1, 0]);
+}
+
+/// The timer of an event goes on in a new life without a death, unless the event gets one of its own. A death ends it (AB_M_BOT `Disable Bot` 1410, 88727).
+#[test]
+fn only_deaths_end_the_timers_of_events() {
+    let timer = Cue::Timer(always(2.0));
+    for dies in [false, true] {
+        let mut last = acts(timer, Deed::Nothing);
+        let [end, ..] = last.ends();
+        if dies {
+            last.fall(None, 1.0);
+            last.die();
+        }
+        let next = |cue: Cue| {
+            let mut next = acts(cue, Deed::Nothing);
+            next.await_ticks(last.ticks());
+            next.ends()[0]
+        };
+        assert_eq!(next(Cue::Jump), if dies { f64::INFINITY } else { end });
+        assert!(next(Cue::Timer(always(5.0))) > end);
+    }
+}

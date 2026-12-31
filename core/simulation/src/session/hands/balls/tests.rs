@@ -4,7 +4,9 @@ use super::*;
 use crate::samples::{customs, map, runner};
 use crate::session::hands::ground::Past;
 use crate::stage::Stage;
-use crate::zones::actor::{Height, Manner};
+use crate::zones::actor::tests::gait;
+use crate::zones::actor::{Actor, Height, Manner};
+use crate::zones::doors::Doors;
 use crate::zones::role::Role;
 use contracts::scenario::profiles::{Bot, Pattern};
 use contracts::scenario::{BotKind, Bots, Sourced};
@@ -15,6 +17,17 @@ use std::sync::Arc;
 /// Lets a ball of 10 cm in radius fly along the x axis for some frames that begins so far from the middle of a bot, which is a ball of 50 cm or else a model of that size. Returns how its
 /// way ends, if it does.
 fn flown(from: Point, is_model: bool, frames: usize) -> Option<End> {
+    let gait = |_: &mut Manner<Turning>| ();
+    flown_at(from, (is_model, frames), gait, |_| ())
+}
+
+/// Does the same with a change of how the bot moves, and another one of the bot itself as soon as it is there.
+fn flown_at(
+    from: Point,
+    (is_model, frames): (bool, usize),
+    change: impl Fn(&mut Manner<Turning>),
+    act: impl FnOnce(&mut Actor<Turning>),
+) -> Option<End> {
     let map = map(&[]);
     let obstacles = Obstacles::of(&map);
     let bots = Bots {
@@ -28,20 +41,24 @@ fn flown(from: Point, is_model: bool, frames: usize) -> Option<End> {
         ..Bots::default()
     };
     let roles = [Role::new(&bots.kinds[0], &bots.kinds, &map, &obstacles)];
-    let manners = |bot: &Bot, _: Option<&Pattern>| Manner {
-        turns: Turning::pair(None, bot.character.movement.speed),
-        height: Height::Stopped,
-        wings: None,
-        legs: None,
-        bursts: None,
-        beat: SIMULATION.play.beat,
-        sweep: None,
-        growth: None,
-        acts: Arc::default(),
-        glider: None,
-        hops: None,
-        is_raised: false,
-        gait: None,
+    let manners = |bot: &Bot, _: Option<&Pattern>| {
+        let mut manner = Manner {
+            turns: Turning::pair(None, bot.character.movement.speed),
+            height: Height::Stopped,
+            wings: None,
+            legs: None,
+            bursts: None,
+            beat: SIMULATION.play.beat,
+            sweep: None,
+            growth: None,
+            acts: Arc::default(),
+            glider: None,
+            hops: None,
+            is_raised: false,
+            gait: None,
+        };
+        change(&mut manner);
+        manner
     };
     let mut rules = customs(&map, 1, 0.0);
     rules.bots[0].is_model = is_model;
@@ -55,12 +72,9 @@ fn flown(from: Point, is_model: bool, frames: usize) -> Option<End> {
         now += beat;
         stage.fill(now, &mut ());
     }
-    let (middle, _) = stage.slots[0]
-        .bot
-        .as_ref()
-        .expect("it is there")
-        .actor
-        .target();
+    let actor = &mut stage.slots[0].bot.as_mut().expect("it is there").actor;
+    act(actor);
+    let (middle, _) = actor.target();
     let past = Past::new(&stage, None, 0.0);
     let ground = Ground {
         stage: &mut stage,
@@ -122,5 +136,23 @@ fn models_notice_balls_by_themselves() {
     for from in [[0.0, -55.0], [33.0, -44.0]] {
         let from = Point::new(from[0], from[1], 0.0);
         assert!(matches!(flown(from, true, 1), Some(End::Met)), "{from:?}");
+    }
+}
+
+/// Balls fly through a bot whose game has switched off its collision, because it found no room for another life (AB_M_BOT `Respawn Bot At Location & Initiate` 2658).
+#[test]
+fn balls_fly_through_loose_bots() {
+    let walks = |manner: &mut Manner<Turning>| manner.gait = Some(Arc::new(gait()));
+    let hits = |from: f64, is_loose: bool| {
+        let act = |actor: &mut Actor<Turning>| {
+            if is_loose {
+                actor.come_loose(&mut Doors::default());
+            }
+        };
+        let from = Point::new(from, 0.0, 0.0);
+        flown_at(from, (false, 20), walks, act).is_some()
+    };
+    for from in [-55.0, -150.0] {
+        assert_eq!([false, true].map(|it| hits(from, it)), [true, false]);
     }
 }

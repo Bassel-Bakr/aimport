@@ -2,7 +2,7 @@
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
-use super::{Living, Stage};
+use super::{Living, Slot, Stage};
 use crate::zones::gait::Build;
 use crate::zones::hero::Hero;
 use contracts::scenario::map::Area;
@@ -333,26 +333,30 @@ impl<'a, R: Rule> Stage<'a, R> {
     }
 
     /// Returns how a kind of bot appears at the place that was reckoned last, unless something is there that keeps it away. That place can be one for another
-    /// kind, whose height above the ground counts then. One without a file never appears in the air (`Respawn Bot At Location & Initiate` 922). Each try draws its size anew, as a multiple of what the last life in its slot had in the end.
+    /// kind, whose height above the ground counts then. One without a file never appears in the air (`Respawn Bot At Location & Initiate` 922). Each try draws its size anew, as a multiple of what the last life in its slot had in the end,
+    /// or has now if it goes on. If there is no room, that size is all that this returns.
     pub(super) fn entrance(
         &mut self,
         index: usize,
         kind: usize,
         is_empty: bool,
-    ) -> Option<Entrance<'a>> {
-        let gates = self.gates()?;
+    ) -> Result<Entrance<'a>, Option<[f64; 2]>> {
+        let gates = self.gates().ok_or(None)?;
         let [other, point] = self.search.origin;
-        let area = gates.areas.get(kind)?.get(point)?;
-        let fitting = gates.fittings.get(kind)?;
-        let role = self.roles[kind].as_ref()?;
+        let area = gates.areas.get(kind).and_then(|areas| areas.get(point));
+        let area = area.ok_or(None)?;
+        let fitting = gates.fittings.get(kind).ok_or(None)?;
+        let role = self.roles[kind].as_ref().ok_or(None)?;
         let build = fitting.build.draw(&mut self.builds);
-        let scale = self.slots[index]
-            .carried
-            .as_ref()
-            .map_or(1.0, |it| it.scale);
+        let slot = &self.slots[index];
+        let scale = match (&slot.bot, &slot.carried) {
+            (Some(living), _) => living.actor.scale(),
+            (None, carried) => carried.as_ref().map_or(1.0, |it| it.scale),
+        };
         let [radius, half] = fitting.body(build, scale);
-        let middle = *gates.fittings.get(other)?.places.get(point)?;
-        let own = *fitting.places.get(point)?;
+        let place = |fitting: &Fitting| fitting.places.get(point).copied();
+        let middle = gates.fittings.get(other).and_then(place).ok_or(None)?;
+        let own = place(fitting).ok_or(None)?;
         self.gather_bodies(Some(index), self.slots[index].bulk.is_solid);
         let axis = area.rotation.axes()[2];
         let [roll, pitch, yaw] = area.rotation.degrees();
@@ -371,8 +375,9 @@ impl<'a, R: Rule> Stage<'a, R> {
             .asks
             .then(|| role.room(&body, &self.bodies))
             .flatten();
-        let step = fitting.step(free, half, fitting.lifts || is_empty)? + (middle - own);
-        Some(Entrance { area, step, build })
+        let step = fitting.step(free, half, fitting.lifts || is_empty);
+        let step = step.ok_or(Some(build))? + (middle - own);
+        Ok(Entrance { area, step, build })
     }
 
     /// Tells whether the target of a bot that appears at the place that was reckoned last, so high above the middle of its area, begins at the ground
@@ -442,7 +447,7 @@ impl<'a, R: Rule> Stage<'a, R> {
             let inside = body.axis * way.dot(body.axis).clamp(-long, long);
             (way - inside).length() <= body.radius + gates.room
         };
-        let mut bots = self.slots.iter().filter_map(|slot| slot.bot.as_ref());
+        let mut bots = self.slots.iter().filter_map(Slot::felt);
         let mut husks = self.slots.iter().filter_map(|slot| slot.husk);
         let body = |living: &Living<R>| Some(living.actor.trunk(self.custom(living.dress())?.body));
         bots.any(|living| body(living).is_some_and(is_near))

@@ -287,7 +287,7 @@ impl Fire<'_> {
     fn stop<R: Rule>(&self, stage: &Stage<R>, own: usize, from: Point, way: Point) -> Option<f64> {
         let slots = stage.slots.iter().enumerate();
         let others = slots.filter(|(index, _)| *index != own);
-        let others = others.filter_map(|(_, slot)| slot.bot.as_ref());
+        let others = others.filter_map(|(_, slot)| slot.felt());
         let bodies = others.filter_map(|other| {
             let (middle, form) = Form::of(&other.actor);
             let turn = other.actor.turned().inverse();

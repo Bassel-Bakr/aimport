@@ -89,6 +89,9 @@ impl<'a, R: Rule> Stage<'a, R> {
     /// `Kill_Block` lets it do what it does when it disappears (AB_M_BOT 51222), but a container does not. A bot that has just appeared does not hear
     /// about boxes, because it is still disabled then (AB_M_BOT 2117, 5480 and 5495), and neither does it later before it has left them.
     pub(super) fn cross(&mut self, index: usize, came: Came, now: f64) {
+        if self.slots[index].felt().is_none() {
+            return;
+        }
         self.note_boxes(false);
         let is_solid = self.slots[index].blocker().is_some();
         self.gather_bodies(Some(index), is_solid);
@@ -211,7 +214,8 @@ impl<'a, R: Rule> Stage<'a, R> {
     }
 
     /// Takes a bot away before its step if it has left the world. The game destroys it then (0x142a37df0, 0x142e9b680) without a word to anybody, so
-    /// nobody counts a death, no other bot takes its place, and what it keeps closed stays closed.
+    /// nobody counts a death, no other bot takes its place, and what it keeps closed stays closed. One of the last run that lives on only leaves empty places in the list of those that wait, where chance
+    /// can still find it (`Reset Bots Pool` 689, 0x14151f13d).
     pub(super) fn lose(&mut self, index: usize) {
         let Some(living) = &mut self.slots[index].bot else {
             return;
@@ -225,6 +229,18 @@ impl<'a, R: Rule> Stage<'a, R> {
             (slot.bot, slot.is_lost) = (None, true);
             self.vanish(index);
             self.unmark(index);
+            self.empty_places(index);
+        }
+    }
+
+    /// Empties all places of a bot that is gone in the list of those that wait, if it is there. Another one can take its slot then.
+    fn empty_places(&mut self, index: usize) {
+        if self.pool.contains(&Some(index)) {
+            let places = self.pool.iter_mut();
+            places
+                .filter(|place| **place == Some(index))
+                .for_each(|place| *place = None);
+            self.slots[index].dismiss();
         }
     }
 

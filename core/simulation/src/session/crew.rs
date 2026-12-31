@@ -56,6 +56,8 @@ impl<'a, R: Rule> Crew<'a, R> for Guard<'_, '_, '_> {
         }
     }
 
+    fn arm(&mut self, _: &mut Stage<'a, R>, _: f64) {}
+
     fn follow(&mut self, stage: &mut Stage<'a, R>, now: f64) {
         if let Some(hero) = &mut self.hero {
             self.fire.meet_new(stage, hero, now);
@@ -159,8 +161,7 @@ impl<'a, R: Rule> Crew<'a, R> for Band<'_, 'a, '_> {
         }
     }
 
-    fn follow(&mut self, stage: &mut Stage<'a, R>, now: f64) {
-        self.guard.follow(stage, now);
+    fn arm(&mut self, stage: &mut Stage<'a, R>, now: f64) {
         if self
             .hands
             .as_ref()
@@ -168,6 +169,11 @@ impl<'a, R: Rule> Crew<'a, R> for Band<'_, 'a, '_> {
         {
             self.hold(stage, now, Hands::switch);
         }
+    }
+
+    fn follow(&mut self, stage: &mut Stage<'a, R>, now: f64) {
+        self.guard.follow(stage, now);
+        self.arm(stage, now);
     }
 
     fn delayed(&self, slot: usize) -> [Since; ARMED] {

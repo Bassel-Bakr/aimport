@@ -238,3 +238,29 @@ fn destroyed_bots_still_count_as_gone() {
         assert_eq!(stage.arm, 1);
     });
 }
+
+/// The bot that the event of a kill has destroyed is still put into the list of those that wait. It counts there, but no try that takes it brings anybody (`AB_M_BOT` 47851 to 47941, `OnBotDisabled` 10413,
+/// 0x14151f13d).
+#[test]
+fn destroyed_bots_waste_tries() {
+    let event = |cue: Cue, count: i64| Event {
+        cue,
+        chance: 1.0,
+        feats: vec![Feat::Count(count)],
+    };
+    let rules = |rules: &mut Customs, bot: &mut Bot| {
+        (bot.character.health, bot.character.invincible) = (10.0, false);
+        rules.events.all = vec![event(Cue::Kills(1.0), 0), event(Cue::Miss, 1)];
+    };
+    within(rules, |stage| {
+        stage.choose(0);
+        stage.place(0.0);
+        stage.hit(0, stage.slots[0].last, 10.0, 0.0);
+        assert_eq!(stage.pool, [None]);
+        stage.choose(0);
+        stage.place(0.0);
+        assert_eq!(stage.there(), 0);
+        stage.miss(0.0);
+        assert_eq!(stage.pool, [None, Some(0)]);
+    });
+}

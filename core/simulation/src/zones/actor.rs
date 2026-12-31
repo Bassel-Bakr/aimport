@@ -887,7 +887,7 @@ impl<'a, R: Rule> Actor<'a, R> {
 
     /// Returns what a blink of another bot cannot go through (channel `Camera` of Aimbeast).
     pub fn barrier(&self) -> Option<Capsule> {
-        self.manner.gait.as_ref()?;
+        self.manner.gait.as_ref().filter(|_| !self.is_loose())?;
         let [wide, tall] = self.size;
         let body = capsule(&self.role.bot.character, self.middle());
         Some(Capsule {
@@ -3358,4 +3358,4 @@ fn side_of(own: &Own) -> Way {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

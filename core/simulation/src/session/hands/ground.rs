@@ -209,7 +209,7 @@ impl<R: Rule> Ground<'_, '_, R> {
     fn targets(&self, is_seen: bool) -> impl Iterator<Item = Target> {
         let bots = self.stage.slots.iter().enumerate();
         bots.filter_map(move |(slot, own)| {
-            let bot = own.bot.as_ref()?;
+            let bot = own.felt()?;
             let (now, form) = Form::of(&bot.actor);
             let middle = if is_seen {
                 self.past.middle(slot, bot.number, self.seen)?
@@ -307,8 +307,9 @@ impl<R: Rule> Ground<'_, '_, R> {
             self.stage.graze(slot, number, slow, self.times[0]);
             false
         } else {
+            let now = self.times[0];
             self.stage
-                .wound(slot, number, (damage, slow), self.times[0])
+                .halting(|stage| stage.wound(slot, number, (damage, slow), now))
         };
         Strike {
             slot,
@@ -321,8 +322,9 @@ impl<R: Rule> Ground<'_, '_, R> {
 
     /// Tells the events of the scenario that the player has killed one more (`T_HUD` `UpdateScoreKill` 2202).
     pub(super) fn tell_kill(&mut self) {
+        let (kills, now) = (self.stage.kills, self.times[0]);
         self.stage
-            .notice(News::Kills(self.stage.kills), self.times[0]);
+            .halting(|stage| stage.notice(News::Kills(kills), now));
     }
 
     /// Ends the run if there are exactly enough kills now, after these events (`T_HUD` 2592 and 506).
@@ -332,7 +334,19 @@ impl<R: Rule> Ground<'_, '_, R> {
 
     /// Counts a miss (`Miss` 33554).
     pub(super) fn miss(&mut self) {
-        self.stage.miss(self.times[0]);
+        let now = self.times[0];
+        self.stage.halting(|stage| stage.miss(now));
+    }
+
+    /// Ends the run if there have been enough misses now, after the events of the last one (`Miss` 33928).
+    pub(super) fn look_at_misses(&mut self) {
+        self.stage.look_at_misses();
+    }
+
+    /// Takes a bot away that the player has killed, after the events for that.
+    pub(super) fn finish(&mut self, slot: usize) {
+        let now = self.times[0];
+        self.stage.halting(|stage| stage.finish(slot, now));
     }
 }
 

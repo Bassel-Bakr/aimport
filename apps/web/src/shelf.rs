@@ -80,6 +80,11 @@ impl Shelf {
         Some(file.content.clone())
     }
 
+    /// Finds a file for a run. The game can look for it in a folder, but opened files have none.
+    pub fn find_for_run(&self, wanted: &FileName) -> Option<Vec<u8>> {
+        self.find(&wanted.alone())
+    }
+
     /// Returns the scenario that has a number, with something that finds the other files, and with what somebody has chosen for
     /// its conversion.
     pub fn old<'a>(

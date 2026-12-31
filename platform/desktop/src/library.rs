@@ -12,6 +12,10 @@ const STEAM: &str = "steamapps";
 pub struct Library {
     /// The folders, with the ones to search first at the start.
     folders: Vec<PathBuf>,
+    /// The game, if somebody plays the scenario. Only then names can have folders before them.
+    game: Option<&'static dyn Trainer>,
+    /// Whether nothing but the folder of the scenario counts.
+    is_apart: bool,
 }
 
 impl Library {
@@ -31,13 +35,34 @@ impl Library {
             folders.extend(parts);
             folders.push(root);
         }
-        Self { folders }
+        Self {
+            folders,
+            game: None,
+            is_apart: false,
+        }
+    }
+
+    /// Finds the files like the game for a run that somebody plays, of a scenario of the workshop or of another one (docs/app.md, "Files that are missing").
+    pub fn for_run(mut self, game: &'static dyn Trainer, is_shared: bool) -> Self {
+        self.is_apart = is_shared && game.keeps_shared_apart();
+        if self.is_apart {
+            self.folders.truncate(1);
+        }
+        self.game = Some(game);
+        self
     }
 
     /// Reads the first file with a name, unless there is none that can be read.
     pub fn find(&self, name: &FileName) -> Option<Vec<u8>> {
-        let mut folders = self.folders.iter();
+        let folders = self.folders.iter();
+        let mut folders = folders.filter(|folder| !name.has_folder() || self.is_deep(folder, name));
         folders.find_map(|folder| fs::read(folder.join(name.to_string())).ok())
+    }
+
+    /// Tells whether the game looks in a folder for a name with folders before it: only in the one for files of its kind, or beside a scenario of the workshop.
+    fn is_deep(&self, folder: &Path, name: &FileName) -> bool {
+        let place = self.game.and_then(|game| game.folder_of(name.extension()));
+        self.is_apart || place.is_some_and(|place| folder.ends_with(place))
     }
 }
 

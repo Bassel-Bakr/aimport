@@ -23,7 +23,10 @@ fn files_are_opened() {
     assert_eq!(lines, [(1, "A"), (0, "B")]);
     let name = FileName::new("b", "sce").expect("it is valid");
     let expected = format!("Name=3{MAP}").into_bytes();
-    assert_eq!(shelf.find(&name), Some(expected));
+    assert_eq!(shelf.find(&name), Some(expected.clone()));
+    let deep = FileName::inside("more/b", "sce").expect("it is valid");
+    assert_eq!(shelf.find(&deep), None);
+    assert_eq!(shelf.find_for_run(&deep), Some(expected));
     for (name, text) in [("a.txt", "Name=1"), ("a.scen", "Name=1"), ("a", "")] {
         assert!(shelf.open(name, text.as_bytes()).is_err(), "{name}");
     }

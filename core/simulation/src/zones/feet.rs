@@ -49,6 +49,8 @@ pub(super) struct Feet {
     met: Vec<Meeting>,
     /// Whether it walked at the end of the last life of the same body, until it has begun to walk or to fall in this one.
     pub(super) has_walked: Option<bool>,
+    /// Whether its game has switched off its collision, so that nothing is solid for it (`SetActorEnableCollision`).
+    is_loose: bool,
 }
 
 /// A frame in which somebody has just reached a floor.
@@ -94,6 +96,7 @@ impl Feet {
             bumps: Vec::new(),
             met: Vec::new(),
             has_walked: Some(false),
+            is_loose: false,
         }
     }
 
@@ -131,6 +134,16 @@ impl Feet {
         self.others.clear();
         self.others
             .extend(self.bodies.iter().copied().map(Capsule::from));
+    }
+
+    /// Lets nothing be solid for it any more. It cannot walk then, and falls through everything (0x142a02c78 to 0x142a02c9e).
+    pub(super) fn loosen(&mut self) {
+        self.is_loose = true;
+    }
+
+    /// Tells whether nothing is solid for it.
+    pub(super) fn is_loose(&self) -> bool {
+        self.is_loose
     }
 
     /// Leans its capsule along a direction from its lower end to its upper one.
@@ -222,6 +235,7 @@ impl Feet {
             others,
             bumps,
             met,
+            is_loose,
             ..
         } = self;
         walker.capsule = capsule;
@@ -229,7 +243,7 @@ impl Feet {
             obstacles,
             others,
             trunks: &[],
-            is_solid: true,
+            is_solid: !*is_loose,
             is_loose: false,
             bumps,
             met,
@@ -465,6 +479,7 @@ impl Run<'_> {
             jump,
             bumps,
             met,
+            is_loose,
             ..
         } = feet;
         let (others, bodies) = (&*others, &*bodies);
@@ -472,7 +487,7 @@ impl Run<'_> {
             obstacles,
             others,
             trunks: &[],
-            is_solid: true,
+            is_solid: !*is_loose,
             is_loose: false,
             bumps,
             met,

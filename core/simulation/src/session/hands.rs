@@ -499,6 +499,15 @@ impl<'a> Hands<'a> {
         }
     }
 
+    /// Takes each weapon that comes from the events of what has just happened, before the rest of these happens (`Execute Event` 1643).
+    fn take_arms<R: Rule>(&mut self, ground: &mut Ground<'_, 'a, R>) {
+        while let Some(first) = ground.stage.rest() {
+            self.switch(ground);
+            ground.stage.go_on_from(first);
+        }
+        self.switch(ground);
+    }
+
     /// Ends all delays that are over.
     fn wait<R: Rule>(&mut self, ground: &mut Ground<'_, 'a, R>) {
         let frame = ground.stage.beat;
@@ -707,6 +716,7 @@ impl<'a> Hands<'a> {
         let strike = ground.hit(mark, self.arm);
         self.strikes.extend([strike]);
         self.counted = self.counted.map(|count| count + 1);
+        self.take_arms(ground);
         if strike.is_kill {
             self.slay(mark, ground);
         }
@@ -716,11 +726,11 @@ impl<'a> Hands<'a> {
     /// still there. So this shot can kill the same bot once more. The magazine and the end of the bot come after that (AB_M_BOT 47851 to 47941).
     fn slay<R: Rule>(&mut self, mark: &Mark, ground: &mut Ground<'_, 'a, R>) {
         ground.tell_kill();
-        self.switch(ground);
+        self.take_arms(ground);
         ground.look_at_kills();
         self.refill(true);
-        ground.stage.finish(mark.slot, ground.times[0]);
-        self.switch(ground);
+        ground.finish(mark.slot);
+        self.take_arms(ground);
     }
 
     /// Counts a shot that has hit nobody. An event of that can give the player another weapon (33554).
@@ -730,6 +740,8 @@ impl<'a> Hands<'a> {
         }
         self.counted[0] += 1;
         ground.miss();
+        self.take_arms(ground);
+        ground.look_at_misses();
         self.switch(ground);
     }
 
