@@ -320,7 +320,7 @@ These belong to the arena, which plays whole scenarios (docs/porting-followup.md
 |---|---|---|---|---|---|
 | `14304bf40` | `095e3e54e0b7` | puts a step into the queue, and before it all that it waits for, of the engine | called by `14304b890`, `14304bb50` and itself | `Arena::frame`, `Recorders::find_leads` | order of the queue |
 | `14304a670` | `68bf23f3a48a` | adds what is new in a group of the frame, of the engine | called by `14304e390` | - | whole, no place in the queue changes for the characters of a run |
-| `143051b80` | `44ee81f02f0f` | lets the time of the run and the difficulty live after all timers, of the engine | called by `142d51b00` | `Arena::frame` | whole |
+| `143051b80` | `44ee81f02f0f` | lets those live that are no part of a level, if they belong to a world, of the engine. The time of the run and the difficulty belong to none | called by `142d51b00` for its world, and by `142c656a0` without one | `Arena::frame` | whole |
 | `143043ff0` | `d3f8a72b5809` | lets the steps go that waited for others, of the engine | called by `1430451b0`, `14304c710` | `Arena::each` | order of the queue |
 | `14148f970` | `490cad60fa92` | puts one step into the queue, of the engine | only in a table of functions | `Arena::each` | order of the queue |
 | `14148f620` | `89c8b48cb0e9` | adds to the end of the queue, of the engine | called by `14148f7d0`, `14174ae80` | `Arena::each` | order of the queue |
@@ -601,13 +601,13 @@ How the bones of a model get their places (C-111). Only the functions that the c
 | `142a27b50` | `202bf3fa8834` | gives a soft change its length, of the engine | - | `Fade::new` | whole |
 | `142a28f00` | `836ae4b360ef` | gives a soft change its ends, of the engine | - | `Fade::new` | whole |
 | `142a25160` | `f0067f6e1716` | whether a soft change is over, of the engine | - | `Fade::is_over` | whole |
-| `14268c960` | `0562de2aa629` | lets the poses of a list come and go, of the engine | calls `142a50960`, `142a29220` | `Choice::step`, `Choice::turn_to` | changes that go on with the speed of the pose are missing |
+| `14268c960` | `0562de2aa629` | lets the poses of a list come and go, of the engine | calls `142a50960`, `142a29220` | `Choice::step`, `Choice::turn_to` | changes that go on with the speed of the pose are missing, which no file has. The gun list of `Anime Girl` in `Idle` begins its sequences anew (+0x32), which is missing, but not visible: each of these has a single key |
 | `142668020` | `efe1c79cbe1d` | the pose of a list, of the engine | calls `142a173e0` | `Choice::mix` | whole |
 | `142a173e0` | `39115348fa9d` | mixes several poses for that, of the engine | called by `142668020` | `Choice::mix` | the weights for each bone are missing |
 | `142a65530` | `59ee2968dda9` | the states of a model in a frame, of the engine | calls `142a50b40`, `142a63b10` | `Machine::step` | what no file uses is missing |
 | `142a50b40` | `3186e653a9af` | which way out of a state is open, of the engine | called by `142a65530` | `Machine::step` | states that only lead on are missing |
 | `142a54b90` | `f4cfd11c3288` | how much of the pose comes from a state, of the engine | - | `Machine::weight` | whole |
-| `142a63b10` | `258a6c53d41a` | lets a change of the state go on, of the engine | called by `142a65530` | `Change::step` | whole |
+| `142a63b10` | `258a6c53d41a` | lets a change of the state go on, of the engine | called by `142a65530` | `Change::step` | whole. The game counts with 32 bits, which decides about the last frame |
 | `142a506c0` | `fcf94eb04ddf` | the pose of all states together, of the engine | calls `142a4e490` | `Machine::mix` | whole |
 | `142a4e490` | `46d2bf809813` | the pose of one change, of the engine | called by `142a506c0` | `Machine::mix` | the weights for each bone are missing |
 | `142a6f660` | `320c64471577` | GetAnimationPose: the pose of a sequence, of the engine | table of sequences at `1443cb948` +0x2c8 | `Sequence::pose` | without the keys that only the editor of the engine has |
@@ -626,7 +626,7 @@ How the bones of a model get their places (C-111). Only the functions that the c
 | `142a97350` | `1a774f2553ac` | where a value is on an axis of a blend space, of the engine | - | `Axis::at` | whole |
 | `142a96940` | `935b5518284e` | one corner of the grid, of the engine | called by `142a9a6f0` | `Space::around` | whole |
 | `142a9ad20` | `227dd08b4c64` | which sequences of a blend space count, of the engine | - | `Player::choose` | whole |
-| `142aa8640` | `3228c550ecf5` | lets a blend space go on, of the engine | 27,660 characters | `Player::step` | smooth inputs and weights, and groups are missing |
+| `142aa8640` | `3228c550ecf5` | lets a blend space go on, of the engine | 27,660 characters | `Player::step` | whole for the models of the game, whose files have no smooth inputs or weights and no groups. In a frame of up to 0.0001 s, the inputs stay as they are (`142a52ed0`) |
 | `142a936d0` | `a91f9bda2ba8` | the length that the sequences give together, of the engine | called by `142aa8640` | `Player::length` | whole |
 | `142a147c0` | `b41b3a446dec` | lets the second of a sequence go on, of the engine | called by `142aa8640` | `spaces::onward` | whole |
 | `142a939b0` | `fe89f4f0abc0` | the pose of a blend space, of the engine | - | `Player::mix` | whole |

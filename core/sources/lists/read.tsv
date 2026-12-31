@@ -21,3 +21,4 @@ constants/kovaaks/arms.json state.frame.before	0.0	kovaaks	0x141097c80
 constants/kovaaks/arms.json state.kick.frame	0.0	kovaaks	0x141097c80
 constants/kovaaks/meshes.json *	313 numbers #1cc2efed032d8c25	kovaaks	brushes *
 constants/kovaaks/settings/scenario.json *	45 numbers #bb27398b6c2dc118	kovaaks	0x140d214d0 + 0x14115e710
+constants/simulation.json poses.moment	0.0001	kovaaks	0x142a52ed0 DAT_143be1610

@@ -95,6 +95,8 @@ pub(super) struct Walker {
     turns: [f64; 2],
     /// How fast it turns on the spot (`Turn Rate`).
     rate: f64,
+    /// How far its waist was turned the last time (`Z Angle Idle`), which its Blueprint only sets after that rate.
+    waist: f64,
     /// The weapon in its hands.
     weapon: Held,
     /// The place on the right hand that the left one reaches (`GunBaseOffset`).
@@ -110,14 +112,17 @@ pub(super) struct Walker {
 }
 
 /// Tells how much two poses count that become one, if the second one counts this much. One with hardly any share is left out (`TwoWayBlend`,
-/// 0x14268da20).
+/// 0x14268da20), and then the other one stays as it is (0x14266c3f0).
 fn shares(second: f64) -> [Option<f64>; 2] {
     let second = second.clamp(0.0, 1.0);
     let numbers = &SIMULATION.poses;
-    [
-        (second < numbers.whole).then_some(1.0 - second),
-        (second > numbers.nothing).then_some(second),
-    ]
+    if second >= numbers.whole {
+        [None, Some(1.0)]
+    } else if second <= numbers.nothing {
+        [Some(1.0), None]
+    } else {
+        [Some(1.0 - second), Some(second)]
+    }
 }
 
 impl Hold {
@@ -142,7 +147,11 @@ impl Hold {
         self.choice.step(values.kind, values.time);
         for (kind, player) in self.players.iter_mut().enumerate() {
             if self.choice.weight(kind).is_some() {
-                player.step(&graph.spaces[graph.guns[kind]], values.aim, values.time);
+                player.step(
+                    &graph.spaces[graph.guns[kind]],
+                    values.aim,
+                    [values.time, 1.0],
+                );
             }
         }
     }
@@ -241,7 +250,7 @@ impl Part {
         let shares = shares(values.depth);
         for (index, space) in spaces.into_iter().enumerate() {
             if shares[index].is_some() {
-                let time = values.time * POSES.paces[index];
+                let time = [values.time, POSES.paces[index]];
                 self.players[index].step(&graph.spaces[space], way, time);
                 spread(
                     graph,
@@ -291,6 +300,7 @@ impl Walker {
             side: Choice::new(Easing::Linear, [POSES.turn_change; 2].into_iter()),
             turns: [0.0; 2],
             rate: 0.0,
+            waist: 0.0,
             weapon: graph.weapon(None),
             grip: Point::default(),
             late: None,
@@ -430,13 +440,15 @@ impl Dancer for Walker {
         self.machine.restart(Walk::Idle as usize);
         (0..STATES).for_each(|state| self.begin_state(state));
         self.rate = 0.0;
+        self.waist = 0.0;
         self.grip = Point::default();
         self.late = None;
         self.take(weapon);
     }
 
     fn dance(&mut self, habit: &Habit, gait: &Gait, bones: Option<&mut Vec<Bone>>) {
-        self.rate = self.turned(habit.waist, gait);
+        self.rate = self.turned(self.waist, gait);
+        self.waist = habit.waist;
         let kind = self.weapon.kind;
         let values = Values {
             aim: [habit.waist, habit.pitch],
@@ -482,3 +494,6 @@ impl Dancer for Walker {
         self.late = self.late.or(Some(POSES.late));
     }
 }
+
+#[cfg(test)]
+mod tests;

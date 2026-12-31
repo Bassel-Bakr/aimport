@@ -642,14 +642,18 @@ impl Entity {
         }
     }
 
-    /// Reads a line. The one with the kind starts the object anew, so what stands before it has no effect (0x141118160). Words count in any
-    /// case.
+    /// Reads a line. The one with the kind starts the object anew, so what stands before it has no effect, but one with an unknown kind leaves an object as it is that has
+    /// begun already (0x141118160). Words count in any case.
     fn read(&mut self, words: &[&str]) {
         let is = |word: &str, wanted: &str| word.eq_ignore_ascii_case(wanted);
         match words {
             [word, kind] if is(word, "type") => {
-                let mut known = [SPAWN, MARKER, GATE, PAD].into_iter();
-                let kind = known.find(|known| is(kind, known)).unwrap_or(kind);
+                let all = [SPAWN, MARKER, GATE, PAD];
+                let known = all.into_iter().find(|known| is(kind, known));
+                if known.is_none() && all.contains(&self.kind.as_str()) {
+                    return;
+                }
+                let kind = known.unwrap_or(kind);
                 *self = Self {
                     kind: kind.to_owned(),
                     ..Self::new()

@@ -878,6 +878,8 @@ pub struct Poses {
     pub shortened: [f64; 3],
     /// How near two places are the same for an arm, and how little more length counts as none (0x143be1610).
     pub near: f64,
+    /// Up to how many seconds a frame is too short for the values of a grid of sequences to change (0x143be1610 in 0x142a52ed0).
+    pub moment: f64,
     /// How near to opposite two directions are if any half turn will do (0x143d69634).
     pub opposite: f64,
 }

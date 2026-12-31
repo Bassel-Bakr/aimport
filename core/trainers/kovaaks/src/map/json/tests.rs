@@ -248,3 +248,17 @@ fn odd_objects_are_left_out() {
     let nested = format!("{}{}", "[".repeat(10_000), "]".repeat(10_000));
     assert_eq!(maps::read_json(&nested, 1.0).caveats.len(), 1);
 }
+
+/// A corner without any place is none, so all numbers after it count without it. One whose place is no three numbers is at the origin (0x1409d8f60).
+#[test]
+fn corners_without_a_place_are_none() {
+    let places = [
+        r#"{"location":"100.0, 200.0, 300.0"}"#,
+        r#"{"location":"somewhere"}"#,
+        r#"{"normal":"0.0, 0.0, 1.0"}"#,
+    ];
+    let found = places.map(|text| corner(&serde_json::from_str(text).expect("it is JSON")));
+    let [first, second, third] = found;
+    assert!(first.is_some_and(|it| it != Point::default()));
+    assert_eq!([second, third], [Some(Point::default()), None]);
+}

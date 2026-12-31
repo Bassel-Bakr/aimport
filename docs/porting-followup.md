@@ -6509,7 +6509,7 @@ A switch of the character decides whether it leaves one (+0xbc0, `Set_AllowGibbi
 
 A character that never got a model leaves the body of its first mesh (`S_Endo`), which has a physics asset. The setting `HideGibs` of the player takes the body away, and is on at first (`DefaultUserSettings.json`, which the game loads if the player has no settings yet, 0x1413674a0). So nobody leaves a body in the arena, which knows all of this, though (`Being::corpse`, `Arena::leave_corpse`, `Recorders::fall`).
 
-**What takes no place [read]** (0x142e016c0, 0x144da6160, 0x142de66f0). One manager steps all effects of particles. So trails, flashes at the muzzle, impacts, explosions, beams, the lasers of bots and the flames of a projectile have no place of their own. Neither have sounds, the camera after a death and the mark on a target. The counter of strafes takes one as the run begins (0x14107bd70), but by then the bots have taken all free ones, so it stands at the end and stays there. Floating numbers and marks of hits on walls have places too, but the settings for them are off at first (`FloatingCombatText` and `DecalTime`, 0x1410745b0, 0x141088900, 0x14135a5f0, 0x14135a9c0).
+**What takes no place [read]** (0x142e016c0, 0x144da6160, 0x142de66f0). One manager steps all effects of particles. So trails, flashes at the muzzle, impacts, explosions, beams, the lasers of bots and the flames of a projectile have no place of their own. Neither have sounds, the camera after a death and the mark on a target. The counter of strafes takes one as the run begins (0x14107bd70), but by then the bots have taken all free ones, so it stands at the end and stays there. Floating numbers have places too, but the setting for them is off at first. Marks of hits on walls have one each for 6 s, which is missing (docs/known-gaps.md), because `DecalTime` is 5 at first and not off as in the code alone (`FloatingCombatText` and `DecalTime`, 0x1410745b0, 0x141088900, 0x14135a5f0, 0x14135a9c0).
 
 **The order in a frame [read in 3.9.16, in the code of the engine and of the game].** The engine puts the steps of a frame into a queue, in the order in which they were registered, and works through them from the front
 (0x14304bf40, 0x14148f970, 0x14148f620). A step that waits for another one goes to the end of the queue when that one is done (0x143043ff0, 0x14148e1a0). The movement of a character waits for its controller (0x142bd2a20), and the own
@@ -6524,10 +6524,9 @@ step of a character waits for its movement (0x142b73050, 0x142b41c20). Abilities
    jump by a held key moves the body in the next frame. After that come the delays of the Blueprint, and then the own timers of the character in the order of their times. Those of its controller (0x14102e5b0), its weapons (0x14108bdc0), its abilities (0x141054d60), its health and its tries to stand up (0x1410747b0) are among them. The way down or up while crouching comes last (0x143051fe0).
 4. In a later group the recordings (0x1410493c0), and then everything that is new in this frame, in the order in which it was made.
 5. The delays that no character or thing has run, and then the timers of the world: the respawns (0x14106f300) and the highest speed for the keys (0x141072160).
-6. What the engine lets live after all timers (0x143051b80): the time of the run (0x1411f6ba0) and the difficulty (0x14136c700). So everything that happens in the last frame still counts, and a new size or speed holds from the next frame on.
+6. The camera of the player once more (C-112), and then what a timer has made in this frame, such as a projectile or a recording that begins [disassembled] (0x142d51b00). The engine counts its groups up before it takes what is new (0x14304e390, 0x14304bb50), so what the timers make lives in the last group.
+7. What the engine lets live after the whole tick of the world [disassembled]: the time of the run (0x1411f6ba0) and the difficulty (0x14136c700). 0x143051b80 only lets those live whose world is the one that it is called with. These two have none (0x1407b6740 returns 0), so the call in the tick of the world (0x142d52576) passes them over, and the one without a world does not (0x142c65bc2). So everything that happens in the last frame still counts, also what a projectile hits that a timer has made in it, and a new size or speed holds from the next frame on.
    Which of these two comes first decides nothing, because the last change of the difficulty comes when the run is over.
-7. The camera of the player once more (C-112), and then what a timer has made in this frame, such as a projectile or a recording that begins [disassembled] (0x142d51b00). The engine counts its groups up before it takes what is new (0x14304e390, 0x14304bb50), so what the timers make lives in the last group. When the time has run out in this frame, what such a
-   projectile hits does not count any more, because the run is over (0x1411ec590).
 
 **The end of a run [read]** (0x1411ec590). A run can end in the middle of a frame: by a kill (0x1411f2030), by damage to the player (0x1411f1fb0), or as the last bot or the player is gone (0x1411f1e60). The game then takes all projectiles away (0x1411eba20) and takes the score at once (0x140d40350, 0x141293120, 0x141293e20), also if it
 is in the middle of a hit. So the damage of a projectile or an explosion that ends the run is not in the score, because the game only counts it after the hit (0x141078a10, 0x14108aca0). From then on, nothing hurts anybody: weapons, projectiles, abilities and zones all ask first whether the run goes on (0x141451620, 0x14106fa10). The arena does the same (`Arena::end_run`, `Arena::hurt`).
@@ -6545,11 +6544,12 @@ So all controllers decide before anybody moves, and a shot hits bodies where the
 | group 3: the same. The physics end | - |
 | group 4: the arms of cameras (0x142c6f3f0), and what is new since group 2 | `place_camera`, `begin_new` |
 | the delays that nothing has run yet (0x142d49590), and then the shared timers (0x143051140). A second set of timers runs in the time of the player, and nothing of the game sets one there | `run_timers` |
-| what lives after all timers (0x143051b80) | `run_out`, `adapt` |
+| what lives after all timers and belongs to this world (0x143051b80), which is nothing of the game | - |
 | the cameras of all players (0x142edf380), with what hangs on them | `focus` |
 | parts of the map that load meanwhile (0x142d49e40) | - |
 | group 5: only the marks over targets that the player sees (`TargetHud`, 0x14107cac0, 0x14107d0f0), and what is new since group 4. Group 6: what the timers have made, and then again and again what is made by that | `begin_new`, `end_queue` |
 | end of the queue, and the end of the tick (0x142d3fcd0), which only effects (0x140cb9fa0) and the search for ways (0x1433005b0) hear | - |
+| after the tick of the world: what belongs to no world (0x142c65bc2) | `run_out`, `adapt` |
 
 **The picture** comes after all of it: the engine ticks each world (0x142c656a0, which calls 0x142d51b00), and only draws after that (0x142c65d34, through its table +0x470) [disassembled]. So a model that something kills at the very end of a frame is not drawn in it any more (`Arena::draw`). **Each zone** does what it does to characters in its own step, before the next zone looks (`Arena::begin_step`, `Arena::tick`).
 
@@ -7619,7 +7619,7 @@ The capsules of C-110 follow the bones, so they need the pose that the game show
 `core/simulation/src/poses`, and when the arena uses them in `core/simulation/src/arena/dance.rs`. What the two classes of animations of the characters do with them is in `core/trainers/kovaaks/src/play/poses`, with their rules in
 `constants/kovaaks/poses.json`. The sequences, the blend spaces, and where weapons are come from the installed game (C-110).
 
-**What the pose is made of.** `S_MesoFPSChar_ABP` (`Meso`, `Ecto`, `Stylized Ecto`, `Endo`) and `S_AnimeFPSChar_ABP` (`Anime Girl`) have the same graph with their own sequences. Their Blueprints are the same too, apart from how they get at the values:
+**What the pose is made of.** `S_MesoFPSChar_ABP` (`Meso`, `Ecto`, `Stylized Ecto`, `Endo`) and `S_AnimeFPSChar_ABP` (`Anime Girl`) have the same graph with their own sequences. Their Blueprints are the same too, apart from how they get at the values, and from the gun list of `Anime Girl` in `Idle`, which begins the sequences of a weapon anew at each change (`bResetChildOnActivation`). That is missing, and nobody can see it, because each of these sequences has a single key:
 
 | State | Upright | Crouched | Added |
 |---|---|---|---|

@@ -86,6 +86,11 @@ pub struct Fade {
     value: f64,
 }
 
+/// Returns the nearest number of 32 bits. The game counts soft changes with such numbers.
+pub(super) fn single(value: f64) -> f64 {
+    f64::from(value as f32)
+}
+
 impl Fade {
     /// Starts one that is at some value between its ends.
     pub fn new(easing: Easing, ends: [f64; 2], value: f64, length: f64) -> Self {
@@ -93,13 +98,13 @@ impl Fade {
         let share = if start == end {
             1.0
         } else {
-            ((value - start) / (end - start)).clamp(0.0, 1.0)
+            single(single(value - start) / single(end - start)).clamp(0.0, 1.0)
         };
         let mut fade = Self {
             easing,
             ends,
             share,
-            left: (1.0 - share) * length,
+            left: single(single(1.0 - share) * single(length)),
             value,
         };
         fade.value = fade.reached();
@@ -128,9 +133,9 @@ impl Fade {
             self.finish();
             return;
         }
-        let pace = (1.0 - self.share) / self.left;
-        self.left -= time;
-        self.share = (self.share + pace * time).clamp(0.0, 1.0);
+        let pace = single(single(1.0 - self.share) / self.left);
+        self.left = single(self.left - time);
+        self.share = single(single(pace * time) + self.share).clamp(0.0, 1.0);
         self.value = self.reached();
     }
 
@@ -157,3 +162,6 @@ impl Fade {
         (end - start) * far + start
     }
 }
+
+#[cfg(test)]
+mod tests;

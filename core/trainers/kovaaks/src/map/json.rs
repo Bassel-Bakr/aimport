@@ -458,9 +458,13 @@ fn add_water(object: &Value, layout: &mut Layout) -> Result<(), &'static str> {
     Ok(())
 }
 
-/// Returns where a corner of a mesh of its own is, which is its origin for one without three numbers (0x1409d8f60).
-fn corner(vertex: &Value) -> Point {
-    vector(&vertex["location"]).unwrap_or_default()
+/// Returns where a corner of a mesh of its own is, which is its origin for one without three numbers. One without any place is none, so the numbers of the others count without it
+/// (0x1409d8f60).
+fn corner(vertex: &Value) -> Option<Point> {
+    let location = &vertex["location"];
+    location
+        .as_str()
+        .map(|_| vector(location).unwrap_or_default())
 }
 
 /// Reads a cube of which corners are cut off, with the share of a side of a whole cube that a unit of its corners is. The game multiplies them with
@@ -469,7 +473,7 @@ fn cut_cube(sections: &Value, share: f64) -> Result<Part, &'static str> {
     let vertices = sections.items().iter();
     let vertices = vertices.flat_map(|section| section["vertices"].items());
     let mut corners: Vec<Point> = Vec::new();
-    for corner in vertices.map(corner) {
+    for corner in vertices.filter_map(corner) {
         let is_near = |other: &Point| (*other - corner).length() < KOVAAKS.map_json.same_corner;
         if !corners.iter().any(is_near) {
             corners.push(corner);
@@ -594,8 +598,7 @@ fn mesh(sections: &Value, placement: &Placement, scale: f64) -> Triangles {
     let mut known = BTreeMap::new();
     let mut triangles = Vec::new();
     for section in sections.items() {
-        let mut index = |vertex: &Value| {
-            let point = corner(vertex);
+        let mut index = |point: Point| {
             let key = point
                 .axes()
                 .map(|it| (it * KOVAAKS.map_json.parts).round() as i64);
@@ -608,7 +611,8 @@ fn mesh(sections: &Value, placement: &Placement, scale: f64) -> Triangles {
                 corners.len() - 1
             })
         };
-        let indices = section["vertices"].items().iter().map(&mut index);
+        let points = section["vertices"].items().iter().filter_map(corner);
+        let indices = points.map(&mut index);
         let indices: Vec<_> = indices.collect();
         triangles.push(section_triangles(section, &indices));
     }

@@ -343,8 +343,8 @@ impl<'a> Arena<'a> {
         self.time + beat
     }
 
-    /// Plays a frame of the game, in which the player wants to do something. Projectiles that a timer shoots come last, when the time may have run
-    /// out and characters may have another size already (0x142d51b00, 0x14304e390 and 0x14304bb50).
+    /// Plays a frame of the game, in which the player wants to do something. What a timer has made comes last (0x142d51b00, 0x14304e390 and
+    /// 0x14304bb50). The time of the run and the difficulty only live after the whole tick of the world, because they belong to none (0x142c65bc2 and 0x143051b80).
     pub fn frame(&mut self, wish: &Wish) {
         if self.is_over {
             return;
@@ -388,13 +388,13 @@ impl<'a> Arena<'a> {
         self.recorders.admit();
         self.wait_for_poses();
         self.run_timers(None);
-        self.run_out();
-        self.adapt();
         self.focus();
         if !self.is_over {
             self.begin_new();
             self.end_queue();
         }
+        self.run_out();
+        self.adapt();
         self.draw();
     }
 

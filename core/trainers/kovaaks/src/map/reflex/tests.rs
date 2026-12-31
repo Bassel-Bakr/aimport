@@ -252,3 +252,30 @@ fn paths_are_read() {
     let lost = read(&text.replace("name two", "name three"));
     assert!(lost.places[0].path.is_none());
 }
+
+/// An unknown kind does not end the object that has begun before it, so the lines after it still belong to that (0x141118160). A known one begins anew.
+#[test]
+fn unknown_kinds_change_nothing() {
+    let read = |second: &str| {
+        let text = format!(
+            "reflex map version 8\nglobal\n\tentity\n\t\ttype PlayerSpawn\n\t\tBool8 teamA 0\n\t\ttype {second}\n\t\tVector3 position 1 2 3\n"
+        );
+        let places = read(&text).places;
+        places
+            .iter()
+            .map(|place| (place.area.position, place.teams))
+            .collect::<Vec<_>>()
+    };
+    let plain = read_at(
+        "reflex map version 8\nglobal\n\tentity\n\t\ttype PlayerSpawn\n\t\tBool8 teamA 0\n\t\tVector3 position 1 2 3\n",
+        Point::default(),
+        1.0,
+    );
+    let plain: Vec<_> = plain
+        .places
+        .iter()
+        .map(|place| (place.area.position, place.teams))
+        .collect();
+    assert_eq!(read("Foo"), plain);
+    assert_ne!(read("PlayerSpawn"), plain);
+}

@@ -1,6 +1,6 @@
 //! States that each have a pose, such as standing and running, and the soft changes between them (`StateMachine`).
 
-use super::easing::{Easing, Fade};
+use super::easing::{Easing, Fade, single};
 use super::mixing;
 use crate::SIMULATION;
 use crate::arena::skins::Bone;
@@ -100,6 +100,7 @@ impl Machine {
     /// Starts a change. It is shorter if there is still something of the new state.
     fn turn_to(&mut self, exit: Exit) {
         let length = left(1.0 - self.weight(exit.to), exit.easing) * exit.length;
+        let length = single(length);
         self.changes.extend([Change {
             from: self.now,
             to: exit.to,
@@ -161,10 +162,10 @@ impl Change {
         if !self.is_on {
             return;
         }
-        self.passed += time;
+        self.passed = single(time + self.passed);
         self.fade.step(time);
         let far = if self.length > 0.0 {
-            self.passed / self.length
+            single(self.passed / self.length)
         } else {
             1.0
         };

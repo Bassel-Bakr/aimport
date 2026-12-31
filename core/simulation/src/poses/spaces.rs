@@ -60,6 +60,8 @@ pub struct Player {
     pieces: Vec<Piece>,
     /// How far all of them are, from 0 to 1.
     far: f64,
+    /// The two values that it took last.
+    values: [f64; 2],
 }
 
 impl Axis {
@@ -95,8 +97,13 @@ impl Space {
 impl Player {
     /// Lets some time pass, multiplied by the pace of the node, with the two values that are wanted now (0x142aa8640). The blend spaces of
     /// KovaaKs name no time in which these values or the weights follow, and their sequences have no marks for the feet.
-    pub fn step(&mut self, space: &Space, values: [f64; 2], time: f64) {
-        self.choose(space, values);
+    /// In a frame of nearly no length, such as the first one of a model, it keeps the values that it has (0x142a52ed0).
+    pub fn step(&mut self, space: &Space, values: [f64; 2], [frame, pace]: [f64; 2]) {
+        if frame > SIMULATION.poses.moment {
+            self.values = values;
+        }
+        let time = frame * pace;
+        self.choose(space, self.values);
         if self.pieces.is_empty() {
             return;
         }
@@ -108,9 +115,10 @@ impl Player {
         self.far = onward(self.far * length + time, length, space.repeats) / length;
     }
 
-    /// Begins anew.
+    /// Begins anew, also with its values.
     pub fn restart(&mut self) {
         self.far = 0.0;
+        self.values = [0.0; 2];
     }
 
     /// Finds the sequences for two values and how much of each there is (0x142a9ad20).

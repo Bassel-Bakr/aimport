@@ -24,6 +24,7 @@
     "doublings": 10.0,
     "shortened": [1.6666666269302368, -2.0, 1.3333333730697632],
     "near": 0.0001,
+    "moment": 0.0001,
     "opposite": 1e-6
   },
   "renewals": {
