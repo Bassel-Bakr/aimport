@@ -28,6 +28,7 @@ conversion loses. This file is for everybody who changes the code, people and AI
 | `scripts/` | builds of the program and the page for others, and small research tools |
 
 Start with `docs/known-gaps.md` for what is missing, `docs/porting-followup.md` for the rules (C-001 and on),
+`docs/simulation.md` for what a run has to do, `docs/performance.md` for what that costs,
 `docs/app.md`, `docs/web.md` and `docs/builder.md` for the app.
 
 ## Rules
