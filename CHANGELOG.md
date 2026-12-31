@@ -2,6 +2,58 @@
 
 What changed for players and scenario creators in each version of AimPort. The page shows this text under "What's new".
 
+## 0.2.0-beta.2 – 2026-12-31
+
+### How close
+
+- KovaaKs to Aimbeast: 90%, tested with 1,806 scenarios. Beta 1 gets 89% in the same test. 59% of the scenarios are at least 90% like the original, instead of 55%.
+- Aimbeast to KovaaKs: 82%, tested with 387 scenarios, the same as beta 1. This version was about the other direction.
+- 123 scenarios got better by more than 5 points, and 14 got worse by that much. We played each of these 30 times. Seven of the worse ones are listed at the end, and the next three points are about the others.
+- The three scenarios seen from above get lower numbers than in beta 1. That is probably because the test measures from the eyes of the player, which are up at the camera now, but we have not checked it.
+- Where each kind of bot comes back at its own place, a target appears 0.04 to 0.2 s after the last one died. In KovaaKs it can be there at once, as in cA 3ts precise, rx Multiclick Small Pokeball and rx 1w6ts Varied Pokeball.
+- The target of Revolving Tracking 180 Super Easy stands still in Aimbeast, in this version as in beta 1.
+- 100% is out of reach, because bots move at random. The same original played twice gets 98% for KovaaKs and 97% for Aimbeast.
+- Beta 1 has lower numbers here than in its own notes, because the simulation is stricter now: it follows the games' own code more closely.
+- These numbers come from a simulation. Hardly any of the new conversions were played in the games so far, so please tell us when one feels wrong.
+- Converting to Aimbeast takes longer than in beta 1, because AimPort plays many scenarios with several settings now and takes the one that is the closest. On a fast computer with 16 threads, VT Smoothbot Intermediate takes 2 s and Smoothbot Click CRIT 7 s, which were ready at once before. A slower one needs longer.
+
+### New
+
+- **Scenarios seen from above,** as Infernal Maze, The World's Hardest Scenario and Worm The Eater: the camera is above the level as in KovaaKs and starts with the same view, and the walls and the floor are there again.
+  You shoot from up there. Bad bots do not hurt you by touch yet. Aimbeast has no setting that makes a scenario shoot by itself, only one for the player. Where KovaaKs shoots all the time, switch on "Auto Fire" in Aimbeast, or you could pass bad targets without shooting.
+- **Players who are thrown around:** where bots, walls or jump pads push the player, as in Frog House and Bounce House, launch pads and teleporters now lead the player along the way of a played run, at the same speed.
+- **Choices:** where the other game has nothing that does the same, the report offers checkboxes, for example whether bots repeat recorded movement or move at random with similar times.
+- **Playing here starts like the game does,** with the camera at the same place and with the same view. "Playing" has a switch for "Auto Fire" of Aimbeast, which keeps shooting by itself.
+- **Another try** of an Aimbeast scenario begins with what the game keeps from the last one, such as bots that live on. A few scenarios end almost at once then, as PIANO TILES. That is what the code of the game says, but we have not seen it in the game yet.
+- **Links to settings:** each setting in the help has an icon that copies a link to it.
+
+### Better
+
+- **Each bot comes back at its own place** with the same kind of bot, as in KovaaKs, for up to four kinds of bots and a player who cannot walk. Bots that never die get a place each, and nobody takes the place of one that is gone.
+- **Flying bots of KovaaKs** rest between up and down and have the right share of their speed for each direction in Aimbeast.
+- **Paths:** bots on waypoints now ride on an invisible block along the way of a played run, so they are at the same place at the same time. Several spawn points with a path each work too.
+- **Points** stay as close to the original as whole numbers allow. A hit for 0.77 points gives 1 now, not 77.
+- **Our simulation** follows the code of both games in many more places: timers, blinks, explosions, health, projectiles, what bots see around them, and when they shoot.
+- Blocks that kill or end the run are only drawn with "Invisible walls", because one of them could colour the whole picture.
+
+### Fixed
+
+- "MASSIVE" targets were half as large as in KovaaKs, and "80% Speed" versions had the full speed.
+- The run went on in Aimbeast where a zone of KovaaKs ends it.
+- Teleporters did nothing in Aimbeast if the player had no room behind them.
+- Bots with tilted spawn points hardly walked in Aimbeast.
+- Players of the Anti-Centering scenarios stood still in the pictures, because the jump pad at the start did not throw them.
+- Round walls had too few sides, so whoever moved along them was up to 2% off.
+
+### Convert again
+
+- **Bots on paths:** ZigZag Tracking (100% like the original instead of 41%), Multi-directional Tracking (87% instead of 34%), GliderTrack and GliderTrack Easy (99% instead of 55 and 53%), TSK 8 Tracking (100% instead of 65%),
+  Fireworks Flick and its Easy and Small versions (85 to 87% instead of 46 to 49%), 3D Switching and 3D Switching Easy (95% instead of 66 and 62%).
+- **Players who are thrown around:** Frog House Revolving and Bounce House Precise Avasive Easier (98% instead of 58%).
+- VT Snake Track, many versions of it (up to 27 points more), TSK - Box Tracking (98% instead of 69%) with its versions Small, Close and 3D, and all "MASSIVE" and "% Speed" versions.
+- Keep your old conversion of these, which got worse by 5 to 11 points: Frog Simulator, Avasphere Euphoric Basic, VT Snake Track Intermediate S5 One Direction, eth FP OGG Micro 60, REVENGE - PreciseTrack,
+  Spherical Centering II NO STRAFES BEGINNER and TSK - Wavy Tracking.
+
 ## 0.2.0-beta.1 – 2026-12-29
 
 ### How close
