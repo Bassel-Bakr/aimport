@@ -194,8 +194,10 @@ impl Arena<'_> {
         }
     }
 
-    /// Turns the view of a player up and to the right (0x1410851c0 and 0x141085360).
+    /// Turns the view of a player up and to the right, unless a turn is nearly nothing (0x1410851c0 and 0x141085360).
     fn jolt(&mut self, index: usize, turns: [f64; 2]) {
+        let least = SIMULATION.arena_jolts.least;
+        let turns = turns.map(|turn| if turn.abs() <= least { 0.0 } else { turn });
         if let Mind::Player(hands) = &mut self.all[index].figure.mind {
             hands.jolt(turns);
         }

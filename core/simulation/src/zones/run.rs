@@ -17,6 +17,18 @@ use physics::heights::dice::Dice;
 use physics::walking::{Body, Climb, Drive, Walls, directions, dot, facing, moved, sight};
 use std::ptr;
 
+/// Returns the health after a step that gives some or takes some away, in numbers of 32 bits and between none and all of it (`HealthRegen` 62341 to 62438 and `UPDATE HEALTH` 34934 to 35075 in `AB_M_BOT`).
+pub(super) fn mended(health: f64, amount: f64, most: f64) -> f64 {
+    let (left, most) = (health as f32 + amount as f32, most as f32);
+    f64::from(if left < 0.0 {
+        0.0
+    } else if left < most {
+        left
+    } else {
+        most
+    })
+}
+
 /// What a frame can change of a character that no zone does anything to.
 #[derive(Debug, PartialEq)]
 pub(super) struct State {
@@ -452,6 +464,12 @@ impl<'a> Run<'a> {
             }
         }
         self.pass(now);
+        self.health <= 0.0
+    }
+
+    /// Loses some health in numbers of 32 bits, and tells whether none is left (`ReceiveAnyDamage` 59499 in `AB_M_BOT` and 64573 in `AB_C_Trainer`).
+    pub(super) fn lose(&mut self, damage: f64) -> bool {
+        self.health = f64::from(self.health as f32 - damage as f32);
         self.health <= 0.0
     }
 

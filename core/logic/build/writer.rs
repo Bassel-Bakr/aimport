@@ -150,6 +150,7 @@ impl Program {
             Function::Clamp => format!("maths::clamp({all})"),
             Function::Toward => format!("maths::toward({all})"),
             Function::Random => format!("maths::random({all}, roll)"),
+            Function::RandomSingle => format!("maths::random_single({all}, roll)"),
             Function::Chance => format!("f64::from(maths::chance({all}, roll))"),
             Function::Weighted => format!("f64::from(maths::weighted({all}, roll))"),
             Function::Either => all,

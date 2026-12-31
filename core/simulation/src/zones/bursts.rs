@@ -52,8 +52,8 @@ pub struct Bursting {
     reach: usize,
     /// Where it says which part of its way is behind it.
     part: usize,
-    /// Where it says whether a blink moves the bot.
-    moves: usize,
+    /// Where it says whether a blink moves the bot, and how long it has done that.
+    moves: [usize; 2],
     /// Where the direction of the last blink is: to the right and ahead.
     steer: [usize; 2],
     /// How the rules tell what the bot does: that it jumps, leaps, looks for the end of a blink, begins it, moves by it,
@@ -103,7 +103,7 @@ impl TryFrom<Program> for Bursting {
             trace: [place("trace.part")?, place("trace.way")?],
             reach: place("blink.reach")?,
             part: place("blink.part")?,
-            moves: place("blink.is_moving")?,
+            moves: [place("blink.is_moving")?, place("blink.gone")?],
             steer: [place("steer.sides")?, place("steer.ends")?],
             tells: [
                 program.tell("jump")?,
@@ -233,6 +233,9 @@ impl Bursts {
         if matches!(moment, Moment::Timer(_)) {
             self.memory.end(rule);
         }
+        if moment == Moment::Frame {
+            self.go_on();
+        }
         self.run(rule, now, dice);
         let [jump, leap, aim, _, moves, arrive, steer] = bursting.tells;
         let has = |tell: usize| self.memory.has_told(tell);
@@ -251,6 +254,15 @@ impl Bursts {
             part: has(moves).then(|| self.memory.get(bursting.part)),
             arrives: has(arrive),
             steer: has(steer).then(|| self.values(bursting.steer)),
+        }
+    }
+
+    /// Adds a frame to the time of a blink that moves it, in numbers of 32 bits (`MoveComponentTo` 85257 in `AB_M_BOT`, 0x142a1cbd2 to 0x142a1cbee).
+    fn go_on(&mut self) {
+        let [moves, gone] = self.bursting.moves;
+        if self.memory.get(moves) != 0.0 {
+            let time = self.memory.get(gone) + self.memory.get(self.bursting.frame);
+            self.memory.set(gone, time);
         }
     }
 
@@ -286,7 +298,8 @@ impl Bursts {
         for rule in self.bursting.timers {
             self.memory.give_up(rule);
         }
-        self.memory.set(self.bursting.moves, 0.0);
+        let [moves, _] = self.bursting.moves;
+        self.memory.set(moves, 0.0);
     }
 
     /// Returns what the next life takes over from a dead bot at an age, if that goes on blinking or leaping.
@@ -361,7 +374,11 @@ impl Bursts {
         self.run(bursting.blink, now, dice);
         let [_, _, _, begins, ..] = bursting.tells;
         let begins = self.memory.has_told(begins);
-        begins.then(|| self.memory.get(bursting.reach))
+        let [_, gone] = bursting.moves;
+        begins.then(|| {
+            self.memory.set(gone, 0.0);
+            self.memory.get(bursting.reach)
+        })
     }
 
     /// Returns what is at some places.

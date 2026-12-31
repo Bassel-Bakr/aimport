@@ -43,6 +43,12 @@ pub fn beat(show: &Show<'_>, usual: f64) -> f64 {
     }
 }
 
+/// Tells whether the way of a ball ends at a container. It ends at unseen ones too, as only `Invisible_Block` is one of its `IgnoredClasses`
+/// (`UpdateBlockCollisions` 1205 in `Container`, `AB_Projectile` 5951).
+fn ends_balls(surface: Surface) -> bool {
+    surface != Surface::Scenery
+}
+
 /// Shows a scenario by the rules of its game, which treats bots in its own way with each pattern.
 pub async fn perform<R: Rule>(
     scenario: &Scenario,
@@ -54,8 +60,8 @@ pub async fn perform<R: Rule>(
     let beat = beat(&show, SIMULATION.play.beat);
     let map = scenario.geometry.as_ref().map_or(&empty, |map| &map.value);
     let changing = &customs.containers[..];
-    let build = |solids, stops: fn(Surface) -> bool| {
-        let all = join(changing, solids, stops);
+    let build = |solids, stops: fn(Surface) -> bool, contained| {
+        let all = join(changing, solids, contained);
         let meshes = [&customs.meshes[..], &customs.contained];
         if customs.is_hollow {
             all.emptied(map, stops, meshes)
@@ -63,7 +69,11 @@ pub async fn perform<R: Rule>(
             all
         }
     };
-    let obstacles = build(Obstacles::of(map), Surface::stops_characters);
+    let obstacles = build(
+        Obstacles::of(map),
+        Surface::stops_characters,
+        Surface::stops_characters,
+    );
     let bots = &without_healing(&scenario.bots.value);
     let player = scenario.player.as_ref().map(|player| &player.value);
     let speed = scenario.time_scale.value.max(SIMULATION.scene.slowest);
@@ -87,8 +97,13 @@ pub async fn perform<R: Rule>(
         let views = map.player_spawns.iter().map(|spawn| spawn.rotation);
         stand.among(places, customs.is_first_drawn).seeing(views)
     });
-    let screens = build(Obstacles::screens(map), Surface::stops_shots);
-    let walls = &[screens.clone(), screens.with_zones(map)];
+    let screens = |contained: fn(Surface) -> bool| {
+        build(Obstacles::screens(map), Surface::stops_shots, contained)
+    };
+    let walls = &[
+        screens(Surface::stops_shots),
+        screens(ends_balls).with_zones(map),
+    ];
     let rooms = [&obstacles, &walls[0], &walls[1]];
     let (film, changes) = match show {
         Show::Watch(wish) => {

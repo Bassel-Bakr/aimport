@@ -11,7 +11,8 @@ use super::tries::Tries;
 use contracts::scenario::profiles::Range;
 use geometry::maths::Maths;
 use geometry::space::Point;
-use logic::beats::{Timer, Watch};
+use logic::beats::{Timer, Watch, lasting};
+use physics::easing::Following;
 use physics::heights::dice::Dice;
 use physics::walking::moved;
 use serde::Deserialize;
@@ -118,8 +119,8 @@ pub struct Markers {
 pub struct FallBrake {
     /// The speed down above which that is so.
     pub speed: f64,
-    /// Which share of the rest it loses in a second. Without one, it loses all of it at once.
-    pub share: f64,
+    /// How the rest goes away. Without a share, it loses all of it at once.
+    pub pace: Following,
 }
 
 /// How large the body of a bot is, as parts of its usual size (`LoadBotModel` and `Update Bot Size By Multiplier` in `AB_M_BOT`). It has
@@ -176,40 +177,31 @@ pub struct Shrinking {
     pub leader: Leader,
     /// Its size without anything left, as a part of its own.
     pub smallest: f64,
-    /// Which share of the way to its new size it goes in a second. If this is not above 0, it has that at once.
-    pub share: f64,
-    /// The square of the way that it goes at once.
-    pub close: f64,
+    /// How it goes to its new size.
+    pub pace: Following,
 }
 
 impl Shrinking {
-    /// Returns the size that belongs to a share that is left.
+    /// Returns the size that belongs to a share that is left (`Lerp`, 51810 and 58311 in `AB_M_BOT`).
     pub fn goal(&self, left: f64) -> f64 {
-        self.smallest + (1.0 - self.smallest) * left
+        let smallest = self.smallest as f32;
+        f64::from(left as f32 * (1.0 - smallest) + smallest)
     }
 
-    /// Returns the size after a frame of some length, with the one before it and the share that is left. It takes the last bit at
-    /// once (`FInterpTo` in the program of the game, 0x141294680).
+    /// Returns the size after a frame of some length, with the one before it and the share that is left (51861 and 58362 in `AB_M_BOT`).
     pub fn size(&self, size: f64, left: f64, frame: f64) -> f64 {
-        let goal = self.goal(left);
-        if self.share > 0.0 && (goal - size).whole_power(2) >= self.close {
-            size + (goal - size) * (self.share * frame).min(1.0)
-        } else {
-            goal
-        }
+        self.pace.follow(size, self.goal(left), frame)
     }
 }
 
 impl FallBrake {
     /// Returns the speed up after a frame. Only a fall brakes, also towards a limit below 0, which leads up (`Check & Limit Terminal Velocity` 82 to 392).
     pub fn slow(self, speed: f64, frame: f64) -> f64 {
-        let above = speed + self.speed;
-        if speed >= 0.0 || above >= 0.0 {
+        let (now, most) = (speed as f32, self.speed as f32);
+        if now >= 0.0 || now.abs() <= most {
             speed
-        } else if self.share <= 0.0 {
-            -self.speed
         } else {
-            speed - above * (self.share * frame).min(1.0)
+            self.pace.follow(speed, -self.speed, frame)
         }
     }
 }
@@ -298,8 +290,8 @@ pub struct Goal {
 }
 
 impl Goal {
-    /// Begins a life at a place, where the bot stands at first. In its last life, it wanted to go to another one.
-    pub fn new(markers: Option<&Markers>, middle: Point, last: Point) -> Self {
+    /// Begins a life at a place, where the bot stands at first, in a game with frames of some seconds. In its last life, it wanted to go to another one.
+    pub fn new(markers: Option<&Markers>, beat: f64, middle: Point, last: Point) -> Self {
         let (watch, mut timer) = (Watch::default(), Timer::new());
         timer.set(&watch, markers.map_or(0.0, |markers| markers.first));
         let place = Place::at(middle);
@@ -315,7 +307,7 @@ impl Goal {
             watch,
             timer,
             is_late: false,
-            due: markers.map_or(f64::INFINITY, |markers| markers.first),
+            due: markers.map_or(f64::INFINITY, |markers| lasting(markers.first, beat)),
             is_new: true,
             last,
         }
@@ -395,12 +387,12 @@ impl Goal {
         self.is_late && self.timer.due(&self.watch).is_some()
     }
 
-    /// Begins the time until it chooses again after the end of the frame (0x143079612), which is some frames of the bot long. These are shorter or longer than those of the game if the bot is
-    /// slower or faster (0x142a37da1).
-    pub fn renew(&mut self, markers: &Markers, frame: f64, now: f64) {
-        self.due = now + frame * markers.frames;
-        self.timer
-            .set(&self.watch, f64::from(frame as f32 * markers.frames as f32));
+    /// Begins the time until it chooses again after the end of a frame of some seconds (0x143079612), which is some frames of the bot long. These are shorter or longer than those of the game if
+    /// the bot is slower or faster (0x142a37da1). The time has 32 bits (65556 in `AB_M_BOT`).
+    pub fn renew(&mut self, markers: &Markers, [beat, haste]: [f64; 2], now: f64) {
+        let time = f64::from(beat as f32 * haste as f32 * markers.frames as f32);
+        self.due = now + lasting(time, beat);
+        self.timer.set(&self.watch, time);
     }
 
     /// Tells which directions change with some ways ahead and to the right: those to the sides, and those ahead and back.

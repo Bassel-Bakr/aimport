@@ -1,5 +1,6 @@
 {
   "early": 1e-6,
+  "is_single": true,
   "inputs": [
     "frame", "sides", "ends", "left.is_close", "right.is_close", "ahead.is_close", "back.is_close", "keeps_own_way",
     "leap.is_on", "leap.is_by_hit", "leap.chance", "leap.pause.min", "leap.pause.max", "leap.follows", "leap.avoids_walls",
@@ -13,13 +14,12 @@
     "blink.ahead.weight", "blink.back.weight", "blink.right.weight", "blink.left.weight",
     "blink.left_ahead.weight", "blink.left_back.weight", "blink.right_back.weight", "blink.right_ahead.weight",
     "ceiling.range", "ceiling.sight", "ceiling.share", "up.mark", "floor.range", "floor.sight", "floor.share", "down.mark",
-    "aim.up", "ceiling.way", "floor.way", "trace.part", "trace.way"
+    "aim.up", "ceiling.way", "floor.way", "trace.part", "trace.way", "blink.gone"
   ],
   "values": {
     "blink.gap": 2.0,
     "blink.lift": 2.5,
-    "leap.delay": 0.2,
-    "rounding": 1e-6
+    "leap.delay": 0.2
   },
   "state": {
     "leap.is_locked": 0.0,
@@ -49,7 +49,6 @@
     "blink.is_locked": 0.0,
     "blink.is_moving": 0.0,
     "blink.pause": 0.0,
-    "blink.start": 0.0,
     "blink.time": 0.0,
     "blink.asked": 0.0,
     "blink.drawn_speed": 0.0,
@@ -182,7 +181,6 @@
       ] },
       { "if": "not blink.is_moving", "then": [
         "blink.is_moving = true",
-        "blink.start = now",
         "blink.time = blink.asked",
         "tell blink"
       ] },
@@ -190,7 +188,7 @@
     ],
     "blink_moves": [
       { "if": "blink.is_moving", "then": [
-        "blink.share = either(now - blink.start + rounding >= blink.time, 1, (now - blink.start) / blink.time)",
+        "blink.share = either(blink.gone >= blink.time, 1, blink.gone / blink.time)",
         "blink.part = either(blink.starts_slowly, either(blink.ends_slowly, either(blink.share < 0.5, 2 * blink.share * blink.share, 1 - 2 * (1 - blink.share) * (1 - blink.share)), blink.share * blink.share), either(blink.ends_slowly, sqrt(blink.share), blink.share))",
         "tell move",
         { "if": "blink.share >= 1", "then": [

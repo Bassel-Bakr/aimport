@@ -7,6 +7,7 @@ use crate::file::format::{StructArray, Tag, TagValue, Value};
 use crate::file::parts::{NamedValue, encode, fill, number, text};
 use crate::file::presets::{BOT_RECORDS, CHARACTER_RECORDS, MOVEMENT_RECORDS, WEAPON_RECORDS};
 use crate::file::schema::{BOT, CHARACTER, Class, MAP, MOVEMENT, SCENARIO, WEAPON};
+use crate::map::read::containers::{CONTAINERS, NUMBER, PLACE};
 use contracts::run::{Later, Moment, Shot, Turn};
 use contracts::scene::{Scene, Show};
 use contracts::trainer::{FileName, Trainer};
@@ -321,6 +322,31 @@ fn walls_stop_bots_from_shooting() {
     assert_eq!(moments.last().map(|moment| moment.health), Some(1.0));
 }
 
+/// Blocks with a shape that changes in a mirror are there too if a scale mirrors them, and stop looks like any other (`Main_GI` 57960 to 58083).
+#[test]
+fn mirrored_blocks_stop_looks() {
+    let is_seen = |side: f32| {
+        let duel = Duel {
+            map: vec![
+                (
+                    "Objects",
+                    Value::Strs(vec![
+                        "/Game/Aimbeast/Editor/Blocks/SM_Cube_1x1_P.SM_Cube_1x1_P_C".into(),
+                    ]),
+                ),
+                things(
+                    "ObjectsTransform",
+                    &[([500.0, side * 500.0, 500.0], [0.5, side * 10.0, 10.0])],
+                ),
+            ],
+            ..Duel::default()
+        };
+        let (moments, _) = duel.play(40);
+        !shots(&moments).is_empty()
+    };
+    assert_eq!([1.0, -1.0].map(is_seen), [false, false]);
+}
+
 /// A projectile takes its time to the player.
 #[test]
 fn projectiles_fly_to_the_player() {
@@ -340,6 +366,116 @@ fn projectiles_fly_to_the_player() {
         .expect("it arrives");
     assert!((0.45..0.55).contains(&time), "{time}");
     assert_eq!(moments[40].health, 0.95);
+}
+
+/// Where a container is that is a wall between both, and its size.
+const BETWEEN: [[f32; 3]; 2] = [[500.0, 500.0, 500.0], [0.5, 10.0, 10.0]];
+
+/// Builds a container with the number of a block, which has a place and a size.
+fn contained(number: i32, [place, size]: [[f32; 3]; 2]) -> NamedValue {
+    let tag = |name: &'static str, value| Tag {
+        name: name.into(),
+        array_index: 0,
+        value,
+    };
+    let place = vec![
+        tag("Translation", TagValue::Vector(place)),
+        tag("Scale3D", TagValue::Vector(size)),
+    ];
+    let container = vec![
+        tag(NUMBER, TagValue::Int(number)),
+        tag(PLACE, TagValue::Transform(place)),
+    ];
+    let containers = StructArray {
+        name: CONTAINERS.into(),
+        array_index: 0,
+        struct_name: "Container".into(),
+        guid: [0; 16],
+        elements: vec![container],
+    };
+    (CONTAINERS, Value::Structs(containers))
+}
+
+/// A container that is unseen (31) stops the balls of bots, but neither their looks nor their other shots (`UpdateBlockCollisions` 767 to 1285 in
+/// `Container`). One that kills (29) lets both pass (204 to 722).
+#[test]
+fn unseen_containers_stop_only_balls() {
+    let is_hurt = |block: i32, kind: &'static str| {
+        let duel = Duel {
+            weapon: vec![
+                ("WeaponType", text(kind)),
+                ("ProjectileVelocity", number(2000.0)),
+                ("ProjectileGravityScale", number(0.0)),
+            ],
+            map: vec![contained(block, BETWEEN)],
+            ..Duel::default()
+        };
+        let (moments, _) = duel.play(40);
+        assert!(!shots(&moments).is_empty(), "{block} {kind}");
+        moments.last().is_some_and(|moment| moment.health < 1.0)
+    };
+    let found = [29, 31].map(|block| ["HITSCAN", "PROJECTILE"].map(|kind| is_hurt(block, kind)));
+    assert_eq!(found, [[true, true], [true, false]]);
+}
+
+/// A container that kills takes away a bot that falls into it, but not once the player is out of the world, because it asks for the player first (`AB_M_BOT` 51572 to 51740).
+/// A `Kill_Block` always does it (51143 to 51241).
+#[test]
+fn containers_do_not_kill_without_a_player() {
+    let below = [[500.0, 500.0, 0.0], [10.0, 10.0, 0.5]];
+    let block = vec![
+        (
+            "Objects",
+            Value::Strs(vec![
+                "/Game/Aimbeast/Editor/Blocks/Kill_Block.Kill_Block_C".into(),
+            ]),
+        ),
+        things("ObjectsTransform", &[(below[0], below[1])]),
+    ];
+    let is_left = |mut map: Vec<NamedValue>, height: f32| {
+        map.push(things(
+            "PSpawnPointsTransform",
+            &[([0.0, 0.0, height], [1.0; 3])],
+        ));
+        let duel = Duel {
+            bot: vec![("GravityScale", number(1.0))],
+            map,
+            ..Duel::default()
+        };
+        let (moments, _) = duel.play(150);
+        let bots = moments
+            .last()
+            .map(|moment| moment.bots.iter().flatten().count());
+        bots.expect("it is played") > 0
+    };
+    let container = || vec![contained(29, below)];
+    let far = -1_048_600.0;
+    assert_eq!(
+        [PLAYER[2], far].map(|height| is_left(container(), height)),
+        [false, true]
+    );
+    assert_eq!(
+        [PLAYER[2], far].map(|height| is_left(block.clone(), height)),
+        [false, false]
+    );
+}
+
+/// In a map without a spawn point, the player starts 100 cm above its middle, and the bots play as always (`Main_GI` 66192 to 66677).
+#[test]
+fn players_start_without_a_spawn_point() {
+    let [with, without] = [vec![], vec!["PSpawnPoints", "PSpawnPointsTransform"]].map(|lacks| {
+        let duel = Duel {
+            lacks,
+            ..Duel::default()
+        };
+        let (moments, _) = duel.play(40);
+        assert!(!shots(&moments).is_empty());
+        let eyes = moments.first().and_then(|moment| moment.eyes);
+        eyes.expect("the player is there")
+    });
+    let [x, y, z] = PLAYER;
+    let [aside, along, above] = without;
+    assert_eq!([aside + x, along + y, above + z - 100.0], with);
 }
 
 /// Nobody knows where the shots of a human begin, so it does not shoot, and the scene says that.

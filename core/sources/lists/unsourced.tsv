@@ -356,7 +356,6 @@ constants/aimbeast/bursts.json state.blink.part	0.0
 constants/aimbeast/bursts.json state.blink.pause	0.0
 constants/aimbeast/bursts.json state.blink.reach	0.0
 constants/aimbeast/bursts.json state.blink.share	0.0
-constants/aimbeast/bursts.json state.blink.start	0.0
 constants/aimbeast/bursts.json state.blink.time	0.0
 constants/aimbeast/bursts.json state.blink.up	0.0
 constants/aimbeast/bursts.json state.draw	0.0
@@ -384,7 +383,6 @@ constants/aimbeast/bursts.json state.way.right	0.0
 constants/aimbeast/bursts.json values.blink.gap	2.0
 constants/aimbeast/bursts.json values.blink.lift	2.5
 constants/aimbeast/bursts.json values.leap.delay	0.2
-constants/aimbeast/bursts.json values.rounding	1e-6
 constants/aimbeast/cuts.json *	540 numbers #7c48b8b1da61fb47
 constants/aimbeast/distances.json *	120 numbers #1d93edfcd3e1b3be
 constants/aimbeast/flight.json early	1e-6

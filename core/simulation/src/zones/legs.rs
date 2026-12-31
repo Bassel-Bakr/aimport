@@ -9,7 +9,7 @@ use super::marks::see;
 use crate::SIMULATION;
 use contracts::scenario::profiles::Half;
 use geometry::space::Point;
-use logic::{Memory, Program, Rule};
+use logic::{Ledger, Memory, Program, Rule, single};
 use physics::heights::dice::Dice;
 use physics::obstacles::{Capsule, Obstacles};
 use serde::Deserialize;
@@ -21,9 +21,11 @@ use std::mem;
 pub struct Walking {
     /// All rules.
     program: Program,
-    /// What a new bot does, one after the other. The last one is that it lives: nothing delays its first directions (`Add Movement Dodge Cooldowns` 7963, and
-    /// 5495 and 5544 in `AB_M_BOT`).
-    begin: [Rule; 4],
+    /// What a new bot does, one after the other.
+    begin: [Rule; 3],
+    /// That it lives, once it has looked around for the first time. Until then, no direction delays another one (`Add Movement Dodge Cooldowns` 7963, `InitLMP` 73614, and 5495
+    /// and 5544 in `AB_M_BOT`).
+    lives_on: [Rule; 1],
     /// What is left of the walk of a bot that becomes one without a movement of its own.
     stays: Rule,
     /// What a bot forgets in a new life for which it reads no settings (`Reset Bot Variables` 352 to 1260 in `AB_M_BOT`).
@@ -82,8 +84,8 @@ pub struct Walking {
     /// Where that is on which the next direction of each axis depends besides chance, time and walls: its direction, whether that has to change, which tries came first the last
     /// time, and whether it pauses.
     chains: [[usize; 5]; 2],
-    /// What the bot does after each pause between two directions, with where it says that there is one and what comes next.
-    pauses: [(Rule, [usize; 2]); 2],
+    /// Where the direction is that comes after a pause: to the sides, and ahead or back.
+    nexts: [usize; 2],
     /// Where it says that each of its timers is active, in the order of [`TIMERS`].
     active: [usize; TIMERS.len()],
 }
@@ -102,7 +104,8 @@ impl TryFrom<Program> for Walking {
             *value = place(name)?;
         }
         Ok(Self {
-            begin: rules(&program, ["begin", "choose_ends", "choose_sides", "live"])?,
+            begin: rules(&program, ["begin", "choose_ends", "choose_sides"])?,
+            lives_on: rules(&program, ["live"])?,
             stays: program.rule("stay")?,
             reset: program.rule("reset")?,
             change: rules(&program, ["change", "change_ends", "change_sides"])?,
@@ -176,16 +179,7 @@ impl TryFrom<Program> for Walking {
                     place("ends.is_pausing")?,
                 ],
             ],
-            pauses: [
-                (
-                    program.rule("sides_pause_is_over")?,
-                    [place("sides.is_pausing")?, place("sides.next")?],
-                ),
-                (
-                    program.rule("ends_pause_is_over")?,
-                    [place("ends.is_pausing")?, place("ends.next")?],
-                ),
-            ],
+            nexts: [place("sides.next")?, place("ends.next")?],
             active: [
                 place("sides.runs")?,
                 place("ends.runs")?,
@@ -227,6 +221,8 @@ pub(super) fn rules<const COUNT: usize>(
 pub enum Part {
     /// It takes its first directions.
     Begin,
+    /// It counts as alive, after it has looked around for the first time.
+    Live,
     /// It takes another movement profile.
     Change,
     /// It looks around.
@@ -339,6 +335,14 @@ pub struct Stand {
     pub guest: Option<Capsule>,
 }
 
+/// Returns how far the middle of a bot is from that of the player, in numbers of 32 bits (`EnvironmentCheck` 67489 to 67609 in `AB_M_BOT`, 0x1431ae2c9 to 0x1431ae2f0).
+pub fn apart(bot: Point, player: Point) -> f64 {
+    let ([x, y, z], [aside, along, up]) = (bot.axes(), player.axes());
+    let way = |from: f64, to: f64| from as f32 - to as f32;
+    let [x, y, z] = [way(x, aside), way(y, along), way(z, up)];
+    f64::from((y * y + x * x + z * z).sqrt())
+}
+
 impl Stand {
     /// Returns that of a bot that stands upright, looks along the x axis and does not collide with the player, who is so far away.
     pub fn upright(middle: Point, player: f64) -> Self {
@@ -371,16 +375,17 @@ pub struct Legs {
 
 impl Legs {
     /// Takes over what the bot knows from its last life. A pause between two directions goes on, and until it is over the bot takes no
-    /// other direction (`Swap Pause LR Timer Finished` in `AB_M_BOT`, 54738). The delays that have begun since its death go on too: `Reset Bot Variables` only
+    /// other direction (`Swap Pause LR Timer Finished` in `AB_M_BOT`, 54738). So the time of an old direction goes on beside it, but else the first choice of the new life ends that. The delays that have begun since its death go on too: `Reset Bot Variables` only
     /// opens what they lock (1092 and 1176), so the same one does not begin again before (0x142a14cf0).
     pub fn keep(&mut self, last: &Self) {
         for place in &self.walking.kept {
             self.memory.set(*place, last.memory.get(*place));
         }
-        for (rule, places) in &self.walking.pauses {
-            for place in places {
-                self.memory.take(&last.memory, *place, *rule);
-            }
+        for place in &self.walking.nexts {
+            self.memory.set(*place, last.memory.get(*place));
+        }
+        for (rule, place) in self.walking.timers.iter().zip(self.walking.active) {
+            self.memory.take(&last.memory, place, *rule);
         }
         self.memory.take_delays(&last.memory, &self.walking.delays);
     }
@@ -471,6 +476,7 @@ impl Legs {
         let is_blind = self.memory.get(self.walking.is_blind) != 0.0;
         match part {
             Part::Begin => &self.walking.begin,
+            Part::Live => &self.walking.lives_on,
             Part::Change => &self.walking.change,
             Part::Look if is_blind => &[],
             Part::Look => &self.walking.looks,
@@ -515,6 +521,12 @@ impl Legs {
         if self.memory.finish(self.walking.timers[number]) {
             self.memory.set(self.walking.active[number], 0.0);
         }
+    }
+
+    /// Returns which of its timers belongs to the rule with a number, if there is one.
+    pub(super) fn timer(&self, rule: usize) -> Option<usize> {
+        let mut timers = self.walking.timers.iter();
+        timers.position(|timer| timer.number() == rule)
     }
 
     /// Returns what its rules remember, which knows the clock of its timers.
@@ -585,6 +597,7 @@ impl Legs {
             chains[axis as usize],
         );
         let mut first = self.memory.clone();
+        first.write_to(Ledger::default());
         let [_, _, one, other, _] = leftover.map(|place| first.get(place));
         first.set(*asked, one.min(other));
         let mut seen = [false; STATES];
@@ -646,7 +659,7 @@ impl Legs {
             share,
             ..
         } = self.walking;
-        if marks.map(|place| self.memory.get(place)) == reach {
+        if marks.map(|place| self.memory.get(place)) == reach.map(single) {
             return;
         }
         self.looked = None;

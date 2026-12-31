@@ -17,7 +17,7 @@ use super::growth::{Growth, Sizes};
 use super::hops::{Hopper, Hops};
 use super::keys::Keys;
 use super::lean::Lean;
-use super::legs::{Legs, Part, Stand};
+use super::legs::{Legs, Part, Stand, apart};
 use super::marks::Marks;
 use super::perch::Perch;
 use super::reels::Squat;
@@ -39,8 +39,8 @@ use geometry::maths::Maths;
 use geometry::mesh::Placement;
 use geometry::space::Point;
 use links::Links;
-use logic::Memory;
 use logic::beats::lasting;
+use logic::{Ledger, Memory};
 use physics::PHYSICS;
 use physics::distances::Rise;
 use physics::distances::crossing::{Crossing, Sweep};
@@ -59,6 +59,7 @@ use std::ptr;
 use std::sync::Arc;
 
 mod links;
+mod order;
 mod strides;
 mod visits;
 mod vital;
@@ -362,6 +363,8 @@ pub struct Actor<'a, R> {
     others: [bool; OTHERS],
     /// Those of all its delays that are over in this frame, until they do what they have waited for.
     ended: [Option<Delay>; DELAYS],
+    /// In which order it sets the timers for its directions and its place, if somebody wants to know that.
+    ledger: Ledger,
     /// The parts of the middle of its body and of its speed that its last pattern leaves it while it crouches by these timers. The class
     /// has 0 for both.
     low: [f64; 2],
@@ -453,6 +456,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         let last = carried.map(|it| it.goal).unwrap_or_default();
         let goal = Goal::new(
             manner.gait.as_ref().map(|gait| &gait.markers),
+            manner.beat,
             run.middle(),
             last,
         );
@@ -558,6 +562,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             has_acted: false,
             others: [false; OTHERS],
             ended: [None; DELAYS],
+            ledger: Ledger::default(),
         };
         actor.run.keep_time(actor.manner.beat);
         actor.run.pending = carried.and_then(|it| it.shoved);
@@ -953,11 +958,8 @@ impl<'a, R: Rule> Actor<'a, R> {
     /// then, so it may be in the middle of a direction (docs/porting-followup.md, C-016).
     pub fn hit(&mut self, damage: f64, now: f64) -> bool {
         self.sleeps = false;
-        if !self.role.bot.character.invincible {
-            self.run.health -= damage;
-            if self.run.health <= 0.0 {
-                return true;
-            }
+        if !self.role.bot.character.invincible && self.run.lose(damage) {
+            return true;
         }
         self.acts.hear(Cue::Hit, now);
         self.answer(now);
@@ -1228,7 +1230,9 @@ impl<'a, R: Rule> Actor<'a, R> {
         let Some(markers) = self.manner.gait.as_ref().map(|gait| gait.markers) else {
             return;
         };
-        self.goal.renew(&markers, self.run.beat * self.haste(), now);
+        self.goal
+            .renew(&markers, [self.run.beat, self.haste()], now);
+        self.tell_goal();
         let stands = self.stood;
         if self.blink.is_some() {
             return self.goal.stay(self.run.middle());
@@ -1320,6 +1324,7 @@ impl<'a, R: Rule> Actor<'a, R> {
             if let Some(legs) = &mut self.legs {
                 legs.memory().keep_time(self.manner.beat);
             }
+            self.share_order();
         }
         if self.frame > 0
             && self
@@ -1382,17 +1387,21 @@ impl<'a, R: Rule> Actor<'a, R> {
             middle,
             front: self.front(),
             lean: self.run.lean,
-            player: (self.player - self.run.middle()).length(),
+            player: apart(self.run.middle(), self.player),
             guest: self.guest(),
         };
         let reach = self.marks().reach;
         let Some(legs) = &mut self.legs else { return };
         legs.measure(reach);
         legs.look(stand, self.run.traveler.obstacles);
-        if legs.begins() {
+        let begins = legs.begins();
+        if begins {
             self.do_steps(Part::Begin, now);
         }
         self.do_steps(Part::Look, now);
+        if begins {
+            self.do_steps(Part::Live, now);
+        }
     }
 
     /// Flies for a frame that ends at a moment, if it does so and has not done it in this frame yet (`FlyUp/Down_TL`, 77967, and the time lines of `V1` in
@@ -1999,7 +2008,7 @@ impl<'a, R: Rule> Actor<'a, R> {
         };
         let left = match shrinking.leader {
             Leader::Time => self.left,
-            Leader::Health if whole > 0.0 => self.run.health / whole,
+            Leader::Health if whole > 0.0 => f64::from(self.run.health as f32 / whole as f32),
             Leader::Health => 0.0,
         };
         self.wear(shrinking.size(self.scale, left, frame));

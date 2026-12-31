@@ -75,6 +75,8 @@ pub(crate) enum Function {
     Either,
     /// A random number between two others.
     Random,
+    /// The same with 32 bits after each step, which no file names.
+    RandomSingle,
     /// Whether something with a chance happens.
     Chance,
     /// Whether something with a chance happens, also if the random number is the chance itself.
@@ -176,6 +178,7 @@ impl Function {
             Self::Clamp => maths::clamp(first, second, third),
             Self::Toward => maths::toward(first, second, third),
             Self::Random => maths::random(first, second, roll),
+            Self::RandomSingle => maths::random_single(first, second, roll),
             Self::Weighted => f64::from(maths::weighted(first, roll)),
             Self::Chance => f64::from(maths::chance(first, roll)),
             Self::Either => first,

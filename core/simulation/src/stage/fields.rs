@@ -118,7 +118,8 @@ impl<'a, R: Rule> Stage<'a, R> {
         }
     }
 
-    /// Lets a bot notice what it came to, until nothing is left or it is gone.
+    /// Lets a bot notice what it came to, until nothing is left or it is gone. A container that kills asks for the player first, so it does nothing any more once
+    /// the body of the player has left the world (`AB_M_BOT` 51572 to 51740).
     fn tell(&mut self, index: usize, round: &mut Round, came: Came, now: f64) {
         let still = self.fields();
         let Some(living) = &mut self.slots[index].bot else {
@@ -157,6 +158,8 @@ impl<'a, R: Rule> Stage<'a, R> {
             }
             if number < still.len() {
                 self.despawn(index, now);
+            } else if self.is_deserted {
+                continue;
             } else {
                 self.remove(index, now);
             }

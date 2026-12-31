@@ -1,5 +1,6 @@
 {
   "early": 1e-6,
+  "is_single": true,
   "inputs": [
     "cools", "cooldown.min", "cooldown.max", "joins", "cooldown.asked",
     "step", "height", "floor.height", "ceiling.height", "lift", "asked",
@@ -84,8 +85,8 @@
     "rest": ["wake first_choice pause_is_over wait_until_free time_is_over"],
     "cool": [
       { "left": "time_is_over", "in": "time.end" },
-      { "if": "time.runs and time.end <= single(cooldown.asked)", "then": [
-        { "if": "joins", "then": ["go choose"], "else": ["time = single(time.end + single(cooldown.asked))", "go start_timer"] }
+      { "if": "time.runs and time.end <= cooldown.asked", "then": [
+        { "if": "joins", "then": ["go choose"], "else": ["time = time.end + cooldown.asked", "go start_timer"] }
       ] }
     ],
     "cool_others": [
@@ -235,7 +236,7 @@
     "find_drain": [
       "go find_aim",
       { "if": "is_scaled", "then": ["drain = abs(speed)"], "else": [
-        "drain = either(aim != 0, abs(lift * acceleration * either(acceleration > 0, up.speed, down.speed)), 0)"
+        "drain = either(aim != 0, either(acceleration > 0, up.speed, down.speed) * abs(acceleration) * lift, 0)"
       ] }
     ],
     "change_speed": [
@@ -247,14 +248,14 @@
         "acceleration = either(speed > 0, up.deceleration, either(speed <= goal, down.deceleration, down.acceleration))"
       ] },
       { "if": "aim == 0", "then": ["acceleration = either(speed >= 0, up.deceleration, down.deceleration)"] },
-      "speed = toward(speed, goal, acceleration * step)"
+      "speed = toward(speed, goal, step * acceleration)"
     ],
     "change_share": [
       { "if": "aim > 0", "then": ["pull = either(acceleration >= 0, up.acceleration, down.deceleration)"] },
       { "if": "aim < 0", "then": ["pull = either(acceleration <= 0, down.acceleration, up.deceleration)"] },
       { "if": "aim == 0", "then": ["pull = either(acceleration <= 0, down.deceleration, up.deceleration)"] },
-      "acceleration = toward(acceleration, aim, pull / share.whole * share.gain * step)",
-      "speed = lift * acceleration * either(acceleration > 0, up.speed, down.speed)"
+      "acceleration = toward(acceleration, aim, step * (pull / share.whole * share.gain))",
+      "speed = either(acceleration > 0, up.speed, down.speed) * lift * acceleration"
     ],
     "fly": [
       "place = clamp(height + speed * step, floor.limit, ceiling.limit)",

@@ -1234,6 +1234,8 @@ pub struct SpawnPoints {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SpawnRead {
+    /// How high the player starts in the middle of a map without a spawn point (`Main_GI` 66192).
+    pub start: f64,
     /// Time in seconds that nobody notices. A spawn point that is blocked for no
     /// longer is always free.
     pub frame: f64,

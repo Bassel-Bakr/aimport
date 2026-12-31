@@ -228,7 +228,7 @@ impl Tally {
             damage,
         } = known;
         let moves = strides.points(&points.pace);
-        let whole = (sum + f64::from(moves as f32)) as f32;
+        let whole = united(sum, moves, &points.pace.gains);
         let factors = points.factors.iter().flatten();
         let factors = factors.map(|factor| match factor {
             Factor::Accuracy => share(hits, hits + misses),
@@ -239,6 +239,15 @@ impl Tally {
         });
         let square = factors.fold(whole * whole, |square, factor| square * factor);
         f64::from(square.max(0.0).sqrt())
+    }
+}
+
+/// Returns the points for bots together with those for how the player moves. All are whole and added up before they get 32 bits, but a distance has these already (`T_HUD` 24298 to 24516).
+fn united(points: f64, moves: f64, gains: &Gains) -> f32 {
+    if let Gains::Distance { .. } = gains {
+        points as f32 + moves as f32
+    } else {
+        (points + moves) as f32
     }
 }
 
@@ -261,7 +270,14 @@ fn share(one: f64, whole: f64) -> f32 {
     part(one, whole) * 100.0 / 100.0
 }
 
-/// Rounds to a whole number, and halves up (0x1431aa910).
+/// Rounds to a whole number, and halves up, step by step as in the game (0x1431aa972 to 0x1431aa995): twice the number and a half has 32 bits, is rounded to the nearest even one, and loses its last bit. So
+/// a number just below a half can already be 1, and one that is too large is the lowest one.
 pub fn rounded(points: f64) -> f64 {
-    (points + 0.5).floor()
+    let twice = (points as f32 * 2.0 + 0.5).round_ties_even();
+    let is_known = (i32::MIN as f32..-(i32::MIN as f32)).contains(&twice);
+    let whole = if is_known { twice as i32 } else { i32::MIN };
+    f64::from(whole >> 1)
 }
+
+#[cfg(test)]
+mod tests;

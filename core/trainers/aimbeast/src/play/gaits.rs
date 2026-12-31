@@ -12,6 +12,7 @@ use crate::movement::recordings;
 use constants::Numbers;
 use contracts::scenario::profiles::Bot;
 use geometry::maths::Maths;
+use physics::easing::Following;
 use simulation::zones::gait::{FallBrake, Gait, Leader, Leftover, Markers, Profiles, Shrinking};
 use simulation::zones::tries::Trying;
 
@@ -62,7 +63,7 @@ pub(crate) fn gait(bot: &Bot, file: &Profile, way: Way<'_>) -> Gait {
         },
         brake: file.flag("LimitTerminalVelocity?").then(|| FallBrake {
             speed: file.number("TerminalVelocity"),
-            share: file.number("TerminalVelocityDrag"),
+            pace: following(file.number("TerminalVelocityDrag")),
         }),
         tries: TRIES.tries(&settings),
         squat: match way {
@@ -182,9 +183,16 @@ fn shrinking(bot: &Profile) -> Option<Shrinking> {
     leader.map(|(_, leader)| Shrinking {
         leader,
         smallest: bot.number("SizeMultiplierAt0Health"),
-        share: bot.number("SizeInterpolationSpeed(HB)"),
-        close: AIMBEAST.play_gaits.close,
+        pace: following(bot.number("SizeInterpolationSpeed(HB)")),
     })
+}
+
+/// Returns how a value follows another one by a share of the way in each second.
+fn following(share: f64) -> Following {
+    Following {
+        share,
+        close: AIMBEAST.play_gaits.close,
+    }
 }
 
 /// Reads which of its movement profiles a bot takes.

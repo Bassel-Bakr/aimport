@@ -456,6 +456,12 @@ impl Wings {
         }
     }
 
+    /// Tells whether its timer belongs to the rule with a number.
+    pub(super) fn is_timer(&self, rule: usize) -> bool {
+        let [timer] = self.flying.timers;
+        timer.number() == rule
+    }
+
     /// Returns what its rules remember, which knows the clock of its timers.
     pub(super) fn memory(&mut self) -> &mut Memory {
         &mut self.memory
@@ -543,12 +549,14 @@ impl Wings {
     }
 }
 
-/// Returns how fast a bot is on the level if its whole speed is limited and it flies up or down this fast.
+/// Returns how fast a bot is on the level if its whole speed is limited and it flies up or down this fast, in numbers of 32 bits (`Update Movement Speed` 118 to 689 in
+/// `AB_M_BOT`).
 pub fn level(whole: f64, flown: f64) -> f64 {
     if flown == 0.0 {
         return whole;
     }
-    (whole * whole - flown * flown).max(0.0).sqrt()
+    let [whole, flown] = [whole, flown].map(|speed| speed as f32);
+    f64::from((whole * whole - flown * flown).max(0.0).sqrt())
 }
 
 #[cfg(test)]

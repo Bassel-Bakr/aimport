@@ -189,7 +189,7 @@ impl Frame {
 /// versions of the game put them below the others (docs/porting-followup.md, C-093).
 pub(crate) fn unplaced(version: &str, scale: f64) -> Point {
     let numbers = &KOVAAKS.map_reflex;
-    let is_old = release(version) <= numbers.old_version && scale != 0.0;
+    let is_old = release(version) <= f64::from(numbers.old_version as f32) && scale != 0.0;
     let height = if is_old {
         -numbers.old_drop / scale
     } else {
@@ -205,7 +205,8 @@ fn release(version: &str) -> f64 {
         return f64::INFINITY;
     };
     let starts = (1..=end).rev().filter_map(|end| version.get(..end));
-    starts.filter_map(parse_signed).next().unwrap_or_default()
+    let number = starts.filter_map(parse_signed).next();
+    f64::from(number.unwrap_or_default() as f32)
 }
 
 /// Reads the blocks of a map with this scale. Those before `global` do not count, and unknown lines have no effect. Objects

@@ -24,7 +24,7 @@ pub(crate) fn larger(first: f64, second: f64) -> f64 {
 
 /// Returns the nearest number of 32 bits, as the games have after each step.
 #[inline(always)]
-pub(crate) fn single(value: f64) -> f64 {
+pub fn single(value: f64) -> f64 {
     f64::from(value as f32)
 }
 
@@ -45,16 +45,16 @@ pub(crate) fn clamp(value: f64, low: f64, high: f64) -> f64 {
 }
 
 /// Moves a value towards another one by at most a step. With one below 0, it goes away from it by that much: down if the other one is at least that far above it, and else up
-/// (0x14129464e to 0x141294664 in Aimbeast).
+/// (0x14129462e and 0x14129464e to 0x141294668 in Aimbeast). It reckons with 32 bits like that, so it does not always get there to the last digit.
 #[inline(always)]
 pub(crate) fn toward(value: f64, goal: f64, step: f64) -> f64 {
-    let way = goal - value;
-    value
-        + if way < -step {
-            -step
-        } else {
-            smaller(way, step)
-        }
+    let (way, step) = (single(goal - value), single(step));
+    let way = if way < -step {
+        -step
+    } else {
+        smaller(way, step)
+    };
+    single(way + value)
 }
 
 /// Returns a random number between two others.
@@ -64,6 +64,16 @@ pub(crate) fn random(low: f64, high: f64, roll: &mut (impl FnMut() -> f64 + ?Siz
         low
     } else {
         low + (high - low) * roll()
+    }
+}
+
+/// Returns a random number between two others, with 32 bits after each step (0x1410359f0 in KovaaKs).
+#[inline(always)]
+pub(crate) fn random_single(low: f64, high: f64, roll: &mut (impl FnMut() -> f64 + ?Sized)) -> f64 {
+    if low == high {
+        low
+    } else {
+        single(single(single(high - low) * single(roll())) + low)
     }
 }
 

@@ -41,6 +41,13 @@ pub struct Program {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Rule(pub(crate) usize);
 
+impl Rule {
+    /// Returns its number, which is that of its timer in a [`Ledger`].
+    pub fn number(self) -> usize {
+        self.0
+    }
+}
+
 /// Something that a rule does.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Step {

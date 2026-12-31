@@ -150,3 +150,20 @@ pub fn customs(map: &Map, kinds: usize, delay: f64) -> Customs {
         ..Customs::default()
     }
 }
+
+/// Rates of frames at which a time of the game can end with the last whole one of its frames or not.
+pub const RATES: [f64; 7] = [60.0, 100.0, 120.0, 128.0, 144.0, 240.0, 960.0];
+
+/// Times of timers in seconds.
+pub const TIMES: [f64; 3] = [0.1, 0.2, 0.5];
+
+/// Returns in which frame of a game with so many per second a timer comes that is set at the end of another one. It adds up frames of 32 bits, and comes as soon as that is more than
+/// its time (0x143078f43 to 0x143079108 in Aimbeast).
+pub fn due(time: f64, rate: f64) -> usize {
+    let (mut clock, frame) = (0.0_f64, (1.0 / rate) as f32);
+    let mut is_over = |_: &usize| {
+        clock += f64::from(frame);
+        clock > f64::from(time as f32)
+    };
+    (1..100_000).find(&mut is_over).expect("it ends")
+}

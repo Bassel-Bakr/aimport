@@ -6,7 +6,7 @@
 
 use crate::file::format::{Document, Line, Section};
 use crate::file::header;
-use crate::file::kinds::{self, Kind};
+use crate::file::kinds::{self, CHARACTER, Kind};
 use crate::file::profiles::{Profiles, section_name};
 use crate::play::controller::parts;
 use geometry::maths::Maths;
@@ -211,14 +211,23 @@ pub(crate) fn section<'a>(
     kind: &Kind,
     name: &str,
 ) -> Option<&'a Section<'a>> {
-    if name.is_empty() {
-        return None;
-    }
+    (!name.is_empty())
+        .then(|| same(profiles, kind, name))
+        .flatten()
+}
+
+/// Returns the first section of a kind that has a name, also if that is empty and the section has none either. The game finds the profile of a character like that (0x1411eed50).
+fn same<'a>(profiles: &Profiles<'a>, kind: &Kind, name: &str) -> Option<&'a Section<'a>> {
     let mut sections = profiles
         .sections
         .iter()
         .filter(|section| section.name == kind.name);
     sections.find(|section| section_name(section).eq_ignore_ascii_case(name))
+}
+
+/// Reads the profile of the character that has a name, or the first one without any if the name is empty (0x14106f7a0).
+pub(crate) fn character<'a>(profiles: &Profiles<'a>, name: &str) -> Option<Settings<'a>> {
+    same(profiles, &CHARACTER, name).map(|section| CHARACTER.plain(Some(section)))
 }
 
 /// Reads the first profile of a kind that has a name, if the scenario has one.

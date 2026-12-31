@@ -61,7 +61,7 @@ pub(crate) fn solids(
             } else {
                 stops(&kind, surface)
             };
-            match placed(&kind, &place, surface) {
+            match placed(&kind, &place, surface, profile.is_exact()) {
                 Ok(parts) => solids.extend(parts),
                 Err(reason) => *left_out.entry((shorten(&kind), reason)).or_default() += 1,
             }
@@ -93,7 +93,8 @@ pub(crate) fn meshes(profile: &Profile) -> Vec<Option<Mesh>> {
     let meshes = blocks
         .enumerate()
         .flat_map(|(number, ((kind, place), turn, surface))| {
-            let count = placed(&kind, &place, surface).map_or(0, |parts| parts.len());
+            let count =
+                placed(&kind, &place, surface, profile.is_exact()).map_or(0, |parts| parts.len());
             let made = made_scale(place.scale).map(|scale| Placement { scale, ..place });
             std::iter::repeat_n(
                 made.and_then(|made| mesh(number, &kind, &made, turn)),
@@ -132,11 +133,16 @@ fn report_left_out(
     }
 }
 
-/// Builds the solids of a block.
-fn placed(kind: &str, place: &Placement, surface: Surface) -> Result<Vec<Solid>, &'static str> {
+/// Builds the solids of a block. In the game, each one can be mirrored (`Main_GI` 57960 to 58083).
+fn placed(
+    kind: &str,
+    place: &Placement,
+    surface: Surface,
+    is_exact: bool,
+) -> Result<Vec<Solid>, &'static str> {
     let parts = parts(kind).ok_or(UNKNOWN)?;
     let is_mirrored = place.scale.axes().iter().any(|length| *length < 0.0);
-    if is_mirrored && !parts.iter().all(Part::is_even) {
+    if is_mirrored && !is_exact && !parts.iter().all(Part::is_even) {
         return Err(MIRRORED);
     }
     Ok(parts

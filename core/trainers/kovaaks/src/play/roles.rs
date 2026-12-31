@@ -274,7 +274,7 @@ fn stem(name: &str) -> &str {
 
 /// Returns the profile of the character with a name, and what a character gets from it. Without one, it stays as the game makes it (0x14106f7a0).
 fn body<'a>(profiles: &Profiles<'a>, name: &str) -> (Settings<'a>, Gift) {
-    let own = plain::find(profiles, &CHARACTER, name);
+    let own = plain::character(profiles, name);
     let gift = if own.is_some() {
         Gift::All
     } else {
@@ -296,7 +296,7 @@ fn bot<'a>(
     version: &str,
 ) -> Draft<'a> {
     let name = bot.text("CharacterProfile").to_owned();
-    let keeps = plain::find(profiles, &CHARACTER, &name).is_none();
+    let keeps = plain::character(profiles, &name).is_none();
     let (body, gift) = body(profiles, last.unwrap_or(&name));
     let brain = controller::brain(profiles, [&bot, &body], marks, recordings);
     let own = arsenal_of(profiles, [&bot, &body], version);

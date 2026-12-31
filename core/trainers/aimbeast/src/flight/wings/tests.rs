@@ -155,10 +155,16 @@ fn heights(wings: Wings, room: &Obstacles, seed: u64, count: usize) -> Vec<f64> 
 /// chooses, pauses and turns around.
 #[test]
 fn bots_fly_like_in_the_game() {
-    let known = [Known {
-        reason: "the numbers of the table have 53 bits, but the game draws one of 32,768, and so close to the floor each step draws one",
-        has: |row| row.text("seed") == "703" && row.text("BotType") != "BOX",
-    }];
+    let known = [
+        Known {
+            reason: "the numbers of the table have 53 bits, but the game draws one of 32,768, and so close to the floor each step draws one",
+            has: |row| row.text("seed") == "703" && row.text("BotType") != "BOX",
+        },
+        Known {
+            reason: "the numbers of the table have 53 bits, by which three steps of 1/960 s are over with the third one after a pause too close to the floor, but with those of the game with the fourth one (AB_M_BOT 4443, 0x1408416d0)",
+            has: |row| row.text("seed") == "706" && row.text("BotType") != "BOX",
+        },
+    ];
     Table::read("aimbeast/flights").check(&known, 0, |row| {
         let mut records = row.records(&BOT, &SETTINGS);
         records.extend([
@@ -183,7 +189,8 @@ fn bots_fly_like_in_the_game() {
 }
 
 /// With the switch, a bot keeps what the speed of its flight leaves of its whole speed: `sqrt(speed² - v²)`, or nothing, after each step
-/// (`Update Movement Speed` 27 to 1739). Without it, it always keeps all.
+/// (`Update Movement Speed` 27 to 1739). Without it, it always keeps all. The speed of the flight grows as in `Update Fly V2 Acceleration` (971 and 1953 to 2843), in numbers of 32 bits, until it flies
+/// 360 cm/s.
 #[test]
 fn flights_take_their_part_of_the_speed() {
     let cases = [(true, false), (true, true), (false, false)];
@@ -211,7 +218,8 @@ fn flights_take_their_part_of_the_speed() {
         });
         let mut dice = Dice(1);
         wings.begin(0.0, &mut dice);
-        let (mut height, mut fastest) = (0.0, 0.0);
+        let (mut height, mut share, mut own) = (0.0, 0.0_f32, 0.0_f32);
+        let frame = SIMULATION.play.beat as f32;
         let count = (2.0 / SIMULATION.play.beat).round() as usize;
         for number in 1..=count {
             let place = Point::new(0.0, 0.0, height);
@@ -221,21 +229,21 @@ fn flights_take_their_part_of_the_speed() {
                 number as f64 * SIMULATION.play.beat,
                 &mut dice,
             );
-            let flown = (next - height) / SIMULATION.play.beat;
+            if next != height {
+                own += (frame * 500.0).min(360.0 - own);
+                share += (frame * (500.0 / 1000.0 * 2.0)).min(1.0 - share);
+            }
             height = next;
-            fastest = f64::max(fastest, flown);
+            let flown = if is_scaled { own } else { 360.0 * share };
             let expected = if normalizes {
-                f64::max(450.0 * 450.0 - flown * flown, 0.0).sqrt()
+                (450.0_f32 * 450.0 - flown * flown).sqrt()
             } else {
                 450.0
             };
             let found = wings.level(450.0);
-            assert!(
-                (found - expected).abs() < 1e-6,
-                "{number}: {found}, {expected}"
-            );
+            assert_eq!(found, f64::from(expected), "{number}");
         }
-        assert!((fastest - 360.0).abs() < 1e-6, "{fastest}");
+        assert_eq!([own, share], [360.0, 1.0]);
     }
 }
 

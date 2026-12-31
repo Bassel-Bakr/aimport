@@ -1,7 +1,9 @@
 //! Tests of flights by the rules of Aimbeast. Whole flights are compared with the game where its files are read.
 
 use super::*;
+use crate::samples::RATES;
 use constants::Numbers;
+use contracts::scenario::profiles::Range;
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::Rotation;
 use serde_json::{from_value, json};
@@ -54,6 +56,13 @@ fn fly(wings: &mut Wings, obstacles: &Obstacles, start: f64, frames: usize) -> V
     (1..=frames).map(&mut step).collect()
 }
 
+/// Returns the height after a bot has flown for some frames at 300 cm/s times a factor, whose heights have 32 bits.
+fn flown(start: f64, factor: f32, frames: usize) -> f64 {
+    let way = 300.0 * factor * SIMULATION.play.beat as f32;
+    let height = (0..frames).fold(start as f32, |height, _| height + way);
+    f64::from(height)
+}
+
 /// A bot flies where the rules lead it, after the delay before its first choice, which ends in frame 36. An event sends it the other way until it has flown that, which is
 /// after 480 frames.
 #[test]
@@ -62,22 +71,17 @@ fn bots_fly_by_rules() {
     let heights = fly(&mut wings, &sky, 0.0, 276);
     assert_eq!([heights[0], heights[34]], [0.0; 2]);
     let way = 300.0 * SIMULATION.play.beat;
-    assert!((heights[35] + way).abs() < 1e-6, "{}", heights[35]);
-    assert!(
-        (heights[275] + 300.0 + way).abs() < 1e-6,
-        "{}",
-        heights[275]
+    assert_eq!(
+        [heights[35], heights[275]],
+        [1, 241].map(|frames| flown(0.0, -1.0, frames))
     );
     assert!(wings.direction() < 0.0);
     wings.send(600.0, 0.0, &mut Dice(1));
     let heights = fly(&mut wings, &sky, 0.0, 960);
     let highest = heights.iter().copied().fold(0.0, f64::max);
-    assert!((heights[239] - 300.0).abs() < 1e-6, "{}", heights[239]);
-    assert!(
-        (600.0 - 1e-6..600.0 + 1.5 * way).contains(&highest),
-        "{highest}"
-    );
-    assert!((heights[959] - heights[719] + 300.0).abs() < 1e-6);
+    assert_eq!(heights[239], flown(0.0, 1.0, 240));
+    assert!((600.0..600.0 + 1.5 * way).contains(&highest), "{highest}");
+    assert_eq!(heights[959], flown(heights[719], -1.0, 240));
 }
 
 /// Something that changes the speed of a bot changes that of its flight.
@@ -89,10 +93,7 @@ fn flights_have_a_factor() {
         wings.begin_frame();
         let height = wings.fly(0.0, lift, 1.0, &mut Dice(1));
         let height = height.expect("it flies");
-        assert!(
-            (height + 300.0 * lift * SIMULATION.play.beat).abs() < 1e-6,
-            "{lift}: {height}"
-        );
+        assert_eq!(height, flown(0.0, -lift as f32, 1), "{lift}");
         assert_eq!(wings.fly(0.0, lift, 1.0, &mut Dice(1)), None);
     }
 }
@@ -128,4 +129,194 @@ fn missing_rules_are_mistakes() {
         "\"find_shares\" is missing"
     };
     assert!(error.to_string().contains(reason), "{error}");
+}
+
+/// What a flight of the game knows of its speed (`FlyCurrentSpeed` and `FlyCurrentAcceleration` in `AB_M_BOT`).
+#[derive(Debug, Default)]
+struct Flight {
+    /// Its speed, if that is what grows.
+    speed: f32,
+    /// Its acceleration, or the part of its speed that it has.
+    acceleration: f32,
+}
+
+/// Returns a value that goes towards another one by the length of a frame times a speed (0x14129464e to 0x141294674). The last bit of a way, which the game goes at once, is left out here and in the rules
+/// (docs/app.md).
+fn interpolated(now: f32, goal: f32, frame: f32, speed: f32) -> f32 {
+    let way = goal - now;
+    let step = frame * speed;
+    let way = if way < -step { -step } else { step.min(way) };
+    way + now
+}
+
+impl Flight {
+    /// Returns the height after a frame without a floor and a ceiling, line by line as `Update Fly V2 Acceleration` and `Resolve Next Fly Location` 418 to 470. The settings are the speeds, the
+    /// accelerations and the decelerations up and down. A bot that rests only does this until it has no acceleration any more (78168 to 78202).
+    fn fly(
+        &mut self,
+        way: f64,
+        height: f32,
+        frame: f32,
+        is_scaled: bool,
+        own: [[f32; 2]; 3],
+    ) -> f32 {
+        let [[up, down], [up_gain, down_gain], [up_loss, down_loss]] = own;
+        let (has_up, has_down) = (way > 0.0, way < 0.0);
+        if way == 0.0 && self.acceleration == 0.0 {
+            return height;
+        }
+        let rise = if is_scaled {
+            let goal = if has_up {
+                up
+            } else if has_down {
+                -down
+            } else {
+                0.0
+            };
+            let now = self.speed;
+            self.acceleration = if has_up {
+                if now >= 0.0 {
+                    if now >= goal { up_loss } else { up_gain }
+                } else {
+                    down_loss
+                }
+            } else if has_down {
+                if now <= 0.0 {
+                    if now <= goal { down_loss } else { down_gain }
+                } else {
+                    up_loss
+                }
+            } else if now >= 0.0 {
+                up_loss
+            } else {
+                down_loss
+            };
+            self.speed = interpolated(now, goal, frame, self.acceleration);
+            self.speed * frame
+        } else {
+            let now = self.acceleration;
+            let pull = if has_up {
+                if now >= 0.0 { up_gain } else { down_loss }
+            } else if has_down {
+                if now <= 0.0 { down_gain } else { up_loss }
+            } else if now <= 0.0 {
+                down_loss
+            } else {
+                up_loss
+            };
+            let goal = if has_up {
+                1.0
+            } else if has_down {
+                -1.0
+            } else {
+                0.0
+            };
+            self.acceleration = interpolated(now, goal, frame, pull / 1000.0 * 2.0);
+            let most = if self.acceleration > 0.0 { up } else { down };
+            most * self.acceleration * frame
+        };
+        let next = height + rise;
+        if next == height {
+            self.acceleration = 0.0;
+        }
+        next
+    }
+}
+
+/// A flight has the same digits as in the game: each step of its speed and of its height has 32 bits. High above the middle of the map, a short step gets lost, and then the flight begins anew.
+#[test]
+fn flights_have_the_digits_of_the_game() {
+    let mut dice = Dice(5);
+    let mut lost = 0;
+    for case in 0..300 {
+        let mut draw = |from: f64, to: f64| f64::from(dice.within(Range::new(from, to)) as f32);
+        let is_scaled = case % 2 == 0;
+        let own = [(5.0, 800.0), (100.0, 9000.0), (100.0, 9000.0)]
+            .map(|(from, to)| [draw(from, to), draw(from, to)]);
+        let start = [0.0, 1000.0, 200_000.0][case % 3];
+        let names = ["speed.min", "acceleration", "deceleration"];
+        let mut settings = vec![
+            ("is_scaled".to_owned(), f64::from(u8::from(is_scaled))),
+            ("alternates".to_owned(), 1.0),
+        ];
+        for (name, values) in names.into_iter().zip(own) {
+            settings.extend(
+                ["up", "down"]
+                    .iter()
+                    .zip(values)
+                    .map(|(way, value)| (format!("{way}.{name}"), value)),
+            );
+        }
+        for way in ["up", "down"] {
+            settings.extend(
+                [("weight", 1.0), ("time.min", 0.05), ("time.max", 0.4)]
+                    .map(|(part, value)| (format!("{way}.{part}"), value)),
+            );
+        }
+        let settings: Vec<_> = settings
+            .iter()
+            .map(|(name, value)| (name.as_str(), *value))
+            .collect();
+        let mut wings = FLIGHT.wings(&settings);
+        let (chance, rate) = (&mut Dice(case as u64), RATES[case % RATES.len()]);
+        wings.keep_time(1.0 / rate);
+        wings.begin(0.0, chance);
+        wings.go_on(0, 0.0, chance);
+        wings.settle(0.0, chance);
+        let (mut flight, mut height) = (Flight::default(), start as f32);
+        for frame in 1..300 {
+            let now = f64::from(frame) / rate;
+            let singles = own.map(|pair| pair.map(|value| value as f32));
+            let next = flight.fly(
+                wings.direction(),
+                height,
+                (1.0 / rate) as f32,
+                is_scaled,
+                singles,
+            );
+            lost += usize::from(next == height && flight.speed != 0.0);
+            wings.begin_frame();
+            let found = wings.fly(f64::from(height), 1.0, now, chance);
+            height = next;
+            assert_eq!(found, Some(f64::from(height)), "{case}, {frame}");
+            if wings.end() < before(now) {
+                wings.end_timer(now, chance);
+                wings.settle(now, chance);
+                wings.end_time();
+            }
+        }
+    }
+    assert!(lost > 0);
+}
+
+/// A bot that is still too close to a floor or a ceiling after a pause waits for three times a frame, before it looks again. In numbers of 32 bits, that is over with the fourth one at most rates (AB_M_BOT
+/// 4443 and 4485, 0x1408416d0).
+#[test]
+fn flights_wait_as_many_frames_as_in_the_game() {
+    for rate in RATES {
+        let settings = [
+            ("floor.range", 100.0),
+            ("floor.sight", 100.0),
+            ("floor.height", -10.0),
+            ("up.weight", 1.0),
+            ("up.time.min", 1.0),
+            ("up.time.max", 1.0),
+        ];
+        let mut wings = FLIGHT.wings(&settings);
+        wings.keep_time(1.0 / rate);
+        let dice = &mut Dice(1);
+        for rule in wings.looks(0.0) {
+            wings.run(*rule, 0.0, dice);
+        }
+        wings.go_on(2, 0.0, dice);
+        let frame = (1.0 / rate) as f32;
+        let mut left = frame * 3.0;
+        let expected = (1..).find(|_: &usize| {
+            left -= frame;
+            left <= 0.0
+        });
+        let found = (1..).find(|_: &usize| wings.count_down(1.0 / rate)[2]);
+        assert_eq!(found, expected, "{rate}");
+        assert!(rate != 240.0 || found == Some(4));
+    }
 }

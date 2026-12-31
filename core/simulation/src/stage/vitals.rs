@@ -206,3 +206,6 @@ impl<'a, R: Rule> Stage<'a, R> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -207,7 +207,8 @@ impl Shake {
                 self.debt[axis] -= way;
                 self.lead[axis] *= 1.0 - part;
             }
-            self.point = (f64::from(self.back.1) * (1.0 - shown.share)).trunc() as i32;
+            let point = self.back.1 as f32;
+            self.point = (shown.share as f32 * -point + point).trunc() as i32;
         }
     }
 
@@ -229,3 +230,6 @@ impl Shake {
         self.lead
     }
 }
+
+#[cfg(test)]
+mod tests;

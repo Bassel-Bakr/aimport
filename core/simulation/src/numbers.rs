@@ -636,6 +636,8 @@ pub struct ArenaShots {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ArenaJolts {
+    /// Up to how many degrees a kick does not turn the view (0x143bb29a8 in 0x1410851c0 of KovaaKs).
+    pub least: f64,
     /// The points of the curve by which a view goes down and up again after a landing: the time, the value, and the slopes before and after it
     /// (`CameraViewBob` of the Blueprint `FPSCharacter` in KovaaKs).
     pub sway: [[f64; 4]; 3],

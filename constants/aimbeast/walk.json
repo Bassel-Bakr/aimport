@@ -1,5 +1,6 @@
 {
   "early": 1e-6,
+  "is_single": true,
   "inputs": [
     "steer.sides", "steer.ends", "cools", "cooldown.min", "cooldown.max", "joins", "cooldown.asked",
     "sides.mark", "ends.mark", "sight.share", "player.way", "left.way", "right.way", "ahead.way", "back.way",
@@ -122,8 +123,8 @@
     "find_shares": [
       "left.share = either(left.weight + right.weight != 0, left.weight / (left.weight + right.weight), 0)",
       "right.share = either(left.weight + right.weight != 0, right.weight / (left.weight + right.weight), 0)",
-      "ahead.share = either(ahead.weight + back.weight + left.weight + right.weight != 0, ahead.weight / (ahead.weight + back.weight + left.weight + right.weight), 0)",
-      "back.share = either(ahead.weight + back.weight + left.weight + right.weight != 0, back.weight / (ahead.weight + back.weight + left.weight + right.weight), 0)"
+      "ahead.share = either((ahead.weight + back.weight) + (left.weight + right.weight) != 0, ahead.weight / ((ahead.weight + back.weight) + (left.weight + right.weight)), 0)",
+      "back.share = either((ahead.weight + back.weight) + (left.weight + right.weight) != 0, back.weight / ((ahead.weight + back.weight) + (left.weight + right.weight)), 0)"
     ],
 
     "look_behind": [{ "if": "keeps_distance", "then": ["go look_at_player"], "else": ["go look_back"] }],
@@ -300,12 +301,11 @@
           "sides.next = sides.asked",
           "sides.is_pausing = true",
           { "wait": "max(random(sides.pause.min, sides.pause.max), pause.sides.shortest)", "then": "sides_pause_is_over" }
-        ], "else": ["sides.next = sides.asked", "go go_to_side"] }
+        ], "else": ["sides = sides.asked", "go go_to_side"] }
       ] }
     ],
-    "sides_pause_is_over": ["go go_to_side", { "if": "is_dead", "then": ["sides.is_pausing = false"] }],
+    "sides_pause_is_over": ["sides = sides.next", "go go_to_side", { "if": "is_dead", "then": ["sides.is_pausing = false"] }],
     "go_to_side": [
-      "sides = sides.next",
       { "if": "sides < 0", "then": ["sides.time = random(left.time.min, left.time.max)"], "else": ["sides.time = random(right.time.min, right.time.max)"] },
       "go start_time_for_sides"
     ],
@@ -321,12 +321,12 @@
     ],
     "cool_sides": [
       { "left": "sides_time_is_over", "in": "sides.end" },
-      { "if": "sides.runs and sides.end <= single(cooldown.asked)", "then": [
+      { "if": "sides.runs and sides.end <= cooldown.asked", "then": [
         { "if": "joins", "then": ["go choose_sides"], "else": ["go delay_sides"] }
       ] }
     ],
     "delay_sides": [
-      { "if": "not is_still", "then": ["sides.time = single(sides.end + single(cooldown.asked))", "go wait_for_sides"] }
+      { "if": "not is_still", "then": ["sides.time = sides.end + cooldown.asked", "go wait_for_sides"] }
     ],
     "wait_for_sides": [
       "sides.runs = sides.time > 0",
@@ -395,12 +395,11 @@
           "ends.next = ends.asked",
           "ends.is_pausing = true",
           { "wait": "max(random(ends.pause.min, ends.pause.max), pause.ends.shortest)", "then": "ends_pause_is_over" }
-        ], "else": ["ends.next = ends.asked", "go go_to_end"] }
+        ], "else": ["ends = ends.asked", "go go_to_end"] }
       ] }
     ],
-    "ends_pause_is_over": ["go go_to_end", { "if": "is_dead", "then": ["ends.is_pausing = false"] }],
+    "ends_pause_is_over": ["ends = ends.next", "go go_to_end", { "if": "is_dead", "then": ["ends.is_pausing = false"] }],
     "go_to_end": [
-      "ends = ends.next",
       { "if": "ends > 0", "then": ["ends.time = random(ahead.time.min, ahead.time.max)"], "else": ["ends.time = random(back.time.min, back.time.max)"] },
       "go start_time_for_ends"
     ],
@@ -416,12 +415,12 @@
     ],
     "cool_ends": [
       { "left": "ends_time_is_over", "in": "ends.end" },
-      { "if": "ends.runs and ends.end <= single(cooldown.asked)", "then": [
+      { "if": "ends.runs and ends.end <= cooldown.asked", "then": [
         { "if": "joins", "then": ["go choose_ends"], "else": ["go delay_ends"] }
       ] }
     ],
     "delay_ends": [
-      { "if": "not is_still", "then": ["ends.time = single(ends.end + single(cooldown.asked))", "go wait_for_ends"] }
+      { "if": "not is_still", "then": ["ends.time = ends.end + cooldown.asked", "go wait_for_ends"] }
     ],
     "wait_for_ends": [
       "ends.runs = ends.time > 0",
@@ -434,12 +433,12 @@
         "stop ends_pause_is_over",
         "sides.is_pausing = false",
         "ends.is_pausing = false",
-        { "if": "steer.sides != 0", "then": ["sides.next = steer.sides", "go go_to_side"], "else": ["go rest_sides"] }
+        { "if": "steer.sides != 0", "then": ["sides = steer.sides", "go go_to_side"], "else": ["go rest_sides"] }
       ] }
     ],
     "steer_ends": [
       { "if": "is_recorded", "then": ["ends = steer.ends"], "else": [
-        { "if": "steer.ends != 0", "then": ["ends.next = steer.ends", "go go_to_end"], "else": ["go rest_at_ends"] }
+        { "if": "steer.ends != 0", "then": ["ends = steer.ends", "go go_to_end"], "else": ["go rest_at_ends"] }
       ] }
     ],
     "switch_sides": [{ "if": "is_recorded", "then": ["sides = -sides"], "else": ["go switch_way_to_sides"] }],

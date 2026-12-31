@@ -282,12 +282,24 @@ impl<'a, R: Rule> Stage<'a, R> {
             [Alarm::Shot(slot), Alarm::Heal(slot)]
                 .into_iter()
                 .for_each(|alarm| self.hear_from(crew, alarm));
+            self.hear_order(slot);
             for (number, end) in self.own_ends(slot).into_iter().enumerate() {
                 self.alarms.note(Alarm::Own(slot, number), end);
             }
         }
         self.hear_from(crew, Alarm::Weapon);
         self.alarms.looping = None;
+    }
+
+    /// Tells the heap which timers the bot in a slot, or the dead one there, has set for its directions and its place, in the order in which it did that (0x143071907).
+    fn hear_order(&mut self, slot: usize) {
+        let Self { slots, alarms, .. } = self;
+        let Slot { bot, ghost, .. } = &slots[slot];
+        if let Some(living) = bot.as_ref().or(ghost.as_ref()) {
+            living.actor.take_order(|number, end| {
+                alarms.note(Alarm::Own(slot, number), living.born + end);
+            });
+        }
     }
 
     /// Tells the heap when one of the timers ends.

@@ -8,6 +8,7 @@ use crate::spawn::write::mark;
 use contracts::scenario::map::Spawn;
 use contracts::scenario::profiles::Range;
 use geometry::mesh::Placement;
+use geometry::space::{Point, Rotation};
 use support::settings::Settings;
 
 /// Records about the spawn points that are blocked.
@@ -217,7 +218,7 @@ pub(crate) fn player_spawns(profile: &Profile, purpose: Purpose) -> Vec<Spawn> {
         position: place.position,
         rotation: place.rotation,
     };
-    places
+    let mut spawns: Vec<_> = places
         .map(|place| {
             if purpose.runs() {
                 leans(&place)
@@ -225,7 +226,19 @@ pub(crate) fn player_spawns(profile: &Profile, purpose: Purpose) -> Vec<Spawn> {
                 spawn(&place)
             }
         })
-        .collect()
+        .collect();
+    if spawns.is_empty() && purpose == Purpose::Play {
+        spawns.push(start());
+    }
+    spawns
+}
+
+/// Returns where the player starts in a map without a spawn point (`Main_GI` 66161 to 66677).
+fn start() -> Spawn {
+    Spawn {
+        position: Point::new(0.0, 0.0, AIMBEAST.spawn_read.start),
+        rotation: Rotation::default(),
+    }
 }
 
 /// Returns where a spawn point is, and where it looks.

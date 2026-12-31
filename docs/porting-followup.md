@@ -6441,7 +6441,7 @@ challenge changes that. The arena plays the challenge, the only one with a time 
 - A scenario without `MapName`, without bots or without a player's profile loads too.
 - Recordings are in a `.bin` next to the file, and a damaged one keeps the scenario from loading (0x141157790). A wrapped file has them behind its text, and loads whatever is there (0x141156760). A profile finds one by the name in front of it, in any case, and the last one with a name counts (0x140964dc0).
 
-**Names and values [read].** An empty name never finds anything, not even a profile without a name (0x14116c430, 0x141168690, 0x141167c10, 0x1411680d0, 0x141168ef0, 0x141169d50). `Category=Burst` of a weapon is `FullyAuto`, unless `BurstFullyAuto` is there and false (0x14119faf0). Then it becomes `SemiAuto`, with bursts unless `IsBurstWeapon` says otherwise (0x1411a1d40).
+**Names and values [read].** An empty name never finds anything, not even a profile without a name (0x14116c430, 0x141168690, 0x141167c10, 0x1411680d0, 0x141168ef0, 0x141169d50). Only the profile of a character is looked up in another way first, which does find one without a name (0x1411eed50 in 0x14106f7a0). `Category=Burst` of a weapon is `FullyAuto`, unless `BurstFullyAuto` is there and false (0x14119faf0). Then it becomes `SemiAuto`, with bursts unless `IsBurstWeapon` says otherwise (0x1411a1d40).
 Without `MapScale`, the scale is 0 (0x140d214d0). For `IsHeightLocked`, names of characters must be the same to the letter, and of names that only differ in case the last one counts (0x140d2aee0, 0x1411a16c0).
 Numbers come from `_wtof` and `_wtoi` of the Windows library. What these return for odd texts was tried with the library itself: `0x1.8p3` is 12, `1e` is 1, and a whole number that is too large is the largest one.
 
@@ -6989,7 +6989,7 @@ scenarios) and the arena does not.
 | `BounceOffWorld`, `ProjectileWorldHitRadius` | nothing, never read again |
 | `ProjectileEnemyHitRadius`, `ProjectileGraphic`, `VisualLifetime`, `BeamTracksCrosshair`, `HitscanVisual...`, `...OriginAtWeapon`, `ProjectileVisualOffset`, `Decal...`, `Particle...`, `...ParticleEffect`, `Weapon...`, `3rdPerson...`, `...SoundCooldown`, `ShootSound` | only looks and sound |
 | `WeaponsProfileNames`, `ShowLaser`, `LaserRgb`, `LaserAlpha` of a bot | the first one is only copied, the others are looks (0x14103ab60, 0x14103b270) |
-| `HideWeapon`, `CharacterModel`, `CharacterSkin`, `MainBBHide`, `ProjBBHide`, colours and glow | only looks (0x1410717e0, 0x141073c70, 0x14106f5f0, 0x141074120) |
+| `HideWeapon`, `CharacterModel`, `CharacterSkin`, `MainBBHide`, `ProjBBHide`, colours and glow | only looks (0x1410717e0, 0x14106f5f0, 0x141074120). 0x141073c70 also sets how a character moves, but nothing calls it while a run is played (0x141138020, 0x141137d40) |
 | `BlockHealthbars`, `BlockHitMarkers`, `BlockHitSounds`, `BlockMissSounds`, `BlockFCT`, `ForceParticleEffectsOn`, `LockFOVRange`, `LockedFOV...` | only looks and sound (0x141074380, 0x141074310, 0x141301610, 0x14108ecc0, 0x141089aa0, 0x1410745b0, 0x1411de8d0) |
 | `BotCharacters` | only counts outside of runs |
 | `ScenarioVersion`, `AimType...`, `...Tag`, `SearchTags`, `Description`, `DisableCharacterSkinOverrides` | only menus and looks |

@@ -258,6 +258,21 @@ fn steps_below_zero_lead_away() {
     }
     assert_eq!(moved([1.0, 10.0, -3.0]), -2.0);
     assert_eq!(moved([1.0, 2.0, -3.0]), 4.0);
+    let single = |[value, goal, step]: [f32; 3]| {
+        let way = goal - value;
+        let way = if way < -step { -step } else { step.min(way) };
+        way + value
+    };
+    for number in 1..5000_u32 {
+        let part = |factor: u32| (number * factor % 9973) as f32 / 7.0 - 700.0;
+        let value = [part(131), part(131) / 90_000.0][number as usize % 2];
+        let case = [value, part(977), part(3119)];
+        assert_eq!(
+            moved(case.map(f64::from)),
+            f64::from(single(case)),
+            "{case:?}"
+        );
+    }
 }
 
 /// Rules that are late only run once their time has passed, and those with numbers of 32 bits round each result on the way.
@@ -294,4 +309,32 @@ fn rules_can_count_like_a_game() {
         let sum = memory.get(program.place("sum").expect("it is there"));
         assert_eq!(sum, expected);
     }
+}
+
+/// Random numbers of rules with 32 bits are rounded after each step, like in the game (0x1410359f0 in KovaaKs).
+#[test]
+fn random_numbers_have_32_bits_on_the_way() {
+    let script = json!({
+        "is_single": true,
+        "inputs": ["low", "high"],
+        "values": {},
+        "state": { "out": 0.0 },
+        "tells": [],
+        "rules": { "draw": ["out = random(low, high)"] },
+    });
+    let program = from_value::<Program>(script).expect("it is right");
+    let mut memory = program.memory();
+    for (name, value) in [("low", 0.2), ("high", 0.5)] {
+        memory.set(program.place(name).expect("it is there"), value);
+    }
+    let others = (0..=32_767_u32).filter(|number| {
+        let roll = f64::from(*number) / 32_767.0;
+        run(&program, "draw", &mut memory, 0.0, &mut vec![roll]);
+        let found = memory.get(program.place("out").expect("it is there"));
+        let expected = (0.5_f32 - 0.2_f32) * roll as f32 + 0.2_f32;
+        assert_eq!(found, f64::from(expected), "{number}");
+        let late = f64::from(0.2_f32) + (f64::from(0.5_f32) - f64::from(0.2_f32)) * roll;
+        found != f64::from(late as f32)
+    });
+    assert!(others.count() > 1000);
 }

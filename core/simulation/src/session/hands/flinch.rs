@@ -23,10 +23,11 @@ impl Flinch {
         }
     }
 
-    /// Hears about a hit that turns the view so far and for so long, which begins anew with each one (28690, 28849).
+    /// Hears about a hit that turns the view so far and for so long, which begins anew with each one (28690, 28849). The time line is as long as that, and goes on by a second in each
+    /// second (`Aimpunch_TL_Template`).
     pub(super) fn hear(&mut self, [most, time]: [f64; 2]) {
         self.most = most;
-        self.reel.last(time);
+        self.reel = Reel::new(time);
         self.reel.play_from_start();
     }
 
@@ -42,3 +43,6 @@ impl Flinch {
         std::mem::take(&mut self.turn)
     }
 }
+
+#[cfg(test)]
+mod tests;

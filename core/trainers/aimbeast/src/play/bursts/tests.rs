@@ -162,6 +162,7 @@ impl Case {
     /// Lets it live, and returns what it does.
     fn play(&self, steps: usize, seconds: usize) -> Vec<Thing> {
         let (mut bursts, mut dice) = (self.bursts(), Dice(self.seed));
+        bursts.keep_time(1.0 / steps as f64);
         let mut found = Vec::new();
         let mut act = |bursts: &mut Bursts, moment: Moment, known: &Known, now: f64| {
             let burst = bursts.step(moment, known.sense(), now, &mut dice);

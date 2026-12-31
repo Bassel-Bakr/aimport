@@ -88,6 +88,7 @@ impl<'a, R: Rule> Stage<'a, R> {
             last.come_back();
         }
         self.join_frame(&mut last, now);
+        last.keep_order();
         Living {
             number: self.count,
             kind,

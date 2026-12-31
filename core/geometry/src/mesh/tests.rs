@@ -115,3 +115,41 @@ fn shapes_are_turned() {
     let corner = solid.place(Point::new(-0.5, -0.5, -0.5));
     assert!(corner.length() < 1e-9, "{corner:?}");
 }
+
+/// Every other part of a mirrored block has its corners where the mirror has them, for each way to mirror it.
+#[test]
+fn uneven_parts_can_be_mirrored() {
+    let ramp = Part::extruded(Axis::Y, [0.0, 2.0], &[[0.0, 0.0], [3.0, 0.0], [3.0, 1.0]]);
+    let round =
+        [Shape::Quarter, Shape::Cove].map(|shape| Part::new(shape, [1.0; 3], [2.0, 4.0, 7.0]));
+    let [quarter, cove] = round;
+    let left = quarter.clone().turned([Axis::Left, Axis::X, Axis::Z]);
+    let upright = Placement {
+        position: Point::default(),
+        rotation: Rotation::default(),
+        scale: Point::new(1.0, 1.0, 1.0),
+    };
+    for part in [ramp, quarter, cove, left] {
+        assert!(!part.is_even());
+        let own = part.fill(&upright, Surface::Wall).bodies().concat();
+        for number in 0..8_u8 {
+            let sign = |axis: u8| if number >> axis & 1 == 1 { -1.0 } else { 1.0 };
+            let block = Placement {
+                scale: Point::new(2.0 * sign(0), 3.0 * sign(1), 4.0 * sign(2)),
+                ..block()
+            };
+            let found = part.fill(&block, Surface::Wall);
+            assert!(found.size.axes().iter().all(|length| *length > 0.0));
+            let found = found.bodies().concat();
+            assert_eq!(found.len(), own.len());
+            for corner in &own {
+                let place = block.position + block.rotation.apply(corner.scaled(block.scale));
+                let mut others = found.iter();
+                assert!(
+                    others.any(|other| (*other - place).length() < 1e-9),
+                    "{number} {part:?}"
+                );
+            }
+        }
+    }
+}

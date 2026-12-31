@@ -27,3 +27,17 @@ fn the_kind_of_help_is_a_whole_number() {
     let all = [["AAMode", "0", "1.5"], ["PSRLoopStartIndex", "0", "2.7"]].map(read);
     assert_eq!(all, ["1", "2"].map(|it| Some(it.to_owned())));
 }
+
+/// The game finds the profile of a character also by an empty name, if there is one without a name (0x1411eed50). It never does that for others, such as weapons
+/// (0x14116c430).
+#[test]
+fn characters_can_have_no_name() {
+    let text = "[Character Profile]\nName=A\n[Character Profile]\nMaxHealth=7\n[Weapon Profile]\nMagazineMax=7\n";
+    let document = Document::loaded(text).expect("the text is valid");
+    let profiles = Profiles::new(&document.sections);
+    let health = |name: &str| character(&profiles, name).map(|own| own.signed("MaxHealth"));
+    assert_eq!(health(""), Some(7.0));
+    assert_ne!(health("a"), Some(7.0));
+    assert_eq!(health("B"), None);
+    assert!(find(&profiles, &kinds::WEAPON, "").is_none());
+}

@@ -14,6 +14,7 @@ mod run;
 mod script;
 
 pub use ledger::{Entry, Ledger, When};
+pub use maths::single;
 pub use program::{Memory, Program, Rule};
 
 #[cfg(test)]

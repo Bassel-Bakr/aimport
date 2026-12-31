@@ -40,6 +40,7 @@ use contracts::scenario::{BotKind, Scenario};
 use contracts::scene::{Scene, Show};
 use contracts::trainer::FindFile;
 use physics::distances::crossing::Sweep;
+use physics::easing::Following;
 use physics::jet::{Hop, Jet};
 use simulation::SIMULATION;
 use simulation::scene;
@@ -440,7 +441,10 @@ fn jet(bot: &Profile) -> Option<Jet> {
         ),
         ramp: bot.number("JetpackTimeToFullForce"),
         speed: bot.number("JetpackMaxSpeed"),
-        braking: bot.number("JetpackFallingBrakingSpeedSpin"),
+        braking: Following {
+            share: bot.number("JetpackFallingBrakingSpeedSpin"),
+            close: 0.0,
+        },
         clearances: ["JetpackMinFloorClearance", "JetpackMinCeilingClearance"]
             .map(|key| bot.number(key)),
         grounded: bot.flag("JetpackForceActivateWhenGrounded"),

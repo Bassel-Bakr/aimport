@@ -3,6 +3,7 @@
 pub mod beats;
 pub mod distances;
 pub mod drag;
+pub mod easing;
 pub mod falls;
 pub mod ground;
 pub mod heights;

@@ -131,7 +131,7 @@ impl Part {
         Point::from(self.axes.map(|axis| axis.step().dot(lengths).abs()))
     }
 
-    /// Tells whether its shape stays the same if the block is mirrored, or only stands on its head then. Only then a placement can have lengths below 0.
+    /// Tells whether its shape stays the same if the block is mirrored, or only stands on its head then.
     pub fn is_even(&self) -> bool {
         self.shape.is_even()
     }
@@ -170,14 +170,49 @@ impl Part {
         }
     }
 
+    /// Returns the shape and its axes in a block that a scale mirrors, if that is not the same shape then. Two mirrored directions are a turn. With one or
+    /// three, a convex body gets other corners, and a shape with a quarter of a circle is the same again if its directions along that change places.
+    fn mirrored(&self, scale: Point) -> Option<(Shape, [Point; 3])> {
+        let signs = Point::from(
+            scale
+                .axes()
+                .map(|length| if length < 0.0 { -1.0 } else { 1.0 }),
+        );
+        if self.is_even() || signs.axes() == [1.0; 3] {
+            return None;
+        }
+        let [ahead, right, up] = self.axes.map(|axis| axis.step().scaled(signs));
+        let is_turned = signs.axes().iter().product::<f64>() > 0.0;
+        Some(match &self.shape {
+            shape if is_turned => (shape.clone(), [ahead, right, up]),
+            Shape::Convex(corners) => {
+                let corners = corners.iter().map(|it| Point { x: -it.x, ..*it });
+                (Shape::Convex(corners.collect()), [ahead * -1.0, right, up])
+            }
+            shape => (shape.clone(), [right, ahead, up]),
+        })
+    }
+
     /// Places the part in a map, as thin as it is.
     pub fn fill(&self, block: &Placement, surface: Surface) -> Solid {
         let middle = (self.low + self.high) * 0.5;
+        let lengths = (self.high - self.low).scaled(block.scale);
+        let (shape, turn, size) = match self.mirrored(block.scale) {
+            Some((shape, axes)) => {
+                let size = axes.map(|axis| axis.dot(lengths).abs());
+                (shape, Rotation::from_axes(axes), size.into())
+            }
+            None => (
+                self.shape.clone(),
+                self.turn_in(block.scale),
+                self.along_shape(lengths),
+            ),
+        };
         Solid {
-            shape: self.shape.clone(),
+            shape,
             position: block.position + block.rotation.apply(middle.scaled(block.scale)),
-            rotation: block.rotation.after(self.turn_in(block.scale)),
-            size: self.along_shape((self.high - self.low).scaled(block.scale)),
+            rotation: block.rotation.after(turn),
+            size,
             surface,
         }
     }

@@ -388,3 +388,6 @@ fn rifle<'a, R: Rule>(stage: &Stage<'a, R>, index: usize) -> Option<(u64, &'a Ri
     let rifle = stage.custom(bot.kind)?.rifle.as_ref()?;
     Some((bot.number, rifle, bot.actor.muzzle(rifle.muzzle)))
 }
+
+#[cfg(test)]
+mod tests;

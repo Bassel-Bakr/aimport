@@ -119,11 +119,20 @@ impl Ease {
     pub(crate) fn part(self, time: f64) -> f64 {
         match self {
             Self::Even => time,
-            Self::Steps(steps) if steps <= 1.0 => 0.0,
-            Self::Steps(_) if time >= 1.0 => 1.0,
-            Self::Steps(steps) => (steps * time).floor() / (steps - 1.0),
+            Self::Steps(steps) => f64::from(steps_of(steps as f32, time as f32)),
             Self::Curved(curve) => curve.part(time),
         }
+    }
+}
+
+/// Returns which part of a way is behind something that jumps so often, less one, in numbers of 32 bits (0x142d32697 to 0x142d326f2).
+fn steps_of(steps: f32, time: f32) -> f32 {
+    if steps <= 1.0 || time <= 0.0 {
+        0.0
+    } else if time >= 1.0 {
+        1.0
+    } else {
+        (steps * time).floor() / (steps - 1.0)
     }
 }
 

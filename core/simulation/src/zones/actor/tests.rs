@@ -1,7 +1,7 @@
 //! Tests for bots in their rooms.
 
 use super::*;
-use crate::samples::{customs, map, runner};
+use crate::samples::{RATES, TIMES, customs, due, map, runner};
 use crate::stage::{Living, Stage};
 use crate::zones::acts::{Axis, Deed};
 use crate::zones::bursts::Bursting;
@@ -23,6 +23,7 @@ use geometry::maths::Maths;
 use geometry::solid::{Shape, Solid, Surface};
 use geometry::space::Rotation;
 use physics::PHYSICS;
+use physics::easing::Following;
 use physics::obstacles::Obstacles;
 use physics::walls::Turning;
 use serde_json::{Value, from_value};
@@ -802,7 +803,10 @@ fn jetpacks_hold_bots_above_the_floor() {
         force: Range::new(6000.0, 6000.0),
         ramp: 0.0,
         speed: 1000.0,
-        braking: 0.0,
+        braking: Following {
+            share: 0.0,
+            close: 0.0,
+        },
         clearances: [600.0, 0.0],
         grounded: false,
         jump: None,
@@ -1301,7 +1305,7 @@ fn flights_slow_the_way_on_the_level() {
 }
 
 /// Only the target flies by rules. The body goes on below it by its own gravity (`AB_M_BOT` 15639 to 16080), and the target keeps its way from that. So not even the floor stops a
-/// target that does not look for it. It begins to fly in frame 36, so it has flown for 421 of 456 frames.
+/// target that does not look for it. It begins to fly in frame 36, so it has flown for 421 of 456 frames, each of which rounds its height to 32 bits.
 #[test]
 fn bodies_stay_behind_flying_targets() {
     let mut map = map(&[]);
@@ -1317,10 +1321,9 @@ fn bodies_stay_behind_flying_targets() {
         });
         let (target, body) = places[places.len() - 1];
         assert!((body - expected).abs() < 1.0, "{gravity}: {body}");
-        assert!(
-            (body - target - 421.0 * 300.0 * SIMULATION.play.beat).abs() < 1e-6,
-            "{gravity}: {target}"
-        );
+        let flown = body - target - 421.0 * 300.0 * SIMULATION.play.beat;
+        let grain = f64::from(expected as f32).max(256.0) * f64::from(f32::EPSILON);
+        assert!(flown.abs() < 421.0 * grain, "{gravity}: {target}");
     }
 }
 
@@ -1632,23 +1635,6 @@ fn directions_go_on_while_a_bot_waits() {
     assert!((waiting[179] - waiting[90]).abs() > 10.0);
 }
 
-/// Rates of frames at which a time of the game can end with the last whole one of its frames or not.
-const RATES: [f64; 7] = [60.0, 100.0, 120.0, 128.0, 144.0, 240.0, 960.0];
-
-/// Times of timers in seconds.
-const TIMES: [f64; 3] = [0.1, 0.2, 0.5];
-
-/// Returns in which frame of a game with so many per second a timer comes that is set at the end of another one. It adds up frames of 32 bits, and comes as soon as that is more than
-/// its time (0x143078f43 to 0x143079108 in Aimbeast).
-fn due(time: f64, rate: f64) -> usize {
-    let (mut clock, frame) = (0.0_f64, (1.0 / rate) as f32);
-    let mut is_over = |_: &usize| {
-        clock += f64::from(frame);
-        clock > f64::from(time as f32)
-    };
-    (1..100_000).find(&mut is_over).expect("it ends")
-}
-
 /// Lets a bot of Aimbeast live in a run with so many frames per second and with a change of how it behaves, and returns after which frames one of its timers has another end than before. A
 /// hit comes in the middle of the frame with a number.
 fn renewals(
@@ -1891,7 +1877,10 @@ fn jetpacks_have_the_frames_of_the_game() {
         force: always(0.0),
         ramp: 0.0,
         speed: 1000.0,
-        braking: 0.0,
+        braking: Following {
+            share: 0.0,
+            close: 0.0,
+        },
         clearances: [0.0; 2],
         grounded: false,
         jump: None,
@@ -2007,6 +1996,241 @@ fn delayed_directions_have_the_frames_of_the_game() {
         assert_eq!(found.len(), 1, "{delay} s at {rate}: {turns:?}");
         assert_eq!(found[0][0], found[0][1], "{delay} s at {rate}");
     }
+}
+
+/// The first look around of a life can lead to a new direction at once, but that does not delay the other axis yet, because the bot only counts as alive after it (AB_M_BOT 73614, 7963, 1415
+/// and 2736). So the first time on that axis lasts as long as in the settings: with a wall that is too close on one side, and with a player to whom the bot keeps its distance.
+#[test]
+fn first_looks_delay_nothing() {
+    let looks = ["left", "right"].map(|way| {
+        [("range", 300.0), ("sight", 300.0)].map(|(part, value)| (format!("{way}.{part}"), value))
+    });
+    let looks = looks.iter().flatten();
+    let walls = looks.map(|(name, it)| (name.as_str(), *it));
+    let near: Vec<_> = walls.chain([("threshold", 1.0)]).collect();
+    let far = vec![("keeps_distance", 1.0), ("distance.max", 1e6)];
+    let cools = [
+        ("cools", 1.0),
+        ("cooldown.min", 0.25),
+        ("cooldown.max", 0.25),
+    ];
+    let cases = [
+        (1, walled(-1.0, 200.0), [100.0, 0.2], &near),
+        (1, walled(1.0, 200.0), [100.0, 0.2], &near),
+        (0, map(&[]), [0.2, 100.0], &far),
+    ];
+    for (rate, (number, map, [aside, along], looks)) in RATES
+        .into_iter()
+        .flat_map(|rate| cases.iter().map(move |case| (rate, case)))
+    {
+        let settings = striding(*aside, *along).into_iter().chain(cools);
+        let settings: Vec<_> = settings.chain(looks.iter().copied()).collect();
+        let change = |manner: &mut Manner<Turning>| manner.legs = walk(&settings);
+        let ends = staged((strafer(), map), rate, change, |stage, _| {
+            let living = stage.slots[0].bot.as_ref().expect("it lives");
+            living.actor.legs.as_ref().expect("it walks").ends()
+        });
+        let expected = logic::beats::lasting(0.2, 1.0 / rate);
+        assert_eq!(ends[*number], expected, "{number} at {rate}: {ends:?}");
+    }
+}
+
+/// A bot chooses the place to which it walks after three times 0.05 s, and then after three of its own frames, each time in the first frame that ends beyond that (AB_M_BOT 915 and 65556 to 65598,
+/// 0x142a37da1).
+#[test]
+fn places_have_the_frames_of_the_game() {
+    let rates = [30.0, 300.0, 480.0, 540.0, 600.0, 1200.0];
+    for (rate, haste) in RATES
+        .into_iter()
+        .chain(rates)
+        .flat_map(|rate| [1.0, 0.5, 3.0].map(|haste| (rate, haste)))
+    {
+        let change = |manner: &mut Manner<Turning>| {
+            manner.gait = Some(Arc::new(Gait { haste, ..gait() }));
+        };
+        let found = renewals(
+            (resting(), &map(&[])),
+            change,
+            (Timer::Goal, rate),
+            (None, 2.0),
+        );
+        let first = due(f64::from(0.05_f32 * 3.0), rate);
+        let delta = (1.0 / rate) as f32 * haste as f32;
+        let next = due(f64::from(delta * 3.0), rate);
+        let expected: Vec<_> = (0..4).map(|round| first + round * next).collect();
+        assert_eq!(found[..4], expected, "{haste} at {rate}");
+    }
+}
+
+/// So does the time until a bot tries to jump (`JumpATimer` 24791 in `AB_M_BOT`), and that of an event of its own (88727).
+#[test]
+fn jumps_and_events_have_the_frames_of_the_game() {
+    comes_like_in_the_game(Timer::Hop, |manner, time| {
+        manner.hops = Some(Hops {
+            pause: always(time),
+            air_pause: always(time),
+            chance: 0.0,
+            speed: 0.0,
+            most: 1,
+            room: 0.0,
+            restarts: false,
+        });
+    });
+    comes_like_in_the_game(Timer::Act(0), |manner, time| {
+        manner.acts = act(Cue::Timer(always(time)), Deed::Pace(always(1.0)));
+    });
+}
+
+/// Lets a bot of Aimbeast appear in a run with so many frames per second, does something with that as the next frame begins, and returns what that finds.
+fn staged<T>(
+    (bot, map): (Bot, &Map),
+    rate: f64,
+    change: impl Fn(&mut Manner<Turning>),
+    act: impl FnOnce(&mut Stage<Turning>, f64) -> T,
+) -> T {
+    let kind = BotKind {
+        name: "Bot".to_owned(),
+        weight: 1.0,
+        places: Vec::new(),
+        profile: Some(Sourced::unsourced(bot)),
+    };
+    let obstacles = Obstacles::of(map);
+    let bots = Bots {
+        count: 1,
+        kinds: vec![kind],
+        ..Bots::default()
+    };
+    let roles = [Role::new(&bots.kinds[0], &bots.kinds, map, &obstacles)];
+    let beat = 1.0 / rate;
+    let manners = |bot: &Bot, _: Option<&Pattern>| {
+        let mut manner = calm(Turning::pair(None, bot.character.movement.speed));
+        (manner.gait, manner.beat) = (Some(Arc::new(gait())), beat);
+        change(&mut manner);
+        manner
+    };
+    let rules = customs(map, 1, 0.0);
+    let mut stage = Stage::new(&bots, &roles, &manners, (1, beat), false).ruled_by(&rules);
+    stage.fill(0.0, &mut ());
+    let mut frames = (1..).map(|frame| [frame - 1, frame].map(|frame| f64::from(frame) * beat));
+    while stage.slots[0].bot.is_none() {
+        let [now, until] = frames.next().expect("there is always one more");
+        stage.open(until);
+        stage.step(now, None, &mut ());
+        stage.fill(until, &mut ());
+    }
+    let [now, until] = frames.next().expect("there is always one more");
+    stage.open(until);
+    act(&mut stage, now)
+}
+
+/// The health of a bot has 32 bits, so one with 100 needs 501 hits for 0.2 each, and not 500 (AB_M_BOT 59499). Steps of its health come as long as it has another one than its whole one, and lead to no more
+/// than that and to no less than none (62293 to 62438).
+#[test]
+fn health_has_the_digits_of_the_game() {
+    let mut bot = resting();
+    (bot.character.health, bot.character.invincible) = (100.0, false);
+    let still = |_: &mut Manner<Turning>| ();
+    staged((bot, &map(&[])), 240.0, still, |stage, now| {
+        let actor = &mut stage.slots[0].bot.as_mut().expect("it lives").actor;
+        assert!(!actor.is_hurt());
+        let hits = (1..).find(|_: &usize| actor.hit(0.2, now));
+        assert_eq!(hits, Some(501));
+        assert!(!actor.mend(200.0) && actor.health() == 100.0 && !actor.is_hurt());
+        assert!(!actor.hit(99.9, now));
+        let mut left = 100.0_f32 - 99.9;
+        for amount in [0.1, 33.3, -12.7, 0.3] {
+            left = (left + amount as f32).clamp(0.0, 100.0);
+            assert!(!actor.mend(amount) && actor.is_hurt());
+            assert_eq!(actor.health(), f64::from(left), "{amount}");
+        }
+        assert!(actor.mend(-500.0) && actor.is_hurt() && !actor.mend(50.0));
+        assert_eq!(actor.health(), 50.0);
+    });
+}
+
+/// A bot that lives without a file still has the frames of its game: its flight goes as far in each of them as its speed wants, and its times and those of its blinks have as many frames as before
+/// (AB_M_BOT `Respawn Bot At Location & Initiate` 722 to 1114, 59577, 0x143078f43).
+#[test]
+fn bots_without_a_file_have_the_frames_of_the_game() {
+    let flight = [
+        ("up.weight", 1.0),
+        ("up.time.min", 0.5),
+        ("up.time.max", 0.5),
+        ("up.speed.min", 100.0),
+        ("up.acceleration", 1e9),
+        ("is_scaled", 1.0),
+        ("is_blind", 1.0),
+    ];
+    let change = |manner: &mut Manner<Turning>| {
+        manner.wings = Some(Arc::new(FLIGHT.wings(&flight)));
+        manner.bursts = Some(Arc::new(BURSTS.bursts(&BLINKS, 300.0)));
+    };
+    let empty = map(&[]);
+    let begin = |rate, act: &mut dyn FnMut(&mut Actor<Turning>)| {
+        staged((resting(), &empty), rate, change, |stage, _| {
+            act(&mut stage.slots[0].bot.as_mut().expect("it lives").actor);
+        });
+    };
+    for rate in RATES {
+        let beat = 1.0 / rate;
+        begin(rate, &mut |last| {
+            let carried = last.carried(0, [0.0; 2]).expect("it goes on");
+            begin(rate, &mut |actor| {
+                actor.hollow(last, &carried);
+                actor.burst(Moment::Delay(0), actor.front(), 1.0);
+                let [blink, _] = actor.bursts.as_ref().expect("it blinks").ends();
+                assert_eq!(blink, 1.0 + lasting(0.8, beat), "{rate}");
+                let (dice, wings) = (&mut Dice(1), actor.wings.as_mut().expect("it flies"));
+                wings.go_on(0, 1.0, dice);
+                wings.settle(1.0, dice);
+                assert_eq!(wings.end(), 1.0 + lasting(0.5, beat), "{rate}");
+                let flown = wings.fly(0.0, 1.0, 1.0, dice).expect("it flies");
+                assert!((flown * rate - 100.0).abs() < 1e-3, "{flown} at {rate}");
+            });
+        });
+    }
+}
+
+/// A bot that turns to the other side sets the time of that first and then the longer one of its way ahead, also at the end of a blink, after which it chooses its place (AB_M_BOT 55289, 55314, 13619
+/// to 13721). The run hears of them in that order.
+#[test]
+fn timers_come_in_the_order_in_which_they_are_set() {
+    let cools = [("cools", 1.0), ("cooldown.min", 2.0), ("cooldown.max", 2.0)];
+    let settings: Vec<_> = striding(0.5, 1.0).into_iter().chain(cools).collect();
+    let change = |manner: &mut Manner<Turning>| {
+        manner.legs = walk(&settings);
+        manner.acts = act(Cue::Hit, Deed::Turn(Axis::Aside));
+    };
+    let (sides, both) = staged((resting(), &map(&[])), 240.0, change, |stage, now| {
+        let order = |stage: &Stage<Turning>| {
+            let mut found = Vec::new();
+            let living = stage.slots[0].bot.as_ref().expect("it lives");
+            living.actor.take_order(|place, _| found.push(TIMED[place]));
+            found
+        };
+        order(stage);
+        let number = stage.slots[0].bot.as_ref().expect("it lives").number;
+        stage.hit(0, number, 0.0, now);
+        let sides = order(stage);
+        let living = stage.slots[0].bot.as_mut().expect("it lives");
+        let legs = living.actor.legs.as_mut().expect("it walks");
+        legs.aim([1.0, 0.0]);
+        living.actor.do_steps(Part::Steer, now);
+        living.actor.choose_goal(now);
+        let both = order(stage);
+        stage.slots[0]
+            .bot
+            .as_mut()
+            .expect("it lives")
+            .actor
+            .choose_goal(now);
+        stage.hear(&());
+        assert_eq!(order(stage), [], "the run has heard of them");
+        (sides, both)
+    });
+    assert_eq!(sides, [Timer::Leg(0), Timer::Leg(1)]);
+    let last = both.last().copied();
+    assert_eq!(last, Some(Timer::Goal), "{both:?}");
 }
 
 /// Lets a bot of Aimbeast that walks to its sides for good die by a hit, with two events at its death and one at each spawn that turn it around. It appears again after so many frames

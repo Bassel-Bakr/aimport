@@ -436,6 +436,7 @@
     "rim": 1e-09
   },
   "spawn_read": {
+    "start": 100.0,
     "frame": 0.02
   },
   "spawn_level": {

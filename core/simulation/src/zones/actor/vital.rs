@@ -11,6 +11,7 @@ use crate::zones::carried::Carried;
 use crate::zones::gait::Gait;
 use crate::zones::reels::Squat;
 use crate::zones::role::Role;
+use crate::zones::run::mended;
 use contracts::scenario::profiles::{Head, Hitbox, Shape};
 use geometry::space::{Point, Rotation};
 use physics::jet::Burner;
@@ -23,17 +24,16 @@ impl<'a, R: Rule> Actor<'a, R> {
         !self.role.bot.character.invincible
     }
 
-    /// Tells whether some of its health is missing. Steps of its health do nothing before that, even if they take some away
-    /// (AB_M_BOT `HealthRegen` 62182).
+    /// Tells whether it has another health than its whole one. Steps of its health do nothing before that, even if they take some away
+    /// (AB_M_BOT `HealthRegen` 62293).
     pub fn is_hurt(&self) -> bool {
-        self.run.health < self.role.bot.character.health
+        self.run.health as f32 != self.role.bot.character.health as f32
     }
 
     /// Changes its health, and tells whether none is left. That alone does not kill it, but the next hit does (AB_M_BOT
     /// `HealthRegen` 62293, `UPDATE HEALTH` 34869).
     pub fn mend(&mut self, amount: f64) -> bool {
-        let whole = self.role.bot.character.health;
-        let left = (self.run.health + amount).min(whole);
+        let left = mended(self.run.health, amount, self.role.bot.character.health);
         self.run.health = left.max(f64::MIN_POSITIVE);
         left <= 0.0
     }
@@ -123,6 +123,15 @@ impl<'a, R: Rule> Actor<'a, R> {
         let wings = self.manner.wings.as_deref().zip(carried.wings.as_ref());
         self.wings = wings.map(|(wings, last)| wings.revived(last, 0.0, flight));
         (self.bursts, self.take) = (self.manner.bursts.as_deref().cloned(), None);
+        let (beat, haste) = (self.manner.beat, self.haste());
+        if let Some(wings) = &mut self.wings {
+            wings.keep_time(beat);
+            wings.hasten(haste);
+        }
+        self.bursts
+            .iter_mut()
+            .for_each(|bursts| bursts.keep_time(beat));
+        self.share_order();
         self.burner = self.burner.take().map(Burner::idle);
         if self.burner.is_none() && matches!(self.manner.height, Height::Lifted(_)) {
             self.manner.height = Height::Kept;

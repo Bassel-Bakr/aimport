@@ -395,9 +395,7 @@ impl<'a> Hero<'a> {
     /// engine tells nobody about a damage of 0 (0x142c8b8a8).
     pub fn suffer(&mut self, damage: f64, speed: Point) -> bool {
         let is_hurt = damage != 0.0 && !self.stand.traveler.character.invincible;
-        if is_hurt {
-            self.run.health -= damage;
-        }
+        let is_dead = is_hurt && self.run.lose(damage);
         if speed != Point::default() {
             let own = &mut self.run.body.speed;
             *own = [own[0] + speed.x, own[1] + speed.y];
@@ -405,7 +403,6 @@ impl<'a> Hero<'a> {
             let climb = &mut self.run.climb;
             climb.lift(movement, climb.speed + speed.z);
         }
-        let is_dead = is_hurt && self.run.health <= 0.0;
         if is_dead {
             self.renew(self.next);
         }
@@ -649,12 +646,12 @@ impl<'a> Hero<'a> {
             movement.speed = if run.climb.is_low { low } else { upright };
         }
         let is_still = reins.as_ref().is_some_and(Reins::is_still);
-        *top = movement.speed
-            * if is_still {
-                0.0
-            } else {
-                slowdown.unwrap_or(1.0)
-            };
+        let part = if is_still {
+            0.0
+        } else {
+            slowdown.unwrap_or(1.0)
+        };
+        *top = f64::from(movement.speed as f32 * part as f32);
         movement.speed = top.max(0.0);
         reins.iter_mut().for_each(Reins::tick);
         self.nod();

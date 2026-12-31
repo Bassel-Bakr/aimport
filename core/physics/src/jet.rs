@@ -4,6 +4,7 @@
 
 use crate::PHYSICS;
 use crate::distances::draw;
+use crate::easing::Following;
 use crate::heights::dice::Dice;
 use contracts::scenario::profiles::Range;
 use logic::beats::ending;
@@ -25,8 +26,8 @@ pub struct Jet {
     pub ramp: f64,
     /// Highest speed up while it is on, whatever led to it.
     pub speed: f64,
-    /// How much of the speed of a fall it takes away in each second.
-    pub braking: f64,
+    /// How a fall goes towards no speed, by the share of its speed that it loses in each second. Without one, it does not brake.
+    pub braking: Following,
     /// How close the floor has to be so that it starts at once, and the ceiling so that it stops.
     pub clearances: [f64; 2],
     /// Whether it also starts at once when the bot stands on the ground.
@@ -220,9 +221,12 @@ impl Burner {
             let jumps = starts && self.begin(jet, stands, now, dice);
             return Boost { jumps, ..still };
         };
-        let kept = 1.0 - (jet.braking * frame).min(1.0);
-        let brakes = jet.braking > 0.0 && speed < 0.0;
-        let speed = if brakes { speed * kept } else { speed };
+        let brakes = jet.braking.share > 0.0 && speed < 0.0;
+        let speed = if brakes {
+            jet.braking.follow(speed, 0.0, frame)
+        } else {
+            speed
+        };
         if above < ceiling {
             self.turn_off(jet, now, dice);
             return Boost { speed, ..still };

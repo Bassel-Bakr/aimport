@@ -89,6 +89,56 @@ fn players_begin_again() {
     });
 }
 
+/// The highest speed is the product of two numbers of 32 bits (AB_C_Trainer 52698 to 52888).
+#[test]
+fn highest_speeds_have_32_bits() {
+    let mut differs = false;
+    for (speed, part) in [(400.0, 0.7), (333.3, 0.35), (512.0, 0.5), (400.1, 1.0)] {
+        let mut character = runner().character;
+        character.movement.speed = speed;
+        let map = map(&[]);
+        let obstacles = Obstacles::of(&map);
+        let place = (&map, &obstacles);
+        let stand = Stand::new(
+            &character,
+            &map.player_spawns[0],
+            place,
+            SIMULATION.play.beat,
+        );
+        let mut hero = Hero::new(&stand);
+        hero.slow(Some(part));
+        hero.step(Keys::default(), 0.0);
+        hero.act();
+        let expected = f64::from(speed as f32 * part as f32);
+        assert_eq!(hero.top, expected, "{speed} and {part}");
+        differs |= expected != speed * part;
+    }
+    assert!(differs);
+}
+
+/// Health and damage have 32 bits, so a player with 150 health needs 126 hits for 1.2 each, and not 125 (AB_C_Trainer 64573 to 64680).
+#[test]
+fn health_has_32_bits() {
+    let mut character = runner().character;
+    (character.health, character.invincible) = (150.0, false);
+    let map = map(&[]);
+    let obstacles = Obstacles::of(&map);
+    let stand = Stand::new(
+        &character,
+        &map.player_spawns[0],
+        (&map, &obstacles),
+        SIMULATION.play.beat,
+    );
+    let mut hero = Hero::new(&stand);
+    let hits = (1..).find(|_: &usize| hero.suffer(1.2, Point::default()));
+    let mut left = 150.0_f32;
+    let expected = (1..).find(|_: &usize| {
+        left -= 1.2;
+        left <= 0.0
+    });
+    assert_eq!((hits, expected), (Some(126), Some(126)));
+}
+
 /// A jump key that is pressed and let go again between two frames does nothing: letting it go takes the wish for a jump back before the next movement asks for that
 /// (0x142b412e0, 0x142b494b0 and 0x142b33b90).
 #[test]

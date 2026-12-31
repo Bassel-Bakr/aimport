@@ -3,6 +3,17 @@
 use super::*;
 use crate::PHYSICS;
 
+/// Returns how a jetpack brakes a fall by such a share of its speed in each second.
+fn brake(share: f64) -> Following {
+    Following { share, close: 1e-8 }
+}
+
+/// Returns a fall after a frame in which the jetpack takes six times its speed away in a second, with 32 bits (0x1412946aa to 0x1412946c2 in Aimbeast).
+fn braked(speed: f32) -> f64 {
+    let part = PHYSICS.clock.frame as f32 * 6.0;
+    f64::from(part * -speed + speed)
+}
+
 /// Returns a jetpack that is on and off for a second each, with a force of 1200 cm/s².
 fn jet() -> Jet {
     let second = Range::new(1.0, 1.0);
@@ -14,7 +25,7 @@ fn jet() -> Jet {
         force: Range::new(1200.0, 1200.0),
         ramp: 0.0,
         speed: 1000.0,
-        braking: 0.0,
+        braking: brake(0.0),
         clearances: [0.0; 2],
         grounded: false,
         jump: None,
@@ -174,8 +185,11 @@ fn jets_brake_and_limit() {
     let gain = 1200.0 * PHYSICS.clock.frame;
     assert!((after(&on, -600.0) - (gain - 600.0)).abs() < 1e-9);
     assert_eq!(after(&on, 5000.0), 1000.0);
-    let brakes = Jet { braking: 6.0, ..on };
-    let braked = -600.0 * (1.0 - 6.0 * PHYSICS.clock.frame) + gain;
+    let brakes = Jet {
+        braking: brake(6.0),
+        ..on
+    };
+    let braked = braked(-600.0) + gain;
     assert!((after(&brakes, -600.0) - braked).abs() < 1e-9);
 }
 
@@ -185,11 +199,11 @@ fn jets_brake_and_limit() {
 fn jets_switch_like_in_the_game() {
     let minds = Jet {
         clearances: [200.0, 100.0],
-        braking: 6.0,
+        braking: brake(6.0),
         ..jet()
     };
     let frame = PHYSICS.clock.frame;
-    let braked = -600.0 * (1.0 - 6.0 * frame);
+    let braked = braked(-600.0);
     let rooms = [[150.0, 500.0], [150.0, 500.0], [500.0, 50.0], [500.0, 50.0]];
     let found = speeds(&minds, 4, -600.0, |index| rooms[index]);
     let expected = [-600.0, braked + 1200.0 * frame, braked, -600.0];
@@ -203,7 +217,7 @@ fn jets_switch_like_in_the_game() {
 fn jets_without_a_brake_do_not_brake() {
     let fall = |braking: f64| {
         let jet = Jet {
-            braking,
+            braking: brake(braking),
             force: Range::new(0.0, 0.0),
             jump: None,
             ..jet()

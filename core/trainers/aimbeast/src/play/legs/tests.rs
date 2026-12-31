@@ -240,10 +240,14 @@ fn step_once(
     dice: &mut Dice,
 ) {
     legs.look(stand, obstacles);
-    if legs.begins() {
+    let begins = legs.begins();
+    if begins {
         run(legs, Part::Begin, now, dice);
     }
     run(legs, Part::Look, now, dice);
+    if begins {
+        run(legs, Part::Live, now, dice);
+    }
     let delays = legs.count_down(frame + ROUNDED).into_iter().enumerate();
     delays
         .filter(|it| it.1)

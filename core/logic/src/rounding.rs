@@ -20,9 +20,12 @@ impl Expression {
             }
             Self::Call(function, values) => {
                 let values = values.into_iter().map(Self::rounded).collect();
+                let function = match function {
+                    Function::Random => Function::RandomSingle,
+                    other => other,
+                };
                 let value = Self::Call(function, values);
-                let is_exact =
-                    ![Function::Sqrt, Function::Toward, Function::Random].contains(&function);
+                let is_exact = ![Function::Sqrt, Function::Toward].contains(&function);
                 if is_exact { value } else { round(value) }
             }
         }

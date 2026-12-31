@@ -58,7 +58,7 @@ fn falls_brake_like_in_the_game() {
     let slow = |[limit, share]: [f64; 2], speed: f64| {
         let brake = FallBrake {
             speed: limit,
-            share,
+            pace: Following { share, close: 1e-8 },
         };
         brake.slow(speed, 0.125)
     };
@@ -67,4 +67,5 @@ fn falls_brake_like_in_the_game() {
     assert_eq!(slow([-300.0, 0.0], -100.0), 300.0);
     assert_eq!(slow([-300.0, 2.0], 100.0), 100.0);
     assert_eq!(slow([300.0, 2.0], -200.0), -200.0);
+    assert_eq!(slow([300.0, 2.0], f64::from(-300.000_06_f32)), -300.0);
 }

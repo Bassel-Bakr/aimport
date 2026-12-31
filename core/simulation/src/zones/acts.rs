@@ -3,6 +3,7 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
 use crate::SIMULATION;
+use crate::zones::run::mended;
 use contracts::scenario::profiles::Range;
 use logic::beats::{Delay, ending};
 use physics::heights::dice::Dice;
@@ -438,7 +439,7 @@ impl Acts {
             let ends = match wish.ask {
                 Ask::Vanish => true,
                 Ask::Mend if is_mortal => {
-                    left = (left + wish.power).min(most);
+                    left = mended(left, wish.power, most);
                     left <= 0.0
                 }
                 _ => false,

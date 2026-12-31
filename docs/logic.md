@@ -31,7 +31,7 @@ New logic starts there. Logic that is still in the code moves there when it is c
 | `tells` | names of what the rules can tell the program |
 | `early` | how many seconds before its time a rule may run, so that rounding never delays it by a frame. It can be missing |
 | `is_late` | whether a rule only runs once its time has passed, and not yet at that moment. The timers of both games are like that. The files of KovaaKs have it (0x143051140). It can be missing |
-| `is_single` | whether each number and each result on the way to a value is rounded to 32 bits, as in a game that only has such numbers. The order of the steps is that in which they are written. Only the times of timers have 64 bits, which count from the end of a frame with a time of 32 bits (0x1430496d0). It can be missing |
+| `is_single` | whether each number and each result on the way to a value is rounded to 32 bits, as in a game that only has such numbers. The order of the steps is that in which they are written. Only the times of timers have 64 bits, which count from the end of a frame with a time of 32 bits (0x1430496d0). The files of Aimbeast have it, and those of KovaaKs whose rules reckon. It can be missing |
 | `rules` | lists of steps with names. The program runs some of them, such as `frame`, and the others are run by steps |
 
 `now` is the time in seconds, and always there.
@@ -84,7 +84,7 @@ The right side of `and` and `or` is only worked out if it matters, so a `chance`
 | `sign(a)` | -1, 0 or 1 |
 | `single(a)` | the nearest number of 32 bits, as the games have after each step |
 | `clamp(a, low, high)` | `a`, but not below `low` and else not above `high` |
-| `toward(a, b, step)` | `a`, moved towards `b` by at most `step`. With a step below 0, it goes away from `b` by that much, as in Aimbeast (0x141294620) |
+| `toward(a, b, step)` | `a`, moved towards `b` by at most `step`, each step on the way there in 32 bits. With a step below 0, it goes away from `b` by that much. All of that is as in Aimbeast (0x141294620), but without the last bit, which that game goes at once |
 | `either(test, a, b)` | `a` if the test is true, otherwise `b`. Only that one is worked out |
 | `random(low, high)` | a random number between both, whichever is larger. If they are equal, it uses up none |
 | `chance(p)` | whether something with this chance happens. One of 0 uses up no random number |

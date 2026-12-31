@@ -64,7 +64,7 @@ const UNSEEN: i32 = 31;
 
 /// Builds what stops somebody of a container that is somewhere (`RefreshContainer` 926 and `UpdateBlockCollisions`).
 pub(crate) fn solids(container: &Thing, place: &Placement) -> Vec<Solid> {
-    let solids = block(container).map(|(block, surface)| placed(block, place, surface));
+    let solids = block(container).map(|(block, surface)| placed(block, place, surface, true));
     solids.and_then(Result::ok).unwrap_or_default()
 }
 
