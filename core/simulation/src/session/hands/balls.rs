@@ -209,7 +209,8 @@ impl<'a> Hands<'a> {
         }
     }
 
-    /// Lets a ball explode at a place, which hits every bot that it finds besides one (`AB_Projectile` 3363 to 5771).
+    /// Lets a ball explode at a place, which hits every bot that it finds besides one (`AB_Projectile` 3363 to 5771). It looks for all of them first (4135 to 4294), so one that the death of
+    /// another one takes away is still hit.
     fn burst<R: Rule>(
         &mut self,
         ball: &Ball,
@@ -223,15 +224,18 @@ impl<'a> Hands<'a> {
         if blast.radius <= 0.0 || !blast.goes_off(ground.stage, ground.walls[0]) {
             return;
         }
-        for slot in (0..ground.stage.slots.len()).filter(|slot| Some(*slot) != own) {
-            if let Some(mark) = blast
-                .finds(ground.stage, slot)
-                .and_then(|found| ground.found(slot, found))
-            {
-                let way = mark.place - place;
-                self.ram(ball, &mark, (way, way.length()), ground);
-            }
+        let mut caught = std::mem::take(&mut self.caught);
+        caught.clear();
+        let slots = (0..ground.stage.slots.len()).filter(|slot| Some(*slot) != own);
+        caught.extend(slots.filter_map(|slot| {
+            let found = blast.finds(ground.stage, slot)?;
+            ground.found(slot, found)
+        }));
+        for mark in &caught {
+            let way = mark.place - place;
+            self.ram(ball, mark, (way, way.length()), ground);
         }
+        self.caught = caught;
     }
 }
 

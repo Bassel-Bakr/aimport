@@ -468,7 +468,8 @@ impl<'a, R: Rule> Stage<'a, R> {
 
     /// Lets a hit take health from the bot with a number, and tells whether that kills it. The kill counts at once, but the bot only goes away after the
     /// events for that. The hit first slows the bot down, if the weapon does that, and a death ends this again (AB_C_Trainer `Hit` 36539, 36788, AB_M_BOT
-    /// `Disable Bot` 1431). The events of a bot that lives on do what they do before the next hit.
+    /// `Disable Bot` 1431). The events of a bot that lives on do what they do before the next hit. A bot that is already gone takes the hit of an explosion too, and can die once more, because the game does
+    /// not ask whether it is still there (AB_M_BOT 59480 to 47941).
     pub(crate) fn wound(
         &mut self,
         index: usize,
@@ -480,7 +481,7 @@ impl<'a, R: Rule> Stage<'a, R> {
             self.renew_targets(index);
         }
         let slot = self.slots.get_mut(index);
-        let living = slot.and_then(|slot| slot.bot.as_mut());
+        let living = slot.and_then(|slot| slot.bot.as_mut().or(slot.ghost.as_mut()));
         let Some(living) = living.filter(|living| living.number == number) else {
             return false;
         };
@@ -533,7 +534,8 @@ impl<'a, R: Rule> Stage<'a, R> {
     pub(crate) fn count(&mut self, index: usize, number: u64, (damage, is_head): (f64, bool)) {
         let points = self.customs.and_then(|customs| customs.points.as_ref());
         self.mark = Some(index);
-        let living = self.slots.get(index).and_then(|slot| slot.bot.as_ref());
+        let slot = self.slots.get(index);
+        let living = slot.and_then(|slot| slot.bot.as_ref().or(slot.ghost.as_ref()));
         let living = living.filter(|living| living.number == number);
         if let Some((points, living)) = points.zip(living) {
             let worth = self

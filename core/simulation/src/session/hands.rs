@@ -139,6 +139,8 @@ pub(super) struct Hands<'a> {
     counted: [u32; 2],
     /// What flies.
     balls: Vec<Ball>,
+    /// The bots that an explosion has found, in the order in which it hits them.
+    caught: Vec<Mark>,
     /// How many of them have flown in this frame already, from the begin of the list.
     flown: usize,
     /// The chance for everything.
@@ -187,6 +189,7 @@ impl<'a> Hands<'a> {
             strikes: Vec::new(),
             counted: [0; 2],
             balls: Vec::new(),
+            caught: Vec::new(),
             flown: 0,
             dice: Dice(1),
         }

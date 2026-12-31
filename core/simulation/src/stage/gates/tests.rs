@@ -33,18 +33,22 @@ fn still(bot: &Bot, _: Option<&Pattern>) -> Manner<Turning> {
 }
 
 /// Lets something happen in a run with a single kind of bot, after a change of its rules.
-fn within(change: impl FnOnce(&mut Customs), check: impl FnOnce(&mut Stage<'_, Turning>)) {
+fn within(
+    change: impl FnOnce(&mut Customs, &mut Bot),
+    check: impl FnOnce(&mut Stage<'_, Turning>),
+) {
     let mut map = map(&[]);
     map.spawn_groups[0].bots = vec!["a".to_owned()];
     let mut rules = customs(&map, 1, 0.0);
     rules.spawning.delay = None;
-    change(&mut rules);
+    let mut bot = runner();
+    change(&mut rules, &mut bot);
     let bots = Bots {
         kinds: vec![BotKind {
             name: "a".to_owned(),
             weight: 1.0,
             places: Vec::new(),
-            profile: Some(Sourced::unsourced(runner())),
+            profile: Some(Sourced::unsourced(bot)),
         }],
         count: 1,
         order: Order::Rounds,
@@ -61,7 +65,7 @@ fn within(change: impl FnOnce(&mut Customs), check: impl FnOnce(&mut Stage<'_, T
 /// only closes what is near.
 #[test]
 fn bots_without_a_file_close_their_point() {
-    let rules = |rules: &mut Customs| {
+    let rules = |rules: &mut Customs, _: &mut Bot| {
         rules.gates.closing = Closing::Deaths;
         rules.gates.reach = Reach::Ball(1.0);
         rules.gates.points[0].place.x += 500.0;
@@ -83,7 +87,7 @@ fn bots_without_a_file_close_their_point() {
 /// 2745 to 3001).
 #[test]
 fn rounds_end_without_a_player() {
-    let rules = |rules: &mut Customs| {
+    let rules = |rules: &mut Customs, _: &mut Bot| {
         rules.spawning.ends_round = true;
         rules.spawning.weights = 1;
     };
@@ -139,4 +143,24 @@ fn numbers_without_a_bot_have_a_group() {
     };
     let groups = [-1, 0, 2, 3].map(|number| gates.group_of(number));
     assert_eq!(groups, [0, 4, 6, 0]);
+}
+
+/// A bot that an event takes away while an explosion goes through the bots that it has found is still hit, and dies once more if that takes its health (AB_M_BOT 59480 to 47941 does not ask whether it is
+/// there).
+#[test]
+fn explosions_hit_bots_that_are_gone() {
+    let rules = |_: &mut Customs, bot: &mut Bot| {
+        (bot.character.health, bot.character.invincible) = (10.0, false);
+    };
+    within(rules, |stage| {
+        stage.choose(0);
+        stage.place(0.0);
+        let number = stage.slots[0].last;
+        stage.run(Task::Die(0), 0.0);
+        assert!(stage.slots[0].bot.is_none());
+        assert!(!stage.wound(0, number + 1, (10.0, None), 0.0));
+        assert!(!stage.wound(0, number, (4.0, None), 0.0));
+        assert!(stage.wound(0, number, (6.0, None), 0.0));
+        assert_eq!(stage.kills, 1);
+    });
 }

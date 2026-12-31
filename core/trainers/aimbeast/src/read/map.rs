@@ -22,6 +22,8 @@ pub(crate) struct ReadMap {
     solids: Vec<Solid>,
     /// Where the player can appear.
     pub(super) player_spawns: Vec<Spawn>,
+    /// Whether the player appears exactly there, also if that is in the ground, as in the game (`Main_GI` 66677, `AB_C_Trainer` 66240).
+    is_exact: bool,
     /// Where bots can appear, with the number of those that do.
     pub(super) points: Vec<(Spawn, i32)>,
     /// The launch pads and teleporters.
@@ -81,7 +83,9 @@ impl ReadMap {
         }
         let mut result = self.source;
         let obstacles = Obstacles::of(&map).joined();
-        raise_all(&mut map.player_spawns, &obstacles, &mut result.caveats);
+        if !self.is_exact {
+            raise_all(&mut map.player_spawns, &obstacles, &mut result.caveats);
+        }
         map.spawn_groups = groups(&self.points, bots, &obstacles, &mut result.caveats);
         result.map(|()| map)
     }
@@ -108,6 +112,7 @@ pub(crate) fn read(name: &str, files: &mut Files) -> ReadMap {
     ReadMap {
         points: points(&profile),
         player_spawns: player_spawns(&profile, files.purpose),
+        is_exact: profile.is_exact(),
         solids,
         zones,
         exits,

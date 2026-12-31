@@ -76,7 +76,7 @@ All of this is `AI_Spawner_Manager` unless something else is named. The numbers 
 - **Events [read, played].** `CYCLE BOTS` makes another bot the next one, `UPDATE BOT AMOUNT` changes `BotNumber`, and `DESTROY BOTS` takes bots away (`Execute Event`). They come at the begin, by a timer, after a number of kills or seconds, at each kill or miss, or at a number of bots. Only the first
   ten can have timers.
 - **Teleporters [read, played].** Each remembers by itself which of its ways out comes next (`Teleporter`, `Current Teleport Index`), or draws one by weight. A way may be in the list several times.
-- **A new run [read].** `RestartSession` of `T_HUD` only begins the spawner anew (5971). This resets its list, its points and its number of bots, but no teleporter. Loading the scenario again builds the map anew.
+- **A new run [read].** `RestartSession` of `T_HUD` only begins the spawner anew (5971). This resets its list, its points and its number of bots, but no teleporter. With an odd number of living bots, an empty place stays in the list of those that wait, so some tries bring nobody (`Reset Bots Pool` 533 to 757). Loading the scenario again builds the map anew.
 
 ## 2. What we do today
 

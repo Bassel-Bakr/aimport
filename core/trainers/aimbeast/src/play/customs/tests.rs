@@ -490,6 +490,37 @@ fn rounds_with_too_many_weights_never_end() {
     assert_eq!(seen_in_rounds(&[1.0, 1.0], ends()), 1);
 }
 
+/// The player appears exactly at the spawn point, also if the feet or even the middle of the body are in a block there (`Main_GI` 66677).
+#[test]
+fn players_start_in_the_ground() {
+    let block = "/Game/Aimbeast/Editor/Blocks/SM_Cube_1x1.SM_Cube_1x1_C";
+    let map = |height: f32, thick: f32| {
+        vec![
+            ("Objects", Value::Strs(vec![block.into()])),
+            things(
+                "ObjectsTransform",
+                &[([-200.0, 200.0, height], [4.0, 4.0, thick])],
+            ),
+        ]
+    };
+    let maps = [
+        Vec::new(),
+        map(550.0, 4.0),
+        map(620.0, 4.0),
+        map(1005.0, 0.1),
+    ];
+    let [free, low, high, thin] = maps.map(|map| {
+        let duel = Duel {
+            map,
+            ..Duel::default()
+        };
+        let (moments, _) = duel.play(1);
+        moments.first().and_then(|moment| moment.eyes)
+    });
+    assert!(free.is_some());
+    assert_eq!([low, high, thin], [free; 3]);
+}
+
 /// In a map without a spawn point, the player starts 100 cm above its middle, and the bots play as always (`Main_GI` 66192 to 66677).
 #[test]
 fn players_start_without_a_spawn_point() {
