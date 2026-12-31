@@ -744,7 +744,8 @@ conversions.
   with how many bots are missing now. So 5 of 10 bots appear at once, then 3 of the other 5 after the next 0.02 s, and so on **[read]** (`AI_Spawner_Manager` 1267 to 1963). A bot
   that goes away lets it try once more: in the same frame if it goes away before the timers of that, and else in the next one (10413, 0x142d604c9, and 0x1411cf81a, because the spawner never ticks). The delay before a bot is waited for one bot after the other.
   Each try first takes a spawn point, also if no bot is left for it, and only then does chance take one of the bots that wait (`Spawn Bot From Pool`).
-- **Which bot appears [read]** (`Spawn AI` 214 to 246). The game asks for rounds (`CycleBotProfiles?`) before it asks whether only events choose. With both, the events only choose the first bot. With `Enable Spawn Bots Threshold?` and a threshold
+- **Which bot appears [read]** (`Spawn AI` 214 to 246). The game asks for rounds (`CycleBotProfiles?`) before it asks whether only events choose. With both, the events only choose the first bot. With more weights than bots, some weights are left once a round is over, so no other one begins and `END SESSION` never comes. All bots after
+  that have no file (2027 to 2702). `END SESSION` first stops the spawner and the events, and only then asks the player to end the run (2745 to 3001). With `Enable Spawn Bots Threshold?` and a threshold
   below 0, no bot ever appears. Chance takes the first bot whose range has the draw, with both ends of the range. The draw goes from 0 to the sum of all weights, and each range from the end of the last one
   in the list to that plus the weight (`Get Random Weight` 383, 1809 to 1865, 1391). So a weight below 0 lowers the sum, lets the next range begin earlier and has none itself: of 1, −0.5 and 1, the first bot gets 2/3 and the last one 1/3.
   A range that begins like an older one takes the place of that in the list, so a weight of 0 gives the bot the range of the next one. If no range has the draw, the answer stays what it was the last time at that place
@@ -754,7 +755,8 @@ conversions.
   shots, and a hit can kill it (`Disable Bot` 434, 5455 to 5603). If the last life had no file either, the game begins that life as usual with all settings that the bot still knows, and still nobody sees it (1442 to 2054). One that has never lived
   keeps its place among those that are there and its spawn point until `UPDATE BOT AMOUNT` takes it away. `DESTROY BOTS` spares all of them, because they have no name. A body of a last life
   stands still, unless something has begun after its death (see above). A try to appear that fails takes the file away as well (2658), so the
-  next bot of that slot begins without one, with the body that the game had read for the failed try. A body without any size still is one for the engine, 0.0001 cm large (0x142e8e0cb to 0x142e8e0ed), so it keeps its spawn point taken.
+  next bot of that slot begins without one, with the body that the game had read for the failed try. A bot without a file never appears in the air, and closes the spawn point where it has appeared when it goes away, like
+  one from before version 1.4 (922, `Disable Spawn` 687). A number without a bot has the group that `BotsGroups` says for it, or 0 behind its end (3296). A body without any size still is one for the engine, 0.0001 cm large (0x142e8e0cb to 0x142e8e0ed), so it keeps its spawn point taken.
   A dead bot that goes away once more, because of its events, loses the delays that its timers have begun meanwhile (636).
 - **A scenario without bots or points [read].** With a `BotNumber` of 0, nobody appears until `UPDATE BOT AMOUNT` asks for more (`Spawn AI` 4828 to 4967). Without any spawn point in the map, the game does not even begin the events of the scenario
   (`Start Spawning AI` 6082 to 6116). Containers do begin.

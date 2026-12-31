@@ -117,6 +117,8 @@ pub struct Spawning {
     pub threshold: Option<f64>,
     /// Whether the run ends once each bot has appeared and one is missing.
     pub ends_round: bool,
+    /// How many weights the scenario has. With more of them than bots, a round never comes to an end (`Spawn AI` 2027 to 2192).
+    pub weights: usize,
     /// The ranges of the weights of all bots, by which chance chooses one, also for events if the bots come in turn (`Execute Event` 4071 and `Init Events` 8046). There can
     /// be more of them than bots. If chance takes such a number, no bot appears until an event chooses another one (`Get Random Weight` of
     /// `AI_Spawner_Manager`).

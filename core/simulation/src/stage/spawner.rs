@@ -230,8 +230,17 @@ impl<'a, R: Rule> Stage<'a, R> {
         }
     }
 
+    /// Stops the spawner and the events of the scenario, which only hear about bots that go away then (`Stop AI Spawner`).
+    fn stop_spawning(&mut self) {
+        self.timers.fill(f64::INFINITY);
+        if let Some(spawner) = &mut self.spawner {
+            spawner.stop();
+        }
+    }
+
     /// Chooses the next bot if there is none, and lets it appear or wait first. Only one waits at a time. In rounds, it also chooses if only events
-    /// should, because the game asks for the rounds first (`Spawn AI` L85 to L89).
+    /// should, because the game asks for the rounds first (`Spawn AI` L85 to L89). With more weights than bots, some of these are left after the first round, so no other one begins
+    /// and the run does not end. The game finds no bot in its empty list then, and has the number -1 for that (2453 to 2702).
     fn attempt(&mut self, now: f64) {
         let kinds = self.bots.kinds.len();
         let Some(spawner) = &mut self.spawner else {
@@ -243,8 +252,13 @@ impl<'a, R: Rule> Stage<'a, R> {
                 spawner.has_round = true;
                 return;
             }
+            if has_rounds && spawner.rules.weights > kinds && spawner.count >= kinds {
+                self.choose(-1);
+                return self.attempt(now);
+            }
             let is_over = spawner.count > 0 && spawner.count.is_multiple_of(kinds);
             if spawner.rules.ends_round && is_over {
+                self.stop_spawning();
                 self.answer(Ask::End, 0.0);
                 return;
             }
@@ -279,7 +293,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         let current = self.spawner.as_ref().map(|spawner| spawner.current);
         let kind = current.and_then(|kind| usize::try_from(kind).ok());
         let kind = kind.filter(|kind| *kind < self.bots.kinds.len());
-        let gate = self.next_gate(kind, now);
+        let gate = self.next_gate(current.unwrap_or(-1), kind, now);
         let Some(gate) = gate.filter(|gate| !self.is_taken(*gate)) else {
             return;
         };
@@ -300,7 +314,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         if let Some(carried) = self.slots[index].carried.as_mut().filter(|_| is_empty) {
             carried.kind = kind;
         }
-        let Some(entrance) = self.entrance(index, kind) else {
+        let Some(entrance) = self.entrance(index, kind, is_empty) else {
             self.slots[index].fail(gate, (!is_empty).then_some(kind));
             return;
         };

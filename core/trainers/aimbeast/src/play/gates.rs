@@ -6,6 +6,7 @@ mod tests;
 use crate::AIMBEAST;
 use crate::body::read::build;
 use crate::common::bodies::mover;
+use crate::common::places::blocks;
 use crate::file::files::{Files, Profile};
 use crate::file::format::{SaveObject, Value};
 use crate::file::schema::MAP;
@@ -172,7 +173,8 @@ pub(crate) fn place(
     kinds: &[Option<Entering>],
     files: &mut Files,
 ) {
-    let points = points(&files.load(&MAP, &[], &scenario.map.value));
+    let profile = files.load(&MAP, &[], &scenario.map.value);
+    let points = points(&profile);
     let map = scenario.geometry.as_ref().map(|map| &map.value);
     let Some(map) = map else {
         return;
@@ -202,13 +204,18 @@ pub(crate) fn place(
         way.is_none_or(|way| way <= AIMBEAST.spawn_heights.on_ground)
     });
     gates.lows = lows.collect();
-    gates.groups.resize(kinds.len(), 0);
-    gates.points = points
-        .iter()
-        .map(|(spawn, group)| Gate {
-            place: spawn.position,
-            turn: spawn.rotation,
-            group: *group,
-        })
-        .collect();
+    gates.points = marked(&profile);
+}
+
+/// Returns the spawn points of a map. The box in which one closes others leans to a side with it, unlike a bot that appears there (`Get Spawns In Disable Range` 297 to 364 in `AI_Spawn`,
+/// `GetNextSpawnPoint` 1407 in `AI_Spawner_Manager`).
+fn marked(map: &Profile) -> Vec<Gate> {
+    let turns = blocks(map, "AISpawnPoints").map(|(_, block)| block.rotation);
+    let all = points(map).into_iter().zip(turns);
+    all.map(|((spawn, group), turn)| Gate {
+        place: spawn.position,
+        turn,
+        group,
+    })
+    .collect()
 }

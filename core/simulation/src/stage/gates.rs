@@ -40,6 +40,15 @@ pub struct Gates {
     pub lows: Vec<bool>,
 }
 
+impl Gates {
+    /// Returns the group of the points for the bot with a number, also if no bot has that. It is 0 behind the end of the list and before its begin (`Spawn AI` 3296).
+    fn group_of(&self, number: i64) -> i32 {
+        let place = usize::try_from(number).ok();
+        let group = place.and_then(|place| self.groups.get(place));
+        group.copied().unwrap_or_default()
+    }
+}
+
 /// How a kind of bot is put at a point, and what it does where something else already is (`AdvancedActorTeleport` with `SpawnCollisionHandling`, `AB_M_BOT`
 /// 5480, 0x140b70a60).
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -71,13 +80,14 @@ impl Fitting {
     }
 
     /// Returns how far from its usual place a body with half of its height appears, for the step to a free place if there is one. Without
-    /// any, it may not appear.
-    fn step(&self, free: Option<Point>, half: f64) -> Option<Point> {
-        let up = |height: f64| Point::new(0.0, 0.0, if self.lifts { height } else { 0.0 });
+    /// any, it may not appear. Half of its height is only added if something lifts it, which can be another answer than that for its usual place.
+    fn step(&self, free: Option<Point>, half: f64, lifts: bool) -> Option<Point> {
+        let own = if self.lifts { self.body[1] } else { 0.0 };
+        let raised = Point::new(0.0, 0.0, if lifts { half - own } else { -own });
         match free.filter(|_| self.asks) {
-            Some(step) if self.moves => Some(step - up(self.body[1])),
-            Some(step) if step == Point::default() => Some(up(half - self.body[1])),
-            _ => self.stays.then(|| up(half - self.body[1])),
+            Some(step) if self.moves => Some(step - Point::new(0.0, 0.0, own)),
+            Some(step) if step == Point::default() => Some(raised),
+            _ => self.stays.then_some(raised),
         }
     }
 }
@@ -263,28 +273,33 @@ impl<'a, R: Rule> Stage<'a, R> {
     }
 
     /// Returns the next point for a kind of bot (`GetNextSpawnPoint`). Chance chooses one of the open points of its group, or all points come in turn, and
-    /// then nothing happens if the next one is closed. A number without a bot has the group 0. If a group has no open point, the last one stays, whatever
+    /// then nothing happens if the next one is closed. If a group has no open point, the last one stays, whatever
     /// its group is.
-    pub(super) fn next_gate(&mut self, kind: Option<usize>, now: f64) -> Option<usize> {
+    pub(super) fn next_gate(
+        &mut self,
+        number: i64,
+        kind: Option<usize>,
+        now: f64,
+    ) -> Option<usize> {
         let gates = self.gates()?;
         if gates.closing == Closing::Fresh {
             (0..self.spawned.len()).for_each(|place| self.shut(self.spawned[place], now));
         }
-        if let Some(gate) = self.look(gates, kind) {
+        if let Some(gate) = self.look(gates, number) {
             self.search.note(gate, self.locks[gate].is_closed, kind);
         }
         self.search.is_found.then_some(self.search.gate)
     }
 
-    /// Returns the point at which the game looks for a kind of bot, if there is one.
-    fn look(&mut self, gates: &Gates, kind: Option<usize>) -> Option<usize> {
+    /// Returns the point at which the game looks for the bot with a number, if there is one.
+    fn look(&mut self, gates: &Gates, number: i64) -> Option<usize> {
         if gates.is_in_turn {
             let last = gates.points.len().checked_sub(1)?;
             let next = self.search.turn.filter(|gate| *gate != last);
             self.search.turn = Some(next.map_or(0, |gate| gate + 1));
             return self.search.turn;
         }
-        let group = kind.map_or(Some(0), |kind| gates.groups.get(kind).copied())?;
+        let group = gates.group_of(number);
         let locks = &self.locks;
         let points = gates.points.iter().zip(locks).enumerate();
         let open = points.filter(|(_, (gate, lock))| gate.group == group && !lock.is_closed);
@@ -303,8 +318,13 @@ impl<'a, R: Rule> Stage<'a, R> {
     }
 
     /// Returns how a kind of bot appears at the place that was reckoned last, unless something is there that keeps it away. That place can be one for another
-    /// kind, whose height above the ground counts then. Each try draws its size anew, as a multiple of what the last life in its slot had in the end.
-    pub(super) fn entrance(&mut self, index: usize, kind: usize) -> Option<Entrance<'a>> {
+    /// kind, whose height above the ground counts then. One without a file never appears in the air (`Respawn Bot At Location & Initiate` 922). Each try draws its size anew, as a multiple of what the last life in its slot had in the end.
+    pub(super) fn entrance(
+        &mut self,
+        index: usize,
+        kind: usize,
+        is_empty: bool,
+    ) -> Option<Entrance<'a>> {
         let gates = self.gates()?;
         let [other, point] = self.search.origin;
         let area = gates.areas.get(kind)?.get(point)?;
@@ -338,7 +358,7 @@ impl<'a, R: Rule> Stage<'a, R> {
             )
         };
         let free = fitting.asks.then(room).flatten();
-        let step = fitting.step(free, half)? + (middle - own);
+        let step = fitting.step(free, half, fitting.lifts || is_empty)? + (middle - own);
         Some(Entrance { area, step, build })
     }
 
@@ -370,7 +390,7 @@ impl<'a, R: Rule> Stage<'a, R> {
         else {
             return;
         };
-        let turn = gates.points[point].turn;
+        let turn = gates.points[point].turn.upright();
         let axis = turn.axes()[2];
         let guise = self.slots[index]
             .shell
@@ -456,13 +476,14 @@ impl<'a, R: Rule> Stage<'a, R> {
         }
     }
 
-    /// Returns what a bot closes where it is now, or where it died.
+    /// Returns what a bot closes where it is now, or where it died. One without a file counts as one from before version 1.4 (AB_M_BOT `Disable Spawn` 687).
     pub(super) fn grave(&self, index: usize) -> Option<Grave> {
         let slot = &self.slots[index];
         let Some(living) = &slot.bot else {
             return slot.grave;
         };
-        let is_old = self.custom(living.kind).is_some_and(|custom| custom.is_old);
+        let is_old =
+            living.shell.is_blank || self.custom(living.kind).is_some_and(|custom| custom.is_old);
         Some(Grave {
             place: living.actor.middle(),
             turn: living.actor.turned(),
@@ -500,3 +521,6 @@ impl<'a, R: Rule> Stage<'a, R> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

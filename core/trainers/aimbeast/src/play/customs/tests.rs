@@ -460,6 +460,35 @@ fn containers_do_not_kill_without_a_player() {
     );
 }
 
+/// Returns how many bots with a file are there at last, if the only bot of the list has some weights and two should be there.
+fn seen_in_rounds(weights: &[f32], spawning: Vec<NamedValue>) -> usize {
+    let mut scenario = vec![
+        ("CycleBotProfiles?", Value::Bool(true)),
+        ("BotNumber", Value::Int(2)),
+        ("BotsWeight", Value::Floats(weights.to_vec())),
+        ("DisableSpawnOverlapProtection?", Value::Bool(true)),
+    ];
+    scenario.extend(spawning);
+    let duel = Duel {
+        scenario,
+        ..Duel::default()
+    };
+    let (moments, _) = duel.play(60);
+    let last = moments.last().expect("it is played");
+    last.bots.iter().flatten().count()
+}
+
+/// With more weights than bots, no other round begins after the first one, and the run does not end with it either. The next bots have no file, so nobody sees them (`Spawn AI` 2027 to
+/// 2702).
+#[test]
+fn rounds_with_too_many_weights_never_end() {
+    assert_eq!(seen_in_rounds(&[1.0], Vec::new()), 2);
+    assert_eq!(seen_in_rounds(&[1.0, 1.0], Vec::new()), 1);
+    let ends = || vec![("OnBotCycleFinished", text("END SESSION"))];
+    assert_eq!(seen_in_rounds(&[1.0], ends()), 0);
+    assert_eq!(seen_in_rounds(&[1.0, 1.0], ends()), 1);
+}
+
 /// In a map without a spawn point, the player starts 100 cm above its middle, and the bots play as always (`Main_GI` 66192 to 66677).
 #[test]
 fn players_start_without_a_spawn_point() {

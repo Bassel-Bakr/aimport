@@ -238,6 +238,10 @@ fn spawning(scenario: &SaveObject, settings: &Settings) -> Spawning {
     let ends = on_end.eq_ignore_ascii_case("END SESSION");
     let is_delayed = settings.flag("CustomSpawnDelay?");
     let number = |key: &str| settings.number(key).unwrap_or_default();
+    let weights = match value(scenario, "BotsWeight") {
+        Some(Value::Floats(weights)) => &weights[..],
+        _ => &[],
+    };
     Spawning {
         is_instant: spawns_at_once(settings),
         delay: is_delayed.then(|| Range {
@@ -249,10 +253,8 @@ fn spawning(scenario: &SaveObject, settings: &Settings) -> Spawning {
         is_off: false,
         count: settings.number("BotNumber").map(|count| count as i64),
         ends_round: settings.flag("CycleBotProfiles?") && ends,
-        lots: match value(scenario, "BotsWeight") {
-            Some(Value::Floats(weights)) => Lots::new(weights),
-            _ => Lots::default(),
-        },
+        weights: weights.len(),
+        lots: Lots::new(weights),
     }
 }
 
