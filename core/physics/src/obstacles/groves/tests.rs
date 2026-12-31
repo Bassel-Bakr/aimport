@@ -1,6 +1,7 @@
 //! Tests for the tree of boxes.
 
 use super::*;
+use crate::PHYSICS;
 use crate::heights::dice::Dice;
 use crate::obstacles::way_to;
 
@@ -48,18 +49,15 @@ fn the_first_one_is_the_same_as_among_all() {
             (way.x, way.z) = (0.0, 0.0);
         }
         let inverse = Point::from(way.unit().axes().map(f64::recip));
-        let way_to = |room: &Room| way_to(*room, from, inverse);
-        let meet = |body: usize, most: f64| {
-            let way = way_to(&rooms[body]);
-            (way <= most).then_some((way, ()))
-        };
+        let line = Line::new(from, inverse);
+        let way_to = |body: usize| way_to(rooms[body], from, inverse);
+        let meet = |body: usize| Some((way_to(body), ())).filter(|(way, ())| !way.is_nan());
         let mut all = None;
         for body in 0..rooms.len() {
-            let found = meet(body, most(&all, f64::INFINITY));
-            take(&mut all, body, found);
+            take(&mut all, body, meet(body));
         }
         let found = grove
-            .first(f64::INFINITY, way_to, meet)
+            .first(f64::INFINITY, &line, meet)
             .map(|(way, body, ())| (way.to_bits(), body));
         assert_eq!(
             found,
@@ -67,7 +65,7 @@ fn the_first_one_is_the_same_as_among_all() {
             "round {round}"
         );
         let limit = dice.span([0.0, 6000.0]);
-        let near = grove.first(limit, way_to, meet);
+        let near = grove.first(limit, &line, meet);
         let all = all.filter(|(way, ..)| *way <= limit);
         assert_eq!(near, all, "round {round} up to {limit}");
     }
@@ -93,10 +91,46 @@ fn the_tree_leaves_nothing_out() {
             (way.x, way.y) = (0.0, 0.0);
         }
         let (length, inverse) = (way.length(), Point::from(way.unit().axes().map(f64::recip)));
-        let gets_to = |room: &Room| way_to(*room, from, inverse) <= length;
+        let line = Line::new(from, inverse);
         for (body, room) in rooms.iter().enumerate() {
-            let is_found = grove.any(gets_to, |found| found == body && gets_to(room));
-            assert_eq!(is_found, gets_to(room), "round {round}, body {body}");
+            let gets_to = way_to(*room, from, inverse) <= length;
+            let is_found = grove.any_on(&line, length, |found| {
+                found == body && (gets_to || body != 7)
+            });
+            assert_eq!(is_found, gets_to, "round {round}, body {body}");
         }
     }
+}
+
+/// The tree finds something in a box exactly if a look at each body does.
+#[test]
+fn boxes_without_anything_are_found() {
+    PHYSICS.load();
+    let mut dice = Dice(8);
+    let mut rooms = rooms(&mut dice);
+    rooms.remove(7);
+    let grove = Grove::new(&rooms);
+    let mut count = 0;
+    for round in 0..3000 {
+        let mut place = |size: f64| {
+            Point::new(
+                dice.span([-size, size]),
+                dice.span([-size, size]),
+                dice.span([-size, size]),
+            )
+        };
+        let (middle, half) = (
+            place(6000.0),
+            Point::from(place(300.0).axes().map(f64::abs)),
+        );
+        let own = [middle - half, middle + half];
+        let touches = |room: &Room| {
+            let [low, high] = near(*room).map(Point::axes);
+            (0..3).all(|axis| low[axis] <= own[1].axes()[axis] && own[0].axes()[axis] <= high[axis])
+        };
+        let is_met = rooms.iter().any(touches);
+        assert_eq!(grove.any_in(&own), is_met, "round {round}");
+        count += usize::from(!is_met);
+    }
+    assert!(count > 300, "{count} of them are empty");
 }

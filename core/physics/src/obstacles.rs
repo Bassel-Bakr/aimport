@@ -654,16 +654,7 @@ impl Obstacles {
 
     /// Tells whether nothing is in a box between two corners or counts as near it, by the boxes around everything. If so, no line meets anything in it.
     pub fn is_empty(&self, [low, high]: [Point; 2]) -> bool {
-        let gets_to = |room: &Room| {
-            let [first, last] = near(*room);
-            let axes = first.axes().into_iter().zip(last.axes());
-            let own = low.axes().into_iter().zip(high.axes());
-            axes.zip(own)
-                .all(|((first, last), (low, high))| first <= high && low <= last)
-        };
-        let still = &self.bodies.still;
-        let is_in = |_: usize, body: &Body| gets_to(&[body.low, body.high]);
-        !self.can_change() && !still.any(gets_to, is_in)
+        !self.can_change() && !self.bodies.still.any_in(&[low, high])
     }
 
     /// Returns how far that is, and the direction out of the side that the point meets.
@@ -688,13 +679,10 @@ impl Obstacles {
                 next(nearest, &[body.low, body.high], body)
             })
         } else {
-            let way = |room: &Room| way_to(*room, from, inverse);
-            let meet = |room: &Room, body: &Body, most: f64| {
-                let is_open = way(room) <= most;
-                is_open.then(|| body.meet(from, direction)).flatten()
-            };
+            let line = groves::Line::new(from, inverse);
+            let meet = |body: &Body| body.meet(from, direction);
             still
-                .first(limit, way, meet)
+                .first(limit, &line, meet)
                 .map(|(way, _, side)| (way, side))
         };
         self.bodies.loose().fold(found, |nearest, body| {

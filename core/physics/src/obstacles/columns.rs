@@ -3,7 +3,7 @@
 
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_macros))]
 
-use super::groves::{First, Grove};
+use super::groves::{First, Grove, Line};
 use super::{Body, Room};
 use crate::PHYSICS;
 use geometry::space::Point;
@@ -70,26 +70,26 @@ impl Still {
             .chain(all.iter().enumerate())
     }
 
-    /// Tells whether something is so for any of them with a box to which something gets. It gets the place of each among all.
-    pub fn any(
-        &self,
-        gets_to: impl Fn(&Room) -> bool,
-        is_so: impl Fn(usize, &Body) -> bool,
-    ) -> bool {
+    /// Tells whether something is so for any of them with a box that a line reaches within a length. It gets the place of each among all.
+    pub fn any_on(&self, line: &Line, length: f64, is_so: impl Fn(usize, &Body) -> bool) -> bool {
         self.grove()
-            .any(gets_to, |place| is_so(place, &self.all[place]))
+            .any_on(line, length, |place| is_so(place, &self.all[place]))
     }
 
-    /// Returns what a line meets first of them within a limit ([`Grove::first`]). It gets each body with the box around it.
+    /// Tells whether any of them has a box that touches another one.
+    pub fn any_in(&self, room: &Room) -> bool {
+        self.grove().any_in(room)
+    }
+
+    /// Returns what a line meets first of them within a limit ([`Grove::first`]).
     pub fn first<T>(
         &self,
         limit: f64,
-        way_to: impl Fn(&Room) -> f64,
-        meet: impl Fn(&Room, &Body, f64) -> Option<(f64, T)>,
+        line: &Line,
+        meet: impl Fn(&Body) -> Option<(f64, T)>,
     ) -> First<T> {
-        let rooms = self.rooms();
-        let of = |place: usize, most: f64| meet(&rooms[place], &self.all[place], most);
-        self.grove().first(limit, way_to, of)
+        self.grove()
+            .first(limit, line, |place| meet(&self.all[place]))
     }
 
     /// Returns their tree.

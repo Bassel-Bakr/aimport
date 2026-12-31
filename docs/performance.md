@@ -17,9 +17,9 @@ Letters: **B** solid blocks of the map, **Z** zones, **N** characters that are t
 | Step | How it is done now | Cost | Comment |
 |---|---|---|---|
 | Find the blocks near an upright line (movement, floor) | grid of columns, one flat list for all columns (`obstacles/columns.rs`) | O(1 + k) | needs a place inside of the grid and a small radius, else O(B) |
-| Find what a line meets first (looks, shots) | flat tree of boxes with two halves each, a fixed stack (`Grove::first`) | O(log B) if the boxes are apart, O(B) at worst | large walls and floors overlap, so it is often closer to O(B), see the counts below |
+| Find what a line meets first (looks, shots) | flat tree of boxes with four parts each, whose boxes are tested together, and a fixed stack (`Grove::first`) | O(log B) if the boxes are apart, O(B) at worst | large walls and floors overlap, so it is often closer to O(B), see the counts below |
 | Is a walking bot near a wall? (`zones/clearing.rs`) | a remembered box around all its looks in which there is nothing | 1 comparison of boxes while it stays in it, else one search of the tree | two thirds of all looks in Aimbeast find nothing within the sight of the bot **[counted]**, and its rules do not ask how far away anything beyond that is |
-| Is something on a line? | the same tree without a stack (`Grove::any`) | the same | ends at the first hit |
+| Is something on a line? | the same tree (`Grove::any_on`) | the same | ends at the first hit |
 | A line against a box | the two planes along each axis | O(1) | no division, the inverse is worked out once for each line |
 | A line against a block | one plane after the other | O(sides), 6 for a box | up to 2 dot products and 1 division for each side |
 | Exact distance between two bodies (`geometry/src/gaps.rs`) | search for the nearest point, at most a fixed number of steps | O(steps · c), 3 to 5 steps | each step goes through all corners of both bodies: 8 for a box, many more for a round block |
@@ -96,7 +96,7 @@ Frames per second on one core, measured the same day:
 | What | Size | Layout | Comment |
 |---|---|---|---|
 | Box of a block (`Room`) | 48 | in a list of its own | 6 numbers of 64 bits, fits into one line |
-| Branch of the tree (`Branch`) | 80 | in a list, each before its parts | **larger than one line**. The first half of a branch is right behind it, the other half can be anywhere |
+| Branch of the tree (`Branch`) | 256 | in a list, each before its parts: first the lower ends of all four boxes along each axis, then the upper ones | four lines that are read one after the other, for four boxes. Until 31 December 2026, it was 80 for one box |
 | Block (`Body`) | 472 | in a list | **more than 7 lines**. Corners, sides, edges and groups are lists of their own, each somewhere else in memory. So the first look at a block costs several reads that may miss the cache |
 | Columns | 8 for each entry | one list of starts, one of numbers | next to each other, as in a sort by counting |
 | Characters | – | one large value for each | all that belongs to a character is together, so a loop over one property of all of them jumps far. With N below 20, that matters little |
@@ -109,11 +109,11 @@ Each step gave the same fingerprint for 1,200 runs of 400 scenarios and the same
 |---|---|---|
 | Lists of timers are only told if something in them has changed, a remembered box without walls, no list of 512 places that is made empty for each movement | -27% | -17% |
 | Runs with the same map one after the other share its walls (`core/simulation/src/rooms.rs`), if no block of it moves | -10% more | -6% more |
+| A tree with four parts for each branch (BVH4), whose boxes lie side by side in memory and are tested together. A single block is a part of its own, without a second test | 0 to -2% more | -3 to -5% more, in two races of six rounds |
 
 What did not help:
 
 - **Ending a look for walls where the sight of the bot ends.** It is still there, because the remembered box needs it.
-- **A tree with four parts for each branch (BVH4)**, whose boxes were tested together. Its results were the same, and in two races it took between 0.1% and 2.9% less time for playing Aimbeast, which is as much as chance makes. The remembered box already avoids most of these tests, and large walls overlap, so a line gets into most boxes anyway.
 
 **Memory [measured].** 4% of the time for converting goes into reserving and freeing memory, and 98% of that is outside of the loop over the frames, where each run is prepared.
 
@@ -137,6 +137,6 @@ Not planned:
 - **A field of distances (SDF) as the answer.** It rounds edges and corners off, and rule 1 of [simulation.md](simulation.md) asks for the exact number. As a safe "nothing is near", idea 1 does the same with one number.
 - **The graphics card.** A frame needs the one before it, and one run has few bots. Rounding differs between cards.
 
-## How to keep this up to date
+## How to measure, and how to keep this up to date
 
-Whoever changes one of the parts above changes its row, too. For new counts, put counters into a copy of the code, never into the project itself, and play the scenarios of the table with seed 1 for 30 s.
+Whoever changes one of the parts above changes its row, too. Two copies of the code never share a build folder, because cargo then takes finished parts of one for the other: the first race of the BVH4 compared the old tree with itself. For new counts, put counters into a copy of the code, never into the project itself, and play the scenarios of the table with seed 1 for 30 s.

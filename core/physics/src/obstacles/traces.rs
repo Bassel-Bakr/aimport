@@ -1,9 +1,10 @@
 //! Lines and balls on their way through a map, also those that begin inside of something (0x142b0afd0 and 0x142b0c240 in KovaaKs, and
 //! what its library of shapes does for them).
 
+use super::groves::Line;
 use super::piles::{Kind, Pile};
 use super::shells::Contact;
-use super::{Body, Capsule, Obstacles, Probe, Ray, Room, way_to};
+use super::{Body, Capsule, Obstacles, Probe, Ray};
 use crate::PHYSICS;
 use geometry::solid::Solid;
 use geometry::space::Point;
@@ -187,10 +188,10 @@ impl Obstacles {
         let stops = |index: usize, body: &Body| {
             self.opens((false, index), search.as_ref()) && !body.is_veiled && is_met(body)
         };
-        let gets_to = |room: &Room| way_to(*room, from, inverse) <= length;
+        let line = Line::new(from, inverse);
         let mut loose = (self.bodies.still.len()..).zip(self.bodies.loose());
         length > PHYSICS.obstacles_traces.least
-            && (self.bodies.still.any(gets_to, stops)
+            && (self.bodies.still.any_on(&line, length, stops)
                 || loose.any(|(index, body)| stops(index, &body))
                 || self.veils.iter().any(is_met))
     }
