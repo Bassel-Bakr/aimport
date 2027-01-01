@@ -10,4 +10,5 @@
 # What the agent writes down for this computer, and what stops it
 /.claude/digests/
 /.claude/work-log.tsv
+/.claude/runs/
 /PAUSE

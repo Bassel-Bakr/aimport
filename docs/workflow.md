@@ -8,11 +8,25 @@ You report mistakes and talk about features. The agent builds, tests and opens p
 | ask for a feature | *New issue → Something is missing*, then `/discuss 42` in Claude Code |
 | let the agent start | set the label `ready`. Only yours counts, and it goes away if somebody else changes the text |
 | have it build the next one | `/work-next` in Claude Code, in the Linux of the agent |
+| have it build each ready one by itself | `python3 scripts/watch.py` in that Linux, and leave the window open |
 | see what has happened | `/digest` |
 | check a pull request | `.\check.cmd --pr 42` on Windows, in an up-to-date `master` |
 | allow a changed test or result | the same with `--accept-tests`, after you have looked at it |
 | refuse one | close it, and write why as a comment. The reason goes into `docs/decisions` |
 | stop everything | make a file `PAUSE` in the repository of the agent. Delete it to go on |
+
+## Without a command
+
+`python3 scripts/watch.py` keeps a window that looks every 5 minutes for an issue with `ready`, and stops with Ctrl+C. A round:
+
+1. brings `master` up to date. It has to be checked out, and nothing is merged.
+2. keeps the labels right, and looks at the same limits as `/work-next`.
+3. starts `claude -p "/work-next" --permission-mode auto` only if an issue is ready. Nobody can answer it, and what auto mode refuses stays refused. The next round begins after it has ended.
+4. sets the issue to `blocked` and says so in a comment if the run has written no result down, for example at a limit of use.
+
+The window shows why nothing starts, and what Claude prints, which is also in a file for each run in `.claude/runs/`. Claude prints its answer at the end of a run, so the window is quiet until then.
+
+Use only one at a time: neither a second window nor a `/work-next` that you start meanwhile is noticed. After two failures in a row nothing starts any more, as with `/work-next`. It does not limit what a run costs. [Setting up](setup-agent.md) says how the window opens when you sign in to Windows.
 
 ## What a pull request needs
 
