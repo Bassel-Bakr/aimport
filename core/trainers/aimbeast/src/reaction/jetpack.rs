@@ -112,9 +112,9 @@ impl Settings {
     }
 
     /// Returns the records of the fall.
-    pub fn fall_records(&self) -> Vec<NamedValue> {
+    pub fn fall_records(&self) -> [NamedValue; 4] {
         let is_limited = self.terminal < PHYSICS.heights.fastest_fall;
-        vec![
+        [
             ("GravityScale", number(self.gravity / pull())),
             ("LimitTerminalVelocity?", Value::Bool(is_limited)),
             ("TerminalVelocity", number(self.terminal)),

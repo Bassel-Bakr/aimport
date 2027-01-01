@@ -101,11 +101,11 @@ impl Course<'_> {
 
     /// Returns the settings of a character with a profile that flies along the path with its speed. It appears with the
     /// middle of its body at the spawn point.
-    fn settings(self, old: &Settings) -> Vec<(&'static str, String)> {
+    fn settings(self, old: &Settings) -> [(&'static str, String); 14] {
         let speed = format_number(self.speed);
         let acceleration = format_number(KOVAAKS.path_write.path_acceleration);
         let offset = format_vector([0.0, 0.0, -Rise::read(old).body()]);
-        vec![
+        [
             ("SpawnOffsetMin", offset.clone()),
             ("SpawnOffsetMax", offset),
             ("MaxSpeed", speed.clone()),

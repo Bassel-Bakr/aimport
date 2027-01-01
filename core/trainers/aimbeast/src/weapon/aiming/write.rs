@@ -88,7 +88,7 @@ fn turn_time(pattern: &Pattern, interval: f64) -> f64 {
 }
 
 /// Returns the records for the turns of a recoil pattern.
-fn pattern_records(pattern: &Pattern, interval: f64) -> Vec<NamedValue> {
+fn pattern_records(pattern: &Pattern, interval: f64) -> [NamedValue; 7] {
     let share = followed(pattern);
     let kind = if share == 1.0 {
         "PREDICTIVE"
@@ -97,7 +97,7 @@ fn pattern_records(pattern: &Pattern, interval: f64) -> Vec<NamedValue> {
     };
     let speed = AIMBEAST.weapon_aiming_write.turn / turn_time(pattern, interval);
     let end = pattern.kicks.len() as i32 + 1;
-    vec![
+    [
         ("EnableRecoil?", Value::Bool(true)),
         ("RecoilType", text(kind)),
         ("RecoilPattern", points(views(&pattern.kicks, share))),
@@ -159,7 +159,7 @@ fn views(kicks: &[Turn], share: f64) -> impl Iterator<Item = [f64; 2]> {
 
 /// Returns the records for the places of the bullets of one shot. The first one always flies to the
 /// crosshair.
-fn place_records(places: &[Turn], reasons: &mut Vec<&'static str>) -> Vec<NamedValue> {
+fn place_records(places: &[Turn], reasons: &mut Vec<&'static str>) -> [NamedValue; 6] {
     let mut places = places.to_vec();
     places.sort_by(|a, b| a.size().total_cmp(&b.size()));
     if places[0].size() > 0.0 {
@@ -179,7 +179,7 @@ fn place_records(places: &[Turn], reasons: &mut Vec<&'static str>) -> Vec<NamedV
     let places = places
         .iter()
         .map(|turn| [place(turn.right), place(turn.up)]);
-    vec![
+    [
         ("EnableRecoil?", Value::Bool(true)),
         ("RecoilType", text("PREDICTIVE (Multishot)")),
         ("RecoilPattern", points(places)),

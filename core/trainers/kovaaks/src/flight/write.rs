@@ -76,7 +76,7 @@ pub(crate) fn write(
 }
 
 /// Returns the settings of the ability without its charge.
-fn ability(boost: &Boost) -> Vec<Pair> {
+fn ability(boost: &Boost) -> [Pair; 7] {
     let (speed, follows_keys) = boost.along.map_or((0.0, true), |along| {
         let direction = if along.heading == Heading::Back {
             -1.0
@@ -85,7 +85,7 @@ fn ability(boost: &Boost) -> Vec<Pair> {
         };
         (direction * along.speed, is_along(along.heading))
     });
-    vec![
+    [
         ("AbilityDuration", format_number(0.0)),
         ("UpVelocity", format_number(boost.speed)),
         ("NegateGravityForDuration", (!boost.adds).to_string()),
