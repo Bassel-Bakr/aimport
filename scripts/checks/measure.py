@@ -69,10 +69,15 @@ def clippy(root, environment):
     return found, "" if done.returncode == 0 else done.stderr[-3000:] or "clippy failed"
 
 
+def prepare(root):
+    """Installs what the page needs and writes its help, because a new checkout has neither."""
+    for command in (["bun", "install", "--frozen-lockfile", "--silent"], ["bun", "run", "help"]):
+        run(command, root / "apps/page")
+
+
 def page(root):
     """Returns the findings of the page, and what stops its linter."""
     folder = root / "apps/page"
-    run(["bun", "install", "--frozen-lockfile", "--silent"], folder)
     rules = [part for rule, (_, limit) in PAGE_LIMITS.items() for part in ("--rule", f"{rule}: [error, {limit}]")]
     done, found = run(["bun", "lint", "--format", "json", *rules], folder), defaultdict(list)
     try:

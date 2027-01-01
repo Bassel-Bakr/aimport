@@ -34,7 +34,7 @@ GitHub does not let anybody approve their own pull request, and nobody can tell 
 
 1. Open <https://github.com/settings/apps/new>. Name: `aimport-agent` or another free one. Homepage: the address of the repository. Take the tick away from *Webhook: Active*.
 2. *Repository permissions*: **Contents**, **Issues** and **Pull requests** to *Read and write*. Leave everything else, above all *Administration* and *Workflows*.
-3. *Only on this account*, then *Create GitHub App*. Write down the *App ID*.
+3. *Only on this account*, then *Create GitHub App*. Write the *App ID* into the Linux, into `/home/agent/.config/aimport-agent.id`.
 4. *Generate a private key*. Put the file into the Linux as `/home/agent/.config/aimport-agent.pem`, owned by `agent` with mode 600, and delete the download.
 5. *Install App*, choose the account, *Only select repositories*, and there only `aimport`.
 

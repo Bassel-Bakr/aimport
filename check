@@ -61,6 +61,7 @@ def baseline():
             git("checkout", "-q", "--force", "--detach", commit, root=folder)
         else:
             git("worktree", "add", "-q", "--detach", str(folder), commit)
+        measure.prepare(folder)
         found, errors = measure.measure(folder, environment(folder))
         if errors:
             sys.exit(f"{commit} cannot be measured:\n" + "\n".join(errors))
@@ -116,6 +117,7 @@ BUILD = {"build of the tests": commands((".", [*TESTS, "--no-run"]))}
 SLOW = {
     "tests": commands((".", [*TESTS, "--no-fail-fast"])),
     "tests of the page": commands(("apps/page", ["bun", "test"])),
+    "tests of the scripts": commands((".", [sys.executable, "-m", "unittest", "discover", "-q", "-s", "scripts/workflow", "-p", "test_*.py"])),
 }
 """The steps after all of that, one after the other, because some tests have a time limit."""
 
@@ -142,7 +144,7 @@ def main():
     parser.add_argument("--fast", action="store_true", help="leave out the tests")
     is_fast, state = parser.parse_args().fast, measure.state(ROOT)
     first, then = (FAST, {}) if is_fast else ({**FAST, **BUILD}, SLOW)
-    measure.run(["bun", "install", "--frozen-lockfile", "--silent"], ROOT / "apps/page")
+    measure.prepare(ROOT)
     with ThreadPoolExecutor(len(first)) as pool:
         failed = report(first, pool.map(timed, first.values()))
     failed += report(then, map(timed, then.values()))

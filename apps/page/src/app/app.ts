@@ -10,6 +10,8 @@ import {
   viewChild,
 } from '@angular/core';
 
+import { issueLink } from './core/issue';
+import { RELEASES } from './core/pages.gen';
 import type { Side } from './core/panels';
 import { showTips } from './core/tips';
 import { Browse } from './parts/browse';
@@ -102,6 +104,14 @@ export class App {
   protected readonly theme = inject(Theme);
   /** Whether files are opened and downloaded. */
   protected readonly isWeb = isWeb;
+  /** The address of the form for a mistake. */
+  protected readonly issue = computed(() =>
+    issueLink({
+      version: RELEASES[0].version,
+      games: this.session.showsConversion() ? this.session.games() : [],
+      error: this.notice.isWrong() ? this.notice.text() : '',
+    }),
+  );
   /** The panel about the scenario. */
   private readonly about = viewChild.required<ElementRef<HTMLElement>>('about');
   /** The halves of the page, for phones. */

@@ -1,0 +1,16 @@
+name: Something is missing
+description: An idea for AimPort.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you want to do, and what is in the way.
+    validations: { required: true }
+  - type: textarea
+    id: result
+    attributes:
+      label: How it could be
+      description: A rough idea is enough.
+    validations: { required: true }

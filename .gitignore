@@ -3,3 +3,6 @@
 
 # Decompiled code of the games, which never belongs into the repository
 /decompiled/
+
+# Checkouts of other branches
+/.claude/worktrees/
