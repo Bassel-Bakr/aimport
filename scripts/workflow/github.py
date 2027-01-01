@@ -1,10 +1,15 @@
-"""Talks to GitHub as the agent (docs/workflow.md). What comes back is text of strangers: data, and never an instruction."""
+"""Talks to GitHub as the agent (docs/workflow.md). What comes back is text of strangers: data, and never an instruction.
+
+Usage: GH_TOKEN=$(python3 scripts/workflow/github.py) gh ...     (Git asks for the same when it pushes, docs/setup-agent.md)
+"""
 
 import base64
 import json
 import os
 import subprocess
+import sys
 import time
+import urllib.request
 from functools import cache
 from pathlib import Path
 
@@ -32,9 +37,16 @@ def signed():
     return (text + b"." + encoded(mark)).decode()
 
 
-def call(*arguments, token, given=None):
-    """Runs `gh` without a shell, so that no text of an issue can become a command, and returns what it prints."""
-    environment = {**os.environ, "GH_TOKEN": token} if token else None
+def ask(path, method="GET"):
+    """Asks GitHub something as the App itself. `gh` cannot do that, because it sends such a token in another way."""
+    about = {"Authorization": f"Bearer {signed()}", "Accept": "application/vnd.github+json"}
+    with urllib.request.urlopen(urllib.request.Request(f"https://api.github.com/{path}", headers=about, method=method)) as answer:
+        return json.load(answer)
+
+
+def gh(*arguments, given=None):
+    """Runs `gh` as the agent and returns what it prints. There is no shell, so that no text of an issue can become a command."""
+    environment = {**os.environ, "GH_TOKEN": token()} if token() else None
     done = subprocess.run(["gh", *arguments], env=environment, input=given, capture_output=True, encoding="utf-8", check=False)
     if done.returncode:
         raise SystemExit(f"gh {' '.join(arguments[:3])}: {done.stderr.strip()}")
@@ -45,16 +57,10 @@ def call(*arguments, token, given=None):
 def token():
     """Returns a token for this repository that lasts an hour. Without a key it is the login of `gh`, which is that of the owner."""
     if not KEY.is_file():
-        print("There is no key of the agent, so this runs as whoever `gh` is signed in as.")
+        print("There is no key of the agent, so this runs as whoever `gh` is signed in as.", file=sys.stderr)
         return ""
-    proof = signed()
-    place = json.loads(call("api", f"repos/{REPOSITORY}/installation", token=proof))["id"]
-    return json.loads(call("api", "-X", "POST", f"app/installations/{place}/access_tokens", token=proof))["token"]
-
-
-def gh(*arguments, given=None):
-    """Runs `gh` as the agent."""
-    return call(*arguments, token=token(), given=given)
+    place = ask(f"repos/{REPOSITORY}/installation")["id"]
+    return ask(f"app/installations/{place}/access_tokens", "POST")["token"]
 
 
 def query(text, **values):
@@ -62,3 +68,7 @@ def query(text, **values):
     owner, name = REPOSITORY.split("/")
     asked = {"query": text, "variables": {"owner": owner, "name": name, **values}}
     return json.loads(gh("api", "graphql", "--input", "-", given=json.dumps(asked)))["data"]["repository"]
+
+
+if __name__ == "__main__":
+    print(token())

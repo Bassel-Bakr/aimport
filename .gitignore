@@ -6,3 +6,8 @@
 
 # Checkouts of other branches
 /.claude/worktrees/
+
+# What the agent writes down for this computer, and what stops it
+/.claude/digests/
+/.claude/work-log.tsv
+/PAUSE
