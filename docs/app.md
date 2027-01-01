@@ -179,6 +179,8 @@ a list of their sections on the left. "Back" above it, "About" and the Esc key g
 
 The icon of GitHub at the top of the page, beside "About", leads to the repository.
 
+**Reporting a mistake.** The bug beside it opens the form for mistakes on GitHub in the browser, with the version of AimPort, the direction of the conversion that is shown, and the last error. Names of folders are taken out of the error, because they can have the name of a person. AimPort sends nothing itself, and cannot attach the file: the form asks for it, and says that everybody can read it.
+
 ## How it is built
 
 The page is an Angular project in `apps/page`. `cargo build` builds it with Bun (`apps/desktop/build.rs`) and puts the result into

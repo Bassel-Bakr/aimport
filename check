@@ -116,6 +116,7 @@ BUILD = {"build of the tests": commands((".", [*TESTS, "--no-run"]))}
 SLOW = {
     "tests": commands((".", [*TESTS, "--no-fail-fast"])),
     "tests of the page": commands(("apps/page", ["bun", "test"])),
+    "tests of the scripts": commands((".", [sys.executable, "-m", "unittest", "discover", "-q", "-s", "scripts/workflow", "-p", "test_*.py"])),
 }
 """The steps after all of that, one after the other, because some tests have a time limit."""
 

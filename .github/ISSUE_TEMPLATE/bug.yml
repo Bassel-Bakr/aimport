@@ -1,0 +1,47 @@
+name: Something is wrong
+description: A scenario converts or plays in another way than it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Everybody can read this**, also the file that you attach. Only send scenarios that you may share.
+  - type: textarea
+    id: file
+    attributes:
+      label: Source file
+      description: Pull the `.sce` or `.scen` file into this field. If GitHub refuses it, put it into a `.zip` first. A link to the workshop works too.
+    validations: { required: true }
+  - type: input
+    id: direction
+    attributes:
+      label: Direction
+      placeholder: KovaaKs to Aimbeast
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should happen
+      description: How it is in the original.
+    validations: { required: true }
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happens instead
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Version of AimPort
+      description: It is at the top of "What is new" in the app.
+    validations: { required: true }
+  - type: input
+    id: game
+    attributes:
+      label: Version of the game
+      description: Of the one in which you have seen it.
+    validations: { required: true }
+  - type: textarea
+    id: picture
+    attributes:
+      label: Picture or video
