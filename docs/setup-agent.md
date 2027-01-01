@@ -99,6 +99,17 @@ The last line creates the labels, and says how many issues are open. If it says 
 
 *Bypass list*: only *Repository admin*, with *For pull requests only*. That is you, and you need it for your own pull requests, which nobody else can approve. The agent is no admin. Required status checks stay off, because all checks run on your computer (`docs/checks.md`).
 
-## 4. The hooks, last of all
+## 4. Start with Windows, if you like
+
+`python3 scripts/watch.py` (`docs/workflow.md`) can open by itself when you sign in. In PowerShell, once:
+
+    $action = New-ScheduledTaskAction -Execute wsl.exe -Argument '-d aimport --cd /home/agent/aimport -- bash -lic "python3 scripts/watch.py"'
+    $trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
+    $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+    Register-ScheduledTask -TaskName "AimPort agent" -Action $action -Trigger $trigger -Settings $settings
+
+Without `$settings`, Windows would end it after three days and not start it on battery. `bash -lic` reads the files that put `claude`, `cargo` and `bun` on the path. `Unregister-ScheduledTask -TaskName "AimPort agent"` takes it away again.
+
+## 5. The hooks, last of all
 
 After this, nobody but you can change the checks with Claude, so everything else has to be done before. `docs/checks.md` has the text for the settings. The guard against made-up numbers is only in your checkout on Windows until you add it too.
