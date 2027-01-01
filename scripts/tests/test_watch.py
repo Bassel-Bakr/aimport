@@ -1,6 +1,7 @@
 """Tests `scripts/watch.py` with a made-up Claude and GitHub (#6)."""
 
 import contextlib
+import functools
 import io
 import json
 import subprocess
@@ -14,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import watch
 
+import github
 import issues
 import work
 
@@ -131,6 +133,14 @@ class Rounds(Folder):
         self.assertEqual(edit[-5:-1], ("--add-label", "blocked", "--remove-label", "in-progress"))
         self.assertEqual(comment[:3], ("issue", "comment", "8"))
         self.assertIn("without a result", comment[-1])
+
+    def test_a_run_longer_than_a_token(self):
+        """A run without a result gets a new token for what comes after it, because one lasts only an hour (#6)."""
+        self.open, tokens, used = [issue(8)], iter(["before", "after"]), []
+        self.patch(github, "token", functools.cache(lambda: next(tokens)))
+        self.patch(work, "gh", lambda *arguments, given=None: used.append(github.token()) or self.gh(*arguments, given=given))
+        self.round()
+        self.assertEqual(used, ["before", "after", "after"])
 
     def test_a_result(self):
         """A run with a result changes no label and gets no comment (#6)."""

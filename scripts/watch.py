@@ -39,6 +39,7 @@ def one_round():
     """Starts Claude if there is something to do. The scripts of the queue are only loaded after the update, so that they are the new ones."""
     if reason := update():
         sys.exit(f"STOP: {reason}")
+    import github
     import issues
     import work
 
@@ -48,19 +49,18 @@ def one_round():
     before = work.log()
     if reason := work.stopped(work.PAUSE.is_file(), [line["result"] for line in before if line["result"] in ("done", "blocked")], waiting):
         sys.exit(f"STOP: {reason}")
-    issue = work.choose(issues.read(), issues.has_spec)
-    if issue is None:
+    if (issue := work.choose(issues.read(), issues.has_spec)) is None:
         sys.exit("STOP: no issue is ready")
     number = str(issue["number"])
     print(f"#{number}: Claude starts", flush=True)
-    folder = ROOT / ".claude" / "runs"
-    folder.mkdir(parents=True, exist_ok=True)
-    file = folder / f"{datetime.datetime.now():%Y-%m-%d-%H%M%S}-{number}.log"
+    file = ROOT / ".claude" / "runs" / f"{datetime.datetime.now():%Y-%m-%d-%H%M%S}-{number}.log"
+    file.parent.mkdir(parents=True, exist_ok=True)
     with file.open("w", encoding="utf-8") as kept, subprocess.Popen(CLAUDE, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace") as claude:
         for line in claude.stdout:
             print(line, end="", flush=True)
             kept.write(line)
     if all(line["issue"] != number for line in work.log()[len(before) :]):
+        github.token.cache_clear()
         work.finish("blocked", number, "", "", "", "")
         said = f"The run of Claude ended without a result, for example at a limit of use. What it printed is in `{file.relative_to(ROOT).as_posix()}` on the computer of the agent."
         work.gh("issue", "comment", number, "--repo", work.REPOSITORY, "--body-file", "-", given=said)
