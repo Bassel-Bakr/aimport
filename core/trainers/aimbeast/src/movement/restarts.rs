@@ -35,9 +35,9 @@ pub(crate) fn name(profile: &str) -> String {
 }
 
 /// Returns the records of a bot for the short movement profile with this name and time.
-pub(crate) fn records(name: &str, time: Range) -> Vec<NamedValue> {
+pub(crate) fn records(name: &str, time: Range) -> [NamedValue; 5] {
     let [profile, weight, has_time, min, max] = PROFILES[0];
-    vec![
+    [
         (profile, scenario_text(name)),
         (weight, number(1.0)),
         (has_time, Value::Bool(true)),

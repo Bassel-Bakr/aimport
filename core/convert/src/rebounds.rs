@@ -173,7 +173,7 @@ fn length(way: [f32; 3]) -> f32 {
 
 impl Trace {
     /// Returns its lists.
-    fn lists(&self) -> [&Vec<f32>; 3] {
+    fn lists(&self) -> [&[f32]; 3] {
         [&self.heights, &self.climbs, &self.sides]
     }
 
@@ -203,7 +203,7 @@ impl Trace {
         if self.heights.is_empty() || other.heights.is_empty() {
             return f64::INFINITY;
         }
-        let [heights, climbs, _] = self.lists().map(|own| spread(own));
+        let [heights, climbs, _] = self.lists().map(spread);
         let units = [heights, climbs, mean(&self.sides)];
         let lists = self.lists().into_iter().zip(other.lists()).zip(units);
         let lists = lists.map(|((own, other), unit)| apart(own, other) / unit.max(1.0));

@@ -97,9 +97,9 @@ fn fitting(approach: &Approach) -> Growth {
 }
 
 /// Returns the records that let a bot grow like one that flies at the player.
-pub(crate) fn records(approach: &Approach) -> Vec<NamedValue> {
+pub(crate) fn records(approach: &Approach) -> [NamedValue; 9] {
     let Growth { sizes, times, .. } = fitting(approach);
-    vec![
+    [
         ("EnableSizeShifting?", Value::Bool(true)),
         ("SizeShiftingType", text("SEQUENCE")),
         ("InitialSizeMultiplier", number(sizes[0])),

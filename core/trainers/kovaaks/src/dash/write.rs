@@ -101,9 +101,9 @@ fn ability(dash: &Dash, speed: f64) -> Vec<Pair> {
 
 /// Returns the settings of an ability that only hits use, with a chance that each one does. Its charge
 /// is back by the end of the dash, and so is the reaction. Without a delay, the game would never use it.
-fn reaction(dash: &Dash, chance: f64) -> Vec<Pair> {
+fn reaction(dash: &Dash, chance: f64) -> [Pair; 10] {
     let ready = format_number(dash.time.max(KOVAAKS.common_ability.shortest_try));
-    vec![
+    [
         ("AIUseInCombat", false.to_string()),
         ("AIUseOutOfCombat", false.to_string()),
         ("ChargesOnSpawn", format_number(1.0)),
