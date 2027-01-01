@@ -31,13 +31,12 @@ def git(*command, root=ROOT):
 
 
 MAIN = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")).parent
-"""The main checkout, which keeps builds and results for all worktrees."""
+"""The main checkout, which keeps results for all worktrees."""
 
-TARGET = Path(os.environ.get("CARGO_TARGET_DIR", MAIN / "target" / "check"))
-"""The folder for the builds of this check."""
-
-ENVIRONMENT = {**os.environ, "CARGO_TARGET_DIR": str(TARGET), "CLIPPY_CONF_DIR": str(ROOT)}
-"""What the tools are told. An older version is measured with the limits of this one."""
+def environment(root):
+    """Returns what the tools are told. Each checkout has builds of its own, because Cargo takes those of the same crate in two
+    checkouts for the same. An older version is measured with the limits of this one."""
+    return {**os.environ, "CARGO_TARGET_DIR": str(root / "target" / "check"), "CLIPPY_CONF_DIR": str(ROOT)}
 
 
 def commands(*all_commands):
@@ -45,7 +44,7 @@ def commands(*all_commands):
 
     def step():
         """Runs them."""
-        ran = ((command, measure.run(command, ROOT / folder, env=ENVIRONMENT)) for folder, command in all_commands)
+        ran = ((command, measure.run(command, ROOT / folder, env=environment(ROOT))) for folder, command in all_commands)
         return [f"{' '.join(command)}\n{(done.stdout + done.stderr)[-4000:]}" for command, done in ran if done.returncode]
 
     return step
@@ -62,7 +61,7 @@ def baseline():
             git("checkout", "-q", "--force", "--detach", commit, root=folder)
         else:
             git("worktree", "add", "-q", "--detach", str(folder), commit)
-        found, errors = measure.measure(folder, ENVIRONMENT)
+        found, errors = measure.measure(folder, environment(folder))
         if errors:
             sys.exit(f"{commit} cannot be measured:\n" + "\n".join(errors))
         cache.parent.mkdir(parents=True, exist_ok=True)
@@ -72,7 +71,7 @@ def baseline():
 
 def limits():
     """Returns what is larger than allowed and was not already so, and new warnings."""
-    found, errors = measure.measure(ROOT, ENVIRONMENT)
+    found, errors = measure.measure(ROOT, environment(ROOT))
     return errors or measure.worse(baseline(), found)
 
 
