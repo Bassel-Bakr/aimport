@@ -49,7 +49,7 @@ def one_round():
     before = work.log()
     if reason := work.stopped(work.PAUSE.is_file(), [line["result"] for line in before if line["result"] in ("done", "blocked")], waiting):
         sys.exit(f"STOP: {reason}")
-    if (issue := work.choose(issues.read(), issues.has_spec)) is None:
+    if (issue := work.choose(issues.read())) is None:
         sys.exit("STOP: no issue is ready")
     number = str(issue["number"])
     print(f"#{number}: Claude starts", flush=True)

@@ -2,8 +2,6 @@
 
 import datetime
 import unittest
-from pathlib import Path
-from tempfile import TemporaryDirectory
 
 import digest
 import pulls
@@ -45,14 +43,13 @@ class Pulls(unittest.TestCase):
         """Tests and written files do not count, and nothing is larger than the largest feature."""
         self.check(pull(**{"core/a.rs": 41}), says="41 lines")
         self.check(pull(**{"core/a.rs": 40, "core/a/tests.rs": 500, "Cargo.lock": 90, "docs/a.md": 90}))
-        self.check(pull("feat(#2): a large one", **{"core/a.rs": 400}), allowed=900, says="may add 360")
+        self.check(pull("feat(#2): a large one", **{"core/a.rs": 400}), allowed=pulls.budget("feat", "**Lines:** 900"), says="may add 360")
         self.check(pull("refactor(#2): a long one", **{"core/a.rs": 400}), allowed=None)
 
     def test_budget_of_a_feature(self):
-        """It stands in its file in `specs`."""
-        with TemporaryDirectory() as folder:
-            (Path(folder) / "2-size.md").write_text("# 2\n\n**Lines:** 130 net\n", "utf-8")
-            self.assertEqual([pulls.budget(kind, number, Path(folder)) for kind, number in (("feat", 2), ("feat", 3), ("fix", 2), ("docs", 2))], [130, 0, 40, None])
+        """It stands in the text of its issue. Without one, the largest counts."""
+        text = "A larger size\r\n\r\n**Lines:** 130 net\r\n"
+        self.assertEqual([pulls.budget(*one) for one in (("feat", text), ("feat", "A larger size"), ("fix", text), ("docs", text))], [130, 360, 40, None])
 
     def test_kinds(self):
         """Docs are only texts, a refactoring changes no result, and nothing proves that something is faster yet."""
@@ -80,6 +77,10 @@ class Queue(unittest.TestCase):
         self.assertIn("row", work.stopped(False, ["done", "blocked", "blocked"], 0))
         self.assertIn("3", work.stopped(False, [], 3))
 
+    def test_there_is_one_log(self):
+        """A result that is written down in a worktree is in the log of the main checkout, where `scripts/watch.py` looks for it (#6)."""
+        self.assertTrue((work.LOG.parents[1] / ".git").is_dir())
+
     def test_mistakes_repeat(self):
         """A cause counts from its second mistake on, and begins anew with a guard."""
         lines = [{"issue": str(number), "result": result, "cause": cause} for number, result, cause in ((1, "done", "wrong unit"), (2, "refused", "wrong unit"), (3, "done", "missing default"), (4, "blocked", ""))]
@@ -91,8 +92,8 @@ class Queue(unittest.TestCase):
     def test_the_oldest_comes_first(self):
         """Only what the owner wants and what nobody works on is taken."""
         some = [issue(number=9, ready_by=OWNER), issue(number=4, ready_by="somebody"), issue(number=5, labels=["bug", "blocked"], ready_by=OWNER), issue(number=7, ready_by=OWNER)]
-        self.assertEqual(work.choose(some, lambda _: False)["number"], 7)
-        self.assertIsNone(work.choose(some[1:3], lambda _: False))
+        self.assertEqual(work.choose(some)["number"], 7)
+        self.assertIsNone(work.choose(some[1:3]))
 
 
 class Digest(unittest.TestCase):

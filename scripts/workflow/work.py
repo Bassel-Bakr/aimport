@@ -8,14 +8,15 @@ Usage: python scripts/workflow/work.py next
 import csv
 import datetime
 import json
+import subprocess
 import sys
 from pathlib import Path
 
 import issues
 from github import OWNER, REPOSITORY, gh
 
-ROOT = Path(__file__).resolve().parents[2]
-"""The folder of the repository."""
+ROOT = Path(subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=Path(__file__).parent, capture_output=True, encoding="utf-8", check=True).stdout.strip()).parent
+"""The main checkout, also when this runs in a worktree. So there is only one log."""
 
 PAUSE = ROOT / "PAUSE"
 """As long as this file is there, nothing new begins."""
@@ -63,10 +64,10 @@ def stopped(is_paused, results, waiting):
     return f"{waiting} pull requests wait for the owner" if waiting >= WAITING else ""
 
 
-def choose(open_issues, has_spec):
+def choose(open_issues):
     """Returns the oldest issue that the owner wants, or nothing."""
     ready = [issue for issue in open_issues if "ready" in issues.labels(issue) and not issues.labels(issue) & {"in-progress", "blocked"}]
-    fine = [issue for issue in ready if not issues.refused(issue, has_spec(issue["number"]))]
+    fine = [issue for issue in ready if not issues.refused(issue)]
     return min(fine, key=lambda issue: issue["number"], default=None)
 
 
@@ -76,7 +77,7 @@ def begin():
     waiting = sum(pull["author"]["login"] != OWNER for pull in pulls)
     if reason := stopped(PAUSE.is_file(), [line["result"] for line in log() if line["result"] in ("done", "blocked")], waiting):
         sys.exit(f"STOP: {reason}")
-    issue = choose(issues.read(), issues.has_spec)
+    issue = choose(issues.read())
     if issue is None:
         sys.exit("STOP: no issue is ready")
     gh("issue", "edit", str(issue["number"]), "--repo", REPOSITORY, "--add-label", "in-progress")
