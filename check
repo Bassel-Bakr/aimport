@@ -10,6 +10,7 @@ import json
 import os
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -114,17 +115,24 @@ SLOW = {
 """The steps after them."""
 
 
+def timed(step):
+    """Runs a step and returns what is wrong, and how many seconds it took."""
+    start = time.monotonic()
+    return step(), time.monotonic() - start
+
+
 def main():
-    """Runs the steps and stops with an error if one finds something."""
+    """Runs the steps side by side, and stops with an error if one finds something."""
     parser = argparse.ArgumentParser(description="Checks everything that a change has to fulfil.")
     parser.add_argument("--fast", action="store_true", help="leave out the tests")
     is_fast, state, failed = parser.parse_args().fast, measure.state(ROOT), []
     steps = FAST if is_fast else {**FAST, **SLOW}
-    for name, step in steps.items():
-        start, wrong = time.monotonic(), step()
-        print(f"{'FAILED' if wrong else 'ok':6} {name} ({time.monotonic() - start:.0f} s)", flush=True)
-        print("".join(f"  {line}\n" for line in wrong), end="")
-        failed += [name] if wrong else []
+    measure.run(["bun", "install", "--frozen-lockfile", "--silent"], ROOT / "apps/page")
+    with ThreadPoolExecutor(len(steps)) as pool:
+        for name, (wrong, seconds) in zip(steps, pool.map(timed, steps.values())):
+            print(f"{'FAILED' if wrong else 'ok':6} {name} ({seconds:.0f} s)", flush=True)
+            print("".join(f"  {line}\n" for line in wrong), end="")
+            failed += [name] if wrong else []
     if failed:
         sys.exit(f"{len(failed)} failed: {', '.join(failed)}")
     if not is_fast and state == measure.state(ROOT):
