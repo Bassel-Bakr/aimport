@@ -1,0 +1,4 @@
+#!/bin/sh
+# Runs Python for the hooks of Claude Code. On Windows, python3 can be a program that only opens the store.
+python3 -c "" 2>/dev/null && exec python3 "$@"
+exec python "$@"

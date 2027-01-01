@@ -32,11 +32,11 @@ Only the owner turns the last two on, with this text in `.claude/settings.json`.
 {
   "hooks": {
     "PreToolUse": [
-      { "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/checks/hook.py\" before" }] },
-      { "matcher": "Bash|PowerShell|Edit|Write|NotebookEdit|mcp__serena__.*", "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/numbers.py\"", "timeout": 20 }] }
+      { "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "sh \"$CLAUDE_PROJECT_DIR/scripts/checks/python\" \"$CLAUDE_PROJECT_DIR/scripts/checks/hook.py\" before" }] },
+      { "matcher": "Bash|PowerShell|Edit|Write|NotebookEdit|mcp__serena__.*", "hooks": [{ "type": "command", "command": "sh \"$CLAUDE_PROJECT_DIR/scripts/checks/python\" \"$CLAUDE_PROJECT_DIR/.claude/hooks/numbers.py\"", "timeout": 20 }] }
     ],
-    "PostToolUse": [{ "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/checks/hook.py\" after" }] }],
-    "Stop": [{ "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/checks/hook.py\" stop", "timeout": 900 }] }]
+    "PostToolUse": [{ "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "sh \"$CLAUDE_PROJECT_DIR/scripts/checks/python\" \"$CLAUDE_PROJECT_DIR/scripts/checks/hook.py\" after" }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "sh \"$CLAUDE_PROJECT_DIR/scripts/checks/python\" \"$CLAUDE_PROJECT_DIR/scripts/checks/hook.py\" stop", "timeout": 900 }] }]
   }
 }
 ```
