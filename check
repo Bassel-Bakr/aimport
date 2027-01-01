@@ -107,11 +107,17 @@ FAST = {
 }
 """The steps that are quick, each with a function that returns what is wrong."""
 
+TESTS = ["cargo", "test", "--profile", "quick", "--workspace", "--locked", "-q"]
+"""What runs the tests of Rust."""
+
+BUILD = {"build of the tests": commands((".", [*TESTS, "--no-run"]))}
+"""What runs beside the quick steps if the tests follow."""
+
 SLOW = {
-    "tests": commands((".", ["cargo", "test", "--profile", "quick", "--workspace", "--locked", "--no-fail-fast", "-q"])),
+    "tests": commands((".", [*TESTS, "--no-fail-fast"])),
     "tests of the page": commands(("apps/page", ["bun", "test"])),
 }
-"""The steps after them."""
+"""The steps after all of that, one after the other, because some tests have a time limit."""
 
 
 def timed(step):
@@ -120,18 +126,26 @@ def timed(step):
     return step(), time.monotonic() - start
 
 
+def report(names, results):
+    """Prints how each step went, and returns the names of those that failed."""
+    failed = []
+    for name, (wrong, seconds) in zip(names, results):
+        print(f"{'FAILED' if wrong else 'ok':6} {name} ({seconds:.0f} s)", flush=True)
+        print("".join(f"  {line}\n" for line in wrong), end="", flush=True)
+        failed += [name] if wrong else []
+    return failed
+
+
 def main():
-    """Runs the steps side by side, and stops with an error if one finds something."""
+    """Runs the steps, and stops with an error if one finds something."""
     parser = argparse.ArgumentParser(description="Checks everything that a change has to fulfil.")
     parser.add_argument("--fast", action="store_true", help="leave out the tests")
-    is_fast, state, failed = parser.parse_args().fast, measure.state(ROOT), []
-    steps = FAST if is_fast else {**FAST, **SLOW}
+    is_fast, state = parser.parse_args().fast, measure.state(ROOT)
+    first, then = (FAST, {}) if is_fast else ({**FAST, **BUILD}, SLOW)
     measure.run(["bun", "install", "--frozen-lockfile", "--silent"], ROOT / "apps/page")
-    with ThreadPoolExecutor(len(steps)) as pool:
-        for name, (wrong, seconds) in zip(steps, pool.map(timed, steps.values())):
-            print(f"{'FAILED' if wrong else 'ok':6} {name} ({seconds:.0f} s)", flush=True)
-            print("".join(f"  {line}\n" for line in wrong), end="")
-            failed += [name] if wrong else []
+    with ThreadPoolExecutor(len(first)) as pool:
+        failed = report(first, pool.map(timed, first.values()))
+    failed += report(then, map(timed, then.values()))
     if failed:
         sys.exit(f"{len(failed)} failed: {', '.join(failed)}")
     if not is_fast and state == measure.state(ROOT):
