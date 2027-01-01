@@ -6,14 +6,10 @@ Usage: python scripts/workflow/issues.py
 import json
 import re
 from dataclasses import dataclass, field
-from pathlib import Path
 
 from github import OWNER, REPOSITORY, gh, query
 
-SPECS = Path(__file__).resolve().parents[2] / "specs"
-"""The folder with what a feature has to do. The name of each file begins with the number of its issue."""
-
-LABELS = {"needs-info": "d93f0b", "needs-discussion": "fbca04", "ready": "0e8a16", "in-progress": "1d76db", "blocked": "b60205"}
+LABELS = {"needs-info": "d93f0b", "ready": "0e8a16", "in-progress": "1d76db", "blocked": "b60205"}
 """The states of an issue with their colours."""
 
 EMPTY = "_No response_"
@@ -74,7 +70,7 @@ def missing(body):
     return lacks if has_file else ["Source file", *lacks]
 
 
-def refused(issue, has_spec):
+def refused(issue):
     """Returns why `ready` does not count, or nothing. Only the owner may set it, and only for what they have read."""
     events = issue["timelineItems"]["nodes"]
     given = [event for event in events if event["__typename"] == "LabeledEvent" and event["label"]["name"] == "ready"]
@@ -85,8 +81,8 @@ def refused(issue, has_spec):
     edits += [(event["createdAt"], login(event["actor"])) for event in events if event["__typename"] == "RenamedTitleEvent"]
     if any(when > since and who != OWNER for when, who in edits):
         return "The text was changed after it became `ready`, so it has to be read again."
-    if "enhancement" in labels(issue) and not has_spec:
-        return "A feature needs a file in `specs` first, which `/discuss` writes."
+    if "<!--" in issue["body"]:
+        return "The text has a part that GitHub does not show (`<!--`), so nobody can have read it."
     return ""
 
 
@@ -101,19 +97,16 @@ def alike(issue, others):
     return [other["number"] for other in others if other["number"] < issue["number"] and marks(issue) & marks(other)]
 
 
-def decide(issue, others, has_spec):
+def decide(issue, others):
     """Returns what has to change about an issue."""
     change, has = Change(), labels(issue)
     if "bug" in has and (lacks := missing(issue["body"])):
         change.add, change.say = {"needs-info"}, {f"missing {', '.join(lacks)}": "To look into this, we still need: " + ", ".join(f"**{name}**" for name in lacks) + ". Please edit the text above."}
     elif "needs-info" in has:
         change.remove = {"needs-info"}
-    if "ready" in has and (reason := refused(issue, has_spec)):
+    if "ready" in has and (reason := refused(issue)):
         change.remove |= {"ready"}
         change.say[f"refused {issue['timelineItems']['nodes'][-1]['createdAt'] if issue['timelineItems']['nodes'] else ''}"] = reason
-        has -= {"ready"}
-    if "enhancement" in has and not has & {"ready", "in-progress", "blocked"}:
-        change.add |= {"needs-discussion"}
     if same := alike(issue, others):
         change.say["alike"] = "This may be the same as " + ", ".join(f"#{number}" for number in same) + "."
     change.add -= has
@@ -145,11 +138,6 @@ def read():
         after = page["pageInfo"]["endCursor"]
 
 
-def has_spec(number):
-    """Tells whether a feature has a file in `specs`."""
-    return any(SPECS.glob(f"{number}-*.md"))
-
-
 def main():
     """Makes the labels that are missing, and goes through all open issues."""
     there = {label["name"] for label in json.loads(gh("label", "list", "--repo", REPOSITORY, "--limit", "200", "--json", "name"))}
@@ -157,7 +145,7 @@ def main():
         gh("label", "create", name, "--repo", REPOSITORY, "--color", LABELS[name])
     issues = read()
     for issue in issues:
-        apply(issue, decide(issue, issues, has_spec(issue["number"])))
+        apply(issue, decide(issue, issues))
     print(f"{len(issues)} open issues are looked through.")
 
 

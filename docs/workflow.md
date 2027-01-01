@@ -5,8 +5,8 @@ You report mistakes and talk about features. The agent builds, tests and opens p
 | You want to | Do this |
 |---|---|
 | report a mistake | the bug at the top of the app, or *New issue → Something is wrong* on GitHub |
-| ask for a feature | *New issue → Something is missing*, then `/discuss 42` in Claude Code |
-| let the agent start | set the label `ready`. Only yours counts, and it goes away if somebody else changes the text |
+| ask for a feature | `/discuss` and what you want, in Claude Code. It writes the issue. Or write it yourself with *New issue → Something is missing* |
+| let the agent start | set the label `ready`. Only yours counts, and it goes away if somebody else changes the text, or if a part of it is hidden |
 | have it build the next one | `/work-next` in Claude Code, in the Linux of the agent |
 | have it build each ready one by itself | `python3 scripts/watch.py` in that Linux, and leave the window open |
 | see what has happened | `/digest` |
@@ -31,12 +31,18 @@ Use only one at a time: neither a second window nor a `/work-next` that you star
 ## What a pull request needs
 
 - A title such as `fix(#42): keep target size`, a branch such as `42-target-size`, and `Fixes #42` in its text. The issue is open and you have set `ready`.
-- **Kinds:** feat, fix, perf, refactor, test, docs, build, ci, chore. A `fix` has a test that fails without it. A `feat` has a file in `specs`. A `refactor` changes no result. `docs` has only texts. `perf` is refused until there is a benchmark.
-- **Lines**, without tests, texts and generated files: 40 for a fix, and for a feature what its file says, up to 360. What is larger has to be split.
+- **Kinds:** feat, fix, perf, refactor, test, docs, build, ci, chore. A `fix` has a test that fails without it. A `refactor` changes no result. `docs` has only texts. `perf` is refused until there is a benchmark.
+- **Lines**, without tests, texts and generated files: 40 for a fix, and for a feature what its issue says, or else 360. That is also the most. What is larger has to be split.
 
 `./check --pr` also says who has to look at it. Small fixes, refactorings and docs that change no result, dependency, picture or protected file could go in alone one day. For now everything needs you.
 
 The agent stops if three pull requests wait for you, or if two issues in a row have failed.
+
+## Conflicts
+
+If something that you have merged gets in the way of a waiting pull request, the agent resolves that before it begins anything new, runs the checks again and pushes. Your approval is gone then, because the code is another one. If it is not clear what is right, it asks you on the issue and sets `blocked`. It does this only for its own pull requests.
+
+`./check --pr` tests a pull request together with the newest `master`, so it also finds two changes that fit together for Git, but not for the program.
 
 ## The same mistake again
 
@@ -47,7 +53,6 @@ Each fix has a test, so the same mistake cannot come back. For the same *kind* o
 | Label | Meaning |
 |---|---|
 | `needs-info` | the report lacks something, and a comment says what |
-| `needs-discussion` | a feature without a file in `specs` |
 | `ready` | you want it built |
 | `in-progress` | the agent works on it |
 | `blocked` | the agent has a question for you |

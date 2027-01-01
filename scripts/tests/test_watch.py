@@ -113,7 +113,7 @@ class Rounds(Folder):
     def test_limits(self):
         """No Claude starts with `PAUSE`, three waiting pull requests or two failures in a row (#6)."""
         self.open = [issue(8)]
-        self.pulls = [{"author": {"login": "agent"}}] * work.WAITING
+        self.pulls = [{"author": {"login": work.AGENT}, "headRefName": "7-a", "mergeable": "MERGEABLE"}] * work.WAITING
         self.assertIn("pull requests wait", self.round())
         self.pulls = []
         work.PAUSE.touch()
@@ -123,6 +123,12 @@ class Rounds(Folder):
             work.finish("blocked", number, "", "", "", "")
         self.assertIn("have failed", self.round())
         self.assertEqual(self.runs(), [])
+
+    def test_conflicts(self):
+        """A pull request with conflicts starts Claude too, also if it is the last one that may wait (#6)."""
+        self.open = [issue(8)]
+        self.pulls = [{"author": {"login": work.AGENT}, "headRefName": "8-a", "mergeable": "CONFLICTING"}] * work.WAITING
+        self.assertIn("#8: Claude starts", self.round(result(8)))
 
     def test_no_result(self):
         """A run without a result blocks the issue, says so, and counts as a failure (#6)."""

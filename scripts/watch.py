@@ -4,7 +4,6 @@ Usage: python3 scripts/watch.py     Ctrl+C stops it.
 """
 
 import datetime
-import json
 import subprocess
 import sys
 import time
@@ -44,14 +43,8 @@ def one_round():
     import work
 
     issues.main()
-    pulls = json.loads(work.gh("pr", "list", "--repo", work.REPOSITORY, "--limit", "100", "--json", "author,isDraft"))
-    waiting = sum(pull["author"]["login"] != work.OWNER for pull in pulls)
     before = work.log()
-    if reason := work.stopped(work.PAUSE.is_file(), [line["result"] for line in before if line["result"] in ("done", "blocked")], waiting):
-        sys.exit(f"STOP: {reason}")
-    if (issue := work.choose(issues.read(), issues.has_spec)) is None:
-        sys.exit("STOP: no issue is ready")
-    number = str(issue["number"])
+    number = str(work.upcoming()[0]["number"])
     print(f"#{number}: Claude starts", flush=True)
     file = ROOT / ".claude" / "runs" / f"{datetime.datetime.now():%Y-%m-%d-%H%M%S}-{number}.log"
     file.parent.mkdir(parents=True, exist_ok=True)
