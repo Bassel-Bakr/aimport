@@ -46,6 +46,7 @@ dbg_macro = "deny"
 disallowed_macros = "allow"
 disallowed_methods = "allow"
 todo = "deny"
+too_many_arguments = "allow"
 undocumented_unsafe_blocks = "deny"
 
 [workspace.dependencies]

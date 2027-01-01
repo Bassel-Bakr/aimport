@@ -1,3 +1,8 @@
+# The limits of a function, which only `./check` looks at (scripts/checks/measure.py has them for the page).
+too-many-lines-threshold = 40
+too-many-arguments-threshold = 4
+cognitive-complexity-threshold = 10
+
 # Files with code that runs in each frame deny these at the top (AGENTS.md).
 disallowed-macros = ["std::format", "std::vec"]
 disallowed-methods = [

@@ -1,0 +1,3 @@
+file	what	reason
+core/logic/src/compiled.rs	clippy::all, unused	nobody edits what the build writes
+apps/page/src/app/state/catalog.ts	no-await-in-loop	older than this check

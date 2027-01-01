@@ -1,2 +1,3 @@
 # Every file has the line endings of Linux, also on Windows: the formatter of the page refuses others.
 * text=auto eol=lf
+*.cmd eol=crlf
