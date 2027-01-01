@@ -2,7 +2,7 @@
 
 Usage: python scripts/workflow/work.py next
        python scripts/workflow/work.py causes
-       python scripts/workflow/work.py done|blocked|refused|guarded <issue> <model> <tries> <lines> <cause>
+       python scripts/workflow/work.py done|blocked|refused|guarded|resolved <issue> <model> <tries> <lines> <cause>
 """
 
 import csv
@@ -26,6 +26,9 @@ LOG = ROOT / ".claude" / "work-log.tsv"
 
 COLUMNS = ["day", "issue", "result", "model", "tries", "lines", "cause"]
 """The columns of that file."""
+
+AGENT = "app/aimport-agent"
+"""The name of the agent as the author of a pull request."""
 
 WAITING, FAILED = 3, 2
 """How many pull requests may wait for the owner, and how many issues in a row may fail."""
@@ -71,19 +74,34 @@ def choose(open_issues):
     return min(fine, key=lambda issue: issue["number"], default=None)
 
 
-def begin():
-    """Takes the next issue, or says why not."""
-    pulls = json.loads(gh("pr", "list", "--repo", REPOSITORY, "--limit", "100", "--json", "author,isDraft"))
-    waiting = sum(pull["author"]["login"] != OWNER for pull in pulls)
+def conflicting(pulls, open_issues):
+    """Returns the oldest issue whose pull request by the agent has conflicts with `master`, or nothing. The name of a branch begins with the number of its issue."""
+    numbers = {pull["headRefName"].split("-")[0] for pull in pulls if pull["author"]["login"] == AGENT and pull["mergeable"] == "CONFLICTING"}
+    fine = [issue for issue in open_issues if str(issue["number"]) in numbers and "blocked" not in issues.labels(issue) and not issues.refused(issue)]
+    return min(fine, key=lambda issue: issue["number"], default=None)
+
+
+def upcoming():
+    """Returns the next issue and whether only the conflicts of its pull request are left to do. Stops with the reason if nothing may begin."""
+    pulls = json.loads(gh("pr", "list", "--repo", REPOSITORY, "--limit", "100", "--json", "author,headRefName,mergeable"))
+    open_issues = issues.read()
+    conflict = conflicting(pulls, open_issues)
+    waiting = 0 if conflict else sum(pull["author"]["login"] != OWNER for pull in pulls)
     if reason := stopped(PAUSE.is_file(), [line["result"] for line in log() if line["result"] in ("done", "blocked")], waiting):
         sys.exit(f"STOP: {reason}")
-    issue = choose(issues.read())
+    issue = conflict or choose(open_issues)
     if issue is None:
         sys.exit("STOP: no issue is ready")
+    return issue, conflict is not None
+
+
+def begin():
+    """Takes the next issue, or says why not."""
+    issue, has_conflicts = upcoming()
     gh("issue", "edit", str(issue["number"]), "--repo", REPOSITORY, "--add-label", "in-progress")
     kinds = {"bug": "fix", "enhancement": "feat"}
     kind = next((kinds[label] for label in kinds if label in issues.labels(issue)), "chore")
-    print(json.dumps({"number": issue["number"], "kind": kind, "title": issue["title"]}))
+    print(json.dumps({"number": issue["number"], "kind": kind, "title": issue["title"], "conflicts": has_conflicts}))
 
 
 def finish(result, number, *about):

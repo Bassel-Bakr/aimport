@@ -96,6 +96,20 @@ class Queue(unittest.TestCase):
         self.assertIsNone(work.choose(some[1:3]))
 
 
+    def test_conflicts(self):
+        """Only the agent's own pull requests are looked at, and none for which it has a question or whose issue was changed."""
+
+        def request(number, state="CONFLICTING", author=work.AGENT):
+            """Returns a pull request for an issue."""
+            return {"author": {"login": author}, "headRefName": f"{number}-size", "mergeable": state}
+
+        some = [issue(number=number, labels=["bug", "in-progress"], ready_by=OWNER) for number in (9, 5, 4, 3)]
+        some += [issue(number=2, labels=["bug", "blocked"], ready_by=OWNER), issue(number=1, ready_by=OWNER, edited_by="somebody")]
+        pulls_there = [request(9), request(5), request(4, "MERGEABLE"), request(3, author="somebody"), request(2), request(1)]
+        self.assertEqual(work.conflicting(pulls_there, some)["number"], 5)
+        self.assertIsNone(work.conflicting(pulls_there[2:], some))
+
+
 class Digest(unittest.TestCase):
     """What the owner reads."""
 

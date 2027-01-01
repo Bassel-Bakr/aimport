@@ -38,6 +38,12 @@ Use only one at a time: neither a second window nor a `/work-next` that you star
 
 The agent stops if three pull requests wait for you, or if two issues in a row have failed.
 
+## Conflicts
+
+If something that you have merged gets in the way of a waiting pull request, the agent resolves that before it begins anything new, runs the checks again and pushes. Your approval is gone then, because the code is another one. If it is not clear what is right, it asks you on the issue and sets `blocked`. It does this only for its own pull requests.
+
+`./check --pr` tests a pull request together with the newest `master`, so it also finds two changes that fit together for Git, but not for the program.
+
 ## The same mistake again
 
 Each fix has a test, so the same mistake cannot come back. For the same *kind* of mistake, the agent writes down the cause of each one. After the second, the digest shows it, and the agent opens an issue that proposes one guard, such as a type, a lint or a check. You decide with `ready`.
