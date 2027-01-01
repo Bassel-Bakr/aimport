@@ -172,7 +172,7 @@ BUILD = {"build of the tests": commands((".", [*TESTS, "--no-run"]))}
 SLOW = {
     "tests": rust_tests,
     "tests of the page": commands(("apps/page", ["bun", "test"])),
-    "tests of the scripts": commands((".", [sys.executable, "-m", "unittest", "discover", "-q", "-s", "scripts/workflow", "-p", "test_*.py"])),
+    "tests of the scripts": commands(*((".", [sys.executable, "-m", "unittest", "discover", "-q", "-s", folder, "-p", "test_*.py"]) for folder in ("scripts/workflow", "scripts/tests"))),
 }
 """The steps after all of that, one after the other, because some tests have a time limit."""
 
