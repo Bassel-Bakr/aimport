@@ -38,8 +38,11 @@ As `agent`, after `cd ~`:
     curl -fsSL https://sh.rustup.rs | sh -s -- -y --target wasm32-unknown-unknown
     curl -fsSL https://bun.com/install | bash -s bun-v1.5.0
     curl -fsSL https://claude.ai/install.sh | bash
+    echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc && . ~/.bashrc
     . ~/.cargo/env && rustup component add llvm-tools && cargo install --locked cargo-llvm-cov cargo-mutants
     git clone https://github.com/Bassel-Bakr/aimport.git
+
+Then `cd aimport && claude`, and sign in with your Claude account. This Linux cannot open a browser, so copy the address into the one of Windows, and the code from there back into the terminal.
 
 ### Without the decompiled code
 
