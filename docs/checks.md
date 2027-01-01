@@ -23,12 +23,18 @@ On Windows it is `.\check.cmd`. It needs Python, Rust and Bun, and runs on your 
 ## Hooks
 
 - **Git:** `git config core.hooksPath .githooks` turns on the check of commit messages, such as `fix(#42): keep target size when importing from Aimbeast`.
-- **Claude Code:** `scripts/checks/hook.py` refuses edits of protected files, formats each edited file, and runs `./check` before Claude ends its work, if code has changed. If it still fails the second time, Claude may end, so that it can say what is in the way. Only the owner adds it to `.claude/settings.json`:
+- **Claude Code:** `scripts/checks/hook.py` refuses edits of protected files, formats each edited file, and runs `./check` before Claude ends its work, if code has changed. If it still fails the second time, Claude may end, so that it can say what is in the way. It looks at the checkout in which Claude was started. Worktrees of other issues are checked before their pull request.
+- **Made-up numbers:** `.claude/hooks/numbers.py` refuses numbers that are in neither game.
+
+Only the owner turns the last two on, with this text in `.claude/settings.json`. That is the last step of the setup, because nobody but the owner can change the checks with Claude after it:
 
 ```json
 {
   "hooks": {
-    "PreToolUse": [{ "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/checks/hook.py\" before" }] }],
+    "PreToolUse": [
+      { "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/checks/hook.py\" before" }] },
+      { "matcher": "Bash|PowerShell|Edit|Write|NotebookEdit|mcp__serena__.*", "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/numbers.py\"", "timeout": 20 }] }
+    ],
     "PostToolUse": [{ "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/checks/hook.py\" after" }] }],
     "Stop": [{ "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/checks/hook.py\" stop", "timeout": 900 }] }]
   }
