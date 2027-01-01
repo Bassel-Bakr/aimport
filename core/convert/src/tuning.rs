@@ -38,7 +38,7 @@ struct Trace {
 
 impl Trace {
     /// Returns its lists.
-    fn lists(&self) -> [&Vec<f32>; 5] {
+    fn lists(&self) -> [&[f32]; 5] {
         let Self {
             distances,
             heights,

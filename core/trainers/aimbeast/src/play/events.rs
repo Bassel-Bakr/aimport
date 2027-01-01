@@ -48,7 +48,7 @@ fn active<'a>(scenario: &'a SaveObject, settings: &Settings) -> &'a [Vec<Tag>] {
 }
 
 /// Returns what an event does, one after the other.
-fn effects(event: &[Tag]) -> impl Iterator<Item = &Vec<Tag>> {
+fn effects(event: &[Tag]) -> impl Iterator<Item = &[Tag]> {
     let effects = match field(event, "EventsTriggered") {
         Some(TagValue::Structs(effects)) => effects.elements.as_slice(),
         _ => &[],
@@ -56,6 +56,7 @@ fn effects(event: &[Tag]) -> impl Iterator<Item = &Vec<Tag>> {
     effects
         .iter()
         .take(number_field(event, "EventTriggeredAmount") as usize)
+        .map(Vec::as_slice)
 }
 
 /// Returns the names of all weapons that the player can have: first that of the character, which has no name here, and then those that
