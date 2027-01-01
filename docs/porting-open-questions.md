@@ -418,18 +418,14 @@ Scope of evidence used below: native decompiles/xrefs from `FPSAimTrainer-Win64-
 
 **Answer: only when the axis' reset-behaviour byte is `EverySpawn` (1).** On a dodge-profile apply/switch, `KB:FUN_1411d5eb0` re-runs the direction state-machine init for an axis if and only if that axis' reset-behaviour byte (`bot+0x683` = `DodgeProfileNative+0x11b` LeftRight, `bot+0x684` = `+0x11c` ForwardBack) equals 1; for any other value the direction state continues unchanged. Timers are not reset by the apply itself; they are rescheduled only on the rotation/timer paths. **[confirmed]** (decompile of `KB:FUN_1411d5eb0`, `KB:FUN_1411d0560`, `KB:FUN_1411d04d0`, `KB:FUN_1411d8060`, `KB:FUN_1411d22b0`, `KB:FUN_1411d6cd0`, `KB:FUN_1411d0050`; displacement scans `disp683`, `disp684`; `porting-profiles.md` §2.3.1, §2.3.2, §2.3.4, §2.3.5).
 
-Apply function `KB:FUN_1411d5eb0(bot[, name])` (the runtime by-name profile apply; effective pseudocode from the decompile):
+Apply function `KB:FUN_1411d5eb0(bot[, name])` (the runtime by-name profile apply) does this:
 
-```
-apply profile into bot+0x568 via FUN_1411c6be0; FUN_1411cbfa0(bot)
-if oldIdx != newIdx and oldIdx >= 0:            # bot+0x738 is the active profile index
-    reset jump/crouch input on *(bot+0x508)     # FUN_14156dee0(..,0), FUN_14156de60(..,0)
-    FUN_1411d5950(bot)                          # cancels timer handles bot+0x7f0,+0x800,+0x7d0,+0x7c8
-    if *(char*)(bot+0x5e0) == 0: FUN_1411cd1a0(bot); FUN_1411d0b30(bot)   # restart crouch+jump loops
-    else: FUN_1411c98e0()
-if *(char*)(bot+0x683) == 1: FUN_1411d0560(bot)  # LeftRight direction state init (re-roll)
-if *(char*)(bot+0x684) == 1: FUN_1411d04d0(bot)  # ForwardBack direction state init (re-roll)
-```
+1. It copies the profile to `bot+0x568` (`FUN_1411c6be0`) and does the bookkeeping of the timers for its change (`FUN_1411cbfa0`).
+2. Only if the index of the profile (`bot+0x738`) is another one than before, and there was one before: it lets go of the jump and crouch keys
+   (`FUN_14156dee0`, `FUN_14156de60`) and stops the timers at `bot+0x7c8`, `+0x7d0`, `+0x7f0` and `+0x800` (`FUN_1411d5950`). If the byte
+   `bot+0x5e0` is 0, the loops of crouching and jumping begin again (`FUN_1411cd1a0`, `FUN_1411d0b30`). Otherwise it calls `FUN_1411c98e0`.
+3. If the byte `bot+0x683` is 1, LeftRight picks a new direction (`FUN_1411d0560`).
+4. If the byte `bot+0x684` is 1, ForwardBack does too (`FUN_1411d04d0`).
 
 - The direction state-machine init/pick functions are `KB:FUN_1411d0560` (LeftRight) and `KB:FUN_1411d04d0` (ForwardBack) (`porting-profiles.md` §2.3.2). Their only callers are `KB:FUN_1411d0050` (spawn init) and `KB:FUN_1411d5eb0` (profile apply) **[confirmed]** (caller xrefs, `DispFns` output). So a new direction pick happens at spawn and at apply only for axis behaviour == 1.
 - The apply does **not** call `KB:FUN_1411d6cd0` (direction-timer scheduling), `KB:FUN_1411cbfa0` is called (profile-change timer bookkeeping), and it does **not** call the profile pick functions `KB:FUN_1411cb4f0` / `KB:FUN_1411cb5e0` (`porting-profiles.md` §2.3.4). **[confirmed]**

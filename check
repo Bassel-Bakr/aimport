@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""Checks everything that a change has to fulfil (docs/checks.md).
+
+Usage: ./check [--fast]     (Windows: .\\check.cmd)
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from checks import measure, reference, rules  # noqa: E402
+
+MASTER = "origin/master"
+"""The version that a change is compared with."""
+
+
+def git(*command, root=ROOT):
+    """Runs git and returns what it prints, or stops if it fails."""
+    done = measure.run(["git", *command], root)
+    if done.returncode:
+        sys.exit(f"git {' '.join(command)}: {done.stderr}")
+    return done.stdout.strip()
+
+
+MAIN = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")).parent
+"""The main checkout, which keeps results for all worktrees."""
+
+def environment(root):
+    """Returns what the tools are told. Each checkout has builds of its own, because Cargo takes those of the same crate in two
+    checkouts for the same. An older version is measured with the limits of this one."""
+    return {**os.environ, "CARGO_TARGET_DIR": str(root / "target" / "check"), "CLIPPY_CONF_DIR": str(ROOT)}
+
+
+def commands(*all_commands):
+    """Returns a step that runs commands and returns what the failed ones have printed."""
+
+    def step():
+        """Runs them."""
+        ran = ((command, measure.run(command, ROOT / folder, env=environment(ROOT))) for folder, command in all_commands)
+        return [f"{' '.join(command)}\n{(done.stdout + done.stderr)[-4000:]}" for command, done in ran if done.returncode]
+
+    return step
+
+
+def baseline():
+    """Returns the findings of the version on GitHub that this one comes from. They are only measured once."""
+    commit = git("merge-base", MASTER, "HEAD")
+    tools = hashlib.sha256(b"".join((ROOT / name).read_bytes() for name in ("scripts/checks/measure.py", "clippy.toml"))).hexdigest()[:12]
+    cache = measure.results(ROOT) / f"{commit}-{tools}.json"
+    if not cache.is_file():
+        folder = MAIN / ".claude" / "worktrees" / "check-base"
+        if folder.is_dir():
+            git("checkout", "-q", "--force", "--detach", commit, root=folder)
+        else:
+            git("worktree", "add", "-q", "--detach", str(folder), commit)
+        found, errors = measure.measure(folder, environment(folder))
+        if errors:
+            sys.exit(f"{commit} cannot be measured:\n" + "\n".join(errors))
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_text(json.dumps(found), "utf-8")
+    return json.loads(cache.read_text("utf-8"))
+
+
+def limits():
+    """Returns what is larger than allowed and was not already so, and new warnings."""
+    found, errors = measure.measure(ROOT, environment(ROOT))
+    return errors or measure.worse(baseline(), found)
+
+
+def added():
+    """Returns the new lines of each file of this change, also of what is not committed."""
+    base, lines = git("merge-base", MASTER, "HEAD"), {}
+    for line in git("diff", "--unified=0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", base).splitlines():
+        if line.startswith("+++ "):
+            name = line[6:]
+        elif line.startswith("+"):
+            lines.setdefault(name, []).append(line[1:])
+    for name in git("ls-files", "--others", "--exclude-standard").splitlines():
+        lines[name] = (ROOT / name).read_text("utf-8", errors="replace").splitlines()
+    return lines
+
+
+def copied():
+    """Returns the files of this change with code of the games."""
+    folder = reference.folder(MAIN)
+    if folder is None:
+        print("  NOT CHECKED: this computer has no decompiled code to compare with")
+        return []
+    return reference.copies(added(), folder)
+
+
+FAST = {
+    "format": commands((".", ["cargo", "fmt", "--all", "--check"]), ("apps/page", ["bun", "fmt", "--check"])),
+    "silenced lints": lambda: rules.silenced(measure.sources(ROOT)),
+    "use of the lab": lambda: rules.lab(ROOT, measure.sources(ROOT)),
+    "code of the games": copied,
+    "lints and limits": limits,
+    "types of the page": commands(("apps/page", ["bun", "check"])),
+}
+"""The steps that are quick, each with a function that returns what is wrong."""
+
+TESTS = ["cargo", "test", "--profile", "quick", "--workspace", "--locked", "-q"]
+"""What runs the tests of Rust."""
+
+BUILD = {"build of the tests": commands((".", [*TESTS, "--no-run"]))}
+"""What runs beside the quick steps if the tests follow."""
+
+SLOW = {
+    "tests": commands((".", [*TESTS, "--no-fail-fast"])),
+    "tests of the page": commands(("apps/page", ["bun", "test"])),
+}
+"""The steps after all of that, one after the other, because some tests have a time limit."""
+
+
+def timed(step):
+    """Runs a step and returns what is wrong, and how many seconds it took."""
+    start = time.monotonic()
+    return step(), time.monotonic() - start
+
+
+def report(names, results):
+    """Prints how each step went, and returns the names of those that failed."""
+    failed = []
+    for name, (wrong, seconds) in zip(names, results):
+        print(f"{'FAILED' if wrong else 'ok':6} {name} ({seconds:.0f} s)", flush=True)
+        print("".join(f"  {line}\n" for line in wrong), end="", flush=True)
+        failed += [name] if wrong else []
+    return failed
+
+
+def main():
+    """Runs the steps, and stops with an error if one finds something."""
+    parser = argparse.ArgumentParser(description="Checks everything that a change has to fulfil.")
+    parser.add_argument("--fast", action="store_true", help="leave out the tests")
+    is_fast, state = parser.parse_args().fast, measure.state(ROOT)
+    first, then = (FAST, {}) if is_fast else ({**FAST, **BUILD}, SLOW)
+    measure.run(["bun", "install", "--frozen-lockfile", "--silent"], ROOT / "apps/page")
+    with ThreadPoolExecutor(len(first)) as pool:
+        failed = report(first, pool.map(timed, first.values()))
+    failed += report(then, map(timed, then.values()))
+    if failed:
+        sys.exit(f"{len(failed)} failed: {', '.join(failed)}")
+    if not is_fast and state == measure.state(ROOT):
+        (measure.results(ROOT) / f"passed-{state}").touch()
+
+
+if __name__ == "__main__":
+    main()

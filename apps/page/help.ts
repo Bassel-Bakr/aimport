@@ -245,4 +245,6 @@ export const GROUPS: Group[] = ${JSON.stringify(groups, null, 2)};
 /** All versions with their changes, the newest one first. */
 export const RELEASES: Release[] = ${JSON.stringify(releases, null, 2)};
 `;
-await Bun.write(TARGET, code);
+const target = Bun.file(TARGET);
+const before = (await target.exists()) ? await target.text() : '';
+if (before !== code) await Bun.write(TARGET, code);

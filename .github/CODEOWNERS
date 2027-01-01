@@ -1,0 +1,11 @@
+# What only the owner may approve. scripts/checks/hook.py reads this list too, and refuses edits of these files.
+/.claude/ @Bassel-Bakr
+/.githooks/ @Bassel-Bakr
+/.github/ @Bassel-Bakr
+/Cargo.toml @Bassel-Bakr
+/apps/page/bunfig.toml @Bassel-Bakr
+/check @Bassel-Bakr
+/check.cmd @Bassel-Bakr
+/clippy.toml @Bassel-Bakr
+/core/tests/confirmed/ @Bassel-Bakr
+/scripts/checks/ @Bassel-Bakr

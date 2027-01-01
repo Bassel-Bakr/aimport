@@ -3,5 +3,5 @@
   "productName": "AimPort",
   "identifier": "io.github.bassel-bakr.aimport",
   "app": { "windows": [] },
-  "bundle": { "icon": ["icons/icon.ico"] }
+  "bundle": { "icon": ["icons/icon.png", "icons/icon.ico"] }
 }

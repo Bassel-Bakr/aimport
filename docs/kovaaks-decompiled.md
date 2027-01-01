@@ -150,12 +150,9 @@ Offsets relative to `ScenarioProfileNative` base (writer) = scoring-relative + 0
 
 ### 1.4 `GameVersion` — `FUN_141244cc0` — confirmed
 
-```c
-FUN_14160e480(out, L"%d.%d.%d", 3, 9, 10);   // -> "3.9.10"
-if (param_2 != 0) return out;                // writer calls with param_2 = 1
-// param_2 == 0: append ".<buildstamp>"
-FUN_14160e480(out, L"%s.%s", out, "2026-09-28-11-58-12-6935f347dcca");
-```
+The text is the three numbers of the version with dots between them, here `3.9.10`. The writer asks for that alone. For
+anybody else, the function adds one more dot and the stamp of the build, `2026-09-28-11-58-12-6935f347dcca`.
+
 So files written by this build carry `GameVersion=3.9.10` (the build stamp variant is built only when `param_2 == 0`).
 
 ---
@@ -365,29 +362,38 @@ matching the UDS `Score` fields) → `FUN_141423c70(manager, out_struct)`. `FUN_
 state object, `pcVar16 = scenario+0x1f8` (= `ScenarioProfileNative+0x1c8`, the "unknown extra lines" region of §2).
 Core computation (`fn: fn_FUN_141423c70.txt` lines 155–203):
 
-```
-base =  stat_0xa18 * P[0x10]        // ScorePerMidairDirect * midair count
-      + kills(0x9c8) * P[0x0c]      // ScorePerKill
-      + P[0x04] * DamageDone(0xa20) // ScorePerDamage
-      + P[0x08] * hits              // ScorePerHit  (FUN_14120bab0 out[3])
-      + stat_0xa10 * P[0x14]        // ScorePerAnyDirect
-      + P[0x2c] * FUN_141387520(DAT_14532a740)  // ScorePerTime * time-remaining (inferred)
-      + FUN_14137d070(scenario, dist_local_140) // distance score
-      + *(float*)(tracker + 0x100)  // accumulated MBS score
-      - ( (FUN_14120bab0 out[2] - out[3]) * P[0x64]   // misses * ScoreLossPerMiss
-        + stat_0xa30 * P[0x68]                          // reloads * ScoreLossPerReload (name inferred)
-        + stat_0xa14 * P[0x24]                          // ScoreLossPerAnyDirected
-        + DamageTaken(0xa24) * P[0x18]                  // ScoreLossPerDamageTaken
-        + stat_0xa18 * P[0x20]                          // ScoreLossPerMidairDirected, for the player's own hits
-        + deaths(0x9cc) * P[0x1c] );                    // ScoreLossPerDeath
+The score is a sum, from which losses are taken, and which is then multiplied or divided. The fields of the profile have the
+offsets of §1.3.
 
-if P[0x28] != 0: score *= (P[0x6c] ? sqrt(f2) : f2)     // ScoreMultAccuracy, MultSqrtAcc (f2 = 2nd FUN_142e9ca00)
-if P[0x29] != 0: score *= (P[0x6d] ? sqrt(f1) : f1)     // ScoreMultDamageEfficiency, MultSqrtDamageEff (f1 = 1st)
-if P[0x2a] != 0: score *= f3                            // ScoreMultKillEfficiency (f3 = 3rd FUN_142e9ca00)
-if pcVar16[1] != 0: score /= fVar1                      // scenario+0x1f9
-if pcVar16[0] != 0: score *= fVar27                     // scenario+0x1f8
-*(float*)(manager + 0x210) = score;  out_struct gets (f1, f2, f3, fVar1, fVar27, score)
-```
+| Added | Times |
+|---|---|
+| kills (player `+0x9c8`) | `ScorePerKill` |
+| damage done (`+0xa20`) | `ScorePerDamage` |
+| hits (4th result of `FUN_14120bab0`) | `ScorePerHit` |
+| midair count (`+0xa18`) | `ScorePerMidairDirect` |
+| a direct count (`+0xa10`) | `ScorePerAnyDirect` |
+| the time of `FUN_141387520`, inferred to be what is left | `ScorePerTime` |
+| the score for the distance, from `FUN_14137d070` | – |
+| the MBS score so far (tracker `+0x100`) | – |
+
+| Taken away | Times |
+|---|---|
+| misses: 3rd result of `FUN_14120bab0` less the 4th | `ScoreLossPerMiss` |
+| reloads (`+0xa30`, name inferred) | `ScoreLossPerReload` |
+| the other direct count (`+0xa14`) | `ScoreLossPerAnyDirected` |
+| damage taken (`+0xa24`) | `ScoreLossPerDamageTaken` |
+| midair count (`+0xa18`), so the hits of the player | `ScoreLossPerMidairDirected` |
+| deaths (`+0x9cc`) | `ScoreLossPerDeath` |
+
+Then, in this order and each only if its switch is on:
+
+1. `ScoreMultAccuracy`: times the accuracy (2nd result of `FUN_142e9ca00`), or its square root with `MultSqrtAcc`.
+2. `ScoreMultDamageEfficiency`: times the damage efficiency (1st result), or its square root with `MultSqrtDamageEff`.
+3. `ScoreMultKillEfficiency`: times the kill efficiency (3rd result).
+4. The switch at scenario `+0x1f9`: divided by one more factor.
+5. The switch at scenario `+0x1f8`: times another one.
+
+The result is kept at manager `+0x210`, and goes out together with the three efficiencies and both factors.
 
 - **Confirmed**: arithmetic, field indices (all match §1.3 offsets), the three optional multiplier flags and the two
   sqrt variants (only accuracy and damage-efficiency have sqrt switches; kill-efficiency has none).
@@ -401,14 +407,13 @@ if pcVar16[0] != 0: score *= fVar27                     // scenario+0x1f8
   two offsets is Direct vs Directed is not distinguishable), `stat_0xa30` = reload count (`ScoreLossPerReload`).
   `FUN_14120bab0(player, &buf)` returns 4 ints; slots [2],[3] behave as ShotsFired/ShotsHit (their difference is
   charged `ScoreLossPerMiss`, [3] earns `ScorePerHit`).
-- **Inferred**: `FUN_141387520(DAT_14532a740)` is the remaining-time getter, so `P[0x2c] * that` is the
-  `ScorePerTimeRemaining` term (the explicit twin `FUN_14137d0b0(scenario, t)` multiplies by `scenario+0x15c`).
+- **Inferred**: `FUN_141387520(DAT_14532a740)` is the remaining-time getter, so this term is
+  `ScorePerTimeRemaining` (the explicit twin `FUN_14137d0b0(scenario, t)` multiplies by `scenario+0x15c`).
 - **Confirmed (the last two factors)**: `pcVar16 = scenario+0x1f8` is the adaptive difficulty. Byte `+0x00` is
   `IsTimeDilationActive` and byte `+0x01` `IsTargetSizeActive` (the setters of the properties, 0x1407cf610 and 0x1407f1680
   in 3.9.10), `+0x20` is `TimeDilationBaseMultiplier` and `+0x24` `TargetSizeBaseMultiplier` (the offsets of the
-  properties). With `IsTargetSizeActive` the score is divided by `fVar1`, and with `IsTimeDilationActive` multiplied by
-  `fVar27`. `fVar1 = (FUN_140eb4b90(param_3)+0x2fc ? *(float*)(lVar12+0x2f8) : *(float*)(pcVar16+0x24))`;
-  `fVar27 = (lVar12+0x31c ? *(float*)(lVar12+0x318) : *(float*)(pcVar16+0x20))`: a value of the run if there is one,
+  properties). With `IsTargetSizeActive` the score is divided by a factor, and with `IsTimeDilationActive` multiplied by
+  another. Each is a value of the run if there is one (`+0x2f8` with its switch at `+0x2fc`, and `+0x318` with `+0x31c`),
   else the base value. That the value of the run is the mean is [inferred] from the statistics (docs/porting-followup.md,
   C-086).
 - `ScoreToWin` (`scenario+0x130`) has only the getter (`0x1415ae0a0` → `FUN_141468b20`; no static
