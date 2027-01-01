@@ -11,10 +11,15 @@ LAB = re.compile(r"""(?:path\s*=\s*|from\s+|import\s*\(?|include\w*!\()["'](?:[^
 """What uses a file of the lab."""
 
 
+def exceptions():
+    """Returns what the owner allows: each file, and what may be in it."""
+    with (Path(__file__).parent / "exceptions.tsv").open(encoding="utf-8", newline="") as file:
+        return [(line["file"], line["what"]) for line in csv.DictReader(file, delimiter="\t")]
+
+
 def silenced(files):
     """Returns each place that turns off a lint and is not in the list of exceptions."""
-    with (Path(__file__).parent / "exceptions.tsv").open(encoding="utf-8", newline="") as file:
-        allowed = [(line["file"], line["what"]) for line in csv.DictReader(file, delimiter="\t")]
+    allowed = exceptions()
     places = ((name, at, line) for name, lines in files.items() for at, line in enumerate(lines, 1) if SILENCED.search(line))
     return [f"{name}:{at}: {line.strip()}" for name, at, line in places if not any(name == file and what in line for file, what in allowed)]
 

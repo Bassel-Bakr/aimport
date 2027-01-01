@@ -21,6 +21,12 @@ const RECORD: &str = "AIMPORT_RECORD";
 /// The variable with a part of the names of the only cases that are played.
 const ONLY: &str = "AIMPORT_ONLY";
 
+/// The variable that names a folder for the questions about all cases.
+const SAVE: &str = "AIMPORT_SAVE";
+
+/// What is asked about each case: how both versions play, and the files of the conversion.
+const ASKED: [&str; 2] = ["/api/play?id=0&time=10&seed=1", "/api/install?id=0"];
+
 /// Lists all cases below a folder.
 fn list(folder: &Path, found: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(folder).expect("the folder is there") {
@@ -62,12 +68,35 @@ fn compare(path: &Path, story: &str) -> Result<(), String> {
     }
 }
 
+/// Writes what somebody asks the browser version about a case into a folder, if the variable names one (docs/checks.md).
+fn save(path: &Path, case: &Case, files: &files::Files) -> Result<(), String> {
+    let Ok(all) = std::env::var(SAVE) else {
+        return Ok(());
+    };
+    let group = path.parent().and_then(Path::file_name).unwrap_or_default();
+    let name = path.file_stem().unwrap_or_default();
+    let place = Path::new(&all).join([group, name].join("-".as_ref()));
+    let scenario = format!("File.{}", case.trainer().extension());
+    let opened = [(&scenario, &files.scenario)];
+    let opened = opened.into_iter().chain(&files.parts);
+    let open = opened
+        .map(|(name, content)| [b"/api/open?name=", name.as_bytes(), b"\n", content].concat());
+    let ask = ASKED.iter().map(|question| question.as_bytes().to_vec());
+    fs::create_dir_all(&place).map_err(|error| error.to_string())?;
+    for (number, question) in open.chain(ask).enumerate() {
+        let file = place.join(format!("{number:03}.question"));
+        fs::write(file, question).map_err(|error| error.to_string())?;
+    }
+    Ok(())
+}
+
 /// Checks a case and returns its state.
 fn check(path: &Path) -> Result<State, String> {
     let text = fs::read_to_string(path).map_err(|error| error.to_string())?;
     let case: Case = serde_json::from_str(&text).map_err(|error| error.to_string())?;
     case.check()?;
     let file = files::write(&case);
+    save(path, &case, &file)?;
     let run = story::play(case.trainer(), &file, &case);
     let mut story = story::tell(&run);
     let mut wrong = claims::broken(&case.expects, &run);

@@ -180,3 +180,27 @@ fn runs_begin_again() {
         assert_eq!(play(&mut app, side), Some(first));
     }
 }
+
+/// Writes what the program answers to the saved questions about each case, if the variable names a folder with them. `./check --change`
+/// compares that with the browser version (#3).
+#[test]
+fn saved_cases_are_answered() {
+    let Ok(all) = std::env::var("AIMPORT_SAVE") else {
+        return;
+    };
+    for place in std::fs::read_dir(all).expect("the folder is there") {
+        let place = place.expect("it is readable").path();
+        let files = std::fs::read_dir(&place).expect("it is a folder");
+        let mut files: Vec<_> = files
+            .map(|file| file.expect("it is readable").path())
+            .collect();
+        files.retain(|file| file.extension().is_some_and(|it| it == "question"));
+        files.sort();
+        let mut app = App::default();
+        let answers = files
+            .iter()
+            .map(|file| app.answer(&std::fs::read(file).expect("it is readable")));
+        let answers = answers.collect::<Vec<_>>().concat();
+        std::fs::write(place.join("answers"), answers).expect("it can be written");
+    }
+}

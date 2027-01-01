@@ -56,6 +56,10 @@ path = "conversions/main.rs"
 name = "cases"
 path = "cases/main.rs"
 
+[[test]]
+name = "confirmed"
+path = "confirmed/main.rs"
+
 [dev-dependencies]
 aimport-aimbeast.workspace = true
 aimport-constants.workspace = true
