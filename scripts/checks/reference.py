@@ -13,9 +13,9 @@ SHORT = 12
 
 
 def folder(main):
-    """Returns the folder with the decompiled code, if there is one: that of the variable, `/ref`, or the one in the main checkout."""
+    """Returns the folder with the decompiled code, if there is one with something in it: that of the variable, `/ref`, or the one in the main checkout."""
     places = [Path(os.environ.get("AIMPORT_REF", "/ref")), main / "decompiled"]
-    return next((place for place in places if place.is_dir()), None)
+    return next((place for place in places if place.is_dir() and any(place.iterdir())), None)
 
 
 def plain(line):

@@ -205,14 +205,15 @@ def report(names, results):
 
 
 def pull(number, arguments):
-    """Checks a pull request in a folder of its own, with the scripts of this one."""
+    """Checks what a pull request says and then its code, in a folder of its own and with the scripts of this one."""
+    says = subprocess.run([sys.executable, str(TOOLS / "scripts/workflow/pulls.py"), str(number)], check=False).returncode
     folder = MAIN / ".claude" / "worktrees" / "check-pr"
     git("fetch", "-q", "origin", "master", f"pull/{number}/head:refs/checks/{number}", "--force")
     if not folder.is_dir():
         git("worktree", "add", "-q", "--detach", str(folder))
     git("checkout", "-q", "--force", "--detach", f"refs/checks/{number}", root=folder)
     git("clean", "-qfd", root=folder)
-    return subprocess.run([sys.executable, __file__, "--change", *arguments], env={**os.environ, "AIMPORT_CHECKED": str(folder)}, check=False).returncode
+    return subprocess.run([sys.executable, __file__, "--change", *arguments], env={**os.environ, "AIMPORT_CHECKED": str(folder)}, check=False).returncode or says
 
 
 def main():
