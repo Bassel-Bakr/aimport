@@ -1,22 +1,28 @@
 #!/usr/bin/env python3
 """Checks everything that a change has to fulfil (docs/checks.md).
 
-Usage: ./check [--fast]     (Windows: .\\check.cmd)
+Usage: ./check [--fast | --change | --pr NUMBER] [--accept-tests]     (Windows: .\\check.cmd)
 """
 
 import argparse
 import hashlib
 import json
 import os
+import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT / "scripts"))
+TOOLS = Path(__file__).resolve().parent
+"""The folder with the scripts and limits, which are never those of a pull request."""
 
-from checks import measure, reference, rules  # noqa: E402
+sys.path.insert(0, str(TOOLS / "scripts"))
+
+from checks import browser, change, cover, measure, reference, rules  # noqa: E402
+
+ROOT = Path(os.environ.get("AIMPORT_CHECKED", TOOLS))
+"""The folder that is checked."""
 
 MASTER = "origin/master"
 """The version that a change is compared with."""
@@ -30,13 +36,16 @@ def git(*command, root=ROOT):
     return done.stdout.strip()
 
 
+BASE = git("merge-base", MASTER, "HEAD")
+"""The commit on GitHub that the change comes from."""
+
 MAIN = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")).parent
 """The main checkout, which keeps results for all worktrees."""
 
 def environment(root):
     """Returns what the tools are told. Each checkout has builds of its own, because Cargo takes those of the same crate in two
     checkouts for the same. An older version is measured with the limits of this one."""
-    return {**os.environ, "CARGO_TARGET_DIR": str(root / "target" / "check"), "CLIPPY_CONF_DIR": str(ROOT)}
+    return {**os.environ, "CARGO_TARGET_DIR": str(root / "target" / "check"), "CLIPPY_CONF_DIR": str(TOOLS)}
 
 
 def commands(*all_commands):
@@ -50,36 +59,45 @@ def commands(*all_commands):
     return step
 
 
-def baseline():
-    """Returns the findings of the version on GitHub that this one comes from. They are only measured once."""
-    commit = git("merge-base", MASTER, "HEAD")
-    tools = hashlib.sha256(b"".join((ROOT / name).read_bytes() for name in ("scripts/checks/measure.py", "clippy.toml"))).hexdigest()[:12]
-    cache = measure.results(ROOT) / f"{commit}-{tools}.json"
+def base_folder():
+    """Returns a clean checkout of the version on GitHub that this one comes from."""
+    folder = MAIN / ".claude" / "worktrees" / "check-base"
+    if folder.is_dir():
+        git("checkout", "-q", "--force", "--detach", BASE, root=folder)
+        git("clean", "-qfd", root=folder)
+    else:
+        git("worktree", "add", "-q", "--detach", str(folder), BASE)
+    measure.prepare(folder)
+    return folder
+
+
+def remembered(name, work):
+    """Returns what some work gives for the version before the change. It is only done once for each."""
+    tools = hashlib.sha256(b"".join((TOOLS / file).read_bytes() for file in ("scripts/checks/measure.py", "scripts/checks/cover.py", "clippy.toml"))).hexdigest()[:12]
+    cache = measure.results(ROOT) / f"{name}-{BASE}-{tools}.json"
     if not cache.is_file():
-        folder = MAIN / ".claude" / "worktrees" / "check-base"
-        if folder.is_dir():
-            git("checkout", "-q", "--force", "--detach", commit, root=folder)
-        else:
-            git("worktree", "add", "-q", "--detach", str(folder), commit)
-        measure.prepare(folder)
-        found, errors = measure.measure(folder, environment(folder))
-        if errors:
-            sys.exit(f"{commit} cannot be measured:\n" + "\n".join(errors))
+        found = work(base_folder())
         cache.parent.mkdir(parents=True, exist_ok=True)
         cache.write_text(json.dumps(found), "utf-8")
     return json.loads(cache.read_text("utf-8"))
 
 
+def baseline(folder):
+    """Returns the findings of an older version, or stops if it cannot be measured."""
+    found, errors = measure.measure(folder, environment(folder))
+    return sys.exit("\n".join([f"{BASE} cannot be measured:", *errors])) if errors else found
+
+
 def limits():
     """Returns what is larger than allowed and was not already so, and new warnings."""
     found, errors = measure.measure(ROOT, environment(ROOT))
-    return errors or measure.worse(baseline(), found)
+    return errors or measure.worse(remembered("sizes", baseline), found)
 
 
 def added():
     """Returns the new lines of each file of this change, also of what is not committed."""
-    base, lines = git("merge-base", MASTER, "HEAD"), {}
-    for line in git("diff", "--unified=0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", base).splitlines():
+    lines = {}
+    for line in git("diff", "--unified=0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", BASE).splitlines():
         if line.startswith("+++ "):
             name = line[6:]
         elif line.startswith("+"):
@@ -98,6 +116,43 @@ def copied():
     return reference.copies(added(), folder)
 
 
+def rust_tests():
+    """Runs the tests of Rust, which have to be quick. They are built before."""
+    start = time.monotonic()
+    wrong, seconds = commands((".", [*TESTS, "--no-fail-fast"]))(), time.monotonic() - start
+    return wrong or ([f"they take {seconds:.0f} s, and may take {SECONDS}"] if seconds > SECONDS else [])
+
+
+def old_version():
+    """Returns the folder of the version before the change, and what the tools are told there."""
+    folder = base_folder()
+    return folder, environment(folder)
+
+
+def is_fix():
+    """Tells whether one of the commits says that it fixes something."""
+    return any(line.startswith("fix") for line in git("log", "--format=%s", f"{BASE}..HEAD").splitlines())
+
+
+def coverage():
+    """Returns new lines that no test reaches, and changed files with more such lines than before. Others are left out, because what
+    some tests reach depends on how busy the computer is."""
+    lines, branches = cover.reached(ROOT, environment(ROOT))
+    before = remembered("coverage", lambda folder: cover.count(cover.reached(folder, environment(folder))[0]))
+    now = cover.count(lines)
+    more = [f"{name}: {count} lines are not reached by a test, and it were {before.get(name, 0)}" for name, count in now.items() if name in CHANGE.status and count > before.get(name, 0)]
+    return cover.unreached(CHANGE, lines, branches) + more
+
+
+SECONDS = 60
+"""How long all tests of Rust may take."""
+
+TIMES = 10
+"""How often a new test has to pass."""
+
+CHANGE = change.read(ROOT, BASE)
+"""What is different from that commit."""
+
 FAST = {
     "format": commands((".", ["cargo", "fmt", "--all", "--check"]), ("apps/page", ["bun", "fmt", "--check"])),
     "silenced lints": lambda: rules.silenced(measure.sources(ROOT)),
@@ -115,11 +170,22 @@ BUILD = {"build of the tests": commands((".", [*TESTS, "--no-run"]))}
 """What runs beside the quick steps if the tests follow."""
 
 SLOW = {
-    "tests": commands((".", [*TESTS, "--no-fail-fast"])),
+    "tests": rust_tests,
     "tests of the page": commands(("apps/page", ["bun", "test"])),
     "tests of the scripts": commands((".", [sys.executable, "-m", "unittest", "discover", "-q", "-s", "scripts/workflow", "-p", "test_*.py"])),
 }
 """The steps after all of that, one after the other, because some tests have a time limit."""
+
+
+WHOLE = {
+    "issue of each test": lambda: change.nameless(CHANGE),
+    "proof of a fix": lambda: change.proves(CHANGE, *old_version()) if is_fix() else [],
+    "steady tests": lambda: change.unsteady(CHANGE, environment(ROOT), TIMES),
+    "browser version": lambda: browser.differences(ROOT, TOOLS, environment(ROOT)),
+    "coverage": coverage,
+    "unnoticed mistakes": lambda: cover.survivors(CHANGE, environment(ROOT), rules.exceptions()),
+}
+"""The steps for a whole change, one after the other, because they use the same folders."""
 
 
 def timed(step):
@@ -138,19 +204,38 @@ def report(names, results):
     return failed
 
 
+def pull(number, arguments):
+    """Checks a pull request in a folder of its own, with the scripts of this one."""
+    folder = MAIN / ".claude" / "worktrees" / "check-pr"
+    git("fetch", "-q", "origin", "master", f"pull/{number}/head:refs/checks/{number}", "--force")
+    if not folder.is_dir():
+        git("worktree", "add", "-q", "--detach", str(folder))
+    git("checkout", "-q", "--force", "--detach", f"refs/checks/{number}", root=folder)
+    git("clean", "-qfd", root=folder)
+    return subprocess.run([sys.executable, __file__, "--change", *arguments], env={**os.environ, "AIMPORT_CHECKED": str(folder)}, check=False).returncode
+
+
 def main():
     """Runs the steps, and stops with an error if one finds something."""
     parser = argparse.ArgumentParser(description="Checks everything that a change has to fulfil.")
-    parser.add_argument("--fast", action="store_true", help="leave out the tests")
-    is_fast, state = parser.parse_args().fast, measure.state(ROOT)
-    first, then = (FAST, {}) if is_fast else ({**FAST, **BUILD}, SLOW)
+    kind = parser.add_mutually_exclusive_group()
+    kind.add_argument("--fast", action="store_true", help="leave out the tests")
+    kind.add_argument("--change", action="store_true", help="also check what the change does to the tests, which takes minutes")
+    kind.add_argument("--pr", type=int, metavar="NUMBER", help="do that for a pull request")
+    parser.add_argument("--accept-tests", action="store_true", help="only for the owner: allow weaker tests and other results")
+    asked, state = parser.parse_args(), measure.state(ROOT)
+    if asked.pr:
+        sys.exit(pull(asked.pr, ["--accept-tests"] * asked.accept_tests))
+    first, then = (FAST, {}) if asked.fast else ({**FAST, **BUILD}, SLOW)
+    if asked.change:
+        then = {**then, **({} if asked.accept_tests else {"weaker tests": lambda: change.weaker(CHANGE)}), **WHOLE}
     measure.prepare(ROOT)
     with ThreadPoolExecutor(len(first)) as pool:
         failed = report(first, pool.map(timed, first.values()))
     failed += report(then, map(timed, then.values()))
     if failed:
         sys.exit(f"{len(failed)} failed: {', '.join(failed)}")
-    if not is_fast and state == measure.state(ROOT):
+    if not asked.fast and state == measure.state(ROOT):
         (measure.results(ROOT) / f"passed-{state}").touch()
 
 
