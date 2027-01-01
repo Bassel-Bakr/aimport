@@ -51,21 +51,27 @@ Start with `docs/known-gaps.md` for what is missing, `docs/porting-followup.md` 
 - **Read the game before you use a number, also one that the program already has.** A number only stands for what it was read for. For another use, read what the game does at that place, and give what you find a name and a source of its own. If
   the game has nothing, stop and ask before you build it. `core/tests/constants.rs` checks this.
 - **No new decisions of bots in the code.** They are rules in `constants/` too, and older ones move there when they are changed (docs/logic.md).
-- **Tests are in `tests.rs` beside their module.** Those that cross features or crates are in `core/tests`.
+- **New tests of behaviour are in the folder `tests` of a crate** and only use what is public, so that they also run with older code. Those that cross crates are in `core/tests`. Older ones stay in `tests.rs` beside their module.
 - **Each rule of a conversion has a scenario of its own** in `core/tests/cases`, and each mistake gets one before its fix (docs/tests.md).
 - **Doc comments** on every module, type, function, field and variant, tests included. Inside of functions, only
   `// SAFETY:` and short reasons for the maths. For anything else, split the function instead.
 - **Comments never excuse a workaround.** Fix the cause, then delete the comment. If the cause is upstream, keep one line
   with the URL of the issue. No narration, no stale notes and no code that is commented out. Where possible, a type, an
   assert or a test takes the place of a comment.
-- **Lints are fixed, not silenced.** `Cargo.toml` has those that are denied for the whole workspace.
+- **Lints are fixed, not silenced.** Exceptions are in `scripts/checks/exceptions.tsv`, which only the owner changes.
 - **Code that runs in each frame does not allocate**, and no `Vec` grows there through `push`. Its files deny
   `disallowed_methods` and `disallowed_macros` at the top, and `clippy.toml` lists what these are.
 - **Cleanups** start with a list of findings, and wait for an OK. The output stays the same to the byte and gets no slower,
   both compared before and after. Each commit has one concern. If the right fix is big, say so instead of taking a shortcut.
   Tell the progress after each step.
 - **No rule for tools**, here or in `.claude`, that is outdated, written down twice, or checked by a lint or a test.
-- **The smallest correct change.** No changes on the side.
+- **The least code that somebody understands quickly.** First delete or change what is there, then use what the repository, the standard library or the platform has, and only then write something new. No changes on the side.
+- **Never add** what nobody asked for, an abstraction before its third use, an option for later, handling of what cannot happen, a function that only calls another one, or a dependency without the OK of the owner.
+- **Clear before short.** Names instead of calculations inside of a call, mistakes that the compiler finds, and never squeezed code to stay below a limit.
+- **Smells and refactorings** have the names of refactoring.guru. Its design patterns only where one removes more code than it adds.
+- **Experiments** are in `lab/`, which the app never uses. There is no folder for "shared" things.
+- **Decisions** are short entries in `docs/decisions`. Read them before you change a design, and add one for each real decision.
+- **The decompiled code is only for reading.** No line of it goes into code, tests, docs, commits or issues. Write facts in your own words with the version of the game, and read those notes first. If it and the game itself disagree, the game is right.
 - **No files of the games, no scenarios by others and no keys** in this repository, not even in tests. Recorded numbers are
   fine.
 - **Each setting of a game has a prop**, a Markdown file in the folder `props` of its feature (docs/app.md).
@@ -77,19 +83,16 @@ Start with `docs/known-gaps.md` for what is missing, `docs/porting-followup.md` 
 
 ## Checks before a commit
 
-    cargo fmt
-    cargo clippy --workspace --all-targets
-    cargo test --release --workspace
+    ./check
 
-In `apps/page`: `bun fmt`, `bun check`, `bun lint` and `bun test`.
+`docs/checks.md` says what it looks at and which limits there are. `./check --fast` leaves out the tests.
 
 Some tests need the installed games or take minutes, and only run with `-- --include-ignored`. While working, set
 `AIMPORT_ONLY` so that they only use the scenarios that a change can affect (`core/tests/corpus.rs`). Run all of them once
 before a commit that changes conversions.
 
 - While working, `cargo test --profile quick` is ready much sooner than `--release`. The comparison of all scenarios remembers what it has played (docs/tests.md).
-- Add dependencies with `cargo add`, and only if they save a lot of work.
-- Commit messages follow Conventional Commits, such as `fix: keep the pauses of bots`.
+- Commit messages look like `fix(#42): keep the pauses of bots`, with the number of the issue.
 
 ## Builds
 
