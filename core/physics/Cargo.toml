@@ -22,3 +22,6 @@ aimport-geometry.workspace = true
 aimport-logic.workspace = true
 aimport-support.workspace = true
 serde.workspace = true
+
+[dev-dependencies]
+aimport-support = { workspace = true, features = ["recorded"] }
