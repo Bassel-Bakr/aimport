@@ -163,7 +163,7 @@ These files replace the idea of marking rules in doc comments or with attributes
 - **One agent, one folder.** An agent owns a feature folder of one trainer, with its code, tests and props, and works in a
   worktree of its own.
 - **`contracts` goes first and alone.** Work in parallel starts after it is in `master`.
-- **Test the own crate while working,** and everything once before the merge.
+- **Test the own crate while working.** `AGENTS.md`, under "Checks before a commit", says which command to use when.
 - **A few at once, not ten.** The complete tests use most of a computer.
 
 ## What became of the plan

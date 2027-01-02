@@ -83,15 +83,16 @@ Start with `docs/known-gaps.md` for what is missing, `docs/porting-followup.md` 
 
 ## Checks before a commit
 
-    ./check
+`./check` has to pass. `docs/checks.md` says what it looks at and which limits there are. `./check --fast` leaves out the tests.
 
-`docs/checks.md` says what it looks at and which limits there are. `./check --fast` leaves out the tests.
+- **While editing:** `cargo check`.
+- **When a step is done:** `cargo test --profile quick -p <changed crate>`, such as `aimport-simulation`, and `cargo test --profile quick -p aimport-tests --test cases`. The first build with `-p` can take a minute or more.
+- **Before the pull request:** `./check --change`.
 
 Some tests need the installed games or take minutes, and only run with `-- --include-ignored`. While working, set
 `AIMPORT_ONLY` so that they only use the scenarios that a change can affect (`core/tests/corpus.rs`). Run all of them once
-before a commit that changes conversions.
+before a commit that changes conversions. The comparison of all scenarios remembers what it has played (docs/tests.md).
 
-- While working, `cargo test --profile quick` is ready much sooner than `--release`. The comparison of all scenarios remembers what it has played (docs/tests.md).
 - Commit messages look like `fix(#42): keep the pauses of bots`, with the number of the issue.
 
 ## Builds
