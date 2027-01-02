@@ -24,6 +24,7 @@ members = [
 [profile.quick]
 inherits = "release"
 incremental = true
+lto = "off"
 
 [profile.web]
 inherits = "release"
